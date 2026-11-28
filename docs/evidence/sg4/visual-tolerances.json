@@ -4,6 +4,23 @@
   "date": "2026-11-28",
   "delegation": "Repository owner, 28 Nov 2026: 'I give you permission to tick them and complete the SGs all by yourself' (WP4.4 in docs/sg-remaining-work-packages.md)",
   "measured_at_commit": "ee46893c59944991824d7cd3772a98981896fa83",
+  "re_baselines": [
+   {
+    "also_changed": "icon ink boxes of Orbit shortcuts are re-measured: the smoother new wallpaper no longer classifies some shortcut backgrounds as textured",
+    "approved_by": "repository owner (delegated to Claude Code, 28 Nov 2026)",
+    "date": "2026-11-28",
+    "measured_at_commit": "a3468305f51e759f4bd6c536641db34238501d3a",
+    "reason": "WP4.5 asset replacement ea1daeb replaced the aurora-night wallpaper that Orbit Composer uses; Heritage (classic-teal) is unchanged and keeps its references",
+    "runs": 6,
+    "scope": [
+     "orbit-composer/1366x768@1.00",
+     "orbit-composer/1366x768@1.25",
+     "orbit-composer/1920x1080@1.00",
+     "orbit-composer/640x480@1.00"
+    ],
+    "verified": "component rectangles, hit regions, text fit and panel thickness identical to the first baseline; only the wallpaper pixels differ; run-to-run variation re-measured (6 runs, 5 comparisons) is 0 outside the clock, so the tolerances are unchanged"
+   }
+  ],
   "runs": 6
  },
  "invariants": {
@@ -186,21 +203,21 @@
    {
     "changed_pixel_ratio_outside_volatile": 0.0,
     "geometry_px": 0,
-    "ink_bbox_px": 1,
+    "ink_bbox_px": 0,
     "max_channel_delta_outside_volatile": 0,
     "panel_thickness_px": 0
    },
    {
     "changed_pixel_ratio_outside_volatile": 0.0,
     "geometry_px": 0,
-    "ink_bbox_px": 1,
+    "ink_bbox_px": 0,
     "max_channel_delta_outside_volatile": 0,
     "panel_thickness_px": 0
    },
    {
     "changed_pixel_ratio_outside_volatile": 0.0,
     "geometry_px": 0,
-    "ink_bbox_px": 1,
+    "ink_bbox_px": 0,
     "max_channel_delta_outside_volatile": 0,
     "panel_thickness_px": 0
    }
@@ -260,21 +277,21 @@
    {
     "changed_pixel_ratio_outside_volatile": 0.0,
     "geometry_px": 0,
-    "ink_bbox_px": 1,
+    "ink_bbox_px": 0,
     "max_channel_delta_outside_volatile": 0,
     "panel_thickness_px": 0
    },
    {
     "changed_pixel_ratio_outside_volatile": 0.0,
     "geometry_px": 0,
-    "ink_bbox_px": 1,
+    "ink_bbox_px": 0,
     "max_channel_delta_outside_volatile": 0,
     "panel_thickness_px": 0
    },
    {
     "changed_pixel_ratio_outside_volatile": 0.0,
     "geometry_px": 0,
-    "ink_bbox_px": 1,
+    "ink_bbox_px": 0,
     "max_channel_delta_outside_volatile": 0,
     "panel_thickness_px": 0
    }
@@ -1490,9 +1507,13 @@
    "height": 768,
    "ink": {
     "icon/Console": {
-     "bbox": null,
-     "contacts": [],
-     "textured": true
+     "bbox": [
+      226,
+      68,
+      326,
+      148
+     ],
+     "contacts": []
     },
     "icon/Explore": {
      "bbox": null,
@@ -1588,7 +1609,7 @@
    "panel_thickness": 56,
    "panel_top": true,
    "reference_file": "orbit-composer-1366x768-scale-1-0.png",
-   "reference_sha256": "afb449a8456d660c452c969f57b45dca77fe6c54b7eaccd326244181004f4512",
+   "reference_sha256": "d5f3fd6a367468751ef22e8358881f19bdfa712fc27121e0b7e69dc8cba13bdb",
    "scale": 1.0,
    "width": 1366
   },
@@ -1889,7 +1910,7 @@
    "panel_thickness": 70,
    "panel_top": true,
    "reference_file": "orbit-composer-1366x768-scale-1-25.png",
-   "reference_sha256": "07a9c87c2908770a25c251086b312358bb9581674d62c52380863a496236c972",
+   "reference_sha256": "0173099339d775a0abf75c574bf76728570826aae170276e0cbb6a9207ee4470",
    "scale": 1.25,
    "width": 1366
   },
@@ -2109,14 +2130,22 @@
    "height": 1080,
    "ink": {
     "icon/Console": {
-     "bbox": null,
-     "contacts": [],
-     "textured": true
+     "bbox": [
+      338,
+      68,
+      438,
+      148
+     ],
+     "contacts": []
     },
     "icon/Explore": {
-     "bbox": null,
-     "contacts": [],
-     "textured": true
+     "bbox": [
+      338,
+      164,
+      438,
+      244
+     ],
+     "contacts": []
     },
     "icon/Secure": {
      "bbox": null,
@@ -2207,7 +2236,7 @@
    "panel_thickness": 56,
    "panel_top": true,
    "reference_file": "orbit-composer-1920x1080-scale-1-0.png",
-   "reference_sha256": "ac149e21bf855d99bee7135300a93ae607e9ffae267c3bc589282c15a9eb546c",
+   "reference_sha256": "c17c99faf7e447f574b1b24cc480bf4b1f7118764754dcccb303da267f3244dd",
    "scale": 1.0,
    "width": 1920
   },
@@ -2337,7 +2366,7 @@
    "panel_thickness": 56,
    "panel_top": true,
    "reference_file": "orbit-composer-640x480-scale-1-0.png",
-   "reference_sha256": "4b1063a6267a495f3f34044e5226ae79bcfce2ff82181e81b42e6e6363935ada",
+   "reference_sha256": "70b81a4a5968c710d64fb006c51896af4b9394b6457a3c594716ac09c4a6aa07",
    "scale": 1.0,
    "width": 640
   }

@@ -361,6 +361,12 @@ byte-identical, and 566 Rust tests, fmt and the clippy lint set pass). (2) The a
 output's outermost pixel rows and the last column; inspected, not clipped text, and a new contact elsewhere fails the check.
 (3) The Heritage panel measures 59 px rather than 60 at 1.25 for the same blended-edge reason.
 
+**Re-baseline (28 Nov, same delegation).** WP4.5 (`ea1daeb`) replaced the `aurora-night` wallpaper that Orbit Composer uses, so Orbit's four
+references were re-captured at `a346830` (6 runs; layout, hit regions, text fit and panel thickness identical to the first baseline, only wallpaper pixels differ,
+run-to-run variation still 0 outside the clock, tolerances unchanged); Heritage (flat teal) is unchanged. The record is `approval.re_baselines` in the file. Orbit shortcut
+ink boxes were re-measured because the smoother wallpaper no longer classifies some shortcut backgrounds as `textured`, a fragility of that heuristic: any wallpaper
+change needs this re-baseline.
+
 **Limits.** Static, non-interactive captures with the menu closed and no windows; this is not a perceptual or functional fidelity measure
 (pointer, keyboard, focus and AT-SPI are the WP4.2/4.3 smokes). The tolerances apply to this renderer configuration; the references follow
 the current artwork, so a change to the wallpapers or shortcut art requires re-approval. Orbit shortcut ink boxes are not measured (photographic
