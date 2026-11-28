@@ -297,21 +297,36 @@ def active_ids() -> list[int]:
 
 
 def recycle_id(target: int) -> None:
-    """Post sequential notifications on the (new) owner until `target` is reissued
-    with identical text. An ID consumed by another client shifts the sequence, so
-    a filler can land on `target` (or overshoot it): the reissued row is verified
-    by its text, and the owner is replaced again (bounded) until it is exact."""
-    for _attempt in range(4):
+    """Make the (new) owner reissue `target` with identical text, then verify it.
+
+    Mako hands out IDs from one monotonic counter (`++state->last_id`), and its
+    renderer draws the "N more" overflow row through a temporary notification
+    that takes an ID from the same counter. That happens on every render while
+    more than `max-visible` (5) notifications are active, so a burst of
+    fillers skips IDs at moments that depend on frame timing and load: the
+    sequence then overshoots `target` and can never come back to it. Fillers
+    are therefore dismissed as they are issued (at most one active
+    notification, so the overflow row never exists) and the counter advances
+    exactly one per Notify. Another client consuming an ID is still possible,
+    so the verified result is bounded-retried on a fresh owner."""
+    attempts = 4
+    for attempt in range(attempts):
+        issued = []
         recycled = 0
         while recycled < target:
-            recycled = notify("Foxtrot" if (recycled + 1 == target) else "filler")
-        if recycled == target and any(
-                row["id"] == target and row["summary"] == "Foxtrot" for row in mako_rows()):
+            last = recycled + 1 == target
+            recycled = notify("Foxtrot" if last else "filler")
+            issued.append(recycled)
+            if not last:
+                makoctl("dismiss", "-n", str(recycled))
+        rows = [(row["id"], row["summary"]) for row in mako_rows()]
+        if recycled == target and (target, "Foxtrot") in rows:
             return
+        if attempt + 1 == attempts:
+            raise Fail("could not recycle ID %d after %d fresh owners (last owner issued %r; "
+                       "active rows %r)" % (target, attempts, issued, rows))
         stop_mako()
         start_mako()
-    raise Fail("could not recycle ID %d (last owner issued up to %d; rows %r)" % (
-        target, recycled, [(row["id"], row["summary"]) for row in mako_rows()]))
 
 
 # --------------------------------------------------------- inbox control ----
