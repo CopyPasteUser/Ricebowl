@@ -534,6 +534,9 @@ def resolve_commit(repo: str, sha: str | None) -> tuple[str, str]:
 
 def prepare_clone(repo: str, sha: str, dest: Path, owner: str | None) -> str:
     """Fresh clone of exactly ``sha``; returns the commit date.  Refuses on any mismatch."""
+    if not is_remote_repo(repo):
+        # The baseline fetch below runs with -C <dest>: pin a local path first.
+        repo = os.path.abspath(repo)
     clone = subprocess.run(
         ["git", "-c", "safe.directory=*", "clone", "--quiet", "--no-checkout", "--no-hardlinks",
          "--", repo, str(dest)], capture_output=True, text=True, timeout=1800)

@@ -346,6 +346,17 @@ class CloneTests(unittest.TestCase):
         (dest / "target" / "x").write_text("build product")
         self.assertEqual(git(dest, "status", "--porcelain"), "", "build products must not dirty the clone")
 
+    def test_relative_repo_path_still_carries_ci_baseline_refs(self):
+        # The baseline fetch runs with -C <clone>; a relative --repo must not be
+        # resolved against the clone (which silently dropped refs/ci-baseline/*).
+        git(self.repo, "update-ref", "refs/ci-baseline/first", self.sha)
+        old = os.getcwd()
+        os.chdir(self.repo)
+        self.addCleanup(os.chdir, old)
+        dest = self.tmp / "clone-rel"
+        lci.prepare_clone(".", self.sha, dest, None)
+        self.assertEqual(git(dest, "rev-parse", "refs/ci-baseline/first"), self.sha)
+
     def test_unknown_commit_is_refused(self):
         with self.assertRaises(lci.LocalCIError):
             lci.prepare_clone(str(self.repo), "f" * 40, self.tmp / "clone2", None)
