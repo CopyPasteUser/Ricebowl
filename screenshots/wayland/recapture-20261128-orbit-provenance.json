@@ -1,0 +1,25 @@
+{
+  "environment": {
+    "backend": "headless",
+    "compositor": "labwc",
+    "native_surface": "riceplate",
+    "renderer": "pixman"
+  },
+  "images": [
+    {
+      "crop": null,
+      "downscaled": true,
+      "preview": "orbit.webp",
+      "preview_sha256": "6ae3710ce3e191a6fc5a6d374a31b458d298675c707fcd9f7cd9cc0666df4f7d",
+      "size": [
+        720,
+        405
+      ],
+      "source": "orbit-studio-v10-1366x768-scale-1-0.png",
+      "source_sha256": "df8769144c2d27f4295be83672a28810df274651e8ab96928fc28fd158fe0867"
+    }
+  ],
+  "reason": "replace the Orbit preview that showed the old aurora wallpaper and pre-3596b51 shortcut labels",
+  "source": "Local run of scripts/verify_wayland_creator_examples.py (creator-examples render): genuine headless labwc/RicePlate/grim PNG",
+  "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
+}

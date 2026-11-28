@@ -277,7 +277,9 @@ Contact sheets were rendered from the tracked files (not from captures) and insp
 - **Wallpapers**: the first-pass findings plus the replaced files above. The new art was reviewed
   for resemblance to OS defaults: none uses a logo, mascot, or a known default composition.
 
-### Captures that still show replaced art (re-capture by the integrator)
+### Captures that showed replaced art (re-captured 28 Nov 2026)
+
+**Resolved:** the captures listed below were re-captured from real runs (X11 gallery capture scripts via `scripts/import_ci_screenshots.py --only`, `scripts/refresh_hub_previews.sh`, and `scripts/recapture_wayland_gallery.py --orbit` from a real creator-examples labwc render; see the `recaptures` in `screenshots/current/manifest.json` and `screenshots/wayland/recapture-20261128-orbit-provenance.json`). The original finding follows.
 
 The rices now render the new art, so these committed captures are stale (not edited here; RF10):
 `assets/hub-previews/{aero,frutiger}.jpg`; `screenshots/current/{aero,frutiger}-*.webp` (6);

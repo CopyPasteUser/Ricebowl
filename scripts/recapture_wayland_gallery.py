@@ -50,6 +50,10 @@ CROPS = {
     "luna-osd-font.webp": (1010, 10, 1360, 150),
 }
 PROVENANCE = "recapture-20261128-provenance.json"
+# Orbit Studio composition: a plain downscale of the real 1366x768 creator-example
+# frame rendered by scripts/verify_wayland_creator_examples.py (labwc + RicePlate + grim).
+ORBIT_CAPTURES = {"orbit.webp": "orbit-studio-v10-1366x768-scale-1-0.png"}
+ORBIT_PROVENANCE = "recapture-20261128-orbit-provenance.json"
 QUALITY = 83
 
 
@@ -57,13 +61,16 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def recapture(source: Path, destination: Path, *, commit: str) -> dict:
+def recapture(source: Path, destination: Path, *, commit: str,
+              captures: dict[str, str] | None = None,
+              provenance_name: str = PROVENANCE) -> dict:
+    captures = CAPTURES if captures is None else captures
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("A full 40-character commit SHA is required")
     records = []
     with tempfile.TemporaryDirectory(prefix=".recapture-", dir=destination) as temporary:
         stage = Path(temporary)
-        for target, name in CAPTURES.items():
+        for target, name in captures.items():
             path = source / name
             if path.is_symlink() or not path.is_file():
                 raise ValueError(f"Missing or unsafe source PNG: {name}")
@@ -93,17 +100,22 @@ def recapture(source: Path, destination: Path, *, commit: str) -> dict:
             "source_commit": commit,
             "environment": {"backend": "headless", "compositor": "labwc",
                             "native_surface": "riceplate", "renderer": "pixman"},
-            "source": ("Local run of scripts/smoke_riceplate_native.sh, "
-                       "scripts/smoke_luna_window_chrome.sh and `launcher.py de render`: "
-                       "genuine headless labwc/grim compositor PNGs"),
-            "reason": "replace previews that showed the pre-edff3f6 Luna wallpaper",
+            "source": (("Local run of scripts/verify_wayland_creator_examples.py "
+                        "(creator-examples render): genuine headless labwc/RicePlate/grim PNG")
+                       if captures is not CAPTURES else
+                       ("Local run of scripts/smoke_riceplate_native.sh, "
+                        "scripts/smoke_luna_window_chrome.sh and `launcher.py de render`: "
+                        "genuine headless labwc/grim compositor PNGs")),
+            "reason": ("replace the Orbit preview that showed the old aurora wallpaper "
+                       "and pre-3596b51 shortcut labels" if captures is not CAPTURES else
+                       "replace previews that showed the pre-edff3f6 Luna wallpaper"),
             "images": records,
         }
-        (stage / PROVENANCE).write_text(
+        (stage / provenance_name).write_text(
             json.dumps(provenance, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         for item in records:
             os.replace(stage / item["preview"], destination / item["preview"])
-        os.replace(stage / PROVENANCE, destination / PROVENANCE)
+        os.replace(stage / provenance_name, destination / provenance_name)
     return provenance
 
 
@@ -112,6 +124,12 @@ if __name__ == "__main__":
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--destination", default=Path("screenshots/wayland"), type=Path)
     parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--orbit", action="store_true",
+                        help="recapture only orbit.webp from a creator-examples render directory")
     args = parser.parse_args()
-    result = recapture(args.source, args.destination, commit=args.source_commit)
+    if args.orbit:
+        result = recapture(args.source, args.destination, commit=args.source_commit,
+                           captures=ORBIT_CAPTURES, provenance_name=ORBIT_PROVENANCE)
+    else:
+        result = recapture(args.source, args.destination, commit=args.source_commit)
     print(f"Recaptured {len(result['images'])} native screenshots from {result['source_commit']}")

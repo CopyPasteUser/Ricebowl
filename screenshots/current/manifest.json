@@ -17,8 +17,9 @@
         1600,
         900
       ],
-      "png_sha256": "dbac190d2fe323d9808b743c71b5682f364c5b2bd145141054b9301d6298a583",
-      "webp_sha256": "61514752dcea16a278665789213061313ebbd745a28bd4f24f3bc2e6d84e48f5"
+      "png_sha256": "7408b74d894769e94f89983b22abfb4cb0685ed4385790163161c136021a49eb",
+      "webp_sha256": "0ebbc25ad9aff7486b80ff351231c809ec78d304b9f2ac639da7af8b49595bf8",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "aero-controls.webp",
@@ -27,8 +28,9 @@
         1600,
         900
       ],
-      "png_sha256": "a5b0b1a1108782277bf121a5ac40ef47f9baacdb0b114daaf64d2492b94b0e8a",
-      "webp_sha256": "4acfb7b5513f070059ff0de68c9a5090ab7ba9df3faac0a2d79c9ce689234404"
+      "png_sha256": "da4af056065a03eea35b443bc0f8d9fb65384e71ca9033735e787ddb32681311",
+      "webp_sha256": "4a0009b0a073fd74994a92e3ce6041787f9907e4a94b2d27840ea07fde3ef12a",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "aero-workspace.webp",
@@ -37,8 +39,9 @@
         1600,
         900
       ],
-      "png_sha256": "aebfaad4ac21606edddfd662664bfb1de235bb51f9953848a9da31c9274d740a",
-      "webp_sha256": "4d3c93b1f805c91c04574159ee71b4c9a9b451252accefc53149da5464b720e3"
+      "png_sha256": "5847021a2a254a2091dae2e01377648f360b1d588b94335533c7c6540acf3c99",
+      "webp_sha256": "3c1beff17608007b3020d371412a3a2800660e81501eace9bee64affdd12ab86",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "windows10-start.webp",
@@ -80,9 +83,9 @@
         1600,
         900
       ],
-      "png_sha256": "59929b3879c625b6837eb330e467430431b1767efdf5741619c5697cda4ffe00",
-      "webp_sha256": "24b80fb016d936bfd372c7bad5118533f2b94fa3f146a2157cda380eb5d33679",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "6792ac7dfef5159ce5afc94a6ce91df1ecb35cf786e138498a3e48ab59b5fee6",
+      "webp_sha256": "48fd89c56436dad54ac121270a2282a3a3908e9657d87b00b0236cb72518e18b",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-controls.webp",
@@ -91,9 +94,9 @@
         1600,
         900
       ],
-      "png_sha256": "3a5ef513d8bc210068ab317ccc620df190e56f1f4ddb7fc3fe660582ef2d635b",
-      "webp_sha256": "86748f52952457cd82a2e98d7e4cbbd38c6d5a3e5e445bd0c84024b404faee26",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "53c5ec0bc11ed2cd57cd4734f4f4c9dd78fbae72370f53e0175f92ca31229da2",
+      "webp_sha256": "94cfc7e6e05b09a38503024f7defc2070a94f772251683f47a630c8d30e68501",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-workspace.webp",
@@ -102,9 +105,9 @@
         1600,
         900
       ],
-      "png_sha256": "fbd65de84f461f1d678750c47d20efe949bb91c9c43208cfc31664314b381d62",
-      "webp_sha256": "314ee25e9860da5b06917ab00a3093ecbbea0d5553db95a3fe8efd517e0d00b0",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "cd3f599c52172e7c5fad9784eed7c0e7bd3639edce8eb492159cc6a76e0950fe",
+      "webp_sha256": "8642f01d1e543795e31e6302cd24f5e1c7bf4fe81e73160e849a786b568024bb",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winclassic-start.webp",
@@ -143,9 +146,9 @@
         1600,
         900
       ],
-      "png_sha256": "d40e43b04561f1bf74ff65396533d434f5f886cfcfcf51ccf0c73997c938dc47",
-      "webp_sha256": "9200ec2957113c82911af25e9485ce605b807b902f650f4bed464d76e85c37d7",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "edec9856537fd641526cd0028746eeca87bb7ed6bcdaa114f60d2eece81e8205",
+      "webp_sha256": "1e83ac9598b7349aafabcbdcb35682020c35305660bc7ee1a05d48297c6f2232",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "chromeos-controls.webp",
@@ -154,9 +157,9 @@
         1600,
         900
       ],
-      "png_sha256": "76b1fc0cb5143cac62a51f781495a07b2dcaa4f8d761acd2122f0749fa4cd94e",
-      "webp_sha256": "97fda3292cce7fe6d5d863a888ce4d7e4d293eaabc91c58e4e54653bbf0c46b0",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "1848777be4c8cbec132e5a4eabeb2d222ba7cde4da4dbf877b74226b88603f3b",
+      "webp_sha256": "adeaadff65cfa9f97d136b953199bf9628bfd5131ec620856682e51d427083b7",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "chromeos-workspace.webp",
@@ -165,9 +168,9 @@
         1600,
         900
       ],
-      "png_sha256": "536314b999101143b3c0b8a33a5caf614ab819738eb759b12d711de55b1797c3",
-      "webp_sha256": "27313a8ec1b3906f9492f086d9c23c934db9ebcd8d35c83d4f69d57fc2f14105",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "dd8abdc3da0324ff1c898de44a2f3f6345098a5ae2c5cabad071893790788cf5",
+      "webp_sha256": "e3013b7ddf8b44c686b0d38ec37d8ea0db9f5573c938c6d02c195d60942768af",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "frutiger-start.webp",
@@ -176,8 +179,9 @@
         1600,
         900
       ],
-      "png_sha256": "460a246a8a5d1dc72daf27e03a6761c9e7e9fc56d72d1304b3f53dcb5096741e",
-      "webp_sha256": "645c1a57f510c54fcace2a90fbc9f559ab3ddf63fb6b89ef0e286d44e20a833b"
+      "png_sha256": "cbb63f574968777fd688a9951e88368c0a17d15c9bfdcd6f2d0e6b1f5e12abc9",
+      "webp_sha256": "bbbf64f21e946f859b388dd002163ba2cf87d9cac09e81faf5ef66b6d7540cc3",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "frutiger-controls.webp",
@@ -186,8 +190,9 @@
         1600,
         900
       ],
-      "png_sha256": "abdf9fb7738693b931987b422a02404bba798c5704f50a00e84bb4430d6fef91",
-      "webp_sha256": "e5eee70246cfb8b299457d0859fcd735d8848aaac1c7d84e58863cd574b2d79c"
+      "png_sha256": "df92699144436d9244d2d2c93e320134a60cd7d400b22c5a0e93df190f4dac39",
+      "webp_sha256": "5b936e24d661fac54b6e1cd44041f678db92121c73682bb46b0b0ff3a1d38280",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "frutiger-workspace.webp",
@@ -196,8 +201,9 @@
         1600,
         900
       ],
-      "png_sha256": "c376285f275f1ab436093d1685a8cfaba99653ca37d341f4facc4dbb638fdf33",
-      "webp_sha256": "e2074bb50944b4710ed3cf8239e7f266b2f261cf2f0d22c3b4e4fb4aa66b057d"
+      "png_sha256": "54ab1ac4d284588afb4e538befc27571efb3434cdba5769a0e26b2aa92fb3b71",
+      "webp_sha256": "3021c9e8c009e90cb0a6d96bd3bbf7955a37def3f64b020a46e3906beba78e51",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-programs.webp",
@@ -206,9 +212,9 @@
         1600,
         900
       ],
-      "png_sha256": "0ceaac5d706a4ca0d4e021efb681fab040d34be9966df4ef197f21c3b23c3c35",
-      "webp_sha256": "090841ebfaa8aea799c4ef91555bea474830855b14a5a32460bf6d0296a023ae",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "602e6c3d50a74666b4668ed490c0d878c013152dec1db52b7a10922f94266413",
+      "webp_sha256": "7ebc06562ba28040ca53c02039bf55da81ac46a9a8ef1eebeffa8343b3dffb5a",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-detail.webp",
@@ -217,9 +223,9 @@
         1600,
         900
       ],
-      "png_sha256": "80b2abd7d823a3b1827d070a07c6dd7b6a337fa5984cf5e0ec336345598b3d3d",
-      "webp_sha256": "147c488179cd7f7bde69582f0f15c3f3787e66c75f83bbe8c44482ccffd0f212",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "0f3f7e0fd53ed2536e43f5b396f15488c3c539a068994dc5ccecb17d131acbbe",
+      "webp_sha256": "540c0f1d5d9d971539815ee925905c8741cc849cea568f944dbebb92398b3f1e",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-classic.webp",
@@ -228,9 +234,9 @@
         1600,
         900
       ],
-      "png_sha256": "f7b00dd3cc6a33964f3056f45c5bc4acdab51cee80c7ba97d2e7f3b05bbf525f",
-      "webp_sha256": "36e54197a8113bc6a36de0babb1fda1b12b1e65b5f2cf941380884e967731931",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "6579e64ebd00854ab2252251643f6ee802acbcb09444b9f573b461c59dc92939",
+      "webp_sha256": "afffc8a20c14e17ded69248ec2ecfcf628b4355b09ac2bf17dbefe142636416e",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-tray-audio.webp",
@@ -239,9 +245,9 @@
         1600,
         900
       ],
-      "png_sha256": "bed457e42d81ce64ed9cb03322ec9b000da37f0fd1299958b1755acb0180e366",
-      "webp_sha256": "1a3b853fc218bc54ac8a43ce5fc00075cd476846d165a7bfb356ec3b0022c36e",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "9ee0297adb104fedcf3f82cdd131a6077478e16b1be9d4c461a000b45e4b3424",
+      "webp_sha256": "003bacba4db9811f321ff533ed193829f21a7324308fce5c2a36bfad2cb5583b",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-tray-network.webp",
@@ -250,9 +256,9 @@
         1600,
         900
       ],
-      "png_sha256": "0e5b8208fc124f9e2e5b0e23a1dc3bc6e156b6a7e9096e59fe0bfb56edb89c9c",
-      "webp_sha256": "66a85eba0fdcc63443a204393ce221af59f1ac46bdc454b0e5cda79cb79c4cfd",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "a0cf0b6c3ba999d40fa9c4c2d852cf75449e6aa6a56c1feac54bb9d70842a898",
+      "webp_sha256": "218ff8b9f8b6492b65dcf82db9a27040e7222d9f93f320584ac404c00305813b",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-tray-battery.webp",
@@ -261,9 +267,9 @@
         1600,
         900
       ],
-      "png_sha256": "02b32b3f9644cea2e5cc13b0867d0f436647dc206254a1457e21ebd165a6defd",
-      "webp_sha256": "f0ee30d16fdda125a3dc4daf4744c33939935aa0b192d3dd8e58585d01459957",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "66d8dc5a7caa31564344106588504e9282840e20fd6e7ccd8e001454ce695732",
+      "webp_sha256": "372cdfa8666025b2a2a486fa1a420000e882310269cbef118871f7160d13fbdb",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-tray-bluetooth.webp",
@@ -272,9 +278,9 @@
         1600,
         900
       ],
-      "png_sha256": "adbf8812e0a6b7f5a1912fec4ec3a3ae485b21b448e44b83f4e329c82562a914",
-      "webp_sha256": "697a6cd0ae0309946760b8192c4e5155f4b7b5cbe76169e84ccf9ca97becd8ee",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "c22f6ea03fde7435897587617f12348650c2fcf1cb815574b4f1e0c3000cfb51",
+      "webp_sha256": "9817f2c74f09c62875d8e070a9c884d628abd07f96a44dffc2c25dc3b5bf727a",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-tray-clock.webp",
@@ -283,9 +289,9 @@
         1600,
         900
       ],
-      "png_sha256": "84d390e2056727495f47a5c4deacaf45380d7f6ef8430867ad615a9ba29ab6c6",
-      "webp_sha256": "48351af26b410c476a8a91cf85d703d57baf36733f051dcfeb83c119b3e2c9a8",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "3acc67810be28cfcc75162e97911d36956b09ae6aac5c3b9d928d865685aa0f5",
+      "webp_sha256": "1708c5fe38c969b5de95eb1af6b38baa14f0fd4a55aba4b4284517d026eda29e",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-properties.webp",
@@ -294,9 +300,9 @@
         1600,
         900
       ],
-      "png_sha256": "89e7656fa6e7c01d80ffe34e04d5157a79208b76846978f3c547ae97d39f21dc",
-      "webp_sha256": "43226a49fa306fe6478daa820571569bb617e456d2aaf68862d01adf416e4fef",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "7bee21becb0613144ace7295afa8ace36adce03d283f5eadf8bffd1734154a34",
+      "webp_sha256": "f1fd535f11183fb026f8456628069584c504753c208fa3c3a3b4ce40bbe394cf",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-notification-icons.webp",
@@ -305,9 +311,9 @@
         1600,
         900
       ],
-      "png_sha256": "fe3404c8af11220434c0c01759ba9408b21af7b6e9c27d445241abcea1b923d6",
-      "webp_sha256": "7de27e3f822d75e4d61692d81f70b62460fe9ccbf5b39868466eb479e34e8b88",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "777b7a616d7861b7a2e000dae3f90f8b22d83124a274d07ab6393f1b5c784555",
+      "webp_sha256": "564c5ba5a7d73aa1259aa3c231977bba6cd40a926251d72adf72b4191df83afd",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "winxp-run.webp",
@@ -316,9 +322,9 @@
         1600,
         900
       ],
-      "png_sha256": "5042f74288905c3d87ff5bd235cbf4199f5f8bb0f701af3542e8dbb07e0ba0e3",
-      "webp_sha256": "8b96e0dfed0b126566581fb4066a8ace68ce7bbee137dd69f47d32a1af97efe8",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "d421901918174d747e620438d649be4e5153c653a14837943287380b99634fbb",
+      "webp_sha256": "7ebbb442f2ba26dd28b11deace87ab451e35c8c935a372c93b277630a563ec2b",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "chromeos-notifications.webp",
@@ -327,9 +333,9 @@
         1600,
         900
       ],
-      "png_sha256": "28351575a8a67503f09ad5abd1bd283c3e74649f507fef050d3431713fa52018",
-      "webp_sha256": "dfd7e58509f41a9a8655fec98a8054b91deabd4e87cc6bf607fa96d82dcafd23",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "6b84333aeae44a0eed1a61c18530ae0b969300fc01e1c4455d59994f97f780f9",
+      "webp_sha256": "fc2921a6dfcc7e789bb49f34c27a7da25118d1d014ea99e56683f22caf8d60b5",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "chromeos-settings.webp",
@@ -338,9 +344,9 @@
         1600,
         900
       ],
-      "png_sha256": "dcd0d5ffa2e590d9fcf9df8cecf09da4a379a79454e12a8bb707187fe6e0cf9d",
-      "webp_sha256": "939af216509903137552f2f7308401f11c0e9e05bdb1b678471468d7678193f4",
-      "source_commit": "bf6b9a732db4e79243286d6069d73846acede1dc"
+      "png_sha256": "52612410ae4f227eb5a32fdb0e9ca48bc502cacd108eebae834e3ec64adf01b6",
+      "webp_sha256": "5b58d09e49f2714db3574146c2db8a6266a5902505fda20444d1fe83ff164bdf",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab"
     },
     {
       "file": "windows10-settings-home.webp",
@@ -488,6 +494,39 @@
         "windows10-start.webp",
         "windows10-task-view.webp",
         "windows10-workspace.webp",
+        "winxp-classic.webp",
+        "winxp-controls.webp",
+        "winxp-detail.webp",
+        "winxp-notification-icons.webp",
+        "winxp-programs.webp",
+        "winxp-properties.webp",
+        "winxp-run.webp",
+        "winxp-start.webp",
+        "winxp-tray-audio.webp",
+        "winxp-tray-battery.webp",
+        "winxp-tray-bluetooth.webp",
+        "winxp-tray-clock.webp",
+        "winxp-tray-network.webp",
+        "winxp-workspace.webp"
+      ]
+    },
+    {
+      "capture_origin": "local RiceBowl capture (scripts/local_ci/steps/x11-gallery.sh commands), native GTK3/XFWM4 virtual X11, after WP4.5 artwork (ea1daeb)",
+      "source_commit": "3596b517cfbc26a2231f7bd9419f5c742dddc5ab",
+      "source_archive_sha256": "b463a6d3cf51ba5e704b47dfb420ef25f3f7ec2ab2cde94ee3b64178a1570686",
+      "imported_at_utc": "2026-11-28T14:30:08Z",
+      "files": [
+        "aero-controls.webp",
+        "aero-start.webp",
+        "aero-workspace.webp",
+        "chromeos-controls.webp",
+        "chromeos-notifications.webp",
+        "chromeos-settings.webp",
+        "chromeos-start.webp",
+        "chromeos-workspace.webp",
+        "frutiger-controls.webp",
+        "frutiger-start.webp",
+        "frutiger-workspace.webp",
         "winxp-classic.webp",
         "winxp-controls.webp",
         "winxp-detail.webp",

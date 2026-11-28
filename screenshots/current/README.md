@@ -35,6 +35,8 @@ These are actual applications rendered under XFWM4 in virtual X11 at 1600×900, 
 
 **Recapture (28 November 2026):** the Windows 10, XP Luna and ChromeOS images (and the matching Hub previews) were re-captured locally from the same capture scripts after commit `edff3f6` replaced their start marks and wallpapers with original artwork; the [manifest](manifest.json) lists them under `recaptures`. Aero, Windows 98, Frutiger and MacMenu are unchanged from the CI run above.
 
+**Second recapture (28 November 2026, after `ea1daeb`):** the Aero and Frutiger images (new wallpapers and 3×3 applications-other grid), the XP Luna images and the ChromeOS images (new Chrome-rice web-browser and applications-other icons) were re-captured locally with the same capture scripts; the [manifest](manifest.json) records each under `recaptures`. Windows 10 and Windows 98 Classic show none of the replaced art and were not re-imported.
+
 Virtual-X11 captures do not establish physical Mint/XFCE hardware, suspend or multi-monitor acceptance. Unavailable device features in CI are shown honestly.
 
 </details>
