@@ -1,0 +1,2384 @@
+{
+ "approval": {
+  "approved_by": "repository owner (delegated to Claude Code, 28 Nov 2026)",
+  "date": "2026-11-28",
+  "delegation": "Repository owner, 28 Nov 2026: 'I give you permission to tick them and complete the SGs all by yourself' (WP4.4 in docs/sg-remaining-work-packages.md)",
+  "measured_at_commit": "ee46893c59944991824d7cd3772a98981896fa83",
+  "runs": 6
+ },
+ "invariants": {
+  "ink_threshold_channel_delta": 24,
+  "label_ink_within_plate": true,
+  "min_hit_target_logical_px": [
+   24,
+   24
+  ],
+  "no_component_outside_output": true,
+  "no_overlapping_components": true,
+  "volatile_region": "live clock rectangle (text changes every minute); dilated by 2 px"
+ },
+ "limits": "Static, non-interactive captures. Not a perceptual or functional fidelity measure; pointer, keyboard, focus and accessibility are proven by the SG4 smokes. Tolerances apply to this renderer configuration; reference captures must be re-approved (scripts/derive_creator_visual_tolerances.py) after any intended visual or artwork change.",
+ "measured_clock_region_changed_pixels_max": 256,
+ "per_size_run_deviation": {
+  "heritage-composer/1366x768@1.00": [
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   }
+  ],
+  "heritage-composer/1366x768@1.25": [
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   }
+  ],
+  "heritage-composer/1920x1080@1.00": [
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   }
+  ],
+  "heritage-composer/640x480@1.00": [
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   }
+  ],
+  "orbit-composer/1366x768@1.00": [
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   }
+  ],
+  "orbit-composer/1366x768@1.25": [
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   }
+  ],
+  "orbit-composer/1920x1080@1.00": [
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 1,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   }
+  ],
+  "orbit-composer/640x480@1.00": [
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   },
+   {
+    "changed_pixel_ratio_outside_volatile": 0.0,
+    "geometry_px": 0,
+    "ink_bbox_px": 0,
+    "max_channel_delta_outside_volatile": 0,
+    "panel_thickness_px": 0
+   }
+  ]
+ },
+ "references": {
+  "heritage-composer/1366x768@1.00": {
+   "components": [
+    {
+     "hit": "Launcher",
+     "id": "panel/launcher#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      0,
+      720,
+      88,
+      48
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      90,
+      720,
+      4,
+      48
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/label#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      635,
+      720,
+      96,
+      48
+     ]
+    },
+    {
+     "hit": "Action(0)",
+     "id": "panel/action#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1112,
+      720,
+      56,
+      48
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/audio#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      1170,
+      720,
+      64,
+      48
+     ]
+    },
+    {
+     "hit": "Clock",
+     "id": "panel/clock#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1236,
+      720,
+      80,
+      48
+     ]
+    },
+    {
+     "hit": "Action(1)",
+     "id": "panel/action#1",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1318,
+      720,
+      48,
+      48
+     ]
+    },
+    {
+     "hit": "applications",
+     "id": "icon/Programs",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      24,
+      92,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 64,
+      "plate_width": 100,
+      "shown": "Programs",
+      "truncated": false
+     }
+    },
+    {
+     "hit": "terminal",
+     "id": "icon/Console",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      144,
+      92,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 56,
+      "plate_width": 100,
+      "shown": "Console",
+      "truncated": false
+     }
+    },
+    {
+     "hit": "lock",
+     "id": "icon/Lock",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      24,
+      208,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 32,
+      "plate_width": 100,
+      "shown": "Lock",
+      "truncated": false
+     }
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-heading",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      24,
+      320,
+      200,
+      96
+     ]
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-network",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      24,
+      432,
+      200,
+      96
+     ]
+    }
+   ],
+   "height": 768,
+   "ink": {
+    "icon/Console": {
+     "bbox": [
+      146,
+      96,
+      246,
+      176
+     ],
+     "contacts": []
+    },
+    "icon/Lock": {
+     "bbox": [
+      26,
+      212,
+      126,
+      292
+     ],
+     "contacts": []
+    },
+    "icon/Programs": {
+     "bbox": [
+      26,
+      96,
+      126,
+      176
+     ],
+     "contacts": []
+    },
+    "panel/action#0": {
+     "bbox": [
+      1120,
+      734,
+      1157,
+      754
+     ],
+     "contacts": []
+    },
+    "panel/action#1": {
+     "bbox": [
+      1326,
+      734,
+      1356,
+      754
+     ],
+     "contacts": []
+    },
+    "panel/audio#0": {
+     "bbox": [
+      1190,
+      740,
+      1213,
+      748
+     ],
+     "contacts": []
+    },
+    "panel/clock#0": {
+     "bbox": [
+      1257,
+      740,
+      1294,
+      747
+     ],
+     "contacts": []
+    },
+    "panel/gap#0": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/label#0": {
+     "bbox": [
+      639,
+      740,
+      726,
+      747
+     ],
+     "contacts": []
+    },
+    "panel/launcher#0": {
+     "bbox": [
+      28,
+      740,
+      58,
+      748
+     ],
+     "contacts": []
+    }
+   },
+   "invariant_violations": [],
+   "logical_size": [
+    1366,
+    768
+   ],
+   "panel_height": 48,
+   "panel_thickness": 48,
+   "panel_top": false,
+   "reference_file": "heritage-composer-1366x768-scale-1-0.png",
+   "reference_sha256": "6e7e697fafdc65dc92ea09efbff80c29d708268718dbf879da912962b9e958fd",
+   "scale": 1.0,
+   "width": 1366
+  },
+  "heritage-composer/1366x768@1.25": {
+   "components": [
+    {
+     "hit": "Launcher",
+     "id": "panel/launcher#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      0,
+      708,
+      110,
+      60
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      112,
+      708,
+      5,
+      60
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/label#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      622,
+      708,
+      120,
+      60
+     ]
+    },
+    {
+     "hit": "Action(0)",
+     "id": "panel/action#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1049,
+      708,
+      70,
+      60
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/audio#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      1121,
+      708,
+      80,
+      60
+     ]
+    },
+    {
+     "hit": "Clock",
+     "id": "panel/clock#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1204,
+      708,
+      100,
+      60
+     ]
+    },
+    {
+     "hit": "Action(1)",
+     "id": "panel/action#1",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1306,
+      708,
+      60,
+      60
+     ]
+    },
+    {
+     "hit": "applications",
+     "id": "icon/Programs",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      30,
+      115,
+      130,
+      110
+     ],
+     "text": {
+      "ink_width": 64,
+      "plate_width": 100,
+      "shown": "Programs",
+      "truncated": false
+     }
+    },
+    {
+     "hit": "terminal",
+     "id": "icon/Console",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      180,
+      115,
+      130,
+      110
+     ],
+     "text": {
+      "ink_width": 56,
+      "plate_width": 100,
+      "shown": "Console",
+      "truncated": false
+     }
+    },
+    {
+     "hit": "lock",
+     "id": "icon/Lock",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      30,
+      260,
+      130,
+      110
+     ],
+     "text": {
+      "ink_width": 32,
+      "plate_width": 100,
+      "shown": "Lock",
+      "truncated": false
+     }
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-heading",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      30,
+      400,
+      250,
+      120
+     ]
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-network",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      30,
+      540,
+      250,
+      120
+     ]
+    }
+   ],
+   "height": 768,
+   "ink": {
+    "icon/Console": {
+     "bbox": [
+      183,
+      120,
+      307,
+      220
+     ],
+     "contacts": []
+    },
+    "icon/Lock": {
+     "bbox": [
+      33,
+      265,
+      157,
+      365
+     ],
+     "contacts": []
+    },
+    "icon/Programs": {
+     "bbox": [
+      33,
+      120,
+      157,
+      220
+     ],
+     "contacts": []
+    },
+    "panel/action#0": {
+     "bbox": [
+      1057,
+      725,
+      1104,
+      751
+     ],
+     "contacts": []
+    },
+    "panel/action#1": {
+     "bbox": [
+      1315,
+      710,
+      1366,
+      766
+     ],
+     "contacts": [
+      "top",
+      "right",
+      "bottom"
+     ]
+    },
+    "panel/audio#0": {
+     "bbox": [
+      1145,
+      733,
+      1174,
+      743
+     ],
+     "contacts": []
+    },
+    "panel/clock#0": {
+     "bbox": [
+      1229,
+      733,
+      1276,
+      742
+     ],
+     "contacts": []
+    },
+    "panel/gap#0": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/label#0": {
+     "bbox": [
+      627,
+      733,
+      736,
+      742
+     ],
+     "contacts": []
+    },
+    "panel/launcher#0": {
+     "bbox": [
+      35,
+      733,
+      73,
+      743
+     ],
+     "contacts": []
+    }
+   },
+   "invariant_violations": [],
+   "logical_size": [
+    1093,
+    614
+   ],
+   "panel_height": 48,
+   "panel_thickness": 59,
+   "panel_top": false,
+   "reference_file": "heritage-composer-1366x768-scale-1-25.png",
+   "reference_sha256": "3a91e7614f39a3b0f523d990a2fb0d69f19ada55742bd2652586e2f47626f624",
+   "scale": 1.25,
+   "width": 1366
+  },
+  "heritage-composer/1920x1080@1.00": {
+   "components": [
+    {
+     "hit": "Launcher",
+     "id": "panel/launcher#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      0,
+      1032,
+      88,
+      48
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      90,
+      1032,
+      4,
+      48
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/label#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      912,
+      1032,
+      96,
+      48
+     ]
+    },
+    {
+     "hit": "Action(0)",
+     "id": "panel/action#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1666,
+      1032,
+      56,
+      48
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/audio#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      1724,
+      1032,
+      64,
+      48
+     ]
+    },
+    {
+     "hit": "Clock",
+     "id": "panel/clock#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1790,
+      1032,
+      80,
+      48
+     ]
+    },
+    {
+     "hit": "Action(1)",
+     "id": "panel/action#1",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1872,
+      1032,
+      48,
+      48
+     ]
+    },
+    {
+     "hit": "applications",
+     "id": "icon/Programs",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      24,
+      92,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 64,
+      "plate_width": 100,
+      "shown": "Programs",
+      "truncated": false
+     }
+    },
+    {
+     "hit": "terminal",
+     "id": "icon/Console",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      144,
+      92,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 56,
+      "plate_width": 100,
+      "shown": "Console",
+      "truncated": false
+     }
+    },
+    {
+     "hit": "lock",
+     "id": "icon/Lock",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      24,
+      208,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 32,
+      "plate_width": 100,
+      "shown": "Lock",
+      "truncated": false
+     }
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-heading",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      24,
+      320,
+      200,
+      96
+     ]
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-network",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      24,
+      432,
+      200,
+      96
+     ]
+    }
+   ],
+   "height": 1080,
+   "ink": {
+    "icon/Console": {
+     "bbox": [
+      146,
+      96,
+      246,
+      176
+     ],
+     "contacts": []
+    },
+    "icon/Lock": {
+     "bbox": [
+      26,
+      212,
+      126,
+      292
+     ],
+     "contacts": []
+    },
+    "icon/Programs": {
+     "bbox": [
+      26,
+      96,
+      126,
+      176
+     ],
+     "contacts": []
+    },
+    "panel/action#0": {
+     "bbox": [
+      1674,
+      1046,
+      1711,
+      1066
+     ],
+     "contacts": []
+    },
+    "panel/action#1": {
+     "bbox": [
+      1880,
+      1046,
+      1910,
+      1066
+     ],
+     "contacts": []
+    },
+    "panel/audio#0": {
+     "bbox": [
+      1744,
+      1052,
+      1767,
+      1060
+     ],
+     "contacts": []
+    },
+    "panel/clock#0": {
+     "bbox": [
+      1811,
+      1052,
+      1848,
+      1059
+     ],
+     "contacts": []
+    },
+    "panel/gap#0": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/label#0": {
+     "bbox": [
+      916,
+      1052,
+      1003,
+      1059
+     ],
+     "contacts": []
+    },
+    "panel/launcher#0": {
+     "bbox": [
+      28,
+      1052,
+      58,
+      1060
+     ],
+     "contacts": []
+    }
+   },
+   "invariant_violations": [],
+   "logical_size": [
+    1920,
+    1080
+   ],
+   "panel_height": 48,
+   "panel_thickness": 48,
+   "panel_top": false,
+   "reference_file": "heritage-composer-1920x1080-scale-1-0.png",
+   "reference_sha256": "e2511a3d0e7d87134f991916d8a9da56f8881e633ea190fcdc794541064c2fa4",
+   "scale": 1.0,
+   "width": 1920
+  },
+  "heritage-composer/640x480@1.00": {
+   "components": [
+    {
+     "hit": "Launcher",
+     "id": "panel/launcher#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      0,
+      432,
+      88,
+      48
+     ]
+    },
+    {
+     "hit": "Clock",
+     "id": "panel/clock#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      560,
+      432,
+      80,
+      48
+     ]
+    },
+    {
+     "hit": "applications",
+     "id": "icon/Programs",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      24,
+      92,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 64,
+      "plate_width": 100,
+      "shown": "Programs",
+      "truncated": false
+     }
+    },
+    {
+     "hit": "terminal",
+     "id": "icon/Console",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      112,
+      200,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 56,
+      "plate_width": 100,
+      "shown": "Console",
+      "truncated": false
+     }
+    },
+    {
+     "hit": "lock",
+     "id": "icon/Lock",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      0,
+      200,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 32,
+      "plate_width": 100,
+      "shown": "Lock",
+      "truncated": false
+     }
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-heading",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      24,
+      320,
+      200,
+      96
+     ]
+    }
+   ],
+   "height": 480,
+   "ink": {
+    "icon/Console": {
+     "bbox": [
+      114,
+      204,
+      214,
+      284
+     ],
+     "contacts": []
+    },
+    "icon/Lock": {
+     "bbox": [
+      2,
+      204,
+      102,
+      284
+     ],
+     "contacts": []
+    },
+    "icon/Programs": {
+     "bbox": [
+      26,
+      96,
+      126,
+      176
+     ],
+     "contacts": []
+    },
+    "panel/clock#0": {
+     "bbox": [
+      581,
+      452,
+      618,
+      459
+     ],
+     "contacts": []
+    },
+    "panel/launcher#0": {
+     "bbox": [
+      28,
+      452,
+      58,
+      460
+     ],
+     "contacts": []
+    }
+   },
+   "invariant_violations": [],
+   "logical_size": [
+    640,
+    480
+   ],
+   "panel_height": 48,
+   "panel_thickness": 48,
+   "panel_top": false,
+   "reference_file": "heritage-composer-640x480-scale-1-0.png",
+   "reference_sha256": "94ab62a14b7ae15ccd0a132d33b2d520b2dfd77752b14c855b8a45f0d3d32fb7",
+   "scale": 1.0,
+   "width": 640
+  },
+  "orbit-composer/1366x768@1.00": {
+   "components": [
+    {
+     "hit": null,
+     "id": "panel/label#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      0,
+      0,
+      220,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      232,
+      0,
+      12,
+      56
+     ]
+    },
+    {
+     "hit": "Launcher",
+     "id": "panel/launcher#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      256,
+      0,
+      112,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#1",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      380,
+      0,
+      12,
+      56
+     ]
+    },
+    {
+     "hit": "Action(0)",
+     "id": "panel/action#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      404,
+      0,
+      212,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#2",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      616,
+      0,
+      20,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#3",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      648,
+      0,
+      12,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/label#1",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      672,
+      0,
+      188,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#4",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      872,
+      0,
+      12,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/network#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      938,
+      0,
+      128,
+      56
+     ]
+    },
+    {
+     "hit": "Clock",
+     "id": "panel/clock#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1078,
+      0,
+      288,
+      56
+     ]
+    },
+    {
+     "hit": "applications",
+     "id": "icon/Explore",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      224,
+      160,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Explo\u2026",
+      "truncated": true
+     }
+    },
+    {
+     "hit": "terminal",
+     "id": "icon/Console",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      224,
+      64,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Conso\u2026",
+      "truncated": true
+     }
+    },
+    {
+     "hit": "lock",
+     "id": "icon/Secure",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      224,
+      256,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Secure",
+      "truncated": false
+     }
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-heading",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      24,
+      320,
+      200,
+      96
+     ]
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-sound",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      24,
+      432,
+      200,
+      96
+     ]
+    }
+   ],
+   "height": 768,
+   "ink": {
+    "icon/Console": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "icon/Explore": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "icon/Secure": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "panel/action#0": {
+     "bbox": [
+      422,
+      9,
+      496,
+      45
+     ],
+     "contacts": []
+    },
+    "panel/clock#0": {
+     "bbox": [
+      1185,
+      21,
+      1260,
+      35
+     ],
+     "contacts": []
+    },
+    "panel/gap#0": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#1": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#2": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#3": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#4": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/label#0": {
+     "bbox": [
+      15,
+      21,
+      206,
+      35
+     ],
+     "contacts": []
+    },
+    "panel/label#1": {
+     "bbox": [
+      689,
+      21,
+      844,
+      35
+     ],
+     "contacts": []
+    },
+    "panel/launcher#0": {
+     "bbox": [
+      282,
+      21,
+      341,
+      35
+     ],
+     "contacts": []
+    },
+    "panel/network#0": {
+     "bbox": [
+      980,
+      21,
+      1025,
+      35
+     ],
+     "contacts": []
+    }
+   },
+   "invariant_violations": [],
+   "logical_size": [
+    1366,
+    768
+   ],
+   "panel_height": 56,
+   "panel_thickness": 56,
+   "panel_top": true,
+   "reference_file": "orbit-composer-1366x768-scale-1-0.png",
+   "reference_sha256": "afb449a8456d660c452c969f57b45dca77fe6c54b7eaccd326244181004f4512",
+   "scale": 1.0,
+   "width": 1366
+  },
+  "orbit-composer/1366x768@1.25": {
+   "components": [
+    {
+     "hit": null,
+     "id": "panel/label#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      0,
+      0,
+      275,
+      70
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      290,
+      0,
+      15,
+      70
+     ]
+    },
+    {
+     "hit": "Launcher",
+     "id": "panel/launcher#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      320,
+      0,
+      140,
+      70
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#1",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      475,
+      0,
+      15,
+      70
+     ]
+    },
+    {
+     "hit": "Action(0)",
+     "id": "panel/action#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      505,
+      0,
+      265,
+      70
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#2",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      770,
+      0,
+      25,
+      70
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#3",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      810,
+      0,
+      15,
+      70
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/label#1",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      840,
+      0,
+      235,
+      70
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#4",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      1090,
+      0,
+      15,
+      70
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/network#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      1206,
+      0,
+      160,
+      70
+     ]
+    },
+    {
+     "hit": "applications",
+     "id": "icon/Explore",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      140,
+      200,
+      130,
+      110
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Explo\u2026",
+      "truncated": true
+     }
+    },
+    {
+     "hit": "terminal",
+     "id": "icon/Console",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      140,
+      80,
+      130,
+      110
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Conso\u2026",
+      "truncated": true
+     }
+    },
+    {
+     "hit": "lock",
+     "id": "icon/Secure",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      140,
+      320,
+      130,
+      110
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Secure",
+      "truncated": false
+     }
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-heading",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      0,
+      470,
+      250,
+      120
+     ]
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-sound",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      0,
+      600,
+      250,
+      120
+     ]
+    }
+   ],
+   "height": 768,
+   "ink": {
+    "icon/Console": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "icon/Explore": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "icon/Secure": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "panel/action#0": {
+     "bbox": [
+      527,
+      11,
+      620,
+      56
+     ],
+     "contacts": []
+    },
+    "panel/gap#0": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#1": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#2": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#3": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#4": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/label#0": {
+     "bbox": [
+      19,
+      26,
+      257,
+      44
+     ],
+     "contacts": []
+    },
+    "panel/label#1": {
+     "bbox": [
+      861,
+      26,
+      1055,
+      44
+     ],
+     "contacts": []
+    },
+    "panel/launcher#0": {
+     "bbox": [
+      352,
+      26,
+      426,
+      44
+     ],
+     "contacts": []
+    },
+    "panel/network#0": {
+     "bbox": [
+      1257,
+      2,
+      1366,
+      68
+     ],
+     "contacts": [
+      "top",
+      "right",
+      "bottom"
+     ]
+    }
+   },
+   "invariant_violations": [],
+   "logical_size": [
+    1093,
+    614
+   ],
+   "panel_height": 56,
+   "panel_thickness": 70,
+   "panel_top": true,
+   "reference_file": "orbit-composer-1366x768-scale-1-25.png",
+   "reference_sha256": "07a9c87c2908770a25c251086b312358bb9581674d62c52380863a496236c972",
+   "scale": 1.25,
+   "width": 1366
+  },
+  "orbit-composer/1920x1080@1.00": {
+   "components": [
+    {
+     "hit": null,
+     "id": "panel/label#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      0,
+      0,
+      220,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      232,
+      0,
+      12,
+      56
+     ]
+    },
+    {
+     "hit": "Launcher",
+     "id": "panel/launcher#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      256,
+      0,
+      112,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#1",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      380,
+      0,
+      12,
+      56
+     ]
+    },
+    {
+     "hit": "Action(0)",
+     "id": "panel/action#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      404,
+      0,
+      212,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#2",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      826,
+      0,
+      20,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#3",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      858,
+      0,
+      12,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/label#1",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      882,
+      0,
+      188,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/gap#4",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      1082,
+      0,
+      12,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/network#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      1492,
+      0,
+      128,
+      56
+     ]
+    },
+    {
+     "hit": "Clock",
+     "id": "panel/clock#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      1632,
+      0,
+      288,
+      56
+     ]
+    },
+    {
+     "hit": "applications",
+     "id": "icon/Explore",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      336,
+      160,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Explo\u2026",
+      "truncated": true
+     }
+    },
+    {
+     "hit": "terminal",
+     "id": "icon/Console",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      336,
+      64,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Conso\u2026",
+      "truncated": true
+     }
+    },
+    {
+     "hit": "lock",
+     "id": "icon/Secure",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      336,
+      256,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Secure",
+      "truncated": false
+     }
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-heading",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      24,
+      320,
+      200,
+      96
+     ]
+    },
+    {
+     "hit": null,
+     "id": "widget/desk-sound",
+     "interactive": false,
+     "kind": "widget",
+     "rect": [
+      24,
+      432,
+      200,
+      96
+     ]
+    }
+   ],
+   "height": 1080,
+   "ink": {
+    "icon/Console": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "icon/Explore": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "icon/Secure": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "panel/action#0": {
+     "bbox": [
+      422,
+      9,
+      496,
+      45
+     ],
+     "contacts": []
+    },
+    "panel/clock#0": {
+     "bbox": [
+      1739,
+      21,
+      1814,
+      35
+     ],
+     "contacts": []
+    },
+    "panel/gap#0": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#1": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#2": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#3": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/gap#4": {
+     "bbox": null,
+     "contacts": []
+    },
+    "panel/label#0": {
+     "bbox": [
+      15,
+      21,
+      206,
+      35
+     ],
+     "contacts": []
+    },
+    "panel/label#1": {
+     "bbox": [
+      899,
+      21,
+      1054,
+      35
+     ],
+     "contacts": []
+    },
+    "panel/launcher#0": {
+     "bbox": [
+      282,
+      21,
+      341,
+      35
+     ],
+     "contacts": []
+    },
+    "panel/network#0": {
+     "bbox": [
+      1534,
+      21,
+      1579,
+      35
+     ],
+     "contacts": []
+    }
+   },
+   "invariant_violations": [],
+   "logical_size": [
+    1920,
+    1080
+   ],
+   "panel_height": 56,
+   "panel_thickness": 56,
+   "panel_top": true,
+   "reference_file": "orbit-composer-1920x1080-scale-1-0.png",
+   "reference_sha256": "ac149e21bf855d99bee7135300a93ae607e9ffae267c3bc589282c15a9eb546c",
+   "scale": 1.0,
+   "width": 1920
+  },
+  "orbit-composer/640x480@1.00": {
+   "components": [
+    {
+     "hit": "Launcher",
+     "id": "panel/launcher#0",
+     "interactive": true,
+     "kind": "panel_item",
+     "rect": [
+      0,
+      0,
+      112,
+      56
+     ]
+    },
+    {
+     "hit": null,
+     "id": "panel/audio#0",
+     "interactive": false,
+     "kind": "panel_item",
+     "rect": [
+      512,
+      0,
+      128,
+      56
+     ]
+    },
+    {
+     "hit": "applications",
+     "id": "icon/Explore",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      0,
+      160,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Explo\u2026",
+      "truncated": true
+     }
+    },
+    {
+     "hit": "terminal",
+     "id": "icon/Console",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      0,
+      64,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Conso\u2026",
+      "truncated": true
+     }
+    },
+    {
+     "hit": "lock",
+     "id": "icon/Secure",
+     "interactive": true,
+     "kind": "icon",
+     "rect": [
+      0,
+      256,
+      104,
+      88
+     ],
+     "text": {
+      "ink_width": 96,
+      "plate_width": 100,
+      "shown": "Secure",
+      "truncated": false
+     }
+    }
+   ],
+   "height": 480,
+   "ink": {
+    "icon/Console": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "icon/Explore": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "icon/Secure": {
+     "bbox": null,
+     "contacts": [],
+     "textured": true
+    },
+    "panel/audio#0": {
+     "bbox": [
+      554,
+      21,
+      599,
+      35
+     ],
+     "contacts": []
+    },
+    "panel/launcher#0": {
+     "bbox": [
+      26,
+      21,
+      85,
+      35
+     ],
+     "contacts": []
+    }
+   },
+   "invariant_violations": [],
+   "logical_size": [
+    640,
+    480
+   ],
+   "panel_height": 56,
+   "panel_thickness": 56,
+   "panel_top": true,
+   "reference_file": "orbit-composer-640x480-scale-1-0.png",
+   "reference_sha256": "4b1063a6267a495f3f34044e5226ae79bcfce2ff82181e81b42e6e6363935ada",
+   "scale": 1.0,
+   "width": 640
+  }
+ },
+ "schema_version": 1,
+ "scope": "Heritage Composer and Orbit Composer Creator drafts, installed through the real RicePack path and rendered by the real isolated headless labwc + riceplate-native (pixman) at 640x480@1.0, 1366x768@1.0, 1920x1080@1.0 and 1366x768@1.25; closed menu, no windows, no pointer interaction",
+ "tolerances": {
+  "changed_pixel_ratio_outside_volatile": {
+   "basis": "max over 5 real runs x 8 rice/size classes against the reference run (run 1); plus the stated margin",
+   "margin": 0.0005,
+   "measured_max": 0.0,
+   "unit": "fraction of frame pixels",
+   "value": 0.0005
+  },
+  "geometry_px": {
+   "basis": "max over 5 real runs x 8 rice/size classes against the reference run (run 1); plus the stated margin",
+   "margin": 1,
+   "measured_max": 0,
+   "unit": "px",
+   "value": 1
+  },
+  "ink_bbox_px": {
+   "basis": "max over 5 real runs x 8 rice/size classes against the reference run (run 1); plus the stated margin",
+   "margin": 2,
+   "measured_max": 1,
+   "unit": "px",
+   "value": 3
+  },
+  "max_channel_delta_outside_volatile": {
+   "basis": "max over 5 real runs x 8 rice/size classes against the reference run (run 1); plus the stated margin",
+   "margin": 8,
+   "measured_max": 0,
+   "unit": "0-255 channel levels",
+   "value": 8
+  },
+  "panel_thickness_px": {
+   "basis": "max over 5 real runs x 8 rice/size classes against the reference run (run 1); plus the stated margin",
+   "margin": 1,
+   "measured_max": 0,
+   "unit": "px",
+   "value": 1
+  }
+ }
+}

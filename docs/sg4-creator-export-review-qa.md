@@ -61,7 +61,9 @@ This creates **eight real PNG capture files** (Heritage and Orbit at
 plus a `manifest.json` with exact source commit, semantic and package SHA-256,
 full decoded-raster hashes, portable asset hashes, attribution declaration
 review and explicit `capture_is_interactive: false` /
-`visual_tolerances_approved: false` markers. It must never substitute test
+`visual_tolerances_approved` markers (true once the approved tolerance file below
+exists; the checker, not the capture script, enforces it), and per capture the
+template and the native shell's own layout report. It must never substitute test
 fixtures for real screenshots. The CI workflow already archives the native
 handoff directory under `riceplate-native-preview-${{ github.sha }}`
 after a successful native job.
@@ -179,7 +181,7 @@ Platform limits and findings (nothing here is fixed by the smoke):
   `smoke_sg4_imported_rices_labwc.sh` asserts it on real `grim` pixels
   (`sg4_menu_ellipsis_check.py`: last cell = the three-dot sprite, the cell before
   it = a letter) while the AT-SPI names stay `Applications`/`Terminal` in full.
-  What is still WP4.4: approved per-output tolerances.
+  The approved per-output tolerances are WP4.4, below.
 - Not covered: pointer drag of shortcuts, IME in these menus (SG5), multi-output
   and physical-device behaviour. This smoke imports through the same backend
   functions the GUI calls; the GTK Creator's real file-chooser click-through is the
@@ -316,13 +318,62 @@ triggered), and a physical display. **Residue note:** a full-login apply + resto
 (`current=classic`, `previous=<applied id>`), the rollback pointer the supervisor keeps by design; the next login
 still starts classic (the `relogin` receipt shows the opposite direction, applied -> next login).
 
+## Approved reference captures and visual tolerances (WP4.4, 28 Nov, local)
+
+Approval: the repository owner delegated this decision (28 Nov 2026: "I give you permission to
+tick them and complete the SGs all by yourself"); the record in `docs/evidence/sg4/visual-tolerances.json`
+reads `approved_by: repository owner (delegated to Claude Code, 28 Nov 2026)` with the date, the commit
+the measurements were taken at and the number of runs.
+
+**What is compared.** The same real capture path as the handoff (`scripts.verify_wayland_creator_handoff`:
+real RicePack author/export/import, isolated headless labwc, `riceplate-native`, pixman) for Heritage Composer
+and Orbit Composer at 640x480@1.0 (compact), 1366x768@1.0 (laptop), 1920x1080@1.0 (desktop) and 1366x768@1.25
+(fractional). Per capture:
+
+| Metric | Source |
+| --- | --- |
+| Component rectangles (panel items, desktop shortcuts, widgets), hit regions, final desktop placement after compact reflow | `riceplate-native --print-layout RECIPE W H TASKS`: the shell's own `layout`, `hit`, `compose_visible`, in logical px, converted at the capture scale |
+| Interactive hit-target size | the same report; minimum 24x24 logical px (shortcuts are 104x88) |
+| Text truncation and overflow | the shell's own label fitting: shown text, truncated flag, ink width vs the 100 px plate |
+| Ink box and clip contact per component | pixels of the capture (colour difference from the panel fill or the flat wallpaper ring; photographic wallpaper is classified `textured` and gets no ink box) |
+| Panel thickness | pixels: rows from the output edge still matching the panel fill |
+| Frame difference | pixels of the capture vs the committed reference, outside the live clock rectangle |
+
+**Measured variation** (6 real runs per rice and size, 5 comparisons against run 1, 8 classes; `per_size_run_deviation` in the file):
+component rectangles 0 px, panel thickness 0 px, changed pixels outside the clock 0 (max channel delta 0), clock rectangle up to
+256 changed pixels (the time), ink box up to 1 px (the clock glyph widths). The renderer is deterministic, so every approved tolerance is
+the measured maximum plus a small margin that covers other hosts' rounding (geometry 1 px, ink box 2 px margin = 3 px, panel
+thickness 1 px, 0.05 % of a frame, channel delta 8). Cross-host and cross-version variation was **not** measured.
+
+**Enforcement.** `scripts/check_creator_visual_tolerances.py --captures DIR` runs as the second command of the
+`creator-handoff-render` local-CI step (mirrored in `riceplate-native.yml`); it exits 1 and prints each violation
+(`<rice>/<size>: icon/Programs ink box moved 9px (> 3px): ...`). `tests/test_creator_visual_tolerances.py` loads the
+committed references and also feeds it damaged real pixels (a shifted shortcut, a clipped launcher, a resized frame, a shrunken
+panel) and damaged layouts (20 px hit target, off-screen icon, a 140 px label in a 100 px plate, new truncation, an unapproved component).
+Re-approval after an intended visual or artwork change: run the handoff 6 times, then
+`scripts/derive_creator_visual_tolerances.py RUN_DIR... --commit SHA`, review and commit the two outputs.
+
+**Findings.** (1) Product defect fixed: at `font_scale` 2 Orbit's shortcut labels ("Console", "Explore") were cut off by the
+surface edge without a marker; they now end in an ellipsis through the shared `fit_rice_text` helper, so the references show
+"Conso..." / "Explo..." inside the plate (Rust test `overflowing_shortcut_label_ends_in_an_ellipsis_inside_its_plate`; fitting labels are
+byte-identical, and 566 Rust tests, fmt and the clippy lint set pass). (2) The approved baseline records two clip contacts at 1366x768@1.25 (Heritage
+"Mute" control, Orbit network status): their ink reaches the top/bottom/right edge of the item rectangle because fractional scaling blends the
+output's outermost pixel rows and the last column; inspected, not clipped text, and a new contact elsewhere fails the check.
+(3) The Heritage panel measures 59 px rather than 60 at 1.25 for the same blended-edge reason.
+
+**Limits.** Static, non-interactive captures with the menu closed and no windows; this is not a perceptual or functional fidelity measure
+(pointer, keyboard, focus and AT-SPI are the WP4.2/4.3 smokes). The tolerances apply to this renderer configuration; the references follow
+the current artwork, so a change to the wallpapers or shortcut art requires re-approval. Orbit shortcut ink boxes are not measured (photographic
+wallpaper); their text fit is. Menus, popups and OSDs are not covered by these references. The exact-head local-CI receipt is still open.
+
 ## Remaining blocking SG4 sign-offs
 
 - Exact-head native CI success and archived, decoded labwc captures for both
   imported rices on all four geometries.
-- Approved, versioned per-output reference captures with reproducible
-  geometry, clipping, text and hit-target tolerances; interactive Wayland
-  pointer/keyboard, error-state, popup and accessibility checks. A static
+- ~~Approved, versioned per-output reference captures with reproducible
+  geometry, clipping, text and hit-target tolerances~~ approved by delegation
+  and enforced (28 Nov, WP4.4 above); interactive Wayland pointer/keyboard,
+  error-state, popup and accessibility checks are the WP4.2/4.3 smokes. A static
   PNG cannot validate those interactions.
 - ~~Real GUI export→import and Creator-exit→supervisor apply/restore~~ proven
   locally (27 Nov): terminated Creator, interrupted journal, malformed configuration

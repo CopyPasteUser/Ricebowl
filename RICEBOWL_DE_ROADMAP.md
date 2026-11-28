@@ -3141,3 +3141,17 @@ platform limits (pointer modifiers, no runtime output creation in headless
 labwc) in `docs/sg1-control-state-inventory.md`. Not claimed: exact-head CI,
 physical-device checks, a visible loading indicator for running helpers. SG1
 remains open.
+
+### SG4 approved visual tolerances for the two Creator rices (28 November 2026; local evidence)
+
+WP4.4 is done by the owner's delegation. Heritage and Orbit Composer were rendered 6 times each
+at 640x480, 1366x768, 1920x1080 and 1366x768@1.25 through the real handoff path; layout, panel
+thickness and all pixels outside the live clock were identical run to run, so the approved
+tolerances (1 px geometry, 3 px ink box, 0.05 % frame difference, hit target >= 24x24 logical px,
+no label wider than its plate) are the measured maximum plus a small stated margin, stored with 8
+committed real reference captures in `docs/evidence/sg4/visual-tolerances.json`. The check runs in
+the `creator-handoff-render` local-CI step and has negative tests on shifted/clipped pixels. New
+`riceplate-native --print-layout` exposes the shell's own layout/hit geometry. The measurement
+exposed a real defect (Orbit shortcut labels cut off at `font_scale` 2), now an ellipsis. Not
+claimed: perceptual or interaction fidelity, cross-host variation, menus/popups, an exact-head
+receipt. SG4 stays 2/4 until the receipt and the remaining sign-offs (rights audit) land.

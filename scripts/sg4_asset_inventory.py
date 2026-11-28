@@ -34,7 +34,9 @@ ASSET_EXT = frozenset((
     ".avif", ".xpm", ".xbm", ".cur", ".ttf", ".otf", ".ttc", ".woff", ".woff2", ".pcf", ".bdf",
     ".ogg", ".oga", ".wav", ".mp3", ".flac", ".webm", ".mp4"))
 SKIP_DIRS = frozenset((".git", "target", "__pycache__", "node_modules", ".claude", ".venv"))
-SKIP_PREFIXES = ("docs/evidence/local-ci/",)
+# Captures of the real renderer kept as visual-QA evidence (WP4.4); they are test
+# evidence derived from inventoried artwork, not shipped assets.
+SKIP_PREFIXES = ("docs/evidence/local-ci/", "docs/evidence/sg4/reference-captures/")
 TEXT_EXT = frozenset((".py", ".rs", ".json", ".sh", ".css", ".toml", ".md", ".in", ".desktop", ".conf"))
 
 SELF_REFERENCES = frozenset(("scripts/sg4_asset_inventory.py", "tests/test_sg4_asset_inventory.py"))
