@@ -3,132 +3,236 @@
 [← RiceBowl](../../README.md) · [Wayland setup](../../WAYLAND.md) ·
 [XP Luna parity](../../WAYLAND_XP_LUNA_PARITY.md) · [XFCE/X11 gallery](../current/README.md)
 
-**Real labwc + native Rust RicePlate captures, not rendered mockups.**
-They were recorded in an isolated headless compositor with a pixman renderer
-and virtual input. They show the experimental Wayland desktop, **not**
-physical-hardware acceptance or completed Windows XP fidelity.
+RiceBowl's Wayland desktop is an **opt-in preview built on labwc**; the XFCE/X11
+desktop stays the supported default. Every image here is a **real frame** from a
+**headless labwc** compositor (pixman renderer, virtual pointer and keyboard) running
+the real native `riceplate-native` binary and real clients (RiceSpice, RicePop with
+Mako 1.11, Rice Creator, foot, Thunar). Nothing is a mockup, drawn or retouched.
+This is **not physical-hardware evidence** and not a claim of finished Windows XP
+fidelity. No hardware, GPU, IME, mixed-DPI or login-session result is implied.
 
-> **Recapture (28 November 2026):** after the original-artwork replacement, the Luna previews that showed the old wallpaper were re-captured from a local run of the same native smoke scripts (genuine headless labwc + RicePlate; provenance in [`recapture-20261128-provenance.json`](recapture-20261128-provenance.json) and [`luna-gallery-provenance-20261113.json`](luna-gallery-provenance-20261113.json)). Older dated captions below still cite the original CI runs for their text; those images now come from the local recapture. A few historical comparison images (for example `luna-fidelity-*`, `luna-ui-font-*`, `luna-menu*`, `luna-font`, `luna-pointer-find-paged-counter`) still show the previous wallpaper and are pending re-capture.
+Several harnesses run with no wallpaper (a black desktop). That is the harness, not the
+rice: each caption says when that applies.
 
-> **Orbit recapture (28 November 2026, after `ea1daeb` and `3596b51`):** `orbit.webp` is now a plain downscale of the real 1366×768 `orbit-studio-v10` frame from a local `scripts/verify_wayland_creator_examples.py` run (isolated labwc + RicePlate + grim); provenance in [`recapture-20261128-orbit-provenance.json`](recapture-20261128-orbit-provenance.json). `heritage.webp` does not show replaced art and is unchanged.
+## Current gallery (28 Nov 2026, main@b686ba2)
 
-## XP Luna · Live XDG file desktop (14 November 2026)
+52 images, all captured on 28 Nov 2026 from `main` at
+[`b686ba2`](https://github.com/CopyPasteUser/Ricebowl/commit/b686ba2f1c71e6807a6dac9e6d540981574f1419)
+(plus the capture hooks added in the commit that adds them) with labwc 0.7.1 (the Run-field
+frames use the 0.7.2 IME build from the SG5 pin). Per-image script, exact command, source PNG
+and SHA-256, rice, size, scale, crop and capture time are in
+[`gallery-20261128-provenance.json`](gallery-20261128-provenance.json). Frames are 1366×768 at
+scale 1.0 unless the caption says otherwise.
 
-These **four new 1366×768 screenshots** come from the *same actual native labwc + RicePlate compositor session* in [successful capture CI #43593535063](https://github.com/CopyPasteUser/Ricebowl/actions/runs/43593535063). The tested source is [`0779d2e0`](https://github.com/CopyPasteUser/Ricebowl/commit/0779d2e0b903db496105d0f6be2f7b7b166509c8); none of the desktop surfaces was mocked, drawn, retouched or composited into these screenshots. The CI-only test directory and file names are disposable.
+### XP Luna desktop, Start menu and popups
 
-| Before external file creation | New file appears through live inotify refresh |
+All with the `xp-luna-columns` rice.
+
+| Desktop | Two-column Start menu |
 | :---: | :---: |
-| [![Actual native XP Luna desktop before the new XDG file is created](luna-file-desktop-before-20261114.webp)](luna-file-desktop-before-20261114.webp) | [![Native XP Luna desktop with an externally added file appearing as a real compositor icon](luna-file-desktop-live-20261114.webp)](luna-file-desktop-live-20261114.webp) |
+| [![XP Luna desktop with icons, wallpaper, Start button, quick-launch buttons, task area and tray](luna-desktop-20261128.webp)](luna-desktop-20261128.webp) | [![XP Luna Start menu with Places and Session columns](luna-start-menu-20261128.webp)](luna-start-menu-20261128.webp) |
+| Desktop, taskbar and tray. | Start menu opened by a pointer click. |
 
-| Real compositor pointer-selected file | Dynamically added real folder |
+| All Programs (1024×768) | Find (1024×768) |
 | :---: | :---: |
-| [![Real selected XDG file icon on the native XP Luna desktop](luna-file-desktop-selected-20261114.webp)](luna-file-desktop-selected-20261114.webp) | [![New XDG folder displayed on the native XP Luna desktop](luna-file-desktop-folder-20261114.webp)](luna-file-desktop-folder-20261114.webp) |
+| [![All Programs page listing 16 programs, opened with pointer input](luna-all-programs-20261128.webp)](luna-all-programs-20261128.webp) | [![Find page with results 1 to 4 of 12](luna-start-find-20261128.webp)](luna-start-find-20261128.webp) |
+| All Programs (16), pointer navigation. | Find page, results 1–4 of 12. |
 
-The native smoke verifies double-click and keyboard activation, actual file additions and removal, and the RiceField folder opener's **exact command arguments**. The file manager is substituted by an isolated argv-recording shim during these captures: **the screenshots do not show a real RiceField window**. Dangerous `.desktop` launchers and symlinks remain non-executable. There is no physical Mint/GPU/IME sign-off.
-
-[Source/preview SHA-256 provenance](luna-file-desktop-provenance-20261114.json) records all source PNG hashes, WebP hashes, source commit, frame size and measured pixel changes. The screenshots were converted to WebP without drawing additional UI elements.
-
-
-## XP Luna · Sprint 3: Visuelle Fidelity 2.0 (13 November 2026)
-
-Source: successful [Native RicePlate CI run #43384733571](https://github.com/CopyPasteUser/Ricebowl/actions/runs/43384733571),
-on verified commit
-[2d5ba729](https://github.com/CopyPasteUser/Ricebowl/commit/2d5ba729cf24fe0a9d5d05177325acd9bb215a60),
-the code under review in [Sprint 3 PR #338](https://github.com/CopyPasteUser/Ricebowl/pull/338).
-The matching [Tests #43384739750](https://github.com/CopyPasteUser/Ricebowl/actions/runs/43384739750)
-and [Wayland session preview #43384739847](https://github.com/CopyPasteUser/Ricebowl/actions/runs/43384739847)
-also passed. Each preview links to its checked-in WebP.
-
-The updated set highlights the unselected desktop icon label shadow, the
-native two-column Start menu and more faithful labwc titlebar. All captures
-are real compositor output; no generated/mock screenshot is mixed in.
-
-| Desktop and taskbar | Two-column Start menu |
+| Saved (1024×768) | Calendar |
 | :---: | :---: |
-| [![Native Wayland XP Luna desktop with shortcut icons and taskbar](luna-desktop-20261113.webp)](luna-desktop-20261113.webp) | [![Native XP Luna two-column Start menu](luna-start-20261113.webp)](luna-start-20261113.webp) |
+| [![Saved page showing one pinned action, My Computer](luna-start-saved-20261128.webp)](luna-start-saved-20261128.webp) | [![Calendar popup for November 2026 with the 28th highlighted](luna-calendar-20261128.webp)](luna-calendar-20261128.webp) |
+| Saved page after pinning "My Computer" with a right click. | Taskbar calendar popup, November 2026. |
 
-| All Programs · pointer navigation | Taskbar calendar |
+| Tray clock popup | Shortcut context menu |
 | :---: | :---: |
-| [![All Programs page navigated with genuine Wayland pointer input](luna-all-programs-20261113.webp)](luna-all-programs-20261113.webp) | [![Calendar panel beside a real terminal window on the native desktop](luna-calendar-20261113.webp)](luna-calendar-20261113.webp) |
+| [![Date and Time tray popup with Adjust Date/Time and Taskbar Properties](luna-tray-popup-20261128.webp)](luna-tray-popup-20261128.webp) | [![Context menu of the Recycle Bin shortcut: Open, Next display, All displays, Reset position, Properties](luna-shortcut-context-20261128.webp)](luna-shortcut-context-20261128.webp) |
+| Tray clock popup: Adjust Date/Time…, Taskbar Properties…. | Right-click menu of the Recycle Bin shortcut. |
 
-| Desktop shortcut context menu | Shortcut properties |
+| Shortcut Properties | Help and Support |
 | :---: | :---: |
-| [![Recycle Bin shortcut context menu opened by right-click](luna-context-20261113.webp)](luna-context-20261113.webp) | [![Native shortcut properties opened through the context menu](luna-properties-20261113.webp)](luna-properties-20261113.webp) |
+| [![Read-only Properties dialog for the Recycle Bin shortcut](luna-shortcut-properties-20261128.webp)](luna-shortcut-properties-20261128.webp) | [![Help and Support dialog](luna-help-support-20261128.webp)](luna-help-support-20261128.webp) |
+| Read-only Properties dialog (Recycle Bin, virtual folder). | Help and Support dialog. |
 
-| Help & Support | Run dialog |
-| :---: | :---: |
-| [![Native XP-inspired Help and Support dialog](luna-help-20261113.webp)](luna-help-20261113.webp) | [![Run dialog with text entered through a virtual Wayland keyboard](luna-run-20261113.webp)](luna-run-20261113.webp) |
-
-| XP Luna 2.0 · actual labwc window titlebar |
+| Run dialog |
 | :---: |
-| [![Actual labwc XWayland test client with XP Luna 2.0 cobalt titlebar and preserved window-button geometry](luna-titlebar-20261113.webp)](luna-titlebar-20261113.webp) |
+| [![Run dialog with abcd typed through a virtual keyboard](luna-run-dialog-20261128.webp)](luna-run-dialog-20261128.webp) |
+| Run dialog with "abcd" typed by a virtual keyboard. |
 
-The [provenance record](luna-gallery-provenance-20261113.json) pins every
-original PNG filename, exact source commit, CI run, framebuffer dimensions,
-SHA-256 of the source and SHA-256 of the published WebP. All nine previews
-come from [the verified-artifact importer](../../scripts/import_native_wayland_gallery.py).
-No desktop element was added or painted after capture. Existing WebP
-URLs were retained and the titlebar view is new.
+### XP Luna file desktop
 
-The earlier [first fidelity pass PR #335](https://github.com/CopyPasteUser/Ricebowl/pull/335)
-has already been merged; Sprint 3 continues that work in native RicePlate.
-These images show the verified Sprint 3 source commit, **not** hardware QA.
+The XDG file-desktop harness runs the Luna recipe **without a wallpaper** and substitutes the
+folder opener with an argv-recording test shim; no file manager window is pictured.
 
-
-## Native input interactions
-
-| Find after pointer click | Saved after context-menu pin |
+| Before | External file appears |
 | :---: | :---: |
-| [![Find page opened through Wayland pointer input](luna-pointer-find.webp)](luna-pointer-find.webp) | [![Saved actions populated by genuine right-click](luna-saved-pinned-rightclick.webp)](luna-saved-pinned-rightclick.webp) |
+| [![Luna desktop icons before an external file is created](luna-file-desktop-before-20261128.webp)](luna-file-desktop-before-20261128.webp) | [![A file created outside RiceBowl shown as a desktop icon](luna-file-desktop-live-20261128.webp)](luna-file-desktop-live-20261128.webp) |
+| Icons before the external change. | A file created outside RiceBowl appears live. |
 
-Source: [Find/Back CI #42973287104](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42973287104) ·
-[Pin/unpin CI #42977523704](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42977523704).
-These are earlier tested interactions, not captures from the gallery revision.
-
-## Resolution, scaling and window frames
-
-| 1024×768 | 1920×1080 | 125% output scale |
-| :---: | :---: | :---: |
-| [![Native Start menu at 1024 by 768](luna-live-1024.webp)](luna-live-1024.webp) | [![Native Start menu at Full HD](luna-live-fullhd.webp)](luna-live-fullhd.webp) | [![Native Start menu at 125 percent output scale](luna-live-scale125.webp)](luna-live-scale125.webp) |
-
-[Live output reconfiguration CI #42963768429](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42963768429).
-The Full HD preview is downscaled for viewing; original PNGs are in its
-CI artifact. This does not establish mixed-DPI hardware support.
-
-| Default XWayland frame | Optional Luna-colored frame |
+| Icon selected | Folder added |
 | :---: | :---: |
-| [![Default labwc server-side XWayland frame](luna-window-default.webp)](luna-window-default.webp) | [![Luna-inspired server-side XWayland frame](luna-window-chrome.webp)](luna-window-chrome.webp) |
+| [![A desktop file icon selected with the pointer](luna-file-desktop-selected-20261128.webp)](luna-file-desktop-selected-20261128.webp) | [![A new folder icon on the desktop and a Could not open item notice](luna-file-desktop-folder-20261128.webp)](luna-file-desktop-folder-20261128.webp) |
+| File icon selected with the pointer. | A new folder icon after a double click; the top-right "Could not open item" notice is what this harness (test opener shim) shows. |
 
-[Window chrome CI #42907311728](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42907311728).
-This only covers tested server-side decorations, not arbitrary client-side
-decorated windows.
+### XP Luna window frames and taskbar with real app windows
 
-## Other experimental Wayland compositions
-
-| Orbit Studio | Heritage Modern |
+| Luna taskbar with foot and Thunar | Default labwc frame |
 | :---: | :---: |
-| [![Native Orbit Studio composition](orbit.webp)](orbit.webp) | [![Native Heritage Modern composition](heritage.webp)](heritage.webp) |
+| [![XP Luna taskbar with a real foot terminal and a real GTK3 Thunar window as task buttons](luna-taskbar-windows-20261128.webp)](luna-taskbar-windows-20261128.webp) | [![XWayland test client in the default labwc server-side frame](luna-window-frame-default-20261128.webp)](luna-window-frame-default-20261128.webp) |
+| Real foot (Wayland) and Thunar (GTK3, Wayland) windows, one task button each. The wallpaper comes from swaybg, as in the session. The Thunar path shows the harness's temporary directory. | XWayland test client with the default labwc frame. |
 
-Source: [creator example CI #42625109733](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42625109733).
+| Luna frame |
+| :---: |
+| [![The same client with the Luna cobalt titlebar](luna-window-frame-luna-20261128.webp)](luna-window-frame-luna-20261128.webp) |
+| The same client after the optional Luna labwc theme is applied. Only server-side decorations are covered; client-side-decorated apps are not. |
 
-## Settings screenshots and capture limits
+### Chrome rice
 
-The separate GTK3 Control Panel client has genuine Xvfb screenshots in
-[Tests CI #43368674304](https://github.com/CopyPasteUser/Ricebowl/actions/runs/43368674304),
-including luna-control-panel-home.png and luna-control-panel-taskbar.png.
-The keyboard-search version also produced luna-control-panel-search.png in
-[Tests CI #43375407093](https://github.com/CopyPasteUser/Ricebowl/actions/runs/43375407093).
-They are **GTK/Xvfb screenshots, not native labwc compositor captures**.
+The built-in `chrome` recipe sets no wallpaper, so the desktop is black.
 
-Headless CI cannot confirm physical trackpad/keyboard input, real GPU
-rendering, Wayland login, audio/network hardware, suspend/resume,
-accessibility or pixel-perfect XP parity. For a capture of your own running
-Wayland session use the capture script with grim installed:
+| Apps launcher | Bottom bar with real windows |
+| :---: | :---: |
+| [![Chrome rice Apps launcher (fuzzel) listing installed applications over a black desktop](chrome-launcher-20261128.webp)](chrome-launcher-20261128.webp) | [![Chrome rice bottom bar listing a foot terminal and a Thunar window](chrome-taskbar-windows-20261128.webp)](chrome-taskbar-windows-20261128.webp) |
+| Apps launcher (fuzzel) listing real desktop entries, including the "RiceBowl CI Chrome Witness" test entry. | Real foot and Thunar windows listed in the centred task area. |
 
-    scripts/capture_wayland_panel.sh /absolute/new-capture.png
+### Visible failure notices and multiple outputs
 
-Existing files are never overwritten.
+Black desktops here are the SG1 harness (no wallpaper).
 
-See the [native CI workflow](../../.github/workflows/riceplate-native.yml),
-[engineering progress](../../WAYLAND_PROGRESS.md) and
+| Chrome tray failure | Luna Run failure |
+| :---: | :---: |
+| [![Chrome rice with a visible Tray, App did not respond failure notice at the top right](chrome-failure-notice-20261128.webp)](chrome-failure-notice-20261128.webp) | [![Luna Run dialog with the typed path and a red Program missing or denied line](luna-run-failure-20261128.webp)](luna-run-failure-20261128.webp) |
+| Failure notice "Tray / App did not respond" after a failing tray provider. | The Run dialog stays open with "Program missing or denied" for a non-executable file. |
+
+| Two outputs: first | Two outputs: second |
+| :---: | :---: |
+| [![First of two outputs with the Start menu open](luna-multi-output-first-20261128.webp)](luna-multi-output-first-20261128.webp) | [![Second of two outputs with the Start menu open](luna-multi-output-second-20261128.webp)](luna-multi-output-second-20261128.webp) |
+| First output (grim `-o`), Start menu open. | Second output, Start menu open; its taskbar also lists a Bulk Rename window. |
+
+### RiceSpice settings with denied and unavailable states
+
+Real GTK RiceSpice windows under labwc, cropped to the window (crop recorded in the provenance
+file). The provider calls are the smoke's private test providers, so states are forced on purpose.
+
+| Network: denied | Sound: unavailable |
+| :---: | :---: |
+| [![RiceSpice Network page with a Permission denied status line](settings-network-denied-20261128.webp)](settings-network-denied-20261128.webp) | [![RiceSpice Sound page saying PulseAudio is not running](settings-sound-unavailable-20261128.webp)](settings-sound-unavailable-20261128.webp) |
+| Status line: "Permission denied: the system did not authorize this change; nothing was changed". | "Audio devices unavailable: PulseAudio is not running"; no fake devices. |
+
+| Bluetooth: unavailable | Luna Control Panel: busy |
+| :---: | :---: |
+| [![RiceSpice Bluetooth page saying BlueZ is not running](settings-bluetooth-unavailable-20261128.webp)](settings-bluetooth-unavailable-20261128.webp) | [![Luna-styled Control Panel Taskbar and Start Menu page with a Working with system services line](settings-luna-control-panel-busy-20261128.webp)](settings-luna-control-panel-busy-20261128.webp) |
+| "Unavailable or denied: BlueZ is not running". | Taskbar and Start Menu page showing "Working with system services…" while a provider call is pending. |
+
+### RicePop notifications and OSD
+
+RicePop inbox driven by a **real Mako 1.11** and real D-Bus notifications; test
+text such as "Alpha" and the `sg3-private-…` bodies is the harness's. Black desktop (no wallpaper).
+
+| Luna inbox, live notifications | Volume OSD |
+| :---: | :---: |
+| [![Native RicePop inbox listing three active notifications with Mako toasts and a volume OSD](ricepop-luna-inbox-20261128.webp)](ricepop-luna-inbox-20261128.webp) | [![Luna volume OSD at 80 percent beside a Mako toast](ricepop-luna-volume-osd-20261128.webp)](ricepop-luna-volume-osd-20261128.webp) |
+| Inbox "Active (3)" with the matching toasts at top right and a 70% volume OSD overlapping the first toast. | Volume OSD at 80%. |
+
+| Brightness OSD | German inbox |
+| :---: | :---: |
+| [![Luna brightness OSD at 30 percent](ricepop-luna-brightness-osd-20261128.webp)](ricepop-luna-brightness-osd-20261128.webp) | [![German RicePop inbox: Benachrichtigungen, Aktiv, Früher](ricepop-luna-de-inbox-20261128.webp)](ricepop-luna-de-inbox-20261128.webp) |
+| Brightness OSD at 30% (private test backlight device). | `luna-de`: "Benachrichtigungen", "Aktiv (1)", "Früher (0)". |
+
+| German detail | German OSD |
+| :---: | :---: |
+| [![German notification detail with Aktionen and Entf Schließen](ricepop-luna-de-detail-20261128.webp)](ricepop-luna-de-detail-20261128.webp) | [![German volume OSD labelled Lautstärke at 80 percent](ricepop-luna-de-osd-20261128.webp)](ricepop-luna-de-osd-20261128.webp) |
+| Detail view: "Aktionen (2) - Enter zum Ausführen", footer "Esc Liste / R Neu laden / Entf Schließen". | Volume OSD labelled "Lautstärke", 80%. |
+
+| Arabic notification (RTL) | Hebrew notification (RTL) |
+| :---: | :---: |
+| [![Inbox row with an Arabic-first summary right-aligned](ricepop-luna-rtl-arabic-20261128.webp)](ricepop-luna-rtl-arabic-20261128.webp) | [![Inbox row with a Hebrew summary right-aligned](ricepop-luna-rtl-hebrew-20261128.webp)](ricepop-luna-rtl-hebrew-20261128.webp) |
+| Arabic-first summary right-aligned in its row; the toast at top right is the same notification. | Hebrew summary right-aligned in its row and toast. |
+
+### Native Run field with Hindi, CJK and RTL text
+
+Crops of the Run dialog from 1366×768 frames (exact dialog bounds). Text was typed through a virtual
+keyboard; glyphs come from trusted system-font fallback. These four frames are from the SG5 IME
+smoke on the pinned labwc 0.7.2 build.
+
+| Hindi | CJK |
+| :---: | :---: |
+| [![Run field showing Hindi text](run-field-hindi-20261128.webp)](run-field-hindi-20261128.webp) | [![Run field showing Japanese text](run-field-cjk-20261128.webp)](run-field-cjk-20261128.webp) |
+| Hindi text. | CJK text (日本語). |
+
+| Arabic (RTL) | Hebrew (RTL) |
+| :---: | :---: |
+| [![Run field with Arabic text right-aligned and the caret at the right](run-field-arabic-rtl-20261128.webp)](run-field-arabic-rtl-20261128.webp) | [![Run field with Hebrew text right-aligned and the caret at the right](run-field-hebrew-rtl-20261128.webp)](run-field-hebrew-rtl-20261128.webp) |
+| Arabic, right-aligned, caret at the logical start. | Hebrew, right-aligned, caret at the logical start. |
+
+### Rice Creator and imported rices
+
+| Creator (GTK) under labwc | Live apply unavailable |
+| :---: | :---: |
+| [![Rice Creator GTK window with the Heritage Composer template focused](creator-gtk-heritage-composer-20261128.webp)](creator-gtk-heritage-composer-20261128.webp) | [![Rice Creator showing Live change unavailable, no responsive supervisor](creator-gtk-live-apply-unavailable-20261128.webp)](creator-gtk-live-apply-unavailable-20261128.webp) |
+| Rice Creator under labwc with Heritage Composer focused by keyboard (1600×900 output). | Creator status line: "Live change unavailable: No responsive RiceBowl live Wayland supervisor" (no supervised session in this run). |
+
+| Heritage Composer applied | Heritage Composer menu |
+| :---: | :---: |
+| [![Imported Heritage Composer rice applied on a teal desktop](heritage-composer-applied-20261128.webp)](heritage-composer-applied-20261128.webp) | [![Heritage Composer launcher menu open](heritage-composer-menu-20261128.webp)](heritage-composer-menu-20261128.webp) |
+| Imported `heritage-composer-v10` applied. | Its launcher menu open. |
+
+| Orbit Composer applied | Orbit Composer menu |
+| :---: | :---: |
+| [![Imported Orbit Composer rice applied on a dark wave wallpaper](orbit-composer-applied-20261128.webp)](orbit-composer-applied-20261128.webp) | [![Orbit Composer launcher menu open](orbit-composer-menu-20261128.webp)](orbit-composer-menu-20261128.webp) |
+| Imported `orbit-composer-v10` applied. | Its launcher menu open (it overlaps the left widgets). |
+
+| Orbit Composer failure notice | Orbit Studio example |
+| :---: | :---: |
+| [![Orbit Composer with a Command, Could not run failure notice](orbit-composer-failure-20261128.webp)](orbit-composer-failure-20261128.webp) | [![Orbit Studio example rice](orbit-studio-20261128.webp)](orbit-studio-20261128.webp) |
+| "Command / Could not run" notice at top right (no wallpaper in this frame). | Orbit Studio example (`orbit-studio-v10`). |
+
+| Heritage Modern example |
+| :---: |
+| [![Heritage Modern example rice](heritage-modern-20261128.webp)](heritage-modern-20261128.webp) |
+| Heritage Modern example (`heritage-modern-v10`). |
+
+### Compact and fractional-scale frames
+
+| Compact 640×480: Orbit Composer | Compact 640×480: Heritage Composer |
+| :---: | :---: |
+| [![Orbit Composer on a 640 by 480 output with the menu open](orbit-composer-compact-640x480-20261128.webp)](orbit-composer-compact-640x480-20261128.webp) | [![Heritage Composer on a 640 by 480 output with the menu open](heritage-composer-compact-640x480-20261128.webp)](heritage-composer-compact-640x480-20261128.webp) |
+| 640×480 output (shown at native size): compact layout, menu open inside the output, no wallpaper. | The same compact output for Heritage Composer. |
+
+| Fractional scale 1.25 |
+| :---: |
+| [![Luna Start menu on a 1.25 scaled output](luna-start-menu-scale-125-20261128.webp)](luna-start-menu-scale-125-20261128.webp) |
+| XP Luna Start menu on a 1366×768 output at scale 1.25 (logical size about 1093×614). One headless output only; mixed-DPI is untested. |
+
+## Regenerate
+
+Run as a normal user (RiceBowl refuses root), after building
+`cargo build --release --locked --bins --examples` in `components/riceplate-wayland`. One
+compositor at a time. The smokes keep their frames when a `*_KEEP_DIR` variable is set:
+
+    env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh   # dist/riceplate-native-preview
+    env XDG_RUNTIME_DIR= SG2G_KEEP_DIR=… dbus-run-session -- sh scripts/smoke_sg2_settings_gui_labwc.sh
+    env XDG_RUNTIME_DIR= SG1I_STAGES="notices outputs" SG1I_KEEP_DIR=… dbus-run-session -- sh scripts/smoke_sg1_interaction_labwc.sh
+    env XDG_RUNTIME_DIR= SG3_KEEP_DIR=… dbus-run-session -- sh scripts/smoke_sg3_ricepop_native_labwc.sh luna   # and luna-de; Mako 1.11 first on PATH
+    RB_PATH_PREFIX=/opt/labwc-sg5 env XDG_RUNTIME_DIR= SG5_KEEP_DIR=… dbus-run-session -- sh scripts/smoke_luna_atspi.sh
+    env XDG_RUNTIME_DIR= SG4_KEEP_DIR=… dbus-run-session -- sh scripts/smoke_sg4_imported_rices_labwc.sh
+    env XDG_RUNTIME_DIR= SG4G_KEEP_DIR=… dbus-run-session -- sh scripts/smoke_sg4_creator_gui_roundtrip_labwc.sh
+    env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_creator_gui_labwc.sh DIR
+    env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_window_chrome.sh                              # dist/riceplate-native-preview
+    env XDG_RUNTIME_DIR= sh scripts/capture_wayland_windows_gallery.sh luna DIR   # and chrome
+    env XDG_RUNTIME_DIR= python3 -m scripts.verify_wayland_creator_examples --output-dir DIR
+    python3 scripts/publish_wayland_gallery.py --commit <40-hex> --source native=… --source sg2=… …
+
+[`scripts/publish_wayland_gallery.py`](../../scripts/publish_wayland_gallery.py) converts the
+kept PNGs to WebP (quality 83; RGB conversion, the recorded plain crops and WebP encoding are the
+only operations) and rewrites the provenance file. The checked-in test
+`tests/test_wayland_gallery.py` verifies that this README, the files and the provenance agree.
+For a capture of your own running Wayland session use `scripts/capture_wayland_panel.sh
+/absolute/new-capture.png` (grim required; existing files are never overwritten).
+
+## Limits
+
+A headless run cannot confirm physical trackpad/keyboard input, real GPU rendering, Wayland login,
+audio/network hardware, suspend/resume, accessibility on devices, IME on devices, mixed-DPI or
+pixel-perfect XP parity. Physical-device checks remain open in the
 [release gates](../../RELEASE_1_0_GATES.md).
+See also [engineering progress](../../WAYLAND_PROGRESS.md).

@@ -176,7 +176,7 @@ All icon sets and window chrome were visually reviewed in the sign-off pass (see
 | --- | ---: | --- | --- |
 | `assets/hub-previews/*.jpg` | 6 | downscaled from `screenshots/current/<rice>-start.webp` by `scripts/refresh_hub_previews.sh` (used by the Hub) | RF10 |
 | `screenshots/current/*.webp` | 42 | real GTK/X11 captures of the six rices | RF10 |
-| `screenshots/wayland/*.webp` | 47 | real labwc + native RicePlate captures | RF10 |
+| `screenshots/wayland/*.webp` | 52 | real headless labwc + native RicePlate captures (28 Nov 2026 gallery, provenance in `gallery-20261128-provenance.json`) | RF10 |
 | `components/{macmenu,macbar,control-center}/screenshots/*.png` | 6 | component captures | RF10 |
 
 ### Recipes and example packs
@@ -279,14 +279,13 @@ Contact sheets were rendered from the tracked files (not from captures) and insp
 
 ### Captures that showed replaced art (re-captured 28 Nov 2026)
 
-**Resolved:** the captures listed below were re-captured from real runs (X11 gallery capture scripts via `scripts/import_ci_screenshots.py --only`, `scripts/refresh_hub_previews.sh`, and `scripts/recapture_wayland_gallery.py --orbit` from a real creator-examples labwc render; see the `recaptures` in `screenshots/current/manifest.json` and `screenshots/wayland/recapture-20261128-orbit-provenance.json`). The original finding follows.
+**Resolved:** the captures listed below were re-captured from real runs (X11 gallery capture scripts via `scripts/import_ci_screenshots.py --only`, `scripts/refresh_hub_previews.sh`, and the Wayland captures via `scripts/publish_wayland_gallery.py` from real headless-labwc runs; see the `recaptures` in `screenshots/current/manifest.json` and `screenshots/wayland/gallery-20261128-provenance.json`). A later check found more Wayland comparison images that still showed the replaced Bliss-like Luna wallpaper or outdated states (`luna-fidelity-*`, `luna-ui-font-*`, `luna-menu`, `luna-font`, `luna-menu-heatmap-*`, `luna-pointer-find-paged-counter`, the 20261113/14 captures); the whole Wayland gallery was replaced on 28 Nov 2026 by 52 current frames and the stale files were deleted. The original finding follows.
 
 The rices now render the new art, so these committed captures are stale (not edited here; RF10):
 `assets/hub-previews/{aero,frutiger}.jpg`; `screenshots/current/{aero,frutiger}-*.webp` (6);
-`screenshots/wayland/orbit.webp` (old Aurora night wallpaper); and, for the small
+`screenshots/wayland/orbit.webp` (old Aurora night wallpaper, since replaced by `orbit-studio-20261128.webp`); and, for the small
 `applications-other` / Chrome browser icons where visible, `screenshots/current/winxp-{start,programs}.webp`
-and `screenshots/current/chromeos-start.webp`. `components/*/screenshots` and the other Wayland
-captures were checked and show none of the replaced art. Upstream font tarball: see RF07 and
+and `screenshots/current/chromeos-start.webp`. `components/*/screenshots` was checked and shows none of the replaced art. Upstream font tarball: see RF07 and
 `assets/fonts/PROVENANCE.md` (Debian package of record, `dpkg -V` clean).
 
 Nothing found: no embedded cursors, sounds, proprietary icon sets, Microsoft or

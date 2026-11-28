@@ -192,14 +192,14 @@ See [Wayland progress](WAYLAND_PROGRESS.md),
 [the X11 Luna benchmark](XP_LUNA_ROADMAP.md) and
 [the native CI workflow](.github/workflows/riceplate-native.yml).
 
-## Refreshed Wayland screenshot evidence (13 November 2026)
+## Refreshed Wayland screenshot evidence (13 November 2026, re-captured 28 November 2026)
 
-The checked-in [six-view native Luna gallery](screenshots/wayland/README.md)
-now shows real labwc desktop, Start, Help, typed Run, right-click context and
-shortcut Properties surfaces from successful CI
-[#43354447753](https://github.com/CopyPasteUser/Ricebowl/actions/runs/43354447753)
-at source commit `c0bdb46c`. A reproducible, fail-closed publisher verifies
-the compositor manifest and produces RGB WebP previews without UI simulation.
+The checked-in [native Luna gallery](screenshots/wayland/README.md) was re-captured on
+28 November 2026 (52 real headless-labwc frames from `main` at `b686ba2`, including
+Help, typed Run, right-click context and shortcut Properties surfaces; the 13 November CI
+captures were retired). A reproducible publisher
+([`scripts/publish_wayland_gallery.py`](scripts/publish_wayland_gallery.py)) converts the kept
+compositor PNGs to RGB WebP with per-image provenance and no UI simulation.
 It is *not* evidence of visual parity against all X11 dialogs or acceptance
 on a physical Mint laptop.
 

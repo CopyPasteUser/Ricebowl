@@ -1,0 +1,1304 @@
+{
+  "environment": {
+    "backend": "headless",
+    "compositor": "labwc",
+    "hardware": "none (headless compositor with virtual input, not a physical device)",
+    "labwc": "labwc 0.7.1",
+    "labwc_sg5_ime_build": "labwc 0.7.2",
+    "native_surface": "riceplate-native",
+    "renderer": "pixman"
+  },
+  "images": [
+    {
+      "captured_utc": "2026-11-28T15:02:28Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-desktop-20261128.webp",
+      "preview_sha256": "653d93c5f343898e40fefdd7415232885e9330fb6b17d10b72f092776778d23c",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "XP Luna desktop: icons, wallpaper, Start button, quick-launch, task area and tray",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-columns-1366x768.png",
+      "source_key": "native",
+      "source_sha256": "bc3f6337013e807eb80919597df4335a47cb1765b91e013df5c205535c639303",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:02:29Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-start-menu-20261128.webp",
+      "preview_sha256": "bc984a1958f81ddf17956fd04b4a564112b6abf281f37b819afe214cf486fd91",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "XP Luna two-column Start menu",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-columns-menu-1366x768.png",
+      "source_key": "native",
+      "source_sha256": "2e94ec979503d00a036f0f73e313707b93dbd53931909834efc8b87170e46775",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:02:41Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-all-programs-20261128.webp",
+      "preview_sha256": "e7a17f5bd108bece63a3a13c4ed6e4342d6269cc4378c03f0bc32d59463229ac",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "All Programs page opened with virtual pointer input (1024x768 output)",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-pointer-programs-1024x768.png",
+      "source_key": "native",
+      "source_sha256": "00ee36fd23efad2f87d532ec238884502462d9c89c36a80d6f3d7feac8c43c76",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:02:37Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-start-find-20261128.webp",
+      "preview_sha256": "127f9b6ed058f3baa228604e65bb7444a3557b47a5a421ce9d2e04de4f1d254d",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Start menu Find page opened with virtual pointer input (1024x768 output)",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-pointer-find-1024x768.png",
+      "source_key": "native",
+      "source_sha256": "0c711877114b4a6754e62f9bef75de75fc48354778d33ffb262e6238e41674a6",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:02:45Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-start-saved-20261128.webp",
+      "preview_sha256": "745f5fe0e9a0dc65758c745bee9bdaad9f4645ff40149bbb9805089afce37a49",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Saved page after pinning an action with a right click (1024x768 output)",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-pointer-saved-pinned-1024x768.png",
+      "source_key": "native",
+      "source_sha256": "6897a9eb89184beef4e68d3d9b052be3d347b9a1efa581294f1f512bb9d9c85a",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:03:25Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-calendar-20261128.webp",
+      "preview_sha256": "2882109d88d59be3c145401727514cf90d1d49b9d7e1f1e0141c1fd02f6d484a",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Taskbar calendar popup, November 2026",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-columns-calendar.png",
+      "source_key": "native",
+      "source_sha256": "734d0edc1a8a884cbcab0d65210da31b5fc80931834b829116732b3b2cf15321",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:02:55Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-tray-popup-20261128.webp",
+      "preview_sha256": "d6c6d93c48b9d25a8180de3458e9898b2c2f6e9d1060c2c5a40b67cd834709d2",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Tray clock popup (Adjust Date/Time, Taskbar Properties)",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-tray-real-open.png",
+      "source_key": "native",
+      "source_sha256": "d9660c7787a61f669b0e2689bdd45106a27fe6d713febedddc384908d80a9154",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:03:03Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-shortcut-context-20261128.webp",
+      "preview_sha256": "de11d223288211aa0e4a03728d06399978a3aa0ee64fcb36474cd193cc1061f1",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Context menu of the Recycle Bin desktop shortcut",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-shortcut-context.png",
+      "source_key": "native",
+      "source_sha256": "7b31a7984644dc31ea42c3d60af7b5dd1f63caa592967c9773e989c8a33e2047",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:03:04Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-shortcut-properties-20261128.webp",
+      "preview_sha256": "99218bf7f8d49a796b4c063d6dd542e41ba5dce5a54bec09ab4fa65532141da9",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Read-only shortcut Properties dialog",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-shortcut-properties.png",
+      "source_key": "native",
+      "source_sha256": "12c1edd8bc12001773990376f4089f0d4acea426900075b0785d735f173f282d",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:03:06Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-help-support-20261128.webp",
+      "preview_sha256": "3ee486a84f9c44b45976ca34e7f642a75e3b60d331055d4e585f3049b53fdc4f",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Help and Support dialog",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-parity-help.png",
+      "source_key": "native",
+      "source_sha256": "5e3f50d0f322a6b1954acd72ce6121d8d3887dfe033deeb2891eb4e354a888f0",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:03:10Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-run-dialog-20261128.webp",
+      "preview_sha256": "2e737d134dc9de709b2c126b4aa8974ebb0516ba7a1cadf82be245ee187e8bc1",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Native Run dialog with text typed through a virtual keyboard",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-parity-run-typed.png",
+      "source_key": "native",
+      "source_sha256": "e97fc1621a53a13a7d1fad9b4f128a0c1e22ceb2acaa2537c082c32e49f8cc22",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:02:33Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-start-menu-scale-125-20261128.webp",
+      "preview_sha256": "14230e12645305ffbada1e40bc6148d19c5a097f8ebf9eaf7ae399bf961c3283",
+      "rice": "xp-luna-columns",
+      "scale": 1.25,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Start menu on a 1.25 fractional output scale",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-columns-menu-scale-125.png",
+      "source_key": "native",
+      "source_sha256": "16723feddc6340db2b69ef58a2c3707ef7dda6d101448d4d70283df4be631b48",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:34:29Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_window_chrome.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-window-frame-default-20261128.webp",
+      "preview_sha256": "de3fd9550395ce069230e014107f9e081f7714fa17f029f1499db95ff5b71ab6",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_window_chrome.sh",
+      "shows": "XWayland test client with the default labwc server-side frame",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-window-default.png",
+      "source_key": "lunachrome",
+      "source_sha256": "a80bf952e4546a390cced5eba1dd69b7a9f46cdaa32afe5f582317f54df9dd3b",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:34:30Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_window_chrome.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-window-frame-luna-20261128.webp",
+      "preview_sha256": "4bd2cd00f8b32a4fd4c3d78dea0b7396e5a4bf30a0224a420b364eda53d25295",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_window_chrome.sh",
+      "shows": "Same client after the optional Luna labwc theme is applied",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-window-chrome.png",
+      "source_key": "lunachrome",
+      "source_sha256": "93da633bc9b6330b422be92b6e495ac84de29018ae0f6fa29659556c2a630412",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:03:48Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-file-desktop-before-20261128.webp",
+      "preview_sha256": "f1fd1c10c2f6e6085dcecc635173e52a9766498f05791f7eab2edeefcc0b35c8",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Desktop icons before an external file is created (CI fixture: no wallpaper)",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xdg-before.png",
+      "source_key": "native",
+      "source_sha256": "847fbe97b8833c6b5efff32c96658d08ea7cd33ac088326a697b6f8c7cbb5004",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:03:49Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-file-desktop-live-20261128.webp",
+      "preview_sha256": "2d3fc2394ed6fc9659d18e04fc38f279c1a34419840946fbc42dbb536c48c0b0",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "A file created outside RiceBowl appears live (inotify)",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xdg-created.png",
+      "source_key": "native",
+      "source_sha256": "c57c609bfc1fb8a0e0c276152294aff58d4a1b81033962d600b5a8f68d830cd6",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:03:50Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-file-desktop-selected-20261128.webp",
+      "preview_sha256": "f785f774128bbf10fadd32c1bba816c10d93eb9ced1b0cea511febd704d7b187",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "File icon selected with the pointer",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xdg-selected.png",
+      "source_key": "native",
+      "source_sha256": "77761886eb65618f1e1f1d365e83e3c3fad014f31cf7cbfed4e0955f1869de9f",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:03:55Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-file-desktop-folder-20261128.webp",
+      "preview_sha256": "523971c13bce542e5541e5f06c8208fb3d868d72178a5279446e1cd9e07051eb",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "A new real folder shown on the desktop",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xdg-folder.png",
+      "source_key": "native",
+      "source_sha256": "ab0d52f17e80e4d539d61c3da02f956d9a38a048c07cf967e601d312282882ca",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:01:56Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_riceplate_native.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "chrome-launcher-20261128.webp",
+      "preview_sha256": "5ad235a937f7cd98e5bd343f42004180a96030460bb515695bbcde66c409f891",
+      "rice": "chrome",
+      "scale": 1.0,
+      "script": "scripts/smoke_riceplate_native.sh",
+      "shows": "Chrome rice: Apps launcher (real fuzzel) opened from the bottom bar; the recipe sets no wallpaper",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "creator-output-matrix/chrome-first-open.png",
+      "source_key": "native",
+      "source_sha256": "d39a4001ed58e04c3256d181f5f6ccbe5309dea29c5ca6d43ffea85add7b3770",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:36:11Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/capture_wayland_windows_gallery.sh <luna|chrome> <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "chrome-taskbar-windows-20261128.webp",
+      "preview_sha256": "6458b91be9234df3ba6ead8ef96f34fb6c8f048aac3fb6f8b46641b88150c704",
+      "rice": "chrome",
+      "scale": 1.0,
+      "script": "scripts/capture_wayland_windows_gallery.sh",
+      "shows": "Chrome rice: real foot and Thunar windows listed in the bottom bar",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "chrome-windows-apps.png",
+      "source_key": "windows",
+      "source_sha256": "64c0e2021b8ed9354be7b23de47a1c714b88d391c20a0b95694abd598befe89f",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:35:59Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/capture_wayland_windows_gallery.sh <luna|chrome> <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-taskbar-windows-20261128.webp",
+      "preview_sha256": "47d0a828524975d36de4de3975f3a7b516ec79f411834742ba6c18db2a15cfb5",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/capture_wayland_windows_gallery.sh",
+      "shows": "XP Luna: real foot and Thunar windows listed as task buttons",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "luna-windows-apps.png",
+      "source_key": "windows",
+      "source_sha256": "85915889eaec1eb5857409c9d7287a85b4f8ad61e98d2acca1b215bb4e2e15bb",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:26:49Z",
+      "command": "env XDG_RUNTIME_DIR= SG1I_STAGES=\"notices outputs\" SG1I_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg1_interaction_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "chrome-failure-notice-20261128.webp",
+      "preview_sha256": "66ebf193eff4fb9dd38bb971b0e884cd7941c56a18903bf08a2b8b012d03da35",
+      "rice": "chrome",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg1_interaction_labwc.sh",
+      "shows": "Chrome rice: visible failure notice ('Tray / App did not respond') after a refused tray item",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "notice-now.png",
+      "source_key": "sg1i",
+      "source_sha256": "1cc2b254ee0490eea36a4384bb8ab95987acc29218235df68ea6408676917773",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:26:49Z",
+      "command": "env XDG_RUNTIME_DIR= SG1I_STAGES=\"notices outputs\" SG1I_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg1_interaction_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-run-failure-20261128.webp",
+      "preview_sha256": "2cb3a178e573872fb57ba3084ef49bb82f9542ee24db0bdac0d806db74f042fa",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg1_interaction_labwc.sh",
+      "shows": "XP Luna Run dialog keeping its error line when a program is missing or denied",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "notice-run-refused.png",
+      "source_key": "sg1i",
+      "source_sha256": "75719e539b61b3a53a0f74db8c4f9ae5020d445ae7f780711c9aa0e64dec88db",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:26:49Z",
+      "command": "env XDG_RUNTIME_DIR= SG1I_STAGES=\"notices outputs\" SG1I_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg1_interaction_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-multi-output-first-20261128.webp",
+      "preview_sha256": "a47a9705b183098ea87f4b5636a279360e65410872512655a4abdd148bb2627d",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg1_interaction_labwc.sh",
+      "shows": "Two outputs, first output: Start menu open",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "o1-menu.png",
+      "source_key": "sg1i",
+      "source_sha256": "d086c46380c1caa73b585959837b21ebf4481ddfb095afe9579c8d43f01308bf",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:26:49Z",
+      "command": "env XDG_RUNTIME_DIR= SG1I_STAGES=\"notices outputs\" SG1I_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg1_interaction_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-multi-output-second-20261128.webp",
+      "preview_sha256": "311c96dcb837804f7ba187da9f7c3a490a899d26601f90d30275a04328e89ad8",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg1_interaction_labwc.sh",
+      "shows": "Two outputs, second output: Start menu open",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "o2-menu.png",
+      "source_key": "sg1i",
+      "source_sha256": "1d772ba1d0ebea55382ba97129119305313da5e9ca211ed7da4bb5e62caff435",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:10:19Z",
+      "command": "env XDG_RUNTIME_DIR= SG2G_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg2_settings_gui_labwc.sh",
+      "crop": [
+        0,
+        0,
+        810,
+        584
+      ],
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "settings-network-denied-20261128.webp",
+      "preview_sha256": "16e98ce71264f52cbde0dd129761322a36e03ce5881fecd28163adde9c24acd0",
+      "rice": "n/a",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg2_settings_gui_labwc.sh",
+      "shows": "RiceSpice Network page: provider denied the change, status line says nothing was changed",
+      "size": [
+        810,
+        584
+      ],
+      "source": "network-denied.png",
+      "source_key": "sg2",
+      "source_sha256": "d61fe87353abd945d77f0aca6a0802f6569d5369f9033c97a1f0bac1caa94d82",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:10:19Z",
+      "command": "env XDG_RUNTIME_DIR= SG2G_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg2_settings_gui_labwc.sh",
+      "crop": [
+        0,
+        0,
+        810,
+        584
+      ],
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "settings-sound-unavailable-20261128.webp",
+      "preview_sha256": "284aed68d434f0c3884cf20035d32969d63263402a37968542de63009e0107d1",
+      "rice": "n/a",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg2_settings_gui_labwc.sh",
+      "shows": "RiceSpice Sound page: PulseAudio unavailable, no fake devices listed",
+      "size": [
+        810,
+        584
+      ],
+      "source": "audio-unavailable.png",
+      "source_key": "sg2",
+      "source_sha256": "cb9746975fe107979c211c39b409be461cd6ac42d78bf343e1e5a57422ce07f1",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:10:19Z",
+      "command": "env XDG_RUNTIME_DIR= SG2G_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg2_settings_gui_labwc.sh",
+      "crop": [
+        0,
+        0,
+        810,
+        584
+      ],
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "settings-bluetooth-unavailable-20261128.webp",
+      "preview_sha256": "98d5f4d924c2f12d5853a7079b4f7bc745ad5db8f58f32076e45e6957b2b5f0d",
+      "rice": "n/a",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg2_settings_gui_labwc.sh",
+      "shows": "RiceSpice Bluetooth page: BlueZ not running",
+      "size": [
+        810,
+        584
+      ],
+      "source": "bluetooth-unavailable.png",
+      "source_key": "sg2",
+      "source_sha256": "7add4c4cd419cffb00e0ebab8f1a7845d4b4176d546fbb12481eaa0b4a2429b5",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:10:19Z",
+      "command": "env XDG_RUNTIME_DIR= SG2G_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg2_settings_gui_labwc.sh",
+      "crop": [
+        0,
+        0,
+        960,
+        660
+      ],
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "settings-luna-control-panel-busy-20261128.webp",
+      "preview_sha256": "76196e0995c2bd6b0db719ceb157bb95b8d09cf539c06b45cd7a578d10817046",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg2_settings_gui_labwc.sh",
+      "shows": "Luna-styled Control Panel, Taskbar page while a provider call is pending",
+      "size": [
+        960,
+        660
+      ],
+      "source": "taskbar-busy.png",
+      "source_key": "sg2",
+      "source_sha256": "f1222278119fd47f6f21d203b6cac7075f5280ebeae4c09717ae12c4aa5f7501",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:20:02Z",
+      "command": "env XDG_RUNTIME_DIR= PATH=<mako-1.11.0-build>:$PATH SG3_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg3_ricepop_native_labwc.sh luna",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "ricepop-luna-inbox-20261128.webp",
+      "preview_sha256": "7058381109405915b8e1380e5fd0a312b283afc684eea57574f20174a4b4623c",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg3_ricepop_native_labwc.sh",
+      "shows": "Native RicePop inbox with three live notifications (real Mako 1.11) and a volume OSD",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "full-osd-luna-over-inbox.png",
+      "source_key": "sg3",
+      "source_sha256": "f04e236386d61e8c67ebcdaafc00d99ef68afa708a11eae9975ca925a0726081",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:19:46Z",
+      "command": "env XDG_RUNTIME_DIR= PATH=<mako-1.11.0-build>:$PATH SG3_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg3_ricepop_native_labwc.sh luna",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "ricepop-luna-volume-osd-20261128.webp",
+      "preview_sha256": "2ab604a657309543dd572b5e66d0b7605e5a3bc3c4ac2c1b41c49c052c1b8301",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg3_ricepop_native_labwc.sh",
+      "shows": "Volume OSD at 80%",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "full-osd-luna-v80.png",
+      "source_key": "sg3",
+      "source_sha256": "4cef5214b063c40f5926353eff64d30fac00e6515b1c6eb284c8a06f9b6e452f",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:20:24Z",
+      "command": "env XDG_RUNTIME_DIR= PATH=<mako-1.11.0-build>:$PATH SG3_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg3_ricepop_native_labwc.sh luna",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "ricepop-luna-brightness-osd-20261128.webp",
+      "preview_sha256": "ed9ab54abaf2c398fe6dcfc6af9fcd22aa82bdba226516ff3e1875a189870459",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg3_ricepop_native_labwc.sh",
+      "shows": "Brightness OSD at 30%",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "full-osd-luna-b30.png",
+      "source_key": "sg3",
+      "source_sha256": "3c37359e7291ab0a3f1c7f59bf52769e5fdd0ea2716b590510082c2589b2e0a4",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:21:24Z",
+      "command": "env XDG_RUNTIME_DIR= PATH=<mako-1.11.0-build>:$PATH SG3_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg3_ricepop_native_labwc.sh luna-de",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "ricepop-luna-de-inbox-20261128.webp",
+      "preview_sha256": "ce388c0fdfe0d9267e0208a714552dc69420561c47bdacec543f23f915725507",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg3_ricepop_native_labwc.sh",
+      "shows": "German inbox (luna-de): Benachrichtigungen, Aktiv, Frueher",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "full-popup-de-list.png",
+      "source_key": "sg3de",
+      "source_sha256": "3a2ece809b224b41a64fabc0c374ca7f9ba416bdd450aa6d20a58c0dbedc2733",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:21:25Z",
+      "command": "env XDG_RUNTIME_DIR= PATH=<mako-1.11.0-build>:$PATH SG3_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg3_ricepop_native_labwc.sh luna-de",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "ricepop-luna-de-detail-20261128.webp",
+      "preview_sha256": "fd6f816a2ac76f3031c3a29812e9af16e5b719f3768e3a83e9983234ee232681",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg3_ricepop_native_labwc.sh",
+      "shows": "German notification detail with Aktionen",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "full-popup-de-detail.png",
+      "source_key": "sg3de",
+      "source_sha256": "d9c46ea57e06f48435d17084c80ef4e800adc197292189b782d5616afa9c8d28",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:21:14Z",
+      "command": "env XDG_RUNTIME_DIR= PATH=<mako-1.11.0-build>:$PATH SG3_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg3_ricepop_native_labwc.sh luna-de",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "ricepop-luna-de-osd-20261128.webp",
+      "preview_sha256": "06983037ea433890e96a13adedd7314de2d3c83d1988a193717e9857027b0df0",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg3_ricepop_native_labwc.sh",
+      "shows": "German volume OSD (Lautstaerke)",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "full-osd-luna-de80.png",
+      "source_key": "sg3de",
+      "source_sha256": "077481ee7a1421d18f052cdf85f4f4f407000264058efd3ff3235f80ec30b536",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:20:55Z",
+      "command": "env XDG_RUNTIME_DIR= PATH=<mako-1.11.0-build>:$PATH SG3_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg3_ricepop_native_labwc.sh luna",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "ricepop-luna-rtl-arabic-20261128.webp",
+      "preview_sha256": "2b273339a0641410eff18abf7753e1cd80a7876f1e2c6cc4a056b91d1c7d1ded",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg3_ricepop_native_labwc.sh",
+      "shows": "Arabic-first notification summary right-aligned in the inbox row",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "full-popup-bidi-rtl.png",
+      "source_key": "sg3",
+      "source_sha256": "8025c8fddda96ab30e016bd02bc8afc2d344b0b71ddd477dba70cef8a5c2f853",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:20:59Z",
+      "command": "env XDG_RUNTIME_DIR= PATH=<mako-1.11.0-build>:$PATH SG3_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg3_ricepop_native_labwc.sh luna",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "ricepop-luna-rtl-hebrew-20261128.webp",
+      "preview_sha256": "6cfca8d2bcb03b34e865d968460e4b81553c504896188bfaa833537883ffed3f",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg3_ricepop_native_labwc.sh",
+      "shows": "Hebrew notification summary right-aligned in the inbox row",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "full-popup-bidi-hebrew.png",
+      "source_key": "sg3",
+      "source_sha256": "b174d5c535d8590ebd68b8cc565e3072e4e5f98f3d609ed0a8beddbb8f528b1e",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:23:08Z",
+      "command": "RB_PATH_PREFIX=/opt/labwc-sg5 env XDG_RUNTIME_DIR= SG5_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_luna_atspi.sh",
+      "crop": [
+        459,
+        248,
+        907,
+        480
+      ],
+      "downscaled": false,
+      "labwc": "labwc 0.7.2",
+      "preview": "run-field-hindi-20261128.webp",
+      "preview_sha256": "98d925398f23bdfa83df17b8deace53ae5b8841aec861669a5074085f4d6f3bf",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_atspi.sh",
+      "shows": "Run field showing Hindi text (system-font fallback)",
+      "size": [
+        448,
+        232
+      ],
+      "source": "full-positive-hindi-script.png",
+      "source_key": "sg5",
+      "source_sha256": "33615128fe1c026e9ffcc7a4eaac7218fc0e51a3c60aceb41ae72d89e900b9a6",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:23:11Z",
+      "command": "RB_PATH_PREFIX=/opt/labwc-sg5 env XDG_RUNTIME_DIR= SG5_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_luna_atspi.sh",
+      "crop": [
+        459,
+        248,
+        907,
+        480
+      ],
+      "downscaled": false,
+      "labwc": "labwc 0.7.2",
+      "preview": "run-field-cjk-20261128.webp",
+      "preview_sha256": "79d28446e335f4f7ee56b3614f189eb94c55445bd79f837b14ae23fae74041ba",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_atspi.sh",
+      "shows": "Run field showing CJK text",
+      "size": [
+        448,
+        232
+      ],
+      "source": "full-positive-cjk-script.png",
+      "source_key": "sg5",
+      "source_sha256": "6041464ad5e66988ddd57015d5888aa5af513e9247f2725b172f94a672b02209",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:23:16Z",
+      "command": "RB_PATH_PREFIX=/opt/labwc-sg5 env XDG_RUNTIME_DIR= SG5_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_luna_atspi.sh",
+      "crop": [
+        459,
+        248,
+        907,
+        480
+      ],
+      "downscaled": false,
+      "labwc": "labwc 0.7.2",
+      "preview": "run-field-arabic-rtl-20261128.webp",
+      "preview_sha256": "6ad8ce574d98806dfdf2d49daf31820b4d8a726408ec9f36621a0c14f3a76441",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_atspi.sh",
+      "shows": "Run field with Arabic text: right-aligned, caret at the logical start",
+      "size": [
+        448,
+        232
+      ],
+      "source": "full-bidi-arabic-home.png",
+      "source_key": "sg5",
+      "source_sha256": "84b8183905b6b87929f1a20c7efdba6f1623b447d9f30b1a62848db96f4a8710",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:23:19Z",
+      "command": "RB_PATH_PREFIX=/opt/labwc-sg5 env XDG_RUNTIME_DIR= SG5_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_luna_atspi.sh",
+      "crop": [
+        459,
+        248,
+        907,
+        480
+      ],
+      "downscaled": false,
+      "labwc": "labwc 0.7.2",
+      "preview": "run-field-hebrew-rtl-20261128.webp",
+      "preview_sha256": "4dcd4f663aab2d214163180f97c48f015c8009c10af41d276c7debaf5c3b9a2b",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_atspi.sh",
+      "shows": "Run field with Hebrew text: right-aligned, caret at the logical start",
+      "size": [
+        448,
+        232
+      ],
+      "source": "full-bidi-hebrew-home.png",
+      "source_key": "sg5",
+      "source_sha256": "20beddabc7fd7479444a10f88b1d83f45336db1b8225d0e7e6c3b63eb9c4f365",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:26:52Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_creator_gui_labwc.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "creator-gtk-heritage-composer-20261128.webp",
+      "preview_sha256": "da568b1ee70f04787484572bee96284291a58e82b43c6d7585ad5269e6d11543",
+      "rice": "n/a",
+      "scale": 1.0,
+      "script": "scripts/smoke_creator_gui_labwc.sh",
+      "shows": "Rice Creator (GTK) under labwc with Heritage Composer focused by keyboard (1600x900 output)",
+      "size": [
+        1600,
+        900
+      ],
+      "source": "heritage-composer-gtk-labwc.png",
+      "source_key": "creatorgtk",
+      "source_sha256": "7f9a97c29b5763b383a79762113d23b71f5fd53ad8eb5f37c2fff2432a32998b",
+      "source_size": [
+        1600,
+        900
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:29:32Z",
+      "command": "env XDG_RUNTIME_DIR= SG4G_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg4_creator_gui_roundtrip_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "creator-gtk-live-apply-unavailable-20261128.webp",
+      "preview_sha256": "32543f56965e1cdd3a0b44ce0621284366a35709ab0b06b3f9490d8e50b86acf",
+      "rice": "n/a",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg4_creator_gui_roundtrip_labwc.sh",
+      "shows": "Rice Creator: live apply reports 'No responsive RiceBowl live Wayland supervisor'",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "apply-unavailable-after.png",
+      "source_key": "sg4g",
+      "source_sha256": "48a8e438e2fcde5a56daa2c2530524479655e04f5b4ba18495ac078b2f9f72f3",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:08:50Z",
+      "command": "env XDG_RUNTIME_DIR= SG4_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg4_imported_rices_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "heritage-composer-applied-20261128.webp",
+      "preview_sha256": "817e09e22d1b5a0c8264ed2da53bbbfc34f3ad192c7a6ab3b3d45ea358906c41",
+      "rice": "heritage-composer-v10",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg4_imported_rices_labwc.sh",
+      "shows": "Imported Heritage Composer rice applied",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "apply-heritage-composer-applied.png",
+      "source_key": "sg4i",
+      "source_sha256": "62207be77fd9fa6b1114e047520de304d90752fd9b6f259eec570fa164991ae8",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:08:50Z",
+      "command": "env XDG_RUNTIME_DIR= SG4_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg4_imported_rices_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "heritage-composer-menu-20261128.webp",
+      "preview_sha256": "db38ecf0e85d83307837ed1631bc241236e6db2da5c38ae3fb99ad2550d26d51",
+      "rice": "heritage-composer-v10",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg4_imported_rices_labwc.sh",
+      "shows": "Heritage Composer launcher menu open",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "apply-heritage-composer-menu.png",
+      "source_key": "sg4i",
+      "source_sha256": "fec444053e1613698a5f2f58a9b87c85501b87458fcced9f90d3fe41b7820948",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:08:50Z",
+      "command": "env XDG_RUNTIME_DIR= SG4_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg4_imported_rices_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "orbit-composer-applied-20261128.webp",
+      "preview_sha256": "76d815fa0ae0c7f56852fff6dc3f57857a0427fb023443c0379c437612cdeb5b",
+      "rice": "orbit-composer-v10",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg4_imported_rices_labwc.sh",
+      "shows": "Imported Orbit Composer rice applied",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "apply-orbit-composer-applied.png",
+      "source_key": "sg4i",
+      "source_sha256": "d0e0474b4935f2e6e561bb22799217a2ab8a0cb1a7ba6da7f74bc14802d9ba71",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:08:50Z",
+      "command": "env XDG_RUNTIME_DIR= SG4_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg4_imported_rices_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "orbit-composer-menu-20261128.webp",
+      "preview_sha256": "7e83e80199608b6510d0ee0b71a52849e946c189d7c704804dcb5aedef71dfd3",
+      "rice": "orbit-composer-v10",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg4_imported_rices_labwc.sh",
+      "shows": "Orbit Composer launcher menu open",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "apply-orbit-composer-menu.png",
+      "source_key": "sg4i",
+      "source_sha256": "c04691e06191ab7121bea81e44408e152878ac811a622c75426a0f3b02335c19",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:08:50Z",
+      "command": "env XDG_RUNTIME_DIR= SG4_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg4_imported_rices_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "orbit-composer-failure-20261128.webp",
+      "preview_sha256": "7c10e00c43968e2d8c48431e41e4e36657190ce14d7fe40041602e1ecc9278d0",
+      "rice": "orbit-composer-v10",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg4_imported_rices_labwc.sh",
+      "shows": "Orbit Composer: visible 'Command / Could not run' failure notice",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "orbit-composer-failure.png",
+      "source_key": "sg4i",
+      "source_sha256": "fc37cecdc138fae28faa265bf2998c50d5a04084c21a9f9c7a779476cd0efd52",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:08:50Z",
+      "command": "env XDG_RUNTIME_DIR= SG4_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg4_imported_rices_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "orbit-composer-compact-640x480-20261128.webp",
+      "preview_sha256": "23d6eadff83aafea217c97f34ababd914bd4d57efef87c453ed94b415bf318da",
+      "rice": "orbit-composer-v10",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg4_imported_rices_labwc.sh",
+      "shows": "Compact 640x480 output: recipe compact layout with the menu open",
+      "size": [
+        640,
+        480
+      ],
+      "source": "orbit-composer-compact-menu.png",
+      "source_key": "sg4i",
+      "source_sha256": "4443ba2ddec031dc43bbf9e82d2d25608e7237d79856cb748e86994edfc0027e",
+      "source_size": [
+        640,
+        480
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:08:50Z",
+      "command": "env XDG_RUNTIME_DIR= SG4_KEEP_DIR=<dir> dbus-run-session -- sh scripts/smoke_sg4_imported_rices_labwc.sh",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "heritage-composer-compact-640x480-20261128.webp",
+      "preview_sha256": "0d8910a1dbe5edd453c2c348f4e89d0d1f6c97db3d5a387fb4ff7a43e923616d",
+      "rice": "heritage-composer-v10",
+      "scale": 1.0,
+      "script": "scripts/smoke_sg4_imported_rices_labwc.sh",
+      "shows": "Compact 640x480 output: Heritage Composer with the menu open",
+      "size": [
+        640,
+        480
+      ],
+      "source": "heritage-composer-compact-menu.png",
+      "source_key": "sg4i",
+      "source_sha256": "3a4e82df1b8694e8d8fd9399c1484e8fb498559d399f0720e4350203c7dae4c5",
+      "source_size": [
+        640,
+        480
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:30:30Z",
+      "command": "env XDG_RUNTIME_DIR= python3 -m scripts.verify_wayland_creator_examples --output-dir <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "orbit-studio-20261128.webp",
+      "preview_sha256": "683057478c7ddbde1ebb6fedbfa9e2cc6fab62572f5b3ec2796dba5dc2145b3b",
+      "rice": "orbit-studio-v10",
+      "scale": 1.0,
+      "script": "scripts/verify_wayland_creator_examples.py",
+      "shows": "Orbit Studio example rice",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "orbit-studio-v10-1366x768-scale-1-0.png",
+      "source_key": "creatorex",
+      "source_sha256": "76eb34bee189b843d805c09df65c99804d6e76e4c9add10a4afc4f85ac9b9aec",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-28T15:30:23Z",
+      "command": "env XDG_RUNTIME_DIR= python3 -m scripts.verify_wayland_creator_examples --output-dir <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "heritage-modern-20261128.webp",
+      "preview_sha256": "63a7dd15ecbcd2f0393782e957be94e74995376d9cb46366756d8816685b4a3d",
+      "rice": "heritage-modern-v10",
+      "scale": 1.0,
+      "script": "scripts/verify_wayland_creator_examples.py",
+      "shows": "Heritage Modern example rice",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "heritage-modern-v10-1366x768-scale-1-0.png",
+      "source_key": "creatorex",
+      "source_sha256": "7764fac146e776cb17bd6a3bb32340a04b5627e9729721cda7684497bbb0b93f",
+      "source_size": [
+        1366,
+        768
+      ]
+    }
+  ],
+  "note": "Real grim frames of headless labwc runs; no drawing, retouching or compositing. Only RGB conversion, the listed plain crop and WebP encoding were applied. Not physical-hardware evidence.",
+  "source_commit": "b686ba2f1c71e6807a6dac9e6d540981574f1419",
+  "working_tree": "b686ba2 plus the gallery KEEP hooks and scripts/capture_wayland_windows_gallery.sh committed with these images (no pixel-affecting change)"
+}

@@ -1021,7 +1021,7 @@ the separate 1.0 release certificate.**
   shortcuts and widgets; add bounded on-demand Unicode glyph caching, readable
   missing-glyph fallback, UTF-8-aware cell measurements and a compositor proof
   comparing built-in versus owner-private fonts, without global font changes
-  (green native run #42904147986; permanent `luna-font.webp` gallery crop).
+  (green native run #42904147986; `luna-font.webp` gallery crop, retired 28 Nov 2026).
 - [x] Prove Luna's optional palette-derived labwc server-side titlebars with
   a real XWayland before/after compositor capture, isolated private
   `themerc-override` and transaction-safe live switch/restore tests;
@@ -1030,12 +1030,12 @@ the separate 1.0 release certificate.**
   calendar and volume OSD without changing default bitmap pixels; verify
   a real headless labwc calendar comparison and capture a permanent preview
   (green native run #42909714051; `luna-calendar-default.webp` and
-  `luna-calendar-font.webp`).
+  `luna-calendar-font.webp`, retired 28 Nov 2026; current calendar frame in the gallery).
 - [x] Verify the opt-in volume OSD on an actual headless compositor using a
   read-only simulated 68% preview: bitmap and private-font captures, confirmed
   native blue OSD background, input-transparent surface, true 125%-scale
   geometry and 880 different pixels in the full overlay region (native run
-  #42914562690; permanent `luna-osd-default.webp` and `luna-osd-font.webp`).
+  #42914562690; `luna-osd-default.webp` and `luna-osd-font.webp`, retired 28 Nov 2026; current OSD frames in the gallery).
   Real mixer/volume-key hardware behavior is a separate acceptance gate.
 - [x] Add original 48px Luna desktop pictograms for Programs, Terminal and Lock
   as a schema-v12 `builtin-luna` icon choice; validate and expose it in Creator,

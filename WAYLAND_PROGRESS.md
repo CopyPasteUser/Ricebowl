@@ -28,7 +28,7 @@ instead of showing wide `N/A` text cells; offline/muted states remain visibly
 marked while the original accessible widget states and pointer targets remain.
 Luna also opts into a bundled OFL-licensed Liberation Sans system font with
 proportional glyph advances; other recipes keep their existing font behavior.
-The [current Luna screenshots](screenshots/wayland/README.md#current-luna-ui--proportional-font-and-compact-tray-11-november-2026)
+The [current Luna screenshots](screenshots/wayland/README.md#xp-luna-desktop-start-menu-and-popups) (re-captured 28 November 2026)
 come from [green native CI run #43031538310](https://github.com/CopyPasteUser/Ricebowl/actions/runs/43031538310),
 including output reconfiguration and fractional scale. Historical captures
 in the gallery remain available for comparison. Exact XP-era pixel fidelity,
@@ -42,7 +42,7 @@ These are **actual native RicePlate frames captured inside labwc**, not design m
 
 | Luna desktop · Wayland | Luna Start menu · real native surface |
 | :---: | :---: |
-| [![XP Luna desktop with original shortcuts, green hills, compact network and audio tray, and blue Wayland taskbar](screenshots/wayland/luna-ui-font-desktop-20261111.webp)](screenshots/wayland/luna-ui-font-desktop-20261111.webp) | [![XP Luna native two-column Start menu with proportional Liberation Sans, programs on the left, system and session actions on the right](screenshots/wayland/luna-ui-font-menu-20261111.webp)](screenshots/wayland/luna-ui-font-menu-20261111.webp) |
+| [![XP Luna desktop with original shortcuts, green hills, compact network and audio tray, and blue Wayland taskbar](screenshots/wayland/luna-desktop-20261128.webp)](screenshots/wayland/luna-desktop-20261128.webp) | [![XP Luna native two-column Start menu with proportional Liberation Sans, programs on the left, system and session actions on the right](screenshots/wayland/luna-start-menu-20261128.webp)](screenshots/wayland/luna-start-menu-20261128.webp) |
 | `xp-luna-columns` in labwc with original icons and proportional font | Pointer-opened native Start menu, full 1366×768 compositor capture |
 
 The original `xp-luna` recipe is unchanged; the two-column variant is an opt-in successor. Full-resolution, uncropped source captures are in the [native CI workflow](https://github.com/CopyPasteUser/Ricebowl/actions/workflows/riceplate-native.yml).
@@ -55,7 +55,7 @@ runs and the remaining physical-device acceptance work.
 The opt-in Luna icon family now includes RiceBowl-original folder, CRT
 terminal and lock artwork drawn inside the Rust native renderer. CI compares
 **actual headless compositor pixels** against the prior default symbols;
-[view before/after screenshots](screenshots/wayland/README.md#original-luna-desktop-icons--verified-beforeafter-11-november-2026)
+[view the current desktop screenshots](screenshots/wayland/README.md#xp-luna-desktop-start-menu-and-popups) (the old before/after pair was retired in the 28 November 2026 gallery refresh)
 from [green native run #42960890682](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42960890682).
 No Microsoft/Windows icon assets or global icon-theme overrides are used.
 
@@ -84,7 +84,7 @@ recent-app order lives only in the running RicePlate process and intentionally
 does not write a user activity log to disk. Native compositor/CI acceptance
 remains open.
 
-A separate [live output-resolution and scaling matrix](screenshots/wayland/README.md#luna-live-output-matrix--1024768-full-hd-and-125-scale-11-november-2026)
+A separate live output-resolution and scaling matrix (current frames: [1.25 scale and 640×480](screenshots/wayland/README.md#compact-and-fractional-scale-frames); the older 1024×768/Full HD gallery images were retired)
 now captures **the same running Wayland session** at 1024×768, 1366×768,
 1920×1080 and 125% compositor scale, with both closed and open native menus.
 All eight source screenshots passed the compositor pixel checks in
@@ -95,14 +95,14 @@ physical mixed-DPI and accessibility acceptance remain open.
 The same genuine closed/open Luna screenshots now feed the existing offline
 Creator image comparator at each output size. CI archives red-on-black
 **per-pixel heatmaps and structured per-region/SHA-256 review JSON**; the
-[screenshot gallery includes 1024×768 and 125% examples](screenshots/wayland/README.md#luna-visual-review--actual-opened-menu-difference-maps).
+[difference-map gallery images were retired in the 28 November 2026 refresh; see the current gallery](screenshots/wayland/README.md).
 These describe visible image changes, not an input or accessibility pass.
 
 In addition to visual previews, Luna now has a **real Wayland compositor
 pointer test**: the CI-only virtual pointer clicks the green Start button to
 open and close the native menu at 1024×768, Full HD and 125% scale, with
-actual framebuffer verification after each click. [See the permanent
-opened/closed screenshots](screenshots/wayland/README.md#luna-start-button--real-wayland-pointer-click-11-november-2026)
+actual framebuffer verification after each click. [See the current
+Start menu screenshots](screenshots/wayland/README.md#xp-luna-desktop-start-menu-and-popups)
 from [successful native run #42968039762](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42968039762).
 This is functional input validation in disposable labwc, not a physical
 ThinkPad mouse, keyboard, touch or accessibility signoff.
@@ -111,9 +111,9 @@ The same opt-in native smoke scenario now also **clicks the real Find and Saved
 header buttons** at 1024×768, captures their distinct Wayland framebuffer
 states, and clicks Back to restore the original open menu. CI checks visible
 state changes plus restoration and archives the four unmodified PNG frames;
-the [gallery explains the evidence](screenshots/wayland/README.md#native-find-and-saved--actual-pointer-interaction).
+the [gallery shows current Find and Saved frames](screenshots/wayland/README.md#xp-luna-desktop-start-menu-and-popups).
 This passed in [native run #42973287104](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42973287104);
-the [permanent Find and Saved screenshots](screenshots/wayland/README.md#native-find-and-saved--actual-pointer-interaction)
+the [current Find and Saved screenshots](screenshots/wayland/README.md#xp-luna-desktop-start-menu-and-popups)
 are available for review. This is a compositor regression, not hardware or
 screen-reader acceptance.
 Within the Find state, the CI virtual-pointer client now also delivers an
@@ -135,8 +135,8 @@ accessibility metadata; real Orca navigation remains part of device QA.
 
 The native shell now accepts an **owner-private TrueType font asset** throughout
 the panel, native Start menu and desktop shortcut labels, with on-demand,
-bounded Unicode glyph caching and a legible fallback. [View the real Luna
-font comparison](screenshots/wayland/README.md#opt-in-portable-font--real-compositor-comparison)
+bounded Unicode glyph caching and a legible fallback. [The old font comparison image was retired; see the current Luna
+screenshots](screenshots/wayland/README.md#xp-luna-desktop-start-menu-and-popups)
 from [green native run #42904147986](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42904147986).
 This is opt-in per recipe, not a global GTK/Qt or system font setting.
 
@@ -158,9 +158,9 @@ remains necessary.
 
 The selected private font now also renders the **native calendar popup and
 volume OSD**; the unselected-font path keeps its legacy bitmap painting.
-[Compare actual native calendar screenshots](screenshots/wayland/README.md#luna-calendar--native-popup-font-comparison)
+[See the current native calendar screenshot](screenshots/wayland/README.md#xp-luna-desktop-start-menu-and-popups) (the font comparison pair was retired)
 from [green CI run #42909714051](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42909714051).
-The [volume OSD now has its own real-compositor before/after comparison](screenshots/wayland/README.md#luna-volume-osd--real-compositor-comparison)
+The [volume OSD is shown in the current RicePop section](screenshots/wayland/README.md#ricepop-notifications-and-osd) (the before/after comparison was retired)
 from [green native run #42914562690](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42914562690).
 That screenshot uses a simulated 68% value; real hardware audio events and
 input transparency still need physical acceptance.
@@ -168,7 +168,7 @@ input transparency still need physical acceptance.
 The same opt-in font now reaches **native RicePop notification lists and
 details**, including compact popups. Text wraps and paginates at the actual
 8px/16px glyph advance; unselected fonts retain the original bitmap pixels.
-The [four real-compositor notification captures](screenshots/wayland/README.md#luna-ricepop--native-notification-font-captures)
+The [current real-compositor RicePop captures](screenshots/wayland/README.md#ricepop-notifications-and-osd)
 and their pixel checks passed in [native run #42970768749](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42970768749).
 The detail view also retains its page after a live Mako refresh on compact
 outputs and clamps only when the popup geometry actually changes. These are
@@ -177,21 +177,21 @@ software proofs, not physical focus or readability sign-off.
 Two-column Luna recipes with a validated palette now also select matching
 **labwc-owned window frames** inside RiceBowl's private session config. Native
 live switch/restore rolls the menu and frame settings back together on failure;
-other recipes do not opt in. [Compare the two real XWayland window screenshots](screenshots/wayland/README.md#luna-window-chrome--real-xwayland-beforeafter)
+other recipes do not opt in. [Compare the two real XWayland window screenshots](screenshots/wayland/README.md#xp-luna-window-frames-and-taskbar-with-real-app-windows)
 from [green native run #42907311728](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42907311728).
 Toolkit-owned GTK/Qt client-side titlebars remain outside this frame theme.
 
 | Orbit Studio · original composition | Heritage Modern · classic composition |
 | :---: | :---: |
-| [![Orbit Studio: dark abstract wallpaper, upper RicePlate panel, launcher shortcuts and status widgets](screenshots/wayland/orbit.webp)](screenshots/wayland/orbit.webp) | [![Heritage Modern: teal desktop, bottom panel and native widgets](screenshots/wayland/heritage.webp)](screenshots/wayland/heritage.webp) |
+| [![Orbit Studio: dark abstract wallpaper, upper RicePlate panel, launcher shortcuts and status widgets](screenshots/wayland/orbit-studio-20261128.webp)](screenshots/wayland/orbit-studio-20261128.webp) | [![Heritage Modern: teal desktop, bottom panel and native widgets](screenshots/wayland/heritage-modern-20261128.webp)](screenshots/wayland/heritage-modern-20261128.webp) |
 | Upper panel, independent widget placement and custom design tokens | Lower taskbar, desktop shortcuts and an entirely different layout |
 
 | Native desktop workspace | Sidebar launcher menu |
 | :---: | :---: |
-| [![Real headless labwc workspace running native RicePlate with original desktop shortcuts](screenshots/wayland/workspace.webp)](screenshots/wayland/workspace.webp) | [![RicePlate native sidebar menu showing Programs and Session navigation](screenshots/wayland/menu.webp)](screenshots/wayland/menu.webp) |
-| Live compositor framebuffer, not a pre-rendered design | Actual Wayland menu surface; cropped for readability |
+| [![Real headless labwc desktop running native RicePlate with the original Luna shortcuts](screenshots/wayland/luna-desktop-20261128.webp)](screenshots/wayland/luna-desktop-20261128.webp) | [![RicePlate native Start menu with Places and Session columns](screenshots/wayland/luna-start-menu-20261128.webp)](screenshots/wayland/luna-start-menu-20261128.webp) |
+| Live compositor framebuffer, not a pre-rendered design | Actual Wayland menu surface (XP Luna) |
 
-[**Open the screenshot gallery →**](screenshots/wayland/README.md) · [**CI run and full-resolution originals →**](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42625109733)
+[**Open the screenshot gallery →**](screenshots/wayland/README.md) · [**Per-image provenance →**](screenshots/wayland/gallery-20261128-provenance.json)
 
 ## What works
 
@@ -334,16 +334,7 @@ from the stable-release requirements**. [Release-gate checklist](RELEASE_1_0_GAT
 <details>
 <summary><strong>Screenshot provenance & reproducibility</strong></summary>
 
-All four images are downscaled WebP previews of the real PNG outputs of [Native RicePlate prototype CI #42625109733](https://github.com/CopyPasteUser/Ricebowl/actions/runs/42625109733), source commit [`8001a0a`](https://github.com/CopyPasteUser/Ricebowl/commit/8001a0a24db469358f420cc82a8ccaf4522b26c6), 9 November 2026. The CI compositor was labwc with a headless wlroots backend and pixman renderer; framebuffers were captured using `grim`.
-
-| Committed image | Source PNG inside the original CI artifact |
-| --- | --- |
-| `screenshots/wayland/orbit.webp` | `creator-examples/orbit-studio-v10-1366x768-scale-1-0.png` |
-| `screenshots/wayland/heritage.webp` | `creator-examples/heritage-modern-v10-1366x768-scale-1-0.png` |
-| `screenshots/wayland/workspace.webp` | `isolated-v5.png` |
-| `screenshots/wayland/menu.webp` | `menu-sidebar-v6.png` (cropped) |
-
-The source CI artifact contains `capture-manifest.json` and `creator-examples/manifest.json` with source revision and source-image hashes. Those original artifacts expire after their GitHub Actions retention period; **the four committed previews do not**. Reproduce captures using [.github/workflows/riceplate-native.yml](.github/workflows/riceplate-native.yml) and [the recipe examples](examples/wayland/README.md).
+The four images above were re-captured on 28 November 2026 from real headless labwc runs of `main` at [`b686ba2`](https://github.com/CopyPasteUser/Ricebowl/commit/b686ba2f1c71e6807a6dac9e6d540981574f1419) (labwc 0.7.1, pixman, `grim`); the earlier CI-artifact captures were retired. The per-image script, exact command, source PNG hash, size, scale and capture time are in [`screenshots/wayland/gallery-20261128-provenance.json`](screenshots/wayland/gallery-20261128-provenance.json), regenerated with [`scripts/publish_wayland_gallery.py`](scripts/publish_wayland_gallery.py) (see the [gallery README](screenshots/wayland/README.md#regenerate)). Orbit Studio and Heritage Modern come from `python3 -m scripts.verify_wayland_creator_examples`; the desktop and menu frames from `scripts/smoke_riceplate_native.sh`.
 
 </details>
 

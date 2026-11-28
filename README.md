@@ -30,20 +30,22 @@ does not switch your login session to Wayland.
 
 | XFCE/X11 · XP Luna | Native Wayland · XP Luna preview |
 | :---: | :---: |
-| [![Actual XP Luna-style XFCE Start menu](screenshots/current/winxp-start.webp)](screenshots/current/README.md) | [![Actual Wayland labwc and RicePlate Luna Start menu, November 13](screenshots/wayland/luna-start-20261113.webp)](screenshots/wayland/README.md) |
+| [![Actual XP Luna-style XFCE Start menu](screenshots/current/winxp-start.webp)](screenshots/current/README.md) | [![Actual Wayland labwc and RicePlate Luna Start menu, 28 November](screenshots/wayland/luna-start-menu-20261128.webp)](screenshots/wayland/README.md) |
 | [X11 gallery](screenshots/current/README.md) | [Wayland gallery](screenshots/wayland/README.md) |
 
 Both screenshots come from real automated desktop sessions, **not mockups**.
-The Wayland image is a headless compositor capture, not evidence of a finished
-or hardware-approved desktop. The [nine-view native Wayland gallery](screenshots/wayland/README.md)
-also shows **All Programs, the calendar, shortcut context menus, Properties,
-Help, Run and the updated labwc titlebar**, with source commit and CI provenance.
+The Wayland image is a headless labwc compositor capture, not evidence of a finished
+or hardware-approved desktop. The [52-frame native Wayland gallery](screenshots/wayland/README.md)
+(28 November 2026) also shows **Chrome and XP Luna with real app windows, the calendar and tray
+popups, visible failure notices, two outputs, RiceSpice denied/unavailable pages, RicePop
+(including German and right-to-left text), the Run field with Hindi/CJK/RTL text, Rice Creator,
+two imported rices, a 640×480 frame and a 1.25-scale frame**, with per-image provenance.
 
-### New: live Wayland file desktop
+### Live Wayland file desktop
 
-[![Real native XP Luna XDG desktop after an external file appeared through inotify](screenshots/wayland/luna-file-desktop-live-20261114.webp)](screenshots/wayland/README.md)
+[![Real native XP Luna XDG desktop after an external file appeared through inotify](screenshots/wayland/luna-file-desktop-live-20261128.webp)](screenshots/wayland/README.md#xp-luna-file-desktop)
 
-The [new four-frame native file-desktop gallery](screenshots/wayland/README.md#xp-luna--live-xdg-file-desktop-14-november-2026) demonstrates real, compositor-rendered XDG files, selection, and an added folder on the **experimental** XP Luna desktop. It was captured from a successful headless labwc CI run, not a mockup or physical-hardware sign-off. Folder-opening is tested through an isolated RiceField argv shim; no RiceField GUI is pictured.
+The [four-frame native file-desktop section](screenshots/wayland/README.md#xp-luna-file-desktop) shows real, compositor-rendered XDG files, selection, and an added folder on the **experimental** XP Luna desktop. It was captured from a local headless labwc run (no wallpaper in that harness), not a mockup or physical-hardware sign-off. Folder-opening is tested through an isolated argv shim; no file manager GUI is pictured.
 
 ## XFCE/X11 · use it now
 
