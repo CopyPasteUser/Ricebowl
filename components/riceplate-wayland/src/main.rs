@@ -223,6 +223,123 @@ fn next_clock_timeout() -> Duration {
     Duration::from_millis(milliseconds.max(50))
 }
 
+/// JSON panel geometry of one recipe at one logical output width (QA probe).
+/// Each item reports the hit the real `recipe::hit` returns at the item's
+/// centre, so "interactive" is what a pointer would actually reach.
+fn print_layout(
+    recipe_name: &str,
+    width: &str,
+    height: &str,
+    tasks: &str,
+) -> Result<String, Box<dyn Error>> {
+    let width: u32 = width.parse().map_err(|_| "width must be an integer")?;
+    let height: u32 = height.parse().map_err(|_| "height must be an integer")?;
+    let tasks: usize = tasks.parse().map_err(|_| "tasks must be an integer")?;
+    if !(1..=16_384).contains(&width) || !(1..=16_384).contains(&height) || tasks > 64 {
+        return Err("width or task count out of range".into());
+    }
+    layout_report(&recipe::load(recipe_name)?, width, height, tasks)
+}
+
+fn layout_report(
+    style: &recipe::PanelStyle,
+    width: u32,
+    height: u32,
+    tasks: usize,
+) -> Result<String, Box<dyn Error>> {
+    let items: Vec<serde_json::Value> = recipe::layout(style, width, tasks)
+        .iter()
+        .map(|placed| {
+            let centre = f64::from(placed.x) + f64::from(placed.width) / 2.0;
+            let hit = recipe::hit(centre, width, tasks, 0, style);
+            serde_json::json!({
+                "widget": format!("{:?}", placed.widget),
+                "x": placed.x,
+                "width": placed.width,
+                "interactive": hit.is_some(),
+                "hit": hit.map(|value| format!("{value:?}")),
+            })
+        })
+        .collect();
+    // The same placement calls the live shell makes (all shortcuts visible).
+    let visible = vec![true; style.desktop_icons.len()];
+    let compact = style
+        .compact
+        .as_ref()
+        .map_or(720, |(threshold, _)| *threshold);
+    let (icon_places, widget_places) = match &style.composition {
+        Some(composition) => desktop_layout::compose_visible(
+            &style.desktop_icons,
+            &visible,
+            composition,
+            width,
+            height,
+            style.top,
+            style.height,
+            compact,
+        ),
+        None => (
+            desktop_layout::place_visible(
+                &style.desktop_icons,
+                &visible,
+                width,
+                height,
+                style.top,
+                style.height,
+            ),
+            Vec::new(),
+        ),
+    };
+    let icons: Vec<serde_json::Value> = style
+        .desktop_icons
+        .iter()
+        .zip(&icon_places)
+        .map(|(icon, place)| {
+            // The same fitting call the shortcut painter makes (plate = 100 px).
+            let shown = fit_rice_text(&icon.label, 100, style);
+            serde_json::json!({
+                "label": icon.label,
+                "label_shown": shown,
+                "label_truncated": shown != icon.label,
+                "label_ink_width": rice_text_width(&shown, style),
+                "label_plate_width": 100,
+                "action": icon.action,
+                "x": place.map(|(x, _)| x),
+                "y": place.map(|(_, y)| y),
+                "width": recipe::ICON_WIDTH,
+                "height": recipe::ICON_HEIGHT,
+            })
+        })
+        .collect();
+    let widgets: Vec<serde_json::Value> = style
+        .composition
+        .iter()
+        .flat_map(|composition| &composition.widgets)
+        .zip(&widget_places)
+        .map(|(widget, place)| {
+            serde_json::json!({
+                "id": widget.id,
+                "x": place.map(|(x, _)| x),
+                "y": place.map(|(_, y)| y),
+                "width": recipe::DESKTOP_WIDGET_WIDTH,
+                "height": recipe::DESKTOP_WIDGET_HEIGHT,
+            })
+        })
+        .collect();
+    Ok(serde_json::json!({
+        "layout_version": 2,
+        "recipe": style.id,
+        "logical_width": width,
+        "logical_height": height,
+        "panel_height": style.height,
+        "top": style.top,
+        "items": items,
+        "icons": icons,
+        "widgets": widgets,
+    })
+    .to_string())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // Explicit test entrypoint for CI and packagers; no Wayland connection.
@@ -246,8 +363,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     if matches!(arguments.as_slice(), [arg] if arg == "--watch-outputs") {
         return output_watch::run();
     }
+    if let [flag, recipe_name, width, height, tasks] = arguments.as_slice() {
+        if flag == "--print-layout" {
+            // Read-only geometry probe for visual QA: the real panel layout and
+            // hit regions in logical pixels, no Wayland connection.
+            println!("{}", print_layout(recipe_name, width, height, tasks)?);
+            return Ok(());
+        }
+    }
     if matches!(arguments.as_slice(), [arg] if arg == "--help") {
-        println!("Usage: riceplate-native [--recipe classic|chrome|/absolute/private.json [--preview-menu|--preview-calendar|--preview-osd|--preview-notifications|--preview-notification-detail|--preview-notifications-scroll]]\n       riceplate-native --watch-outputs (RiceBowl session only)\n       riceplate-native --clear-luna-recents (clear private XP Luna app history)");
+        println!("Usage: riceplate-native [--recipe classic|chrome|/absolute/private.json [--preview-menu|--preview-calendar|--preview-osd|--preview-notifications|--preview-notification-detail|--preview-notifications-scroll]]\n       riceplate-native --watch-outputs (RiceBowl session only)\n       riceplate-native --print-layout RECIPE LOGICAL_WIDTH LOGICAL_HEIGHT TASKS (JSON geometry, no display)\n       riceplate-native --clear-luna-recents (clear private XP Luna app history)");
         return Ok(());
     }
     let (recipe_name, preview_menu, preview_calendar, preview_osd, preview_notifications,
@@ -11375,7 +11500,11 @@ fn paint_icon(
             style,
         );
     }
-    let label_x = width.saturating_sub(rice_text_width(&icon.label, style)) / 2;
+    // The label plate is 100 px wide. A label that does not fit (a rice with a
+    // large `font_scale`) used to be cut off by the surface edge without any
+    // marker; it now ends in an ellipsis, and a fitting label is unchanged.
+    let label = fit_rice_text(&icon.label, 100, style);
+    let label_x = width.saturating_sub(rice_text_width(&label, style)) / 2;
     if style.id == "xp-luna-columns" && !focused {
         draw_rice_text(
             canvas,
@@ -11383,20 +11512,13 @@ fn paint_icon(
             height,
             label_x.saturating_add(1),
             67,
-            &icon.label,
+            &label,
             0xcc08_254b,
             style,
         );
     }
     draw_rice_text(
-        canvas,
-        width,
-        height,
-        label_x,
-        66,
-        &icon.label,
-        foreground,
-        style,
+        canvas, width, height, label_x, 66, &label, foreground, style,
     );
 }
 
@@ -15299,6 +15421,52 @@ smithay_client_toolkit::delegate_dispatch2!(RicePlate);
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn print_layout_reports_real_hit_geometry_and_rejects_bad_input() {
+        let path = "/nonexistent/recipe.json";
+        let style = recipe::parse(
+            include_str!("../../../examples/wayland/heritage-composer-v10.json"),
+            None,
+        )
+        .unwrap();
+        let report: serde_json::Value =
+            serde_json::from_str(&layout_report(&style, 1366, 768, 0).unwrap()).unwrap();
+        assert_eq!(report["logical_width"], 1366);
+        let items = report["items"].as_array().unwrap();
+        assert!(items.iter().any(|item| item["widget"] == "Launcher"
+            && item["interactive"] == true
+            && item["hit"] == "Launcher"));
+        // Labels and gaps are drawn but never advertised as controls.
+        assert!(items
+            .iter()
+            .filter(|item| item["interactive"] == false)
+            .all(|item| item["hit"].is_null()));
+        assert!(items.iter().all(|item| item["width"].as_u64().unwrap() > 0
+            && item["x"].as_u64().unwrap() + item["width"].as_u64().unwrap() <= 1366));
+        assert_eq!(report["icons"].as_array().unwrap().len(), 3);
+        assert!(report["icons"].as_array().unwrap().iter().all(|icon| {
+            icon["label_ink_width"].as_u64().unwrap() <= icon["label_plate_width"].as_u64().unwrap()
+        }));
+        assert!(report["icons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|icon| icon["x"].as_u64().unwrap() + 104 <= 1366));
+        // A compact output hides the declared widgets it cannot honestly host.
+        let compact: serde_json::Value =
+            serde_json::from_str(&layout_report(&style, 640, 480, 0).unwrap()).unwrap();
+        assert!(compact["widgets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|widget| widget["x"].is_null()));
+        assert!(print_layout(path, "0", "768", "0").is_err());
+        assert!(print_layout(path, "1366", "0", "0").is_err());
+        assert!(print_layout(path, "wide", "768", "0").is_err());
+        assert!(print_layout(path, "1366", "768", "9999").is_err());
+        assert!(print_layout(path, "1366", "768", "0").is_err());
+    }
+
     use super::*;
 
     #[test]
@@ -17600,6 +17768,46 @@ mod tests {
             None,
         );
         assert_eq!(&highlighted[at..at + 4], &0xb020_2c36_u32.to_le_bytes());
+    }
+
+    #[test]
+    fn overflowing_shortcut_label_ends_in_an_ellipsis_inside_its_plate() {
+        // Orbit Composer uses font_scale 2: "Console" is 112 px wide, wider than
+        // the 100 px label plate and than the whole 104 px surface.
+        let style = recipe::parse(
+            include_str!("../../../examples/wayland/orbit-composer-v10.json"),
+            None,
+        )
+        .unwrap();
+        let (w, h) = (recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
+        let mut icon = style.desktop_icons[1].clone();
+        assert_eq!(icon.label, "Console");
+        let mut ink_columns = |label: &str| {
+            icon.label = label.to_owned();
+            let mut pixels = vec![0_u8; (w * h * 4) as usize];
+            paint_icon(&mut pixels, &icon, &style, false, None);
+            let mut columns = Vec::new();
+            for x in 0..w {
+                let ink = (58..84).any(|y| {
+                    let at = ((y * w + x) * 4) as usize;
+                    u32::from_le_bytes(pixels[at..at + 4].try_into().unwrap()) != 0
+                        && u32::from_le_bytes(pixels[at..at + 4].try_into().unwrap()) != 0xb020_2c36
+                });
+                if ink {
+                    columns.push(x);
+                }
+            }
+            (columns, pixels)
+        };
+        let (columns, pixels) = ink_columns("Console");
+        // Text stays inside the plate (x 2..102), nothing reaches the edge.
+        assert!(columns.iter().all(|x| (2..102).contains(x)), "{columns:?}");
+        // The plate's own fill still ends at x = 102: no overflow past it.
+        let past_plate = ((70 * w + 102) * 4) as usize;
+        assert_eq!(&pixels[past_plate..past_plate + 4], &[0; 4]);
+        // A label that fits is untouched: same ink as an unclipped short label.
+        let (short, _) = ink_columns("Lock");
+        assert!(short.first().copied().unwrap() >= 20);
     }
 
     #[test]

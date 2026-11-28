@@ -79,6 +79,15 @@ class NativeCreatorHandoffRunnerTests(unittest.TestCase):
                 runner.capture_installed(self.output)
         self.assertEqual(list(self.output.iterdir()), [])
 
+    @staticmethod
+    def fake_layout(token, width, height, scale):
+        # The real probe is the native binary; its contract is tested in Rust
+        # (print_layout_*) and by the tolerance checker on real captures.
+        return {"layout_version": 2, "panel_height": 40, "top": False,
+                "items": [{"widget": "Launcher", "x": 0, "width": 88,
+                           "interactive": True, "hit": "Launcher"}],
+                "icons": [], "widgets": []}
+
     def test_two_offline_creator_ricepacks_import_and_native_capture_receipts_verified(self):
         requested = []
 
@@ -101,7 +110,9 @@ class NativeCreatorHandoffRunnerTests(unittest.TestCase):
         with mock.patch.object(runner.os, "geteuid", return_value=self.output.stat().st_uid), \
              mock.patch.object(runner.shutil, "which", return_value="/usr/bin/fake"), \
              mock.patch.object(runner.subprocess, "check_output", return_value="abc123\n"), \
-             mock.patch.object(runner.render, "render", side_effect=fake_render):
+             mock.patch.object(runner.render, "render", side_effect=fake_render), \
+             mock.patch.object(runner.visual_tolerances, "native_layout",
+                               side_effect=self.fake_layout):
             manifest = runner.capture_installed(self.output)
 
         self.assertEqual(len(requested), 2 * len(runner.GEOMETRIES))
@@ -120,7 +131,13 @@ class NativeCreatorHandoffRunnerTests(unittest.TestCase):
                             for item in manifest["package_imports"]))
         self.assertEqual(len(manifest["captures"]), 2 * len(runner.GEOMETRIES))
         self.assertFalse(manifest["capture_is_interactive"])
-        self.assertFalse(manifest["visual_tolerances_approved"])
+        # Approved tolerances are enforced by scripts/check_creator_visual_tolerances.py.
+        self.assertEqual(manifest["visual_tolerances_approved"],
+                         runner.visual_tolerances.load_tolerances() is not None)
+        self.assertEqual({item["template"] for item in manifest["captures"]},
+                         {"heritage-composer", "orbit-composer"})
+        self.assertTrue(all(item["visual"]["components"][0]["id"] == "panel/launcher#0"
+                            for item in manifest["captures"]))
         self.assertFalse(manifest["input_and_focus_verified"])
         self.assertEqual({record["attribution_review"]["rights_independently_verified"]
                           for record in manifest["package_imports"]}, {False})

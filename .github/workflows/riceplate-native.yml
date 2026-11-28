@@ -1129,6 +1129,8 @@ jobs:
           timeout -k 5s 160s dbus-run-session -- /usr/bin/python3 \
             -m scripts.verify_wayland_creator_handoff \
             --output-dir "$PWD/dist/riceplate-native-preview/creator-handoff"
+          /usr/bin/python3 -m scripts.check_creator_visual_tolerances \
+            --captures "$PWD/dist/riceplate-native-preview/creator-handoff"
       - name: Test real Wayland GTK Creator keyboard focus for both Composer rices
         run: |
           set -eu

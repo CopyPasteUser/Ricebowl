@@ -23,12 +23,14 @@ from unittest import mock
 
 from PIL import Image
 
-from macrice.de import creator_workspace, pack, recipes, render, staging, style_assets
+from macrice.de import (creator_workspace, pack, recipes, render, staging, style_assets,
+                        visual_tolerances)
 
 
 ROOT = Path(__file__).resolve().parents[1]
 GEOMETRIES = ((640, 480, 1.0), (1366, 768, 1.0),
               (1920, 1080, 1.0), (1366, 768, 1.25))
+TEMPLATES = ("heritage-composer", "orbit-composer")
 
 
 
@@ -70,7 +72,8 @@ def capture_installed(destination: Path) -> dict:
         ["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True, timeout=5).strip()
     result = {"manifest_version": 1, "source_commit": sha,
               "capture_is_interactive": False,
-              "visual_tolerances_approved": False,
+              "visual_tolerances_approved": visual_tolerances.load_tolerances() is not None,
+              "visual_tolerances_enforced_by": "scripts/check_creator_visual_tolerances.py",
               "input_and_focus_verified": False,
               "backend": "isolated-headless-labwc-native-riceplate",
               "captures": [], "package_imports": []}
@@ -137,7 +140,7 @@ def capture_installed(destination: Path) -> dict:
             os.environ["XDG_CONFIG_HOME"] = str(imported_config)
             if recipes.current_selection() != ("classic", None):
                 raise ValueError("Fresh importer unexpectedly inherited author configuration")
-            for draft, archive in zip(drafts, archives):
+            for template, draft, archive in zip(TEMPLATES, drafts, archives):
                 # The exact reviewed archive must be importable into a fresh
                 # profile *without* an incidental write by the preflight.
                 inspection = pack.inspect_pack(archive)
@@ -204,7 +207,11 @@ def capture_installed(destination: Path) -> dict:
                     if receipt["output"]["sha256"] != digest:
                         raise ValueError("Native screenshot receipt digest mismatch")
                     result["captures"].append({
-                        "file": name, "recipe": draft.recipe_id,
+                        "file": name, "recipe": draft.recipe_id, "template": template,
+                        # The native shell's own layout/hit regions for this exact size;
+                        # pixels are measured and compared by the tolerance checker.
+                        "visual": visual_tolerances.measure_layout(
+                            draft.recipe_id, width, height, scale),
                         "schema_version": recipes.load(draft.recipe_id).schema_version,
                         "semantic_sha256": draft.semantic_sha256,
                         "width": width, "height": height, "scale": scale,
