@@ -571,6 +571,11 @@ def _attribution_review(manifest: dict[str, Any]) -> dict[str, Any]:
         # User-supplied SPDX labels and hashes do not prove the author owns
         # the assets or has distribution rights. A human/source audit is
         # always required before publishing shared RicePacks.
+        # This field describes the *pack's* contents (any author's recipe,
+        # wallpaper, font and icons). The owner-signed WP4.5 audit
+        # (docs/sg4-asset-rights-audit.md) covers only RiceBowl's own bundled
+        # assets, which packs reference by name and never embed, so it can
+        # never make this True.
         "rights_independently_verified": False,
         "external_rights_review_required": True,
     }

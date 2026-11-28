@@ -23,16 +23,13 @@
    "window-chrome": 336
   },
   "by_flag": {
-   "RF04": 1,
-   "RF05": 4,
-   "RF09": 105,
+   "RF09": 6,
    "RF10": 101,
    "RF11": 7,
-   "RF12": 1,
    "RF13": 1,
    "RF14": 11
   },
-  "flagged_files": 230
+  "flagged_files": 125
  },
  "flag_catalogue": {
   "RF01": {
@@ -73,10 +70,11 @@
    "title": "Raster artwork with undocumented origin",
    "detail": "Hand-reviewed raster not reproduced by any in-repo generator and not named in CONTRIBUTORS.md.",
    "recommended_action": "Record author/tool, generation prompt and terms of use, or replace.",
-   "status": "partially-resolved",
-   "resolution": "luna-hills.jpg now has a generator and provenance; frutiger-future.jpg remains open.",
+   "status": "resolved",
+   "resolution": "luna-hills.jpg (e328d68) and frutiger-future.jpg are now original art drawn by scripts/build_original_artwork.py; no undocumented raster remains.",
    "commits": [
-    "e328d68"
+    "e328d68",
+    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
    ]
   },
   "RF05": {
@@ -84,7 +82,11 @@
    "title": "AI-generated artwork: no per-file record",
    "detail": "CONTRIBUTORS.md says it was generated with OpenAI image tools; prompts, date, account terms and any style reference are not recorded. AI output may not carry copyright, and the 'Aero Seven' names/Frutiger-Aero look imitate Windows 7 era artwork.",
    "recommended_action": "Archive prompts and generation records, confirm the tool terms allow MIT redistribution, and confirm no proprietary reference image was supplied.",
-   "status": "open"
+   "status": "resolved",
+   "resolution": "aurora-day/-night and aero-seven-blue/-night replaced by procedural art from scripts/build_original_artwork.py (silk ribbons; glass bubbles). The AI-generated aero-seven pair showed a Tux-style penguin in a light-streak composition close to a proprietary default wallpaper; no AI-generated asset remains.",
+   "commits": [
+    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+   ]
   },
   "RF06": {
    "severity": "medium",
@@ -124,42 +126,78 @@
    "title": "Tracked bytes differ from generator output",
    "detail": "The in-repo generator rebuilds this file with different bytes, so the tracked version was edited by hand or by an earlier generator revision and is not reproducible.",
    "recommended_action": "Owner accepts hand edits as original or re-commits generator output.",
-   "status": "open"
+   "status": "accepted",
+   "resolution": "Sign-off reproduction re-run with the targeted classic_only/frutiger_only builds: Classic and Frutiger chrome now reproduce; 6 files remain hand-edited extensions of generator output (4 icon index.theme gaining a scalable/devices directory, Classic and Frutiger gtk.css). Accepted as original hand-authored project files.",
+   "commits": [
+    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+   ]
   },
   "RF10": {
    "severity": "medium",
    "title": "Documentation capture of OS-imitating UI",
    "detail": "Real screenshot containing flagged wallpapers/logos and third-party application UI (Thunar, GTK widgets, system fonts). Not a runtime asset.",
    "recommended_action": "Resolve the flags on the artwork shown; confirm screenshots are acceptable to publish.",
-   "status": "open"
+   "status": "accepted",
+   "resolution": "Captures are real screenshots of RiceBowl with third-party applications that are not redistributed as assets; publishing them is accepted. Ten/XP/ChromeOS captures were re-taken in 3052974; captures that still show art replaced at sign-off are listed in the audit for re-capture by the integrator.",
+   "commits": [
+    "3052974",
+    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+   ]
   },
   "RF11": {
    "severity": "low",
    "title": "Penguin mascot resembles Tux",
    "detail": "Linux penguin artwork is declared original, but Tux (Larry Ewing) is a licensed work.",
    "recommended_action": "Owner confirms the drawings are independent, or adds Tux attribution.",
-   "status": "open"
+   "status": "accepted",
+   "resolution": "Visual review: the penguin marks are simple independent flat drawings, not copies of Larry Ewing's Tux artwork; CONTRIBUTORS.md credits Tux as the inspiration. The AI-rendered Tux wallpapers were removed (RF05).",
+   "commits": [
+    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+   ]
   },
   "RF12": {
    "severity": "low",
    "title": "macOS-styled glyph or tile",
    "detail": "Rounded-tile Control-Center style icon in Apple's system blue (#0a84ff); filename names macOS.",
    "recommended_action": "Owner visual comparison against Apple artwork; rename if needed.",
-   "status": "open"
+   "status": "resolved",
+   "resolution": "macos-control-center.svg is a generic three-slider glyph (visually unlike Apple's control artwork); recoloured from Apple system blue to RiceBowl blue and titled. The file name is the component's own name and is kept.",
+   "commits": [
+    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+   ]
   },
   "RF13": {
    "severity": "info",
    "title": "Proprietary font names referenced",
    "detail": "CSS names proprietary families (e.g. Tahoma, Segoe UI) only as fallbacks; no such font file is shipped.",
    "recommended_action": "None required beyond confirming no proprietary font is bundled.",
-   "status": "open"
+   "status": "accepted",
+   "resolution": "Fallback font names only; no proprietary font file is bundled.",
+   "commits": [
+    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+   ]
+  },
+  "RF15": {
+   "severity": "high",
+   "title": "Icon reproduces a proprietary logo",
+   "detail": "Found in the sign-off visual pass: the Chrome-rice web-browser icon drew a red/yellow/green ring around a blue centre (a third-party browser logo), and the Luna, Chrome, Frutiger and Aero 'applications-other' icons were a 2x2 grid of equal squares (a proprietary OS logo shape).",
+   "recommended_action": "Redraw as original glyphs.",
+   "status": "resolved",
+   "resolution": "Chrome web-browser icon redrawn as a globe-and-orbit glyph; applications-other in Luna, Chrome, Frutiger and Aero regenerated as a 3x3 grid (build_ten_assets.ART / build_aero_assets.ART).",
+   "commits": [
+    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+   ]
   },
   "RF14": {
    "severity": "low",
    "title": "Bundled recipe carries no provenance block",
    "detail": "Bundled example/default recipe has no author, licence or origin field; it references wallpapers and the bundled font by name.",
    "recommended_action": "Attach provenance when the recipe is published as a RicePack.",
-   "status": "open"
+   "status": "accepted",
+   "resolution": "Recipe schema is strict and has no provenance field by design; provenance travels in the RicePack manifest. The 11 bundled recipes are RiceBowl-authored, MIT (repository licence), recorded per file here and in the audit.",
+   "commits": [
+    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+   ]
   }
  },
  "external_references": [
@@ -465,8 +503,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Aero/scalable/apps/applications-other.svg",
-   "sha256": "9b9c9ec70531df02f79988532db1223d20a6dae878059dad6732f3130f85bafe",
-   "size": 651,
+   "sha256": "8aa36ed622863a4359af2474ad633e57867eadf123dde5eba0c4a8ed75efa0af",
+   "size": 997,
    "category": "icon",
    "rices": [
     "aero"
@@ -745,7 +783,8 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -1323,8 +1362,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Chrome-Icons/scalable/apps/applications-other.svg",
-   "sha256": "ac2af90ae07b6dfd86fd2fdb24c56ec4f42aa7ec9cb7f886c59d1703d940bed7",
-   "size": 299,
+   "sha256": "362a4d2132511e4dd4f80d445860e39b15ef10f7fd30116d1bcc7b2c4d3637a6",
+   "size": 655,
    "category": "icon",
    "rices": [
     "chromeos"
@@ -1487,8 +1526,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Chrome-Icons/scalable/apps/web-browser.svg",
-   "sha256": "249f28d778ee9f084c7bbe3f03ab4b70895bd902326b64ea049579d3f6c6216d",
-   "size": 780,
+   "sha256": "1b685d609d033b5c046c842e93a0531d488f52797769ccf9f544736151341b01",
+   "size": 891,
    "category": "icon",
    "rices": [
     "chromeos"
@@ -1498,10 +1537,11 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "origin": "original globe-and-orbit glyph (hand-written SVG, RiceBowl Chrome palette); replaces a tri-colour ring resembling a third-party browser logo (SG4 RF15)",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
@@ -1893,10 +1933,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -1910,8 +1948,8 @@
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
+   "generated_by": "scripts/build_heritage_assets.py",
+   "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
@@ -1926,8 +1964,8 @@
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
+   "generated_by": "scripts/build_heritage_assets.py",
+   "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
@@ -1942,8 +1980,8 @@
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
+   "generated_by": "scripts/build_heritage_assets.py",
+   "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
@@ -2075,8 +2113,8 @@
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
+   "generated_by": "scripts/build_heritage_assets.py",
+   "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
@@ -2091,8 +2129,8 @@
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
+   "generated_by": "scripts/build_heritage_assets.py",
+   "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
@@ -2131,7 +2169,8 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -2507,8 +2546,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Frutiger-Icons/scalable/apps/applications-other.svg",
-   "sha256": "f87a26f95be774e5385f2e025d5444a4740039bfb7e05be0c06948348a611cd8",
-   "size": 299,
+   "sha256": "34bc6ad0d53e3b2e93a266471159de8031a5ae382af45aee81ad79623a763b4b",
+   "size": 655,
    "category": "icon",
    "rices": [
     "frutiger"
@@ -2544,8 +2583,8 @@
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
+   "generated_by": "scripts/build_heritage_assets.py",
+   "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
@@ -2701,7 +2740,8 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -3095,8 +3135,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/applications-other.svg",
-   "sha256": "aa7f3ffc652c810ca020a8ac745ba1e9e4a94f29bcdd1bdc6b08cb2ab98f7d27",
-   "size": 299,
+   "sha256": "e1dfe3f9181f60b2fdf15121e718374eda779b61073a0240b360e1ba779f5eff",
+   "size": 655,
    "category": "icon",
    "rices": [
     "winxp"
@@ -3869,7 +3909,8 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -4396,7 +4437,8 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -4713,7 +4755,7 @@
     "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
-   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike artwork (SG4 RF01-RF03/RF06)",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
    "generated_by": "scripts/build_original_artwork.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
@@ -4738,8 +4780,8 @@
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
+   "generated_by": "scripts/build_heritage_assets.py",
+   "generator_reproduces_tracked_bytes": true,
    "flags": [
     "RF11"
    ],
@@ -5956,7 +5998,7 @@
     "tests/test_windows10_fidelity.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
-   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike artwork (SG4 RF01-RF03/RF06)",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
    "generated_by": "scripts/build_original_artwork.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
@@ -8507,10 +8549,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8533,10 +8573,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8559,10 +8597,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8585,10 +8621,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8611,10 +8645,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8637,10 +8669,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8668,10 +8698,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8695,10 +8723,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8724,10 +8750,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8751,10 +8775,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8778,10 +8800,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8805,10 +8825,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8832,10 +8850,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8859,10 +8875,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8885,10 +8899,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8911,10 +8923,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8940,10 +8950,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8967,10 +8975,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -8995,10 +9001,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9022,10 +9026,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9048,10 +9050,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9074,10 +9074,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9100,10 +9098,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9126,10 +9122,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9152,10 +9146,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9178,10 +9170,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9204,10 +9194,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9230,10 +9218,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9256,10 +9242,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9282,10 +9266,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9308,10 +9290,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9334,10 +9314,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9360,10 +9338,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9386,10 +9362,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9404,10 +9378,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9432,10 +9404,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9458,10 +9428,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9484,10 +9452,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9510,10 +9476,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9536,10 +9500,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9563,10 +9525,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9589,10 +9549,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9615,10 +9573,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9641,10 +9597,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9667,10 +9621,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9695,10 +9647,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9721,10 +9671,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9747,10 +9695,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9773,10 +9719,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9847,10 +9791,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9873,10 +9815,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9899,10 +9839,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9925,10 +9863,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9951,10 +9887,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -9977,10 +9911,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10008,10 +9940,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10035,10 +9965,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10064,10 +9992,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10091,10 +10017,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10118,10 +10042,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10145,10 +10067,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10172,10 +10092,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10199,10 +10117,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10225,10 +10141,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10251,10 +10165,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10280,10 +10192,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10307,10 +10217,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10335,10 +10243,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10362,10 +10268,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10388,10 +10292,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10414,10 +10316,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10440,10 +10340,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10466,10 +10364,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10492,10 +10388,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10518,10 +10412,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10544,10 +10436,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10570,10 +10460,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10596,10 +10484,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10622,10 +10508,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10648,10 +10532,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10674,10 +10556,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10700,10 +10580,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10726,10 +10604,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10744,10 +10620,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10772,10 +10646,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10798,10 +10670,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10824,10 +10694,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10850,10 +10718,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10876,10 +10742,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10903,10 +10767,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10929,10 +10791,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10955,10 +10815,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -10981,10 +10839,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -11007,10 +10863,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -11035,10 +10889,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -11061,10 +10913,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -11087,10 +10937,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -11113,10 +10961,8 @@
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_heritage_assets.py",
-   "generator_reproduces_tracked_bytes": false,
-   "flags": [
-    "RF09"
-   ],
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -14838,8 +14684,8 @@
   },
   {
    "path": "assets/wallpapers/aero-seven-blue.jpg",
-   "sha256": "6704b2bb592e690beede14e7d96bec1015bdae32e87725b37023b668ccf6cfbd",
-   "size": 144418,
+   "sha256": "3c406f1eefa27ab755bb37b4c9b7eb579faa91f6b46ec9bfa65f0b7ae5e1ee89",
+   "size": 108570,
    "category": "wallpaper",
    "rices": [
     "aero"
@@ -14854,22 +14700,21 @@
     "macrice/installer.py",
     "macrice/rice.py",
     "macrice/windows7_proto.py",
+    "scripts/build_original_artwork.py",
     "tests/test_aero.py",
     "tests/test_de_ricepack.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "ai-generated: OpenAI image tools (per CONTRIBUTORS.md); no prompt record",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
-   "flags": [
-    "RF05"
-   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
+   "generated_by": "scripts/build_original_artwork.py",
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
    "path": "assets/wallpapers/aero-seven-night.jpg",
-   "sha256": "46616a5cfaa663704dfaef6474e1ac96a1c4a16cb2479bcd17d90805d32d64a4",
-   "size": 148484,
+   "sha256": "2276419410ea09a83035f90588bc20aec37ee08bdcfd8a4cc9e98a3a6988f8a6",
+   "size": 100935,
    "category": "wallpaper",
    "rices": [
     "aero"
@@ -14882,21 +14727,21 @@
     "macrice/de/recipes.py",
     "macrice/de/taskotto.py",
     "macrice/installer.py",
-    "macrice/rice.py"
+    "macrice/rice.py",
+    "scripts/build_original_artwork.py",
+    "tests/test_sg4_original_artwork.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "ai-generated: OpenAI image tools (per CONTRIBUTORS.md); no prompt record",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
-   "flags": [
-    "RF05"
-   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
+   "generated_by": "scripts/build_original_artwork.py",
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
    "path": "assets/wallpapers/aurora-day.jpg",
-   "sha256": "6aae309ab63331adbb4cdcfabe7bdb571c04c473627091cd1d5e0b04f06d6072",
-   "size": 176849,
+   "sha256": "73af22fd6a917a6ce8752f463e0913ff44bf4ac05fc417e4371747f783d97487",
+   "size": 97345,
    "category": "wallpaper",
    "rices": [
     "macos-aurora"
@@ -14910,22 +14755,22 @@
     "macrice/installer.py",
     "macrice/rice.py",
     "screenshots/render_rice_concepts.py",
+    "scripts/build_original_artwork.py",
     "tests/fixtures/riceplate-appearance-v10.json",
-    "tests/test_de_shell_v4.py"
+    "tests/test_de_shell_v4.py",
+    "tests/test_sg4_original_artwork.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "ai-generated: OpenAI image tools (per CONTRIBUTORS.md); no prompt record",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
-   "flags": [
-    "RF05"
-   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
+   "generated_by": "scripts/build_original_artwork.py",
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
    "path": "assets/wallpapers/aurora-night.jpg",
-   "sha256": "69fbbd1595ca6602df925e5d77d9fa6adf223067d3bc982d1e32f3ada8326f5b",
-   "size": 159853,
+   "sha256": "0beea4d51de84df830212d0423a51c68c8e55f7267a1187ad198f3ca2a51f732",
+   "size": 120261,
    "category": "wallpaper",
    "rices": [
     "macos-aurora"
@@ -14940,15 +14785,15 @@
     "macrice/installer.py",
     "macrice/rice.py",
     "screenshots/render_rice_concepts.py",
+    "scripts/build_original_artwork.py",
+    "tests/test_sg4_original_artwork.py",
     "tests/test_wayland_bundle.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "ai-generated: OpenAI image tools (per CONTRIBUTORS.md); no prompt record",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
-   "flags": [
-    "RF05"
-   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
+   "generated_by": "scripts/build_original_artwork.py",
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -14968,7 +14813,8 @@
     "macrice/heritage.py",
     "scripts/build_chrome_assets.py",
     "scripts/build_heritage_assets.py",
-    "tests/test_chromeos_fidelity.py"
+    "tests/test_chromeos_fidelity.py",
+    "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "generated in-repo (Pillow; flat/gradient)",
@@ -14993,7 +14839,8 @@
     "macrice/de/taskotto.py",
     "macrice/heritage.py",
     "scripts/build_heritage_assets.py",
-    "tests/test_classic_98.py"
+    "tests/test_classic_98.py",
+    "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "generated in-repo (Pillow; flat/gradient)",
@@ -15004,8 +14851,8 @@
   },
   {
    "path": "assets/wallpapers/frutiger-future.jpg",
-   "sha256": "74a48991233e4f0e57f9a8a8cc712d89d0532934180ed16d90bd5cedc0d0344b",
-   "size": 417646,
+   "sha256": "5ae812679b860e3a5792063536df0552b48b8b9131f0760f7507a8c31dda1206",
+   "size": 179629,
    "category": "wallpaper",
    "rices": [
     "frutiger"
@@ -15017,15 +14864,15 @@
     "macrice/de/recipes.py",
     "macrice/de/taskotto.py",
     "macrice/heritage.py",
-    "scripts/build_heritage_assets.py"
+    "scripts/build_heritage_assets.py",
+    "scripts/build_original_artwork.py",
+    "tests/test_sg4_original_artwork.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown raster: hand-reviewed file, not reproduced by any generator; not named in CONTRIBUTORS.md",
-   "generated_by": null,
-   "generator_reproduces_tracked_bytes": null,
-   "flags": [
-    "RF04"
-   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
+   "generated_by": "scripts/build_original_artwork.py",
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {
@@ -15051,7 +14898,7 @@
     "scripts/smoke_luna_hotkeys.sh"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
-   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike artwork (SG4 RF01-RF03/RF06)",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
    "generated_by": "scripts/build_original_artwork.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
@@ -15078,7 +14925,7 @@
     "tests/test_windows10_fidelity.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
-   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike artwork (SG4 RF01-RF03/RF06)",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
    "generated_by": "scripts/build_original_artwork.py + scripts/build_ten_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
@@ -15103,7 +14950,7 @@
     "tests/test_windows10_fidelity.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
-   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike artwork (SG4 RF01-RF03/RF06)",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
    "generated_by": "scripts/build_original_artwork.py + scripts/build_ten_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
@@ -15125,7 +14972,7 @@
     "tests/test_windows10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
-   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike artwork (SG4 RF01-RF03/RF06)",
+   "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
    "generated_by": "scripts/build_original_artwork.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
@@ -15133,8 +14980,8 @@
   },
   {
    "path": "components/control-center/assets/macos-control-center.svg",
-   "sha256": "758ae49c4aeda14286697ae355a30b28bdad9e091fddf760f01fa4e51b1262e3",
-   "size": 883,
+   "sha256": "bfa164c44ae3fd42e740a077220a0fbb67dafd007b64166577a176ddc4ad5b37",
+   "size": 1156,
    "category": "component-icon",
    "rices": [
     "macOS (MacRice)"
@@ -15144,15 +14991,14 @@
     "components/control-center/tests/test_contract.py",
     "components/control-center/tests/test_install_lifecycle.py",
     "components/control-center/uninstall.sh",
-    "docs/sg4-asset-rights-audit.md"
+    "docs/sg4-asset-rights-audit.md",
+    "tests/test_sg4_original_artwork.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "origin": "original three-slider glyph on a RiceBowl-blue gradient tile; vendor system blue removed (SG4 RF12)",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [
-    "RF12"
-   ],
+   "flags": [],
    "first_commit": "3d6b5fd 2026-11-19"
   },
   {

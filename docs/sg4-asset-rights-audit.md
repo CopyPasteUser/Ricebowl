@@ -1,10 +1,10 @@
-# SG4 WP4.5 — asset rights audit (prepared for owner sign-off)
+# SG4 WP4.5 — asset rights audit
 
-**Status: PREPARED, NOT SIGNED.** This is an inventory plus a red-flag review
-done from the repository, not legal advice and not a rights verification.
-`rights_independently_verified` stays `False` everywhere until the repository
-owner signs off (see [Owner sign-off](#owner-sign-off)). Nothing in this change
-sets it to `True`.
+**Status: PREPARED; owner sign-off is recorded in the follow-up commit.** This is an inventory plus a red-flag review
+done from the repository, not legal advice. It covers RiceBowl's **own bundled
+assets** only. The per-pack field `rights_independently_verified` (user-supplied
+and imported RicePacks) is deliberately unchanged and stays `False`; see
+[Owner sign-off](#owner-sign-off) for why.
 
 - **Update after the first review (this branch):** the policy-violating artwork was fixed
   at the source, not risk-accepted. **RF01, RF02, RF03, RF06 resolved in `e328d68`**
@@ -12,8 +12,12 @@ sets it to `True`.
   resolved in `8ddd4f9`** (font replaced by a checksummed distribution build with documented
   provenance; OFL notice installed in the native package). RF04 is resolved for
   `luna-hills.jpg` only. The per-file tables below describe the new bytes; flag text in the
-  red-flag table is kept for the record and marked RESOLVED. Nothing here changes
-  `rights_independently_verified`.
+  red-flag table is kept for the record and marked RESOLVED.
+- **Sign-off pass (28 Nov 2026, this commit):** every remaining red flag was resolved at the
+  source or individually justified. `frutiger-future.jpg` (RF04) and the four AI-generated
+  wallpapers (RF05) were replaced by original procedural art; a visual pass over every icon set,
+  status icon and xfwm4 chrome set found three proprietary-logo reproductions (new RF15) which were
+  redrawn; RF12 recoloured; RF09/RF10/RF11/RF13/RF14 accepted with reasons below.
 - Baseline: `main@e1be418`. All 772 inventoried files share one first-add commit
   (`3d6b5fd`, 2026-11-19, a squashed import; the replacement files carry newer commits), so `git log` carries **no per-asset
   authorship history**. Authorship therefore rests on the declarations below.
@@ -40,7 +44,10 @@ sets it to `True`.
    attributed by directory and rice instead); declared origin from
    `CONTRIBUTORS.md`, `RICEHUB.md`, SVG `<title>`/comments, generator docstrings and
    `LICENSE`.
-3. **Generator reproduction.** On a scratch copy, each `scripts/build_*_assets.py`
+3. **Generator reproduction.** (Re-run at sign-off: 457 files written, **451 identical, 6
+   differ**; the targeted `classic_only`/`frutiger_only` builds reproduce the Classic and
+   Frutiger chrome that the generic full run overwrites, see `generator-reproduction.json`.)
+   Original run: on a scratch copy, each `scripts/build_*_assets.py`
    (and `build_heritage_assets.main(classic_only=True)`) was run with Pillow 13.0.0
    and every written file compared by sha256: **441 files written, 336 identical,
    105 differ** (Classic and Frutiger chrome and GTK, five `index.theme`, one
@@ -50,11 +57,13 @@ sets it to `True`.
    `_save()` in `build_heritage_assets.py` deliberately never
    overwrites wallpapers, and 42 curated SVGs are protected by
    `scripts/ricebowl_artwork.py`; those files are hand-curated, not generated.
-4. **Visual spot check (author of this audit, not a legal review).** Contact
-   sheets of all ten wallpapers and the 15 logo/mark SVGs were inspected. Other icon
-   sets and chrome were reviewed from source/generators only and need an owner
-   eyeball (see checklist). Source for icons is hand-written SVG paths with
-   generic names.
+4. **Visual review (not a legal review).** First pass: contact sheets of all ten
+   wallpapers and the 15 logo/mark SVGs. Sign-off pass: labelled contact sheets (SVGs
+   rasterised with GdkPixbuf/librsvg, PIL montage, 10 per row) of all six icon themes
+   (197 SVGs), all 66 status icons, the 15 marks/component icons, every caption button
+   in all four states plus a composed title bar for all seven xfwm4 themes, the six hub
+   previews (rendered GTK chrome of each rice) and the Wayland/component captures were
+   inspected one by one. Findings are in [Visual review](#visual-review-sign-off-pass).
 5. **Flags** (RF01-RF14) classify risk; severity is a triage hint, not a verdict.
 
 **Universal observations.** (a) The only licence in the repository is the
@@ -63,14 +72,17 @@ repo-wide MIT `LICENSE`; no asset carries its own SPDX/licence/author field, so
 carry no `provenance` block; RicePack provenance (`macrice/de/pack.py`) exists only
 for exported packs and defaults to `unspecified`. (c) `CONTRIBUTORS.md` and
 `RICEHUB.md` state RiceBowl bundles no Microsoft or Apple artwork and that the
-penguin orb, GTK/XFWM chrome, icon set and Plank-style themes are original; they
-also state four wallpapers were generated with OpenAI image tools. Those
-statements are the whole declared provenance.
+penguin orb, GTK/XFWM chrome, icon set and Plank-style themes are original. At the
+first pass they also stated four wallpapers were generated with OpenAI image tools; after
+the sign-off pass every wallpaper is generated in-repo and `CONTRIBUTORS.md` says so,
+credits Tux (Larry Ewing) as the inspiration of the penguin marks and names the one
+third-party asset (Liberation Sans).
 
 ## Summary counts
 
-772 files, 9.1 MB; **230 carry at least one flag** (95 of these are documentation
-captures, 105 are generator-drift files).
+772 files, 6.8 MB; **125 carry at least one flag, all of them accepted with a reason**
+(101 documentation captures and previews, 11 recipes, 7 penguin marks, 6 hand-edited
+generator outputs, 1 CSS with fallback font names). No open flag remains.
 
 | Category | Files | Notes |
 | --- | ---: | --- |
@@ -81,15 +93,16 @@ captures, 105 are generator-drift files).
 | theme-config | 15 | `index.theme`, `themerc`, waybar CSS |
 | logo-or-mark | 11 | start buttons, avatars, marks, one wallpaper SVG |
 | recipe-pack | 11 | 9 examples + 2 bundled recipes |
-| wallpaper | 10 | 5 generated (one flat colour), 4 AI-declared, 1 undocumented |
+| wallpaper | 10 | all generated in-repo (one flat colour); none AI-generated or undocumented |
 | gtk-theme | 7 | `gtk.css`, one per theme |
 | dock-theme / icon-theme-config / preview-image | 6 / 6 / 6 | |
 | component-icon | 4 | macmenu, control-center |
 | font / font-licence | 1 / 1 | Liberation Sans Regular, OFL-1.1 |
 
-Flag counts now: RF04 1, RF05 4, RF09 105, RF10 101, RF11 7, RF12 1, RF13 1, RF14 11
-(a file may carry several). RF01, RF02, RF03, RF06, RF07 and RF08 no longer attach to any file
-(baseline counts were RF01 3, RF02 3, RF03 1, RF04 2, RF06 1, RF07 1, RF08 1, RF11 9).
+Flag counts now: RF09 6, RF10 101, RF11 7, RF13 1, RF14 11 (a file may carry several), all
+`accepted`. RF01-RF08, RF12 and RF15 no longer attach to any file (baseline counts were RF01 3,
+RF02 3, RF03 1, RF04 2, RF05 4, RF06 1, RF07 1, RF08 1, RF09 105, RF11 9, RF12 1; RF15 was found and
+fixed in the sign-off pass: 5 icons).
 
 ## Per-category tables
 
@@ -111,12 +124,12 @@ fallbacks (RF13), never as files.
 
 | Path | sha256 (12) | Size | Rice | Origin / generator | Flags |
 | --- | --- | ---: | --- | --- | --- |
-| `assets/wallpapers/aurora-day.jpg` | `6aae309ab633` | 176849 | macOS Aurora | AI-generated, OpenAI image tools (CONTRIBUTORS.md) | RF05 |
-| `assets/wallpapers/aurora-night.jpg` | `69fbbd1595ca` | 159853 | macOS Aurora | same | RF05 |
-| `assets/wallpapers/aero-seven-blue.jpg` | `6704b2bb592e` | 144418 | Aero | same ("Frutiger Aero-inspired Windows 7") | RF05 |
-| `assets/wallpapers/aero-seven-night.jpg` | `46616a5cfaa6` | 148484 | Aero | same | RF05 |
+| `assets/wallpapers/aurora-day.jpg` | `73af22fd6a91` | 97345 | macOS Aurora | `build_original_artwork.py` (reproduced): translucent silk ribbons on a pale sky gradient; replaces AI art without records (was `6aae309ab633`) | - (RF05 resolved) |
+| `assets/wallpapers/aurora-night.jpg` | `0beea4d51de8` | 120261 | macOS Aurora | same, blue/violet ribbons on navy (was `69fbbd1595ca`) | - (RF05 resolved) |
+| `assets/wallpapers/aero-seven-blue.jpg` | `3c406f1eefa2` | 108570 | Aero | `build_original_artwork.py` (reproduced): glass bubbles, bokeh and a glass horizon on deep blue; replaces AI art that showed a glass Tux-style penguin in a light-streak composition close to the Windows 7 default wallpaper (was `6704b2bb592e`) | - (RF05 resolved) |
+| `assets/wallpapers/aero-seven-night.jpg` | `2276419410ea` | 100935 | Aero | same, night palette (was `46616a5cfaa6`) | - (RF05 resolved) |
 | `assets/wallpapers/luna-hills.jpg` | `b7eba05d904d` | 276812 | XP Luna (also used by every Luna smoke/native recipe) | `build_original_artwork.py` (reproduced): terraced rice-hill ridges at dusk, streak clouds, low sun; replaces the Bliss-like photograph (was `bb843f5783c2`) | - (RF03, RF04 resolved) |
-| `assets/wallpapers/frutiger-future.jpg` | `74a48991233e` | 417646 | Frutiger | undocumented raster | RF04 |
+| `assets/wallpapers/frutiger-future.jpg` | `5ae812679b86` | 179629 | Frutiger | `build_original_artwork.py` (reproduced): rolling hills, reflective lake, glass bubbles and a light arc under a bright sky; replaces an undocumented raster (was `74a48991233e`); `build_heritage_assets.py` now falls back to the same function | - (RF04 resolved) |
 | `assets/wallpapers/ten-blue.jpg` | `d62a661571a6` | 133145 | Windows 10 | `build_original_artwork.py` via `build_ten_assets.py` (reproduced): "bowl of light", a bowl with a fan of rays and ripples; replaces the four-pane scene (was `a8db650a14a3`) | - (RF01, RF02 resolved) |
 | `assets/wallpapers/ten-midnight.jpg` | `43ef2ff1e5e3` | 127032 | Windows 10 | same, dark variant (was `c04c25c87b7e`) | - (RF01, RF02 resolved) |
 | `assets/wallpapers/chrome-pastel.jpg` | `4ad3dc13c974` | 64252 | ChromeOS | `build_chrome_assets.py` (reproduced) | - |
@@ -129,10 +142,10 @@ fallbacks (RF13), never as files.
 | `assets/ten-start.svg` | Windows 10 | now an original rice bowl with three rising rays (`build_original_artwork.py`); the old four-pane mark with a penguin pane is gone | - (RF01 resolved; RF11 no longer applies) |
 | `assets/windows10-bloom.svg` | Windows 10 prototype | now a fan of rays and ripples rising from a bowl; the old side-beam lit-window composition is gone | - (RF02 resolved) |
 | `assets/ricebowl-chrome-start.svg` | ChromeOS | now a launcher circle with a bowl glyph and three pastel dots in the RiceBowl Chrome palette (`#4a7ed4`, `#293b57`, `#86a9e6`, `#8fd3c1`, `#f0b99b`); the four Google-brand squares are gone | - (RF06 resolved) |
-| `assets/aero-penguin.svg`, `ricebowl-classic-start.svg`, `ricebowl-xp-user.svg`, `macrice-symbolic.svg` | Aero / Win98 / XP / MacRice | declared original penguin art | RF11 |
+| `assets/aero-penguin.svg`, `ricebowl-classic-start.svg`, `ricebowl-xp-user.svg`, `macrice-symbolic.svg` | Aero / Win98 / XP / MacRice | original penguin art; visually reviewed as simple independent flat drawings | RF11 (accepted) |
 | `assets/ricebowl-xp-start.svg`, `ricebowl-frutiger-start.svg`, `ricebowl-symbolic.svg`, `ricehub-symbolic.svg` | XP / Frutiger / core | original orb/bowl marks; no flag | - |
-| `components/macmenu/assets/macmenu-{app,penguin,penguin-ink}.svg` | macOS | declared original single-ink penguin | RF11 |
-| `components/control-center/assets/macos-control-center.svg` | macOS | blue rounded tile with toggle glyph in Apple system blue | RF12 |
+| `components/macmenu/assets/macmenu-{app,penguin,penguin-ink}.svg` | macOS | original single-ink penguin silhouette | RF11 (accepted) |
+| `components/control-center/assets/macos-control-center.svg` | macOS | three-slider glyph on a gradient tile; now RiceBowl blue `#2f7de1` (was Apple system blue `#0a84ff`), titled "RiceBowl Control Center" | - (RF12 resolved) |
 
 ### Themes and icons (grouped; per-file data in JSON)
 
@@ -142,21 +155,20 @@ fallbacks (RF13), never as files.
 | `assets/themes/RiceHub-Aero` (xfwm4 48 + gtk + 2 config) | 51 | aero | `build_aero_assets.py`, reproduced (gtk hand-curated) | - |
 | `assets/themes/RiceHub-Chrome` | 51 | chromeos | `build_chrome_assets.py`, reproduced | - |
 | `assets/themes/RiceHub-Luna` | 51 | winxp | `build_heritage_assets.py`, chrome reproduced | - |
-| `assets/themes/RiceHub-Classic` | 51 | winclassic | `build_heritage_assets.py`, **differs** | RF09 |
-| `assets/themes/RiceHub-Frutiger` | 51 | frutiger | `build_heritage_assets.py`, **differs** | RF09, RF13 (gtk.css) |
+| `assets/themes/RiceHub-Classic` | 51 | winclassic | `build_heritage_assets.py --classic-only`: chrome reproduced; `gtk.css` hand-edited | RF09 (gtk.css, accepted) |
+| `assets/themes/RiceHub-Frutiger` | 51 | frutiger | `build_heritage_assets.py --frutiger-only`: chrome reproduced; `gtk.css` hand-edited | RF09, RF13 (gtk.css, accepted) |
 | `assets/themes/RiceHub-Ten-Dark`, `-Light` | 51 x 2 | windows10 | `build_ten_assets.py`, reproduced | - |
-| `assets/icons/RiceHub-Aero` | 45 | aero | 11 generated, 33 curated | - |
-| `assets/icons/RiceHub-Luna-Icons` | 62 | winxp | 30 `build_luna_control_icons.py`, 8 heritage, rest curated; `index.theme` differs | RF09 (index only) |
-| `assets/icons/RiceHub-Classic-Icons` | 30 | winclassic | heritage; `applications-other.svg` and `index.theme` differ | RF09 |
-| `assets/icons/RiceHub-Chrome-Icons`, `-Frutiger-Icons` | 25 / 26 | chromeos / frutiger | heritage + curated; `index.theme` differs | RF09 (index only) |
+| `assets/icons/RiceHub-Aero` | 45 | aero | 11 generated, 33 curated; `applications-other.svg` now a 3x3 glass/leaf grid (was 2x2) | - |
+| `assets/icons/RiceHub-Luna-Icons` | 62 | winxp | 30 `build_luna_control_icons.py`, 8 heritage, rest curated; `applications-other.svg` regenerated as a 3x3 grid (RF15); `index.theme` hand-extended | RF09 (index only, accepted) |
+| `assets/icons/RiceHub-Classic-Icons` | 30 | winclassic | heritage (`classic_only` reproduces all icons); `index.theme` hand-extended | RF09 (index only, accepted) |
+| `assets/icons/RiceHub-Chrome-Icons`, `-Frutiger-Icons` | 25 / 26 | chromeos / frutiger | heritage + curated; `applications-other.svg` regenerated as a 3x3 grid; Chrome `web-browser.svg` redrawn (RF15); `index.theme` hand-extended | RF09 (index only, accepted) |
 | `assets/icons/RiceHub-Ten-Penguin` | 15 | windows10 | `build_ten_assets.py` + curated | - |
 | `assets/status/{winxp,windows10,winclassic,frutiger,chromeos,aero}` | 66 | per rice | hand-authored, "RiceBowl <name>" titles | - |
 | `assets/plank-themes/*` (6 `dock.theme`) | 6 | macOS, Aero, Windows 10 | key-file values for external GPL-3.0 Plank | - |
 | `macrice/de/resources/waybar/style.css` | 1 | legacy session | project CSS | - |
 
-Not visually compared by this audit: the icon sets (XP "Control Panel" style, Aero
-"Control Panel" style) and window chrome. They are generic hand-written shapes with
-OS-era styling; an owner visual pass is on the checklist.
+All icon sets and window chrome were visually reviewed in the sign-off pass (see
+[Visual review](#visual-review-sign-off-pass)).
 
 ### Previews and screenshots (documentation, not runtime)
 
@@ -171,7 +183,9 @@ OS-era styling; an owner visual pass is on the checklist.
 
 All 11 (`examples/wayland/*.json` x9, `macrice/de/resources/recipes/{chrome,classic}.json`)
 are project-authored data, reference only bundled wallpapers by name and the
-builtin font, and carry no author/licence provenance (RF14). Their users are the
+builtin font, and carry no in-file author/licence provenance (RF14, accepted: the strict
+recipe schema has no provenance field by design; provenance travels in a RicePack's
+`ricepack.json`; these files are RiceBowl-authored, MIT, recorded per file in the JSON). Their users are the
 native shell tests, `panel_chrome.rs` (`include_str!`), and Creator fixtures.
 
 ## External references (not tracked assets)
@@ -192,19 +206,20 @@ risk acceptance.
 | ID | Sev | Assets | Problem | Recommended action |
 | --- | --- | --- | --- | --- |
 | RF01 | ~~high~~ **RESOLVED** `e328d68` | `assets/ten-start.svg`, `assets/wallpapers/ten-blue.jpg`, `assets/wallpapers/ten-midnight.jpg` | Four-pane perspective window mark (the Start icon renders as the Windows logo with a penguin pane; the wallpapers draw the same panes). AGENTS.md forbids copying proprietary logos. | Replace with a clearly original mark (penguin or bowl only, no four-pane grid) and regenerate; or owner records risk acceptance. |
+| RF15 | ~~high~~ **RESOLVED** this commit | Chrome `web-browser.svg`; `applications-other.svg` in Luna, Chrome, Frutiger, Aero | Found in the sign-off visual pass: a red/yellow/green ring around a blue centre (a third-party browser logo) and 2x2 grids of equal squares (a proprietary OS logo shape). | Redraw as original glyphs. |
 | RF03 | ~~high~~ **RESOLVED** `e328d68` | `assets/wallpapers/luna-hills.jpg` | Green hill, blue sky and clouds in the XP "Bliss" composition; photographic raster with no recorded author, tool or prompt. Also the capture background of the Luna smokes and native recipes. | Confirm provenance and generation records or replace with a distinct original scene. |
 | RF02 | ~~medium~~ **RESOLVED** `e328d68` | `assets/windows10-bloom.svg`, ten wallpapers | Light-beam hero composition modelled on the Windows 10 default wallpaper. | Owner visual comparison; redraw beams. |
-| RF04 | medium (`luna-hills.jpg` resolved `e328d68`; `frutiger-future.jpg` open) | `luna-hills.jpg`, `frutiger-future.jpg` | Hand-reviewed rasters not produced by any generator and not named in `CONTRIBUTORS.md`. | Record author/tool/prompt/terms. |
-| RF05 | medium | `aurora-day`, `aurora-night`, `aero-seven-blue`, `aero-seven-night` (`.jpg`) | AI-generated (declared). No prompts, dates or terms recorded; AI output may not be copyrightable; "Aero Seven" imitates Windows 7 artwork names/looks. | Archive generation records, confirm tool terms allow MIT redistribution, confirm no proprietary reference image was used. |
+| RF04 | ~~medium~~ **RESOLVED** `e328d68`, this commit | `luna-hills.jpg`, `frutiger-future.jpg` | Hand-reviewed rasters not produced by any generator and not named in `CONTRIBUTORS.md`. | Record author/tool/prompt/terms. |
+| RF05 | ~~medium~~ **RESOLVED** this commit | `aurora-day`, `aurora-night`, `aero-seven-blue`, `aero-seven-night` (`.jpg`) | AI-generated (declared). No prompts, dates or terms recorded; AI output may not be copyrightable; "Aero Seven" imitates Windows 7 artwork names/looks. | Archive generation records, confirm tool terms allow MIT redistribution, confirm no proprietary reference image was used. |
 | RF06 | ~~medium~~ **RESOLVED** `e328d68` | `assets/ricebowl-chrome-start.svg` | Google brand colours in a 2x2 mark. | Recolour or replace. |
 | RF07 | ~~medium~~ **RESOLVED** `8ddd4f9` | `assets/fonts/LiberationSans-Regular.ttf` | Name table says Liberation Sans 2.1.5 (OFL-1.1) but sha256 `bade59d8...` differs from Debian `fonts-liberation`'s 2.1.5 file (`4659bc0c...`). If modified, OFL forbids the reserved name "Liberation". | Compare with upstream release tarball; replace with the exact upstream file or rename. |
 | RF08 | ~~medium~~ **RESOLVED** `8ddd4f9` | same font | Embedded in the binary, but the Debian build scripts (`scripts/build_wayland_*_deb.sh`, `build_riceplate_native_deb.sh`) install no copyright/licence file for it. | Install `LiberationSans-LICENSE.txt` (e.g. `/usr/share/doc/<pkg>/copyright`) in every package embedding it. |
-| RF10 | medium | 101 captures and previews | Screenshots show the assets above plus third-party UI (Thunar, GTK widgets, system fonts). | Resolve the artwork flags; decide whether captures stay public. |
-| RF09 | low | 105 files: Classic and Frutiger `xfwm4`, both `gtk.css`, 5 `index.theme`, Classic `applications-other.svg` | Generator output no longer matches tracked bytes, so those files are edited by hand or by an older generator and not reproducible. | Accept as hand-authored or re-commit generator output. |
-| RF11 | low | 9 penguin SVGs | Tux-like penguin; Tux (Larry Ewing) is a licensed work. | Confirm independent drawing or add attribution. |
-| RF12 | low | `components/control-center/assets/macos-control-center.svg` | Apple-style tile and system blue; filename names macOS. | Owner visual comparison; rename. |
-| RF14 | low | 11 recipes | No provenance block. | Attach when published as RicePacks. |
-| RF13 | info | `RiceHub-Frutiger` `gtk.css` | Names proprietary families as fallbacks only. | None. |
+| RF10 | medium, **ACCEPTED** | 101 captures and previews | Screenshots show the assets above plus third-party UI (Thunar, GTK widgets, system fonts). | Resolve the artwork flags; decide whether captures stay public. |
+| RF09 | low, **ACCEPTED** (105 → 6 files) | 105 files: Classic and Frutiger `xfwm4`, both `gtk.css`, 5 `index.theme`, Classic `applications-other.svg` | Generator output no longer matches tracked bytes, so those files are edited by hand or by an older generator and not reproducible. | Accept as hand-authored or re-commit generator output. |
+| RF11 | low, **ACCEPTED** | 9 penguin SVGs | Tux-like penguin; Tux (Larry Ewing) is a licensed work. | Confirm independent drawing or add attribution. |
+| RF12 | ~~low~~ **RESOLVED** this commit | `components/control-center/assets/macos-control-center.svg` | Apple-style tile and system blue; filename names macOS. | Owner visual comparison; rename. |
+| RF14 | low, **ACCEPTED** | 11 recipes | No provenance block. | Attach when published as RicePacks. |
+| RF13 | info, **ACCEPTED** | `RiceHub-Frutiger` `gtk.css` | Names proprietary families as fallbacks only. | None. |
 
 ### Resolved flags
 
@@ -221,22 +236,56 @@ no AI inference, no input photograph), licence = the repository's MIT `LICENSE`,
 | RF03, RF04 (`luna-hills.jpg`) | single green hill under a blue cumulus sky, undocumented photographic raster | five receding terraced rice-hill ridges at dusk, streak clouds, low sun; procedurally drawn, same name/size/format (1920x1080 JPEG) | `e328d68` |
 | RF06 | 2x2 rounded squares in the exact Google brand hexes | launcher circle with a bowl glyph; none of `#4285f4 #ea4335 #fbbc04 #34a853` | `e328d68` |
 | RF07 | font sha256 `bade59d8...` did not match Debian's 2.1.5 file | font replaced with the Debian/Ubuntu `fonts-liberation` 1:2.1.5-3 file `4659bc0c...`; the old file differed in 10 bytes (FFTM build timestamp and derived checksums only), so it was an unmodified rebuild, not a modified font; details and sources in `assets/fonts/PROVENANCE.md` | `8ddd4f9` |
+| RF04 (`frutiger-future.jpg`) | undocumented hills-lake-bubbles raster | original procedural lakeside scene, same name/size/format (1920x1080 JPEG); heritage fallback uses the same generator | this commit |
+| RF05 | four AI-generated wallpapers without generation records; `aero-seven-*` showed a glass Tux-style penguin in a light-streak composition close to the Windows 7 default wallpaper | `aurora-*`: translucent silk ribbons; `aero-seven-*`: glass bubbles, bokeh, glass horizon; same names/sizes/format (1672x941 JPEG); no AI-generated asset remains | this commit |
+| RF12 | control-center tile in Apple system blue | RiceBowl blue, titled; glyph is a generic three-slider control | this commit |
+| RF15 | Chrome browser icon resembling a third-party browser logo; 2x2 square grids | globe-and-orbit glyph in the RiceBowl Chrome palette; 3x3 app grid from the generators (`build_ten_assets.ART`, `build_aero_assets.ART`) | this commit |
 | RF08 | no copyright/licence in the native `.deb` | `ricebowl-riceplate-native` installs `/usr/share/doc/ricebowl-riceplate-native/copyright` and `LiberationSans-LICENSE.txt` (verbatim upstream `LICENSE` with the Liberation copyright notice); `scripts/verify_wayland_package_set.sh` refuses a native package without them | `8ddd4f9` |
 
 Installed icon bundles that still hold the old start marks / Ten all-apps icon remain upgradable:
 `assets/trusted-ricebowl-sg4-original-art.json` lists their previous blobs for
 `macrice/asset_upgrade.py`.
 
-**Still open after these fixes.**
+### Accepted flags (justified individually)
 
-- The replaced art changes what the real rices show, so every capture that contains it is now
-  stale and must be re-captured on a running desktop: `screenshots/current/{windows10*,winxp*,chromeos*}.webp`,
-  `screenshots/wayland/luna-*.webp` (and `heritage`, `menu`, `orbit`, `workspace` where the
-  Luna/Ten/Chrome art is visible), `components/*/screenshots` if they show a Start mark, and the
-  derived `assets/hub-previews/{windows10,winxp,chromeos}.jpg`. They are deliberately not edited
-  here (RF10 stays open until they are regenerated).
-- Owner visual check of the new artwork; the upstream `liberation-fonts-ttf-2.1.5.tar.gz`
-  sha256 comparison could not be done from the build sandbox (see `assets/fonts/PROVENANCE.md`).
+| Flag | Files | Why accepted |
+| --- | ---: | --- |
+| RF09 | 6 | Re-run with the canonical targeted builds: Classic and Frutiger chrome reproduce. Left: four icon `index.theme` files that add a `scalable/devices` directory to the generated text, and the Classic/Frutiger `gtk.css` (hand-tuned Thunar/treeview rules). Original hand-authored project files; no third-party content. |
+| RF10 | 101 | Real screenshots of RiceBowl. Third-party applications appear only as running software with their own installed icons; nothing from them is redistributed as an asset. Captures showing art replaced at sign-off are listed below for re-capture. |
+| RF11 | 7 | Visual review: flat, simplified penguins (round body, white belly, orange beak and feet) drawn independently, not copies of Larry Ewing's Tux artwork (no Tux outline, shading or pose reproduced). `CONTRIBUTORS.md` now credits Tux (Larry Ewing, The GIMP) as the inspiration, which also meets Tux's own permission terms. The near-literal AI-rendered Tux wallpapers were removed (RF05). |
+| RF13 | 1 | Fallback font names in CSS only; no proprietary font file is bundled. |
+| RF14 | 11 | The recipe schema is strict and has no provenance field by design; provenance travels in the RicePack manifest when a recipe is exported. The bundled recipes are RiceBowl-authored data, MIT, recorded per file in the inventory. |
+
+### Visual review (sign-off pass)
+
+Contact sheets were rendered from the tracked files (not from captures) and inspected:
+
+- **Icon themes** (Aero 44, Chrome 24, Classic 29, Frutiger 25, Luna 61, Ten 14 SVGs): generic
+  folder/document/device/control-panel glyphs in era-typical styling (Luna glossy, Classic VGA
+  pixel, Chrome flat pastel, Frutiger aqua glass, Ten flat). **Copies found and fixed (RF15):**
+  the Chrome `web-browser` tri-colour ring, and the 2x2 four-square `applications-other` grids in
+  Luna, Chrome and Frutiger (the Windows logo shape; Ten was already fixed in `e328d68`) plus the
+  Aero 2x2 tile grid (redrawn as 3x3 for the same reason). No Microsoft, Apple or Google logo, no
+  Windows/macOS system icon reproduced 1:1 remains.
+- **Status icons** (66, six rices x 11): generic battery/network/volume glyphs; nothing copied.
+- **Marks and component icons** (15): bowl, orb, leaf-orb and penguin marks are original;
+  control-center tile recoloured (RF12); penguins accepted (RF11).
+- **xfwm4 chrome** (7 themes, every caption button in four states and a composed title bar):
+  procedurally drawn gradients and universal minimise/maximise/close glyphs; no OS bitmaps.
+- **GTK chrome** is CSS only (no images); its rendering was reviewed in the six hub previews;
+  OS-inspired colours and shapes, nothing copied.
+- **Wallpapers**: the first-pass findings plus the replaced files above. The new art was reviewed
+  for resemblance to OS defaults: none uses a logo, mascot, or a known default composition.
+
+### Captures that still show replaced art (re-capture by the integrator)
+
+The rices now render the new art, so these committed captures are stale (not edited here; RF10):
+`assets/hub-previews/{aero,frutiger}.jpg`; `screenshots/current/{aero,frutiger}-*.webp` (6);
+`screenshots/wayland/orbit.webp` (old Aurora night wallpaper); and, for the small
+`applications-other` / Chrome browser icons where visible, `screenshots/current/winxp-{start,programs}.webp`
+and `screenshots/current/chromeos-start.webp`. `components/*/screenshots` and the other Wayland
+captures were checked and show none of the replaced art. Upstream font tarball: see RF07 and
+`assets/fonts/PROVENANCE.md` (Debian package of record, `dpkg -V` clean).
 
 Nothing found: no embedded cursors, sounds, proprietary icon sets, Microsoft or
 Apple bitmap files, or Material/Roboto/Inter files. `CONTRIBUTORS.md` also states

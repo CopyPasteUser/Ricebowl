@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "comment": "Verified managed icon blobs from main f7e36bf (before SG4 RF01/RF06 original-artwork replacement of the Ten Start mark, the Ten all-apps grid and the Chrome launcher mark); user customizations are not trusted.",
+  "comment": "Verified managed icon blobs from main f7e36bf (before SG4 RF01/RF06 original-artwork replacement of the Ten Start mark, the Ten all-apps grid and the Chrome launcher mark); user customizations are not trusted. Also verified blobs from main d8c41d7 of the icons redrawn in the WP4.5 sign-off pass (applications-other 2x2 grids in Aero/Chrome/Frutiger/Luna, Chrome web-browser).",
   "files": {
     "assets/icons/RiceHub-Ten-Penguin/scalable/apps/start-here.svg": [
       "99b82511aec700e95df513b83439dd3416de6f7b"
@@ -25,6 +25,21 @@
     ],
     "assets/icons/RiceHub-Chrome-Icons/scalable/apps/ricebowl-start.svg": [
       "8d99d32324e100b6e69dabbcc14fdbf3a456c433"
+    ],
+    "assets/icons/RiceHub-Aero/scalable/apps/applications-other.svg": [
+      "16658aa9870e952dabeae1424a713e1a2506ef40"
+    ],
+    "assets/icons/RiceHub-Chrome-Icons/scalable/apps/applications-other.svg": [
+      "8dd9d98c28694fd3061d0fc20cf84e053979420c"
+    ],
+    "assets/icons/RiceHub-Chrome-Icons/scalable/apps/web-browser.svg": [
+      "ecd3c03feb4a77197b16454d29f905cbf7b90a82"
+    ],
+    "assets/icons/RiceHub-Frutiger-Icons/scalable/apps/applications-other.svg": [
+      "de6f79d3465d4bc46880b7774952f4b47cc94f85"
+    ],
+    "assets/icons/RiceHub-Luna-Icons/scalable/apps/applications-other.svg": [
+      "72c566f94b1341212fab421d8da0f762060034e1"
     ]
   }
 }

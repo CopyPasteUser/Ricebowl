@@ -149,5 +149,7 @@ def publish_export(plan: ReleaseReview, destination: Path) -> dict[str, Any]:
             "recipe_id": plan.draft.recipe_id,
             "attribution_declarations_complete":
                 plan.attribution_review["declarations_complete"],
+            # A Creator draft is user content; the WP4.5 sign-off for RiceBowl's
+            # bundled assets (docs/sg4-asset-rights-audit.md) does not cover it.
             "rights_independently_verified": False,
             "applied": False}

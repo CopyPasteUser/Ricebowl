@@ -15,9 +15,16 @@ These are **tool and creative-process credits**, not claims that an AI has a
 GitHub account, legal authorship or repository write permission. GitHub's
 native contributor statistics show authenticated commit authors, not this list.
 
-The two original Aurora wallpapers and the two Frutiger Aero-inspired Windows 7
-wallpapers were generated with OpenAI image tools and optimized for desktop use.
-The Linux penguin orb, GTK/XFWM window chrome, icon set and Plank-style theme
-are original project assets. RiceBowl does not bundle Microsoft or Apple artwork,
-nor third-party WhiteSur, Bibata, Inter or Plank files; their authors retain
-their respective rights and licenses.
+All bundled wallpapers are original artwork drawn procedurally by in-repository
+scripts (`scripts/build_original_artwork.py`, `build_chrome_assets.py`,
+`build_heritage_assets.py`): no photographs, no AI image generation and no
+third-party reference images. (Earlier releases shipped four AI-generated
+Aurora/Aero wallpapers and an undocumented Frutiger raster; they were replaced in
+the SG4 asset-rights audit, `docs/sg4-asset-rights-audit.md`.)
+The Linux penguin marks, GTK/XFWM window chrome, icon set and Plank-style theme
+are original project assets. The penguin marks are independent drawings of the
+Linux-penguin idea; with thanks, the Linux mascot Tux was created by Larry Ewing
+(lewing@isc.tamu.edu) using The GIMP. RiceBowl does not bundle Microsoft, Apple or
+Google artwork, nor third-party WhiteSur, Bibata, Inter or Plank files; their
+authors retain their respective rights and licenses. The one bundled third-party
+asset is Liberation Sans (SIL OFL 1.1, `assets/fonts/`).

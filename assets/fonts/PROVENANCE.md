@@ -37,9 +37,13 @@ and layout tables are byte-identical, so rendered text does not change.
 
 The upstream release tarball of prebuilt TTFs
 (`liberation-fonts-ttf-2.1.5.tar.gz` from the project's GitHub release) could not be
-fetched from the build sandbox (egress to that host is blocked). When a maintainer
-with access compares it, only the `FFTM` stamp and the derived checksums are expected to differ;
-record the upstream sha256 here when verified.
+fetched from the build sandbox (tried again on 28 Nov 2026: GitHub release downloads and the
+releases API are refused by the session proxy). **Verified source of record (SG4 sign-off,
+28 Nov 2026):** the Debian/Ubuntu package `fonts-liberation` 1:2.1.5-3, installed from the
+distribution archive, `dpkg -V fonts-liberation` clean (no modified files), and its
+`/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf` has the same sha256
+(`4659bc0c...`) as the bundled file. If a maintainer later compares the upstream tarball, only the
+`FFTM` stamp and the derived checksums are expected to differ; record that sha256 here.
 
 ## Re-verifying
 

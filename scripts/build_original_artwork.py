@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate RiceBowl's original start marks and wallpapers (SG4 / WP4.5 RF01-RF03, RF06).
+"""Regenerate RiceBowl's original start marks and wallpapers (SG4 / WP4.5 RF01-RF06).
 
 Everything here is drawn from first principles with fixed parameters: no
 network access, no AI inference, no input photographs, no random seed other
@@ -23,6 +23,18 @@ any operating system's logo, hero wallpaper or stock photograph:
                                       launcher circle with a bowl glyph in the
                                       RiceBowl Chrome-rice palette (not the Google
                                       brand colours)
+* ``assets/wallpapers/frutiger-future.jpg``
+                                      bright lakeside: rolling hills, reflective lake,
+                                      glass bubbles, a light arc (replaces an
+                                      undocumented raster)
+* ``assets/wallpapers/aurora-{day,night}.jpg``
+                                      abstract translucent silk ribbons (replace
+                                      AI-generated art without generation records)
+* ``assets/wallpapers/aero-seven-{blue,night}.jpg``
+                                      glass bubbles, bokeh and a glass horizon on deep
+                                      blue (replace AI art showing a Tux-style penguin
+                                      in a light-streak composition close to a
+                                      proprietary default wallpaper)
 
 The icon-theme aliases that must stay byte-identical to the start marks
 (``start-here`` / ``xfce4-menu`` / ``ricehub-*``) are rewritten as well.
@@ -303,6 +315,191 @@ def luna_hills():
     return _grain(final, seed=21)
 
 
+def _ridge(width, base, amplitude, waves, scale=1, step=4):
+    """Polyline of a smooth ridge/ribbon edge: sum of sines around ``base`` (unscaled units).
+
+    ``scale`` is the supersampling factor of the target canvas; ``step`` the x spacing in canvas pixels.
+    """
+    points = []
+    for x in range(0, width + step, step):
+        u = x / scale
+        total = sum(weight * math.sin(2 * math.pi * u / length + phase) for length, phase, weight in waves)
+        points.append((x, (base + amplitude * total) * scale))
+    return points
+
+
+def _glass_bubble(canvas, cx, cy, r, tint=(190, 245, 255), strength=1.0):
+    """Glossy soap/glass bubble: faint body, bright rim, highlight and caustic (RGBA canvas)."""
+    Image, _chops, ImageDraw, ImageFilter = _pillow()
+    layer = Image.new("RGBA", canvas.size, tint + (0,))
+    d = ImageDraw.Draw(layer)
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=tint + (int(40 * strength),))
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(235, 255, 255, int(190 * strength)),
+              width=max(2, r // 18))
+    d.ellipse((cx - r * .62, cy - r * .72, cx - r * .05, cy - r * .3), fill=(255, 255, 255, int(150 * strength)))
+    d.arc((cx - r * .8, cy - r * .8, cx + r * .8, cy + r * .8), 20, 110,
+          fill=(255, 255, 255, int(110 * strength)), width=max(2, r // 14))
+    canvas.alpha_composite(layer.filter(ImageFilter.GaussianBlur(max(1, r / 40))))
+
+
+def frutiger_future():
+    """Bright eco-futurist lakeside: rolling hills, a calm reflective lake, glass bubbles, a light arc.
+
+    Replaces an undocumented raster (SG4 RF04).  Procedural; no photograph or AI input.
+    """
+    Image, _chops, ImageDraw, ImageFilter = _pillow()
+    canvas = _vertical_gradient(W, H, [(0, (8, 104, 214)), (0.45, (66, 172, 242)),
+                                       (0.6, (170, 226, 250))]).convert("RGBA")
+    # Sun glow, upper right.
+    glow = Image.new("RGBA", (W, H), (255, 252, 220, 0))
+    gd = ImageDraw.Draw(glow)
+    for reach, alpha in ((520, 40), (330, 70), (170, 130), (70, 255)):
+        gd.ellipse((1560 - reach, 110 - reach, 1560 + reach, 110 + reach), fill=(255, 252, 220, alpha))
+    canvas = Image.alpha_composite(canvas, glow.filter(ImageFilter.GaussianBlur(40)))
+    # Soft cumulus banks along the horizon (clusters of blurred ellipses).
+    clouds = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+    cd = ImageDraw.Draw(clouds)
+    for bx, by, n, spread in ((260, 560, 7, 46), (900, 470, 11, 60), (1500, 520, 9, 58), (1800, 610, 5, 40)):
+        rnd = random.Random(bx)
+        for k in range(n):
+            x = bx + (k - n / 2) * spread + rnd.randint(-20, 20)
+            y = by - abs(k - n / 2) * -6 + rnd.randint(-30, 10)
+            r = rnd.randint(50, 95)
+            cd.ellipse((x - r, y - r * .8, x + r, y + r * .6), fill=(255, 255, 255, 215))
+    canvas = Image.alpha_composite(canvas, clouds.filter(ImageFilter.GaussianBlur(14)))
+    # A sweeping translucent light arc across the sky.
+    arc = Image.new("RGBA", (W, H), (210, 250, 255, 0))
+    ImageDraw.Draw(arc).arc((-300, 330, 2500, 1700), 200, 330, fill=(220, 252, 255, 120), width=10)
+    canvas = Image.alpha_composite(canvas, arc.filter(ImageFilter.GaussianBlur(3)))
+    # Rolling hills: three layers, far to near, ending at the lake shore (y=760).
+    shore = 760
+    for base, amp, waves, top, bottom in (
+            (640, 22, ((700, .3, 1), (260, 2.0, .4)), (122, 196, 150), (92, 170, 120)),
+            (690, 30, ((900, 2.4, 1), (330, .8, .4)), (110, 206, 92), (64, 168, 70)),
+            (735, 26, ((1200, 4.1, 1), (400, 1.6, .35)), (126, 222, 84), (60, 170, 56))):
+        points = _ridge(W, base, amp, waves)
+        mask = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mask).polygon(points + [(W, shore), (0, shore)], fill=255)
+        fill = _vertical_gradient(W, H, [(0, top), (0.7, bottom), (1, bottom)]).convert("RGBA")
+        fill.putalpha(mask)
+        canvas = Image.alpha_composite(canvas, fill)
+    # Lake: mirror the scene above the shore, tint it aqua, add ripple lines and sun sparkles.
+    above = canvas.crop((0, shore - (H - shore), W, shore)).transpose(Image.FLIP_TOP_BOTTOM)
+    water = Image.blend(above.convert("RGB"), Image.new("RGB", above.size, (24, 170, 214)), .45)
+    water = water.filter(ImageFilter.GaussianBlur(3)).convert("RGBA")
+    depth = _vertical_gradient(W, H - shore, [(0, (40, 190, 225)), (1, (10, 120, 190))]).convert("RGBA")
+    depth.putalpha(110)
+    water = Image.alpha_composite(water, depth)
+    wd = ImageDraw.Draw(water, "RGBA")
+    rnd = random.Random(7)
+    for _ in range(240):
+        x = int(rnd.gauss(1360, 120))
+        y = rnd.randint(6, 170)
+        wd.line((x - 9, y, x + 9, y), fill=(255, 255, 240, 170), width=2)
+    canvas.paste(water, (0, shore))
+    # Grassy foreground bank, lower left.
+    bank = _ridge(W, 1010, 0, ((1, 0, 0),), step=8)
+    bank = [(x, y - 300 * max(0.0, 1 - x / 940) ** 1.6) for x, y in bank]
+    mask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(mask).polygon(bank + [(W, H), (0, H)], fill=255)
+    grass = _vertical_gradient(W, H, [(0, (120, 220, 70)), (0.8, (120, 220, 70)), (1, (46, 140, 40))]).convert("RGBA")
+    grass.putalpha(mask)
+    canvas = Image.alpha_composite(canvas, grass)
+    # Glass bubbles.
+    for cx, cy, r in ((1180, 250, 92), (1020, 300, 26), (1290, 430, 30), (130, 900, 62), (240, 960, 26)):
+        _glass_bubble(canvas, cx, cy, r)
+    return _grain(canvas.convert("RGB"), seed=31)
+
+
+AURORA_SIZE = (1672, 941)
+
+
+def _ribbon_scene(size, background_stops, ribbons, seed):
+    """Translucent silk ribbons: each a band between two sine edges with a soft fill and a bright rim."""
+    Image, _chops, ImageDraw, ImageFilter = _pillow()
+    w, h = size
+    scale = 2
+    canvas = _vertical_gradient(w * scale, h * scale, background_stops).convert("RGBA")
+    for base, thickness, amp, waves, colour, alpha, rim in ribbons:
+        upper = _ridge(w * scale, base, amp, waves, scale=scale, step=4)
+        lower = [(x, y + (thickness + 0.4 * thickness * math.sin(x / (scale * 260))) * scale)
+                 for x, y in upper]
+        band = Image.new("RGBA", canvas.size, colour + (0,))
+        bd = ImageDraw.Draw(band)
+        bd.polygon(upper + lower[::-1], fill=colour + (alpha,))
+        band = band.filter(ImageFilter.GaussianBlur(6 * scale))
+        edge = Image.new("RGBA", canvas.size, rim + (0,))
+        ed = ImageDraw.Draw(edge)
+        ed.line(upper, fill=rim + (200,), width=2 * scale)
+        ed.line(lower, fill=rim + (90,), width=scale)
+        canvas = Image.alpha_composite(canvas, band)
+        canvas = Image.alpha_composite(canvas, edge.filter(ImageFilter.GaussianBlur(scale)))
+    final = canvas.convert("RGB").resize(size, Image.LANCZOS)
+    return _grain(final, seed=seed)
+
+
+def aurora_wallpaper(variant: str = "day"):
+    """Abstract translucent ribbons (MacRice Aurora).  Replaces undocumented AI-generated art (SG4 RF05)."""
+    if variant == "day":
+        stops = [(0, (198, 222, 244)), (0.55, (236, 240, 246)), (1, (214, 230, 246))]
+        ribbons = (
+            (520, 150, 120, ((1500, 0.2, 1), (520, 2.5, .25)), (150, 196, 232), 110, (255, 255, 255)),
+            (600, 110, 140, ((1300, 2.9, 1), (610, 0.6, .3)), (246, 206, 190), 95, (255, 246, 240)),
+            (700, 170, 110, ((1700, 4.6, 1), (480, 3.1, .25)), (132, 186, 230), 120, (240, 250, 255)),
+            (300, 90, 180, ((1100, 1.4, 1), (700, 5.0, .3)), (230, 222, 240), 80, (255, 255, 255)),
+            (820, 140, 70, ((1400, 3.7, 1), (560, 1.9, .3)), (196, 220, 240), 130, (255, 255, 255)),
+        )
+        return _ribbon_scene(AURORA_SIZE, stops, ribbons, seed=41)
+    if variant == "night":
+        stops = [(0, (6, 10, 40)), (0.5, (4, 8, 30)), (1, (10, 14, 52))]
+        ribbons = (
+            (560, 120, 150, ((1600, 0.9, 1), (540, 3.3, .25)), (58, 70, 196), 120, (150, 170, 255)),
+            (640, 90, 170, ((1250, 3.5, 1), (620, 1.2, .3)), (120, 92, 214), 100, (210, 180, 255)),
+            (250, 70, 160, ((1400, 5.2, 1), (480, 2.0, .25)), (42, 92, 220), 90, (140, 190, 255)),
+            (780, 150, 90, ((1800, 2.2, 1), (500, 4.4, .3)), (70, 60, 170), 120, (180, 160, 255)),
+        )
+        return _ribbon_scene(AURORA_SIZE, stops, ribbons, seed=42)
+    raise ValueError(variant)
+
+
+def aero_glass_wallpaper(variant: str = "blue"):
+    """'Aero Seven': glossy glass bubbles over a deep-blue field with bokeh and a soft horizon glow.
+
+    Replaces AI-generated art that put a Tux-style penguin into a light-streak composition close to
+    a proprietary default wallpaper (SG4 RF05/RF11).  No mascot, logo or light-streak hero.
+    """
+    Image, _chops, ImageDraw, ImageFilter = _pillow()
+    w, h = AURORA_SIZE
+    if variant == "blue":
+        stops, glow_colour, strength = [(0, (2, 40, 132)), (0.6, (8, 92, 206)), (1, (20, 140, 230))], (90, 210, 255), 1.0
+    elif variant == "night":
+        stops, glow_colour, strength = [(0, (1, 8, 40)), (0.6, (4, 30, 102)), (1, (8, 60, 150))], (60, 150, 255), .75
+    else:
+        raise ValueError(variant)
+    canvas = _vertical_gradient(w, h, stops).convert("RGBA")
+    glow = Image.new("RGBA", (w, h), glow_colour + (0,))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse((-200, h * .62, w + 200, h * 1.5), fill=glow_colour + (int(120 * strength),))
+    gd.ellipse((w * .5, h * .15, w * .95, h * .8), fill=glow_colour + (int(70 * strength),))
+    canvas = Image.alpha_composite(canvas, glow.filter(ImageFilter.GaussianBlur(120)))
+    # Bokeh dots.
+    bokeh = Image.new("RGBA", (w, h), (200, 240, 255, 0))
+    bd = ImageDraw.Draw(bokeh)
+    rnd = random.Random(51 if variant == "blue" else 52)
+    for _ in range(60):
+        x, y, r = rnd.randint(0, w), rnd.randint(0, h), rnd.randint(6, 34)
+        bd.ellipse((x - r, y - r, x + r, y + r), fill=(200, 240, 255, int(rnd.randint(14, 48) * strength)))
+    canvas = Image.alpha_composite(canvas, bokeh.filter(ImageFilter.GaussianBlur(4)))
+    # Glossy horizon line (a glass shelf), then a cluster of glass bubbles resting on it.
+    shelf = Image.new("RGBA", (w, h), (220, 248, 255, 0))
+    ImageDraw.Draw(shelf).arc((-w * .3, h * .7, w * 1.3, h * 1.7), 195, 345,
+                               fill=(220, 248, 255, int(150 * strength)), width=4)
+    canvas = Image.alpha_composite(canvas, shelf.filter(ImageFilter.GaussianBlur(2)))
+    for cx, cy, r in ((1110, 520, 170), (1330, 610, 96), (930, 640, 70), (1440, 430, 44), (260, 260, 38)):
+        _glass_bubble(canvas, cx, cy, r, tint=(150, 220, 255), strength=strength)
+    return _grain(canvas.convert("RGB"), seed=53 if variant == "blue" else 54)
+
+
 # --------------------------------------------------------------------------- write / check
 
 SVG_FILES = {
@@ -321,6 +518,11 @@ WALLPAPERS = {
     "assets/wallpapers/ten-blue.jpg": lambda: ten_wallpaper("blue"),
     "assets/wallpapers/ten-midnight.jpg": lambda: ten_wallpaper("midnight"),
     "assets/wallpapers/luna-hills.jpg": luna_hills,
+    "assets/wallpapers/frutiger-future.jpg": frutiger_future,
+    "assets/wallpapers/aurora-day.jpg": lambda: aurora_wallpaper("day"),
+    "assets/wallpapers/aurora-night.jpg": lambda: aurora_wallpaper("night"),
+    "assets/wallpapers/aero-seven-blue.jpg": lambda: aero_glass_wallpaper("blue"),
+    "assets/wallpapers/aero-seven-night.jpg": lambda: aero_glass_wallpaper("night"),
 }
 
 

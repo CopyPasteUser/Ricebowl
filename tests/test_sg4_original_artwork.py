@@ -35,11 +35,21 @@ class OriginalArtworkTests(unittest.TestCase):
     def test_tracked_wallpapers_match_the_generator_pixels(self):
         for rel, builder in art.WALLPAPERS.items():
             with self.subTest(path=rel):
+                expected = builder()
                 with Image.open(ROOT / rel) as tracked:
-                    self.assertEqual((tracked.format, tracked.size), ("JPEG", (1920, 1080)))
-                    diff = ImageChops.difference(tracked.convert("RGB"), builder())
+                    self.assertEqual((tracked.format, tracked.size), ("JPEG", expected.size))
+                    diff = ImageChops.difference(tracked.convert("RGB"), expected)
                     mean = sum(ImageStat.Stat(diff).mean) / 3
                 self.assertLess(mean, 4.0, f"{rel} no longer matches scripts/build_original_artwork.py")
+
+    def test_every_bundled_wallpaper_has_an_in_repo_generator(self):
+        # SG4 RF04/RF05: no undocumented or AI-generated raster remains; chrome-pastel and
+        # classic-teal come from build_chrome_assets.py / build_heritage_assets.py.
+        other_generators = {"assets/wallpapers/chrome-pastel.jpg", "assets/wallpapers/classic-teal.jpg"}
+        tracked = {p.relative_to(ROOT).as_posix() for p in (ROOT / "assets/wallpapers").iterdir()}
+        self.assertEqual(tracked - set(art.WALLPAPERS) - other_generators, set())
+        for name in ("frutiger-future", "aurora-day", "aurora-night", "aero-seven-blue", "aero-seven-night"):
+            self.assertIn(f"assets/wallpapers/{name}.jpg", art.WALLPAPERS)
 
     def test_generator_is_deterministic(self):
         first, second = art.luna_hills(), art.luna_hills()
@@ -64,6 +74,25 @@ class OriginalArtworkTests(unittest.TestCase):
         self.assertNotIn("Penguin", bloom)
         grid = (ROOT / "assets/icons/RiceHub-Ten-Penguin/scalable/apps/applications-other.svg").read_text()
         self.assertEqual(len(re.findall(r"<rect", grid)), 9)  # app grid, not four window panes
+
+    def test_app_grid_icons_are_not_four_square_window_logos(self):
+        # SG4 visual pass: a 2x2 grid of equal squares reads as a proprietary OS logo.
+        for path in sorted((ROOT / "assets/icons").glob("*/scalable/apps/applications-other.svg")):
+            with self.subTest(path=path.parent.parent.parent.name):
+                rects = re.findall(r"<rect", path.read_text(encoding="utf-8"))
+                if "Classic" not in path.as_posix():
+                    self.assertEqual(len(rects), 9)
+
+    def test_chrome_browser_icon_is_not_a_tricolour_browser_logo(self):
+        text = (ROOT / "assets/icons/RiceHub-Chrome-Icons/scalable/apps/web-browser.svg").read_text().lower()
+        for colour in ("#f5ce3e", "#48a563", "#e95e52", *GOOGLE_BRAND_HEXES):
+            self.assertNotIn(colour, text)
+        ElementTree.fromstring(text)
+
+    def test_control_center_icon_uses_no_vendor_system_blue(self):
+        text = (ROOT / "components/control-center/assets/macos-control-center.svg").read_text().lower()
+        self.assertNotIn("#0a84ff", text)
+        self.assertIn("<title>RiceBowl Control Center</title>".lower(), text)
 
     def test_luna_hills_is_not_a_single_green_hill_under_a_blue_sky(self):
         with Image.open(ROOT / "assets/wallpapers/luna-hills.jpg") as image:

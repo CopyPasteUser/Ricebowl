@@ -683,19 +683,10 @@ def _chrome():
 
 
 def _frutiger():
-    image = _vertical((45, 170, 219), (197, 254, 232))
-    draw = ImageDraw.Draw(image, "RGBA")
-    draw.ellipse((-540, 365, 1260, 1920), fill=(37, 166, 111, 255))
-    draw.ellipse((720, 445, 2460, 1770), fill=(70, 201, 142, 255))
-    draw.ellipse((-200, 560, 2010, 2100), fill=(98, 221, 141, 220))
-    for x, y, r in ((310, 200, 140), (1410, 320, 228), (1040, 170, 66), (1730, 160, 84)):
-        draw.ellipse((x-r, y-r, x+r, y+r), fill=(222, 255, 255, 77),
-                     outline=(242, 255, 255, 180), width=7)
-        draw.ellipse((x-r//2, y-r//2, x+r//4, y+r//6), fill=(255, 255, 255, 55))
-    for x in range(90, 1840, 190):
-        y = int(785 + 40 * math.sin(x / 160))
-        draw.arc((x, y-150, x+200, y+130), 180, 295, fill=(225, 255, 239, 100), width=8)
-    _save(image.convert("RGB"), "frutiger-future.jpg")
+    # Original lakeside scene from build_original_artwork.py (replaces an undocumented raster;
+    # see docs/sg4-asset-rights-audit.md RF04).
+    from build_original_artwork import frutiger_future
+    _save(frutiger_future(), "frutiger-future.jpg")
 
 
 def _icons(name, palette):
