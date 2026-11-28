@@ -28,6 +28,13 @@ interaction fidelity through the shared engine. Only then perform the physical
 Mint/ThinkPad/GPU/Orca/multi-monitor sign-off in `RELEASE_1_0_GATES.md`.
 Optional RiceClip/RiceShot P1 features remain outside the core release block.
 
+### SG1–SG7 software gates closed (28 November 2026; local evidence, delegated owner sign-off)
+
+- All 37 [remaining work packages](docs/sg-remaining-work-packages.md) are DONE. The final complete local CI [receipt](docs/evidence/local-ci/a7a6b2bb040b/summary.md) on `main` `a7a6b2b`: 79 PASS, 0 FAIL, only the dispatch-only `portal-gpu-frame` BLOCKED (no DRM render node). A second fresh session built all four .deb byte-identically ([sg6-comparison.json](docs/evidence/local-ci/a7a6b2bb040b/sg6-comparison.json)). The SG7 [dossier](docs/evidence/sg7/a7a6b2bb040b.md) reports 21/21 areas and ready for formal review.
+- The owner delegated ticking the #417 software gates and the SG4 4.4/4.5 asset-rights decisions; the issue checkboxes were ticked against this evidence.
+- **Still open, never inferred from this:** physical Mint/ThinkPad/GPU/Orca/IME/multi-monitor sign-off and `.github/release-signoff-1.0.json` in `RELEASE_1_0_GATES.md`; hardware idle-CPU/leak/cold-login measurements; signed provenance. The Wayland/labwc path stays opt-in; XFCE/X11 stays the default.
+- The last fixes before the final run: the SG3 smoke's recycled-ID step no longer races Mako's overflow-row ID use (test-only), and `local_ci.py` resolves a relative `--repo` before fetching `refs/ci-baseline/*`.
+
 ### SG7 local dossier replaces the hosted Actions collector (27 November 2026; local evidence only)
 
 - `scripts/sg7_local_dossier.py` builds the SG7 exact-main dossier from a committed, complete local CI receipt (validated with `local_ci.validate_receipt`) plus an optional two-session SG6 comparison, reporting the comparison as missing/verified/invalid and listing hardware/owner items as not certified. First dossier: [main `1b10db5`](docs/evidence/sg7/1b10db548ba1.md): local CI passed, 21/21 areas, SG6 comparison **missing**, not ready for formal review.
