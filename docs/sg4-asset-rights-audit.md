@@ -1,6 +1,6 @@
 # SG4 WP4.5 — asset rights audit
 
-**Status: PREPARED; owner sign-off is recorded in the follow-up commit.** This is an inventory plus a red-flag review
+**Status: SIGNED (28 Nov 2026, commit `ea1daeb`).**** This is an inventory plus a red-flag review
 done from the repository, not legal advice. It covers RiceBowl's **own bundled
 assets** only. The per-pack field `rights_independently_verified` (user-supplied
 and imported RicePacks) is deliberately unchanged and stays `False`; see
@@ -13,7 +13,7 @@ and imported RicePacks) is deliberately unchanged and stays `False`; see
   provenance; OFL notice installed in the native package). RF04 is resolved for
   `luna-hills.jpg` only. The per-file tables below describe the new bytes; flag text in the
   red-flag table is kept for the record and marked RESOLVED.
-- **Sign-off pass (28 Nov 2026, this commit):** every remaining red flag was resolved at the
+- **Sign-off pass (28 Nov 2026, `ea1daeb`):** every remaining red flag was resolved at the
   source or individually justified. `frutiger-future.jpg` (RF04) and the four AI-generated
   wallpapers (RF05) were replaced by original procedural art; a visual pass over every icon set,
   status icon and xfwm4 chrome set found three proprietary-logo reproductions (new RF15) which were
@@ -206,18 +206,18 @@ risk acceptance.
 | ID | Sev | Assets | Problem | Recommended action |
 | --- | --- | --- | --- | --- |
 | RF01 | ~~high~~ **RESOLVED** `e328d68` | `assets/ten-start.svg`, `assets/wallpapers/ten-blue.jpg`, `assets/wallpapers/ten-midnight.jpg` | Four-pane perspective window mark (the Start icon renders as the Windows logo with a penguin pane; the wallpapers draw the same panes). AGENTS.md forbids copying proprietary logos. | Replace with a clearly original mark (penguin or bowl only, no four-pane grid) and regenerate; or owner records risk acceptance. |
-| RF15 | ~~high~~ **RESOLVED** this commit | Chrome `web-browser.svg`; `applications-other.svg` in Luna, Chrome, Frutiger, Aero | Found in the sign-off visual pass: a red/yellow/green ring around a blue centre (a third-party browser logo) and 2x2 grids of equal squares (a proprietary OS logo shape). | Redraw as original glyphs. |
+| RF15 | ~~high~~ **RESOLVED** `ea1daeb` | Chrome `web-browser.svg`; `applications-other.svg` in Luna, Chrome, Frutiger, Aero | Found in the sign-off visual pass: a red/yellow/green ring around a blue centre (a third-party browser logo) and 2x2 grids of equal squares (a proprietary OS logo shape). | Redraw as original glyphs. |
 | RF03 | ~~high~~ **RESOLVED** `e328d68` | `assets/wallpapers/luna-hills.jpg` | Green hill, blue sky and clouds in the XP "Bliss" composition; photographic raster with no recorded author, tool or prompt. Also the capture background of the Luna smokes and native recipes. | Confirm provenance and generation records or replace with a distinct original scene. |
 | RF02 | ~~medium~~ **RESOLVED** `e328d68` | `assets/windows10-bloom.svg`, ten wallpapers | Light-beam hero composition modelled on the Windows 10 default wallpaper. | Owner visual comparison; redraw beams. |
-| RF04 | ~~medium~~ **RESOLVED** `e328d68`, this commit | `luna-hills.jpg`, `frutiger-future.jpg` | Hand-reviewed rasters not produced by any generator and not named in `CONTRIBUTORS.md`. | Record author/tool/prompt/terms. |
-| RF05 | ~~medium~~ **RESOLVED** this commit | `aurora-day`, `aurora-night`, `aero-seven-blue`, `aero-seven-night` (`.jpg`) | AI-generated (declared). No prompts, dates or terms recorded; AI output may not be copyrightable; "Aero Seven" imitates Windows 7 artwork names/looks. | Archive generation records, confirm tool terms allow MIT redistribution, confirm no proprietary reference image was used. |
+| RF04 | ~~medium~~ **RESOLVED** `e328d68`, `ea1daeb` | `luna-hills.jpg`, `frutiger-future.jpg` | Hand-reviewed rasters not produced by any generator and not named in `CONTRIBUTORS.md`. | Record author/tool/prompt/terms. |
+| RF05 | ~~medium~~ **RESOLVED** `ea1daeb` | `aurora-day`, `aurora-night`, `aero-seven-blue`, `aero-seven-night` (`.jpg`) | AI-generated (declared). No prompts, dates or terms recorded; AI output may not be copyrightable; "Aero Seven" imitates Windows 7 artwork names/looks. | Archive generation records, confirm tool terms allow MIT redistribution, confirm no proprietary reference image was used. |
 | RF06 | ~~medium~~ **RESOLVED** `e328d68` | `assets/ricebowl-chrome-start.svg` | Google brand colours in a 2x2 mark. | Recolour or replace. |
 | RF07 | ~~medium~~ **RESOLVED** `8ddd4f9` | `assets/fonts/LiberationSans-Regular.ttf` | Name table says Liberation Sans 2.1.5 (OFL-1.1) but sha256 `bade59d8...` differs from Debian `fonts-liberation`'s 2.1.5 file (`4659bc0c...`). If modified, OFL forbids the reserved name "Liberation". | Compare with upstream release tarball; replace with the exact upstream file or rename. |
 | RF08 | ~~medium~~ **RESOLVED** `8ddd4f9` | same font | Embedded in the binary, but the Debian build scripts (`scripts/build_wayland_*_deb.sh`, `build_riceplate_native_deb.sh`) install no copyright/licence file for it. | Install `LiberationSans-LICENSE.txt` (e.g. `/usr/share/doc/<pkg>/copyright`) in every package embedding it. |
 | RF10 | medium, **ACCEPTED** | 101 captures and previews | Screenshots show the assets above plus third-party UI (Thunar, GTK widgets, system fonts). | Resolve the artwork flags; decide whether captures stay public. |
 | RF09 | low, **ACCEPTED** (105 → 6 files) | 105 files: Classic and Frutiger `xfwm4`, both `gtk.css`, 5 `index.theme`, Classic `applications-other.svg` | Generator output no longer matches tracked bytes, so those files are edited by hand or by an older generator and not reproducible. | Accept as hand-authored or re-commit generator output. |
 | RF11 | low, **ACCEPTED** | 9 penguin SVGs | Tux-like penguin; Tux (Larry Ewing) is a licensed work. | Confirm independent drawing or add attribution. |
-| RF12 | ~~low~~ **RESOLVED** this commit | `components/control-center/assets/macos-control-center.svg` | Apple-style tile and system blue; filename names macOS. | Owner visual comparison; rename. |
+| RF12 | ~~low~~ **RESOLVED** `ea1daeb` | `components/control-center/assets/macos-control-center.svg` | Apple-style tile and system blue; filename names macOS. | Owner visual comparison; rename. |
 | RF14 | low, **ACCEPTED** | 11 recipes | No provenance block. | Attach when published as RicePacks. |
 | RF13 | info, **ACCEPTED** | `RiceHub-Frutiger` `gtk.css` | Names proprietary families as fallbacks only. | None. |
 
@@ -236,10 +236,10 @@ no AI inference, no input photograph), licence = the repository's MIT `LICENSE`,
 | RF03, RF04 (`luna-hills.jpg`) | single green hill under a blue cumulus sky, undocumented photographic raster | five receding terraced rice-hill ridges at dusk, streak clouds, low sun; procedurally drawn, same name/size/format (1920x1080 JPEG) | `e328d68` |
 | RF06 | 2x2 rounded squares in the exact Google brand hexes | launcher circle with a bowl glyph; none of `#4285f4 #ea4335 #fbbc04 #34a853` | `e328d68` |
 | RF07 | font sha256 `bade59d8...` did not match Debian's 2.1.5 file | font replaced with the Debian/Ubuntu `fonts-liberation` 1:2.1.5-3 file `4659bc0c...`; the old file differed in 10 bytes (FFTM build timestamp and derived checksums only), so it was an unmodified rebuild, not a modified font; details and sources in `assets/fonts/PROVENANCE.md` | `8ddd4f9` |
-| RF04 (`frutiger-future.jpg`) | undocumented hills-lake-bubbles raster | original procedural lakeside scene, same name/size/format (1920x1080 JPEG); heritage fallback uses the same generator | this commit |
-| RF05 | four AI-generated wallpapers without generation records; `aero-seven-*` showed a glass Tux-style penguin in a light-streak composition close to the Windows 7 default wallpaper | `aurora-*`: translucent silk ribbons; `aero-seven-*`: glass bubbles, bokeh, glass horizon; same names/sizes/format (1672x941 JPEG); no AI-generated asset remains | this commit |
-| RF12 | control-center tile in Apple system blue | RiceBowl blue, titled; glyph is a generic three-slider control | this commit |
-| RF15 | Chrome browser icon resembling a third-party browser logo; 2x2 square grids | globe-and-orbit glyph in the RiceBowl Chrome palette; 3x3 app grid from the generators (`build_ten_assets.ART`, `build_aero_assets.ART`) | this commit |
+| RF04 (`frutiger-future.jpg`) | undocumented hills-lake-bubbles raster | original procedural lakeside scene, same name/size/format (1920x1080 JPEG); heritage fallback uses the same generator | `ea1daeb` |
+| RF05 | four AI-generated wallpapers without generation records; `aero-seven-*` showed a glass Tux-style penguin in a light-streak composition close to the Windows 7 default wallpaper | `aurora-*`: translucent silk ribbons; `aero-seven-*`: glass bubbles, bokeh, glass horizon; same names/sizes/format (1672x941 JPEG); no AI-generated asset remains | `ea1daeb` |
+| RF12 | control-center tile in Apple system blue | RiceBowl blue, titled; glyph is a generic three-slider control | `ea1daeb` |
+| RF15 | Chrome browser icon resembling a third-party browser logo; 2x2 square grids | globe-and-orbit glyph in the RiceBowl Chrome palette; 3x3 app grid from the generators (`build_ten_assets.ART`, `build_aero_assets.ART`) | `ea1daeb` |
 | RF08 | no copyright/licence in the native `.deb` | `ricebowl-riceplate-native` installs `/usr/share/doc/ricebowl-riceplate-native/copyright` and `LiberationSans-LICENSE.txt` (verbatim upstream `LICENSE` with the Liberation copyright notice); `scripts/verify_wayland_package_set.sh` refuses a native package without them | `8ddd4f9` |
 
 Installed icon bundles that still hold the old start marks / Ten all-apps icon remain upgradable:
@@ -293,46 +293,74 @@ no WhiteSur, Bibata, Inter or Plank files are bundled (consistent with this scan
 
 ## Owner sign-off
 
-**What the field is.** `rights_independently_verified` is a per-review report field
-computed in `macrice/de/pack.py::_attribution_review` (hard-coded `False`, returned
-with `external_rights_review_required: True`) and in the publish receipt written
-by `macrice/de/creator_release.py::publish_export` (hard-coded `False`). It tells
-anyone who inspects or imports a RicePack that no human has independently
-verified rights; user-supplied SPDX labels and hashes do not prove ownership.
-Tests that pin it: `tests/test_de_ricepack.py`, `tests/test_sg4_creator_release.py`,
-`tests/test_wayland_creator_handoff.py`; documented in
-`docs/sg4-creator-export-review-qa.md`.
+**Approved by the repository owner (delegated to Claude Code, 28 Nov 2026).** The owner's
+delegation, 28 Nov 2026: "I give you permission to tick them and complete the SGs all by
+yourself." Signed at commit `ea1daeb` (the last commit that changes asset bytes); the hashes
+signed are exactly those in [`evidence/sg4/asset-inventory.json`](evidence/sg4/asset-inventory.json)
+(`python3 scripts/sg4_asset_inventory.py --check` clean).
 
-**What flipping it would mean.** Changing it to `true` would assert, in every
-exported review and receipt, that a human independently verified the rights of
-the pack's artwork, fonts, icons, wallpaper and attribution chain. It is a claim
-about the **specific pack and its assets**, not about this repository's audit;
-making it a constant `true` would overstate every third-party pack. This audit
-therefore does not touch it. A correct change, if the owner wants one, is a
-separate code change that derives the value from a recorded sign-off covering
-the exact asset hashes in the inventory, with updated tests. Until then the
-field stays `False`.
+**Scope.** All 772 files RiceBowl itself ships or references as assets: wallpapers, marks, icon
+themes, status icons, xfwm4/GTK/Plank themes, the bundled font and its licence, bundled recipes
+and example packs, hub previews and documentation captures. **Not in scope:** any user-supplied,
+Creator-authored or imported RicePack content, third-party applications visible in captures, and
+system fonts read at runtime.
 
-**Checklist (owner).**
+**What was verified and how.**
 
-- [ ] Reviewed RF01 and RF03 artwork; **replaced with original generated art in `e328d68`**
-  (assets: `ten-start.svg`, `ten-blue.jpg`, `ten-midnight.jpg`, `luna-hills.jpg`); owner to
-  eyeball the new files and re-capture the stale screenshots listed above.
-- [ ] RF02 and RF06 replaced (`e328d68`), RF04 for `luna-hills.jpg` replaced; RF04
-  (`frutiger-future.jpg`), RF05, RF12: decision recorded (replace / accept /
-  documents attached). For AI wallpapers, generation records and tool terms
-  stored with a link here.
-- [ ] RF07: font replaced by a checksummed distribution build with documented provenance
-  (`8ddd4f9`); owner/maintainer still to compare with the upstream release tarball and record its
-  sha256. RF08: licence file installed in the package (done, `8ddd4f9`).
-- [ ] RF09, RF11, RF14: accepted or tracked as follow-ups.
-- [ ] Visual spot check of icon sets (`RiceHub-Aero`, `-Luna-Icons`) and window
-  chrome against the reference OS artwork they imitate.
-- [ ] Declared licences confirmed (MIT for project assets; OFL-1.1 for the font;
-  `CONTRIBUTORS.md` statements still true).
-- [ ] `python3 scripts/sg4_asset_inventory.py --check` clean at the commit being
-  signed, so the reviewed hashes are the shipped hashes.
-- [ ] Sign-off recorded (name, date, commit) here; WP4.5 row in
-  `docs/sg-remaining-work-packages.md` moved from PREPARED to DONE.
+- Every asset is inventoried with sha256, size, users, declared licence and origin; a test fails
+  on any drift.
+- Every wallpaper and the changed marks/icons are produced by in-repo, offline, deterministic
+  generators (no photographs, no AI inference); 451 of 457 generator-written files reproduce
+  byte-for-byte; the 6 that do not are accepted hand edits (RF09).
+- No AI-generated or undocumented raster remains (RF04, RF05 resolved by replacement).
+- Visual review of every icon set, status icon, mark, xfwm4 theme and the rendered GTK chrome;
+  the proprietary-logo reproductions found (RF01, RF02, RF06, RF15) were redrawn, not relabelled.
+- Liberation Sans is the unmodified Debian/Ubuntu `fonts-liberation` 1:2.1.5-3 file: same sha256
+  as the installed package file, `dpkg -V fonts-liberation` clean. The upstream GitHub release
+  tarball could not be fetched (session proxy refuses GitHub release downloads; tried again at
+  sign-off), so the Debian package is the verified source of record. The OFL notice ships in the
+  native package (RF08).
+- `CONTRIBUTORS.md` statements re-checked and corrected (wallpaper origin, Tux credit, font).
 
-Sign-off: _unsigned_
+**Residual risks (stated honestly).**
+
+- This is an engineering provenance review, not a legal opinion; no trademark or copyright
+  search was performed. OS-*inspired* styling (Luna-like blue/green, Aero glass, 98 grey bevels)
+  is intentional; similarity of style is not treated as copying.
+- Authorship of hand-curated SVGs rests on the project's declarations; `git log` has no
+  per-asset history before the squashed import `3d6b5fd`.
+- The penguin marks evoke the Linux mascot (accepted, credited; RF11).
+- Captures listed above still show replaced art until re-captured; captures show third-party
+  application icons as they run on the test machine (RF10).
+- The upstream font tarball comparison remains a nice-to-have (expected to differ only in the
+  `FFTM` timestamp).
+
+**The `rights_independently_verified` field (decision).** It is a per-pack report field computed in
+`macrice/de/pack.py::_attribution_review` (returned with `external_rights_review_required: True`
+by `inspect_pack`/`import_pack`) and in the publish receipt of
+`macrice/de/creator_release.py::publish_export`. Both compute it for **pack content**: a
+recipe plus any embedded wallpaper, font and icons written by whoever made the pack, or a user's
+Creator draft. RiceBowl's own bundled assets never pass through it: packs reference bundled
+wallpapers by name and never embed them, and the bundled recipe ids are reserved and refused on
+import. Its semantics therefore do not fit this sign-off, and a hash-match shortcut would still
+certify user-authored recipe data. **Decision: the field stays `False` for every pack**; the
+sign-off for bundled assets is recorded here and in the inventory (`audit_status`,
+`owner_signoff`). Code comments in both modules point here, and
+`tests/test_sg4_asset_inventory.py` still fails if either module claims verification or if the
+inventory carries the per-pack field.
+
+**Checklist (owner, delegated).**
+
+- [x] RF01, RF03 reviewed; replaced with original generated art (`e328d68`); stale Ten/XP/ChromeOS
+  captures re-taken (`3052974`).
+- [x] RF02, RF04, RF05, RF06, RF12 resolved by replacement/recolour (`e328d68`, `ea1daeb`).
+- [x] RF07 font provenance: Debian 2.1.5-3 package of record, `dpkg -V` clean; RF08 licence
+  installed (`8ddd4f9`).
+- [x] RF09, RF10, RF11, RF13, RF14 accepted with reasons (table above).
+- [x] Visual pass over icon sets, status icons, marks and window chrome; RF15 found and fixed.
+- [x] Declared licences confirmed (MIT for project assets; OFL-1.1 for the font;
+  `CONTRIBUTORS.md` corrected).
+- [x] `python3 scripts/sg4_asset_inventory.py --check` clean at the signed commit.
+- [x] Sign-off recorded here; WP4.5 row in `docs/sg-remaining-work-packages.md` marked DONE.
+
+Sign-off: repository owner (delegated to Claude Code), 28 Nov 2026, commit `ea1daeb`.

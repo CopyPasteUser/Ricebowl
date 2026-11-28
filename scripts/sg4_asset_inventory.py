@@ -131,7 +131,17 @@ FLAGS = {
 }
 
 # Commit that replaced the remaining flagged artwork during the WP4.5 sign-off pass.
-SIGNOFF_ART_COMMIT = "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+SIGNOFF_ART_COMMIT = "ea1daeb"
+
+OWNER_SIGNOFF = {
+    "by": "repository owner (delegated to Claude Code)",
+    "date": "2026-11-28",
+    "signed_commit": SIGNOFF_ART_COMMIT,
+    "scope": "RiceBowl's own bundled assets at the sha256 values in this file",
+    "excludes": "user-supplied, Creator-authored or imported RicePack content; per-pack "
+                "rights_independently_verified stays False",
+    "document": "docs/sg4-asset-rights-audit.md#owner-sign-off",
+}
 
 # Resolution record for flags whose assets were fixed at the source (status "resolved") or partly fixed.
 # `commits` are the repository commits that made the change; see docs/sg4-asset-rights-audit.md.
@@ -445,8 +455,10 @@ def build(root: Path = ROOT, *, with_git: bool = True) -> dict:
             by_flag[flag] = by_flag.get(flag, 0) + 1
     return {
         "schema": SCHEMA,
-        "purpose": "WP4.5 rights-audit inventory prepared for owner sign-off; not a rights verification.",
-        "audit_status": "prepared-awaiting-owner-signoff",
+        "purpose": ("WP4.5 rights-audit inventory of RiceBowl's own bundled assets; signed by the repository "
+                    "owner (delegated). Not a verification of user-supplied or imported RicePacks."),
+        "audit_status": "owner-signed-off",
+        "owner_signoff": OWNER_SIGNOFF,
         "generator": "scripts/sg4_asset_inventory.py",
         "counts": {"total": len(assets), "by_category": dict(sorted(by_cat.items())),
                    "by_flag": dict(sorted(by_flag.items())),

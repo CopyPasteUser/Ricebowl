@@ -2,8 +2,9 @@
 
 Offline and fast.  Fails when an asset is added, removed or changed without
 re-running ``python3 scripts/sg4_asset_inventory.py`` and re-reviewing
-docs/sg4-asset-rights-audit.md.  It also pins that the audit never claims the
-rights were independently verified (only the owner may flip that).
+docs/sg4-asset-rights-audit.md.  It also pins the scope of the owner sign-off: it covers
+RiceBowl's own bundled assets, never the per-pack ``rights_independently_verified`` field of
+user-supplied or imported RicePacks, which must stay False.
 """
 from __future__ import annotations
 
@@ -66,8 +67,21 @@ class AssetInventoryTests(unittest.TestCase):
                  != {k: v for k, v in fresh[rel].items() if k not in ignore}]
         self.assertEqual(stale, [], f"classification or flags changed: {REGEN}")
 
+    def test_signoff_covers_bundled_assets_but_never_user_supplied_packs(self):
+        self.assertEqual(self.data["audit_status"], "owner-signed-off")
+        signoff = self.data["owner_signoff"]
+        self.assertRegex(signoff["signed_commit"], r"^[0-9a-f]{7,40}$")
+        self.assertIn("bundled", signoff["scope"])
+        self.assertIn("rights_independently_verified stays False", signoff["excludes"])
+        self.assertEqual(signoff, inv.OWNER_SIGNOFF)
+        self.assertTrue(all(c["status"] in ("resolved", "accepted") for c in self.data["flag_catalogue"].values()),
+                        "a flag is open after sign-off")
+        doc = AUDIT.read_text(encoding="utf-8")
+        self.assertIn("Approved by the repository owner (delegated to Claude Code, 28 Nov 2026)", doc)
+        self.assertIn(signoff["signed_commit"], doc)
+
     def test_audit_never_claims_independent_verification(self):
-        self.assertEqual(self.data["audit_status"], "prepared-awaiting-owner-signoff")
+        # The per-pack field describes user-supplied/imported content; the sign-off above can never set it.
         self.assertNotIn("rights_independently_verified", self.data)
         for rel in ("macrice/de/pack.py", "macrice/de/creator_release.py"):
             source = (ROOT / rel).read_text(encoding="utf-8")

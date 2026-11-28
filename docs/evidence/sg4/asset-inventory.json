@@ -1,7 +1,15 @@
 {
  "schema": 1,
- "purpose": "WP4.5 rights-audit inventory prepared for owner sign-off; not a rights verification.",
- "audit_status": "prepared-awaiting-owner-signoff",
+ "purpose": "WP4.5 rights-audit inventory of RiceBowl's own bundled assets; signed by the repository owner (delegated). Not a verification of user-supplied or imported RicePacks.",
+ "audit_status": "owner-signed-off",
+ "owner_signoff": {
+  "by": "repository owner (delegated to Claude Code)",
+  "date": "2026-11-28",
+  "signed_commit": "ea1daeb",
+  "scope": "RiceBowl's own bundled assets at the sha256 values in this file",
+  "excludes": "user-supplied, Creator-authored or imported RicePack content; per-pack rights_independently_verified stays False",
+  "document": "docs/sg4-asset-rights-audit.md#owner-sign-off"
+ },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
   "total": 772,
@@ -74,7 +82,7 @@
    "resolution": "luna-hills.jpg (e328d68) and frutiger-future.jpg are now original art drawn by scripts/build_original_artwork.py; no undocumented raster remains.",
    "commits": [
     "e328d68",
-    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+    "ea1daeb"
    ]
   },
   "RF05": {
@@ -85,7 +93,7 @@
    "status": "resolved",
    "resolution": "aurora-day/-night and aero-seven-blue/-night replaced by procedural art from scripts/build_original_artwork.py (silk ribbons; glass bubbles). The AI-generated aero-seven pair showed a Tux-style penguin in a light-streak composition close to a proprietary default wallpaper; no AI-generated asset remains.",
    "commits": [
-    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+    "ea1daeb"
    ]
   },
   "RF06": {
@@ -129,7 +137,7 @@
    "status": "accepted",
    "resolution": "Sign-off reproduction re-run with the targeted classic_only/frutiger_only builds: Classic and Frutiger chrome now reproduce; 6 files remain hand-edited extensions of generator output (4 icon index.theme gaining a scalable/devices directory, Classic and Frutiger gtk.css). Accepted as original hand-authored project files.",
    "commits": [
-    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+    "ea1daeb"
    ]
   },
   "RF10": {
@@ -141,7 +149,7 @@
    "resolution": "Captures are real screenshots of RiceBowl with third-party applications that are not redistributed as assets; publishing them is accepted. Ten/XP/ChromeOS captures were re-taken in 3052974; captures that still show art replaced at sign-off are listed in the audit for re-capture by the integrator.",
    "commits": [
     "3052974",
-    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+    "ea1daeb"
    ]
   },
   "RF11": {
@@ -152,7 +160,7 @@
    "status": "accepted",
    "resolution": "Visual review: the penguin marks are simple independent flat drawings, not copies of Larry Ewing's Tux artwork; CONTRIBUTORS.md credits Tux as the inspiration. The AI-rendered Tux wallpapers were removed (RF05).",
    "commits": [
-    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+    "ea1daeb"
    ]
   },
   "RF12": {
@@ -163,7 +171,7 @@
    "status": "resolved",
    "resolution": "macos-control-center.svg is a generic three-slider glyph (visually unlike Apple's control artwork); recoloured from Apple system blue to RiceBowl blue and titled. The file name is the component's own name and is kept.",
    "commits": [
-    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+    "ea1daeb"
    ]
   },
   "RF13": {
@@ -174,7 +182,7 @@
    "status": "accepted",
    "resolution": "Fallback font names only; no proprietary font file is bundled.",
    "commits": [
-    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+    "ea1daeb"
    ]
   },
   "RF15": {
@@ -185,7 +193,7 @@
    "status": "resolved",
    "resolution": "Chrome web-browser icon redrawn as a globe-and-orbit glyph; applications-other in Luna, Chrome, Frutiger and Aero regenerated as a 3x3 grid (build_ten_assets.ART / build_aero_assets.ART).",
    "commits": [
-    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+    "ea1daeb"
    ]
   },
   "RF14": {
@@ -196,7 +204,7 @@
    "status": "accepted",
    "resolution": "Recipe schema is strict and has no provenance field by design; provenance travels in the RicePack manifest. The 11 bundled recipes are RiceBowl-authored, MIT (repository licence), recorded per file here and in the audit.",
    "commits": [
-    "sign-off art commit (hash recorded in the follow-up sign-off commit)"
+    "ea1daeb"
    ]
   }
  },
@@ -780,7 +788,9 @@
    ],
    "users": [
     "WINDOWS7.md",
+    "assets/trusted-ricebowl-sg4-original-art.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
@@ -1534,7 +1544,9 @@
    ],
    "users": [
     "WINDOWS7.md",
+    "assets/trusted-ricebowl-sg4-original-art.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
@@ -2166,7 +2178,9 @@
    ],
    "users": [
     "WINDOWS7.md",
+    "assets/trusted-ricebowl-sg4-original-art.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
@@ -2737,7 +2751,9 @@
    ],
    "users": [
     "WINDOWS7.md",
+    "assets/trusted-ricebowl-sg4-original-art.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
@@ -3906,7 +3922,9 @@
    ],
    "users": [
     "WINDOWS7.md",
+    "assets/trusted-ricebowl-sg4-original-art.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
@@ -4434,7 +4452,9 @@
    ],
    "users": [
     "WINDOWS7.md",
+    "assets/trusted-ricebowl-sg4-original-art.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
@@ -15520,6 +15540,7 @@
    "category": "documentation-capture",
    "rices": [],
    "users": [
+    "docs/sg4-asset-rights-audit.md",
     "screenshots/current/README.md",
     "screenshots/current/manifest.json",
     "tests/test_import_ci_screenshots.py"
@@ -17072,6 +17093,7 @@
    "rices": [],
    "users": [
     "WAYLAND_PROGRESS.md",
+    "docs/sg4-asset-rights-audit.md",
     "screenshots/wayland/README.md"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
