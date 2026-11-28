@@ -60,6 +60,8 @@ mkdir -m 0700 "$XDG_CONFIG_HOME"
 
 compositor= plate= keyboard_keeper= client= provider_pid= thief=
 cleanup() {
+    # Gallery aid: SG1I_KEEP_DIR also keeps the real frames of a passing run.
+    [ -z "${SG1I_KEEP_DIR:-}" ] || cp "$runtime"/*.png "$SG1I_KEEP_DIR"/ 2>/dev/null || :
     for pid in "$thief" "$provider_pid" "$client" "$plate" "$keyboard_keeper" "$compositor"; do
         [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
     done

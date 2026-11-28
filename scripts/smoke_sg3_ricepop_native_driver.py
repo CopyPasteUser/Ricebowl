@@ -351,6 +351,8 @@ def popup_image(label: str):
     keep = os.environ.get("SG3_KEEP_DIR")
     if keep:
         image.save(Path(keep) / path.name)
+        # Gallery aid: the whole real output frame next to the popup crop.
+        subprocess.run(["grim", str(Path(keep) / ("full-" + path.name))], check=True, timeout=10)
     return image
 
 
@@ -619,6 +621,8 @@ def osd_image(label: str = ""):
     keep = os.environ.get("SG3_KEEP_DIR")
     if keep and label:
         image.save(Path(keep) / ("osd-%s-%s.png" % (RICE, label)))
+        subprocess.run(["grim", str(Path(keep) / ("full-osd-%s-%s.png" % (RICE, label)))],
+                       check=True, timeout=10)
     return image
 
 

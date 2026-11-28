@@ -289,7 +289,11 @@ dbus-run-session -- sh -eu -c '
     # this script restarts the plate with the fallback kill switch to prove the
     # visible replacement is still painted when no font can be used.
     command -v grim >/dev/null
-    shot() { sleep 0.4; grim -g "577,359 306x32" "$runtime/$1.png"; }
+    shot() {
+        sleep 0.4; grim -g "577,359 306x32" "$runtime/$1.png"
+        # Gallery aid: the whole real output frame next to the field crop.
+        if [ -n "${SG5_KEEP_DIR:-}" ]; then grim "$SG5_KEEP_DIR/full-$1.png"; fi
+    }
     pixels() { /usr/bin/python3 "$root/scripts/sg5_png_compare.py" "$1" "$2" "$3"; }
     rss_kib() { awk "/^VmRSS:/ {print \$2}" "/proc/$1/status"; }
     # Resident memory of the plate as Hindi, CJK and Hangul are typed into Run.
