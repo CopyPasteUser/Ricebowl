@@ -29,6 +29,8 @@ const LIBERATION: &[u8] = include_bytes!("../../../assets/fonts/LiberationSans-R
 pub enum Family {
     Tahoma,
     Liberation,
+    /// The recipe's validated private TrueType font (Creator 0.5 assets).
+    Private,
 }
 
 pub struct StartFonts {
@@ -74,9 +76,17 @@ impl StartFonts {
             })
             .flatten();
         if pair.is_none() {
-            if let Some(base) = shared.filter(|face| face.is_proportional()) {
+            // A private recipe font is a cell-grid (non-proportional) face;
+            // `resized` re-rasterizes the same parsed data proportionally, so
+            // any shared face is honoured. Only a bundled proportional face
+            // counts as the embedded Liberation default.
+            if let Some(base) = shared {
                 return Self {
-                    family: Family::Liberation,
+                    family: if base.is_proportional() {
+                        Family::Liberation
+                    } else {
+                        Family::Private
+                    },
                     regular: base.resized(11.0),
                     bold: None,
                     sized: Vec::new(),
@@ -162,6 +172,21 @@ mod tests {
             fonts.prepare(false, 10.0 + px as f32);
         }
         assert!(fonts.sized.len() <= MAX_SIZES);
+    }
+
+    #[test]
+    fn configured_private_font_reaches_the_start_painter_and_none_keeps_liberation() {
+        let private = crate::style_art::private_face_for_test();
+        assert!(!private.is_proportional());
+        let fonts = StartFonts::load(Some(&private));
+        assert_eq!(fonts.family(), Family::Private);
+        assert!(fonts.regular.shares_source(&private));
+        let bundled = FontSprites::proportional(LIBERATION.to_vec(), 11.0).unwrap();
+        assert_eq!(
+            StartFonts::load(Some(&bundled)).family(),
+            Family::Liberation
+        );
+        assert_eq!(StartFonts::load(None).family(), Family::Liberation);
     }
 
     #[test]

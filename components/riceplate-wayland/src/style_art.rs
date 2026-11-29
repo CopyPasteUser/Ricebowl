@@ -281,6 +281,12 @@ fn font_glyphs(
 }
 
 #[cfg(test)]
+pub fn private_face_for_test() -> FontSprites {
+    let data = include_bytes!("../../../assets/fonts/LiberationSans-Regular.ttf").to_vec();
+    font_glyphs(data, 1, false).unwrap()
+}
+
+#[cfg(test)]
 pub fn fixture_font(scale: u32) -> Option<FontSprites> {
     let data = fs::read("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf").ok()?;
     font_glyphs(data, scale, false).ok()
@@ -481,6 +487,11 @@ impl FontSprites {
 
     pub fn is_proportional(&self) -> bool {
         self.proportional
+    }
+
+    #[cfg(test)]
+    pub fn shares_source(&self, other: &FontSprites) -> bool {
+        Arc::ptr_eq(&self.source, &other.source)
     }
 
     #[cfg(test)]
