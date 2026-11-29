@@ -1597,23 +1597,33 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
         # Labwc already handles right-click on the wallpaper. Keep this
         # native desktop context inside the disposable session config; no
         # fullscreen transparent input layer or global labwc menu mutation.
-        for label, operation in (
-            ("Arrange Icons", "arrange"),
-            ("New Folder", "new-folder"),
-            ("Refresh", "refresh"),
-            ("Properties", "properties"),
-        ):
-            # Nested design previews share the user HOME with XFCE but do not
-            # expose its real XDG file desktop. Never advertise a file write
-            # to the user's actual Desktop from a non-persistent preview.
-            if nested and operation == "new-folder":
-                continue
-            entry = ET.SubElement(menu, "item", {"label": label})
+        def desktop_item(parent: ET.Element, label: str, operation: str) -> None:
+            entry = ET.SubElement(parent, "item", {"label": label})
             ET.SubElement(entry, "action", {
                 "name": "Execute",
                 "command": f"riceplate-native --desktop-command {operation}",
             })
+
+        # LX6, XP order: Arrange Icons By > (Name), Refresh, separator,
+        # New > (Folder, Text Document), separator, Properties. Only
+        # operations the native desktop IPC really implements are listed:
+        # "arrange" sorts the shortcut icons by name; there is no
+        # Type/Size/Modified sort, no Shortcut creation and no selection
+        # rectangle (D4 = no), so those are absent rather than faked.
+        arrange = ET.SubElement(menu, "menu", {"id": "luna-arrange-icons",
+                                               "label": "Arrange Icons By"})
+        desktop_item(arrange, "Name", "arrange")
+        desktop_item(menu, "Refresh", "refresh")
         ET.SubElement(menu, "separator")
+        # Nested design previews share the user HOME with XFCE but do not
+        # expose its real XDG file desktop. Never advertise a file write
+        # to the user's actual Desktop from a non-persistent preview.
+        if not nested:
+            new = ET.SubElement(menu, "menu", {"id": "luna-new", "label": "New"})
+            desktop_item(new, "Folder", "new-folder")
+            desktop_item(new, "Text Document", "new-text-document")
+            ET.SubElement(menu, "separator")
+        desktop_item(menu, "Properties", "properties")
         # XP's desktop menu has no Programs/Places/Session cascades: those
         # live in the native Start menu. Keep only the safe exit below.
         groups = ()

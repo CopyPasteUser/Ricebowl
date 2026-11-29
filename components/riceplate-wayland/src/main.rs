@@ -3930,7 +3930,7 @@ impl RicePlate {
                 // preserving the recipe's original order and other displays.
                 let mut columns: std::collections::HashMap<Option<String>, usize> =
                     std::collections::HashMap::new();
-                let snapshot: Vec<_> = self
+                let mut snapshot: Vec<_> = self
                     .icon_layers
                     .iter()
                     .enumerate()
@@ -3950,6 +3950,15 @@ impl RicePlate {
                         ))
                     })
                     .collect();
+                // LX6: "Arrange Icons By > Name" is a real name ordering of
+                // the shortcut icons (stable, case-insensitive).
+                snapshot.sort_by_cached_key(|(index, _, _)| {
+                    self.icon_layers
+                        .get(*index)
+                        .and_then(|layer| self.recipe.desktop_icons.get(layer.recipe_index))
+                        .map(|icon| icon.label.to_lowercase())
+                        .unwrap_or_default()
+                });
                 for (index, monitor, (width, height)) in snapshot {
                     let position = columns.entry(monitor).or_default();
                     let rows = (height
@@ -3974,6 +3983,45 @@ impl RicePlate {
                 // intentionally omitted root-menu entry.
                 eprintln!("RicePlate: New Folder is available only in the full Luna session");
             }
+            Request::NewTextDocument
+                if std::env::var("RICEBOWL_DE_NESTED").as_deref() == Ok("1") =>
+            {
+                eprintln!(
+                    "RicePlate: New Text Document is available only in the full Luna session"
+                );
+            }
+            Request::NewTextDocument => match luna_desktop_ipc::new_text_document() {
+                Ok(path) => {
+                    let same_desktop = self
+                        .file_desktop
+                        .as_deref()
+                        .is_some_and(|root| path.parent() == Some(root));
+                    if same_desktop {
+                        self.refresh_file_desktop(qh);
+                        let created = self.file_snapshot.as_ref().and_then(|snapshot| {
+                            snapshot
+                                .entries
+                                .iter()
+                                .find(|entry| {
+                                    entry.kind == desktop_layout::inventory::Kind::File
+                                        && path.file_name() == Some(entry.key.name.as_os_str())
+                                })
+                                .map(|entry| entry.key.clone())
+                        });
+                        if let Some(key) = created {
+                            self.file_selection.select(&key, false);
+                            for index in 0..self.file_layers.len() {
+                                self.redraw_file_icon(index);
+                            }
+                            eprintln!("RicePlate: XDG created document selected on native desktop");
+                        }
+                    }
+                }
+                Err(error) => {
+                    eprintln!("RicePlate: cannot create Desktop document: {error}");
+                    self.show_failure(osd::Failure::NewDocument);
+                }
+            },
             Request::NewFolder => match luna_desktop_ipc::new_folder() {
                 Ok(path) => {
                     // File-backed XDG icons now exist in full Luna sessions.

@@ -166,7 +166,11 @@ class LunaRcAndMenuTests(unittest.TestCase):
                                  ("Maximize", "Maximize"), ("Close", "Close")])
         self.assertFalse([node for node in client.iter("action") if node.get("command")])
         desktop = root.find("menu[@id='root-menu']")
-        self.assertFalse(desktop.findall("menu"), "rice groups belong to the Start menu")
+        # LX6: only the fixed XP desktop cascades; rice groups (Programs,
+        # Places, Session) belong to the Start menu.
+        self.assertEqual([node.get("id") for node in desktop.findall("menu")],
+                         ["luna-arrange-icons", "luna-new"],
+                         "rice groups belong to the Start menu")
         self.assertEqual(desktop.findall("item")[-1].get("label"), "Log out of RiceBowl")
         other = ET.fromstring(recipes.labwc_menu(replace(_luna(), recipe_id="not-xp-luna")))
         self.assertIsNone(other.find("menu[@id='client-menu']"))

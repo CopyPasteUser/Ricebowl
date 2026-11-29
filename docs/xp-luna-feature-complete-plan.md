@@ -390,6 +390,11 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
   wallpaper on a background layer (D4).
 * Tests: unit — IPC parse of new commands, nested hides writes. Smoke —
   root menu items exist and act on a temp `XDG_DESKTOP_DIR`.
+* **Status (29 Nov 2026): DONE (D4 = no).** Root menu: Arrange Icons By >
+  Name, Refresh, New > Folder / Text Document, Properties. New real IPC
+  `new-text-document` (`O_EXCL|O_NOFOLLOW`); Arrange orders shortcut icons by
+  name. Absent by design: Type/Size/Modified, Auto Arrange, New > Shortcut,
+  Paste, selection rectangle. Smoke `luna-taskbar-menu` on labwc 0.7.1/0.7.2.
 
 ### LX7 — Balloons, lock screen, Alt+Tab font (system lane) · S
 * Files: `notification_prefs.py`/`session.py` (Luna Mako section),

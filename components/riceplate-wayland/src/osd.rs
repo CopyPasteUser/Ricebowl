@@ -28,11 +28,12 @@ pub enum Failure {
     Trash,
     OpenFile,
     NewFolder,
+    NewDocument,
 }
 
 impl Failure {
     #[cfg(test)]
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::AppStart,
         Self::Launcher,
         Self::Settings,
@@ -41,6 +42,7 @@ impl Failure {
         Self::Trash,
         Self::OpenFile,
         Self::NewFolder,
+        Self::NewDocument,
     ];
 
     fn notice(self, lang: Language) -> Notice {
@@ -76,6 +78,10 @@ impl Failure {
             Self::NewFolder => (
                 lang.label("Desktop", "Desktop"),
                 lang.label("Could not create folder", "Ordner nicht erstellt"),
+            ),
+            Self::NewDocument => (
+                lang.label("Desktop", "Desktop"),
+                lang.label("Could not create document", "Dokument nicht erstellt"),
             ),
         };
         Notice {

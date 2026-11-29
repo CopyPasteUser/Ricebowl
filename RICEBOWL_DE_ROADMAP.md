@@ -77,6 +77,13 @@ Optional RiceClip/RiceShot P1 features remain outside the core release block.
 - Wine Tahoma measured +6.9 MB PSS (18.6 → 25.5 MB), so it is opt-in (`RICEBOWL_START_FONT=tahoma`); the default reuses the embedded Liberation face.
 - Tests: Rust unit tests and the `luna-start-menu` local CI step (`scripts/smoke_luna_start_menu.sh`) green on labwc 0.7.1 and 0.7.2 with captures at 1024×768, 1366×768, 1920×1080 and 1.25×. Existing `native-smoke`, `luna-power-dialog`, `sg5-atspi`, `luna-hotkeys`, `luna-autohide` and `multioutput` still pass. Open: real CUPS printers, Orca reading the cascade, physical HiDPI.
 
+### LX6: Luna desktop context menu (29 November 2026; local evidence, no hardware claim)
+
+- The labwc root menu for `xp-luna-columns` (`recipes.labwc_menu`) is now XP-ordered: Arrange Icons By > Name, Refresh, separator, New > Folder / Text Document, separator, Properties, then the emergency Log out. Every entry is a fixed `riceplate-native --desktop-command ...` through the existing owner-private IPC; nested design previews omit the whole New submenu (never a write to the real Desktop).
+- New real action `new-text-document` (`luna_desktop_ipc.rs`): an empty owner-private `New Text Document.txt` (then ` (2)`...) created with `O_CREAT|O_EXCL|O_NOFOLLOW` relative to the pinned XDG Desktop; it is selected on the native desktop when visible, and a failure shows a visible notice. Arrange now orders the shortcut icons by name (stable, case-insensitive); XDG file icons are not rearranged.
+- Honestly absent: Arrange by Type/Size/Modified and Auto Arrange (no such actions), New > Shortcut, Paste, and the selection rectangle (D4 = no). Properties opens the Control Panel Appearance page.
+- Tests: Rust unit tests (IPC parse/allow-list, exclusive private file creation, symlink refusal), Python root-menu structure and nested-preview tests, and the `luna-taskbar-menu` smoke: right-click on the empty desktop shows the real labwc menu and New > Folder / Text Document create entries in a temporary XDG_DESKTOP_DIR on labwc 0.7.1 and 0.7.2.
+
 ### LX5: taskbar polish (29 November 2026; local evidence, no hardware claim)
 
 - Battery: peripheral batteries (`scope=Device`) are ignored (earlier commit), and with no system battery (desktops, VMs) the battery item is not laid out at all (`PanelStyle::hide_battery`, set from `PowerStatus::NotPresent`; the width is returned to the task list). An unreadable battery still shows `BAT ?`.

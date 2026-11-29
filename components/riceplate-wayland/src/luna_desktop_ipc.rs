@@ -20,6 +20,7 @@ use std::{
 pub enum Request {
     Arrange,
     NewFolder,
+    NewTextDocument,
     Refresh,
     Properties,
     ShowDesktop,
@@ -34,6 +35,7 @@ impl Request {
         match value {
             "arrange" => Some(Self::Arrange),
             "new-folder" => Some(Self::NewFolder),
+            "new-text-document" => Some(Self::NewTextDocument),
             "refresh" => Some(Self::Refresh),
             "properties" => Some(Self::Properties),
             "show-desktop" => Some(Self::ShowDesktop),
@@ -48,6 +50,7 @@ impl Request {
         match self {
             Self::Arrange => b"arrange",
             Self::NewFolder => b"new-folder",
+            Self::NewTextDocument => b"new-text-document",
             Self::Refresh => b"refresh",
             Self::Properties => b"properties",
             Self::ShowDesktop => b"show-desktop",
@@ -299,6 +302,65 @@ pub fn new_folder() -> io::Result<PathBuf> {
     new_folder_in(&desktop_folder()?)
 }
 
+pub fn new_text_document() -> io::Result<PathBuf> {
+    new_text_document_in(&desktop_folder()?)
+}
+
+/// LX6: create an empty, owner-private `New Text Document.txt` (then
+/// ` (2)`...) with `O_CREAT|O_EXCL|O_NOFOLLOW` relative to the pinned Desktop
+/// directory, so a planted symlink or file is never followed or overwritten.
+fn new_text_document_in(dir: &Path) -> io::Result<PathBuf> {
+    let parent = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(dir)?;
+    let original = parent.metadata()?;
+    if !original.is_dir() || original.uid() != unsafe { libc::geteuid() } {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Desktop directory is not owned by the user",
+        ));
+    }
+    for attempt in 1..=100 {
+        let label = if attempt == 1 {
+            "New Text Document.txt".to_owned()
+        } else {
+            format!("New Text Document ({attempt}).txt")
+        };
+        let name = CString::new(label.as_bytes()).expect("fixed document label");
+        let fd = unsafe {
+            libc::openat(
+                parent.as_raw_fd(),
+                name.as_ptr(),
+                libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+                0o600 as libc::c_uint,
+            )
+        };
+        if fd >= 0 {
+            unsafe { libc::close(fd) };
+            let current = fs::symlink_metadata(dir)?;
+            if !current.is_dir()
+                || current.dev() != original.dev()
+                || current.ino() != original.ino()
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "Desktop directory moved during creation",
+                ));
+            }
+            return Ok(dir.join(label));
+        }
+        let error = io::Error::last_os_error();
+        if error.kind() != io::ErrorKind::AlreadyExists {
+            return Err(error);
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "No unused document name",
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -307,6 +369,7 @@ mod tests {
         for (command, request) in [
             ("arrange", Request::Arrange),
             ("new-folder", Request::NewFolder),
+            ("new-text-document", Request::NewTextDocument),
             ("refresh", Request::Refresh),
             ("properties", Request::Properties),
             ("show-desktop", Request::ShowDesktop),
@@ -322,6 +385,8 @@ mod tests {
             b"arrange;rm".as_slice(),
             b"refresh\0",
             b"new-folder/../",
+            b"new-text-document;rm",
+            b"new-text-document\0",
             b"explorer /etc",
             b"show-desktop\n",
             b"run;sh",
@@ -426,6 +491,35 @@ mod tests {
         assert_eq!(receive(&socket).unwrap(), None);
         fs::remove_file(path).unwrap();
         fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn new_text_document_is_exclusive_private_and_never_follows_symlinks() {
+        use std::{
+            os::unix::fs::{symlink, DirBuilderExt},
+            time::{SystemTime, UNIX_EPOCH},
+        };
+        let n = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = env::temp_dir().join(format!("luna-docs-{}-{n}", std::process::id()));
+        fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+        let victim = root.join("victim");
+        fs::write(&victim, b"important").unwrap();
+        symlink(&victim, root.join("New Text Document.txt")).unwrap();
+        let first = new_text_document_in(&root).unwrap();
+        assert_eq!(first.file_name().unwrap(), "New Text Document (2).txt");
+        assert_eq!(fs::metadata(&first).unwrap().len(), 0);
+        assert_eq!(fs::metadata(&first).unwrap().mode() & 0o777, 0o600);
+        let second = new_text_document_in(&root).unwrap();
+        assert_eq!(second.file_name().unwrap(), "New Text Document (3).txt");
+        assert_eq!(fs::read(&victim).unwrap(), b"important");
+        let alias = root.with_extension("alias");
+        symlink(&root, &alias).unwrap();
+        assert!(new_text_document_in(&alias).is_err());
+        fs::remove_file(alias).unwrap();
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

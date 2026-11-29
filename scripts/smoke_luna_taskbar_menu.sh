@@ -1,5 +1,5 @@
 #!/bin/sh
-# LX5 (LX6 adds the root-menu half): real labwc + virtual pointer/keyboard gate.
+# LX5 + LX6: real labwc + virtual pointer/keyboard gate.
 #  * a real `foot` window gets its PNG theme icon on its task button;
 #  * right-clicking the task button opens the XP task menu: Minimize, then
 #    Restore, then Close act on the real window (foreign-toplevel requests);
@@ -32,12 +32,19 @@ cp "$root/examples/wayland/xp-luna-columns.json" "$runtime/luna.json"
 chmod 0600 "$runtime/luna.json"
 python3 - "$root" "$runtime" <<'PY'
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 root, runtime = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
 from macrice.de import recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
+menu = ET.parse(config / "menu.xml").getroot().find(".//menu[@id='root-menu']")
+top = [(node.tag, node.get("label")) for node in menu][:6]
+assert top == [("menu", "Arrange Icons By"), ("item", "Refresh"), ("separator", None),
+               ("menu", "New"), ("separator", None), ("item", "Properties")], top
+new = [node.get("label") for node in menu.find("menu[@label='New']")]
+assert new == ["Folder", "Text Document"], new
 (runtime / "config-path").write_text(str(config))
 PY
 config=$(cat "$runtime/config-path")
@@ -135,6 +142,39 @@ dbus-run-session -- sh -eu -c '
     wait "$window" 2>/dev/null || :; window=
     echo "LX5: foot icon, task menu Minimize/Restore/Close PASS ($version)"
 
+    # ---- LX6: the labwc root menu on the empty desktop.
+    "$clicker" --move-only 700 300 1024 768 >/dev/null; sleep 0.3
+    grim "$runtime/desktop-plain.png"
+    "$clicker" --right-click 700 300 1024 768 >/dev/null
+    sleep 0.8
+    grim "$out/xp-luna-desktop-menu-$(printf %s "$version" | sed "s/[^0-9.]//g").png"
+    cp "$out/xp-luna-desktop-menu-$(printf %s "$version" | sed "s/[^0-9.]//g").png" "$runtime/desktop-menu.png"
+    # Keyboard: Down x3 = Arrange, Refresh, New; Right opens it on Folder; Return.
+    for _ in 1 2 3; do wtype -k Down; sleep 0.15; done
+    wtype -k Right; sleep 0.3
+    grim "$out/xp-luna-desktop-new-$(printf %s "$version" | sed "s/[^0-9.]//g").png"
+    wtype -k Return
+    count=0
+    while [ ! -d "$XDG_DESKTOP_DIR/New Folder" ] && [ "$count" -lt 40 ]; do
+        count=$((count + 1)); sleep 0.1
+    done
+    [ -d "$XDG_DESKTOP_DIR/New Folder" ] || { ls -la "$XDG_DESKTOP_DIR" >&2; fail "New > Folder created nothing"; }
+    echo "LX6: root menu New > Folder created a real folder ($version)"
+    # The same menu, New > Text Document.
+    sleep 0.6
+    "$clicker" --move-only 700 300 1024 768 >/dev/null; sleep 0.3
+    "$clicker" --right-click 700 300 1024 768 >/dev/null
+    sleep 0.8
+    for _ in 1 2 3; do wtype -k Down; sleep 0.15; done
+    wtype -k Right; sleep 0.3
+    wtype -k Down; sleep 0.15
+    wtype -k Return
+    count=0
+    while [ ! -f "$XDG_DESKTOP_DIR/New Text Document.txt" ] && [ "$count" -lt 40 ]; do
+        count=$((count + 1)); sleep 0.1
+    done
+    [ -f "$XDG_DESKTOP_DIR/New Text Document.txt" ] || { ls -la "$XDG_DESKTOP_DIR" >&2; fail "New > Text Document created nothing"; }
+    echo "LX6: root menu New > Text Document created a real file ($version)"
     kill -0 "$plate" || fail "RicePlate died"
     python3 "$root/scripts/luna_taskbar_menu_check.py" "$runtime" || fail "pixel checks failed"
 ' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$root"

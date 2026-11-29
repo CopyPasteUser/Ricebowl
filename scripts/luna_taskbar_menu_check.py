@@ -23,4 +23,6 @@ hidden = changed("win-visible.png", "win-minimized.png")
 assert hidden > 2000, f"Minimize did not hide the real window ({hidden} pixels)"
 shown = changed("win-minimized.png", "win-restored.png")
 assert shown > 2000, f"Restore did not return the real window ({shown} pixels)"
-print(f"LX5/LX6 pixels: icon colors={colors} minimize={hidden} restore={shown}")
+menu = changed("desktop-plain.png", "desktop-menu.png")
+assert menu > 1500, f"the desktop root menu did not appear ({menu} pixels)"
+print(f"LX5/LX6 pixels: icon colors={colors} minimize={hidden} restore={shown} root-menu={menu}")
