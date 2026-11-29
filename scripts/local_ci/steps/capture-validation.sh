@@ -303,10 +303,10 @@ for suffix, width, height in (
 # The real native Find and Saved header buttons must switch visible
 # menu content and return to the same open-menu state. At 1024x768
 # the 320x304 logical Luna menu renders as a 400x380 pixel surface,
-# anchored immediately above the 40px taskbar. Compare the entire
+# anchored immediately above the 30px taskbar (schema v13). Compare the entire
 # compositor-visible menu instead of the obsolete 320px sub-rectangle.
 # Checks use real labwc frames, not Rust-only hit tests.
-luna_menu_crop = (0, 348, 400, 728)
+luna_menu_crop = (0, 358, 400, 738)
 modes = ('open', 'find', 'saved', 'return')
 frames = {}
 for mode in modes:
