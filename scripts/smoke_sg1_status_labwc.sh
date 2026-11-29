@@ -7,7 +7,7 @@
 # Rices that expose controls (determined from the recipes and src/main.rs):
 #   luna   XP Luna `xp-luna-columns`: network and volume tray icons open the
 #          native status menu (Turn Wi-Fi on/off, Mute, Volume Down/Up).
-#          The battery icon is a read-only Power Meter menu with no mutation.
+#          No battery item exists on hosts without a system battery (LX5).
 #   v7     schema-v7 `type: control` panel buttons (the recipe fixture
 #          tests/fixtures/riceplate-controls-v7.json): Wi-Fi, Mute, Vol -, Vol +.
 #   chrome only shows read-only network/audio/battery labels; it exposes NO
@@ -286,7 +286,7 @@ stop_plate() {
 
 # ---- per-rice control driver -------------------------------------------------
 # v7: direct panel buttons at y=22 (top panel, 44 px).
-# luna: a tray icon at y=748 opens the native status menu; rows are then clicked
+# luna: a tray icon at y=753 (30 px taskbar) opens the native status menu; rows are then clicked
 #       (pointer) or selected/activated with real keys (wtype).
 press() {
     case "$rice:$1" in
@@ -294,10 +294,10 @@ press() {
         v7:mute) click 1113 22 ;;
         v7:down) click 1173 22 ;;
         v7:up) click 1238 22 ;;
-        luna:wifi) click 1055 748; settle .35; click 1200 570 ;;
-        luna:mute) click 1083 748; settle .35; click 1200 570 ;;
-        luna:down) click 1083 748; settle .35; click 1200 602 ;;
-        luna:up) click 1083 748; settle .35; click 1200 632 ;;
+        luna:wifi) click 1126 753; settle .35; click 1200 582 ;;
+        luna:mute) click 1155 753; settle .35; click 1200 582 ;;
+        luna:down) click 1155 753; settle .35; click 1200 612 ;;
+        luna:up) click 1155 753; settle .35; click 1200 642 ;;
         *) fail "unknown press $rice:$1" ;;
     esac
 }
@@ -307,10 +307,10 @@ press() {
 press_keys() {
     case "$rice:$1" in
         v7:*) keys -k Return ;;
-        luna:wifi) click 1055 748; settle .35; keys -k Return ;;
-        luna:mute) click 1083 748; settle .35; keys -k Return ;;
-        luna:down) click 1083 748; settle .35; keys -k Down -k Return ;;
-        luna:up) click 1083 748; settle .35; keys -k Down -k Down -k Return ;;
+        luna:wifi) click 1126 753; settle .35; keys -k Return ;;
+        luna:mute) click 1155 753; settle .35; keys -k Return ;;
+        luna:down) click 1155 753; settle .35; keys -k Down -k Return ;;
+        luna:up) click 1155 753; settle .35; keys -k Down -k Down -k Return ;;
         *) fail "unknown press_keys $rice:$1" ;;
     esac
 }
@@ -327,9 +327,9 @@ vis() {
         v7:down) park; region_hash 1147 7 53 30 ;;
         v7:up) park; region_hash 1211 7 53 30 ;;
         luna:wifi|luna:mute|luna:down|luna:up)
-            case $1 in wifi) icon=1055 ;; *) icon=1083 ;; esac
-            click "$icon" 748; settle .5
-            hash=$(region_hash 1078 520 272 160)
+            case $1 in wifi) icon=1126 ;; *) icon=1155 ;; esac
+            click "$icon" 753; settle .5
+            hash=$(region_hash 1070 490 290 240)
             keys -k Escape; settle .3
             printf '%s\n' "$hash" ;;
     esac
@@ -667,21 +667,25 @@ unavailable_phase() {
 }
 
 battery_phase() {
-    # Battery is read-only: the Luna Power Meter menu opens (visible), but a
-    # click, a Return on its first row ("Power Options..." only launches the
-    # settings app, which is absent from PATH here) and Escape never reach
-    # nmcli/wpctl, and the menu closes again.
+    # LX5: this host (like any desktop/VM; the sysfs root is fixed) has no
+    # system battery, so the Luna panel must NOT show a battery item or a Power
+    # Meter menu. A click where the battery icon used to sit (right of the
+    # volume icon, 30 px taskbar) and Escape reach no provider and open
+    # nothing. The read-only Power Meter menu on a machine WITH a battery is
+    # not reachable here and stays a physical-device check.
     park
-    closed=$(region_hash 1078 520 272 160)
-    lines=$(wc -l <"$receipts")
-    click 1115 748
+    keys -k Escape        # the previous phase may leave a status menu open
     settle .6
-    changed "$(region_hash 1078 520 272 160)" "$closed" "battery Power Meter menu did not open"
+    closed=$(region_hash 1070 490 290 240)
+    lines=$(wc -l <"$receipts")
+    click 1185 753
+    settle .6
+    same "$(region_hash 1070 490 290 240)" "$closed" "no-battery host: a menu opened from the removed battery spot"
     keys -k Escape
     settle .4
-    same "$(region_hash 1078 520 272 160)" "$closed" "Power Meter menu did not close"
-    [ "$(wc -l <"$receipts")" -eq "$lines" ] || fail "battery indicator reached a provider"
-    pass "battery is read-only: Power Meter menu opens/closes, no provider call, no mutation"
+    same "$(region_hash 1070 490 290 240)" "$closed" "no-battery host: Escape changed the screen"
+    [ "$(wc -l <"$receipts")" -eq "$lines" ] || fail "removed battery spot reached a provider"
+    pass "no battery on this host: no battery item/menu (LX5), click and Escape reach no provider, no mutation"
 }
 
 focus_phase() {
@@ -696,11 +700,11 @@ focus_phase() {
     keys -k Escape        # the previous phase leaves its status menu open
     settle 1
     renew_keyboard_seat   # a stale disconnected wtype keyboard starves layer clients (WP0.1)
-    idle=$(region_hash 1078 520 272 160)
+    idle=$(region_hash 1070 490 290 240)
     before=$(mutations)
-    click 1083 748
+    click 1155 753
     settle .6
-    [ "$(region_hash 1078 520 272 160)" != "$idle" ] || fail "volume status menu did not open before the focus theft"
+    [ "$(region_hash 1070 490 290 240)" != "$idle" ] || fail "volume status menu did not open before the focus theft"
     WAYLAND_DISPLAY=wayland-0 "$probe" overlay exclusive >"$runtime/status-thief.log" 2>&1 &
     thief=$!
     n=0
@@ -709,7 +713,7 @@ focus_phase() {
         sleep .1
     done
     settle .4
-    [ "$(region_hash 1078 520 272 160)" = "$idle" ] || fail "status menu stayed open after keyboard focus loss"
+    [ "$(region_hash 1070 490 290 240)" = "$idle" ] || fail "status menu stayed open after keyboard focus loss"
     keys -k Return -s 150 -k Return
     n=0
     while ! grep -q 'event=keyboard_press' "$runtime/status-thief.log" 2>/dev/null; do

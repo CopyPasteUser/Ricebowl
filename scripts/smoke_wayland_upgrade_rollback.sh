@@ -246,12 +246,12 @@ assert_review "$legacy" heritage-modern-v10 10
 assert_selected heritage-modern-v10
 check_user_state
 
-# Test newly-supported v12 Luna alongside the old selected v10 rice. A later
+# Test newly-supported v13 Luna (shipped schema; was v12 before LX0) alongside the old selected v10 rice. A later
 # downgrade must preserve this private file even though its parser rejects it.
 luna=/home/owner/.config/ricebowl/recipes/xp-luna-columns.json
 install -m 0600 -o owner -g owner \
     /usr/lib/ricebowl-wayland/examples/wayland/xp-luna-columns.json "$luna"
-assert_review "$luna" xp-luna-columns 12
+assert_review "$luna" xp-luna-columns 13
 run_as_owner de recipe-select --recipe xp-luna-columns >/dev/null
 assert_selected xp-luna-columns
 sha256sum "$luna" > /tmp/ricebowl-v12-before.sha256
@@ -307,7 +307,7 @@ test -z "$(dpkg --audit)"
 check_version ricebowl-wayland-core '0.1.0~preview2'
 check_version ricebowl-wayland-desktop '0.1.0~preview3'
 assert_review "$legacy" heritage-modern-v10 10
-assert_review "$luna" xp-luna-columns 12
+assert_review "$luna" xp-luna-columns 13
 assert_selected xp-luna-columns
 sha256sum -c --status /tmp/ricebowl-v12-before.sha256
 check_user_state
@@ -356,7 +356,7 @@ SIGNAL_KILL
         check_version "$package" '0.1.0~preview3'
     fi
     assert_review "$legacy" heritage-modern-v10 10
-    assert_review "$luna" xp-luna-columns 12
+    assert_review "$luna" xp-luna-columns 13
     assert_selected xp-luna-columns
     sha256sum -c --status /tmp/ricebowl-v12-before.sha256
     check_user_state
@@ -388,7 +388,7 @@ test "$(sha256sum /usr/bin/ricebowl-wayland-session | cut -d ' ' -f 1)" = \
 }
 test -z "$(dpkg --audit)"
 assert_review "$legacy" heritage-modern-v10 10
-assert_review "$luna" xp-luna-columns 12
+assert_review "$luna" xp-luna-columns 13
 assert_selected xp-luna-columns
 sha256sum -c --status /tmp/ricebowl-v12-before.sha256
 check_user_state
@@ -421,7 +421,7 @@ test ! -e /usr/lib/ricebowl-wayland/BUILDINFO
 /usr/bin/ricebowl-wayland-app de --help >/dev/null
 if run_as_owner de review --recipe "$luna" --json \
     >/tmp/ricebowl-downgraded-v12.json 2>&1; then
-    echo 'Old preview incorrectly accepted the schema-v12 Luna recipe' >&2
+    echo 'Old preview incorrectly accepted the schema-v13 Luna recipe' >&2
     exit 1
 fi
 run_as_owner de recipe-restore >/dev/null
@@ -441,7 +441,7 @@ check_version ricebowl-wayland-session '0.1.0~preview3'
 test "$(sha256sum /usr/bin/riceplate-native | cut -d ' ' -f 1)" = \
      "$(cat /tmp/ricebowl-new-native.sha256)"
 assert_review "$legacy" heritage-modern-v10 10
-assert_review "$luna" xp-luna-columns 12
+assert_review "$luna" xp-luna-columns 13
 run_as_owner de recipe-select --recipe xp-luna-columns >/dev/null
 assert_selected xp-luna-columns
 sha256sum -c --status /tmp/ricebowl-v12-before.sha256

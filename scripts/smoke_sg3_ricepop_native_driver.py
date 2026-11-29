@@ -356,12 +356,17 @@ def close_inbox() -> None:
     wait_for(lambda: not shell_popup_open(), "native RicePop inbox and menu closed")
 
 
+# The Start-menu popup column sits on top of the 30 px Luna taskbar (schema v13, LX0):
+# 768 - 30 - 456 = 282 (it was 272 above the former 40 px taskbar).
+POPUP_CROP = "0,282 480x456"
+
+
 def popup_image(label: str):
     """The Start-menu popup column (clock/toasts are outside it) as a PIL image."""
     from PIL import Image
     path = RUNTIME / ("popup-%s.png" % label)
     time.sleep(0.5)
-    subprocess.run(["grim", "-g", "0,272 480x456", str(path)], check=True, timeout=10)
+    subprocess.run(["grim", "-g", POPUP_CROP, str(path)], check=True, timeout=10)
     image = Image.open(path).convert("RGB")
     keep = os.environ.get("SG3_KEEP_DIR")
     if keep:
@@ -1190,7 +1195,7 @@ def detail_cjk_wrap() -> None:
     require(body in labels, "AT-SPI detail lost part of the CJK body")
     time.sleep(0.5)
     path = RUNTIME / "popup-wrap.png"
-    subprocess.run(["grim", "-g", "0,272 480x456", str(path)], check=True, timeout=10)
+    subprocess.run(["grim", "-g", POPUP_CROP, str(path)], check=True, timeout=10)
     image = Image.open(path).convert("RGB")
     keep = os.environ.get("SG3_KEEP_DIR")
     if keep:
