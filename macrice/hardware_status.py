@@ -104,6 +104,9 @@ def read_battery(root: Path = Path("/sys/class/power_supply")) -> BatteryState |
     for path in batteries:
         if _read(path / "type") != "Battery" or _read(path / "present") == "0":
             continue
+        # Peripheral batteries (mouse, headset, pen) report scope=Device.
+        if _read(path / "scope") == "Device":
+            continue
         result = _battery_percent(path)
         if result is None:
             continue

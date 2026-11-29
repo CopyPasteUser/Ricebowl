@@ -36,6 +36,22 @@ class StatusReaderTests(unittest.TestCase):
                     (bat / name).write_text(value)
             self.assertEqual(read_battery(root).percent, 40)
 
+    def test_peripheral_device_batteries_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mouse = root / "hidpp_battery_0"
+            mouse.mkdir()
+            for name, value in {"type": "Battery", "scope": "Device",
+                                "capacity": "12", "status": "Discharging"}.items():
+                (mouse / name).write_text(value)
+            self.assertIsNone(read_battery(root))
+            bat = root / "BAT0"
+            bat.mkdir()
+            for name, value in {"type": "Battery", "scope": "System",
+                                "capacity": "80", "status": "Discharging"}.items():
+                (bat / name).write_text(value)
+            self.assertEqual(read_battery(root).percent, 80)
+
     def test_no_battery_and_missing_readings_do_not_fake_power(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

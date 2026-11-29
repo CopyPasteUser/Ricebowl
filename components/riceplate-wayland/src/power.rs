@@ -35,8 +35,11 @@ impl PowerStatus {
         let mut invalid = false;
         for entry in entries.flatten() {
             let path = entry.path();
+            // LX5: `scope=Device` is a peripheral (mouse, headset, pen,
+            // gamepad), never the laptop battery the taskbar reports.
             if read_trimmed(&path.join("type")).as_deref() != Some("Battery")
                 || read_trimmed(&path.join("present")).as_deref() == Some("0")
+                || read_trimmed(&path.join("scope")).as_deref() == Some("Device")
             {
                 continue;
             }
@@ -117,5 +120,16 @@ mod tests {
         assert_eq!(PowerStatus::read(&root), PowerStatus::NotPresent);
         fs::remove_dir_all(&root).unwrap();
         assert_eq!(PowerStatus::read(&root), PowerStatus::Unknown);
+    }
+    #[test]
+    fn peripheral_device_batteries_are_ignored() {
+        let root = temp_supply();
+        add(&root, "hidpp_battery_0", "Battery", "12", "Discharging");
+        fs::write(root.join("hidpp_battery_0/scope"), "Device").unwrap();
+        assert_eq!(PowerStatus::read(&root), PowerStatus::NotPresent);
+        add(&root, "BAT0", "Battery", "80", "Discharging");
+        fs::write(root.join("BAT0/scope"), "System").unwrap();
+        assert_eq!(PowerStatus::read(&root).label(), "80%");
+        fs::remove_dir_all(&root).unwrap();
     }
 }

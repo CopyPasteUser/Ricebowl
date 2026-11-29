@@ -375,6 +375,11 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
   with `foot`, right-click Minimize/Close on a real window, tooltip appears
   after hover delay.
 * Accept: icons on tasks, XP task menu subset, no `N/A` battery on desktops.
+* **Status (29 Nov 2026): PARTIAL.** Battery scope fix only: `power.rs`
+  and `hardware_status.py` ignore `scope=Device` supplies (mouse, headset,
+  pen), with unit tests. Not done: hiding the battery item when no system
+  battery exists (still `N/A`; changes panel geometry/captures), UPower,
+  task-button icons, task right-click menu, tooltip, Start button font.
 
 ### LX6 — Desktop context menu + optional selection rectangle (desktop lane) · M (+L if D4 = yes)
 * Files: `recipes.labwc_menu` (Luna root menu: Arrange Icons By ▸, Refresh,

@@ -77,6 +77,10 @@ Optional RiceClip/RiceShot P1 features remain outside the core release block.
 - Wine Tahoma measured +6.9 MB PSS (18.6 → 25.5 MB), so it is opt-in (`RICEBOWL_START_FONT=tahoma`); the default reuses the embedded Liberation face.
 - Tests: Rust unit tests and the `luna-start-menu` local CI step (`scripts/smoke_luna_start_menu.sh`) green on labwc 0.7.1 and 0.7.2 with captures at 1024×768, 1366×768, 1920×1080 and 1.25×. Existing `native-smoke`, `luna-power-dialog`, `sg5-atspi`, `luna-hotkeys`, `luna-autohide` and `multioutput` still pass. Open: real CUPS printers, Orca reading the cascade, physical HiDPI.
 
+### LX5 (partial): battery scope (29 November 2026)
+
+- Peripheral batteries (`scope=Device`: mouse, headset, pen) no longer count as the system battery in the native panel (`power.rs`) or `hardware_status.read_battery`. Still open in LX5: hide the item on desktops without a battery, UPower, task-button icons, task right-click menu, tooltip.
+
 ### LX3: Turn Off Computer / Log Off dialogs (29 November 2026)
 
 - Backend: `settings_backend.power_query()` asks logind `CanSuspend/CanPowerOff/CanReboot/CanHibernate` over D-Bus (`busctl`, fixed argv). `yes` maps to enabled, `challenge` to needs-auth (polkit agent), and `no`/`na` to disabled with a reason. A nested preview disables every action without contacting D-Bus. `power_action(suspend|poweroff|reboot|hibernate)` re-checks `Can*` and locks first (shared swaylock argv) for suspend and hibernate. It then calls the interactive method and reports denial and timeout as typed errors. The old `loginctl suspend` call is gone: systemd 255 `loginctl` has no such verb. `log_off()` plays the optional LX9 chime, then runs the guarded `labwc --exit`. CLI: `ricebowl de power --query|--action X` (JSON only).
