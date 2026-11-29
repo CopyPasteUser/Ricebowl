@@ -173,7 +173,7 @@ class InteractionSmokeContractTests(unittest.TestCase):
         main = (src / "main.rs").read_text(encoding="utf-8")
         variants = re.findall(r"^\s+(\w+),$", osd[osd.index("pub enum Failure {"):
                                                   osd.index("impl Failure {")], re.M)
-        self.assertEqual(len(variants), 8, variants)
+        self.assertEqual(len(variants), 9, variants)
         for variant in variants:
             self.assertIn(f"osd::Failure::{variant}", main, variant)
         english = {

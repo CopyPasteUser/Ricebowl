@@ -1190,6 +1190,16 @@ SHIM
     [ -d "$fh/Desktop/New Folder" ] || fail "recovered New Folder is missing"
     echo "SG1 luna files: New Folder denied in a read-only Desktop (visible notice), then recovers PASS"
 
+    # ---- 6a. New Text Document IPC in a read-only Desktop: refused with a visible notice.
+    sleep .8
+    chmod 0500 "$fh/Desktop"
+    HOME=$fh XDG_CONFIG_HOME=$fc RICEBOWL_DE_NESTED=0 "$native" --desktop-command new-text-document
+    wait_count "$log" 'RicePlate: cannot create Desktop document:' 1 30 || fail "denied New Text Document was not reported"
+    expect_notice 'Desktop: Could not create document' "$runtime/files-base.png"
+    expect_notice_clears "$runtime/files-base.png"
+    chmod 0700 "$fh/Desktop"
+    echo "SG1 luna files: New Text Document denied in a read-only Desktop (visible notice) PASS"
+
     # ---- 6b. busy: two New Folder requests back to back. They are served one
     # after the other on the event loop: exactly one folder per request, none
     # overwritten and none created twice.
