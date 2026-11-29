@@ -2,11 +2,143 @@
 
 Only a bounded, validated recipe palette is used. The returned text is written
 to an owner-private compositor config directory, never to the global theme.
+
+labwc silently ignores unknown themerc keys, so every key emitted here must be
+one that *both* supported compositors parse: Ubuntu 24.04 / Mint 22's labwc
+0.7.1 and the 0.7.2 pin used by local CI. ``LABWC_THEMERC_KEYS`` is copied
+from the ``match_glob(key, ...)`` table in ``src/theme.c`` of both releases
+(0.7.1: Ubuntu ``labwc_0.7.1.orig.tar.gz``; 0.7.2: ``b41af54``), and a unit
+test rejects any other key. labwc 0.7.x has no title gradients, no
+``window.button.*`` geometry keys and a compile-time 26 px button slot.
 """
 
 from __future__ import annotations
 
+import os
+import shutil
+import stat
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
 from .recipes import PanelRecipe
+
+# themerc keys parsed by labwc 0.7.1 ``src/theme.c`` (47 keys).
+LABWC_071_THEMERC_KEYS = frozenset((
+    "border.color", "border.width", "menu.items.active.bg.color",
+    "menu.items.active.text.color", "menu.items.bg.color", "menu.items.padding.x",
+    "menu.items.padding.y", "menu.items.text.color", "menu.overlap.x", "menu.overlap.y",
+    "menu.separator.color", "menu.separator.padding.height", "menu.separator.padding.width",
+    "menu.separator.width", "menu.width.max", "menu.width.min", "osd.bg.color",
+    "osd.border.color", "osd.border.width", "osd.label.text.color",
+    "osd.window-switcher.item.active.border.width", "osd.window-switcher.item.padding.x",
+    "osd.window-switcher.item.padding.y", "osd.window-switcher.padding",
+    "osd.window-switcher.width", "osd.workspace-switcher.boxes.height",
+    "osd.workspace-switcher.boxes.width", "padding.height", "titlebar.height",
+    "window.active.border.color", "window.active.button.close.unpressed.image.color",
+    "window.active.button.iconify.unpressed.image.color",
+    "window.active.button.max.unpressed.image.color",
+    "window.active.button.menu.unpressed.image.color",
+    "window.active.button.unpressed.image.color",
+    "window.active.indicator.toggled-keybind.color", "window.active.label.text.color",
+    "window.active.title.bg.color", "window.inactive.border.color",
+    "window.inactive.button.close.unpressed.image.color",
+    "window.inactive.button.iconify.unpressed.image.color",
+    "window.inactive.button.max.unpressed.image.color",
+    "window.inactive.button.menu.unpressed.image.color",
+    "window.inactive.button.unpressed.image.color", "window.inactive.label.text.color",
+    "window.inactive.title.bg.color", "window.label.text.justify",
+))
+# Keys only labwc 0.7.2 parses (shadows, snapping overlay, preview border).
+# They are documented here so nobody "adds" them back: 0.7.1 ignores them.
+LABWC_072_ONLY_THEMERC_KEYS = frozenset((
+    "osd.window-switcher.preview.border.color", "osd.window-switcher.preview.border.width",
+    "snapping.overlay.edge.bg.color", "snapping.overlay.edge.bg.enabled",
+    "snapping.overlay.edge.border.color", "snapping.overlay.edge.border.enabled",
+    "snapping.overlay.edge.border.width", "snapping.overlay.region.bg.color",
+    "snapping.overlay.region.bg.enabled", "snapping.overlay.region.border.color",
+    "snapping.overlay.region.border.enabled", "snapping.overlay.region.border.width",
+    "window.active.shadow.color", "window.active.shadow.size",
+    "window.inactive.shadow.color", "window.inactive.shadow.size",
+))
+LABWC_072_THEMERC_KEYS = LABWC_071_THEMERC_KEYS | LABWC_072_ONLY_THEMERC_KEYS
+# The only keys RiceBowl may emit: understood by every supported labwc.
+LABWC_THEMERC_KEYS = LABWC_071_THEMERC_KEYS & LABWC_072_THEMERC_KEYS
+
+LUNA_RECIPE_ID = "xp-luna-columns"
+LUNA_THEME_NAME = "RiceBowl-Luna"
+LUNA_THEME_SOURCE = (Path(__file__).resolve().parents[2] / "assets/themes"
+                     / LUNA_THEME_NAME / "openbox-3")
+# labwc 0.7.x button file schema "BUTTON[_toggled][_hover]-{active,inactive}.png"
+# (theme.c load_buttons). There is no pressed state; SVG is not used because
+# the pinned 0.7.2 build has librsvg disabled.
+LUNA_BUTTONS = ("menu", "iconify", "max", "max_toggled", "close")
+LUNA_BUTTON_IMAGES = tuple(
+    f"{name}{hover}-{state}.png"
+    for name in LUNA_BUTTONS for hover in ("", "_hover") for state in ("active", "inactive"))
+LUNA_THEME_FILES = ("themerc", *LUNA_BUTTON_IMAGES)
+_MAX_THEME_FILE = 64 * 1024
+
+# Flat XP-era Luna palette: labwc 0.7.x draws one title colour only.
+LUNA_ACTIVE_TITLE = "#2259d6"
+LUNA_INACTIVE_TITLE = "#7a96df"
+LUNA_TITLEBAR_HEIGHT = 28
+LUNA_CORNER_RADIUS = 7
+LUNA_TITLE_FONT = "Tahoma,Liberation Sans,DejaVu Sans"
+LUNA_THEMERC_VALUES = (
+    ("border.width", "2"),
+    ("titlebar.height", str(LUNA_TITLEBAR_HEIGHT)),
+    ("window.active.title.bg.color", LUNA_ACTIVE_TITLE),
+    ("window.inactive.title.bg.color", LUNA_INACTIVE_TITLE),
+    ("window.active.border.color", "#1846b8"),
+    ("window.inactive.border.color", "#6f8bd8"),
+    ("window.active.label.text.color", "#ffffff"),
+    ("window.inactive.label.text.color", "#dfe7fa"),
+    ("window.label.text.justify", "Left"),
+    # Only used by labwc's XBM fallback when a PNG is missing.
+    ("window.active.button.unpressed.image.color", "#ffffff"),
+    ("window.inactive.button.unpressed.image.color", "#e6ecfb"),
+    ("menu.items.bg.color", "#ffffff"),
+    ("menu.items.text.color", "#000000"),
+    ("menu.items.active.bg.color", "#316ac5"),
+    ("menu.items.active.text.color", "#ffffff"),
+    ("menu.items.padding.x", "12"),
+    ("menu.items.padding.y", "4"),
+    ("menu.separator.color", "#aca899"),
+    ("menu.width.min", "160"),
+    # Alt+Tab window switcher (text list only on labwc 0.7.x).
+    ("osd.bg.color", "#e9eefb"),
+    ("osd.border.color", "#1846b8"),
+    ("osd.border.width", "2"),
+    ("osd.label.text.color", "#0c2a6e"),
+    ("osd.window-switcher.width", "420"),
+    ("osd.window-switcher.padding", "6"),
+    ("osd.window-switcher.item.padding.x", "8"),
+    ("osd.window-switcher.item.padding.y", "5"),
+    ("osd.window-switcher.item.active.border.width", "2"),
+)
+
+
+def luna_themerc() -> str:
+    """The exact private XP Luna themerc (also the tracked theme's themerc)."""
+    lines = ["# RiceBowl XP Luna: original, private labwc 0.7.x window chrome.",
+             "# Flat title colours only: labwc 0.7.x has no title gradients."]
+    lines += [f"{key}: {value}" for key, value in LUNA_THEMERC_VALUES]
+    return "\n".join(lines) + "\n"
+
+
+def themerc_keys(text: str) -> list[str]:
+    """Keys exactly as labwc's parse_config_line() reads them."""
+    keys = []
+    for line in text.splitlines():
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        keys.append(line.split(":", 1)[0].strip())
+    return keys
+
+
+def uses_luna_theme(recipe: PanelRecipe | None) -> bool:
+    return (recipe is not None and recipe.recipe_id == LUNA_RECIPE_ID
+            and recipe.menu_presentation == "columns" and recipe.menu_palette is not None)
 
 
 def labwc_chrome(recipe: PanelRecipe) -> str | None:
@@ -19,50 +151,132 @@ def labwc_chrome(recipe: PanelRecipe) -> str | None:
     palette = recipe.menu_palette
     if recipe.menu_presentation != "columns" or palette is None:
         return None
-    active_bg, foreground, active_border = recipe.colors
-    if recipe.recipe_id == "xp-luna-columns":
-        # XP Luna Fidelity 2.0: a brighter top-lit royal-blue titlebar,
-        # deeper inactive steel-blue frame and high-contrast title text.
-        # Only documented labwc themerc keys; never touches ~/.config/labwc.
-        # Keep 26px window-button targets and 2px border to preserve the
-        # existing functional hit areas and compositor smoke expectations.
-        return ("# RiceBowl XP Luna 2.0: private server-side labwc chrome.\n"
-                "border.width: 2\n"
-                "window.titlebar.padding.width: 3\n"
-                "window.titlebar.padding.height: 2\n"
-                "window.active.title.bg: Gradient Vertical\n"
-                "window.active.title.bg.color: #4b9bed\n"
-                "window.active.title.bg.colorTo: #17438f\n"
-                "window.inactive.title.bg: Gradient Vertical\n"
-                "window.inactive.title.bg.color: #b5c8e6\n"
-                "window.inactive.title.bg.colorTo: #7d98c3\n"
-                "window.active.border.color: #0a3278\n"
-                "window.inactive.border.color: #829dc7\n"
-                f"window.active.label.text.color: {palette.header_foreground}\n"
-                f"window.inactive.label.text.color: {palette.foreground}\n"
-                "window.label.text.justify: Left\n"
-                "window.button.width: 26\n"
-                "window.button.height: 26\n"
-                "window.button.spacing: 2\n"
-                f"window.active.button.unpressed.image.color: {foreground}\n"
-                f"window.inactive.button.unpressed.image.color: {palette.foreground}\n")
+    if uses_luna_theme(recipe):
+        # Same text as the named theme's themerc: colours still apply even
+        # if the private theme directory were somehow not found.
+        return luna_themerc()
+    foreground, active_border = recipe.colors[1], recipe.colors[2]
     return ("# RiceBowl private labwc chrome: recipe palette; no system theme writes.\n"
             "border.width: 2\n"
-            "window.titlebar.padding.width: 3\n"
-            "window.titlebar.padding.height: 2\n"
-            "window.active.title.bg: Gradient Vertical\n"
             f"window.active.title.bg.color: {palette.header}\n"
-            f"window.active.title.bg.colorTo: {active_bg}\n"
-            "window.inactive.title.bg: Gradient Vertical\n"
             f"window.inactive.title.bg.color: {palette.selection}\n"
-            f"window.inactive.title.bg.colorTo: {palette.background}\n"
             f"window.active.border.color: {active_border}\n"
             f"window.inactive.border.color: {palette.selection}\n"
             f"window.active.label.text.color: {palette.header_foreground}\n"
             f"window.inactive.label.text.color: {palette.foreground}\n"
             "window.label.text.justify: Left\n"
-            "window.button.width: 26\n"
-            "window.button.height: 26\n"
-            "window.button.spacing: 2\n"
             f"window.active.button.unpressed.image.color: {foreground}\n"
             f"window.inactive.button.unpressed.image.color: {palette.foreground}\n")
+
+
+def _luna_rc_elements() -> tuple[ET.Element, ET.Element]:
+    theme = ET.Element("theme")
+    ET.SubElement(theme, "name").text = LUNA_THEME_NAME
+    ET.SubElement(theme, "cornerRadius").text = str(LUNA_CORNER_RADIUS)
+    for place, size, weight in (("ActiveWindow", "10", "bold"),
+                                ("InactiveWindow", "10", "bold"),
+                                ("MenuItem", "9", "normal"), ("OSD", "9", "normal")):
+        font = ET.SubElement(theme, "font", place=place)
+        ET.SubElement(font, "name").text = LUNA_TITLE_FONT
+        ET.SubElement(font, "size").text = size
+        ET.SubElement(font, "slant").text = "normal"
+        ET.SubElement(font, "weight").text = weight
+    switcher = ET.Element("windowSwitcher", show="yes", preview="yes", outlines="yes")
+    fields = ET.SubElement(switcher, "fields")
+    ET.SubElement(fields, "field", content="title", width="100%")
+    return theme, switcher
+
+
+def _rc_root(source: str) -> ET.Element:
+    if len(source) > 65_536:
+        raise ValueError("Private labwc rc.xml exceeds maximum size")
+    root = ET.fromstring(source)
+    if root.tag != "labwc_config":
+        raise ValueError("Unexpected labwc XML document")
+    return root
+
+
+def _is_owned(element: ET.Element, owned: ET.Element) -> bool:
+    return ET.tostring(element) == ET.tostring(owned)
+
+
+def without_luna_rc(source: str) -> str:
+    """Remove only RiceBowl's exact Luna <theme>/<windowSwitcher>; else unchanged."""
+    root = _rc_root(source)
+    switcher = _luna_rc_elements()[1]
+    removed = False
+    for child in list(root):
+        if (child.tag == "theme" and child.findtext("name") == LUNA_THEME_NAME) or (
+                child.tag == "windowSwitcher" and _is_owned(child, switcher)):
+            root.remove(child)
+            removed = True
+    return ET.tostring(root, encoding="unicode") if removed else source
+
+
+def labwc_rc(base: str, recipe: PanelRecipe | None) -> str:
+    """Compile the rice's labwc <theme>/<windowSwitcher> into a private rc.
+
+    Every rice but XP Luna gets ``base`` back byte for byte, so switching
+    away from Luna (or rolling back) restores the earlier rc exactly.
+    """
+    if not uses_luna_theme(recipe):
+        return base
+    root = _rc_root(base)
+    for child in list(root):
+        if child.tag in ("theme", "windowSwitcher"):
+            # A disposable RiceBowl copy of resources/labwc/rc.xml, never
+            # the user's ~/.config/labwc; Luna owns these two sections.
+            root.remove(child)
+    theme, switcher = _luna_rc_elements()
+    root.insert(0, switcher)
+    root.insert(0, theme)
+    return ET.tostring(root, encoding="unicode")
+
+
+def private_data_dir(config: Path) -> Path:
+    """Session-only XDG data dir inside the marked private labwc config."""
+    return config / "share"
+
+
+def session_data_dirs(config: Path, current: str | None) -> str:
+    """Prepend the private data dir; keep the XDG default when unset."""
+    rest = current if current else "/usr/local/share:/usr/share"
+    return f"{private_data_dir(config)}:{rest}"
+
+
+def install_private_theme(config: Path, source: Path | None = None) -> Path:
+    """Copy the reviewed Luna theme into ``<config>/share/themes`` (owner-only).
+
+    Only the fixed file list is copied, each a bounded regular file (no
+    symlinks). labwc finds it through the session-only XDG_DATA_DIRS prepend;
+    nothing is written to ~/.themes, ~/.local/share or /usr/share.
+    """
+    source = LUNA_THEME_SOURCE if source is None else source
+    share = private_data_dir(config)
+    target = share / "themes" / LUNA_THEME_NAME / "openbox-3"
+    for directory in (share, share / "themes", target.parent, target):
+        try:
+            directory.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+        info = os.lstat(directory)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+            raise OSError(f"Unsafe private theme directory: {directory}")
+    for name in LUNA_THEME_FILES:
+        origin = source / name
+        info = os.lstat(origin)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_THEME_FILE:
+            raise OSError(f"Luna theme file is not a bounded regular file: {name}")
+        temporary = target / f".{name}.tmp"
+        temporary.unlink(missing_ok=True)
+        with origin.open("rb") as reader, os.fdopen(os.open(
+                temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600),
+                "wb") as writer:
+            shutil.copyfileobj(reader, writer)
+        os.replace(temporary, target / name)
+    return target
+
+
+def private_theme_installed(config: Path) -> bool:
+    target = private_data_dir(config) / "themes" / LUNA_THEME_NAME / "openbox-3"
+    return all((target / name).is_file() for name in LUNA_THEME_FILES)

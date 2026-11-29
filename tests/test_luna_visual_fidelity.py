@@ -11,19 +11,19 @@ ROOT = Path(__file__).resolve().parents[1] / "examples" / "wayland"
 
 
 class LunaWindowFidelityTests(unittest.TestCase):
-    def test_luna_titles_have_distinct_active_inactive_gradients(self):
+    def test_luna_titles_have_distinct_flat_active_inactive_colours(self):
+        # labwc 0.7.x draws one flat title colour; gradients/button geometry
+        # keys do not exist there and would be silently ignored.
         luna = recipes.parse((ROOT / "xp-luna-columns.json").read_bytes())
         chrome = labwc_chrome(luna)
         self.assertIsNotNone(chrome)
-        self.assertIn("window.active.title.bg.color: #4b9bed", chrome)
-        self.assertIn("window.active.title.bg.colorTo: #17438f", chrome)
-        self.assertIn("window.inactive.title.bg.color: #b5c8e6", chrome)
-        self.assertIn("window.inactive.title.bg.colorTo: #7d98c3", chrome)
-        self.assertIn("window.button.width: 26", chrome)
-        self.assertIn("window.button.height: 26", chrome)
-        self.assertIn("window.button.spacing: 2", chrome)
+        self.assertIn("window.active.title.bg.color: #2259d6", chrome)
+        self.assertIn("window.inactive.title.bg.color: #7a96df", chrome)
+        self.assertIn("titlebar.height: 28", chrome)
         self.assertIn("border.width: 2", chrome)
-        self.assertEqual(chrome.count("window.active.title.bg:"), 1)
+        for dead in ("Gradient", "colorTo", "window.button.", "window.titlebar.padding"):
+            self.assertNotIn(dead, chrome)
+        self.assertEqual(chrome.count("window.active.title.bg.color:"), 1)
 
     def test_non_columns_and_legacy_rices_unchanged(self):
         regular = recipes.parse((ROOT / "xp-luna.json").read_bytes())

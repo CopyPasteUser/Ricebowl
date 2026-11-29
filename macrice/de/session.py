@@ -24,6 +24,8 @@ from . import riceprofile
 REQUIRED_TOOLS = ("labwc", "waybar", "foot", "fuzzel", "swaylock")
 DESKTOP_NAME = "RiceBowl:labwc:wlroots"
 _CONFIG_PREFIX = "ricebowl-labwc-"
+# Pre-rice rc.xml snapshot inside the private config (labwc never reads it).
+_BASE_RC = ".ricebowl-base-rc.xml"
 # A single atomic write from the native shell after its first compositor
 # frame callback. Inherited, process-scoped pipe FDs are not filesystem IPC.
 _NATIVE_FRAME_READY = b"RICEPLATE_READY_V1\n"
@@ -135,28 +137,51 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
     """Build private compositor settings without touching installed labwc config."""
     from .recipes import labwc_menu
     from . import preferences as spice_prefs
-    from .window_chrome import labwc_chrome
+    from . import window_chrome
     directory = Path(tempfile.mkdtemp(prefix=_CONFIG_PREFIX, dir=runtime))
     try:
         source = resources() / "labwc"
         for name in ("rc.xml", "autostart", "shutdown", "menu.xml"):
             shutil.copyfile(source / name, directory / name)
+        # Session-only XDG data dir (prepended to XDG_DATA_DIRS by start()).
+        window_chrome.private_data_dir(directory).mkdir(mode=0o700)
         if recipe is not None:
             (directory / "menu.xml").write_text(labwc_menu(recipe, nested=nested), encoding="utf-8")
-            chrome = labwc_chrome(recipe)
+            chrome = window_chrome.labwc_chrome(recipe)
             if chrome is not None:
                 _atomic_labwc_text(directory / "themerc-override", chrome)
         if preferences is not None:
             spice_prefs.configure_labwc(directory / "rc.xml", preferences)
+        rc = directory / "rc.xml"
+        base_rc = rc.read_text(encoding="utf-8")
+        # The live switch compiles every rice from this exact baseline, so
+        # leaving Luna restores a non-Luna rc byte for byte.
+        _atomic_labwc_text(directory / _BASE_RC, base_rc)
+        if window_chrome.uses_luna_theme(recipe):
+            _install_luna_theme(directory)
+            _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe))
         if native_luna_hotkeys and getattr(recipe, "recipe_id", None) == "xp-luna-columns":
             from . import luna_hotkeys
-            rc = directory / "rc.xml"
             _atomic_labwc_text(rc, luna_hotkeys.render(rc.read_text(encoding="utf-8"), True))
         (directory / ".ricebowl-managed").touch(mode=0o600)
         return directory
     except BaseException:
         shutil.rmtree(directory)
         raise
+
+
+def _install_luna_theme(directory: Path) -> None:
+    """Copy the Luna button theme privately; degrade honestly if it is broken.
+
+    Without it labwc still applies the Luna colours from themerc-override and
+    draws its built-in button glyphs; the session itself must still start.
+    """
+    from . import window_chrome
+    try:
+        window_chrome.install_private_theme(directory)
+    except OSError as error:
+        print(f"RiceBowl: Luna window buttons unavailable, using labwc glyphs: {error}",
+              file=sys.stderr)
 
 
 def _cleanup_labwc_config(env: Mapping[str, str]) -> None:
@@ -332,6 +357,10 @@ def start(
         nested=nested)
     env["RICEBOWL_DE_SESSION_CONFIG"] = str(config)
     env["RICEBOWL_DE_LIVE"] = "1"
+    # labwc looks up named themes in $XDG_DATA_DIRS/themes. Prepend only the
+    # private, disposable session dir; never write ~/.themes or /usr/share.
+    from .window_chrome import session_data_dirs
+    env["XDG_DATA_DIRS"] = session_data_dirs(config, env.get("XDG_DATA_DIRS"))
     try:
         riceprofile.ProfileSession.prepare(config, env, loaded_recipe or load("classic"), which=which)
     except (OSError, riceprofile.ProfileError, ValueError):
@@ -601,11 +630,18 @@ class _LiveSwitch:
         self.menu = Path(env["RICEBOWL_DE_SESSION_CONFIG"]) / "menu.xml"
         self.chrome = self.menu.with_name("themerc-override")
         self.rc = self.menu.with_name("rc.xml")
-        from . import luna_hotkeys
-        # Retain all reviewed RiceSpice input preferences. Only remove our
-        # own exact three shortcuts for subsequent live-switch/rollback.
-        self._base_rc = (luna_hotkeys.without_shortcuts(
-            self.rc.read_text(encoding="utf-8")) if self.rc.is_file() else None)
+        from . import luna_hotkeys, window_chrome
+        # Retain all reviewed RiceSpice input preferences. Every rice's rc is
+        # compiled from the pre-rice baseline the session wrote; without it,
+        # remove only our own exact shortcuts and Luna theme sections.
+        base = self.menu.with_name(_BASE_RC)
+        if self.rc.is_file() and base.is_file() and not base.is_symlink():
+            self._base_rc = base.read_text(encoding="utf-8")
+        elif self.rc.is_file():
+            self._base_rc = window_chrome.without_luna_rc(luna_hotkeys.without_shortcuts(
+                self.rc.read_text(encoding="utf-8")))
+        else:
+            self._base_rc = None
         self.profile = (riceprofile.ProfileSession.from_environment(env)
                         if any(key.env_key in env for key in riceprofile.CLIENTS) else None)
         self.fallback = False
@@ -744,7 +780,7 @@ class _LiveSwitch:
         Reuse only the reviewed active recipe, never a changed imported file.
         A failed rescue is surfaced to the supervisor rather than looped.
         """
-        from . import recipes, staging
+        from . import luna_hotkeys, recipes, staging, window_chrome
         from .live import LiveError
         if self.stopping():
             raise LiveError("Session is shutting down", code="session_stopping")
@@ -761,12 +797,15 @@ class _LiveSwitch:
             _stop_process(candidate)
             raise LiveError("Waybar rescue exited during activation", code="component_failed")
         # The Luna IPC listener belongs to native RicePlate. If that process
-        # crashed, a rescue bar must not inherit dead W-d/W-e/W-r bindings:
-        # labwc's own default W-d remains available through <default/>.
+        # crashed, a rescue bar must not inherit dead W-d/W-e/W-r bindings
+        # (labwc 0.7.x has no show-desktop action; W-d is then unbound).
+        # The Luna window chrome itself stays: it does not depend on RicePlate.
         old_rc = self.rc.read_text(encoding="utf-8") if self._base_rc is not None else None
-        if old_rc is not None and old_rc != self._base_rc:
+        rescue_rc = (luna_hotkeys.render(window_chrome.labwc_rc(self._base_rc, recipe), False)
+                     if self._base_rc is not None else None)
+        if old_rc is not None and rescue_rc is not None and old_rc != rescue_rc:
             try:
-                _atomic_labwc_text(self.rc, self._base_rc)
+                _atomic_labwc_text(self.rc, rescue_rc)
                 self._reconfigure()
             except (OSError, subprocess.SubprocessError, LiveError) as error:
                 # Preserve a usable Waybar rescue even if the compositor's
@@ -777,8 +816,7 @@ class _LiveSwitch:
 
     def handle(self, request: dict) -> dict:
         from . import live_recovery, recipes, staging
-        from .window_chrome import labwc_chrome
-        from . import luna_hotkeys
+        from . import luna_hotkeys, window_chrome
         from .live import LiveError
         import re
 
@@ -847,14 +885,19 @@ class _LiveSwitch:
             new_menu = (recipes.labwc_menu(recipe, nested=self.nested) if recipe.menu is not None else
                         (resources() / "labwc/menu.xml").read_text(encoding="utf-8"))
             old_menu = self.menu.read_text(encoding="utf-8")
-            new_chrome = labwc_chrome(recipe)
+            new_chrome = window_chrome.labwc_chrome(recipe)
             old_chrome = self.chrome.read_text(encoding="utf-8") if self.chrome.exists() else None
             old_rc = (self.rc.read_text(encoding="utf-8")
                       if self._base_rc is not None else None)
-            new_rc = (luna_hotkeys.render(self._base_rc,
+            new_rc = (luna_hotkeys.render(window_chrome.labwc_rc(self._base_rc, recipe),
                 self.mode == "native" and not self.fallback and not self.nested
                 and recipe.recipe_id == "xp-luna-columns")
                 if self._base_rc is not None else None)
+            if (window_chrome.uses_luna_theme(recipe)
+                    and not window_chrome.private_theme_installed(self.menu.parent)):
+                # Additive and private: an unused theme dir is harmless if
+                # this switch later fails, so it needs no rollback.
+                _install_luna_theme(self.menu.parent)
             old_digest = self.active_digest
             prepared_profiles = self.profile.preflight(recipe) if self.profile else {}
             selection_before = recipes._selection_snapshot() if not self.nested else None

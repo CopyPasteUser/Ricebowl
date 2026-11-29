@@ -1,0 +1,30 @@
+# RiceBowl XP Luna: original, private labwc 0.7.x window chrome.
+# Flat title colours only: labwc 0.7.x has no title gradients.
+border.width: 2
+titlebar.height: 28
+window.active.title.bg.color: #2259d6
+window.inactive.title.bg.color: #7a96df
+window.active.border.color: #1846b8
+window.inactive.border.color: #6f8bd8
+window.active.label.text.color: #ffffff
+window.inactive.label.text.color: #dfe7fa
+window.label.text.justify: Left
+window.active.button.unpressed.image.color: #ffffff
+window.inactive.button.unpressed.image.color: #e6ecfb
+menu.items.bg.color: #ffffff
+menu.items.text.color: #000000
+menu.items.active.bg.color: #316ac5
+menu.items.active.text.color: #ffffff
+menu.items.padding.x: 12
+menu.items.padding.y: 4
+menu.separator.color: #aca899
+menu.width.min: 160
+osd.bg.color: #e9eefb
+osd.border.color: #1846b8
+osd.border.width: 2
+osd.label.text.color: #0c2a6e
+osd.window-switcher.width: 420
+osd.window-switcher.padding: 6
+osd.window-switcher.item.padding.x: 8
+osd.window-switcher.item.padding.y: 5
+osd.window-switcher.item.active.border.width: 2

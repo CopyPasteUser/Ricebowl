@@ -2,8 +2,8 @@
 
 Never installs global shortcuts, mutates ~/.config/labwc, or shells out. Only the
 opt-in full native XP Luna session enables these fixed commands. A Waybar
-fallback and every other rice retain labwc's standard bindings (including its
-own default W-d ToggleShowDesktop).
+fallback and every other rice retain labwc's standard bindings. labwc 0.7.x
+has no show-desktop action of its own, so W-d is unbound there.
 """
 from __future__ import annotations
 

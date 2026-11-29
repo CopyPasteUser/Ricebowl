@@ -69,15 +69,28 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(override.stat().st_uid, os.geteuid())
         self.assertEqual(override.stat().st_mode & 0o777, 0o600)
         text = override.read_text(encoding="utf-8")
-        self.assertIn("window.active.title.bg: Gradient Vertical", text)
-        self.assertIn("window.active.title.bg.color: #4b9bed", text)
-        self.assertIn("window.active.border.color: #0a3278", text)
+        from macrice.de import window_chrome
+        self.assertEqual(text, window_chrome.luna_themerc())
+        self.assertNotIn("Gradient", text)
+        self.assertIn("window.active.title.bg.color: #2259d6", text)
+        self.assertIn("titlebar.height: 28", text)
         self.assertTrue((directory / ".ricebowl-managed").is_file())
+        # The named theme is private to this session directory.
+        theme = directory / "share/themes/RiceBowl-Luna/openbox-3"
+        self.assertTrue(window_chrome.private_theme_installed(directory))
+        self.assertEqual((theme / "close-active.png").stat().st_mode & 0o777, 0o600)
+        self.assertEqual((directory / "share").stat().st_mode & 0o777, 0o700)
+        rc = ET.parse(directory / "rc.xml").getroot()
+        self.assertEqual(rc.findtext("theme/name"), "RiceBowl-Luna")
+        self.assertEqual(rc.findtext("theme/cornerRadius"), "7")
         classic = session._custom_labwc_config(None, self.runtime.name)
         self.addCleanup(session._cleanup_labwc_config,
                         {"RICEBOWL_DE_SESSION_CONFIG": str(classic),
                          "XDG_RUNTIME_DIR": self.runtime.name})
         self.assertFalse((classic / "themerc-override").exists())
+        self.assertFalse((classic / "share/themes").exists())
+        self.assertEqual((classic / "rc.xml").read_bytes(),
+                         (session.resources() / "labwc/rc.xml").read_bytes())
 
     def test_nested_luna_background_context_never_advertises_file_writes(self):
         luna = recipes.parse((Path(__file__).resolve().parents[1] /
@@ -259,6 +272,8 @@ class WaylandSessionTests(unittest.TestCase):
                          "XDG_RUNTIME_DIR": self.runtime.name})
         self.assertTrue((directory / ".ricebowl-managed").is_file())
         self.assertTrue((directory / "themerc-override").is_file())
+        self.assertEqual(call.env["XDG_DATA_DIRS"].split(":")[0], str(directory / "share"))
+        self.assertTrue((directory / "share/themes/RiceBowl-Luna/openbox-3/themerc").is_file())
 
     @mock.patch("macrice.de.session.os.geteuid", return_value=os.getuid())
     @mock.patch("macrice.de.session._check_runtime_dir")

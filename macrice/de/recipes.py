@@ -1495,6 +1495,9 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
                 "command": f"riceplate-native --desktop-command {operation}",
             })
         ET.SubElement(menu, "separator")
+        # XP's desktop menu has no Programs/Places/Session cascades: those
+        # live in the native Start menu. Keep only the safe exit below.
+        groups = ()
     for index, group in enumerate(groups):
         # RiceSpice quick actions belong to native RicePlate's bounded worker;
         # Waybar/labwc fallback does not pretend to provide an equivalent.
@@ -1517,5 +1520,19 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
         ET.SubElement(menu, "separator")
         emergency = ET.SubElement(menu, "item", {"label": "Log out of RiceBowl"})
         ET.SubElement(emergency, "action", {"name": "Exit"})
+    if recipe.recipe_id == "xp-luna-columns":
+        # XP window menu (Alt+Space / titlebar menu button). labwc 0.7.x
+        # cannot grey items by window state and has no "unmaximize" action:
+        # Restore toggles maximize, Move/Size start pointer-driven
+        # interactive operations. Fixed actions only, no commands.
+        client = ET.SubElement(root, "menu", {"id": "client-menu", "label": ""})
+        for label, action in (("Restore", "ToggleMaximize"), ("Move", "Move"),
+                              ("Size", "Resize"), ("Minimize", "Iconify"),
+                              ("Maximize", "Maximize"), (None, None), ("Close", "Close")):
+            if label is None:
+                ET.SubElement(client, "separator")
+                continue
+            entry = ET.SubElement(client, "item", {"label": label})
+            ET.SubElement(entry, "action", {"name": action})
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(
         root, encoding="unicode", short_empty_elements=True) + "\n"
