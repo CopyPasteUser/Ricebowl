@@ -55,6 +55,7 @@ def build_window(style: str, *, folder: Path | None = None,
     """Create a normal interactive window (caller owns GTK's main loop)."""
     import gi
 
+    gi.require_version("Gdk", "3.0")
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
 

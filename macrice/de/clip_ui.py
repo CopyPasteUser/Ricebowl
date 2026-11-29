@@ -445,6 +445,8 @@ def launch() -> None:
     """A standalone GTK window: never start the watcher implicitly."""
     try:
         import gi
+        # Pin Gdk too: hosts with GTK 4 typelibs would otherwise load Gdk 4.
+        gi.require_version("Gdk", "3.0")
         gi.require_version("Gtk", "3.0")
         from gi.repository import Gdk, GLib, Gtk
     except (ImportError, ValueError) as exc:

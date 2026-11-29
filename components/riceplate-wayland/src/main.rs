@@ -12979,7 +12979,16 @@ impl KeyboardHandler for RicePlate {
         // NOT erase the preceding mouse Release: otherwise a normal second
         // click can never be recognized as a double-click with a connected
         // keyboard. Different application/menu surfaces still invalidate it.
-        let temporary_desktop_leave = self.desktop_keyboard_focus_lease.was_last_surface(surface);
+        // labwc >= 0.7.2 also focuses the clicked (OnDemand) shortcut layer
+        // itself; RicePlate's own pending focus request then moves the
+        // keyboard away from it. That Leave is not a foreign focus change.
+        let temporary_desktop_leave = self.desktop_keyboard_focus_lease.was_last_surface(surface)
+            || (self.desktop_keyboard_focus_lease.phase()
+                == input_core::DesktopFocusPhase::AwaitingCompositor
+                && self
+                    .icon_layers
+                    .iter()
+                    .any(|layer| layer.surface.wl_surface() == surface));
         if let Some(seat) = self.seat_assignments.keyboard_owner().cloned() {
             if self
                 .desktop_keyboard_focus_lease

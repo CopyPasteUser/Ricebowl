@@ -309,6 +309,29 @@ class ClipBrowserModelTests(unittest.TestCase):
                                   "--clip-index", "0"]), 1)
             launch.assert_not_called()
 
+    def test_launch_pins_gdk3_before_import_when_gtk4_typelibs_exist(self):
+        # With GTK 4 typelibs installed an unpinned Gdk import loads Gdk 4,
+        # which conflicts with Gtk 3 and made the real GUI exit at startup.
+        import sys
+        import types
+        calls = []
+        gi = types.ModuleType("gi")
+        gi.require_version = lambda name, version: calls.append((name, version))
+        repo = types.ModuleType("gi.repository")
+
+        def getattr_(name):
+            self.assertIn(("Gdk", "3.0"), calls)
+            self.assertIn(("Gtk", "3.0"), calls)
+            if name == "Gdk":
+                return mock.Mock(**{"Display.get_default.return_value": None})
+            return mock.Mock()
+
+        repo.__getattr__ = getattr_
+        with mock.patch.dict(sys.modules, {"gi": gi, "gi.repository": repo}):
+            with self.assertRaisesRegex(RuntimeError, "graphical Wayland display"):
+                clip_ui.launch()
+        self.assertEqual(calls, [("Gdk", "3.0"), ("Gtk", "3.0")])
+
 
 if __name__ == "__main__":
     unittest.main()
