@@ -1179,8 +1179,12 @@ def shell(
                             print(f"RiceBowl: ignoring RicePop preferences: {exc}",
                                   file=sys.stderr)
                     try:
-                        rendered = notification_prefs.render_session(appearance,
-                                                                     luna=luna_balloons)
+                        from . import luna_sounds
+                        chime = (luna_sounds.mako_on_notify(which)
+                                 if luna_balloons and env.get("RICEBOWL_DE_NESTED") == "0"
+                                 else None)
+                        rendered = notification_prefs.render_session(
+                            appearance, luna=luna_balloons, on_notify=chime)
                         if rendered is not None:
                             _check_runtime_dir(env)
                             private = Path(cleanup.enter_context(tempfile.TemporaryDirectory(
@@ -1205,6 +1209,13 @@ def shell(
                 # bounded retry while the session is alive. This never
                 # touches an inherited XFCE notification bus.
                 optional_services.append(service)
+
+            # LX9: the optional, off-by-default Luna startup chime. One
+            # unsupervised short-lived player, never waited for.
+            if env.get("RICEBOWL_DE_NESTED") == "0":
+                from . import luna_sounds, window_chrome as _chrome
+                if _chrome.uses_luna_theme(load(selected or "classic")):
+                    luna_sounds.play("startup", which=which)
 
             # Orca is optional, opt-in and only supervised inside a full RiceBowl
             # session. Do not start another reader in a nested XFCE preview.

@@ -83,7 +83,8 @@ def parser() -> argparse.ArgumentParser:
         "settings",
         "audio-devices", "audio-default",
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
-        "recipe-select", "recipe-restore", "taskotto-export"))
+        "recipe-select", "recipe-restore", "taskotto-export",
+        "luna-sounds", "luna-sounds-on", "luna-sounds-off"))
     de.add_argument("--json", action="store_true", help="Read-only machine-readable preflight")
     de.add_argument("--nested", action="store_true",
                     help="Explicitly test a separate labwc session inside an active desktop")
@@ -928,6 +929,16 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"Captured Wayland {report['mode']}: {report['path']} "
                               f"({report['width']}x{report['height']})")
                     print("The screenshot may contain private screen data")
+                return 0
+            if args.action in ("luna-sounds", "luna-sounds-on", "luna-sounds-off"):
+                if args.nested or args.recipe or args.panel != "waybar" or args.json:
+                    raise ValueError("de luna-sounds takes no other options")
+                from .de import luna_sounds
+                if args.action != "luna-sounds":
+                    luna_sounds.save(args.action == "luna-sounds-on")
+                state = "on" if luna_sounds.enabled() else "off"
+                player = luna_sounds.player() or "none (install pipewire-bin or pulseaudio-utils)"
+                print(f"XP Luna sounds: {state} (next Luna login); player: {player}")
                 return 0
             if args.action == "lock":
                 if args.nested or args.recipe or args.panel != "waybar" or args.json:

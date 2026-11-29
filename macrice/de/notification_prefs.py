@@ -126,7 +126,8 @@ def render(values: Mapping) -> str:
             f"max-visible={value['max_visible']}\n" + _DND)
 
 
-def render_session(values: Mapping | None, *, luna: bool) -> str | None:
+def render_session(values: Mapping | None, *, luna: bool,
+                   on_notify: str | None = None) -> str | None:
     """The Mako config for one login, or ``None`` for the shipped default.
 
     Override order, lowest first: the rice's style (XP Luna balloons only),
@@ -139,6 +140,11 @@ def render_session(values: Mapping | None, *, luna: bool) -> str | None:
         return None if values is None else render(values)
     lines = [_HEADER, "# XP Luna balloon style (session-only)\n"]
     lines += [f"{key}={value}\n" for key, value in LUNA_BALLOON]
+    if on_notify is not None:
+        # LX9 optional chime: a fixed player + asset argv (luna_sounds).
+        if not re.fullmatch(r"exec /[A-Za-z0-9._/+-]+ /[A-Za-z0-9._/+-]+\.wav", on_notify):
+            raise ValueError("Unsafe Luna notification sound command")
+        lines.append(f"on-notify={on_notify}\n")
     if values is None:
         lines.append(f"font={LUNA_FONT}\n")
     else:
