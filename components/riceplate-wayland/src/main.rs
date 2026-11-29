@@ -3753,6 +3753,18 @@ impl RicePlate {
             Request::ShowDesktop => self.activate_action("show-desktop", qh),
             Request::Run => self.activate_action("run", qh),
             Request::Explorer => self.activate_action("computer", qh),
+            // LX8: Ctrl+Esc toggles the real Start menu; Win+F opens it on
+            // its existing Find view (apps and actions; no file search).
+            Request::StartMenu => self.toggle_menu_for_panel(None, qh),
+            Request::Search => {
+                if !self.menu_state.visible {
+                    self.toggle_menu_for_panel(None, qh);
+                }
+                if self.menu_state.visible {
+                    self.menu_state.start_search();
+                    self.redraw_menu(qh);
+                }
+            }
         }
     }
 

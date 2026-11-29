@@ -25,6 +25,8 @@ pub enum Request {
     ShowDesktop,
     Run,
     Explorer,
+    StartMenu,
+    Search,
 }
 
 impl Request {
@@ -37,6 +39,8 @@ impl Request {
             "show-desktop" => Some(Self::ShowDesktop),
             "run" => Some(Self::Run),
             "explorer" => Some(Self::Explorer),
+            "start-menu" => Some(Self::StartMenu),
+            "search" => Some(Self::Search),
             _ => None,
         }
     }
@@ -49,6 +53,8 @@ impl Request {
             Self::ShowDesktop => b"show-desktop",
             Self::Run => b"run",
             Self::Explorer => b"explorer",
+            Self::StartMenu => b"start-menu",
+            Self::Search => b"search",
         }
     }
     pub fn decode(raw: &[u8]) -> Option<Self> {
@@ -306,6 +312,8 @@ mod tests {
             ("show-desktop", Request::ShowDesktop),
             ("run", Request::Run),
             ("explorer", Request::Explorer),
+            ("start-menu", Request::StartMenu),
+            ("search", Request::Search),
         ] {
             assert_eq!(Request::parse(command), Some(request));
             assert_eq!(Request::decode(request.wire()), Some(request));
@@ -317,6 +325,8 @@ mod tests {
             b"explorer /etc",
             b"show-desktop\n",
             b"run;sh",
+            b"start-menu ",
+            b"search\0",
         ] {
             assert_eq!(Request::decode(invalid), None);
         }

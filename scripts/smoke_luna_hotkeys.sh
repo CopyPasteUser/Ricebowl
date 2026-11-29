@@ -21,6 +21,14 @@ cat > "$runtime/mock-bin/ricefield" <<'SH'
 printf "%s\n" "$@" > "$XDG_RUNTIME_DIR/explorer-args"
 SH
 chmod 0700 "$runtime/mock-bin/ricefield"
+# LX8: record (never run) the Control Panel, a task manager and bemenu-run.
+for tool in ricebowl gnome-system-monitor bemenu-run; do
+    cat > "$runtime/mock-bin/$tool" <<SH
+#!/bin/sh
+printf "%s\\n" "\$@" > "\$XDG_RUNTIME_DIR/$tool-args"
+SH
+    chmod 0700 "$runtime/mock-bin/$tool"
+done
 
 cp "$root/examples/wayland/xp-luna-columns.json" "$runtime/luna.json"
 chmod 0600 "$runtime/luna.json"
@@ -36,6 +44,13 @@ commands = luna_hotkeys.commands((config / "rc.xml").read_text())
 assert commands["W-d"] == "riceplate-native --desktop-command show-desktop"
 assert commands["W-e"] == "riceplate-native --desktop-command explorer"
 assert commands["W-r"] == "riceplate-native --desktop-command run"
+assert commands["C-Escape"] == "riceplate-native --desktop-command start-menu"
+assert commands["W-f"] == "riceplate-native --desktop-command search"
+assert commands["W-Pause"] == "ricebowl de settings --luna"
+assert commands["C-S-Escape"] == "gnome-system-monitor"  # the PATH mock above
+actions = luna_hotkeys.actions((config / "rc.xml").read_text())
+assert actions["W-m"] == ["ForEach", "Iconify"] and actions["W-S-m"] == ["ForEach", "Focus"]
+assert actions["A-F3"] == ["None"]
 (runtime / "config-path").write_text(str(config))
 PY
 config=$(cat "$runtime/config-path")
@@ -108,6 +123,56 @@ dbus-run-session -- sh -eu -c '
         echo "Super+R did not reach RicePlate Run" >&2; exit 1;
     }
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-run.png"
+    WAYLAND_DISPLAY=wayland-0 wtype -k Escape
+    sleep 0.6
+    wait_file() {
+        count=0
+        while [ ! -e "$runtime/$1" ] && [ "$count" -lt 30 ]; do
+            count=$((count + 1)); sleep 0.1
+        done
+        test -e "$runtime/$1" || { echo "$2" >&2; exit 1; }
+    }
+    # LX8 Ctrl+Esc: the real Start menu (IPC), toggled closed again.
+    WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-closed.png"
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -k Escape -m ctrl
+    sleep 0.8
+    grep -q "Luna private IPC StartMenu" "$runtime/native.log" || {
+        echo "Ctrl+Esc did not reach the RicePlate Start menu" >&2; exit 1;
+    }
+    WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-start.png"
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -k Escape -m ctrl
+    sleep 0.6
+    # LX8 Win+F: Start opened on its Find view.
+    WAYLAND_DISPLAY=wayland-0 wtype -M logo -k f -m logo
+    sleep 0.8
+    grep -q "Luna private IPC Search" "$runtime/native.log" || {
+        echo "Super+F did not reach the RicePlate Find view" >&2; exit 1;
+    }
+    WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-find.png"
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -k Escape -m ctrl
+    sleep 0.6
+    # LX8 Win+Pause / Ctrl+Shift+Esc: fixed commands through labwc.
+    WAYLAND_DISPLAY=wayland-0 wtype -M logo -k Pause -m logo
+    wait_file ricebowl-args "Super+Pause did not open the Luna Control Panel"
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M shift -k Escape -m shift -m ctrl
+    wait_file gnome-system-monitor-args "Ctrl+Shift+Esc did not start the task manager"
+    # Alt+F3 must no longer run the labwc default bemenu-run.
+    WAYLAND_DISPLAY=wayland-0 wtype -M alt -k F3 -m alt
+    sleep 0.8
+    test ! -e "$runtime/bemenu-run-args" || { echo "Alt+F3 still runs bemenu-run" >&2; exit 1; }
+    # LX8 Win+M / Win+Shift+M on a real magenta foot window.
+    WAYLAND_DISPLAY=wayland-0 foot -o colors.background=ff00ff --app-id lx8-window \
+        sh -c "sleep 60" >"$runtime/foot.log" 2>&1 &
+    window=$!
+    sleep 1.5
+    WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-window.png"
+    WAYLAND_DISPLAY=wayland-0 wtype -M logo -k m -m logo
+    sleep 0.8
+    WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-minimized.png"
+    WAYLAND_DISPLAY=wayland-0 wtype -M logo -M shift -k m -m shift -m logo
+    sleep 0.8
+    WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-restored.png"
+    kill "$window" 2>/dev/null || :
     kill -0 "$plate"
 ' sh "$config" "$runtime" "$native" "$artifact" "$root"
 
@@ -127,4 +192,37 @@ diff = ImageChops.difference(before.crop((410, 160, 980, 560)),
 changed = sum(pixel != (0, 0, 0) for pixel in diff.getdata())
 assert changed > 2000, f"Super+R did not display the real native Run dialog ({changed} pixels)"
 print(f"Native labwc Super+D/E/R dispatched; Run changed {changed} real compositor pixels")
+
+assert (runtime / "ricebowl-args").read_text().splitlines() == ["de", "settings", "--luna"]
+
+
+def shot(name):
+    return Image.open(artifact / f"xp-luna-hotkeys-{name}.png").convert("RGB")
+
+
+def differing(first, second, box):
+    diff = ImageChops.difference(first.crop(box), second.crop(box))
+    return sum(pixel != (0, 0, 0) for pixel in diff.getdata())
+
+
+menu_box = (0, 300, 560, 730)
+closed, start, find = shot("closed"), shot("start"), shot("find")
+opened = differing(closed, start, menu_box)
+assert opened > 5000, f"Ctrl+Esc did not show the Start menu ({opened} px)"
+found = differing(start, find, menu_box)
+assert found > 100, f"Super+F did not show the Find view ({found} px)"
+
+
+def magenta(image):
+    return sum(pixel == (255, 0, 255) for pixel in image.getdata())
+
+
+window, minimized, restored = (magenta(shot(name)) for name in
+                               ("window", "minimized", "restored"))
+assert window > 20000, f"test window not visible ({window} px)"
+assert minimized < 50, f"Super+M did not minimize the window ({minimized} px)"
+assert restored > 20000, f"Super+Shift+M did not restore the window ({restored} px)"
+print(f"LX8: Ctrl+Esc Start {opened} px, Super+F Find {found} px, Super+M "
+      f"{window}->{minimized}->{restored} magenta px, Super+Pause, Ctrl+Shift+Esc, "
+      "Alt+F3 masked")
 PY

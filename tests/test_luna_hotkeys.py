@@ -25,7 +25,8 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertEqual(commands["W-Return"], "foot")
         self.assertEqual(commands["Print"], "ricebowl de shot --clipboard")
         self.assertEqual(set(commands) - set(luna_hotkeys.commands(raw)),
-                         {"W-d", "W-e", "W-r"})
+                         {"W-d", "W-e", "W-r", "C-Escape", "W-f", "W-Pause"}
+                         | ({"C-S-Escape"} if luna_hotkeys.task_manager() else set()))
         self.assertEqual(luna_hotkeys.render(result, True), result)
         # XML serialization deliberately discards the original declaration
         # and comments; compare effective bindings rather than whitespace.
@@ -84,6 +85,67 @@ class LunaHotkeyTests(unittest.TestCase):
             with self.subTest(data=content[:30]), self.assertRaises(
                     (ValueError, ET.ParseError)):
                 luna_hotkeys.render(content, True)
+
+
+    NO_TOOLS = staticmethod(lambda _name: None)
+
+    def test_lx8_exact_rendered_bindings(self):
+        raw = (session.resources() / "labwc/rc.xml").read_text()
+        result = luna_hotkeys.render(raw, True, which=self.NO_TOOLS)
+        keyboard = ET.fromstring(result).find("keyboard")
+        ours = [ET.tostring(node, encoding="unicode") for node in keyboard.findall("keybind")
+                if node.get("key") in ("C-Escape", "W-f", "W-m", "W-S-m", "W-Pause",
+                                       "A-F3", "C-S-Escape")]
+        self.assertEqual(ours, [
+            '<keybind key="C-Escape"><action name="Execute" '
+            'command="riceplate-native --desktop-command start-menu" /></keybind>',
+            '<keybind key="W-f"><action name="Execute" '
+            'command="riceplate-native --desktop-command search" /></keybind>',
+            '<keybind key="W-m"><action name="ForEach"><then><action name="Iconify" />'
+            '</then></action></keybind>',
+            '<keybind key="W-S-m"><action name="ForEach"><then><action name="Focus" />'
+            '</then></action></keybind>',
+            '<keybind key="W-Pause"><action name="Execute" '
+            'command="ricebowl de settings --luna" /></keybind>',
+            '<keybind key="A-F3"><action name="None" /></keybind>',
+        ])
+
+    def test_task_manager_only_when_installed(self):
+        raw = (session.resources() / "labwc/rc.xml").read_text()
+        self.assertNotIn("C-S-Escape", luna_hotkeys.actions(
+            luna_hotkeys.render(raw, True, which=self.NO_TOOLS)))
+        installed = {"xfce4-taskmanager", "lxtask"}
+        result = luna_hotkeys.render(
+            raw, True, which=lambda name: f"/usr/bin/{name}" if name in installed else None)
+        self.assertEqual(luna_hotkeys.commands(result)["C-S-Escape"], "xfce4-taskmanager")
+        # Rollback removes it even when evaluated on a host without it.
+        restored = luna_hotkeys.without_shortcuts(result)
+        self.assertNotIn("C-S-Escape", luna_hotkeys.actions(restored))
+
+    def test_lx8_rollback_restores_every_baseline_binding(self):
+        raw = (session.resources() / "labwc/rc.xml").read_text()
+        baseline = luna_hotkeys.actions(raw)
+        compiled = luna_hotkeys.render(raw, True,
+                                       which=lambda name: "/usr/bin/" + name)
+        self.assertEqual(luna_hotkeys.actions(compiled)["W-m"], ["ForEach", "Iconify"])
+        self.assertEqual(luna_hotkeys.actions(compiled)["A-F3"], ["None"])
+        for restored in (luna_hotkeys.without_shortcuts(compiled),
+                         luna_hotkeys.render(compiled, False)):
+            self.assertEqual(luna_hotkeys.actions(restored), baseline)
+        # Pretty-printed (whitespace) copies are still recognised as ours.
+        root = ET.fromstring(compiled)
+        ET.indent(root)
+        self.assertEqual(luna_hotkeys.actions(luna_hotkeys.without_shortcuts(
+            ET.tostring(root, encoding="unicode"))), baseline)
+
+    def test_user_binding_on_same_key_is_not_mistaken_for_ours(self):
+        raw = (session.resources() / "labwc/rc.xml").read_text()
+        root = ET.fromstring(raw)
+        keyboard = root.find("keyboard")
+        ET.SubElement(ET.SubElement(keyboard, "keybind", key="W-m"),
+                      "action", name="Execute", command="true")
+        custom = ET.tostring(root, encoding="unicode")
+        self.assertEqual(luna_hotkeys.without_shortcuts(custom), custom)
 
 
 if __name__ == "__main__":

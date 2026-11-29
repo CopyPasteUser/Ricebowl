@@ -1,22 +1,93 @@
-"""Private labwc XP Luna shortcuts routed to the real native RicePlate actions.
+"""Private labwc XP Luna shortcuts routed to real native RicePlate actions.
 
 Never installs global shortcuts, mutates ~/.config/labwc, or shells out. Only the
-opt-in full native XP Luna session enables these fixed commands. A Waybar
+opt-in full native XP Luna session enables these fixed bindings. A Waybar
 fallback and every other rice retain labwc's standard bindings. labwc 0.7.x
 has no show-desktop action of its own, so W-d is unbound there.
+
+LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
+
+* C-Escape (Start) and W-f (Start's Find view) via RicePlate IPC.
+* W-m: labwc ``ForEach`` + ``Iconify`` minimizes every window. W-S-m:
+  ``ForEach`` + ``Focus`` restores every minimized window (labwc keeps no
+  "minimized by W-m" set, so windows minimized earlier come back too, and
+  focus ends on the last window in labwc's order).
+* W-Pause: the Luna Control Panel overview (RiceBowl has no System
+  Properties page; XP opened System Properties).
+* C-S-Escape: only when an installed task manager exists, else unbound.
+* A-F3: labwc's default ``bemenu-run`` is masked with ``None`` (dead without
+  bemenu; XP has no Alt+F3 binding).
 """
 from __future__ import annotations
 
+import shutil
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 
+_COMMAND_PREFIX = "riceplate-native --desktop-command "
 # labwc's documented keybind syntax: W = Super. Do not use recipe-provided
 # executable strings or allow an arbitrary command to cross the IPC socket.
 _SHORTCUTS = (
     ("W-d", "show-desktop"),
     ("W-e", "explorer"),
     ("W-r", "run"),
+    ("C-Escape", "start-menu"),
+    ("W-f", "search"),
 )
-_COMMAND_PREFIX = "riceplate-native --desktop-command "
+CONTROL_PANEL = "ricebowl de settings --luna"
+# Installed task managers, in order of preference (fixed executable names).
+TASK_MANAGERS = ("gnome-system-monitor", "xfce4-taskmanager", "mate-system-monitor", "lxtask")
+
+
+def _execute(key: str, command: str) -> ET.Element:
+    binding = ET.Element("keybind", key=key)
+    ET.SubElement(binding, "action", name="Execute", command=command)
+    return binding
+
+
+def _for_each(key: str, action: str) -> ET.Element:
+    binding = ET.Element("keybind", key=key)
+    then = ET.SubElement(ET.SubElement(binding, "action", name="ForEach"), "then")
+    ET.SubElement(then, "action", name=action)
+    return binding
+
+
+def _none(key: str) -> ET.Element:
+    binding = ET.Element("keybind", key=key)
+    ET.SubElement(binding, "action", name="None")
+    return binding
+
+
+def task_manager(which: Callable[[str], str | None] = shutil.which) -> str | None:
+    return next((name for name in TASK_MANAGERS if which(name)), None)
+
+
+def bindings(which: Callable[[str], str | None] = shutil.which) -> list[ET.Element]:
+    """Every binding the Luna session gets on this host, in a fixed order."""
+    result = [_execute(key, _COMMAND_PREFIX + request) for key, request in _SHORTCUTS]
+    result += [_for_each("W-m", "Iconify"), _for_each("W-S-m", "Focus"),
+               _execute("W-Pause", CONTROL_PANEL), _none("A-F3")]
+    manager = task_manager(which)
+    if manager is not None:
+        result.append(_execute("C-S-Escape", manager))
+    return result
+
+
+def _normal(element: ET.Element) -> bytes:
+    """Serialization without whitespace text/tails (pretty-printing safe)."""
+    copy = ET.fromstring(ET.tostring(element))
+    for node in copy.iter():
+        node.tail = None
+        if node.text is not None and not node.text.strip():
+            node.text = None
+    return ET.tostring(copy)
+
+
+def _owned() -> set[bytes]:
+    """Every exact binding this module may have written, on any host."""
+    owned = bindings(lambda _name: None)
+    owned += [_execute("C-S-Escape", name) for name in TASK_MANAGERS]
+    return {_normal(element) for element in owned}
 
 
 def _root(source: str) -> ET.Element:
@@ -32,15 +103,10 @@ def _remove_owned(root: ET.Element) -> bool:
     keyboard = root.find("keyboard")
     if keyboard is None:
         return False
+    owned = _owned()
     removed = False
     for binding in list(keyboard.findall("keybind")):
-        key = binding.get("key")
-        command = next((value for name, value in _SHORTCUTS if name == key), None)
-        if command is None:
-            continue
-        actions = list(binding.findall("action"))
-        if len(actions) == 1 and actions[0].get("name") == "Execute" and \
-                actions[0].get("command") == _COMMAND_PREFIX + command:
+        if _normal(binding) in owned:
             keyboard.remove(binding)
             removed = True
     return removed
@@ -54,8 +120,9 @@ def without_shortcuts(source: str) -> str:
     return ET.tostring(root, encoding="unicode")
 
 
-def render(source: str, enabled: bool) -> str:
-    """Compile the three bindings into an already private, validated labwc rc.
+def render(source: str, enabled: bool,
+           which: Callable[[str], str | None] = shutil.which) -> str:
+    """Compile the Luna bindings into an already private, validated labwc rc.
 
     This is idempotent; any previous RicePlate hotkeys are removed first.
     Disabled profiles get the original labwc defaults, never dead IPC actions.
@@ -67,17 +134,15 @@ def render(source: str, enabled: bool) -> str:
     keyboard = root.find("keyboard")
     if keyboard is None:
         keyboard = ET.SubElement(root, "keyboard")
-    for key, request in _SHORTCUTS:
+    for element in bindings(which):
+        key = element.get("key")
         for binding in list(keyboard.findall("keybind")):
             if binding.get("key") == key:
                 # This is a disposable RiceBowl-owned config, not the user's
                 # ~/.config/labwc. The live controller keeps the exact baseline
                 # for rollback and for switching away from Luna.
                 keyboard.remove(binding)
-        ET.SubElement(
-            ET.SubElement(keyboard, "keybind", key=key),
-            "action", name="Execute", command=_COMMAND_PREFIX + request,
-        )
+        keyboard.append(element)
     return ET.tostring(root, encoding="unicode")
 
 
@@ -93,3 +158,13 @@ def commands(source: str) -> dict[str, str]:
         for action in node.findall("action")
         if action.get("name") == "Execute"
     }
+
+
+def actions(source: str) -> dict[str, list[str]]:
+    """Every keybind's action names, nested ones flattened (for QA)."""
+    root = _root(source)
+    keyboard = root.find("keyboard")
+    if keyboard is None:
+        return {}
+    return {node.get("key", ""): [action.get("name", "") for action in node.iter("action")]
+            for node in keyboard.findall("keybind")}
