@@ -18,6 +18,7 @@ import os
 import shutil
 import stat
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from pathlib import Path
 
 from .recipes import PanelRecipe
@@ -231,6 +232,35 @@ def labwc_rc(base: str, recipe: PanelRecipe | None) -> str:
     root.insert(0, switcher)
     root.insert(0, theme)
     return ET.tostring(root, encoding="unicode")
+
+
+def session_shows_luna(env: Mapping[str, str]) -> bool:
+    """True only while the running session's private labwc rc carries Luna.
+
+    The live switch rewrites ``$RICEBOWL_DE_SESSION_CONFIG/rc.xml`` for every
+    rice, so this follows the rice on screen even for long-lived children
+    (swayidle, labwc key bindings) whose environment predates the switch.
+    Any doubt (no session, symlink, foreign owner, oversize, bad XML) is
+    ``False``: callers then use their non-Luna default, never fail.
+    """
+    raw = env.get("RICEBOWL_DE_SESSION_CONFIG", "")
+    config = Path(raw)
+    if not raw or not config.is_absolute() or not config.name.startswith("ricebowl-labwc-"):
+        return False
+    try:
+        descriptor = os.open(config / "rc.xml",
+                             os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(descriptor, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                    or info.st_mode & 0o022):
+                return False
+            data = stream.read(65_537)
+        root = _rc_root(data.decode("utf-8"))
+    except (OSError, ValueError, ET.ParseError):
+        return False
+    theme = root.find("theme")
+    return theme is not None and theme.findtext("name") == LUNA_THEME_NAME
 
 
 def private_data_dir(config: Path) -> Path:

@@ -102,12 +102,49 @@ def save(values: Mapping, *, expected: Mapping) -> dict:
     return candidate
 
 
+_HEADER = "# RiceBowl Wayland RicePop: private per-login notification host\n"
+_DND = "[mode=ricebowl-do-not-disturb]\ninvisible=1\n"
+# XP Luna balloon tip (LX7): pale-yellow #ffffe1, black text, 1 px dark
+# border, rounded corners, bold title, bottom-right above the taskbar (Mako
+# is a non-exclusive layer surface, so labwc keeps it out of the panel's
+# exclusive zone). Only keys Mako 1.8 (Ubuntu 24.04) and 1.11 both parse.
+LUNA_BALLOON = (
+    ("background-color", "#ffffe1"), ("text-color", "#000000"),
+    ("border-size", "1"), ("border-color", "#000000"), ("border-radius", "6"),
+    ("padding", "8,10"), ("margin", "6,10"), ("width", "320"),
+    ("anchor", "bottom-right"), ("format", r"<b>%s</b>\n%b"),
+)
+LUNA_FONT = "Tahoma 9"
+
+
 def render(values: Mapping) -> str:
     """Only a small vetted subset of Mako's upstream configuration language."""
     value = validate(values)
-    return ("# RiceBowl Wayland RicePop: private per-login notification host\n"
+    return (_HEADER +
             f"font={value['font_family']} {value['font_size']}\n"
             f"default-timeout={value['default_timeout']}\n"
-            f"max-visible={value['max_visible']}\n"
-            "[mode=ricebowl-do-not-disturb]\n"
-            "invisible=1\n")
+            f"max-visible={value['max_visible']}\n" + _DND)
+
+
+def render_session(values: Mapping | None, *, luna: bool) -> str | None:
+    """The Mako config for one login, or ``None`` for the shipped default.
+
+    Override order, lowest first: the rice's style (XP Luna balloons only),
+    then the user's saved RicePop choices (font, timeout, visible count; a
+    saved font replaces Luna's Tahoma), then the Do Not Disturb mode, which
+    must stay last so it can hide every popup. Non-Luna output is exactly
+    :func:`render` (or the shipped file), byte for byte.
+    """
+    if not luna:
+        return None if values is None else render(values)
+    lines = [_HEADER, "# XP Luna balloon style (session-only)\n"]
+    lines += [f"{key}={value}\n" for key, value in LUNA_BALLOON]
+    if values is None:
+        lines.append(f"font={LUNA_FONT}\n")
+    else:
+        value = validate(values)
+        lines += [f"font={value['font_family']} {value['font_size']}\n",
+                  f"default-timeout={value['default_timeout']}\n",
+                  f"max-visible={value['max_visible']}\n"]
+    lines.append(_DND)
+    return "".join(lines)

@@ -628,9 +628,12 @@ def power_action(action: str, *, nested: bool = False) -> None:
     if action == "suspend" and not loginctl:
         raise SettingsError("loginctl is not installed")
     try:
+        from .lock import swaylock_argv
+        # No pipes: the daemonized (-f) swaylock inherits them and would
+        # keep run() waiting for EOF until the timeout, after a good lock.
         locked = subprocess.run(
-            [locker, "-f"], stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            swaylock_argv(locker), stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=8, check=False)
         if locked.returncode:
             raise SettingsError("Screen lock failed; suspend was not requested")

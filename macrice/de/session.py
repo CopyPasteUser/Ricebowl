@@ -1164,11 +1164,24 @@ def shell(
             mako = which("mako") if not nested or private_bus else None
             if mako:
                 mako_config = base / "mako.conf"
-                if env.get("RICEBOWL_DE_NESTED") == "0":
+                from . import window_chrome
+                # The login rice's balloon style (XP Luna only) is not a user
+                # preference, so an isolated nested Mako shows it too.
+                luna_balloons = window_chrome.uses_luna_theme(load(selected or "classic"))
+                if env.get("RICEBOWL_DE_NESTED") == "0" or luna_balloons:
+                    from . import notification_prefs
+                    appearance = None
+                    if env.get("RICEBOWL_DE_NESTED") == "0":
+                        try:
+                            appearance = notification_prefs.load_optional()
+                        except (OSError, RuntimeError, ValueError) as exc:
+                            # A damaged preference file never costs the rice's style.
+                            print(f"RiceBowl: ignoring RicePop preferences: {exc}",
+                                  file=sys.stderr)
                     try:
-                        from . import notification_prefs
-                        appearance = notification_prefs.load_optional()
-                        if appearance is not None:
+                        rendered = notification_prefs.render_session(appearance,
+                                                                     luna=luna_balloons)
+                        if rendered is not None:
                             _check_runtime_dir(env)
                             private = Path(cleanup.enter_context(tempfile.TemporaryDirectory(
                                 prefix="ricebowl-pop-", dir=env["XDG_RUNTIME_DIR"])))
@@ -1176,7 +1189,7 @@ def shell(
                             descriptor = os.open(mako_config, os.O_CREAT | os.O_EXCL |
                                                  os.O_WRONLY | os.O_NOFOLLOW, 0o600)
                             with os.fdopen(descriptor, "w", encoding="utf-8") as config_file:
-                                config_file.write(notification_prefs.render(appearance))
+                                config_file.write(rendered)
                                 config_file.flush()
                                 os.fsync(config_file.fileno())
                             env["RICEBOWL_DE_MAKO_CONFIG"] = str(mako_config)
