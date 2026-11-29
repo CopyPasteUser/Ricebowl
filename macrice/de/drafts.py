@@ -50,7 +50,16 @@ def _allowed_value(path: str, value: Any, schema_version: int,
         try:
             recipes._parse_menu({"title": "Safe", "groups": value}, schema_version=6)
         except recipes.RecipeError:
-            return False
+            if schema_version < 13:
+                return False
+            # A v13 XP Start structure is checked in isolation here; the full
+            # parser still decides whether the edited recipe's menu is themed
+            # columns (the only presentation that accepts this shape).
+            try:
+                recipes._parse_start_menu({"title": "Safe", "presentation": "columns",
+                                           "colors": {}, "groups": value})
+            except recipes.RecipeError:
+                return False
         return True
     if path == "/menu/title":
         return recipes._safe_label(value, 32)

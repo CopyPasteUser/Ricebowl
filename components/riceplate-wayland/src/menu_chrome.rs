@@ -89,6 +89,18 @@ pub fn left_all_programs_rule(canvas: &mut [u8]) {
     }
 }
 
+/// One etched program-pane rule at `y` (schema-v13 Start separators). Inert
+/// art; the tiles it separates are defined in native_menu.
+pub fn left_rule(canvas: &mut [u8], y: u32) {
+    let (w, h) = (native_menu::WIDTH, native_menu::HEIGHT);
+    if y <= 39 || y >= h - 28 {
+        return;
+    }
+    let span = native_menu::COLUMNS_SPLIT.saturating_sub(20);
+    fill_rect(canvas, w, h, 10, y, span, 1, 0xffbd_bab0);
+    fill_rect(canvas, w, h, 10, y + 1, span, 1, 0xffff_ffff);
+}
+
 /// Original bevelled footer buttons, using shared native_menu hit rectangles.
 /// Lock and Log off are actual session actions; Log off looks disabled when the
 /// compositor's supervised logout is unavailable (e.g. Creator preview).

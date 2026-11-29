@@ -45,14 +45,43 @@ ICON_WIDTH = 104
 ICON_HEIGHT = 88
 ICON_ACTIONS = frozenset(("applications", "terminal", "lock", "trash",
                           "documents", "computer", "network"))
+# Schema v13 XP-style Start menu vocabulary. Each entry is a fixed identifier
+# that the native renderer maps to a real backend or an honest unavailable
+# state; a recipe never supplies a command, path, URL or handler name.
+START_MENU_ACTIONS = frozenset(("internet", "email", "recent-documents", "printers",
+                                "search", "network", "turn-off", "log-off"))
+# Session commands that only the Start footer may present.
+START_FOOTER_ONLY_ACTIONS = frozenset(("turn-off", "log-off"))
+START_FOOTER_ACTIONS = frozenset(("log-off", "turn-off", "lock", "logout"))
+START_CONTENT_KINDS = ("pinned", "frequent")
+MAX_START_GROUPS = 6
+MAX_START_RIGHT_ACTIONS = 12
+MAX_START_FOOTER_ACTIONS = 2
+MAX_START_PINNED = 4
+MAX_START_FREQUENT = 8
+MAX_START_LEFT_ITEMS = 10
 MENU_ACTIONS = frozenset(("applications", "terminal", "lock", "logout",
                           "documents", "computer", "pictures", "music",
                           "wifi-toggle", "bluetooth-toggle", "audio-mute", "audio-up", "audio-down",
-                          "notifications", "settings", "clip-history", "help", "run"))
+                          "notifications", "settings", "clip-history", "help", "run")
+                         ) | START_MENU_ACTIONS
 # Only explicitly supported radio/audio controls work from a panel;
 # recipes cannot provide arbitrary commands or backend arguments.
 PANEL_ACTIONS = frozenset(("applications", "terminal", "settings", "lock",
                            "clip-history", "show-desktop"))
+# Schema v13 Quick Launch entries resolved to the desktop's real web browser
+# and mail client (or shown unavailable); never a recipe-supplied command.
+QUICK_LAUNCH_ACTIONS = frozenset(("internet", "email"))
+
+
+def menu_actions_for(schema_version: int) -> frozenset[str]:
+    """Menu action identifiers a recipe of this schema version may name."""
+    return MENU_ACTIONS if schema_version >= 13 else MENU_ACTIONS - START_MENU_ACTIONS
+
+
+def panel_actions_for(schema_version: int) -> frozenset[str]:
+    """Panel action-button identifiers a recipe of this schema version may name."""
+    return PANEL_ACTIONS | QUICK_LAUNCH_ACTIONS if schema_version >= 13 else PANEL_ACTIONS
 PANEL_CONTROLS = frozenset(("wifi-toggle", "bluetooth-toggle", "audio-mute", "audio-up", "audio-down"))
 PANEL_ACTION_COMMANDS = {
     "applications": "fuzzel", "terminal": "foot",
@@ -348,7 +377,84 @@ def _safe_label(value: Any, limit: int = 24) -> bool:
         rf"[A-Za-z0-9 ._:+-]{{1,{limit}}}", value) is not None
 
 
+def is_start_menu(value: Any, schema_version: int) -> bool:
+    """Schema v13 themed columns use the XP Start structure (see RICEPACK_SPEC)."""
+    return (schema_version >= 13 and isinstance(value, dict)
+            and value.get("presentation") == "columns" and "colors" in value)
+
+
+def _parse_start_menu(value: dict[str, Any]) -> tuple[str, tuple[MenuGroup, ...]]:
+    """XP Start: left programs column, separated right blocks, session footer.
+
+    groups[0] holds pinned fixed actions followed by ``applications`` (All
+    Programs) and ``pinned``/``frequent`` content sources; groups[1:-1] are
+    right-column blocks drawn with a separator between them; groups[-1] is the
+    footer. Titles are accessible group names, not painted headings.
+    """
+    data = _strict_keys(value, {"title", "presentation", "colors", "groups"}, "Menu")
+    if not _safe_label(data["title"], 32):
+        raise RecipeError("Menu title must be safe printable ASCII")
+    groups = data["groups"]
+    if not isinstance(groups, list) or not 3 <= len(groups) <= MAX_START_GROUPS:
+        raise RecipeError("Start menu requires 3-6 groups")
+    seen: set[str] = set()
+    result: list[MenuGroup] = []
+    right_total = 0
+    for index, raw in enumerate(groups):
+        left, footer = index == 0, index == len(groups) - 1
+        group = _strict_keys(raw, {"title", "actions", "content"} if left
+                             else {"title", "actions"}, "Start menu group")
+        actions = group["actions"]
+        limit = (MAX_START_PINNED + 1 if left else
+                 MAX_START_FOOTER_ACTIONS if footer else MAX_START_RIGHT_ACTIONS)
+        if (not _safe_label(group["title"]) or not isinstance(actions, list)
+                or not 1 <= len(actions) <= limit
+                or any(type(action) is not str or action not in MENU_ACTIONS
+                       or action in seen
+                       or (footer and action not in START_FOOTER_ACTIONS)
+                       or (not footer and action in START_FOOTER_ONLY_ACTIONS)
+                       for action in actions)
+                or len(actions) != len(set(actions))):
+            raise RecipeError("Start menu group uses unsupported or duplicate actions")
+        seen.update(actions)
+        if not left and not footer:
+            right_total += len(actions)
+        content = None
+        if left:
+            if actions[-1] != "applications":
+                raise RecipeError("Start menu programs column must end with applications")
+            sections = group["content"]
+            if not isinstance(sections, list) or not 1 <= len(sections) <= 2:
+                raise RecipeError("Start menu content requires one or two sections")
+            parsed: list[MenuContent] = []
+            for section in sections:
+                section = _strict_keys(section, {"type", "title", "limit"}, "Menu content")
+                kind, bound = section["type"], section["limit"]
+                if (type(kind) is not str or kind not in START_CONTENT_KINDS
+                        or any(item.kind == kind for item in parsed)
+                        or (kind == "pinned" and parsed)
+                        or not _safe_label(section["title"])
+                        or type(bound) is not int or bound < 1
+                        or bound > (MAX_START_PINNED if kind == "pinned" else MAX_START_FREQUENT)):
+                    raise RecipeError("Invalid, repeated or out-of-order Start content")
+                parsed.append(MenuContent(kind, section["title"], bound))
+            pinned = next((item.limit for item in parsed if item.kind == "pinned"), 0)
+            fixed = len(actions) - 1
+            # Every fixed pinned action is visible; spare slots are reserved
+            # for the user's own pins. Without a pinned area none may exist.
+            if (fixed > pinned
+                    or sum(item.limit for item in parsed) > MAX_START_LEFT_ITEMS):
+                raise RecipeError("Start menu pinned/frequent budget is inconsistent")
+            content = tuple(parsed)
+        result.append(MenuGroup(group["title"], tuple(actions), content))
+    if right_total > MAX_START_RIGHT_ACTIONS:
+        raise RecipeError("Start menu right column exceeds twelve actions")
+    return data["title"], tuple(result)
+
+
 def _parse_menu(value: Any, *, schema_version: int = 4) -> tuple[str, tuple[MenuGroup, ...]]:
+    if is_start_menu(value, schema_version):
+        return _parse_start_menu(value)
     if schema_version >= 6 and isinstance(value, dict):
         allowed = {"title", "groups"}
         if "presentation" in value:
@@ -395,6 +501,7 @@ def _parse_menu(value: Any, *, schema_version: int = 4) -> tuple[str, tuple[Menu
         if (not _safe_label(group["title"]) or not isinstance(actions, list)
                 or not 1 <= len(actions) <= group_limit or any(type(action) is not str
                 or action not in MENU_ACTIONS or action in seen
+                or action in START_MENU_ACTIONS
                 or (action in ("run", "help") and not luna_columns)
                 for action in actions)
                 or len(actions) != len(set(actions))):
@@ -514,7 +621,7 @@ def _parse_layout_node(raw: Any, depth: int, counts: list[int], widgets: list[st
         _strict_keys(raw, {"type", "id", "label"}, "Panel button node")
         action_id, label = raw["id"], raw["label"]
         minimum = 7 if kind == "control" else 6
-        allowed = PANEL_CONTROLS if kind == "control" else PANEL_ACTIONS
+        allowed = PANEL_CONTROLS if kind == "control" else panel_actions_for(schema_version)
         if (schema_version < minimum or type(action_id) is not str
                 or action_id not in allowed or not _safe_label(label, 16)):
             raise RecipeError("Panel button needs a supported schema, known ID and safe label")
@@ -585,7 +692,7 @@ def parse(raw: bytes) -> PanelRecipe:
     if not isinstance(data, dict):
         raise RecipeError("Recipe must be a JSON object")
     version = data.get("schema_version")
-    if type(version) is not int or version not in range(1, 13):
+    if type(version) is not int or version not in range(1, 14):
         raise RecipeError("Unsupported RicePlate recipe schema version")
     expected = {"schema_version", "id", "name", "panel", "colors"}
     if version >= 4:
@@ -1310,6 +1417,13 @@ def waybar_config(recipe: PanelRecipe, *, screen_width: int | None = None) -> tu
                                               "tooltip": True,
                                               "tooltip-format": "Requires native RicePlate"}
                     return [key]
+                if node.value in QUICK_LAUNCH_ACTIONS:
+                    # Default-handler resolution is owned by native RicePlate;
+                    # the fallback never guesses a browser or mail command.
+                    generated_modules[key] = {"format": f"{node.label} (N/A)",
+                                              "tooltip": True,
+                                              "tooltip-format": "Requires native RicePlate"}
+                    return [key]
                 generated_modules[key] = {
                     "format": node.label, "tooltip": False,
                     "on-click": PANEL_ACTION_COMMANDS[str(node.value)],
@@ -1475,6 +1589,9 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
         "clip-history": ("RiceClip history", "Execute", "ricebowl de clip --clip-op gui"),
         "lock": ("Lock screen", "Execute", "ricebowl de lock"),
         "logout": ("Log out of RiceBowl", "Exit", None),
+        # v13 Start footer identifier; labwc's root menu has no confirmation
+        # dialog, so it compiles to the same direct Exit as logout.
+        "log-off": ("Log Off", "Exit", None),
     }
     if recipe.recipe_id == "xp-luna-columns":
         # Labwc already handles right-click on the wallpaper. Keep this
@@ -1517,7 +1634,7 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
             if command is not None:
                 attributes["command"] = command
             ET.SubElement(item, "action", attributes)
-    if not any("logout" in group.actions for group in groups):
+    if not any({"logout", "log-off"} & set(group.actions) for group in groups):
         # A broken/mockup menu must never remove the only visible safe exit.
         ET.SubElement(menu, "separator")
         emergency = ET.SubElement(menu, "item", {"label": "Log out of RiceBowl"})

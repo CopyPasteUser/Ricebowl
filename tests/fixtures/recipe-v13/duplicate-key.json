@@ -1,0 +1,39 @@
+{
+  "schema_version": 13,
+  "id": "duplicate-start",
+  "name": "Duplicate key",
+  "components": [{"id": "volume-indicator", "role": "status", "binding": "audio", "label": "Volume"}],
+  "panel": {
+    "position": "bottom",
+    "height": 30,
+    "metrics": {"launcher_width": 94, "task_width": 156, "clock_width": 80},
+    "layout": {"start": [{"type": "widget", "id": "launcher"}, {"type": "widget", "id": "tasks"}],
+               "center": [], "end": [{"type": "widget", "id": "clock"}]}
+  },
+  "colors": {"background": "#245ed3", "foreground": "#ffffff", "active": "#17469b"},
+  "menu": {
+    "title": "Duplicate",
+    "presentation": "columns",
+    "colors": {"background": "#fffdf1", "foreground": "#193c67", "header": "#1654b5",
+               "header_foreground": "#ffffff", "selection": "#cbdffa"},
+    "groups": [
+      {"title": "Programs", "actions": ["internet", "applications"],
+       "content": [{"type": "pinned", "title": "Pinned", "limit": 1},
+                   {"type": "frequent", "title": "Frequent", "limit": 6}]},
+      {"title": "Places", "actions": ["documents"], "actions": ["documents", "run"]},
+      {"title": "Session", "actions": ["log-off", "turn-off"]}
+    ]
+  },
+  "desktop": {"wallpaper": "luna-hills",
+              "icons": [{"label": "My Computer", "action": "computer", "x": 24, "y": 88}]},
+  "tokens": {"label_padding": 6, "task_radius": 2},
+  "appearance": {"font_scale": 1, "font_weight": "regular", "item_spacing": 2,
+                 "hover": "#3c7bda", "focus": "#f7de73", "disabled": "#687a92"},
+  "responsive": {"compact_max_width": 1024,
+                 "compact_layout": {"start": [{"type": "widget", "id": "launcher"}, {"type": "widget", "id": "tasks"}],
+                                    "center": [], "end": [{"type": "widget", "id": "clock"}]}},
+  "composition": {"widgets": [], "window_region": {"x": 22, "y": 8, "width": 76, "height": 84},
+                  "compact_hide_widgets": []},
+  "artwork": {"font": "builtin-luna-ui",
+              "icons": {"applications": "builtin-luna", "terminal": "builtin-luna", "lock": "builtin-luna"}}
+}

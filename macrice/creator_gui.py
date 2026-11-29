@@ -888,8 +888,8 @@ def run() -> int:
 
         def _load(self, info: workspace.DraftInfo, *, reset_history=False):
             report = review.review(str(info.path))
-            if report["recipe"]["schema_version"] not in (10, 11, 12):
-                raise workspace.WorkspaceError("Creator edits validated schema-v10/v11/v12 recipes only")
+            if report["recipe"]["schema_version"] not in (10, 11, 12, 13):
+                raise workspace.WorkspaceError("Creator edits validated schema-v10 to v13 recipes only")
             preserve_annotations = bool(not reset_history and self.info and self._reference and
                                         self.info.recipe_id == info.recipe_id)
             reference_sha = self._reference.sha256 if preserve_annotations else None
@@ -2068,7 +2068,8 @@ def run() -> int:
             for key, label in (("gap", "Gap · 8px"), ("divider", "Divider · 8px"),
                                ("label", "Text label"), ("group", "Nested group")):
                 choices.append(key, label)
-            for key in sorted(recipes.PANEL_ACTIONS):
+            version = self.working["schema_version"] if self.working else 12
+            for key in sorted(recipes.panel_actions_for(version)):
                 choices.append("action:" + key, "Action · " + key)
             for key in sorted(recipes.PANEL_CONTROLS):
                 choices.append("control:" + key, "Control · " + key)

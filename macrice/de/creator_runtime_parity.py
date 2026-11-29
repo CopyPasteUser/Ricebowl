@@ -140,7 +140,8 @@ def describe(recipe_token: str) -> dict[str, Any]:
         elif row["kind"] == "widget":
             allowed = {"launcher", "tasks", "clock", "tray"}
         else:
-            allowed = recipes.PANEL_ACTIONS | recipes.PANEL_CONTROLS
+            allowed = (recipes.PANEL_ACTIONS | recipes.QUICK_LAUNCH_ACTIONS
+                       | recipes.PANEL_CONTROLS)
         if identifier not in allowed:
             raise ValueError("Creator contract contains an unsupported interactive binding")
 

@@ -127,7 +127,7 @@ def describe_ricepack() -> dict[str, object]:
         "entries": ["ricepack.json", "recipe.json", "assets/wallpaper.png (v3/v4)",
                     "assets/font.ttf (v4)", "assets/icons/{action}.png (v4)"],
         "maximum_archive_bytes": 6 * 1024 * 1024,
-        "recipe_schema_versions": list(range(1, 13)),
+        "recipe_schema_versions": list(range(1, 14)),
         "asset_support": "SHA-256 PNG; one TTF; three 48px icons",
         "asset_manifest": {"since_version": 2, "version": 2,
                            "fields": ["id", "sha256", "provenance"],
@@ -243,7 +243,7 @@ def describe_creator_api() -> dict[str, object]:
         "discovery": "ricebowl de creator-api --json",
         "feature_negotiation": {
             "mode": "read-only-discovery-before-use",
-            "recipe_schema_versions": list(range(1, 13)),
+            "recipe_schema_versions": list(range(1, 14)),
             "recommended_authoring_schema": 11,
             "catalog_version": 14,
             "features": [
@@ -418,7 +418,7 @@ def describe_creator_api() -> dict[str, object]:
         "live": describe_live(),
         "limitations": [
             "Not an automatic screenshot-to-rice converter",
-            "Schema-v1..v12 shell preview; v12 adds bounded launcher/menu styling; v11 adds private native fonts/icons; v6+ supports bounded wallpaper PNG",
+            "Schema-v1..v13 shell preview; v13 adds the fixed XP Start/Quick Launch vocabulary; v12 adds bounded launcher/menu styling; v11 adds private native fonts/icons; v6+ supports bounded wallpaper PNG",
             "Live apply is explicit and supervised; Wayland session remains experimental",
             "Native tray, complete settings, notification center and physical multi-monitor acceptance remain open",
         ],

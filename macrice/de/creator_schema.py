@@ -78,7 +78,7 @@ def _layout_definitions(schema_version: int) -> dict[str, Any]:
         ]
         if schema_version >= 6:
             nodes.append(_object({"type": {"const": "action"},
-                                  "id": {"enum": sorted(recipes.PANEL_ACTIONS)},
+                                  "id": {"enum": sorted(recipes.panel_actions_for(schema_version))},
                                   "label": _label(16)}))
         if schema_version >= 7:
             nodes.append(_object({"type": {"const": "control"},
@@ -118,18 +118,24 @@ def _properties(schema_version: int) -> dict[str, dict[str, Any]]:
     if schema_version < 4:
         return properties
 
-    menu_content = _object({"type": {"enum": ["actions", "favorites", "apps-list", "apps-grid"]},
-                            "title": _label(24), "limit": _integer(1, 4)})
+    start = schema_version >= 13
+    menu_content = _object({"type": {"enum": ["actions", "favorites", "apps-list", "apps-grid"]
+                                     + (list(recipes.START_CONTENT_KINDS) if start else [])},
+                            "title": _label(24),
+                            "limit": _integer(1, recipes.MAX_START_FREQUENT if start else 4)})
     menu_fields: dict[str, Any] = {
         "title": _label(24),
-        # The full parser restricts eight actions to the themed Luna Places group.
-        "actions": _array({"enum": sorted(recipes.MENU_ACTIONS)}, 1,
+        # The full parser restricts eight actions to the themed Luna Places
+        # group and, from v13, twelve to the XP Start right column.
+        "actions": _array({"enum": sorted(recipes.menu_actions_for(schema_version))}, 1,
+                          recipes.MAX_START_RIGHT_ACTIONS if start else
                           8 if schema_version >= 12 else 4, unique=True),
     }
     if schema_version >= 6:
         menu_fields["content"] = _array(menu_content, 1, 2)
     properties["/menu/groups"] = _array(_object(
-        menu_fields, required=("title", "actions")), 1, 4)
+        menu_fields, required=("title", "actions")), 1,
+        recipes.MAX_START_GROUPS if start else 4)
     properties["/menu/title"] = _label(32)
     if schema_version >= 6:
         properties["/menu/presentation"] = {"enum": ["tabs", "sidebar"]
@@ -217,8 +223,8 @@ def _properties(schema_version: int) -> dict[str, dict[str, Any]]:
 
 def describe(schema_version: int) -> dict[str, Any]:
     """Return a standalone, read-only edit JSON Schema for one recipe version."""
-    if type(schema_version) is not int or not 1 <= schema_version <= 12:
-        raise ValueError("Creator edit schema requires recipe schema v1–v12")
+    if type(schema_version) is not int or not 1 <= schema_version <= 13:
+        raise ValueError("Creator edit schema requires recipe schema v1–v13")
     properties = _properties(schema_version)
     alternatives = [_object({"op": {"const": "set"}, "path": {"const": path},
                              "value": constraint})

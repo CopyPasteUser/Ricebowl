@@ -290,7 +290,8 @@ dbus-run-session -- sh -eu -c '
     # visible replacement is still painted when no font can be used.
     command -v grim >/dev/null
     shot() {
-        sleep 0.4; grim -g "577,359 306x32" "$runtime/$1.png"
+        # Run field origin: dialog (459,253) above the 30 px v13 Luna taskbar.
+        sleep 0.4; grim -g "577,364 306x32" "$runtime/$1.png"
         # Gallery aid: the whole real output frame next to the field crop.
         if [ -n "${SG5_KEEP_DIR:-}" ]; then grim "$SG5_KEEP_DIR/full-$1.png"; fi
     }

@@ -2,6 +2,7 @@
 //! No session takeover: launch only inside an already running Wayland session.
 
 use std::{
+    borrow::Cow,
     error::Error,
     io::Write,
     os::fd::{AsFd, FromRawFd, OwnedFd},
@@ -5089,15 +5090,24 @@ impl RicePlate {
                     self.menu_state.first_action_row_for(rows)
                 };
                 for (index, action) in menu_actions.into_iter().enumerate().skip(first).take(rows) {
-                    let (label, enabled) = ControlFeedback::menu_accessibility(
-                        action,
-                        &self.menu_state.label(action),
-                        &self.system_status,
-                        self.control_pending,
-                        self.control_result,
-                        self.control_sender.is_some(),
-                        logout_available(),
-                    );
+                    let pending = recipe::START_MENU_ACTIONS.contains(&action)
+                        && !self.menu_state.action_available(action, logout_available());
+                    let (label, enabled) = if pending {
+                        (
+                            format!("{}, unavailable", self.menu_state.label(action)),
+                            false,
+                        )
+                    } else {
+                        ControlFeedback::menu_accessibility(
+                            action,
+                            &self.menu_state.label(action),
+                            &self.system_status,
+                            self.control_pending,
+                            self.control_result,
+                            self.control_sender.is_some(),
+                            logout_available(),
+                        )
+                    };
                     model.add(
                         20_500 + index as u64,
                         20_000,
@@ -6562,6 +6572,54 @@ impl RicePlate {
             self.toggle_show_desktop(qh);
             return;
         }
+        if matches!(action, "internet" | "email") {
+            // Schema-v13 Start/Quick Launch: only a real discovered XDG
+            // application is launched (see native_menu::BROWSER_APPS).
+            self.menu_state.refresh_apps();
+            if let Some(app) = self
+                .menu_state
+                .default_app(action)
+                .map(|app| app.action.clone())
+            {
+                self.activate_action(&app, qh);
+            } else {
+                eprintln!("RicePlate: no installed application for {action}");
+                self.menu_state.notice = Some(if action == "internet" {
+                    "No web browser installed"
+                } else {
+                    "No e-mail app installed"
+                });
+                if self.menu_state.visible {
+                    self.redraw_menu(qh);
+                } else {
+                    self.show_failure(osd::Failure::AppStart);
+                }
+            }
+            return;
+        }
+        if action == "search" {
+            if self.menu_state.visible {
+                self.menu_state.start_search();
+                self.redraw_menu(qh);
+            }
+            return;
+        }
+        if native_menu::START_PENDING_ACTIONS.contains(&action) {
+            // Recent documents, printers and the Turn Off dialog land in
+            // LX3/LX4. Say so; never close the menu as if something ran.
+            eprintln!("RicePlate: {action} is not available in this build");
+            self.menu_state.notice = Some("Not available yet");
+            if self.menu_state.visible {
+                self.redraw_menu(qh);
+            }
+            return;
+        }
+        // The v13 footer identifier; its confirmation dialog arrives with LX3.
+        let action = if action == "log-off" {
+            "logout"
+        } else {
+            action
+        };
         if matches!(action, "run" | "help") {
             // The schema permits these only in the themed columns profile.
             if self.recipe.menu.as_ref().is_some_and(|menu| {
@@ -10235,7 +10293,9 @@ fn paint_compact_menu_state(
             state.visible_label(menu, action, !logout_disabled),
             visual,
         );
-        let unavailable = logout_disabled || control_disabled;
+        let pending = recipe::START_MENU_ACTIONS.contains(action)
+            && !state.action_available(action, logout_available());
+        let unavailable = logout_disabled || control_disabled || pending;
         let pinned = state.pins.iter().any(|pin| pin.as_str() == *action);
         let text = format!("{}{}", if pinned { "* " } else { "" }, label);
         let limit = width.saturating_sub(24) / (8 * style.font_scale);
@@ -10417,7 +10477,9 @@ fn paint_menu_state(
         // system/session commands on a pale-blue right-hand shelf.
         if luna_columns {
             menu_chrome::shelf(canvas, menu.palette.unwrap());
-            menu_chrome::left_all_programs_rule(canvas);
+            if menu.start.is_none() {
+                menu_chrome::left_all_programs_rule(canvas);
+            }
         } else {
             fill_rect(
                 canvas,
@@ -10547,8 +10609,29 @@ fn paint_menu_state(
     }
     if let Some(sections) = state.composed_sections(menu) {
         let mut right_group_seen = false;
+        let start = columns && menu.start.is_some();
+        if start {
+            // XP etched rule above the real All Programs tile.
+            menu_chrome::left_rule(canvas, native_menu::START_ALL_PROGRAMS_Y - 4);
+        }
         for section in sections {
-            if luna_columns && columns && section.x >= native_menu::COLUMNS_SPLIT {
+            if start {
+                // v13 Start: no painted headings (titles stay AT-SPI names);
+                // `top` is the separator line between consecutive blocks.
+                if section.x >= native_menu::COLUMNS_SPLIT {
+                    if right_group_seen {
+                        menu_chrome::system_group_rule(canvas, section.top);
+                    }
+                    right_group_seen = true;
+                } else if section.kind == recipe::MenuContentKind::Frequent
+                    && section
+                        .items
+                        .first()
+                        .is_some_and(|tile| tile.y > section.top + 1)
+                {
+                    menu_chrome::left_rule(canvas, section.top);
+                }
+            } else if luna_columns && columns && section.x >= native_menu::COLUMNS_SPLIT {
                 if right_group_seen {
                     let dense = section.items.first().is_some_and(|tile| {
                         tile.height <= native_menu::COLUMNS_RIGHT_DENSE_ROW_HEIGHT
@@ -10563,7 +10646,7 @@ fn paint_menu_state(
             // XP's frequent-program pane has no stacked section headings:
             // the white list begins directly below the account banner.
             // Other recipes and the blue system shelf retain their labels.
-            if !(luna_columns && columns && section.x < native_menu::COLUMNS_SPLIT) {
+            if !(start || luna_columns && columns && section.x < native_menu::COLUMNS_SPLIT) {
                 draw_rice_text(
                     canvas,
                     width,
@@ -10582,6 +10665,8 @@ fn paint_menu_state(
                         "No installed apps"
                     }
                     recipe::MenuContentKind::Actions => "No actions",
+                    recipe::MenuContentKind::Pinned => "No pinned items",
+                    recipe::MenuContentKind::Frequent => "No programs yet",
                 };
                 draw_rice_text(
                     canvas,
@@ -10613,7 +10698,9 @@ fn paint_menu_state(
                     state.visible_label(menu, tile.action, logout_available()),
                     visual,
                 );
-                let tile_fg = if disabled_control && style.disabled != 0 {
+                let pending = recipe::START_MENU_ACTIONS.contains(&tile.action)
+                    && !state.action_available(tile.action, logout_available());
+                let tile_fg = if (disabled_control || pending) && style.disabled != 0 {
                     style.disabled
                 } else if columns && tile.index == state.selected {
                     header_fg
@@ -10771,13 +10858,17 @@ fn paint_menu_state(
                         selection,
                     );
                 }
+                let pending = recipe::START_MENU_ACTIONS.contains(&action)
+                    && !state.action_available(action, logout_available());
                 let base_label = if action == "logout" && !logout_available() {
-                    "Log out (unavailable)"
+                    Cow::Borrowed("Log out (unavailable)")
+                } else if pending {
+                    Cow::Owned(format!("{} (unavailable)", state.label(action)))
                 } else {
-                    state.label(action)
+                    Cow::Borrowed(state.label(action))
                 };
                 let (label, disabled_control) =
-                    menu_control_presentation(action, base_label, visual);
+                    menu_control_presentation(action, &base_label, visual);
                 let pinned = state.pins.iter().any(|pin| pin.as_str() == action);
                 let max_chars = (if sidebar {
                     if pinned {
@@ -16878,8 +16969,9 @@ mod tests {
 
     #[test]
     fn luna_columns_render_separate_visible_panes_with_real_selection() {
+        // The schema-v12 Luna layout stays supported for owner-private recipes.
         let style = recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -16909,6 +17001,67 @@ mod tests {
         paint_menu(&mut canvas, menu, &style, &state);
         assert_eq!(pixel(&canvas, 176, 80), palette.header); // current right action
         assert_ne!(pixel(&canvas, 12, 205), palette.header);
+    }
+
+    #[test]
+    fn v13_start_bridge_paints_separators_and_disabled_pending_actions() {
+        let style = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = native_menu::MenuState::default();
+        state.open();
+        let width = native_menu::WIDTH;
+        let height = native_menu::HEIGHT;
+        let mut canvas = vec![0; (width * height * 4) as usize];
+        paint_menu(&mut canvas, menu, &style, &state);
+        let pixel = |x: u32, y: u32| {
+            let offset = ((y * width + x) * 4) as usize;
+            u32::from_le_bytes(canvas[offset..offset + 4].try_into().unwrap())
+        };
+        let sections = state.composed_sections(menu).unwrap();
+        let right: Vec<_> = sections
+            .iter()
+            .filter(|section| section.x >= native_menu::COLUMNS_SPLIT)
+            .collect();
+        for section in &right[1..] {
+            assert_eq!(
+                pixel(native_menu::COLUMNS_SPLIT + 20, section.top),
+                0xffa7_c5e8
+            );
+        }
+        // Etched rule above the real All Programs tile.
+        assert_eq!(
+            pixel(20, native_menu::START_ALL_PROGRAMS_Y - 4),
+            0xffbd_bab0
+        );
+        let tile = |action: &str| {
+            sections
+                .iter()
+                .flat_map(|section| section.items.iter())
+                .find(|tile| tile.action == action)
+                .map(|tile| (tile.x, tile.y, tile.width, tile.height))
+                .unwrap()
+        };
+        let has_colour = |(x, y, w, h): (u32, u32, u32, u32), colour: u32| {
+            (y..y + h).any(|row| (x..x + w).any(|column| pixel(column, row) == colour))
+        };
+        assert_ne!(style.disabled, 0);
+        // No backend yet: painted with the recipe's disabled token.
+        for pending in ["recent-documents", "printers"] {
+            assert!(has_colour(tile(pending), style.disabled), "{pending}");
+        }
+        // No browser discovered in this test: Internet is shown unavailable.
+        assert!(has_colour(tile("internet"), style.disabled));
+        for real in ["documents", "settings", "run"] {
+            assert!(!has_colour(tile(real), style.disabled), "{real}");
+        }
+        // XP has no section headings: the first right row starts directly
+        // under the account banner instead of below a "Places" caption.
+        assert_eq!(right[0].items[0].y, 44);
+        assert_eq!(height, 304);
     }
 
     #[test]

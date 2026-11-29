@@ -95,7 +95,10 @@ pub fn load() -> Options {
 }
 
 pub fn is_quick_launch(id: &str) -> bool {
-    matches!(id, "applications" | "terminal" | "show-desktop")
+    matches!(
+        id,
+        "applications" | "terminal" | "show-desktop" | "internet" | "email"
+    )
 }
 
 pub fn panel_height(options: Options, collapsed: bool, full_height: u32) -> u32 {

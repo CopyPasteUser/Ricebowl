@@ -53,7 +53,7 @@ class RecipeTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}):
                 shipped = recipes.load("xp-luna-columns")
                 self.assertEqual(shipped.recipe_id, "xp-luna-columns")
-                self.assertEqual(shipped.schema_version, 12)
+                self.assertEqual(shipped.schema_version, 13)
                 self.assertEqual(shipped.menu_presentation, "columns")
                 self.assertEqual(recipes.native_token("xp-luna-columns"), "xp-luna-columns")
                 exported = Path(folder) / "shipped.json"

@@ -1,5 +1,5 @@
 {
-  "schema_version": 12,
+  "schema_version": 13,
   "id": "xp-luna-columns",
   "name": "XP Luna Columns (RiceBowl Wayland)",
   "components": [
@@ -18,7 +18,7 @@
   ],
   "panel": {
     "position": "bottom",
-    "height": 40,
+    "height": 30,
     "metrics": {
       "launcher_width": 94,
       "task_width": 156,
@@ -108,40 +108,54 @@
       {
         "title": "Programs",
         "actions": [
-          "applications",
-          "terminal"
+          "internet",
+          "email",
+          "applications"
         ],
         "content": [
           {
-            "type": "actions",
-            "title": "Programs",
+            "type": "pinned",
+            "title": "Pinned",
             "limit": 2
           },
           {
-            "type": "apps-list",
-            "title": "Installed Apps",
-            "limit": 4
+            "type": "frequent",
+            "title": "Frequent",
+            "limit": 6
           }
         ]
       },
       {
-        "title": "Places",
+        "title": "My Places",
         "actions": [
           "documents",
-          "computer",
+          "recent-documents",
           "pictures",
           "music",
+          "computer"
+        ]
+      },
+      {
+        "title": "System",
+        "actions": [
           "settings",
-          "notifications",
+          "printers",
+          "notifications"
+        ]
+      },
+      {
+        "title": "Help",
+        "actions": [
           "help",
+          "search",
           "run"
         ]
       },
       {
         "title": "Session",
         "actions": [
-          "lock",
-          "logout"
+          "log-off",
+          "turn-off"
         ]
       }
     ]

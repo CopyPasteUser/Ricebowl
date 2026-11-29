@@ -15751,8 +15751,8 @@
   },
   {
    "path": "examples/wayland/xp-luna-columns.json",
-   "sha256": "caf034866a705b7fd2b3697dbbbb0838a744447b853fb5746f330014e46e0a30",
-   "size": 5389,
+   "sha256": "a0fcb687e48f436b530a88deb897f72d05d3404ce518cd443f262086a35cf86f",
+   "size": 5624,
    "category": "recipe-pack",
    "rices": [
     "winxp"

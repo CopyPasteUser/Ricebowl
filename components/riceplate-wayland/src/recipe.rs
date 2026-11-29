@@ -30,6 +30,82 @@ pub const DESKTOP_WIDGET_HEIGHT: u32 = 96;
 const MAX_DESKTOP_WIDGETS: usize = 4;
 const MAX_COMPONENT_DEFINITIONS: usize = 8;
 
+/// Fixed menu action identifiers through schema v12. `macrice/de/recipes.py`
+/// keeps the identical vocabulary; tests/test_recipe_v13_parity.py checks it.
+pub const MENU_ACTIONS: &[&str] = &[
+    "applications",
+    "terminal",
+    "lock",
+    "logout",
+    "documents",
+    "computer",
+    "pictures",
+    "music",
+    "wifi-toggle",
+    "bluetooth-toggle",
+    "audio-mute",
+    "audio-up",
+    "audio-down",
+    "notifications",
+    "settings",
+    "clip-history",
+    "help",
+    "run",
+];
+/// Schema v13 XP Start vocabulary, valid only in a v13 Start menu (themed
+/// columns). A renderer maps each identifier to a real backend or shows it
+/// unavailable; recipes never name commands, handlers, paths or URLs.
+pub const START_MENU_ACTIONS: &[&str] = &[
+    "internet",
+    "email",
+    "recent-documents",
+    "printers",
+    "search",
+    "network",
+    "turn-off",
+    "log-off",
+];
+/// Session commands a Start menu may only present in its footer group.
+pub const START_FOOTER_ONLY_ACTIONS: &[&str] = &["turn-off", "log-off"];
+pub const START_FOOTER_ACTIONS: &[&str] = &["log-off", "turn-off", "lock", "logout"];
+/// Schema v13 Quick Launch panel actions, resolved to the real web browser /
+/// mail client or reported unavailable.
+pub const QUICK_LAUNCH_ACTIONS: &[&str] = &["internet", "email"];
+pub const MAX_START_GROUPS: usize = 6;
+pub const MAX_START_RIGHT_ACTIONS: usize = 12;
+pub const MAX_START_FOOTER_ACTIONS: usize = 2;
+pub const MAX_START_PINNED: usize = 4;
+pub const MAX_START_FREQUENT: usize = 8;
+pub const MAX_START_LEFT_ITEMS: usize = 10;
+const PANEL_ACTIONS: &[&str] = &[
+    "applications",
+    "terminal",
+    "settings",
+    "lock",
+    "clip-history",
+    "show-desktop",
+];
+
+/// The validated schema-v13 XP Start structure (`NativeMenu::start`). The
+/// same data also remains in `NativeMenu::groups` (group 0 = programs column,
+/// groups 1..n-1 = right blocks, last = footer) for search, pins and AT-SPI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartMenu {
+    /// Fixed pinned actions at the top of the programs column, in order
+    /// (e.g. `internet`, `email`). `applications` is not included: it is
+    /// always the column's final "All Programs" entry.
+    pub pinned: Vec<String>,
+    /// Pinned rows reserved in total (0 = no pinned area). Rows after
+    /// `pinned.len()` are for the user's own pins.
+    pub pinned_limit: usize,
+    /// Most-frequently-used program rows (0 = no frequent area).
+    pub frequent_limit: usize,
+    /// Right-column blocks; draw a separator between consecutive blocks.
+    pub right: Vec<Vec<String>>,
+    /// Footer session actions, from `START_FOOTER_ACTIONS`.
+    pub footer: Vec<String>,
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct DesktopIcon {
     pub label: String,
@@ -83,6 +159,8 @@ pub struct NativeMenu {
     pub groups: Vec<NativeMenuGroup>,
     pub presentation: MenuPresentation,
     pub palette: Option<MenuPalette>,
+    /// Present only for a schema-v13 Start menu (themed columns).
+    pub start: Option<StartMenu>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -127,6 +205,10 @@ pub enum MenuContentKind {
     Favorites,
     AppsList,
     AppsGrid,
+    /// v13 Start: the group's fixed pinned actions, then user pins.
+    Pinned,
+    /// v13 Start: most frequently used discovered applications.
+    Frequent,
 }
 
 #[derive(Debug, Clone)]
@@ -739,27 +821,7 @@ fn validate_menu(menu: &Menu, version: u32) -> Result<(), Box<dyn Error>> {
                 && (version < 12
                     || menu.presentation.as_deref() != Some("columns")
                     || menu.colors.is_none()))
-                || ![
-                    "applications",
-                    "terminal",
-                    "lock",
-                    "logout",
-                    "documents",
-                    "computer",
-                    "pictures",
-                    "music",
-                    "wifi-toggle",
-                    "bluetooth-toggle",
-                    "audio-mute",
-                    "audio-up",
-                    "audio-down",
-                    "notifications",
-                    "settings",
-                    "clip-history",
-                    "help",
-                    "run",
-                ]
-                .contains(&action.as_str())
+                || !MENU_ACTIONS.contains(&action.as_str())
                 || !seen.insert(action.as_str())
             {
                 return Err("Menu contains unsupported or duplicate action".into());
@@ -767,6 +829,94 @@ fn validate_menu(menu: &Menu, version: u32) -> Result<(), Box<dyn Error>> {
         }
     }
     Ok(())
+}
+
+/// Schema v13 themed columns use the XP Start structure (RICEPACK_SPEC.md).
+fn is_start_menu(menu: &Menu, version: u32) -> bool {
+    version >= 13 && menu.presentation.as_deref() == Some("columns") && menu.colors.is_some()
+}
+
+/// Mirrors `_parse_start_menu` in macrice/de/recipes.py rule for rule.
+fn validate_start_menu(menu: &Menu) -> Result<StartMenu, Box<dyn Error>> {
+    if !safe_label(&menu.title, 32) || !(3..=MAX_START_GROUPS).contains(&menu.groups.len()) {
+        return Err("Start menu needs a safe title and 3-6 groups".into());
+    }
+    let last = menu.groups.len() - 1;
+    let mut seen = HashSet::new();
+    let mut right_total = 0;
+    for (index, group) in menu.groups.iter().enumerate() {
+        let (left, footer) = (index == 0, index == last);
+        let limit = if left {
+            MAX_START_PINNED + 1
+        } else if footer {
+            MAX_START_FOOTER_ACTIONS
+        } else {
+            MAX_START_RIGHT_ACTIONS
+        };
+        if !safe_label(&group.title, 24)
+            || !(1..=limit).contains(&group.actions.len())
+            || group.content.is_some() != left
+        {
+            return Err("Invalid Start menu group".into());
+        }
+        for action in &group.actions {
+            let id = action.as_str();
+            if !(MENU_ACTIONS.contains(&id) || START_MENU_ACTIONS.contains(&id))
+                || !seen.insert(id)
+                || (footer && !START_FOOTER_ACTIONS.contains(&id))
+                || (!footer && START_FOOTER_ONLY_ACTIONS.contains(&id))
+            {
+                return Err("Start menu contains unsupported or duplicate action".into());
+            }
+        }
+        if !left && !footer {
+            right_total += group.actions.len();
+        }
+    }
+    if right_total > MAX_START_RIGHT_ACTIONS {
+        return Err("Start menu right column exceeds twelve actions".into());
+    }
+    let programs = &menu.groups[0];
+    if programs.actions.last().map(String::as_str) != Some("applications") {
+        return Err("Start menu programs column must end with applications".into());
+    }
+    let sections = programs.content.as_deref().unwrap_or_default();
+    if !(1..=2).contains(&sections.len()) {
+        return Err("Start menu content requires one or two sections".into());
+    }
+    let (mut pinned_limit, mut frequent_limit) = (0, 0);
+    for (position, section) in sections.iter().enumerate() {
+        let limit = usize::from(section.limit);
+        let valid = match section.kind.as_str() {
+            "pinned" if position == 0 && (1..=MAX_START_PINNED).contains(&limit) => {
+                pinned_limit = limit;
+                true
+            }
+            "frequent" if frequent_limit == 0 && (1..=MAX_START_FREQUENT).contains(&limit) => {
+                frequent_limit = limit;
+                true
+            }
+            _ => false,
+        };
+        if !valid || !safe_label(&section.title, 24) {
+            return Err("Invalid, repeated or out-of-order Start content".into());
+        }
+    }
+    let pinned = programs.actions[..programs.actions.len() - 1].to_vec();
+    // Every fixed pinned action is visible; spare slots are for user pins.
+    if pinned.len() > pinned_limit || pinned_limit + frequent_limit > MAX_START_LEFT_ITEMS {
+        return Err("Start menu pinned/frequent budget is inconsistent".into());
+    }
+    Ok(StartMenu {
+        pinned,
+        pinned_limit,
+        frequent_limit,
+        right: menu.groups[1..last]
+            .iter()
+            .map(|group| group.actions.clone())
+            .collect(),
+        footer: menu.groups[last].actions.clone(),
+    })
 }
 
 fn validate_icons(icons: Vec<DesktopIconInput>) -> Result<Vec<DesktopIcon>, Box<dyn Error>> {
@@ -910,15 +1060,8 @@ fn expand_layout(
                 ]
                 .contains(&id.as_str())
             } else {
-                [
-                    "applications",
-                    "terminal",
-                    "settings",
-                    "lock",
-                    "clip-history",
-                    "show-desktop",
-                ]
-                .contains(&id.as_str())
+                PANEL_ACTIONS.contains(&id.as_str())
+                    || (version >= 13 && QUICK_LAUNCH_ACTIONS.contains(&id.as_str()))
             };
             if version < (if control { 7 } else { 6 })
                 || !supported
@@ -976,7 +1119,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
     }
     let recipe: Recipe = serde_json::from_str(raw)?;
     let id = recipe.id.as_bytes();
-    if !(1..=12).contains(&recipe.schema_version)
+    if !(1..=13).contains(&recipe.schema_version)
         || id.len() < 2
         || id.len() > 32
         || !id[0].is_ascii_lowercase()
@@ -993,13 +1136,13 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         return Err("RicePlate recipe metadata or dimensions are invalid".into());
     }
     let components = match (recipe.schema_version, recipe.components) {
-        (9 | 10 | 11 | 12, Some(definitions)) => validate_components(definitions)?,
+        (9..=13, Some(definitions)) => validate_components(definitions)?,
         (1..=8, None) => Vec::new(),
         _ => return Err("Component library requires schema v9".into()),
     };
     let widths = match (recipe.schema_version, recipe.panel.metrics) {
         (1, None) => [LAUNCHER_WIDTH, TASK_WIDTH, CLOCK_WIDTH],
-        (2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12, Some(metrics))
+        (2..=13, Some(metrics))
             if (64..=256).contains(&metrics.launcher_width)
                 && (96..=256).contains(&metrics.task_width)
                 && (64..=256).contains(&metrics.clock_width) =>
@@ -1045,7 +1188,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
                 }
             }
         }
-        (3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12, None, Some(layout)) => {
+        (3..=13, None, Some(layout)) => {
             let source = [layout.start, layout.center, layout.end];
             let mut counts = [0_usize, 0_usize];
             for (index, nodes) in source.iter().enumerate() {
@@ -1077,7 +1220,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
     let mut task_radius = 4;
     let (font_scale, font_bold, item_spacing, hover, focus, disabled) =
         match (recipe.schema_version, recipe.appearance) {
-            (10 | 11 | 12, Some(value))
+            (10..=13, Some(value))
                 if (1..=2).contains(&value.font_scale)
                     && ["regular", "bold"].contains(&value.font_weight.as_str())
                     && value.item_spacing <= 16 =>
@@ -1095,7 +1238,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
             _ => return Err("Appearance requires validated schema v10 tokens".into()),
         };
     let artwork = match (recipe.schema_version, recipe.artwork) {
-        (11 | 12, Some(value)) => Some(ArtworkSelection {
+        (11..=13, Some(value)) => Some(ArtworkSelection {
             font: if recipe.schema_version >= 12 && value.font == "builtin-luna-ui" {
                 Some(value.font.clone())
             } else {
@@ -1111,7 +1254,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         _ => return Err("Visual artwork requires the complete schema v11 contract".into()),
     };
     let launcher = match (recipe.schema_version, recipe.panel.launcher) {
-        (12, Some(value)) if safe_label(&value.label, 16) && value.radius <= 20 => {
+        (12 | 13, Some(value)) if safe_label(&value.label, 16) && value.radius <= 20 => {
             Some(LauncherDecoration {
                 label: value.label,
                 background: color(&value.background)?,
@@ -1119,13 +1262,13 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
                 radius: value.radius,
             })
         }
-        (1..=12, None) => None,
+        (1..=13, None) => None,
         _ => return Err("Launcher decoration requires bounded schema v12 tokens".into()),
     };
     let mut desktop_icons = Vec::new();
     let mut native_menu = None;
     let composition = match (recipe.schema_version, recipe.composition) {
-        (8 | 9 | 10 | 11 | 12, Some(input)) => Some(validate_composition(
+        (8..=13, Some(input)) => Some(validate_composition(
             input,
             &components,
             recipe.schema_version,
@@ -1140,16 +1283,15 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         recipe.tokens,
         recipe.responsive,
     ) {
-        (
-            version @ (4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12),
-            Some(menu),
-            Some(desktop),
-            Some(tokens),
-            Some(responsive),
-        ) => {
-            validate_menu(&menu, version)?;
+        (version @ 4..=13, Some(menu), Some(desktop), Some(tokens), Some(responsive)) => {
+            let start = if is_start_menu(&menu, version) {
+                Some(validate_start_menu(&menu)?)
+            } else {
+                validate_menu(&menu, version)?;
+                None
+            };
             let palette = match (version, menu.colors) {
-                (12, Some(value)) => Some(MenuPalette {
+                (12 | 13, Some(value)) => Some(MenuPalette {
                     background: color(&value.background)?,
                     foreground: color(&value.foreground)?,
                     header: color(&value.header)?,
@@ -1162,6 +1304,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
             native_menu = Some(NativeMenu {
                 title: menu.title,
                 palette,
+                start,
                 presentation: match menu.presentation.as_deref() {
                     Some("sidebar") => MenuPresentation::Sidebar,
                     Some("columns") => MenuPresentation::Columns,
@@ -1182,6 +1325,8 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
                                         "favorites" => MenuContentKind::Favorites,
                                         "apps-list" => MenuContentKind::AppsList,
                                         "apps-grid" => MenuContentKind::AppsGrid,
+                                        "pinned" => MenuContentKind::Pinned,
+                                        "frequent" => MenuContentKind::Frequent,
                                         _ => unreachable!("validated menu content source"),
                                     };
                                     NativeMenuContent {
@@ -1197,7 +1342,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
             });
             desktop_icons = match (version, desktop.icons) {
                 (4, None) => Vec::new(),
-                (5 | 6 | 7 | 8 | 9 | 10 | 11 | 12, Some(icons)) => validate_icons(icons)?,
+                (5..=13, Some(icons)) => validate_icons(icons)?,
                 _ => return Err("Schema v5 requires icons; v4 forbids them".into()),
             };
             let bundled = [
@@ -1607,6 +1752,148 @@ mod tests {
     const APPEARANCE_V10: &str =
         include_str!("../../../tests/fixtures/riceplate-appearance-v10.json");
     const XP_LUNA_V12: &str = include_str!("../../../examples/wayland/xp-luna.json");
+    const XP_LUNA_COLUMNS_V12: &str =
+        include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json");
+    const XP_LUNA_COLUMNS: &str = include_str!("../../../examples/wayland/xp-luna-columns.json");
+
+    fn repository_file(relative: &str) -> String {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        std::fs::read_to_string(root.join(relative)).unwrap()
+    }
+
+    /// The fixture op language shared with tests/test_recipe_v13_parity.py.
+    fn apply_ops(mut document: serde_json::Value, ops: &[serde_json::Value]) -> serde_json::Value {
+        for op in ops {
+            let pointer = op[1].as_str().unwrap();
+            let (parent, key) = pointer.rsplit_once('/').unwrap();
+            let key = key.replace("~1", "/").replace("~0", "~");
+            let container = document.pointer_mut(parent).unwrap();
+            match (op[0].as_str().unwrap(), container) {
+                ("set", serde_json::Value::Array(items)) => {
+                    let index: usize = key.parse().unwrap();
+                    if index == items.len() {
+                        items.push(op[2].clone());
+                    } else {
+                        items[index] = op[2].clone();
+                    }
+                }
+                ("set", serde_json::Value::Object(map)) => {
+                    map.insert(key, op[2].clone());
+                }
+                ("delete", serde_json::Value::Array(items)) => {
+                    items.remove(key.parse::<usize>().unwrap());
+                }
+                ("delete", serde_json::Value::Object(map)) => {
+                    map.remove(&key).unwrap();
+                }
+                (name, _) => panic!("unsupported fixture op {name}"),
+            }
+        }
+        document
+    }
+
+    fn start_json(start: &StartMenu) -> serde_json::Value {
+        serde_json::json!({
+            "pinned": start.pinned,
+            "pinned_limit": start.pinned_limit,
+            "frequent_limit": start.frequent_limit,
+            "right": start.right,
+            "footer": start.footer,
+        })
+    }
+
+    #[test]
+    fn v13_shared_fixture_cases_match_python() {
+        let cases: serde_json::Value =
+            serde_json::from_str(&repository_file("tests/fixtures/recipe-v13/cases.json")).unwrap();
+        assert_eq!(cases["fixture_version"], 1);
+        let list = cases["cases"].as_array().unwrap();
+        assert!(list.len() >= 40);
+        for case in list {
+            let name = case["name"].as_str().unwrap();
+            let base: serde_json::Value =
+                serde_json::from_str(&repository_file(case["base"].as_str().unwrap())).unwrap();
+            let document = apply_ops(base, case["ops"].as_array().unwrap());
+            let raw = serde_json::to_string_pretty(&document).unwrap();
+            let result = parse(&raw, None);
+            assert_eq!(
+                result.is_ok(),
+                case["valid"].as_bool().unwrap(),
+                "{name}: {:?}",
+                result.as_ref().err().map(ToString::to_string)
+            );
+            if let (Ok(style), Some(expected)) = (result, case.get("start")) {
+                let start = style.menu.as_ref().and_then(|menu| menu.start.as_ref());
+                assert_eq!(
+                    start.map(start_json).unwrap_or(serde_json::Value::Null),
+                    *expected,
+                    "{name}"
+                );
+            }
+        }
+        for case in cases["raw_cases"].as_array().unwrap() {
+            let raw = repository_file(&format!(
+                "tests/fixtures/recipe-v13/{}",
+                case["file"].as_str().unwrap()
+            ));
+            assert!(parse(&raw, None).is_err());
+            let control = raw.replacen(case["control_remove"].as_str().unwrap(), "", 1);
+            assert_ne!(control, raw);
+            assert_eq!(parse(&control, None).unwrap().id, "duplicate-start");
+        }
+    }
+
+    #[test]
+    fn v13_oversize_limit_and_exposed_start_structure() {
+        let trimmed = XP_LUNA_COLUMNS.trim_end_matches('\n');
+        let exact = format!("{trimmed}{}", " ".repeat(MAX_RECIPE_BYTES - trimmed.len()));
+        assert!(parse(&exact, Some("xp-luna-columns")).is_ok());
+        assert!(parse(&format!("{exact} "), Some("xp-luna-columns")).is_err());
+
+        let style = parse(XP_LUNA_COLUMNS, Some("xp-luna-columns")).unwrap();
+        assert_eq!(style.height, 30, "decision D3: 30 px Luna taskbar");
+        let menu = style.menu.as_ref().unwrap();
+        let start = menu.start.as_ref().unwrap();
+        assert_eq!(start.pinned, ["internet", "email"]);
+        assert_eq!((start.pinned_limit, start.frequent_limit), (2, 6));
+        assert_eq!(start.right.len(), 3);
+        assert_eq!(start.footer, ["log-off", "turn-off"]);
+        let kinds: Vec<_> = menu.groups[0]
+            .content
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|section| section.kind)
+            .collect();
+        assert_eq!(kinds, [MenuContentKind::Pinned, MenuContentKind::Frequent]);
+        // The groups stay the canonical flat list for search, pins and AT-SPI.
+        assert_eq!(menu.groups.len(), 5);
+        assert_eq!(menu.groups[4].actions, start.footer);
+
+        // A frozen v12 Luna file keeps its v12 meaning, with no Start layout.
+        let v12 = parse(XP_LUNA_COLUMNS_V12, Some("xp-luna-columns")).unwrap();
+        assert_eq!(v12.height, 40);
+        assert!(v12.menu.as_ref().unwrap().start.is_none());
+        for source in [XP_LUNA_V12, ACTIONS_V6, CONTROLS_V7, APPEARANCE_V10] {
+            assert!(parse(source, None).unwrap().menu.unwrap().start.is_none());
+        }
+        // Quick Launch identifiers are v13-only panel actions.
+        let mut value: serde_json::Value = serde_json::from_str(XP_LUNA_COLUMNS).unwrap();
+        value["panel"]["layout"]["start"][3] =
+            serde_json::json!({"type": "action", "id": "internet", "label": "Internet"});
+        value["responsive"]["compact_layout"]["start"][2] =
+            serde_json::json!({"type": "action", "id": "internet", "label": "Internet"});
+        let quick = parse(&value.to_string(), None).unwrap();
+        assert!(quick
+            .actions
+            .iter()
+            .any(|action| action.id == "internet" && !action.control));
+        let mut legacy: serde_json::Value = serde_json::from_str(XP_LUNA_COLUMNS_V12).unwrap();
+        legacy["panel"]["layout"]["start"][3] = value["panel"]["layout"]["start"][3].clone();
+        legacy["responsive"]["compact_layout"]["start"][2] =
+            value["responsive"]["compact_layout"]["start"][2].clone();
+        assert!(parse(&legacy.to_string(), None).is_err());
+    }
 
     #[test]
     fn v12_luna_styles_are_data_driven_and_legacy_versions_fail_closed() {

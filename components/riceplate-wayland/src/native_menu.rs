@@ -11,7 +11,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::{
     installed_apps::{self, App},
     native_ime::{Pending, Preedit},
-    recipe::{MenuContentKind, MenuPresentation, NativeMenu},
+    recipe::{MenuContentKind, MenuPresentation, NativeMenu, StartMenu},
 };
 
 pub const WIDTH: u32 = 320;
@@ -124,6 +124,38 @@ pub fn compact_visible_actions(size: (u32, u32)) -> usize {
         / COMPACT_ACTION_HEIGHT) as usize)
         .clamp(1, VISIBLE_ACTIONS)
 }
+// Schema-v13 XP Start inside the existing 320x304 logical raster (a bridge
+// until LX4 paints the Start menu at output resolution). The left column
+// begins below the status line painted at y=47; All Programs keeps the v12
+// footer-adjacent hit rectangle so pointer automation stays stable.
+const START_LEFT_TOP: u32 = 58;
+const START_LEFT_BOTTOM: u32 = 236;
+pub const START_ALL_PROGRAMS_Y: u32 = 242;
+const START_ALL_PROGRAMS_HEIGHT: u32 = 28;
+const START_RIGHT_TOP: u32 = 44;
+const START_RIGHT_BOTTOM: u32 = LUNA_FOOTER_Y - 4;
+const START_SEPARATOR: u32 = 4;
+/// Real installed browsers/mail clients, in preference order. Until LX4 asks
+/// GLib for the desktop's default `x-scheme-handler/https` / `mailto` handler,
+/// `internet`/`email` resolve to the first one installed, else unavailable.
+const BROWSER_APPS: &[&str] = &[
+    "desktop:firefox.desktop",
+    "desktop:org.mozilla.firefox.desktop",
+    "desktop:chromium.desktop",
+    "desktop:chromium-browser.desktop",
+    "desktop:google-chrome.desktop",
+    "desktop:org.gnome.Epiphany.desktop",
+];
+const MAIL_APPS: &[&str] = &[
+    "desktop:thunderbird.desktop",
+    "desktop:org.mozilla.Thunderbird.desktop",
+    "desktop:org.gnome.Evolution.desktop",
+    "desktop:geary.desktop",
+    "desktop:org.gnome.Geary.desktop",
+];
+/// Start identifiers whose backend has not landed yet (LX3 power dialog,
+/// LX4 recent documents and printers). Shown disabled, never faked.
+pub const START_PENDING_ACTIONS: &[&str] = &["recent-documents", "printers", "turn-off"];
 const APP_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 const APP_REMOVED_NOTICE: &str = "Selected application is no longer available";
 const CONTENT_HEADER_HEIGHT: u32 = 14;
@@ -171,6 +203,14 @@ pub fn action_label(action: &str) -> &'static str {
         "audio-up" => "Volume +5%",
         "audio-down" => "Volume -5%",
         "notifications" => "Notifications",
+        "internet" => "Internet",
+        "email" => "E-mail",
+        "recent-documents" => "My Recent Documents",
+        "printers" => "Printers and Faxes",
+        "search" => "Search",
+        "network" => "My Network Places",
+        "turn-off" => "Turn Off Computer",
+        "log-off" => "Log Off",
         _ => "Unsupported",
     }
 }
@@ -376,6 +416,24 @@ impl MenuState {
         action: &'a str,
         logout_enabled: bool,
     ) -> &'a str {
+        if menu.start.is_some() {
+            // Short painted forms for the narrow 320px bridge raster; the full
+            // action_label() names remain for search and AT-SPI.
+            let available = self.action_available(action, logout_enabled);
+            match (action, available) {
+                ("internet", true) => return "Internet",
+                ("internet", false) => return "Internet (N/A)",
+                ("email", true) => return "E-mail",
+                ("email", false) => return "E-mail (N/A)",
+                ("recent-documents", _) => return "My Recent (N/A)",
+                ("printers", _) => return "Printers (N/A)",
+                ("turn-off", _) => return "Turn Off (N/A)",
+                ("log-off", true) => return "Log Off",
+                ("log-off", false) => return "Log Off (N/A)",
+                ("network", _) => return "My Network",
+                _ => {}
+            }
+        }
         if menu.presentation == MenuPresentation::Columns {
             match action {
                 "applications" if menu.palette.is_some() => return "All Programs",
@@ -441,22 +499,7 @@ impl MenuState {
                 }
             }
         }
-        const BROWSER: &[&str] = &[
-            "desktop:firefox.desktop",
-            "desktop:org.mozilla.firefox.desktop",
-            "desktop:chromium.desktop",
-            "desktop:chromium-browser.desktop",
-            "desktop:google-chrome.desktop",
-            "desktop:org.gnome.Epiphany.desktop",
-        ];
-        const MAIL: &[&str] = &[
-            "desktop:thunderbird.desktop",
-            "desktop:org.mozilla.Thunderbird.desktop",
-            "desktop:org.gnome.Evolution.desktop",
-            "desktop:geary.desktop",
-            "desktop:org.gnome.Geary.desktop",
-        ];
-        for candidates in [BROWSER, MAIL] {
+        for candidates in [BROWSER_APPS, MAIL_APPS] {
             if let Some(app) = candidates
                 .iter()
                 .find_map(|id| self.apps.iter().find(|app| app.action == *id))
@@ -476,6 +519,200 @@ impl MenuState {
                     break;
                 }
             }
+        }
+        result
+    }
+
+    /// The discovered XDG application behind a v13 `internet` / `email`
+    /// action (see `BROWSER_APPS`); `None` means honestly unavailable.
+    pub fn default_app(&self, action: &str) -> Option<&App> {
+        let candidates = match action {
+            "internet" => BROWSER_APPS,
+            "email" => MAIL_APPS,
+            _ => return None,
+        };
+        candidates
+            .iter()
+            .find_map(|id| self.apps.iter().find(|app| app.action == *id))
+    }
+
+    /// Whether a schema-v13 Start identifier can act right now. Every other
+    /// action keeps its existing availability handling and returns true.
+    pub fn action_available(&self, action: &str, logout_enabled: bool) -> bool {
+        match action {
+            "internet" | "email" => self.default_app(action).is_some(),
+            "log-off" => logout_enabled,
+            _ => !START_PENDING_ACTIONS.contains(&action),
+        }
+    }
+
+    /// XP "frequently used" shelf: launched apps first, then other
+    /// discovered apps, never repeating an app already pinned above.
+    /// (LX4 replaces recency with bounded launch counts.)
+    fn frequent_apps(&self, limit: usize, exclude: &[&str]) -> Vec<&str> {
+        let mut result: Vec<&str> = Vec::with_capacity(limit.min(self.apps.len()));
+        let recent = self
+            .recent_apps
+            .iter()
+            .filter_map(|id| self.apps.iter().find(|app| app.action == *id));
+        for app in recent.chain(self.apps.iter()) {
+            if result.len() == limit {
+                break;
+            }
+            let action = app.action.as_str();
+            if !exclude.contains(&action) && !result.contains(&action) {
+                result.push(action);
+            }
+        }
+        result
+    }
+
+    /// Schema-v13 Start layout: pinned, frequent, All Programs on the left;
+    /// right blocks with separators. `MenuSection::top` is the separator
+    /// line for every block after the first. Same tiles drive painting,
+    /// pointer hits, keyboard order and AT-SPI.
+    fn start_sections<'a>(
+        &'a self,
+        menu: &'a NativeMenu,
+        start: &'a StartMenu,
+    ) -> Vec<MenuSection<'a>> {
+        let programs = &menu.groups[0];
+        let sources = programs.content.as_deref().unwrap_or_default();
+        let title = |kind| {
+            sources
+                .iter()
+                .find(|source| source.kind == kind)
+                .map_or("", |source| source.title.as_str())
+        };
+        let left_width = COLUMNS_SPLIT - COLUMNS_LEFT - 8;
+        let mut result = Vec::with_capacity(3 + start.right.len());
+        let mut index = 0;
+        let pinned_rows = start.pinned.len() as u32;
+        let gap = if pinned_rows > 0 && start.frequent_limit > 0 {
+            START_SEPARATOR
+        } else {
+            0
+        };
+        let available = START_LEFT_BOTTOM - START_LEFT_TOP - gap;
+        let wanted = start.frequent_limit as u32;
+        let (pinned_height, frequent_height) = [(30, 30), (28, 22), (28, 18), (22, 18)]
+            .into_iter()
+            .find(|(pinned, frequent)| pinned_rows * pinned + wanted * frequent <= available)
+            .unwrap_or((18, 18));
+        // Bounded by the validator; at the extreme a row is dropped, never overlapped.
+        let frequent_rows =
+            wanted.min(available.saturating_sub(pinned_rows * pinned_height) / frequent_height);
+        let mut y = START_LEFT_TOP;
+        if start.pinned_limit > 0 {
+            let items = start
+                .pinned
+                .iter()
+                .enumerate()
+                .map(|(row, action)| MenuTile {
+                    action,
+                    index: index + row,
+                    x: COLUMNS_LEFT,
+                    y: y + row as u32 * pinned_height,
+                    width: left_width,
+                    height: pinned_height,
+                    grid: false,
+                })
+                .collect::<Vec<_>>();
+            index += items.len();
+            result.push(MenuSection {
+                title: title(MenuContentKind::Pinned),
+                x: COLUMNS_LEFT,
+                kind: MenuContentKind::Pinned,
+                top: y,
+                items,
+            });
+            y += pinned_rows * pinned_height + gap;
+        }
+        if start.frequent_limit > 0 {
+            let exclude: Vec<&str> = start
+                .pinned
+                .iter()
+                .filter_map(|action| self.default_app(action))
+                .map(|app| app.action.as_str())
+                .collect();
+            let items = self
+                .frequent_apps(frequent_rows as usize, &exclude)
+                .into_iter()
+                .enumerate()
+                .map(|(row, action)| MenuTile {
+                    action,
+                    index: index + row,
+                    x: COLUMNS_LEFT,
+                    y: y + row as u32 * frequent_height,
+                    width: left_width,
+                    height: frequent_height,
+                    grid: false,
+                })
+                .collect::<Vec<_>>();
+            index += items.len();
+            result.push(MenuSection {
+                title: title(MenuContentKind::Frequent),
+                x: COLUMNS_LEFT,
+                kind: MenuContentKind::Frequent,
+                top: y.saturating_sub(gap / 2 + 1),
+                items,
+            });
+        }
+        result.push(MenuSection {
+            title: &programs.title,
+            x: COLUMNS_LEFT,
+            kind: MenuContentKind::Actions,
+            top: START_ALL_PROGRAMS_Y,
+            items: vec![MenuTile {
+                action: "applications",
+                index,
+                x: COLUMNS_LEFT,
+                y: START_ALL_PROGRAMS_Y,
+                width: left_width,
+                height: START_ALL_PROGRAMS_HEIGHT,
+                grid: false,
+            }],
+        });
+        index += 1;
+        let total = start.right.iter().map(Vec::len).sum::<usize>() as u32;
+        let separators = start.right.len().saturating_sub(1) as u32;
+        let (row_height, separator) = [(28, 8), (22, START_SEPARATOR), (18, START_SEPARATOR)]
+            .into_iter()
+            .find(|(row, gap)| {
+                total * row + separators * gap <= START_RIGHT_BOTTOM - START_RIGHT_TOP
+            })
+            .unwrap_or((18, START_SEPARATOR));
+        let right_width = WIDTH - COLUMNS_RIGHT - 8;
+        let mut y = START_RIGHT_TOP;
+        for (block, (group, actions)) in menu.groups[1..].iter().zip(&start.right).enumerate() {
+            let top = if block > 0 {
+                y += separator;
+                y - separator / 2 - 1
+            } else {
+                y
+            };
+            let items = actions
+                .iter()
+                .enumerate()
+                .map(|(row, action)| MenuTile {
+                    action,
+                    index: index + row,
+                    x: COLUMNS_RIGHT,
+                    y: y + row as u32 * row_height,
+                    width: right_width,
+                    height: row_height,
+                    grid: false,
+                })
+                .collect::<Vec<_>>();
+            index += items.len();
+            y += actions.len() as u32 * row_height;
+            result.push(MenuSection {
+                title: &group.title,
+                x: COLUMNS_RIGHT,
+                kind: MenuContentKind::Actions,
+                top,
+                items,
+            });
         }
         result
     }
@@ -651,6 +888,9 @@ impl MenuState {
     /// Two genuinely simultaneous columns. Both painter and pointer hit
     /// testing consume the same tiles, so no decorative dead menu entries.
     fn column_sections<'a>(&'a self, menu: &'a NativeMenu) -> Option<Vec<MenuSection<'a>>> {
+        if let Some(start) = menu.start.as_ref() {
+            return Some(self.start_sections(menu, start));
+        }
         let programs = menu.groups.first()?;
         let sources = programs.content.as_ref()?;
         let mut result = Vec::with_capacity(sources.len() + menu.groups.len() - 1);
@@ -719,7 +959,7 @@ impl MenuState {
         } else {
             for source in sources {
                 let actions: Vec<&str> = match source.kind {
-                    MenuContentKind::Actions => programs
+                    MenuContentKind::Actions | MenuContentKind::Pinned => programs
                         .actions
                         .iter()
                         .map(String::as_str)
@@ -732,7 +972,9 @@ impl MenuState {
                         .map(String::as_str)
                         .take(source.limit)
                         .collect(),
-                    MenuContentKind::AppsList | MenuContentKind::AppsGrid => {
+                    MenuContentKind::AppsList
+                    | MenuContentKind::AppsGrid
+                    | MenuContentKind::Frequent => {
                         if menu.palette.is_some() {
                             self.luna_preview_apps(source.limit)
                         } else {
@@ -848,7 +1090,7 @@ impl MenuState {
         let mut sections = Vec::with_capacity(composition.len());
         for source in composition {
             let actions: Vec<&str> = match source.kind {
-                MenuContentKind::Actions => group
+                MenuContentKind::Actions | MenuContentKind::Pinned => group
                     .actions
                     .iter()
                     .map(String::as_str)
@@ -861,7 +1103,9 @@ impl MenuState {
                     .map(String::as_str)
                     .take(source.limit)
                     .collect(),
-                MenuContentKind::AppsList | MenuContentKind::AppsGrid => self
+                MenuContentKind::AppsList
+                | MenuContentKind::AppsGrid
+                | MenuContentKind::Frequent => self
                     .apps
                     .iter()
                     .map(|app| app.action.as_str())
@@ -1481,7 +1725,7 @@ mod tests {
     #[test]
     fn luna_footer_actions_have_nonoverlapping_pointer_bounds_and_opt_in_only() {
         let luna = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1520,7 +1764,7 @@ mod tests {
         );
         // Palette-free columns must keep the pre-existing full-width Close.
         let mut plain = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1548,7 +1792,7 @@ mod tests {
     #[test]
     fn luna_places_and_existing_session_actions_have_distinct_bounded_hits() {
         let recipe = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1602,7 +1846,7 @@ mod tests {
             Some(Hit::Close)
         );
         let mut overflow: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../examples/wayland/xp-luna-columns.json"
+            "../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"
         ))
         .unwrap();
         overflow["menu"]["groups"][2]["actions"] =
@@ -1615,7 +1859,7 @@ mod tests {
         plain["menu"].as_object_mut().unwrap().remove("colors");
         assert!(crate::recipe::parse(&plain.to_string(), Some("xp-luna-columns")).is_err());
         let mut old_layout = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1641,7 +1885,7 @@ mod tests {
     #[test]
     fn luna_program_column_is_ordered_and_hit_tested_like_xp() {
         let style = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1680,7 +1924,7 @@ mod tests {
     #[test]
     fn luna_all_programs_uses_real_apps_with_paging_and_pointer_navigation() {
         let recipe = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1693,7 +1937,7 @@ mod tests {
             "All Programs"
         );
         let mut plain = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1822,7 +2066,7 @@ mod tests {
     #[test]
     fn luna_x11_parity_shows_four_real_apps_without_overlapping_system_actions() {
         let style = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1856,7 +2100,7 @@ mod tests {
     #[test]
     fn luna_preview_prefers_real_browser_and_mail_on_fresh_login() {
         let recipe = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1956,7 +2200,7 @@ mod tests {
     #[test]
     fn luna_preview_prioritizes_launched_apps_without_changing_other_rices() {
         let recipe = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -1993,7 +2237,7 @@ mod tests {
         );
         state.back();
         let mut other = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -2212,6 +2456,7 @@ mod tests {
             title: "Desktop".into(),
             presentation: MenuPresentation::Tabs,
             palette: None,
+            start: None,
             groups: vec![
                 NativeMenuGroup {
                     title: "Programs".into(),
@@ -2230,7 +2475,7 @@ mod tests {
     #[test]
     fn columns_show_real_programs_and_system_actions_simultaneously() {
         let recipe = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -2327,7 +2572,7 @@ mod tests {
     #[test]
     fn columns_remain_scrollable_on_compact_outputs() {
         let recipe = crate::recipe::parse(
-            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
             Some("xp-luna-columns"),
         )
         .unwrap();
@@ -2472,6 +2717,7 @@ mod tests {
             title: "Demo".into(),
             presentation: MenuPresentation::Tabs,
             palette: None,
+            start: None,
             groups: vec![NativeMenuGroup {
                 title: "Tools".into(),
                 actions: vec![
@@ -2592,6 +2838,7 @@ mod tests {
             title: "Demo".into(),
             presentation: MenuPresentation::Tabs,
             palette: None,
+            start: None,
             groups: vec![NativeMenuGroup {
                 title: "Tools".into(),
                 actions: vec![
@@ -3142,5 +3389,218 @@ mod tests {
         assert!(state.record_app_launch("desktop:demo-1.desktop"));
         assert!(!state.record_app_launch("desktop:removed.desktop"));
         assert_eq!(state.recent_apps()[0], "desktop:demo-1.desktop");
+    }
+
+    fn v13_luna() -> crate::recipe::PanelStyle {
+        crate::recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap()
+    }
+
+    fn v13_apps() -> Vec<App> {
+        let app = |id: &str, name: &str| App {
+            action: format!("desktop:{id}"),
+            name: name.into(),
+            search_text: name.to_lowercase(),
+            path: format!("/usr/share/applications/{id}").into(),
+        };
+        vec![
+            app("a-editor.desktop", "Editor"),
+            app("b-files.desktop", "Files"),
+            app("c-music.desktop", "Music"),
+            app("d-paint.desktop", "Paint"),
+            app("e-sheet.desktop", "Sheet"),
+            app("f-term.desktop", "Terminal"),
+            app("firefox.desktop", "Firefox"),
+            app("g-viewer.desktop", "Viewer"),
+            app("thunderbird.desktop", "Thunderbird"),
+        ]
+    }
+
+    #[test]
+    fn v13_start_bridge_tiles_are_bounded_ordered_and_hit_tested() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState {
+            apps: v13_apps(),
+            ..MenuState::default()
+        };
+        state.open();
+        let sections = state.composed_sections(menu).unwrap();
+        let kinds: Vec<_> = sections.iter().map(|section| section.kind).collect();
+        assert_eq!(
+            kinds,
+            [
+                MenuContentKind::Pinned,
+                MenuContentKind::Frequent,
+                MenuContentKind::Actions,
+                MenuContentKind::Actions,
+                MenuContentKind::Actions,
+                MenuContentKind::Actions,
+            ]
+        );
+        let tiles: Vec<_> = sections
+            .iter()
+            .flat_map(|section| section.items.iter())
+            .collect();
+        // Keyboard order = painted order = AT-SPI order; indices are dense.
+        assert!(tiles
+            .iter()
+            .enumerate()
+            .all(|(index, tile)| tile.index == index));
+        let order: Vec<&str> = tiles.iter().map(|tile| tile.action).collect();
+        assert_eq!(&order[..2], ["internet", "email"]);
+        // Frequent never repeats the apps behind Internet / E-mail.
+        assert_eq!(
+            &order[2..8],
+            [
+                "desktop:a-editor.desktop",
+                "desktop:b-files.desktop",
+                "desktop:c-music.desktop",
+                "desktop:d-paint.desktop",
+                "desktop:e-sheet.desktop",
+                "desktop:f-term.desktop",
+            ]
+        );
+        assert_eq!(order[8], "applications");
+        assert_eq!(
+            &order[9..],
+            [
+                "documents",
+                "recent-documents",
+                "pictures",
+                "music",
+                "computer",
+                "settings",
+                "printers",
+                "notifications",
+                "help",
+                "search",
+                "run",
+            ]
+        );
+        assert!(!order.contains(&"log-off") && !order.contains(&"turn-off"));
+        for (index, tile) in tiles.iter().enumerate() {
+            let right = tile.x >= COLUMNS_SPLIT;
+            assert!(
+                tile.y >= 44 && tile.y + tile.height <= LUNA_FOOTER_Y,
+                "{}",
+                tile.action
+            );
+            assert!(tile.x + tile.width <= if right { WIDTH } else { COLUMNS_SPLIT });
+            for other in &tiles[index + 1..] {
+                let overlap = tile.x < other.x + other.width
+                    && other.x < tile.x + tile.width
+                    && tile.y < other.y + other.height
+                    && other.y < tile.y + tile.height;
+                assert!(!overlap, "{} overlaps {}", tile.action, other.action);
+            }
+            let centre = (
+                f64::from(tile.x + tile.width / 2),
+                f64::from(tile.y + tile.height / 2),
+            );
+            assert_eq!(
+                state.hit(menu, centre.0, centre.1),
+                Some(Hit::Action(index))
+            );
+        }
+        // All Programs keeps the v12 footer-adjacent hit rectangle.
+        let all = tiles
+            .iter()
+            .find(|tile| tile.action == "applications")
+            .unwrap();
+        assert_eq!((all.y, all.height), (START_ALL_PROGRAMS_Y, 28));
+        // Right blocks are separated; their section tops are the rule lines.
+        let right: Vec<_> = sections.iter().filter(|s| s.x >= COLUMNS_SPLIT).collect();
+        for pair in right.windows(2) {
+            let last = pair[0].items.last().unwrap();
+            let next = pair[1].items.first().unwrap();
+            assert!(last.y + last.height <= pair[1].top && pair[1].top + 2 <= next.y);
+        }
+        assert_eq!(
+            right
+                .iter()
+                .map(|section| section.title)
+                .collect::<Vec<_>>(),
+            ["My Places", "System", "Help"]
+        );
+        // Horizontal navigation still crosses between the two columns.
+        state.selected = 0;
+        state.horizontal_by(menu, 1);
+        assert_eq!(state.current_action(menu), Some("recent-documents"));
+        state.horizontal_by(menu, -1);
+        assert_eq!(state.current_action(menu), Some("internet"));
+    }
+
+    #[test]
+    fn v13_start_actions_are_real_or_honestly_unavailable() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState {
+            apps: v13_apps(),
+            ..MenuState::default()
+        };
+        assert_eq!(
+            state.default_app("internet").map(|app| app.action.as_str()),
+            Some("desktop:firefox.desktop")
+        );
+        assert_eq!(
+            state.default_app("email").map(|app| app.action.as_str()),
+            Some("desktop:thunderbird.desktop")
+        );
+        assert_eq!(state.visible_label(menu, "internet", true), "Internet");
+        assert_eq!(state.visible_label(menu, "settings", true), "Control Panel");
+        for pending in START_PENDING_ACTIONS {
+            assert!(!state.action_available(pending, true), "{pending}");
+            assert!(state.visible_label(menu, pending, true).ends_with("(N/A)"));
+        }
+        assert!(state.action_available("search", true));
+        assert!(state.action_available("network", true));
+        assert!(state.action_available("log-off", true));
+        assert!(!state.action_available("log-off", false));
+        assert_eq!(state.visible_label(menu, "log-off", false), "Log Off (N/A)");
+        // No browser or mail client installed: no guessed command, just N/A.
+        state.apps.retain(|app| {
+            !BROWSER_APPS.contains(&app.action.as_str())
+                && !MAIL_APPS.contains(&app.action.as_str())
+        });
+        assert!(state.default_app("internet").is_none());
+        assert!(!state.action_available("email", true));
+        assert_eq!(
+            state.visible_label(menu, "internet", true),
+            "Internet (N/A)"
+        );
+        assert_eq!(state.visible_label(menu, "email", true), "E-mail (N/A)");
+        // The fixed pinned rows stay in place (disabled), and frequent fills
+        // from discovered apps only.
+        state.open();
+        let order = state.actions(menu);
+        assert_eq!(&order[..2], ["internet", "email"]);
+        assert_eq!(order[2], "desktop:a-editor.desktop");
+        // Search lists footer actions by their real names.
+        assert_eq!(action_label("turn-off"), "Turn Off Computer");
+        assert_eq!(action_label("recent-documents"), "My Recent Documents");
+        // Unrelated rices never acquire v13 behaviour.
+        let legacy = crate::recipe::parse(
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        assert!(legacy.menu.as_ref().unwrap().start.is_none());
+    }
+
+    #[test]
+    fn v13_start_bridge_without_apps_reserves_rows_and_drops_none() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState::default();
+        state.open();
+        let sections = state.composed_sections(menu).unwrap();
+        assert_eq!(sections[0].items.len(), 2);
+        assert!(sections[1].items.is_empty());
+        assert_eq!(sections[1].kind, MenuContentKind::Frequent);
+        assert_eq!(state.actions(menu).len(), 2 + 1 + 11);
     }
 }

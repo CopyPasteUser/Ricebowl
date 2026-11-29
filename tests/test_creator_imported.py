@@ -157,7 +157,8 @@ class CreatorImportedTests(unittest.TestCase):
         self.assertEqual(installed_path.read_bytes(), raw)
 
     def test_schema_twelve_luna_is_editable_without_dropping_distinct_layout(self):
-        example = Path(__file__).resolve().parents[1] / "examples/wayland/xp-luna-columns.json"
+        example = (Path(__file__).resolve().parents[1]
+                   / "tests/fixtures/recipe-v12/xp-luna-columns-v12.json")
         imported, source = recipes.import_recipe(example)
         original = source.read_bytes()
         option = workspace.installed_editable()[0]

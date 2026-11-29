@@ -803,7 +803,8 @@ WITNESS
     rm -f "$runtime/run-ok.log" "$runtime/run-denied.log"
     renew_keyboard_seat
     "$clicker" 35 748 1366 768 >/dev/null; sleep .7
-    "$clicker" 316 580 1366 768 >/dev/null; sleep .8
+    # Run: logical y~241 of the v13 Start menu (480x456 above the 30 px taskbar).
+    "$clicker" 316 643 1366 768 >/dev/null; sleep .8
     grim "$runtime/notice-run-open.png"
     [ "$(region_changed "$runtime/notice-base-luna.png" "$runtime/notice-run-open.png" 459 268 448 232)" -gt 800 ] \
         || fail "luna: the Run dialog did not open"
@@ -1265,6 +1266,19 @@ stage_outputs() {
               --output "$o2" --custom-mode 1366x768@60Hz --scale 1 --pos 1366,0
     sleep .5
     mkdir -m 0700 "$runtime/data-o" 2>/dev/null || :
+    # The v13 Luna Start menu highlights its pinned Internet row first. Give
+    # it a private browser entry so Return is a real, shimmed gio launch;
+    # without one the row is honestly unavailable and launches nothing.
+    mkdir -m 0700 -p "$runtime/data-o/applications"
+    cat >"$runtime/data-o/applications/firefox.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=SG1 Browser Fixture
+Exec=$runtime/never-run
+Terminal=false
+EOF
+    chmod 0600 "$runtime/data-o/applications/firefox.desktop"
+    export XDG_DATA_HOME="$runtime/data-o"
     export SG1I_GIO_LOG="$runtime/outputs-gio.log" SG1I_GIO_MODE="$runtime/outputs-gio.mode"
     rm -f "$SG1I_GIO_LOG"; echo ok >"$SG1I_GIO_MODE"
     cat >"$runtime/shims/gio" <<'SHIM'
@@ -1373,6 +1387,16 @@ SHIM
         stop_plate
         echo "SG1 $rice: tray popup across scale change (one action) and unplug (closed, no leak) + re-plug PASS"
     done
+    # The chrome pass's second Return can reach fuzzel and start a real app
+    # (Thunar Bulk Rename). labwc migrates that window between outputs below,
+    # which the whole-frame checks would misread as shell damage. Close only
+    # clients of THIS private session (matching XDG_RUNTIME_DIR).
+    for pid in $(pgrep -u "$(id -u)" -x thunar 2>/dev/null); do
+        if tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qxF "XDG_RUNTIME_DIR=$runtime"; then
+            kill "$pid" 2>/dev/null || :
+        fi
+    done
+    sleep .5
     # 4. Unplug an output the open Start menu is NOT on, re-plug it, and hot-add
     # one the shell has never seen. The healthy menu keeps working, the panel
     # follows the output, nothing ghosts.
@@ -1499,7 +1523,7 @@ WITNESS
         start_click
         grim -o "$o1" "$runtime/o1-run-menu.png"
         [ "$(frame_diff "$runtime/o1-base-c.png" "$runtime/o1-run-menu.png")" -gt 20000 ] || fail "Start menu did not open for Run"
-        "$clicker" 316 580 2732 768 >/dev/null; sleep .8
+        "$clicker" 316 643 2732 768 >/dev/null; sleep .8
         grim -o "$o1" "$runtime/o1-run.png"
         [ "$(region_changed "$runtime/o1-base-c.png" "$runtime/o1-run.png" 459 268 448 232)" -gt 800 ] || fail "Run dialog did not open"
     }
@@ -1870,7 +1894,7 @@ WITNESS
     open_run() {
         renew_keyboard_seat
         "$clicker" 35 748 1366 768 >/dev/null; sleep .7
-        "$clicker" 316 580 1366 768 >/dev/null; sleep .8
+        "$clicker" 316 643 1366 768 >/dev/null; sleep .8
         grim "$runtime/busy-run-open.png"
         [ "$(region_changed "$runtime/busy-base.png" "$runtime/busy-run-open.png" 459 268 448 232)" -gt 800 ] \
             || fail "luna: the Run dialog did not open"
@@ -1903,7 +1927,7 @@ WITNESS
     renew_keyboard_seat
     start_plate "$runtime/luna.json" "$log" "PATH=$runtime/shims"
     "$clicker" 35 748 1366 768 >/dev/null; sleep .7
-    "$clicker" 340 527 1366 768 >/dev/null
+    "$clicker" 340 556 1366 768 >/dev/null
     wait_count "$SG1I_RICEBOWL_LOG" 'call de notifications-owned --json' 1 40 || fail "the Notifications entry never asked the provider"
     # Refresh (r) three times while the provider is still busy: the request
     # queue is one deep, so the burst never becomes a storm of parallel helpers.
@@ -1930,7 +1954,7 @@ PY
     [ "$(zombie_children)" = 0 ] || fail "finished notification providers left a zombie child"
     # Recovery: the worker is free again and serves a fresh open.
     "$clicker" 35 748 1366 768 >/dev/null; sleep .7
-    "$clicker" 340 527 1366 768 >/dev/null
+    "$clicker" 340 556 1366 768 >/dev/null
     wait_count "$SG1I_RICEBOWL_LOG" 'call de notifications-owned --json' $((n + 1)) 40 || fail "the Notifications worker did not recover after a busy burst"
     sleep 5
     kill -0 "$plate" || fail "busy: RicePlate died on Notifications"

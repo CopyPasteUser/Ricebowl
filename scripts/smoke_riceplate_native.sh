@@ -994,7 +994,8 @@ PY
                         printf "%s\n" "$(($1 * menu_width / 320))"
                     }
                     luna_pointer_y() {
-                        printf "%s\n" "$((height - 40 - menu_height + $1 * menu_height / 304))"
+                        # Schema-v13 Luna has a 30 px taskbar (decision D3).
+                        printf "%s\n" "$((height - 30 - menu_height + $1 * menu_height / 304))"
                     }
                     header_y=$(luna_pointer_y 16)
                     WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 220)" "$header_y" "$width" "$height"
@@ -1074,13 +1075,14 @@ PY
                     # Exercise real labwc pointer motion across the new XP
                     # places and existing Session rows on 1024x768. The popup
                     # has compositor-reported geometry; hit centers remain
-                    # logical y=80 and y=234 at every presentation size.
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" --move-only "$(luna_pointer_x 190)" "$(luna_pointer_y 80)" "$width" "$height"
+                    # logical y=70 (My Recent Documents) and y=241 (Run)
+                    # at every presentation size.
+                    WAYLAND_DISPLAY=wayland-0 "$clicker" --move-only "$(luna_pointer_x 190)" "$(luna_pointer_y 70)" "$width" "$height"
                     sleep 0.35
                     WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-places-documents-$geometry.png"
                     cp "$runtime/xp-luna-pointer-places-documents-$geometry.png" \
                        "$source_root/dist/riceplate-native-preview/xp-luna-pointer-places-documents-$geometry.png"
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" --move-only "$(luna_pointer_x 190)" "$(luna_pointer_y 234)" "$width" "$height"
+                    WAYLAND_DISPLAY=wayland-0 "$clicker" --move-only "$(luna_pointer_x 190)" "$(luna_pointer_y 241)" "$width" "$height"
                     sleep 0.35
                     WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-session-logout-$geometry.png"
                     cp "$runtime/xp-luna-pointer-session-logout-$geometry.png" \
@@ -1614,7 +1616,7 @@ samples = {
     "programs": screenshot.getpixel((200, 550)),
     "places": screenshot.getpixel((300, 550)),
     "menu_footer": screenshot.getpixel((320, 705)),
-    "start_button": screenshot.getpixel((60, 735)),
+    "start_button": screenshot.getpixel((60, 753)),
     "taskbar": screenshot.getpixel((700, 750)),
     "outside_menu": screenshot.getpixel((482, 550)),
 }
@@ -1654,22 +1656,22 @@ PY
                 printf "%s\n" "$(($1 * parity_menu_width / 320))"
             }
             luna_parity_y() {
-                printf "%s\n" "$((768 - 40 - parity_menu_height + $1 * parity_menu_height / 304))"
+                printf "%s\n" "$((768 - 30 - parity_menu_height + $1 * parity_menu_height / 304))"
             }
-            # The right shelf places Help at logical y176..194.
-            WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_parity_x 210)" "$(luna_parity_y 185)" 1366 768
+            # The v13 right column places Help at logical y196..214.
+            WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_parity_x 210)" "$(luna_parity_y 205)" 1366 768
             sleep 0.35
             WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-parity-help.png"
             cp "$runtime/xp-luna-parity-help.png" \
                "$source_root/dist/riceplate-native-preview/xp-luna-parity-help.png"
-            # The 448x232 overlay is centered at (459,248). Close uses
+            # The 448x232 overlay is centered at (459,253) above the 30 px taskbar. Close uses
             # its actual on-screen button and must return keyboard ownership.
-            WAYLAND_DISPLAY=wayland-0 "$clicker" 759 450 1366 768
+            WAYLAND_DISPLAY=wayland-0 "$clicker" 759 455 1366 768
             sleep 0.25
             WAYLAND_DISPLAY=wayland-0 "$clicker" 35 748 1366 768
             sleep 0.25
-            # Run is the next right-shelf action: logical y194..212.
-            WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_parity_x 210)" "$(luna_parity_y 203)" 1366 768
+            # Run follows Search in the Help block: logical y232..250.
+            WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_parity_x 210)" "$(luna_parity_y 241)" 1366 768
             sleep 0.35
             WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-parity-run.png"
             cp "$runtime/xp-luna-parity-run.png" \
@@ -1691,8 +1693,8 @@ PY
                "$source_root/dist/riceplate-native-preview/xp-luna-parity-run-typed.png"
             # A real virtual pointer click must move the Run caret without
             # stealing focus or resetting the typed text. In the centered
-            # dialog the input text origin is at (587,370).
-            WAYLAND_DISPLAY=wayland-0 "$clicker" 599 372 1366 768
+            # dialog the input text origin is at (587,375).
+            WAYLAND_DISPLAY=wayland-0 "$clicker" 599 377 1366 768
             # The real screencopy framebuffer includes the compositor cursor.
             # Move it to neutral dialog space before each frame comparison:
             # otherwise its 16x20 silhouette overlays the restored text
@@ -1754,12 +1756,12 @@ PY
                "$source_root/dist/riceplate-native-preview/xp-luna-parity-run-cleared.png"
             # Submitting an empty command must display an error, never
             # dispatch an empty argv or perform any host operation.
-            WAYLAND_DISPLAY=wayland-0 "$clicker" 759 450 1366 768
+            WAYLAND_DISPLAY=wayland-0 "$clicker" 759 455 1366 768
             sleep 0.25
             WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-parity-run-empty.png"
             cp "$runtime/xp-luna-parity-run-empty.png" \
                "$source_root/dist/riceplate-native-preview/xp-luna-parity-run-empty.png"
-            WAYLAND_DISPLAY=wayland-0 "$clicker" 843 450 1366 768
+            WAYLAND_DISPLAY=wayland-0 "$clicker" 843 455 1366 768
             sleep 0.25
             kill -0 "$plate"
             echo "Luna native Run focus and redacted edit trace:"
@@ -1786,7 +1788,7 @@ names = ["start", "help", "run", "run-typed", "run-pointer-caret",
 images = {name: Image.open(folder / f"xp-luna-parity-{name}.png").convert("RGB")
           for name in names}
 assert all(img.size == (1366, 768) for img in images.values())
-region = (459, 248, 907, 480)
+region = (459, 253, 907, 485)
 def changed(a, b):
     delta = ImageChops.difference(images[a].crop(region), images[b].crop(region))
     return sum(1 for r, g, b in delta.getdata() if max(r, g, b) > 18)
@@ -1796,7 +1798,7 @@ assert changed("help", "run") > 1500, "Run and Help must have distinct real UI"
 assert changed("run", "run-empty") > 80, "Empty Run input must show a visible error"
 # Verify actual Wayland virtual-keyboard input changed only the bounded Run
 # text field. The typed/edited/cleared screenshots are genuine grim frames.
-text_region = (577, 359, 883, 391)
+text_region = (577, 364, 883, 396)
 def text_changed(a, b):
     delta = ImageChops.difference(
         images[a].crop(text_region), images[b].crop(text_region))
@@ -1852,10 +1854,10 @@ assert text_changed("run", "run-cleared") < 8, (
     "Wayland Home/Delete failed to clear the Run input"
 )
 # Native Run paints a visible 2x16px input caret at (128,120)
-# relative to its (459,248) compositor surface. Probe actual grim PNG
+# relative to its (459,253) compositor surface. Probe actual grim PNG
 # pixels rather than accepting a model fixture or a painted mockup.
-caret = images["run"].getpixel((587, 372))
-background = images["run"].getpixel((594, 372))
+caret = images["run"].getpixel((587, 377))
+background = images["run"].getpixel((594, 377))
 assert max(abs(a-b) for a, b in zip(caret, background)) > 75, (
     "Native Run input caret is not visible in real labwc framebuffer"
 )

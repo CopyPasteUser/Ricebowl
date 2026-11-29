@@ -78,7 +78,9 @@ class WaylandLunaTests(unittest.TestCase):
         self.assertEqual(parsed.compact[0], 1024)
 
     def test_columns_recipe_and_creator_contract(self):
-        path = LUNA.with_name("xp-luna-columns.json")
+        # The shipped preset moved to schema v13; this frozen copy keeps the
+        # v12 columns contract that owner-private imports still rely on.
+        path = LUNA.parents[2] / "tests/fixtures/recipe-v12/xp-luna-columns-v12.json"
         parsed = recipes.parse(path.read_bytes())
         self.assertEqual(parsed.recipe_id, "xp-luna-columns")
         self.assertEqual(parsed.menu_presentation, "columns")
@@ -139,7 +141,7 @@ class WaylandLunaTests(unittest.TestCase):
         del unthemed["menu"]["colors"]
         with self.assertRaises(recipes.RecipeError):
             recipes.parse(json.dumps(unthemed).encode("utf-8"))
-        self.assertEqual(catalog.describe()["recipe"]["schema_versions"][-1], 12)
+        self.assertEqual(catalog.describe()["recipe"]["schema_versions"][-1], 13)
         self.assertIn("columns", catalog.describe()["recipe"]["menu"]["presentation"]["variants"]
                       if "menu" in catalog.describe()["recipe"] else
                       json.dumps(catalog.describe()))
@@ -168,7 +170,7 @@ class WaylandLunaTests(unittest.TestCase):
         self.assertNotIn("network", json.dumps(json.loads(compact)["modules-right"]))
 
     def test_v12_visual_fields_are_bounded_and_forbidden_in_v11(self):
-        self.assertEqual(catalog.describe()["recipe"]["schema_versions"][-1], 12)
+        self.assertEqual(catalog.describe()["recipe"]["schema_versions"][-1], 13)
         bad = copy.deepcopy(self.source)
         bad["schema_version"] = 11
         with self.assertRaises(recipes.RecipeError):
