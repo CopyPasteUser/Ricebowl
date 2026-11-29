@@ -40,7 +40,8 @@ git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/core-control packaging/wayland/ricebowl-wayland-app \
     packaging/wayland/ricebowl-wayland-command \
     launcher.py macrice assets/wallpapers assets/icons/RiceHub-Luna-Icons \
-    assets/themes/RiceBowl-Luna assets/ricebowl-symbolic.svg assets/macrice-symbolic.svg \
+    assets/themes/RiceBowl-Luna assets/themes/RiceHub-Luna/gtk-3.0 \
+    assets/ricebowl-symbolic.svg assets/macrice-symbolic.svg \
     assets/ricehub-symbolic.svg examples/wayland
 tar -xf "$work/source.tar" -C "$snapshot"
 for relative in packaging/wayland/core-control \
@@ -68,7 +69,8 @@ install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-wayland-command" \
 manifest="$work/tracked-files"
 git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
     launcher.py macrice assets/wallpapers assets/icons/RiceHub-Luna-Icons \
-    assets/themes/RiceBowl-Luna assets/ricebowl-symbolic.svg assets/macrice-symbolic.svg \
+    assets/themes/RiceBowl-Luna assets/themes/RiceHub-Luna/gtk-3.0 \
+    assets/ricebowl-symbolic.svg assets/macrice-symbolic.svg \
     assets/ricehub-symbolic.svg examples/wayland > "$manifest"
 count=0
 while IFS= read -r -d '' relative; do

@@ -29,6 +29,19 @@ class WaylandPackagePolicyTests(unittest.TestCase):
         self.assertIn("swaybg", recommended)
         self.assertNotIn("xfce4-session", required)
 
+    def test_luna_appearance_packages_are_optional_and_never_change_defaults(self):
+        session = control("control")
+        recommended = {item.strip() for item in session["Recommends"].split(",")}
+        suggested = {item.strip() for item in session["Suggests"].split(",")}
+        self.assertTrue({"fonts-wine", "dconf-cli", "qt5-gtk-platformtheme",
+                         "qt6-gtk-platformtheme"} <= recommended)
+        # dmz-cursor-theme registers x-cursor-theme with priority 100 (above
+        # Adwaita's 90): as a Recommends it would silently replace the
+        # system's default cursor, including on XFCE.
+        self.assertIn("dmz-cursor-theme", suggested)
+        self.assertNotIn("dmz-cursor-theme", recommended)
+        self.assertNotIn("fonts-wine", session["Depends"])
+
     def test_complete_meta_package_pins_core_and_requires_native_and_session(self):
         core = control("core-control")
         session = control("control")

@@ -50,6 +50,7 @@ class WaylandBundleTests(unittest.TestCase):
                          "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-cp-appearance.svg",
                          "assets/themes/RiceBowl-Luna/openbox-3/themerc",
                          "assets/themes/RiceBowl-Luna/openbox-3/close-active.png",
+                         "assets/themes/RiceHub-Luna/gtk-3.0/gtk.css",
                          "examples/wayland/heritage-modern-v10.json"):
                 self.assertTrue((application / path).is_file(), path)
             buildinfo = extracted / "usr/lib/ricebowl-wayland/BUILDINFO"
