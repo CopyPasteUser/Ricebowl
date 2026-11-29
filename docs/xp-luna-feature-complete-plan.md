@@ -347,15 +347,25 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
 * Tests: unit — rendered Mako config/argv exact strings; prefs override
   order. Smoke — `notify-send` capture; swaylock colours via nested
   ext-session-lock capture.
+* **Status (29 Nov 2026): DONE** (LX7 balloons + shared Luna swaylock argv, real
+  `notify-send` and ext-session-lock captures on 0.7.1/0.7.2). Not done: Alt+Tab
+  font beyond LX1's OSD font; the balloon style follows the login rice, not a
+  live switch.
 
 ### LX8 — XP shortcuts (shell; `luna_hotkeys.py`, `luna_desktop_ipc.rs`) · S
 * Ctrl+Esc → `start-menu`, Win+M / Win+Shift+M, Win+F, Win+Pause,
   Ctrl+Shift+Esc (only with installed task manager), override A-F3.
 * Tests: `test_luna_hotkeys.py` render/rollback; `smoke_luna_hotkeys.sh`
   via `wtype`.
+* **Status (29 Nov 2026): DONE.** Win+M/Win+Shift+M use labwc `ForEach`
+  (restore brings back every minimized window). Win+Pause opens the Control
+  Panel overview (no System Properties page). Ctrl+Shift+Esc is bound only
+  with an installed task manager. Win+F is the apps/actions Find view.
 
 ### LX9 — Optional original sounds · S
 * Off by default; original assets with provenance; `pw-play` if present.
+* **Status (29 Nov 2026): DONE** except the log-off chime hook (needs LX3's
+  log-off flow). Not verified audibly (no audio device in CI).
 
 ### LX10 — Acceptance and docs (integration) · S
 * Re-capture the gallery, update `WAYLAND_XP_LUNA_PARITY.md`,
