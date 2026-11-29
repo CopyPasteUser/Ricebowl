@@ -34,9 +34,9 @@ Evidence base: `main` at `e63d7f36`, pinned labwc source
    gradient *start* colour) ~22 px titlebar seen in
    `luna-window-frame-luna-20261128.webp`. Tests lock the dead keys in:
    `tests/test_de_session.py:72`, `tests/test_luna_visual_fidelity.py:19-24`,
-   `scripts/smoke_luna_window_chrome.sh:32`.
+   `scripts/smoke_luna_window_chrome.sh:32`. **Fixed by LX1.**
 2. `macrice/de/luna_hotkeys.py:4-6` claims labwc's default W-d
-   `ToggleShowDesktop`; neither binary has it.
+   `ToggleShowDesktop`; neither binary has it. **Docstring fixed by LX1.**
 3. Battery: `components/riceplate-wayland/src/power.rs:28-60` and
    `macrice/hardware_status.py:96-121` do not skip `scope=Device`
    (Bluetooth mouse/headset batteries count as the laptop battery); the Luna
@@ -49,6 +49,9 @@ Evidence base: `main` at `e63d7f36`, pinned labwc source
    (terminal reports labwc 0.7.1) on the Luna panel: at least one Luna start
    path did not have a Luna `themerc-override`. The LX1 smoke must cover full
    login, nested `--recipe`, and live switch (`session.py:602`, `:780-856`).
+   **LX1:** the grey frame came from `scripts/capture_wayland_windows_gallery.sh`
+   using the bare shipped labwc config; it now uses the session's compiled config,
+   and the LX1 smoke covers all three start paths.
 
 ## 3. Gap inventory
 

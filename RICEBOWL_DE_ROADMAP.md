@@ -28,6 +28,16 @@ interaction fidelity through the shared engine. Only then perform the physical
 Mint/ThinkPad/GPU/Orca/multi-monitor sign-off in `RELEASE_1_0_GATES.md`.
 Optional RiceClip/RiceShot P1 features remain outside the core release block.
 
+### XP Luna phase ([plan](docs/xp-luna-feature-complete-plan.md))
+
+#### LX1 real labwc Luna window chrome (28 November 2026; local evidence, no hardware claim)
+
+- `macrice/de/window_chrome.py` now emits only themerc keys that both labwc 0.7.1 (Ubuntu 24.04 / Mint 22) and the pinned 0.7.2 parse; the table is copied from both releases' `theme.c` and a unit test fails on any other key. The seven dead keys (`Gradient Vertical`, `colorTo`, `window.titlebar.padding.*`, `window.button.*`) are gone, so the earlier 22 px light-blue title is fixed.
+- New original, script-generated theme `assets/themes/RiceBowl-Luna/openbox-3/` (`scripts/build_luna_labwc_theme.py`; provenance in `docs/evidence/sg4/asset-inventory.json`): flat #2259d6 active / #7a96df inactive 28 px title, 21 px PNG buttons (red close with white X, blue min/max/restore, window-menu glyph) in active/inactive/hover. It is copied into the session's private config dir and found through a session-only `XDG_DATA_DIRS` prepend; the private rc.xml sets `<theme><name>`, `<cornerRadius>7`, bold Tahoma-first title fonts (Liberation Sans/DejaVu fallback), a title-only Alt+Tab list with `osd.*` colours, and menu.xml an XP client menu (Restore/Move/Size/Minimize/Maximize/Close). The Luna desktop root menu no longer repeats the rice's Start-menu groups (safe exit kept).
+- Nested `de start`, the full-login launcher and live switching all apply it; leaving Luna restores the other rice's rc.xml/menu.xml/themerc-override byte for byte. The gallery capture script that produced the grey-frame `luna-taskbar-windows` frame now uses the session's compiled config (gallery re-capture is LX10).
+- `scripts/smoke_luna_window_chrome.sh` probes grim captures on labwc 0.7.1 and 0.7.2: 28 px active/inactive title bands, red close button, Alt+Tab OSD and the Alt+Space client menu, for the nested, full-login (launcher up to its labwc exec) and live-switch paths.
+- **Platform differences (labwc 0.7.x, decision D1):** flat title colour (no gradient), fixed 26 px button slots and layout, no app icon in the titlebar, no pressed-button image, text-only Alt+Tab list, client-menu items cannot be greyed by window state (Restore toggles maximize; Move/Size are pointer-driven). Client-side decorated GTK4/libadwaita/browser windows are not styled. Tahoma is used only if installed (LX2).
+
 ### SG1–SG7 software gates closed (28 November 2026; local evidence, delegated owner sign-off)
 
 - All 37 [remaining work packages](docs/sg-remaining-work-packages.md) are DONE. The final complete local CI [receipt](docs/evidence/local-ci/a7a6b2bb040b/summary.md) on `main` `a7a6b2b`: 79 PASS, 0 FAIL, only the dispatch-only `portal-gpu-frame` BLOCKED (no DRM render node). A second fresh session built all four .deb byte-identically ([sg6-comparison.json](docs/evidence/local-ci/a7a6b2bb040b/sg6-comparison.json)). The SG7 [dossier](docs/evidence/sg7/a7a6b2bb040b.md) reports 21/21 areas and ready for formal review.
