@@ -138,7 +138,9 @@ class CatalogTests(unittest.TestCase):
                     if "run" in step:
                         by_key[(path.name, job, step["name"])] = step["run"]
         verbatim = ("sg1-sni", "sg1-status", "sg1-interaction", "sg4-imported-rices", "native-smoke",
-                    "shared-engine-smoke", "creator-gtk-wayland", "pkg-clean-rebuild", "capture-validation")
+                    "shared-engine-smoke", "creator-gtk-wayland", "pkg-clean-rebuild")
+        # capture-validation is intentionally adapted locally since LX4 (the Luna Start
+        # menu has no Find/Saved header buttons); the unused workflow text is historical.
         for sid in verbatim:
             wf, job, name = lci.step_mirrors(lci.CATALOG_BY_ID[sid])
             body = lci.CATALOG_BY_ID[sid].script.read_text()
