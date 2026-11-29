@@ -41,6 +41,18 @@ small screens fall back to the full-resolution paged menu. AT-SPI exposes
 visible actions rather than hidden tabs. Python Creator validation, schema,
 catalog and Rust agree on the new variant.
 
+**Schema v13 (29 Nov 2026).** `xp-luna-columns.json` now uses the XP Start
+structure: pinned Internet and E-mail, frequent programs and All Programs on
+the left; My Documents, My Recent Documents, My Pictures, My Music, My
+Computer | Control Panel, Printers and Faxes, Notifications | Help and Support,
+Search, Run... on the right; a Log Off / Turn Off Computer footer group; and a
+30 px taskbar. The vocabulary and limits are in
+[`RICEPACK_SPEC.md`](../../RICEPACK_SPEC.md). Recent Documents, Printers and
+Turn Off have no backend yet and are shown disabled; Notifications stays
+because it is Luna's only entry to the RicePop notification centre. The
+previous v12 layout remains valid for private recipes
+(`tests/fixtures/recipe-v12/xp-luna-columns-v12.json`).
+
 See the [real headless Wayland Luna screenshots](../../screenshots/wayland/README.md):
 desktop with the separately running original `swaybg` wallpaper and the opened
 two-column native Start menu. These are CI captures, not hardware acceptance.

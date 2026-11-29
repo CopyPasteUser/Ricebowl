@@ -1,6 +1,7 @@
 # Declarative Wayland Creator — implemented contract (13 November 2026)
 
-This document describes **implemented** authoring operations on recipe schema v1–v12.
+This document describes **implemented** authoring operations on recipe schema v1–v13
+(v13: the fixed XP Start / Quick Launch vocabulary, see `RICEPACK_SPEC.md`).
 It is not a claim that every GTK, Qt or compositor window can be themed or laid out.
 
 ## Architecture

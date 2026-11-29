@@ -164,3 +164,63 @@ automatic just because the JSON exists. Return with `macrice rice restore`.
 Adding new renderer code, CSS resource imports, SVG icon sanitization and
 verified pack publishers will require separate review. Neither v1 nor v2
 accepts arbitrary commands from a manifest.
+
+## RicePlate recipe schema v13 · XP Start and Quick Launch vocabulary
+
+Native Wayland rices (`recipe.json` inside a `.ricepack`, or an owner-private
+recipe) are validated by `macrice/de/recipes.py` and, identically, by
+`components/riceplate-wayland/src/recipe.rs`. Both read the shared fixture set
+`tests/fixtures/recipe-v13/cases.json` in their tests. Schema v13 is additive:
+every v1–v12 file keeps its meaning and loads unchanged; there is no rewrite
+on upgrade (a frozen v12 Luna copy lives in `tests/fixtures/recipe-v12/`).
+
+**Fixed identifiers only.** None of them is a command, path, URL or handler
+name. The native renderer maps each one to a real backend or shows it
+unavailable.
+
+| Identifier | Meaning | Native behaviour at v13 |
+| --- | --- | --- |
+| `internet`, `email` | default web browser / mail client | first installed XDG entry from a fixed candidate list (LX4: GLib default handler); disabled `(N/A)` when none |
+| `recent-documents` | My Recent Documents | shown disabled until LX4 (`recently-used.xbel`) |
+| `printers` | Printers and Faxes | shown disabled until LX4 (CUPS presence) |
+| `search` | Search | opens the existing Find view (apps and menu actions) |
+| `network` | My Network Places | `gio open network:///` via the Luna places adapter |
+| `log-off` | Log Off | same supervised `labwc --exit` as `logout`, `(N/A)` outside a labwc session; confirmation dialog in LX3 |
+| `turn-off` | Turn Off Computer | shown disabled until LX3 (logind power dialog) |
+
+New menu content sources: `pinned` (the group's fixed pinned actions, then
+spare slots for the user's own pins) and `frequent` (most frequently used
+discovered applications). Panel `action` nodes may also name `internet` and
+`email` (Quick Launch); the Waybar fallback shows them as `(N/A)`.
+
+**Start menu structure.** A v13 menu with `"presentation": "columns"` *and*
+`"colors"` is an XP-style Start menu. Its `groups` are:
+
+1. the programs column: `actions` = fixed pinned actions followed by
+   `applications` (rendered as All Programs), `content` = `pinned` and/or
+   `frequent` in that order;
+2. one to four right-column blocks (no `content`), drawn with a separator
+   between consecutive blocks;
+3. the footer: one or two of `log-off`, `turn-off`, `lock`, `logout`.
+
+Group titles are accessible names; the Start layout paints no headings.
+
+| Limit | Value |
+| --- | --- |
+| groups | 3–6 |
+| pinned rows (fixed + user) | ≤ 4, and ≥ the number of fixed pinned actions |
+| frequent rows | 1–8 |
+| pinned + frequent | ≤ 10 |
+| right-column actions (all blocks) | ≤ 12 |
+| footer actions | ≤ 2 |
+
+Every action is unique across the menu; `log-off` and `turn-off` are valid only
+in the footer; the eight new identifiers and the two new content kinds are
+rejected anywhere else (older schemas, non-Start menus, desktop icons).
+
+The shipped `examples/wayland/xp-luna-columns.json` uses this structure with a
+30 px taskbar (decision D3). Until LX3/LX4 the native renderer draws it inside
+the existing 320 × 304 logical menu and keeps the Lock / Log off / Close
+footer buttons; the recipe footer group is parsed and exposed
+(`NativeMenu::start`) for LX3. *My Recent Documents*, *Printers* and
+*Turn Off* are visibly disabled, never faked.
