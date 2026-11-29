@@ -997,63 +997,26 @@ PY
                         # Schema-v13 Luna has a 30 px taskbar (decision D3).
                         printf "%s\n" "$((height - 30 - menu_height + $1 * menu_height / 304))"
                     }
-                    header_y=$(luna_pointer_y 16)
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 220)" "$header_y" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-find-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-find-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-find-$geometry.png"
-                    # A compositor-delivered wheel axis must page long search
-                    # results while the popup remains open and interactive.
-                    # Capture hover separately so highlight-only motion cannot
-                    # masquerade as successful paging in the pixel assertion.
-                    # Match the wheel-event coordinates so pointer motion
-                    # cannot change the selected search row between the hover
-                    # baseline and the reverse-wheel restoration. This matters
-                    # now that Luna searches eight rather than six actions.
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" --move-only "$(luna_pointer_x 220)" "$(luna_pointer_y 261)" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-find-hover-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-find-hover-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-find-hover-$geometry.png"
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" --scroll-down "$(luna_pointer_x 220)" "$(luna_pointer_y 176)" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-find-paged-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-find-paged-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-find-paged-$geometry.png"
-                    # Reverse the real wheel axis without closing the menu.
-                    # Land on the last selected row of the scrolled page:
-                    # pointer motion alone must NOT restore the first page.
-                    # Only the negative compositor axis event can do that.
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" --scroll-up "$(luna_pointer_x 220)" "$(luna_pointer_y 261)" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-find-restored-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-find-restored-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-find-restored-$geometry.png"
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 220)" "$header_y" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 284)" "$header_y" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-saved-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-saved-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-saved-$geometry.png"
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 284)" "$header_y" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-return-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-return-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-return-$geometry.png"
-                    # All Programs is now the actual bottom-left XP tile;
-                    # click its moved real hitbox, then test the real Back action.
+                    luna_snap() {
+                        sleep 0.35
+                        WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-$1-$geometry.png"
+                        cp "$runtime/xp-luna-pointer-$1-$geometry.png" \
+                           "$source_root/dist/riceplate-native-preview/xp-luna-pointer-$1-$geometry.png"
+                    }
+                    # LX4: XP's Start has no Find/Saved header buttons, no Saved
+                    # list and no cascade Back button. The real pointer
+                    # interactions are: click All Programs (opens the cascade),
+                    # hover another category (the program column follows it),
+                    # hover My Recent Documents (its flyout replaces the cascade). Typed
+                    # filtering, Backspace and Escape are covered by the Rust
+                    # lx4_* keyboard tests: this headless labwc gives the popup
+                    # no wl_keyboard.enter, so wtype keys cannot reach it.
                     WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 60)" "$(luna_pointer_y 256)" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-programs-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-programs-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-programs-$geometry.png"
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 220)" "$header_y" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-programs-back-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-programs-back-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-programs-back-$geometry.png"
+                    luna_snap programs
+                    WAYLAND_DISPLAY=wayland-0 "$clicker" --move-only "$(luna_pointer_x 208)" "$(luna_pointer_y 218)" "$width" "$height"
+                    luna_snap find
+                    WAYLAND_DISPLAY=wayland-0 "$clicker" --move-only "$(luna_pointer_x 190)" "$(luna_pointer_y 70)" "$width" "$height"
+                    luna_snap programs-back
                     # The real full-size XP footer now has three independent
                     # hit boxes. Move without clicking: do not lock CI or log
                     # out the isolated labwc session during visual QA.
@@ -1092,27 +1055,8 @@ PY
                         echo "XP Luna Places and Session hover did not alter the native compositor frame" >&2
                         exit 1
                     fi
-                    # Pin one validated action with a real compositor
-                    # right-button press, open Saved, then unpin it there.
-                    # This must work without any keyboard-only F2 shortcut.
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 220)" "$header_y" "$width" "$height"
-                    sleep 0.2
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" --right-click "$(luna_pointer_x 60)" "$(luna_pointer_y 256)" "$width" "$height"
-                    sleep 0.2
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 284)" "$header_y" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-saved-pinned-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-saved-pinned-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-saved-pinned-$geometry.png"
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" --right-click "$(luna_pointer_x 60)" "$(luna_pointer_y 128)" "$width" "$height"
-                    sleep 0.35
-                    WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-pointer-saved-unpinned-$geometry.png"
-                    cp "$runtime/xp-luna-pointer-saved-unpinned-$geometry.png" \
-                       "$source_root/dist/riceplate-native-preview/xp-luna-pointer-saved-unpinned-$geometry.png"
-                    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_pointer_x 284)" "$header_y" "$width" "$height"
-                    sleep 0.2
                     kill -0 "$plate"
-                    echo "Clicked native Luna Find/Back, Saved/Back and right-click pin/unpin at $geometry"
+                    echo "Drove native Luna All Programs click, category hover and Recent Documents hover at $geometry"
                 fi
                 WAYLAND_DISPLAY=wayland-0 "$clicker" 35 "$button_y" "$width" "$height"
                 sleep 0.35

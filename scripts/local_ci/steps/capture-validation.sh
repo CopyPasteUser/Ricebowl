@@ -300,80 +300,37 @@ for suffix, width, height in (
         f'Native Luna second pointer click did not restore desktop: {suffix}: {restore_delta}'
     print(f'Native virtual-pointer Luna Start toggle {suffix}: '
           f'{menu_delta} menu pixels, {restore_delta} restore delta')
-# The real native Find and Saved header buttons must switch visible
-# menu content and return to the same open-menu state. At 1024x768
-# the 320x304 logical Luna menu renders as a 400x380 pixel surface,
-# anchored immediately above the 30px taskbar (schema v13). Compare the entire
-# compositor-visible menu instead of the obsolete 320px sub-rectangle.
-# Checks use real labwc frames, not Rust-only hit tests.
-luna_menu_crop = (0, 358, 400, 738)
-modes = ('open', 'find', 'saved', 'return')
+# LX4: XP's Start menu has no Find/Saved header buttons, no Saved list (so no
+# pin/unpin surface) and no cascade Back button; those checks were removed
+# with the features. The surviving real pointer interactions run through
+# labwc: a click on All Programs opens the cascade, hovering another category
+# changes the program column and hovering My Recent Documents replaces it. Typed filtering,
+# Backspace and Escape are covered by the Rust lx4_* keyboard tests (headless
+# labwc grants the popup no keyboard focus). The CI cascade has at most four
+# categories and three programs, so it never overflows FLYOUT_MAX_ROWS and
+# has no wheel-scrollable content; scroll_flyout is covered by Rust tests.
+# At 1024x768 the 320x304 logical menu renders as a 400x380 pixel surface
+# (580 px wide with the cascade), anchored immediately above the 30px
+# taskbar (schema v13).
+luna_menu_crop = (0, 358, 600, 738)
 frames = {}
-for mode in modes:
+for mode in ('open', 'programs', 'find', 'programs-back'):
     with Image.open(directory / f'xp-luna-pointer-{mode}-1024x768.png') as image:
         assert image.size == (1024, 768), (mode, image.size)
         frames[mode] = image.convert('RGB').crop(luna_menu_crop)
 def changed_pixels(left, right):
     return sum(a != b for a, b in zip(left.getdata(), right.getdata()))
-find_delta = changed_pixels(frames['open'], frames['find'])
-saved_delta = changed_pixels(frames['open'], frames['saved'])
-mode_delta = changed_pixels(frames['find'], frames['saved'])
-return_delta = changed_pixels(frames['open'], frames['return'])
-# A real click on Luna's left-column All Programs row must open a
-# distinct installed-app list; the visible Back control restores
-# the existing native two-column menu without launching fuzzel.
-with Image.open(directory / 'xp-luna-pointer-programs-1024x768.png') as image, \
-     Image.open(directory / 'xp-luna-pointer-programs-back-1024x768.png') as back_image:
-    assert image.size == back_image.size == (1024, 768)
-    programs = image.convert('RGB').crop(luna_menu_crop)
-    programs_back = back_image.convert('RGB').crop(luna_menu_crop)
-programs_delta = changed_pixels(frames['return'], programs)
-programs_back_delta = changed_pixels(frames['return'], programs_back)
-with Image.open(directory / 'xp-luna-pointer-find-paged-1024x768.png') as image, \
-     Image.open(directory / 'xp-luna-pointer-find-hover-1024x768.png') as hovered_image:
-    assert image.size == hovered_image.size == (1024, 768), 'Wheel capture geometry'
-    paged = image.convert('RGB').crop(luna_menu_crop)
-    hovered = hovered_image.convert('RGB').crop(luna_menu_crop)
-wheel_delta = changed_pixels(hovered, paged)
-with Image.open(directory / 'xp-luna-pointer-find-restored-1024x768.png') as image:
-    assert image.size == (1024, 768), 'Reverse wheel capture geometry'
-    restored = image.convert('RGB').crop(luna_menu_crop)
-# The return pointer stays over the scrolled page's selected row;
-# hover cannot itself jump back. Negative axis must restore the
-# entire original menu, including the active item highlight.
-reverse_delta = changed_pixels(paged, restored)
-restore_page_delta = changed_pixels(hovered, restored)
-# Test right-button pin/unpin through the live compositor. Compare
-# only the action rows, excluding transient footer notices, so a
-# label or mouse-hover change alone cannot stand in for Saved data.
-pin_frames = {}
-for state in ('saved', 'saved-pinned', 'saved-unpinned'):
-    with Image.open(directory / f'xp-luna-pointer-{state}-1024x768.png') as image:
-        assert image.size == (1024, 768), (state, image.size)
-        pin_frames[state] = image.convert('RGB').crop((0, 483, 400, 688))
-pinned_delta = changed_pixels(pin_frames['saved'], pin_frames['saved-pinned'])
-unpin_delta = changed_pixels(pin_frames['saved'], pin_frames['saved-unpinned'])
-assert find_delta > 2000, f'Find click had no visible native effect: {find_delta}'
-assert saved_delta > 2000, f'Saved click had no visible native effect: {saved_delta}'
-assert mode_delta > 500, f'Find and Saved rendered alike: {mode_delta}'
-assert wheel_delta > 1200, f'Wayland wheel did not page search results: {wheel_delta}'
-assert reverse_delta > 1200, f'Reverse wheel did not change the page: {reverse_delta}'
-assert restore_page_delta < 1500, \
-    f'Reverse wheel did not restore the original search page: {restore_page_delta}'
-assert pinned_delta > 600, \
-    f'Right-click did not add a visible Saved action: {pinned_delta}'
-assert unpin_delta < 300, \
-    f'Right-click did not restore the empty Saved action list: {unpin_delta}'
-assert return_delta < 1500, f'Header Back did not restore menu: {return_delta}'
+programs_delta = changed_pixels(frames['open'], frames['programs'])
+hover_delta = changed_pixels(frames['programs'], frames['find'])
+recent_delta = changed_pixels(frames['find'], frames['programs-back'])
 assert programs_delta > 1200, \
     f'All Programs click did not change native Luna menu: {programs_delta}'
-assert programs_back_delta < 1500, \
-    f'All Programs Back did not restore Luna columns: {programs_back_delta}'
-print(f'Native Luna header clicks: Find={find_delta} Saved={saved_delta} '
-      f'distinct={mode_delta} wheel={wheel_delta} reverse={reverse_delta} '
-      f'page restored={restore_page_delta} pin={pinned_delta} '
-      f'unpin={unpin_delta} header restored={return_delta} '
-      f'programs={programs_delta} programs back={programs_back_delta} RGB pixels')
+assert hover_delta > 400, \
+    f'Cascade category hover did not change the program column: {hover_delta}'
+assert recent_delta > 400, \
+    f'My Recent Documents hover did not replace the cascade: {recent_delta}'
+print(f'Native Luna Start: programs={programs_delta} category hover={hover_delta} '
+      f'recent flyout={recent_delta} RGB pixels')
 # Separate, real RicePop sample inbox: pointer motion is captured
 # before the wheel, so hover alone cannot satisfy this assertion.
 notification_frames = {}
