@@ -387,5 +387,63 @@ class RecipeTests(unittest.TestCase):
             self.assertTrue(all(not path.exists() for path in config_paths))
 
 
+def _css_rules(css: str) -> list[tuple[str, str]]:
+    """Strict flat-rule splitter for the generated Waybar CSS (no nesting).
+
+    Fails on what GTK3's parser rejects with "Expected a valid selector":
+    a stray '}' or '{', an empty selector, or a body without ';'-separated
+    ``name: value`` declarations.
+    """
+    rules, rest = [], css
+    while rest.strip():
+        open_at = rest.index("{")
+        selector = rest[:open_at].strip()
+        close_at = rest.index("}", open_at)
+        body = rest[open_at + 1:close_at]
+        if not selector or "}" in selector or "{" in body:
+            raise ValueError(f"Malformed CSS near {rest[:80]!r}")
+        for declaration in filter(None, (part.strip() for part in body.split(";"))):
+            name, sep, value = declaration.partition(":")
+            if not sep or not name.strip() or not value.strip():
+                raise ValueError(f"Malformed declaration {declaration!r}")
+        rules.append((selector, body.strip()))
+        rest = rest[close_at + 1:]
+    return rules
+
+
+class WaybarCssTests(unittest.TestCase):
+    """The Waybar rescue panel must parse the CSS of every shipped recipe."""
+
+    EXAMPLES = Path(__file__).resolve().parents[1] / "examples/wayland"
+
+    def _recipes(self):
+        found = [(name, recipes.load(name)) for name in sorted(recipes.BUILTINS)]
+        found += [(path.stem, recipes.parse(path.read_bytes()))
+                  for path in sorted(self.EXAMPLES.glob("*.json"))]
+        self.assertGreaterEqual(len(found), 10)
+        return found
+
+    def test_validator_rejects_the_pre_fix_stray_brace(self):
+        with self.assertRaises(ValueError):
+            _css_rules("#custom-rice-launcher { font-weight: bold; }}\n#x { color: red; }\n")
+
+    def test_every_shipped_recipe_compiles_well_formed_css(self):
+        for name, recipe in self._recipes():
+            for width in (None, 320, 1366):
+                with self.subTest(recipe=name, width=width):
+                    _config, css = recipes.waybar_config(recipe, screen_width=width)
+                    self.assertTrue(_css_rules(css))
+            with self.subTest(recipe=name, outputs=True):
+                _config, css = recipes.waybar_output_configs(recipe, {"HEADLESS-1": 1366})
+                self.assertTrue(_css_rules(css))
+
+    def test_luna_start_button_rule_is_exact(self):
+        luna = recipes.parse((self.EXAMPLES / "xp-luna-columns.json").read_bytes())
+        _config, css = recipes.waybar_config(luna, screen_width=1366)
+        self.assertIn("#custom-rice-launcher { background: #398c29; color: #ffffff; "
+                      "border-radius: 16px; font-weight: bold; }\n", css)
+        self.assertNotIn("}}", css)
+
+
 if __name__ == "__main__":
     unittest.main()

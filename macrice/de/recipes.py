@@ -1388,7 +1388,9 @@ def waybar_config(recipe: PanelRecipe, *, screen_width: int | None = None) -> tu
         launch = recipe.launcher
         css += (f"#custom-rice-launcher {{ background: {launch.background}; "
                 f"color: {launch.foreground}; border-radius: {launch.radius}px; "
-                "font-weight: bold; }}\n")
+                # Plain (not f-) string: a doubled brace here is a literal
+                # stray '}' that GTK3 rejects, killing the rescue Waybar.
+                "font-weight: bold; }\n")
     if generated_css:
         css += "\n".join(generated_css) + "\n"
     if appearance:
