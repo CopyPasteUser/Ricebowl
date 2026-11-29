@@ -467,3 +467,6 @@ HiDPI, Orca, multi-monitor. Never inferred from local CI.
 ### Status note (29 Nov 2026): native smoke
 * Fixed on main (13937fc4): RiceClip pinned to Gdk 3.0 (an installed `gir1.2-gtk-4.0` made it load Gdk 4 and exit); Luna icon-surface leave no longer resets the double-click timer on labwc 0.7.2.
 * **Open, pre-existing, not covered by the `native-smoke` CI step (it runs labwc 0.7.1):** on labwc 0.7.2 the Type-to-Select check fails because the shortcut/file focus surface drops from Exclusive to OnDemand and labwc moves the keyboard away (same cause as the SG1 panel-lease fix 4ab62570). Candidate fix: keep that focus Exclusive for its bounded 5 s life and release it on pointer leave. Not done; would also change 0.7.1 behaviour.
+
+### Final status (29 Nov 2026)
+LX0–LX10 are on main. Exact-main evidence: local CI [receipt](evidence/local-ci/9163b1d9809f/summary.md) on `9163b1d` (85 PASS, 0 FAIL, only dispatch-only `portal-gpu-frame` BLOCKED), two-session byte-identical packages ([comparison](evidence/local-ci/9163b1d9809f/sg6-comparison.json)), SG7 [dossier](evidence/sg7/9163b1d9809f.md). Open: labwc 0.7.2 type-to-select focus; Start-menu keyboard focus only unit-tested under headless labwc; 12 older Luna gallery frames still show the 40 px taskbar; UPower/clock tooltip/arrange-by-type skipped; all physical-device checks (see `docs/laptop-trial-plan.md`).
