@@ -33,9 +33,11 @@ import tempfile
 
 from PIL import Image, ImageStat
 
-DATE = "20261128"
+DATE = "20261128"        # the original 52-frame set (non-Luna-chrome frames still valid)
+LX10_DATE = "20261129"   # LX10: Luna frames re-captured after the LX1-LX7 visual changes
 QUALITY = 83
 PROVENANCE = f"gallery-{DATE}-provenance.json"
+LX10_PROVENANCE = f"gallery-{LX10_DATE}-provenance.json"
 ENVIRONMENT = {"backend": "headless", "compositor": "labwc", "renderer": "pixman",
                "native_surface": "riceplate-native",
                "hardware": "none (headless compositor with virtual input, not a physical device)"}
@@ -76,18 +78,30 @@ SOURCES = {
                   "system"),
     "lunachrome": ("scripts/smoke_luna_window_chrome.sh",
                    _ENV + "sh scripts/smoke_luna_window_chrome.sh <dir>", "system"),
+    # LX10 (29 Nov 2026) sources; the compositor-starting smokes ran as an unprivileged user.
+    "lxstart": ("scripts/smoke_luna_start_menu.sh",
+                _ENV + "sh scripts/smoke_luna_start_menu.sh <dir>", "system"),
+    "lxwin": ("scripts/capture_wayland_windows_gallery.sh",
+              _ENV + "sh scripts/capture_wayland_windows_gallery.sh luna <dir>", "system"),
+    "lxtask": ("scripts/smoke_luna_taskbar_menu.sh",
+               _ENV + "sh scripts/smoke_luna_taskbar_menu.sh <dir>", "system"),
+    "lxpower": ("scripts/smoke_luna_power_dialog.sh",
+                _ENV + "dbus-run-session -- sh scripts/smoke_luna_power_dialog.sh "
+                "(frames kept from dist/riceplate-native-preview)", "system"),
+    "lxbal": ("scripts/smoke_luna_balloons_lock.sh",
+              _ENV + "sh scripts/smoke_luna_balloons_lock.sh <dir>", "system"),
+    "lxchrome": ("scripts/smoke_luna_window_chrome.sh",
+                 _ENV + "dbus-run-session -- sh scripts/smoke_luna_window_chrome.sh <dir>", "system"),
 }
 
-DIALOG = (459, 248, 907, 480)   # exact Run dialog bounds in the 1366x768 SG5 frames
+# Run dialog bounds in 1366x768 SG5 frames. The 28 Nov set was captured with the old 40 px
+# taskbar (dialog centred in a 728 px work area, y 248); the 30 px Luna taskbar (LX1+) centres
+# it in 738 px, so current frames have it at y 253 (see the field origin in smoke_luna_atspi.sh).
+DIALOG_20261128 = (459, 248, 907, 480)
+DIALOG = (459, 253, 907, 485)
 # (preview name, source key, source PNG, crop or None, rice, scale, what the frame shows)
 GALLERY = [
     # --- XP Luna desktop, Start menu and popups ------------------------------------
-    ("luna-desktop", "native", "xp-luna-columns-1366x768.png", None, "xp-luna-columns", 1.0,
-     "XP Luna desktop: icons, wallpaper, Start button, quick-launch, task area and tray"),
-    ("luna-start-menu", "native", "xp-luna-columns-menu-1366x768.png", None, "xp-luna-columns", 1.0,
-     "XP Luna two-column Start menu"),
-    ("luna-all-programs", "native", "xp-luna-pointer-programs-1024x768.png", None,
-     "xp-luna-columns", 1.0, "All Programs page opened with virtual pointer input (1024x768 output)"),
     ("luna-start-find", "native", "xp-luna-pointer-find-1024x768.png", None, "xp-luna-columns", 1.0,
      "Start menu Find page opened with virtual pointer input (1024x768 output)"),
     ("luna-start-saved", "native", "xp-luna-pointer-saved-pinned-1024x768.png", None,
@@ -104,13 +118,6 @@ GALLERY = [
      "Help and Support dialog"),
     ("luna-run-dialog", "native", "xp-luna-parity-run-typed.png", None, "xp-luna-columns", 1.0,
      "Native Run dialog with text typed through a virtual keyboard"),
-    ("luna-start-menu-scale-125", "native", "xp-luna-columns-menu-scale-125.png", None,
-     "xp-luna-columns", 1.25, "Start menu on a 1.25 fractional output scale"),
-    ("luna-window-frame-default", "lunachrome", "xp-luna-window-default.png", None,
-     "xp-luna-columns", 1.0, "Two foot windows under the classic rice: default labwc server-side frame"),
-    ("luna-window-frame-luna", "lunachrome", "xp-luna-window-chrome.png", None,
-     "xp-luna-columns", 1.0, "Same windows after a live switch to XP Luna: private RiceBowl-Luna "
-     "labwc theme (flat 28 px title, original buttons; labwc 0.7.x has no title gradient)"),
     # --- XDG file desktop -------------------------------------------------------------
     ("luna-file-desktop-before", "native", "xdg-before.png", None, "xp-luna-columns", 1.0,
      "Desktop icons before an external file is created (CI fixture: no wallpaper)"),
@@ -125,8 +132,6 @@ GALLERY = [
      "Chrome rice: Apps launcher (real fuzzel) opened from the bottom bar; the recipe sets no wallpaper"),
     ("chrome-taskbar-windows", "windows", "chrome-windows-apps.png", None, "chrome", 1.0,
      "Chrome rice: real foot and Thunar windows listed in the bottom bar"),
-    ("luna-taskbar-windows", "windows", "luna-windows-apps.png", None, "xp-luna-columns", 1.0,
-     "XP Luna: real foot and Thunar windows listed as task buttons"),
     # --- SG1 visible failure notices, multi-output --------------------------------------
     ("chrome-failure-notice", "sg1i", "notice-now.png", None, "chrome", 1.0,
      "Chrome rice: visible failure notice ('Tray / App did not respond') after a refused tray item"),
@@ -163,13 +168,13 @@ GALLERY = [
     ("ricepop-luna-rtl-hebrew", "sg3", "full-popup-bidi-hebrew.png", None, "xp-luna-columns", 1.0,
      "Hebrew notification summary right-aligned in the inbox row"),
     # --- Native Run field (SG5) -------------------------------------------------------------
-    ("run-field-hindi", "sg5", "full-positive-hindi-script.png", DIALOG, "xp-luna-columns", 1.0,
+    ("run-field-hindi", "sg5", "full-positive-hindi-script.png", DIALOG_20261128, "xp-luna-columns", 1.0,
      "Run field showing Hindi text (system-font fallback)"),
-    ("run-field-cjk", "sg5", "full-positive-cjk-script.png", DIALOG, "xp-luna-columns", 1.0,
+    ("run-field-cjk", "sg5", "full-positive-cjk-script.png", DIALOG_20261128, "xp-luna-columns", 1.0,
      "Run field showing CJK text"),
-    ("run-field-arabic-rtl", "sg5", "full-bidi-arabic-home.png", DIALOG, "xp-luna-columns", 1.0,
+    ("run-field-arabic-rtl", "sg5", "full-bidi-arabic-home.png", DIALOG_20261128, "xp-luna-columns", 1.0,
      "Run field with Arabic text: right-aligned, caret at the logical start"),
-    ("run-field-hebrew-rtl", "sg5", "full-bidi-hebrew-home.png", DIALOG, "xp-luna-columns", 1.0,
+    ("run-field-hebrew-rtl", "sg5", "full-bidi-hebrew-home.png", DIALOG_20261128, "xp-luna-columns", 1.0,
      "Run field with Hebrew text: right-aligned, caret at the logical start"),
     # --- Rice Creator, imported rices, compact ---------------------------------------------------
     ("creator-gtk-heritage-composer", "creatorgtk", "heritage-composer-gtk-labwc.png", None, "n/a", 1.0,
@@ -195,7 +200,55 @@ GALLERY = [
     ("heritage-modern", "creatorex", "heritage-modern-v10-1366x768-scale-1-0.png", None,
      "heritage-modern-v10", 1.0, "Heritage Modern example rice"),
 ]
-NAMES = [f"{item[0]}-{DATE}.webp" for item in GALLERY]
+NAMES_20261128 = [f"{item[0]}-{DATE}.webp" for item in GALLERY]
+
+# LX10 set (29 Nov 2026): Luna frames re-captured on main@<commit> after the LX1-LX7 visual
+# changes (new window chrome, 30 px taskbar with app icons, native XP Start menu, power
+# dialogs, balloons, desktop/task menus). Same tuple layout as GALLERY.
+_R = "xp-luna-columns"
+LX10_GALLERY = [
+    ("luna-desktop", "lxwin", "luna-windows-desktop.png", None, _R, 1.0,
+     "XP Luna desktop with wallpaper, icons, 30 px taskbar with Start, quick-launch icons and tray"),
+    ("luna-start-menu", "lxstart", "xp-luna-start-1366x768.png", None, _R, 1.0,
+     "Native XP Start menu at 1366x768 (harness has no wallpaper; fixture programs 'LX4 ...')"),
+    ("luna-start-menu-1024x768", "lxstart", "xp-luna-start-1024x768.png", None, _R, 1.0,
+     "Native XP Start menu at 1024x768"),
+    ("luna-start-menu-scale-125", "lxstart", "xp-luna-start-1920x1080-at1.25.png", None, _R, 1.25,
+     "Native XP Start menu on a 1920x1080 output at 1.25 scale (logical 1536x864)"),
+    ("luna-all-programs", "lxstart", "xp-luna-start-all-programs-0.7.1.png", None, _R, 1.0,
+     "All Programs cascade (Accessories open, programs column) at 1024x768"),
+    ("luna-recent-documents", "lxstart", "xp-luna-start-recent-0.7.1.png", None, _R, 1.0,
+     "My Recent Documents flyout fed by a private recently-used.xbel, 1024x768"),
+    ("luna-taskbar-windows", "lxwin", "luna-windows-apps.png", None, _R, 1.0,
+     "Real foot and Thunar windows: Luna titlebars and task buttons with app icons"),
+    ("luna-taskbar-icon", "lxtask", "xp-luna-taskbar-icon-0.7.1.png", None, _R, 1.0,
+     "Real foot window with the Luna titlebar and its theme icon on the task button, 1024x768"),
+    ("luna-task-button-menu", "lxtask", "xp-luna-taskmenu-Minimize.png", None, _R, 1.0,
+     "Right-click menu of a task button (Minimize, Close), 1024x768"),
+    ("luna-desktop-menu", "lxtask", "xp-luna-desktop-menu-0.7.1.png", None, _R, 1.0,
+     "Desktop right-click menu (labwc root menu): Arrange Icons By, Refresh, New, Properties, Log out"),
+    ("luna-desktop-menu-new", "lxtask", "xp-luna-desktop-new-0.7.1.png", None, _R, 1.0,
+     "Desktop menu with the New submenu opened by keyboard (Folder, Text Document)"),
+    ("luna-window-frame-default", "lxchrome", "xp-luna-window-default.png", None, _R, 1.0,
+     "Two foot windows under the classic rice: default labwc server-side frame"),
+    ("luna-window-frame-luna", "lxchrome", "xp-luna-window-chrome.png", None, _R, 1.0,
+     "Same windows after a live switch to XP Luna: private RiceBowl-Luna labwc theme "
+     "(flat titlebar colour, 26 px button slots; labwc 0.7.x has no title gradient)"),
+    ("luna-alt-tab", "lxchrome", "xp-luna-alt-tab.png", None, _R, 1.0,
+     "Alt+Tab switcher: labwc's text-only window list in Luna colours (no thumbnails)"),
+    ("luna-turnoff-dialog", "lxpower", "xp-luna-turnoff.png", None, _R, 1.0,
+     "Turn Off Computer dialog (Stand By, Turn Off, Restart) on a fixture logind, 1024x768"),
+    ("luna-turnoff-denied", "lxpower", "xp-luna-turnoff-denied.png", None, _R, 1.0,
+     "Turn Off dialog after Restart was denied by the logind fixture: denial shown, nothing changed"),
+    ("luna-turnoff-preview", "lxpower", "xp-luna-turnoff-nested.png", None, _R, 1.0,
+     "Turn Off dialog in a nested preview session: power buttons disabled with a reason"),
+    ("luna-logoff-dialog", "lxpower", "xp-luna-logoff.png", None, _R, 1.0,
+     "Log Off dialog, 1024x768"),
+    ("luna-balloon", "lxbal", "lx7-balloon-xp-luna-columns.png", None, _R, 1.0,
+     "Real Mako notification styled as an XP balloon above the taskbar, 1024x768"),
+]
+LX10_NAMES = [f"{item[0]}-{LX10_DATE}.webp" for item in LX10_GALLERY]
+NAMES = NAMES_20261128 + LX10_NAMES
 
 
 def sha256(data: bytes) -> str:
@@ -210,7 +263,10 @@ def labwc_version(binary: str) -> str:
         return "unknown"
 
 
-def publish(sources: dict[str, Path], destination: Path, *, commit: str, tree_note: str) -> dict:
+def publish(sources: dict[str, Path], destination: Path, *, commit: str, tree_note: str,
+            lx10: bool = False) -> dict:
+    gallery, date, provenance_name = ((LX10_GALLERY, LX10_DATE, LX10_PROVENANCE) if lx10
+                                      else (GALLERY, DATE, PROVENANCE))
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("A full 40-character commit SHA is required")
     versions = {"system": labwc_version("labwc"),
@@ -218,7 +274,7 @@ def publish(sources: dict[str, Path], destination: Path, *, commit: str, tree_no
     records = []
     with tempfile.TemporaryDirectory(prefix=".gallery-", dir=destination) as temporary:
         stage = Path(temporary)
-        for name, key, filename, crop, rice, scale, shows in GALLERY:
+        for name, key, filename, crop, rice, scale, shows in gallery:
             if key not in sources:
                 raise ValueError(f"Missing --source {key}=DIR")
             path = sources[key] / filename
@@ -234,7 +290,7 @@ def publish(sources: dict[str, Path], destination: Path, *, commit: str, tree_no
                 rgb = rgb.crop(crop)
             if max(ImageStat.Stat(rgb.resize((32, 18))).stddev) < 8:
                 raise ValueError(f"Screenshot appears blank: {key}/{filename}")
-            target = f"{name}-{DATE}.webp"
+            target = f"{name}-{date}.webp"
             rgb.save(stage / target, format="WEBP", quality=QUALITY, method=6)
             script, command, which = SOURCES[key]
             records.append({
@@ -257,11 +313,11 @@ def publish(sources: dict[str, Path], destination: Path, *, commit: str, tree_no
                      "encoding were applied. Not physical-hardware evidence."),
             "images": records,
         }
-        (stage / PROVENANCE).write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n",
+        (stage / provenance_name).write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n",
                                         encoding="utf-8")
         for item in records:
             os.replace(stage / item["preview"], destination / item["preview"])
-        os.replace(stage / PROVENANCE, destination / PROVENANCE)
+        os.replace(stage / provenance_name, destination / provenance_name)
     return provenance
 
 
@@ -273,6 +329,8 @@ def main() -> int:
     parser.add_argument("--destination", default=Path("screenshots/wayland"), type=Path)
     parser.add_argument("--commit", required=True, help="full git SHA the run was built from")
     parser.add_argument("--tree-note", default="clean")
+    parser.add_argument("--lx10", action="store_true",
+                        help="publish the 29 Nov 2026 LX10 Luna set instead of the 28 Nov set")
     args = parser.parse_args()
     sources = {}
     for item in args.source:
@@ -280,7 +338,8 @@ def main() -> int:
         if key not in SOURCES or not directory:
             parser.error(f"Bad --source {item}")
         sources[key] = Path(directory).resolve()
-    result = publish(sources, args.destination, commit=args.commit, tree_note=args.tree_note)
+    result = publish(sources, args.destination, commit=args.commit, tree_note=args.tree_note,
+                     lx10=args.lx10)
     print(f"Published {len(result['images'])} native screenshots from {result['source_commit']}")
     return 0
 

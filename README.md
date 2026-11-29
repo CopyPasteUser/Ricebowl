@@ -30,13 +30,13 @@ does not switch your login session to Wayland.
 
 | XFCE/X11 · XP Luna | Native Wayland · XP Luna preview |
 | :---: | :---: |
-| [![Actual XP Luna-style XFCE Start menu](screenshots/current/winxp-start.webp)](screenshots/current/README.md) | [![Actual Wayland labwc and RicePlate Luna Start menu, 28 November](screenshots/wayland/luna-start-menu-20261128.webp)](screenshots/wayland/README.md) |
+| [![Actual XP Luna-style XFCE Start menu](screenshots/current/winxp-start.webp)](screenshots/current/README.md) | [![Actual Wayland labwc and RicePlate Luna Start menu, 29 November](screenshots/wayland/luna-start-menu-20261129.webp)](screenshots/wayland/README.md) |
 | [X11 gallery](screenshots/current/README.md) | [Wayland gallery](screenshots/wayland/README.md) |
 
 Both screenshots come from real automated desktop sessions, **not mockups**.
 The Wayland image is a headless labwc compositor capture, not evidence of a finished
-or hardware-approved desktop. The [52-frame native Wayland gallery](screenshots/wayland/README.md)
-(28 November 2026) also shows **Chrome and XP Luna with real app windows, the calendar and tray
+or hardware-approved desktop. The [64-frame native Wayland gallery](screenshots/wayland/README.md)
+(28 November 2026, with the XP Luna frames re-captured on 29 November 2026) also shows **Chrome and XP Luna with real app windows, the calendar and tray
 popups, visible failure notices, two outputs, RiceSpice denied/unavailable pages, RicePop
 (including German and right-to-left text), the Run field with Hindi/CJK/RTL text, Rice Creator,
 two imported rices, a 640×480 frame and a 1.25-scale frame**, with per-image provenance.

@@ -32,11 +32,14 @@ class WaylandGalleryTests(unittest.TestCase):
     def setUpClass(cls):
         cls.provenance = json.loads(
             (GALLERY / publisher.PROVENANCE).read_text(encoding="utf-8"))
+        cls.lx10 = json.loads(
+            (GALLERY / publisher.LX10_PROVENANCE).read_text(encoding="utf-8"))
+        cls.sets = ((cls.provenance, "20261128"), (cls.lx10, "20261129"))
         cls.readme = (GALLERY / "README.md").read_text(encoding="utf-8")
         cls.files = sorted(path.name for path in GALLERY.glob("*.webp"))
 
     def test_files_provenance_publisher_and_readme_agree(self):
-        listed = sorted(item["preview"] for item in self.provenance["images"])
+        listed = sorted(item["preview"] for data, _ in self.sets for item in data["images"])
         self.assertEqual(self.files, listed, "a WebP has no provenance entry (or the reverse)")
         self.assertEqual(self.files, sorted(publisher.NAMES),
                          "scripts/publish_wayland_gallery.py GALLERY differs from the files")
@@ -44,28 +47,39 @@ class WaylandGalleryTests(unittest.TestCase):
         self.assertEqual(set(self.files), linked,
                          "README.md must show every gallery image and none that is missing")
         for name in self.files:
-            self.assertRegex(name, r"^[a-z0-9-]+-20261128\.webp$")
+            self.assertRegex(name, r"^[a-z0-9-]+-2026112[89]\.webp$")
+        old_luna = {name for name in publisher.NAMES_20261128 if "luna-" in name}
+        for superseded in ("luna-desktop", "luna-start-menu", "luna-all-programs",
+                           "luna-taskbar-windows", "luna-window-frame-luna"):
+            self.assertNotIn(f"{superseded}-20261128.webp", old_luna, "retired frame is back")
 
     def test_readme_states_scope_honestly(self):
-        self.assertRegex(self.readme, r"## Current gallery \(28 Nov 2026, main@[0-9a-f]{7,40}\)")
+        self.assertRegex(self.readme, r"## Gallery \(28 Nov 2026 set, main@[0-9a-f]{7,40}")
+        self.assertRegex(self.readme, r"## Luna re-capture \(29 Nov 2026, main@[0-9a-f]{7,40}\)")
+        for phrase in ("flat titlebar colour", "26 px button slots", "text-only", "GTK4/libadwaita"):
+            self.assertIn(phrase, self.readme)
         for phrase in ("headless labwc", "not physical-hardware evidence", "Regenerate"):
             self.assertIn(phrase, self.readme)
         self.assertNotIn("mockup of", self.readme.lower())
 
     def test_provenance_is_complete_and_hash_exact(self):
-        self.assertRegex(self.provenance["source_commit"], r"^[0-9a-f]{40}$")
-        environment = self.provenance["environment"]
-        self.assertEqual(environment["compositor"], "labwc")
-        self.assertEqual(environment["backend"], "headless")
-        self.assertRegex(environment["labwc"], r"^labwc \d")
-        for item in self.provenance["images"]:
+        for data, _ in self.sets:
+            self.assertRegex(data["source_commit"], r"^[0-9a-f]{40}$")
+            environment = data["environment"]
+            self.assertEqual(environment["compositor"], "labwc")
+            self.assertEqual(environment["backend"], "headless")
+            self.assertRegex(environment["labwc"], r"^labwc \d")
+        items = [(item, day) for data, day in self.sets for item in data["images"]]
+        for item, day in items:
             name = item["preview"]
             data = (GALLERY / name).read_bytes()
             self.assertEqual(hashlib.sha256(data).hexdigest(), item["preview_sha256"], name)
             for field in ("script", "command", "source", "source_sha256", "rice", "shows"):
                 self.assertTrue(item[field], f"{name}: empty {field}")
             self.assertRegex(item["source_sha256"], r"^[0-9a-f]{64}$")
-            self.assertRegex(item["captured_utc"], r"^2026-11-28T\d\d:\d\d:\d\dZ$")
+            self.assertRegex(item["captured_utc"],
+                             rf"^2026-11-{day[-2:]}T\d\d:\d\d:\d\dZ$")
+            self.assertTrue(name.endswith(f"-{day}.webp"), name)
             self.assertIn(item["scale"], (1.0, 1.25))
             self.assertTrue((ROOT / item["script"]).is_file(), f"{name}: unknown script")
             self.assertIs(item["downscaled"], False, name)

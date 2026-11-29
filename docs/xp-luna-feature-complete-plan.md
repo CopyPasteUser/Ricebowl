@@ -32,7 +32,7 @@ Evidence base: `main` at `e63d7f36`, pinned labwc source
    (`Gradient Vertical`, `colorTo`, `window.titlebar.padding.*`,
    `window.button.*`). The result is the flat light-blue (#4b9bed, the
    gradient *start* colour) ~22 px titlebar seen in
-   `luna-window-frame-luna-20261128.webp`. Tests lock the dead keys in:
+   `luna-window-frame-luna-20261128.webp` (retired; superseded by the 29 Nov frame). Tests lock the dead keys in:
    `tests/test_de_session.py:72`, `tests/test_luna_visual_fidelity.py:19-24`,
    `scripts/smoke_luna_window_chrome.sh:32`. **Fixed by LX1.**
 2. `macrice/de/luna_hotkeys.py:4-6` claims labwc's default W-d
@@ -45,7 +45,7 @@ Evidence base: `main` at `e63d7f36`, pinned labwc source
 4. `swaylock -f` is invoked from two places with no shared argv builder
    (`macrice/de/lock.py:39-46`, `macrice/de/settings_backend.py:625-636`);
    any Luna lock styling must go through one builder.
-5. `luna-taskbar-windows-20261128.webp` shows default grey labwc chrome
+5. `luna-taskbar-windows-20261128.webp` (retired 28 Nov frame) showed default grey labwc chrome
    (terminal reports labwc 0.7.1) on the Luna panel: at least one Luna start
    path did not have a Luna `themerc-override`. The LX1 smoke must cover full
    login, nested `--recipe`, and live switch (`session.py:602`, `:780-856`).

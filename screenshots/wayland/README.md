@@ -14,9 +14,9 @@ fidelity. No hardware, GPU, IME, mixed-DPI or login-session result is implied.
 Several harnesses run with no wallpaper (a black desktop). That is the harness, not the
 rice: each caption says when that applies.
 
-## Current gallery (28 Nov 2026, main@b686ba2)
+## Gallery (28 Nov 2026 set, main@b686ba2; Luna re-capture below)
 
-52 images, all captured on 28 Nov 2026 from `main` at
+45 images remain from the 28 Nov set, all captured on 28 Nov 2026 from `main` at
 [`b686ba2`](https://github.com/CopyPasteUser/Ricebowl/commit/b686ba2f1c71e6807a6dac9e6d540981574f1419)
 (plus the capture hooks added in the commit that adds them) with labwc 0.7.1 (the Run-field
 frames use the 0.7.2 IME build from the SG5 pin). Per-image script, exact command, source PNG
@@ -28,15 +28,10 @@ scale 1.0 unless the caption says otherwise.
 
 All with the `xp-luna-columns` rice.
 
-| Desktop | Two-column Start menu |
-| :---: | :---: |
-| [![XP Luna desktop with icons, wallpaper, Start button, quick-launch buttons, task area and tray](luna-desktop-20261128.webp)](luna-desktop-20261128.webp) | [![XP Luna Start menu with Places and Session columns](luna-start-menu-20261128.webp)](luna-start-menu-20261128.webp) |
-| Desktop, taskbar and tray. | Start menu opened by a pointer click. |
-
-| All Programs (1024×768) | Find (1024×768) |
-| :---: | :---: |
-| [![All Programs page listing 16 programs, opened with pointer input](luna-all-programs-20261128.webp)](luna-all-programs-20261128.webp) | [![Find page with results 1 to 4 of 12](luna-start-find-20261128.webp)](luna-start-find-20261128.webp) |
-| All Programs (16), pointer navigation. | Find page, results 1–4 of 12. |
+| Find (1024×768) |
+| :---: |
+| [![Find page with results 1 to 4 of 12](luna-start-find-20261128.webp)](luna-start-find-20261128.webp) |
+| Find page, results 1–4 of 12 (28 Nov; taskbar is the earlier 40 px one). |
 
 | Saved (1024×768) | Calendar |
 | :---: | :---: |
@@ -72,18 +67,6 @@ folder opener with an argv-recording test shim; no file manager window is pictur
 | :---: | :---: |
 | [![A desktop file icon selected with the pointer](luna-file-desktop-selected-20261128.webp)](luna-file-desktop-selected-20261128.webp) | [![A new folder icon on the desktop and a Could not open item notice](luna-file-desktop-folder-20261128.webp)](luna-file-desktop-folder-20261128.webp) |
 | File icon selected with the pointer. | A new folder icon after a double click; the top-right "Could not open item" notice is what this harness (test opener shim) shows. |
-
-### XP Luna window frames and taskbar with real app windows
-
-| Luna taskbar with foot and Thunar | Default labwc frame |
-| :---: | :---: |
-| [![XP Luna taskbar with a real foot terminal and a real GTK3 Thunar window as task buttons](luna-taskbar-windows-20261128.webp)](luna-taskbar-windows-20261128.webp) | [![XWayland test client in the default labwc server-side frame](luna-window-frame-default-20261128.webp)](luna-window-frame-default-20261128.webp) |
-| Real foot (Wayland) and Thunar (GTK3, Wayland) windows, one task button each. The wallpaper comes from swaybg, as in the session. The Thunar path shows the harness's temporary directory. | XWayland test client with the default labwc frame. |
-
-| Luna frame |
-| :---: |
-| [![The same client with the Luna cobalt titlebar](luna-window-frame-luna-20261128.webp)](luna-window-frame-luna-20261128.webp) |
-| The same client after the optional Luna labwc theme is applied. Only server-side decorations are covered; client-side-decorated apps are not. |
 
 ### Chrome rice
 
@@ -198,10 +181,79 @@ smoke on the pinned labwc 0.7.2 build.
 | [![Orbit Composer on a 640 by 480 output with the menu open](orbit-composer-compact-640x480-20261128.webp)](orbit-composer-compact-640x480-20261128.webp) | [![Heritage Composer on a 640 by 480 output with the menu open](heritage-composer-compact-640x480-20261128.webp)](heritage-composer-compact-640x480-20261128.webp) |
 | 640×480 output (shown at native size): compact layout, menu open inside the output, no wallpaper. | The same compact output for Heritage Composer. |
 
-| Fractional scale 1.25 |
+## Luna re-capture (29 Nov 2026, main@0945760)
+
+19 images, all captured on 29 Nov 2026 from `main` at
+[`0945760`](https://github.com/CopyPasteUser/Ricebowl/commit/09457603dc2fc3452b9b00088b4691adab1247b2)
+with labwc 0.7.1, after the LX1–LX7 visual changes (Luna window chrome, 30 px taskbar with app
+icons, native XP Start menu at output resolution, power dialogs, balloons, desktop and task-button
+menus). They replace the 28 Nov frames of the Luna desktop, Start menu (and its 1.25 variant),
+All Programs, taskbar-with-windows and window frames, which showed the old chrome. Per-image
+script, exact command, source PNG and SHA-256, size, scale and capture time are in
+[`gallery-20261129-provenance.json`](gallery-20261129-provenance.json). Everything else in
+this page keeps its 28 Nov date and provenance; the 28 Nov Luna popups, file-desktop, multi-output,
+RicePop and Run frames still show the earlier 40 px taskbar and have not been re-captured yet.
+Black desktops are the smoke harnesses (no wallpaper); fixture programs are named "LX4 ...".
+Frames are 1366×768 or 1024×768 as captioned.
+
+**Platform differences (labwc owns the frame):** the Luna titlebar is a flat colour (labwc 0.7.x
+has no title gradient) with 26 px button slots; Alt+Tab is labwc's text-only list (no
+thumbnails); client-side-decorated apps and GTK4/libadwaita apps keep their own default theme.
+Not a pixel-exact Windows XP reproduction.
+
+| Desktop (1366×768) | Start menu (1366×768) |
+| :---: | :---: |
+| [![XP Luna desktop with wallpaper, icons, 30 px taskbar with Start, quick-launch icons and tray](luna-desktop-20261129.webp)](luna-desktop-20261129.webp) | [![Native XP Start menu with Internet, E-mail, programs, Places and the Lock, Log Off and Turn Off Computer footer](luna-start-menu-20261129.webp)](luna-start-menu-20261129.webp) |
+| Desktop with the 30 px taskbar. | Start menu at native resolution (no wallpaper in this harness). |
+
+| Start menu (1024×768) | Start menu, 1920×1080 at scale 1.25 |
+| :---: | :---: |
+| [![Start menu on a 1024 by 768 output](luna-start-menu-1024x768-20261129.webp)](luna-start-menu-1024x768-20261129.webp) | [![Start menu on a 1920 by 1080 output at 1.25 scale](luna-start-menu-scale-125-20261129.webp)](luna-start-menu-scale-125-20261129.webp) |
+| Same menu on a smaller output. | Rendered sharp via fractional scale and viewporter; one headless output, mixed-DPI untested. |
+
+| All Programs cascade (1024×768) | My Recent Documents flyout (1024×768) |
+| :---: | :---: |
+| [![All Programs cascade with the Accessories programs column](luna-all-programs-20261129.webp)](luna-all-programs-20261129.webp) | [![My Recent Documents flyout](luna-recent-documents-20261129.webp)](luna-recent-documents-20261129.webp) |
+| Categories and programs from fixture desktop entries. | Flyout from a private `recently-used.xbel`. |
+
+| Taskbar with real windows (1366×768) | foot window, Luna titlebar and task icon (1024×768) |
+| :---: | :---: |
+| [![Real foot and Thunar windows with Luna titlebars and task buttons with app icons](luna-taskbar-windows-20261129.webp)](luna-taskbar-windows-20261129.webp) | [![A foot window with the Luna titlebar and a task button with its theme icon](luna-taskbar-icon-20261129.webp)](luna-taskbar-icon-20261129.webp) |
+| foot and Thunar (GTK3) on the Luna theme; the Thunar path is the harness's temporary directory. | Task button icon resolved from the icon theme. |
+
+| Task button menu (1024×768) | Desktop right-click menu (1024×768) |
+| :---: | :---: |
+| [![Task button right-click menu with Minimize and Close](luna-task-button-menu-20261129.webp)](luna-task-button-menu-20261129.webp) | [![Desktop menu with Arrange Icons By, Refresh, New, Properties and Log out](luna-desktop-menu-20261129.webp)](luna-desktop-menu-20261129.webp) |
+| Minimize and Close act on the window. | labwc root menu. |
+
+| Desktop menu, New submenu | Alt+Tab |
+| :---: | :---: |
+| [![New submenu with Folder and Text Document](luna-desktop-menu-new-20261129.webp)](luna-desktop-menu-new-20261129.webp) | [![Alt+Tab text list of two windows](luna-alt-tab-20261129.webp)](luna-alt-tab-20261129.webp) |
+| Opened by keyboard; creates a real folder or file. | Text-only switcher: labwc has no thumbnails. |
+
+| Default labwc frame | Luna frame |
+| :---: | :---: |
+| [![Two foot windows in the default labwc frame](luna-window-frame-default-20261129.webp)](luna-window-frame-default-20261129.webp) | [![The same windows after switching to the Luna theme](luna-window-frame-luna-20261129.webp)](luna-window-frame-luna-20261129.webp) |
+| Classic rice. | Live switch to XP Luna: flat titlebar colour, 26 px button slots. Server-side decorations only. |
+
+| Turn Off Computer | Turn Off, Restart denied |
+| :---: | :---: |
+| [![Turn off computer dialog with Stand By, Turn Off and Restart](luna-turnoff-dialog-20261129.webp)](luna-turnoff-dialog-20261129.webp) | [![Turn off dialog saying Permission denied, nothing was changed](luna-turnoff-denied-20261129.webp)](luna-turnoff-denied-20261129.webp) |
+| Fixture logind (no real power action). | The denial is shown; nothing changed. |
+
+| Turn Off in a nested preview | Log Off |
+| :---: | :---: |
+| [![Turn off dialog with disabled power buttons in a nested preview](luna-turnoff-preview-20261129.webp)](luna-turnoff-preview-20261129.webp) | [![Log Off dialog](luna-logoff-dialog-20261129.webp)](luna-logoff-dialog-20261129.webp) |
+| Buttons disabled with a stated reason. | Log Off dialog. |
+
+| Balloon notification (1024×768) |
 | :---: |
-| [![Luna Start menu on a 1.25 scaled output](luna-start-menu-scale-125-20261128.webp)](luna-start-menu-scale-125-20261128.webp) |
-| XP Luna Start menu on a 1366×768 output at scale 1.25 (logical size about 1093×614). One headless output only; mixed-DPI is untested. |
+| [![XP-style notification balloon above the taskbar](luna-balloon-20261129.webp)](luna-balloon-20261129.webp) |
+| A real Mako notification styled as a balloon. |
+
+The Luna lock screen (real swaylock, flat blue with an indicator ring) is verified by pixel checks in
+`scripts/smoke_luna_balloons_lock.sh` but not published: a near-uniform frame fails the gallery's
+non-blank check.
 
 ## Regenerate
 
@@ -221,6 +273,13 @@ compositor at a time. The smokes keep their frames when a `*_KEEP_DIR` variable 
     env XDG_RUNTIME_DIR= sh scripts/capture_wayland_windows_gallery.sh luna DIR   # and chrome
     env XDG_RUNTIME_DIR= python3 -m scripts.verify_wayland_creator_examples --output-dir DIR
     python3 scripts/publish_wayland_gallery.py --commit <40-hex> --source native=… --source sg2=… …
+    # 29 Nov Luna set (smokes that start a compositor ran as an unprivileged user):
+    sh scripts/smoke_luna_start_menu.sh DIR; sh scripts/smoke_luna_taskbar_menu.sh DIR
+    sh scripts/capture_wayland_windows_gallery.sh luna DIR; sh scripts/smoke_luna_window_chrome.sh DIR
+    dbus-run-session -- sh scripts/smoke_luna_power_dialog.sh   # dist/riceplate-native-preview
+    sh scripts/smoke_luna_balloons_lock.sh DIR
+    python3 scripts/publish_wayland_gallery.py --lx10 --commit <40-hex> --source lxstart=… --source lxwin=… \
+        --source lxtask=… --source lxpower=… --source lxbal=… --source lxchrome=…
 
 [`scripts/publish_wayland_gallery.py`](../../scripts/publish_wayland_gallery.py) converts the
 kept PNGs to WebP (quality 83; RGB conversion, the recorded plain crops and WebP encoding are the

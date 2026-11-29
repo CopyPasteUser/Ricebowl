@@ -197,7 +197,13 @@ See [Wayland progress](WAYLAND_PROGRESS.md),
 The checked-in [native Luna gallery](screenshots/wayland/README.md) was re-captured on
 28 November 2026 (52 real headless-labwc frames from `main` at `b686ba2`, including
 Help, typed Run, right-click context and shortcut Properties surfaces; the 13 November CI
-captures were retired). A reproducible publisher
+captures were retired). The Luna frames affected by the LX1-LX7 visual
+changes (window chrome, 30 px taskbar with app icons, native Start menu, All Programs,
+Recent Documents, power dialogs, balloon, desktop and task-button menus) were re-captured on
+29 November 2026 from `main` at `0945760` (19 frames, labwc 0.7.1; the older Luna popup,
+file-desktop, multi-output, RicePop and Run frames of 28 Nov still show the 40 px taskbar and are
+pending a re-capture). Platform differences remain: flat titlebar colour, 26 px button slots,
+text-only Alt+Tab, GTK4/libadwaita apps keep the default theme. A reproducible publisher
 ([`scripts/publish_wayland_gallery.py`](scripts/publish_wayland_gallery.py)) converts the kept
 compositor PNGs to RGB WebP with per-image provenance and no UI simulation.
 It is *not* evidence of visual parity against all X11 dialogs or acceptance

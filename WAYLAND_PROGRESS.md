@@ -42,7 +42,7 @@ These are **actual native RicePlate frames captured inside labwc**, not design m
 
 | Luna desktop · Wayland | Luna Start menu · real native surface |
 | :---: | :---: |
-| [![XP Luna desktop with original shortcuts, green hills, compact network and audio tray, and blue Wayland taskbar](screenshots/wayland/luna-desktop-20261128.webp)](screenshots/wayland/luna-desktop-20261128.webp) | [![XP Luna native two-column Start menu with proportional Liberation Sans, programs on the left, system and session actions on the right](screenshots/wayland/luna-start-menu-20261128.webp)](screenshots/wayland/luna-start-menu-20261128.webp) |
+| [![XP Luna desktop with original shortcuts, green hills, compact network and audio tray, and blue Wayland taskbar](screenshots/wayland/luna-desktop-20261129.webp)](screenshots/wayland/luna-desktop-20261129.webp) | [![XP Luna native two-column Start menu with proportional Liberation Sans, programs on the left, system and session actions on the right](screenshots/wayland/luna-start-menu-20261129.webp)](screenshots/wayland/luna-start-menu-20261129.webp) |
 | `xp-luna-columns` in labwc with original icons and proportional font | Pointer-opened native Start menu, full 1366×768 compositor capture |
 
 The original `xp-luna` recipe is unchanged; the two-column variant is an opt-in successor. Full-resolution, uncropped source captures are in the [native CI workflow](https://github.com/CopyPasteUser/Ricebowl/actions/workflows/riceplate-native.yml).
@@ -188,7 +188,7 @@ Toolkit-owned GTK/Qt client-side titlebars remain outside this frame theme.
 
 | Native desktop workspace | Sidebar launcher menu |
 | :---: | :---: |
-| [![Real headless labwc desktop running native RicePlate with the original Luna shortcuts](screenshots/wayland/luna-desktop-20261128.webp)](screenshots/wayland/luna-desktop-20261128.webp) | [![RicePlate native Start menu with Places and Session columns](screenshots/wayland/luna-start-menu-20261128.webp)](screenshots/wayland/luna-start-menu-20261128.webp) |
+| [![Real headless labwc desktop running native RicePlate with the original Luna shortcuts](screenshots/wayland/luna-desktop-20261129.webp)](screenshots/wayland/luna-desktop-20261129.webp) | [![RicePlate native Start menu with Places and Session columns](screenshots/wayland/luna-start-menu-20261129.webp)](screenshots/wayland/luna-start-menu-20261129.webp) |
 | Live compositor framebuffer, not a pre-rendered design | Actual Wayland menu surface (XP Luna) |
 
 [**Open the screenshot gallery →**](screenshots/wayland/README.md) · [**Per-image provenance →**](screenshots/wayland/gallery-20261128-provenance.json)

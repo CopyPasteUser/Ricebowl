@@ -1,0 +1,472 @@
+{
+  "environment": {
+    "backend": "headless",
+    "compositor": "labwc",
+    "hardware": "none (headless compositor with virtual input, not a physical device)",
+    "labwc": "labwc 0.7.1",
+    "labwc_sg5_ime_build": "labwc 0.7.2",
+    "native_surface": "riceplate-native",
+    "renderer": "pixman"
+  },
+  "images": [
+    {
+      "captured_utc": "2026-11-29T15:30:10Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/capture_wayland_windows_gallery.sh luna <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-desktop-20261129.webp",
+      "preview_sha256": "37b3bfd98c8648631f326e8d51944e3b284ecb2e79e0c26c2300d1c4033eab40",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/capture_wayland_windows_gallery.sh",
+      "shows": "XP Luna desktop with wallpaper, icons, 30 px taskbar with Start, quick-launch icons and tray",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "luna-windows-desktop.png",
+      "source_key": "lxwin",
+      "source_sha256": "8fac4a2a9f38495c31e24dfc42527889368f2f2a78993885ac097d0db88c4f76",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:29:36Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_start_menu.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-start-menu-20261129.webp",
+      "preview_sha256": "88b6483a29975176821d78fa7bff1f6f36540b8b69201449d673202b93178f13",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_start_menu.sh",
+      "shows": "Native XP Start menu at 1366x768 (harness has no wallpaper; fixture programs 'LX4 ...')",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "xp-luna-start-1366x768.png",
+      "source_key": "lxstart",
+      "source_sha256": "2ed03e8dfdba73780ef0792331d5578d2f4760ea07f4b7729291f70d388c8fc0",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:29:22Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_start_menu.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-start-menu-1024x768-20261129.webp",
+      "preview_sha256": "8ae46caf49921c4dd83e8bf6007eff2af892000587997359fb67b7ec4084b5d8",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_start_menu.sh",
+      "shows": "Native XP Start menu at 1024x768",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-start-1024x768.png",
+      "source_key": "lxstart",
+      "source_sha256": "15ec3ea70f8d296def84f71e146f438c237538c7300cc9fb29eeb9a30c6c9976",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:29:42Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_start_menu.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-start-menu-scale-125-20261129.webp",
+      "preview_sha256": "5c43096cee1ee0831ce4c024e122af4d0cbf9b5efc7a48fb920b75888d536f21",
+      "rice": "xp-luna-columns",
+      "scale": 1.25,
+      "script": "scripts/smoke_luna_start_menu.sh",
+      "shows": "Native XP Start menu on a 1920x1080 output at 1.25 scale (logical 1536x864)",
+      "size": [
+        1920,
+        1080
+      ],
+      "source": "xp-luna-start-1920x1080-at1.25.png",
+      "source_key": "lxstart",
+      "source_sha256": "d22f52e54b62bf1d26b35e5741995f2b8882e200e4821288d6871e432139975d",
+      "source_size": [
+        1920,
+        1080
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:29:24Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_start_menu.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-all-programs-20261129.webp",
+      "preview_sha256": "6d5f52110d7c2f1d074ceea89109446de7e5d6f47fe302f5000a4b34151d8bd6",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_start_menu.sh",
+      "shows": "All Programs cascade (Accessories open, programs column) at 1024x768",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-start-all-programs-0.7.1.png",
+      "source_key": "lxstart",
+      "source_sha256": "81b70bee8d4c9c6f2fd1911aa4e0d2e7c0d301385b3dcfbb6c1abc6f6d6acd02",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:29:27Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_start_menu.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-recent-documents-20261129.webp",
+      "preview_sha256": "a04ca1c013dfdc22642710ec6dc5f31e5574a7250efc2cb17a903c8692f797b9",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_start_menu.sh",
+      "shows": "My Recent Documents flyout fed by a private recently-used.xbel, 1024x768",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-start-recent-0.7.1.png",
+      "source_key": "lxstart",
+      "source_sha256": "b4f66bb31436fc2801fe5b6c6a04ee5f4d7aca16a072cb5255093cc70465da04",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:30:17Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/capture_wayland_windows_gallery.sh luna <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-taskbar-windows-20261129.webp",
+      "preview_sha256": "b3dc52ace073e3a14b955d74dffe74ecddfc4a7b7f892b3681b83074ab13c36e",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/capture_wayland_windows_gallery.sh",
+      "shows": "Real foot and Thunar windows: Luna titlebars and task buttons with app icons",
+      "size": [
+        1366,
+        768
+      ],
+      "source": "luna-windows-apps.png",
+      "source_key": "lxwin",
+      "source_sha256": "5e02b2c90890053f6e934a9fd69922f1e512579c2b11790e7081c10b4bef8a5b",
+      "source_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:29:48Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_taskbar_menu.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-taskbar-icon-20261129.webp",
+      "preview_sha256": "7c3afc7d9403fd83de83f3613303d765c926c9aad472b7cc349d89d6808b4d2c",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_taskbar_menu.sh",
+      "shows": "Real foot window with the Luna titlebar and its theme icon on the task button, 1024x768",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-taskbar-icon-0.7.1.png",
+      "source_key": "lxtask",
+      "source_sha256": "65d23948c19cc61e6c98b57c878a98dab775fe5cd7e022ad5d3867eff7ef3530",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:29:49Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_taskbar_menu.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-task-button-menu-20261129.webp",
+      "preview_sha256": "5e24cfc16e796a9508839016b39abe1f8fea555ca3578a0b5003673a14947eaf",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_taskbar_menu.sh",
+      "shows": "Right-click menu of a task button (Minimize, Close), 1024x768",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-taskmenu-Minimize.png",
+      "source_key": "lxtask",
+      "source_sha256": "54f80a80dc3f478e8d2e4db17057bbaa532bbc63bc106b00200c9f29f304fcbe",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:29:57Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_taskbar_menu.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-desktop-menu-20261129.webp",
+      "preview_sha256": "22bbc7c0b666bf5261be3a14567cfc62eb899731f598aa59da035c958b0a0a0f",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_taskbar_menu.sh",
+      "shows": "Desktop right-click menu (labwc root menu): Arrange Icons By, Refresh, New, Properties, Log out",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-desktop-menu-0.7.1.png",
+      "source_key": "lxtask",
+      "source_sha256": "822fd8d7fe573a05425226896037723bfb2b0c4740fab3dbbd9140c79961b054",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:29:58Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_taskbar_menu.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-desktop-menu-new-20261129.webp",
+      "preview_sha256": "eb475c4f4294f2deebfa2b329e0818ff39d094299e2ec60110080d1585244106",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_taskbar_menu.sh",
+      "shows": "Desktop menu with the New submenu opened by keyboard (Folder, Text Document)",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-desktop-new-0.7.1.png",
+      "source_key": "lxtask",
+      "source_sha256": "f710e715ef1796c865c24975e51a333cce035462f058c986078d14056d1755d2",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:39:08Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_window_chrome.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-window-frame-default-20261129.webp",
+      "preview_sha256": "e57b3526a34ae411c70c93436264eb0a997a03563247c6a0a5e6b211b9df0ce6",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_window_chrome.sh",
+      "shows": "Two foot windows under the classic rice: default labwc server-side frame",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-window-default.png",
+      "source_key": "lxchrome",
+      "source_sha256": "bffb188a0bd161506d3d203a26f917682e6ec30865dd3e4ef5d7067479e74ac1",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:39:11Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_window_chrome.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-window-frame-luna-20261129.webp",
+      "preview_sha256": "7c89381bfff5633fc0159f2c2ddea968f0ea3b4861c87025beb1bba0e84cd3d5",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_window_chrome.sh",
+      "shows": "Same windows after a live switch to XP Luna: private RiceBowl-Luna labwc theme (flat titlebar colour, 26 px button slots; labwc 0.7.x has no title gradient)",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-window-chrome.png",
+      "source_key": "lxchrome",
+      "source_sha256": "e4f8e3021bc128cb733b923099c5aa16b08858d0924e975bb43a842e19a5c644",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:38:57Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_window_chrome.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-alt-tab-20261129.webp",
+      "preview_sha256": "ca555cc44addc6d6488d5d2c65c1c97ed80e3e42347cecc494545a4d85eea9e7",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_window_chrome.sh",
+      "shows": "Alt+Tab switcher: labwc's text-only window list in Luna colours (no thumbnails)",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-alt-tab.png",
+      "source_key": "lxchrome",
+      "source_sha256": "e28ef6aa7d72a138db98252c29a1ee10db9ef27f56cc89de5747cb64bafbfeb6",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:37:59Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_power_dialog.sh (frames kept from dist/riceplate-native-preview)",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-turnoff-dialog-20261129.webp",
+      "preview_sha256": "1ce58dd2b4445f77849d2a158d6b8ae39ff3402d4c749eae950aa3779d1c91be",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_power_dialog.sh",
+      "shows": "Turn Off Computer dialog (Stand By, Turn Off, Restart) on a fixture logind, 1024x768",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-turnoff.png",
+      "source_key": "lxpower",
+      "source_sha256": "6b0c88bd03826cc81e48f060c92454d5a41870964eb94e7e066b703a88c718c6",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:38:06Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_power_dialog.sh (frames kept from dist/riceplate-native-preview)",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-turnoff-denied-20261129.webp",
+      "preview_sha256": "621778cb8688772dd0610856fb361e96b85491dc884b30b0f4136be934d53838",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_power_dialog.sh",
+      "shows": "Turn Off dialog after Restart was denied by the logind fixture: denial shown, nothing changed",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-turnoff-denied.png",
+      "source_key": "lxpower",
+      "source_sha256": "61a73e65794c9ad97a71808b13a726ce118e71f8ffae3740859c840f4a02a974",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:37:54Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_power_dialog.sh (frames kept from dist/riceplate-native-preview)",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-turnoff-preview-20261129.webp",
+      "preview_sha256": "24465b40984d71076388a111ed70aeeb2a02482b5ab214c672ec7d3e853a72d1",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_power_dialog.sh",
+      "shows": "Turn Off dialog in a nested preview session: power buttons disabled with a reason",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-turnoff-nested.png",
+      "source_key": "lxpower",
+      "source_sha256": "c638876729b58ff569bce8e0e320c1eaa35b585fa95ef920f15c636730449083",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:38:23Z",
+      "command": "env XDG_RUNTIME_DIR= dbus-run-session -- sh scripts/smoke_luna_power_dialog.sh (frames kept from dist/riceplate-native-preview)",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-logoff-dialog-20261129.webp",
+      "preview_sha256": "e377f3406a3a83a3d1aec8c0f9aa572e094f92e8f31023bfc2457a3480064e40",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_power_dialog.sh",
+      "shows": "Log Off dialog, 1024x768",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "xp-luna-logoff.png",
+      "source_key": "lxpower",
+      "source_sha256": "31b21d52a27d80876a547c81beb1501860189d4a1dec1ef407baf1c09118a895",
+      "source_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "captured_utc": "2026-11-29T15:38:37Z",
+      "command": "env XDG_RUNTIME_DIR= sh scripts/smoke_luna_balloons_lock.sh <dir>",
+      "crop": null,
+      "downscaled": false,
+      "labwc": "labwc 0.7.1",
+      "preview": "luna-balloon-20261129.webp",
+      "preview_sha256": "25e8683a529ff574e58d23ef6b292810f520986cc6543dc7b72f1cd574f36cd5",
+      "rice": "xp-luna-columns",
+      "scale": 1.0,
+      "script": "scripts/smoke_luna_balloons_lock.sh",
+      "shows": "Real Mako notification styled as an XP balloon above the taskbar, 1024x768",
+      "size": [
+        1024,
+        768
+      ],
+      "source": "lx7-balloon-xp-luna-columns.png",
+      "source_key": "lxbal",
+      "source_sha256": "5fa52379ca167a9ddb6bd70828592e1e24b72882dc3066a13b8d51c9149ffa52",
+      "source_size": [
+        1024,
+        768
+      ]
+    }
+  ],
+  "note": "Real grim frames of headless labwc runs; no drawing, retouching or compositing. Only RGB conversion, the listed plain crop and WebP encoding were applied. Not physical-hardware evidence.",
+  "source_commit": "09457603dc2fc3452b9b00088b4691adab1247b2",
+  "working_tree": "clean at capture (binaries built from this commit); only the gallery publisher/test/docs changed afterwards"
+}

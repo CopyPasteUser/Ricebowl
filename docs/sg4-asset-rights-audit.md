@@ -176,7 +176,7 @@ All icon sets and window chrome were visually reviewed in the sign-off pass (see
 | --- | ---: | --- | --- |
 | `assets/hub-previews/*.jpg` | 6 | downscaled from `screenshots/current/<rice>-start.webp` by `scripts/refresh_hub_previews.sh` (used by the Hub) | RF10 |
 | `screenshots/current/*.webp` | 42 | real GTK/X11 captures of the six rices | RF10 |
-| `screenshots/wayland/*.webp` | 52 | real headless labwc + native RicePlate captures (28 Nov 2026 gallery, provenance in `gallery-20261128-provenance.json`) | RF10 |
+| `screenshots/wayland/*.webp` | 64 | real headless labwc + native RicePlate captures (45 from the 28 Nov 2026 gallery, provenance in `gallery-20261128-provenance.json`; 19 Luna frames re-captured 29 Nov 2026, provenance in `gallery-20261129-provenance.json`) | RF10 |
 | `components/{macmenu,macbar,control-center}/screenshots/*.png` | 6 | component captures | RF10 |
 
 ### Recipes and example packs
