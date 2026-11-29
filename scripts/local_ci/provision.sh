@@ -23,7 +23,8 @@ pulseaudio-utils python3-cairo python3-gi python3-gi-cairo python3-gst-1.0 pytho
 python3-pyatspi swaybg swaylock thunar waybar wayland-protocols wayland-utils wireplumber
 wl-clipboard wlr-randr wtype xclip xdg-desktop-portal xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr xdotool xfconf xfwm4 xterm xvfb xwayland
-swayidle libgdk-pixbuf-2.0-dev scdoc git rsync python3.12-venv xfonts-base x11-utils gdb"
+swayidle libgdk-pixbuf-2.0-dev scdoc git rsync python3.12-venv xfonts-base x11-utils gdb
+fonts-wine dconf-cli dmz-cursor-theme qt5-gtk-platformtheme"
 # shellcheck disable=SC2086
 missing=$(dpkg-query -W -f='${Package} ${Status}\n' $pkgs 2>/dev/null \
   | awk '$NF != "installed" {print $1}'; for p in $pkgs; do

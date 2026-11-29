@@ -181,6 +181,9 @@ CATALOG: tuple[Step, ...] = (
     _s("capture-validation", 600, "static", needs="native-smoke creator-headless-render",
        requires="py:PIL"),
     _s("luna-window-chrome", 200, "compositor", needs="rust-build", requires=NATIVE),
+    _s("luna-appearance", 320, "compositor", needs="rust-build",
+       requires=NATIVE + f" cmd:dconf cmd:gsettings cmd:fc-match file:{SG5_LABWC}/labwc"
+       " file:/usr/share/wine/fonts/tahoma.ttf file:/usr/share/icons/DMZ-White/cursors"),
     _s("luna-hotkeys", 210, "compositor", needs="rust-build", requires=NATIVE),
     _s("creator-examples-render", 1200, "compositor", needs="rust-build", requires=NATIVE),
     _s("creator-composers-render", 320, "compositor", needs="rust-build", requires=NATIVE),

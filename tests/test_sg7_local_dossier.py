@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
@@ -27,6 +28,29 @@ SHA = "1b10db548ba1e11345b1941c79d581f788be9aee"
 REAL_RECEIPT = ROOT / "docs" / "evidence" / "local-ci" / SHA[:12] / "receipt.json"
 GIT_ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+
+
+_RECEIPT_ERA_CATALOG = None
+
+
+def setUpModule():
+    """Judge the committed receipt against the catalog it was produced with.
+
+    Steps added to the local CI catalog later (e.g. LX2 ``luna-appearance``)
+    are absent from this historical receipt; a fresh receipt for a newer SHA
+    must still contain them (``test_receipt_missing_a_catalog_step_is_flagged``).
+    """
+    global _RECEIPT_ERA_CATALOG
+    if REAL_RECEIPT.is_file():
+        ids = {step["id"] for step in json.loads(REAL_RECEIPT.read_text())["steps"]}
+        _RECEIPT_ERA_CATALOG = mock.patch.object(
+            lci, "CATALOG", tuple(step for step in lci.CATALOG if step.id in ids))
+        _RECEIPT_ERA_CATALOG.start()
+
+
+def tearDownModule():
+    if _RECEIPT_ERA_CATALOG is not None:
+        _RECEIPT_ERA_CATALOG.stop()
 
 
 def git(repo: Path, *args: str) -> None:
