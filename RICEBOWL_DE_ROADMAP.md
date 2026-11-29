@@ -30,6 +30,29 @@ Optional RiceClip/RiceShot P1 features remain outside the core release block.
 
 ### XP Luna phase ([plan](docs/xp-luna-feature-complete-plan.md))
 
+#### LX2 session-only Luna app appearance and Tahoma (29 November 2026; local evidence, no hardware claim)
+
+- New `macrice/de/luna_appearance.py`, for `xp-luna-columns` only (decision D2): every file lives in the session's private labwc config dir (removed at logout) and is reached only through the session's environment. No `gsettings set`, nothing written to `~/.config`, `~/.cache`, `~/.themes` or `/usr`.
+  - `GTK_THEME=RiceHub-Luna`; theme and `RiceHub-Luna-Icons` are symlinked into the private `XDG_DATA_DIRS` entry from LX1.
+  - GTK3 on Wayland reads icon theme, font and cursor from GSettings. A private `XDG_CONFIG_DIRS` `settings.ini` was tested and is ignored there. What works and is tested: a session-only `DCONF_PROFILE` that keeps the user's own `user-db:user` (still writable) and adds a private read-only `file-db`. The `file-db` *locks* the `org.gnome.desktop.interface` keys gtk-theme, icon-theme, font-name `Tahoma 9`, cursor-theme and cursor-size. Admin `system-db`s stay below it. Tests show the user's compiled dconf db stays byte-identical and that writes to the locked keys are refused. This needs `dconf-cli`; a custom `DCONF_PROFILE` is left alone.
+  - `FONTCONFIG_FILE` points to a private fonts.conf: the system config plus only Wine's `tahoma.ttf`/`tahomabd.ttf` (D5, never embedded). `sans-serif` prefers Tahoma, then Liberation Sans. The font cache is private too.
+  - `XCURSOR_THEME=DMZ-White`/`XCURSOR_SIZE` are set for labwc and Qt. `QT_QPA_PLATFORMTHEME=gtk3` is set only when a Qt gtk3 plugin is installed. HighContrast and an explicit `XCURSOR_SIZE` win over Luna.
+  - Each piece that is missing sets no variable. The original value of every variable is recorded, and any other rice restores it exactly. On a live switch, the new RicePlate/Waybar panel, and every app it starts, gets the Luna look or the restored originals.
+- `ricebowl de check` has six new rows (GTK theme, GSettings, Tahoma, cursor, Qt, limits). Missing parts are reported as "unstyled".
+- Packaging: the session deb Recommends `fonts-wine`, `dconf-cli`, `qt5-gtk-platformtheme` and `qt6-gtk-platformtheme`. `dmz-cursor-theme` is only a Suggests: its `x-cursor-theme` alternative (priority 100, Adwaita has 90) would silently change the system default cursor, including on XFCE. The core deb now ships `assets/themes/RiceHub-Luna/gtk-3.0`.
+- Tests: `tests/test_luna_appearance.py` (15 tests, including a real dconf/gsettings check). New local CI step `luna-appearance` (`scripts/smoke_luna_appearance.sh`) runs on labwc 0.7.1 and 0.7.2:
+  - In the full-login Luna session, a real GTK3 Wayland client reports RiceHub-Luna, RiceHub-Luna-Icons, Tahoma 9 and DMZ-White, and its folder icon comes from the private dir. With classic it reports the user's own Humanity / Inter 11.
+  - labwc's own environment carries the cursor.
+  - `fc-match Tahoma` finds Wine's tahoma.ttf inside the session but not outside.
+  - A live switch classic→Luna→classic changes the running RicePlate's environment both ways.
+  - Four existing user files stay byte-identical.
+- **Limits:**
+  - No `gtk-4.0` CSS. GTK4 and libadwaita apps get the Luna icons, font and cursor (GtkSettings checked) but keep GTK's default theme. GTK4 CSS would also reach libadwaita apps, and the GTK3 sheet is not a complete base theme.
+  - Qt styling is checked only at the environment level (no Qt probe).
+  - After a *live* switch, apps that labwc itself starts (shortcuts, root menu) keep the look of the login rice until the next login: labwc's environment file can set variables but not unset them.
+  - RicePlate's own Luna UI still uses the embedded Liberation Sans. Preferring Tahoma in the trusted font table is deferred to LX4: the shell lane owns `style_art.rs` and the Start-menu metrics, and fontdue's eager-glyph memory cost must be measured first.
+  - Tahoma metric equivalence is not measured.
+
 #### LX1 real labwc Luna window chrome (28 November 2026; local evidence, no hardware claim)
 
 - `macrice/de/window_chrome.py` now emits only themerc keys that both labwc 0.7.1 (Ubuntu 24.04 / Mint 22) and the pinned 0.7.2 parse; the table is copied from both releases' `theme.c` and a unit test fails on any other key. The seven dead keys (`Gradient Vertical`, `colorTo`, `window.titlebar.padding.*`, `window.button.*`) are gone, so the earlier 22 px light-blue title is fixed.

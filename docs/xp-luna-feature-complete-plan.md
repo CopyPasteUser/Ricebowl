@@ -87,6 +87,13 @@ covers only Taskotto/RiceField. `preferences.apply_session_environment`
 | Qt5/Qt6 | `QT_QPA_PLATFORMTHEME=gtk3` only when `qt5-gtk-platformtheme` / `qt6-gtk-platformtheme` is installed; otherwise unstyled + diagnostics line | optional packages |
 | Cursor | `XCURSOR_THEME` (labwc + clients) only for an installed, licensed theme (e.g. `dmz-cursor-theme`, white); no original Luna cursor exists | no XP cursor art |
 
+**LX2 (29 Nov 2026):** implemented session-only. The private dconf profile
+(user's `user-db:user` + a locked private `file-db`) is proven by unit and
+labwc smoke tests; a private `settings.ini` is ignored by GTK3 on Wayland.
+No `gtk-4.0` CSS (GTK4/libadwaita get icons/font/cursor only); dmz is a
+Suggests, not a Recommends (it would change the system default cursor).
+See the roadmap LX2 entry.
+
 ### 3.3 Font (item 3) — **M**
 
 * RicePlate embeds Liberation Sans for `builtin-luna-ui`
@@ -103,6 +110,9 @@ covers only Taskotto/RiceField. `preferences.apply_session_environment`
   (`system_fallback.rs` pattern: `O_NOFOLLOW`, size cap, rustybuzz parse) and
   keeps the embedded Liberation fallback. Do **not** embed LGPL Tahoma in the
   binary.
+
+**LX2:** the private fonts.conf is done (labwc titles and GTK use Tahoma when
+`fonts-wine` is installed). The RicePlate trusted-table part moves to LX4.
 
 ### 3.4 Taskbar (item 4)
 
@@ -275,6 +285,8 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
   capture; `fc-match Tahoma` inside vs outside session.
 * Accept: GTK3/Qt apps themed when packages exist, honest "unstyled"
   otherwise; logout leaves no persistent change.
+* **Status (29 Nov 2026): DONE** except the Thunar capture (LX10 gallery)
+  and the RicePlate Tahoma table (moved to LX4); see the roadmap entry.
 
 ### LX3 — Turn Off Computer / Log Off dialogs (system backend + shell UI) · M
 * Files: `settings_backend.py` (`power_query()` +
@@ -305,6 +317,10 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
   Recent Documents flyout, captures at 1024×768/1366×768/1920×1080/1.25×.
 * Accept: XP two-column layout with real items, sharp text at each size,
   AT-SPI names updated.
+* From LX2: prefer Wine's Tahoma (`/usr/share/wine/fonts/tahoma{,bd}.ttf`,
+  trusted-table rules of `system_fallback.rs`) over the embedded Liberation
+  Sans for `builtin-luna-ui`, with an injectable font source so visual tests
+  stay deterministic and a measured PSS cost for fontdue's eager glyphs.
 
 ### LX5 — Taskbar polish (shell + core) · M
 * Files: new `app_icons.rs`, `panel_chrome.rs`, `main.rs` (task right-click

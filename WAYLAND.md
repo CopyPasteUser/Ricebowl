@@ -92,6 +92,22 @@ hardware fidelity certificate. On Mint the optional `swaybg` executable
 provides the existing Luna wallpaper; the compositor can start without it,
 but the background will be bare. No package is installed automatically.
 
+### XP Luna app appearance (session-only)
+
+Inside the XP Luna session only, GTK3 apps use the RiceHub-Luna theme and
+icons, Wine's LGPL Tahoma (`fonts-wine`, else Liberation Sans) and the free
+DMZ-White cursor; Qt apps follow GTK when `qt5-gtk-platformtheme` /
+`qt6-gtk-platformtheme` is installed. GTK icons, font and cursor come from a
+private dconf profile that needs `dconf-cli`. Nothing is written to your
+dconf database, `~/.config` or `/usr`, and logging out removes it. After a
+live switch to another rice, apps started from the panel look normal again;
+apps started by labwc's own shortcuts or desktop menu keep the look the
+session started with until the next login. `ricebowl de check` names each
+missing package as **unstyled**.
+GTK4/libadwaita apps get the icons, font and cursor but not the theme;
+`dmz-cursor-theme` is optional because installing it can change the system
+default cursor.
+
 For a separate **Wayland login-session choice**, follow the
 [reviewed Debian/Ubuntu/Mint installation procedure](WAYLAND_SESSION.md#build-and-opt-in-debianubuntumint).
 It is not created by ordinary `bash install.sh`. Keep XFCE selectable at the
