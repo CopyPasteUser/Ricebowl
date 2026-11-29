@@ -25,7 +25,10 @@ class DesktopEnvironmentPreflightTests(unittest.TestCase):
         self.assertEqual(report.checks[-1].status, "planned")
         self.assertEqual({c.key for c in report.checks},
                          {"labwc", "xwayland", "session-bus", "riceplate", "integration",
-                          "waybar", "foot", "fuzzel", "swaylock", "swayidle"})
+                          "waybar", "foot", "fuzzel", "swaylock", "swayidle",
+                          # LX2: optional XP Luna app appearance, honest "unstyled".
+                          "luna-gtk-theme", "luna-gsettings", "luna-font", "luna-cursor",
+                          "luna-qt", "luna-toolkit-limits"})
 
     def test_unknown_session_and_missing_tools_are_reported_truthfully(self):
         report = inspect(environment={"XDG_SESSION_TYPE": "custom", "DISPLAY": ":0"},

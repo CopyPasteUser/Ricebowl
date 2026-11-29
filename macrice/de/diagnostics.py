@@ -2,7 +2,8 @@
 
 The presence of a compositor alone never means the complete Wayland desktop
 is ready. This module intentionally does not inspect private user files or
-invoke external commands.
+invoke external commands. The optional XP Luna app-appearance rows only look
+at fixed installed paths (see ``luna_appearance.detect``).
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 
+from . import luna_appearance
 from .session import REQUIRED_TOOLS
 
 
@@ -54,6 +56,7 @@ def inspect(
     *,
     environment: Mapping[str, str] | None = None,
     which: Callable[[str], str | None] = shutil.which,
+    appearance: luna_appearance.Host | None = None,
 ) -> Report:
     """Return public capability labels, without executing or mutating anything."""
     env = os.environ if environment is None else environment
@@ -90,6 +93,8 @@ def inspect(
         checks.append(Check(name, "ok" if tools[name] else "missing", label,
                             "Available" if tools[name] else
                             f"Install {name} before a full Wayland login."))
+    host = luna_appearance.detect(which) if appearance is None else appearance
+    checks.extend(Check(*row) for row in luna_appearance.checks(env, host))
     checks.append(
         Check("integration", "planned", "Portal, lock and power integration",
               "Executable checks do not verify portal consent, lock behavior or physical hardware."),

@@ -361,6 +361,12 @@ def start(
     # private, disposable session dir; never write ~/.themes or /usr/share.
     from .window_chrome import session_data_dirs
     env["XDG_DATA_DIRS"] = session_data_dirs(config, env.get("XDG_DATA_DIRS"))
+    # Session-only Luna app appearance (GTK/icons/cursor/font/Qt) for labwc
+    # and every child; any other rice restores the pre-Luna variables, e.g.
+    # for a nested preview started from inside a Luna session.
+    from . import luna_appearance
+    env = luna_appearance.environment(env, luna_appearance.prepare(
+        config, loaded_recipe, env, which=which))
     try:
         riceprofile.ProfileSession.prepare(config, env, loaded_recipe or load("classic"), which=which)
     except (OSError, riceprofile.ProfileError, ValueError):
@@ -750,7 +756,14 @@ class _LiveSwitch:
                 (directory / name).write_text(content, encoding="utf-8")
             command = [binary, "--config", str(directory / "config.jsonc"),
                        "--style", str(directory / "style.css")]
-        spawn_env = {**self.env, "RICEBOWL_DE_RECIPE": recipes.native_token(token)}
+        from . import luna_appearance
+        # The panel (and every app it launches) follows the rice it shows:
+        # Luna gets its private appearance, any other rice the pre-Luna
+        # variables back. labwc's own environment cannot be changed live.
+        spawn_env = luna_appearance.environment(
+            {**self.env, "RICEBOWL_DE_RECIPE": recipes.native_token(token)},
+            luna_appearance.prepare(Path(self.env["RICEBOWL_DE_SESSION_CONFIG"]), recipe,
+                                    self.env, which=self.which))
         if not native:
             # XFCE/X11 may export GDK_BACKEND=x11. Waybar is a Wayland-only
             # layer-shell client; scope the override to this child process.
