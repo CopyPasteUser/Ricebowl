@@ -134,6 +134,10 @@ cat >"$bin/labwc" <<WRAP
 #!/bin/sh
 if [ "\${1:-}" = --config-dir ]; then
     sed -i 's#</labwc_config>#<windowRules><windowRule identifier="*" serverDecoration="no"><action name="MoveTo" x="0" y="0"/></windowRule></windowRules></labwc_config>#' "\$2/rc.xml"
+    # The live switch recompiles rc.xml from the session's pre-rice baseline, so
+    # the harness rule must be part of that baseline too (like a user's own rc
+    # customization), or the first apply/restore drops it.
+    [ ! -f "\$2/.ricebowl-base-rc.xml" ] || sed -i 's#</labwc_config>#<windowRules><windowRule identifier="*" serverDecoration="no"><action name="MoveTo" x="0" y="0"/></windowRule></windowRules></labwc_config>#' "\$2/.ricebowl-base-rc.xml"
 fi
 exec "$real_labwc" "\$@"
 WRAP
