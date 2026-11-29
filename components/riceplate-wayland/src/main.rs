@@ -14,6 +14,7 @@ use std::{
 use accesskit::{ActionRequest, Role as AccessibleRole};
 use chrono::{Local, Timelike};
 mod accessibility;
+mod app_icons;
 mod bidi_layout;
 mod bidi_mirroring;
 mod brightness;
@@ -61,6 +62,7 @@ mod style_art;
 mod system_fallback;
 mod system_status;
 mod task_groups;
+mod task_menu;
 mod task_navigation;
 mod text_render;
 mod tray;
@@ -967,6 +969,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         external_launcher: external_launcher::ExternalLauncher::default(),
         desktop_keyboard_focus_layer: None,
         file_context: None,
+        task_menu: None,
+        task_menu_focused: false,
         file_context_focused: false,
         file_dialog_target: None,
         desktop_keyboard_focus_lease: input_core::DesktopFocusLease::default(),
@@ -992,7 +996,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         power_generation: 0,
         calendar_state: CalendarState::new(Local::now().date_naive()),
         calendar_focused: false,
-        recipe,
+        recipe: {
+            let mut recipe = recipe;
+            recipe.hide_battery = PowerStatus::current().hides_item();
+            if recipe.hide_battery {
+                eprintln!("RicePlate: no system battery; battery item hidden");
+            }
+            recipe
+        },
         clock: clock_now(clock_format),
         power: PowerStatus::current(),
         system_status: SystemStatus::default(),
@@ -1585,6 +1596,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             // The fixed sysfs power supply is read at most once per minute,
             // never on every pointer/frame event or from a resident helper.
             app.power = PowerStatus::current();
+            let hide = app.power.hides_item();
+            if hide != app.recipe.hide_battery && hide {
+                eprintln!("RicePlate: no system battery; battery item hidden");
+            }
+            app.recipe.hide_battery = hide;
             app.request_redraw(&qh);
             app.redraw_widgets();
         }
@@ -1755,6 +1771,18 @@ impl NativeIme {
     }
 }
 
+/// LX5: taskbar-button context menu (Minimize/Restore, Close).
+struct TaskMenuLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    handle: ZwlrForeignToplevelHandleV1,
+    minimized: bool,
+    selected: usize,
+    hovered: Option<usize>,
+    pressed: Option<usize>,
+}
+
 struct FileContextLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
@@ -1894,6 +1922,8 @@ struct RicePlate {
     desktop_keyboard_focus_layer: Option<DesktopKeyboardFocusLayer>,
     file_context: Option<FileContextLayer>,
     file_context_focused: bool,
+    task_menu: Option<TaskMenuLayer>,
+    task_menu_focused: bool,
     file_dialog_target: Option<desktop_layout::inventory::Key>,
     desktop_keyboard_focus_lease:
         input_core::DesktopFocusLease<wl_seat::WlSeat, wl_output::WlOutput, wl_surface::WlSurface>,
@@ -2603,6 +2633,7 @@ impl RicePlate {
         // notification inputs before their own event handlers can process them.
         if self.luna_dialog_focused
             || self.file_context_focused
+            || self.task_menu_focused
             || self.context_focused
             || self.menu_focused
             || self.calendar_focused
@@ -3451,6 +3482,164 @@ impl RicePlate {
         }
     }
 
+    fn close_task_menu(&mut self) {
+        self.task_menu = None;
+        self.task_menu_focused = false;
+    }
+
+    /// Open the XP-style task button menu next to the panel at the
+    /// panel-local `pointer_x`. Luna only; other rices keep their behavior.
+    fn open_task_menu(
+        &mut self,
+        group_index: usize,
+        pointer_x: f64,
+        mirror: Option<usize>,
+        qh: &QueueHandle<Self>,
+    ) {
+        if self.recipe.id != "xp-luna-columns" {
+            return;
+        }
+        let groups = self.grouped_tasks();
+        let Some(group) = groups.get(group_index) else {
+            return;
+        };
+        let Some(task) = self.tasks.get(group.representative) else {
+            return;
+        };
+        let (handle, minimized) = (task.handle.clone(), task.minimized);
+        let output = match mirror {
+            Some(index) => self.mirrors.get(index).map(|panel| panel.output.clone()),
+            None => self.primary_output.clone(),
+        };
+        let Some(output) = output else {
+            return;
+        };
+        let Some((output_width, output_height)) = self.logical_output_size(&output) else {
+            return;
+        };
+        let Some(x) = task_menu::placement_x(pointer_x, output_width) else {
+            return;
+        };
+        if output_height < task_menu::HEIGHT + self.recipe.height {
+            return;
+        }
+        self.close_desktop_keyboard_focus();
+        self.close_desktop_context();
+        self.close_file_context();
+        self.close_task_menu();
+        if self.menu_state.visible {
+            self.set_menu_visible(false, qh);
+        }
+        if self.calendar_state.visible {
+            self.set_calendar_visible(false, qh);
+        }
+        if self.tray_popup_open() {
+            self.set_tray_popup_visible(false, qh);
+        }
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-luna-task-menu"),
+            Some(&output),
+        );
+        let top = self.recipe.top;
+        surface.set_anchor(if top { Anchor::TOP } else { Anchor::BOTTOM } | Anchor::LEFT);
+        surface.set_size(task_menu::WIDTH, task_menu::HEIGHT);
+        let panel = self.recipe.height as i32;
+        surface.set_margin(
+            if top { panel } else { 0 },
+            0,
+            if top { 0 } else { panel },
+            x as i32,
+        );
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+        surface.commit();
+        self.task_menu = Some(TaskMenuLayer {
+            surface,
+            pool: None,
+            configured: false,
+            handle,
+            minimized,
+            selected: 0,
+            hovered: None,
+            pressed: None,
+        });
+    }
+
+    fn choose_task_menu(&mut self, row: usize, qh: &QueueHandle<Self>) {
+        let Some(menu) = self.task_menu.as_ref() else {
+            return;
+        };
+        let Some(item) = task_menu::items(menu.minimized).get(row).copied() else {
+            return;
+        };
+        let handle = menu.handle.clone();
+        self.close_task_menu();
+        if self.trace_window_events {
+            eprintln!("RicePlate task menu action={}", item.label());
+        }
+        // Only act on a window that is still live and ready.
+        let Some(task) = self
+            .tasks
+            .iter()
+            .find(|task| task.handle == handle && task.ready)
+        else {
+            return;
+        };
+        match item {
+            task_menu::Item::Minimize => task.handle.set_minimized(),
+            task_menu::Item::Restore => {
+                task.handle.unset_minimized();
+                if let Some(seat) = self
+                    .seat_assignments
+                    .activation_seat_for(ActivationSource::Pointer)
+                {
+                    task.handle.activate(seat);
+                }
+            }
+            task_menu::Item::Close => task.handle.close(),
+        }
+        self.request_redraw(qh);
+    }
+
+    fn redraw_task_menu(&mut self) {
+        let Some(menu) = self.task_menu.as_mut() else {
+            return;
+        };
+        if !menu.configured {
+            return;
+        }
+        let (selected, hovered, minimized) = (menu.selected, menu.hovered, menu.minimized);
+        let Some(pool) = menu.pool.as_mut() else {
+            return;
+        };
+        let (w, h) = (task_menu::WIDTH, task_menu::HEIGHT);
+        let (buffer, canvas) = match pool.create_buffer(
+            w as i32,
+            h as i32,
+            (w * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                eprintln!("RicePlate: task menu framebuffer unavailable: {error}");
+                self.close_task_menu();
+                return;
+            }
+        };
+        paint_task_menu(canvas, &self.recipe, minimized, selected, hovered);
+        let surface = menu.surface.wl_surface();
+        surface.damage_buffer(0, 0, w as i32, h as i32);
+        if let Err(error) = buffer.attach_to(surface) {
+            eprintln!("RicePlate: task menu attach failed: {error}");
+            self.close_task_menu();
+            return;
+        }
+        menu.surface.commit();
+    }
+
     fn close_file_context(&mut self) {
         self.file_context = None;
         self.file_context_focused = false;
@@ -3686,6 +3875,7 @@ impl RicePlate {
             || self.tray_popup_open()
             || self.luna_dialog.is_some()
             || self.desktop_context.is_some()
+            || self.task_menu.is_some()
             || self.file_context.is_some();
         if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some()
             && self.recipe.id == "xp-luna-columns"
@@ -9711,11 +9901,22 @@ fn paint_panel_pointer(
                         task_visual,
                     );
                     let label = fitted_task_label(group, cell_width, style);
+                    let luna_icon = style.id == "xp-luna-columns";
+                    if luna_icon {
+                        app_icons::blit(
+                            canvas,
+                            width,
+                            x + 8,
+                            height.saturating_sub(app_icons::SIZE) / 2
+                                + u32::from(task_visual == panel_chrome::ButtonVisual::Pressed),
+                            &app_icons::task_icon(&group.app_id),
+                        );
+                    }
                     draw_rice_text(
                         canvas,
                         width,
                         height,
-                        x + 10,
+                        x + if luna_icon { 28 } else { 10 },
                         height.saturating_sub(8 * style.font_scale) / 2
                             + u32::from(task_visual == panel_chrome::ButtonVisual::Pressed),
                         &label,
@@ -12209,6 +12410,45 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
     }
 }
 
+fn paint_task_menu(
+    canvas: &mut [u8],
+    style: &PanelStyle,
+    minimized: bool,
+    selected: usize,
+    hovered: Option<usize>,
+) {
+    let (w, h) = (task_menu::WIDTH, task_menu::HEIGHT);
+    canvas.fill(0);
+    fill_rect(canvas, w, h, 0, 0, w, h, 0xff20_3f7e);
+    fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, 0xfffc_faf2);
+    for (row, item) in task_menu::items(minimized).into_iter().enumerate() {
+        let y = task_menu::row_y(row);
+        let active = selected == row || hovered == Some(row);
+        if active {
+            fill_rect(
+                canvas,
+                w,
+                h,
+                2,
+                y,
+                w - 4,
+                task_menu::ROW_HEIGHT,
+                0xff36_6ac9,
+            );
+        }
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            14,
+            y + task_menu::ROW_HEIGHT.saturating_sub(8 * style.font_scale) / 2,
+            item.label(),
+            if active { 0xffff_ffff } else { 0xff1d_273d },
+            style,
+        );
+    }
+}
+
 fn paint_file_context(canvas: &mut [u8], style: &PanelStyle, menu: &FileContextVisual) {
     let (w, h) = (desktop_file_menu::WIDTH, desktop_file_menu::HEIGHT);
     canvas.fill(0);
@@ -12768,10 +13008,12 @@ fn paint_desktop_widget(
 /// The XP taskband must preserve a visible grouped-window count even when
 /// a proportionally rendered title needs ellipsis inside the button geometry.
 fn fitted_task_label(group: &task_groups::TaskGroup, cell: u32, style: &PanelStyle) -> String {
-    let label = task_groups::visible_label(group, cell);
     if style.id != "xp-luna-columns" {
-        return label;
+        return task_groups::visible_label(group, cell);
     }
+    // LX5: the 16 px application icon and its gap precede the label.
+    let cell = cell.saturating_sub(18);
+    let label = task_groups::visible_label(group, cell);
     let available = cell.saturating_sub(22);
     if group.members.len() <= 1 {
         return fit_rice_text(&label, available, style);
@@ -12938,6 +13180,12 @@ impl LayerShellHandler for RicePlate {
             .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
         {
             self.close_file_context();
+        } else if self
+            .task_menu
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_task_menu();
         } else if layer.wl_surface() == self.layer.wl_surface() {
             self.closed = true;
         } else if let Some(index) = self
@@ -13115,6 +13363,32 @@ impl LayerShellHandler for RicePlate {
             }
             menu.configured = true;
             self.redraw_desktop_context();
+            return;
+        }
+        if self
+            .task_menu
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
+        {
+            if config.new_size != (task_menu::WIDTH, task_menu::HEIGHT) {
+                eprintln!("RicePlate: compositor rejected task menu geometry");
+                self.close_task_menu();
+                return;
+            }
+            let menu = self.task_menu.as_mut().expect("matched task menu");
+            if menu.pool.is_none() {
+                let bytes = (task_menu::WIDTH * task_menu::HEIGHT * 4 * 3) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => menu.pool = Some(pool),
+                    Err(error) => {
+                        eprintln!("RicePlate: task menu allocation failed: {error}");
+                        self.close_task_menu();
+                        return;
+                    }
+                }
+            }
+            menu.configured = true;
+            self.redraw_task_menu();
             return;
         }
         if self
@@ -13804,6 +14078,10 @@ impl KeyboardHandler for RicePlate {
             .file_context
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == surface);
+        self.task_menu_focused = self
+            .task_menu
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == surface);
         self.menu_focused = self.menu_state.visible && self.active_menu.as_ref() == Some(surface);
         self.sync_menu_ime(ChangeCause::Other);
         self.calendar_focused =
@@ -13958,6 +14236,14 @@ impl KeyboardHandler for RicePlate {
             && self.file_context_focused
         {
             self.close_file_context();
+        }
+        if self
+            .task_menu
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == surface)
+            && self.task_menu_focused
+        {
+            self.close_task_menu();
         }
         if self.active_menu.as_ref() == Some(surface) && self.menu_focused {
             self.set_menu_visible(false, qh);
@@ -14233,6 +14519,36 @@ impl KeyboardHandler for RicePlate {
                         dialog.state.cursor
                     );
                 }
+            }
+            return;
+        }
+        if self.task_menu_focused {
+            let mut invoke = None;
+            let mut redraw = false;
+            if let Some(menu) = self.task_menu.as_mut() {
+                match event.keysym {
+                    Keysym::Escape => {
+                        self.close_task_menu();
+                        return;
+                    }
+                    Keysym::Up | Keysym::ISO_Left_Tab => {
+                        menu.selected = task_menu::navigate(menu.selected, -1);
+                        redraw = true;
+                    }
+                    Keysym::Down | Keysym::Tab => {
+                        menu.selected = task_menu::navigate(menu.selected, 1);
+                        redraw = true;
+                    }
+                    Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                        invoke = Some(menu.selected)
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(row) = invoke {
+                self.choose_task_menu(row, qh);
+            } else if redraw {
+                self.redraw_task_menu();
             }
             return;
         }
@@ -15000,6 +15316,66 @@ impl PointerHandler for RicePlate {
                             self.redraw_luna_dialog();
                         }
                     }
+                }
+                continue;
+            }
+            if self
+                .task_menu
+                .as_ref()
+                .is_some_and(|menu| menu.surface.wl_surface() == &event.surface)
+            {
+                let mut invoke = None;
+                let mut repaint = false;
+                let mut dismiss = false;
+                let focused = self.task_menu_focused;
+                if let Some(menu) = self.task_menu.as_mut() {
+                    let hit = task_menu::hit(event.position.0, event.position.1);
+                    match event.kind {
+                        PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                            if menu.hovered != hit {
+                                menu.hovered = hit;
+                                if let Some(row) = hit {
+                                    menu.selected = row;
+                                }
+                                repaint = true;
+                            }
+                        }
+                        PointerEventKind::Leave { .. } => {
+                            menu.hovered = None;
+                            menu.pressed = None;
+                            repaint = true;
+                            // An unfocused menu has no keyboard-leave to
+                            // dismiss it; pointer departure does instead.
+                            dismiss = !focused;
+                        }
+                        PointerEventKind::Press {
+                            button: BTN_LEFT, ..
+                        } => {
+                            menu.pressed = hit;
+                            repaint = true;
+                        }
+                        PointerEventKind::Release {
+                            button: BTN_LEFT, ..
+                        } => {
+                            if menu
+                                .pressed
+                                .take()
+                                .is_some_and(|pressed| Some(pressed) == hit)
+                            {
+                                invoke = hit;
+                            } else {
+                                repaint = true;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if dismiss {
+                    self.close_task_menu();
+                } else if let Some(row) = invoke {
+                    self.choose_task_menu(row, qh);
+                } else if repaint {
+                    self.redraw_task_menu();
                 }
                 continue;
             }
@@ -16021,6 +16397,7 @@ impl PointerHandler for RicePlate {
                     && event.position.1 >= 0.0
                     && event.position.1 < f64::from(panel_height)
                 {
+                    self.close_task_menu();
                     if button == BTN_LEFT {
                         self.close_desktop_context();
                         self.clear_luna_selection();
@@ -16075,9 +16452,20 @@ impl PointerHandler for RicePlate {
                         {
                             self.open_luna_status_menu(Widget::Clock, &event.surface, qh);
                         }
+                        Some(Hit::Task(index))
+                            if button == BTN_RIGHT && self.recipe.id == "xp-luna-columns" =>
+                        {
+                            // LX5: the XP task button menu (Minimize/Restore,
+                            // Close) replaces the settings shortcut here.
+                            if self.focused_panel.as_ref() == Some(&event.surface) {
+                                self.focused_target = Some(KeyboardTarget::Task(index));
+                                self.request_redraw(qh);
+                            }
+                            self.open_task_menu(index, event.position.0, mirror_index, qh);
+                        }
                         _ if button == BTN_RIGHT => {
                             if self.recipe.id == "xp-luna-columns" {
-                                // Right-clicking empty taskbar/task buttons opens
+                                // Right-clicking empty taskbar opens
                                 // the existing genuine RiceSpice taskbar page.
                                 // Provider-owned tray and clock menus win above.
                                 self.launch_luna_settings("taskbar");
@@ -17292,6 +17680,7 @@ mod tests {
             members: vec![0],
             representative: 0,
             label: "File Manager".into(),
+            app_id: "thunar".into(),
             active: true,
         }];
         let render = |style: &PanelStyle, visual: PanelPointerVisual| {
@@ -19189,6 +19578,7 @@ mod tests {
             members: vec![0, 1, 2],
             representative: 0,
             label: "An application title with a long name".into(),
+            app_id: "app".into(),
             active: false,
         };
         for width in [90, 100, 124, 156] {

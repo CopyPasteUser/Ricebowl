@@ -16,6 +16,12 @@ impl PowerStatus {
         Self::read(Path::new("/sys/class/power_supply"))
     }
 
+    /// Desktops and VMs have no system battery: show no battery item at all
+    /// rather than a misleading "N/A" (LX5).
+    pub fn hides_item(&self) -> bool {
+        matches!(self, Self::NotPresent)
+    }
+
     pub fn label(&self) -> String {
         match self {
             Self::NotPresent => "N/A".into(),
@@ -121,6 +127,17 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
         assert_eq!(PowerStatus::read(&root), PowerStatus::Unknown);
     }
+    #[test]
+    fn only_the_absent_battery_hides_the_tray_item() {
+        assert!(PowerStatus::NotPresent.hides_item());
+        assert!(!PowerStatus::Unknown.hides_item());
+        assert!(!PowerStatus::Battery {
+            percent: 5,
+            charging: false
+        }
+        .hides_item());
+    }
+
     #[test]
     fn peripheral_device_batteries_are_ignored() {
         let root = temp_supply();

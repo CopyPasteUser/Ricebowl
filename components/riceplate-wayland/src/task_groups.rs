@@ -37,6 +37,8 @@ pub struct TaskGroup {
     pub members: Vec<usize>,
     pub representative: usize,
     pub label: String,
+    /// Toplevel `app_id` of the representative window (icon lookup key).
+    pub app_id: String,
     pub active: bool,
 }
 
@@ -80,6 +82,7 @@ pub fn group_windows<'a>(windows: impl IntoIterator<Item = WindowInfo<'a>>) -> V
             members: vec![window.index],
             representative: window.index,
             label: task_label(window.title, window.app_id),
+            app_id: window.app_id.trim().to_owned(),
             active: window.active,
         });
     }
@@ -213,6 +216,7 @@ mod tests {
             members: (0..12).collect(),
             representative: 0,
             label: "Documents".to_owned(),
+            app_id: String::new(),
             active: false,
         };
         assert_eq!(visible_label(&many, 24), "+");

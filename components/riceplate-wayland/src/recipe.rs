@@ -297,6 +297,9 @@ pub struct PanelStyle {
     pub menu: Option<NativeMenu>,
     pub artwork: Option<ArtworkSelection>,
     pub native_art: Option<crate::style_art::LoadedArtwork>,
+    /// LX5: runtime flag; true when no system battery exists, so the battery
+    /// item is not laid out at all (desktops and VMs show nothing).
+    pub hide_battery: bool,
 }
 
 /// Content IDs only: a recipe never supplies a filesystem path.
@@ -1435,6 +1438,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         menu: native_menu,
         artwork,
         native_art: None,
+        hide_battery: false,
     })
 }
 
@@ -1550,11 +1554,18 @@ pub fn layout(style: &PanelStyle, screen_width: u32, tasks: usize) -> Vec<Placed
         .iter()
         .flatten()
         .filter(|&&w| w != Widget::Tasks && (w != Widget::Tray || tray_enabled))
+        .filter(|&&w| !(style.hide_battery && w == Widget::Battery))
         .map(|&w| width_for(style, w, 0))
         .sum();
     let section_gaps: u32 = sections
         .iter()
-        .map(|section| section.len().saturating_sub(1) as u32 * style.item_spacing)
+        .map(|section| {
+            let n = section
+                .iter()
+                .filter(|&&w| !(style.hide_battery && w == Widget::Battery))
+                .count();
+            n.saturating_sub(1) as u32 * style.item_spacing
+        })
         .sum();
     let fixed_width = fixed_width.saturating_add(section_gaps);
     let optional = [
@@ -1563,7 +1574,10 @@ pub fn layout(style: &PanelStyle, screen_width: u32, tasks: usize) -> Vec<Placed
         Widget::Network,
         Widget::Bluetooth,
     ];
-    let enabled = optional.map(|widget| sections.iter().flatten().any(|&w| w == widget));
+    let enabled = optional.map(|widget| {
+        !(style.hide_battery && widget == Widget::Battery)
+            && sections.iter().flatten().any(|&w| w == widget)
+    });
     // Subtract the *actual* recipe-specific widths. XP Luna uses 28px
     // status glyphs, not the 64px text indicators of other rices.
     let optional_width = optional
@@ -2206,6 +2220,31 @@ mod tests {
         let mut missing = original;
         missing.as_object_mut().unwrap().remove("composition");
         assert!(parse(&missing.to_string(), None).is_err());
+    }
+
+    #[test]
+    fn hidden_battery_is_not_laid_out_and_frees_its_width() {
+        let mut style = parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        for width in [800, 1366] {
+            let shown = layout(&style, width, 2);
+            assert!(shown.iter().any(|item| item.widget == Widget::Battery));
+            style.hide_battery = true;
+            let hidden = layout(&style, width, 2);
+            assert!(hidden.iter().all(|item| item.widget != Widget::Battery));
+            let tasks = |items: &[PlacedWidget]| {
+                items
+                    .iter()
+                    .find(|i| i.widget == Widget::Tasks)
+                    .unwrap()
+                    .width
+            };
+            assert!(tasks(&hidden) >= tasks(&shown));
+            style.hide_battery = false;
+        }
     }
 
     #[test]

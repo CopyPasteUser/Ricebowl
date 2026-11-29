@@ -77,9 +77,13 @@ Optional RiceClip/RiceShot P1 features remain outside the core release block.
 - Wine Tahoma measured +6.9 MB PSS (18.6 → 25.5 MB), so it is opt-in (`RICEBOWL_START_FONT=tahoma`); the default reuses the embedded Liberation face.
 - Tests: Rust unit tests and the `luna-start-menu` local CI step (`scripts/smoke_luna_start_menu.sh`) green on labwc 0.7.1 and 0.7.2 with captures at 1024×768, 1366×768, 1920×1080 and 1.25×. Existing `native-smoke`, `luna-power-dialog`, `sg5-atspi`, `luna-hotkeys`, `luna-autohide` and `multioutput` still pass. Open: real CUPS printers, Orca reading the cascade, physical HiDPI.
 
-### LX5 (partial): battery scope (29 November 2026)
+### LX5: taskbar polish (29 November 2026; local evidence, no hardware claim)
 
-- Peripheral batteries (`scope=Device`: mouse, headset, pen) no longer count as the system battery in the native panel (`power.rs`) or `hardware_status.read_battery`. Still open in LX5: hide the item on desktops without a battery, UPower, task-button icons, task right-click menu, tooltip.
+- Battery: peripheral batteries (`scope=Device`) are ignored (earlier commit), and with no system battery (desktops, VMs) the battery item is not laid out at all (`PanelStyle::hide_battery`, set from `PowerStatus::NotPresent`; the width is returned to the task list). An unreadable battery still shows `BAT ?`.
+- Task button icons (Luna only): `app_icons.rs` resolves toplevel `app_id` to a `.desktop` (`<id>.desktop`, lower-case id, bounded `StartupWMClass` scan) `Icon=`, then a PNG in RiceHub-Luna-Icons, hicolor, then Adwaita (16-64 px, absolute `.png` paths allowed), else an original generic glyph. PNG only (the Luna theme is SVG, so today it mostly falls through to hicolor/Adwaita); files over 512 KiB or 512 px are rejected, results are downscaled to 16 px and held in a 64-entry cache.
+- Task button right-click menu (Luna only): `task_menu.rs` + a small layer surface with Minimize or Restore (by the window's live state) and Close, through `zwlr_foreign_toplevel_handle_v1` requests. Pointer and Up/Down/Enter/Esc. No Move/Size/Maximize: the protocol has no move/size request and the panel does not track the maximized state. Clicking outside dismisses it only when the menu had keyboard focus or the pointer entered and left it; not exposed to AT-SPI yet.
+- Not done: **UPower over D-Bus** (no cheap D-Bus helper in the crate; the kernel sysfs `power_supply` fallback remains the only source) and the **clock date tooltip** (no tooltip primitive exists; adding one is its own change). Start button font is also still open.
+- Tests: Rust unit tests (hide-battery layout, icon resolution order/size caps/cache bound/fallback, menu geometry) and the `luna-taskbar-menu` local CI step (`scripts/smoke_luna_taskbar_menu.sh`): a real `foot` window gets its `foot.png` icon, then right-click Minimize, Restore and Close act on it, on labwc 0.7.1 and 0.7.2.
 
 ### LX3: Turn Off Computer / Log Off dialogs (29 November 2026)
 

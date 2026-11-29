@@ -1,0 +1,140 @@
+#!/bin/sh
+# LX5 (LX6 adds the root-menu half): real labwc + virtual pointer/keyboard gate.
+#  * a real `foot` window gets its PNG theme icon on its task button;
+#  * right-clicking the task button opens the XP task menu: Minimize, then
+#    Restore, then Close act on the real window (foreign-toplevel requests);
+#  * the labwc desktop root menu has Arrange Icons By > Name, Refresh,
+#    New > Folder / Text Document, Properties, and New > Folder / Text
+#    Document create real entries in a temporary XDG_DESKTOP_DIR.
+# Only processes started here are stopped; no host config is touched.
+# Usage: smoke_luna_taskbar_menu.sh [OUTDIR]   (labwc from PATH)
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
+native="$root/components/riceplate-wayland/target/release/riceplate-native"
+clicker="$root/components/riceplate-wayland/target/release/examples/wayland_pointer_click"
+test -x "$native" && test -x "$clicker" || { echo 'Build native RicePlate first' >&2; exit 1; }
+labwc_bin=$(command -v labwc) || { echo 'labwc is required' >&2; exit 1; }
+for tool in grim wlr-randr wtype foot; do
+    command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 1; }
+done
+out=${1:-"$root/dist/riceplate-native-preview"}
+mkdir -p "$out"
+runtime=$(mktemp -d -t ricebowl-luna-taskmenu-XXXXXXXX)
+chmod 0700 "$runtime"
+mkdir -m 0700 "$runtime/config" "$runtime/home" "$runtime/home/Desktop"
+printf 'XDG_DESKTOP_DIR="%s/home/Desktop"\n' "$runtime" > "$runtime/config/user-dirs.dirs"
+export XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config" HOME="$runtime/home"
+export XDG_DESKTOP_DIR="$runtime/home/Desktop"
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
+export RICEBOWL_DE_NESTED=0 RICEBOWL_DE_TRACE_WINDOWS=1 RICEBOWL_DE_TRACE_ICONS=1
+export PATH="$root/components/riceplate-wayland/target/release:$PATH"
+cp "$root/examples/wayland/xp-luna-columns.json" "$runtime/luna.json"
+chmod 0600 "$runtime/luna.json"
+python3 - "$root" "$runtime" <<'PY'
+import sys
+from pathlib import Path
+root, runtime = map(Path, sys.argv[1:])
+sys.path.insert(0, str(root))
+from macrice.de import recipes, session
+rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
+config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
+(runtime / "config-path").write_text(str(config))
+PY
+config=$(cat "$runtime/config-path")
+
+dbus-run-session -- sh -eu -c '
+    config=$1; runtime=$2; native=$3; out=$4; clicker=$5; labwc_bin=$6; root=$7
+    compositor=; plate=; window=
+    cleanup() {
+        for pid in "$window" "$plate" "$compositor"; do
+            if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; fi
+        done
+        for pid in "$window" "$plate" "$compositor"; do
+            if [ -n "$pid" ]; then wait "$pid" 2>/dev/null || :; fi
+        done
+        rm -r -- "$runtime"
+    }
+    trap cleanup EXIT
+    fail() {
+        echo "LX5/LX6: $1" >&2
+        sed -n "1,60p" "$runtime/native.log" >&2 || :
+        cp "$runtime/native.log" "$out/xp-luna-taskmenu-failure.log" 2>/dev/null || :
+        grim "$out/xp-luna-taskmenu-failure.png" 2>/dev/null || :
+        exit 1
+    }
+    wait_log() { # pattern count message
+        count=0
+        while [ "$(grep -c -- "$1" "$runtime/native.log" 2>/dev/null || :)" -lt "$2" ] && [ "$count" -lt 60 ]; do
+            count=$((count + 1)); sleep 0.1
+        done
+        [ "$(grep -c -- "$1" "$runtime/native.log" 2>/dev/null || :)" -ge "$2" ] || fail "$3"
+    }
+    "$labwc_bin" --config-dir "$config" >"$runtime/labwc.log" 2>&1 &
+    compositor=$!
+    count=0
+    while [ "$count" -lt 40 ] && [ ! -S "$runtime/wayland-0" ]; do
+        kill -0 "$compositor" 2>/dev/null || { sed -n "1,40p" "$runtime/labwc.log" >&2; exit 1; }
+        sleep 0.25; count=$((count + 1))
+    done
+    test -S "$runtime/wayland-0" || { echo "No labwc socket" >&2; exit 1; }
+    export WAYLAND_DISPLAY=wayland-0
+    output=$(wlr-randr | sed -n "1s/[[:space:]].*//p")
+    wlr-randr --output "$output" --custom-mode 1024x768@60Hz --scale 1
+    version=$("$labwc_bin" --version | sed -n 1p)
+    : > "$runtime/native.log"
+    "$native" --recipe "$runtime/luna.json" >>"$runtime/native.log" 2>&1 &
+    plate=$!
+    count=0
+    until [ -S "$runtime/riceplate-luna-desktop.sock" ]; do
+        kill -0 "$plate" 2>/dev/null || fail "RicePlate exited before binding IPC"
+        count=$((count + 1)); [ "$count" -lt 50 ] || fail "Luna IPC never started"
+        sleep 0.2
+    done
+    sleep 1.5
+
+    # ---- LX5: a desktop has no battery, so the item is not shown at all.
+    if ! ls /sys/class/power_supply/*/type 2>/dev/null | xargs -r grep -l Battery >/dev/null 2>&1; then
+        wait_log "no system battery; battery item hidden" 1 "battery item was not hidden on a desktop"
+    fi
+
+    # ---- LX5: icon on the task button of a real foot window.
+    foot --app-id foot -o colors.background=203040 sh -c "sleep 120" >"$runtime/foot.log" 2>&1 &
+    window=$!
+    wait_log "task icon app_id=foot" 1 "no icon lookup for the foot task"
+    sleep 0.5
+    grim "$out/xp-luna-taskbar-icon-$(printf %s "$version" | sed "s/[^0-9.]//g").png"
+    grim -g "212,745 16x16" "$runtime/icon.png"
+    grep -q "task icon app_id=foot source=Some(.*foot.png" "$runtime/native.log" \
+        || fail "foot did not resolve to a theme PNG"
+    # Task button (logical x 204..360, y 738..768); its center.
+    bx=282; by=753
+    task_menu() { # row-index-from-0 expected-log-action
+        "$clicker" --move-only 600 400 1024 768 >/dev/null; sleep 0.2
+        "$clicker" --right-click "$bx" "$by" 1024 768 >/dev/null
+        sleep 0.8
+        grim "$out/xp-luna-taskmenu-$2.png"
+        rowy=$((684 + 3 + $1 * 24 + 12))
+        "$clicker" --move-only $((bx + 40)) "$rowy" 1024 768 >/dev/null; sleep 0.3
+        "$clicker" $((bx + 40)) "$rowy" 1024 768 >/dev/null
+        wait_log "task menu action=$2" 1 "task menu $2 was not invoked"
+    }
+    # Keep a before-image of the window area to see it hide and return.
+    grim -g "100,100 600x400" "$runtime/win-visible.png"
+    task_menu 0 Minimize
+    sleep 1
+    grim -g "100,100 600x400" "$runtime/win-minimized.png"
+    task_menu 0 Restore
+    sleep 1
+    grim -g "100,100 600x400" "$runtime/win-restored.png"
+    task_menu 1 Close
+    count=0
+    while kill -0 "$window" 2>/dev/null && [ "$count" -lt 50 ]; do
+        count=$((count + 1)); sleep 0.1
+    done
+    ! kill -0 "$window" 2>/dev/null || fail "Close did not end the foot window"
+    wait "$window" 2>/dev/null || :; window=
+    echo "LX5: foot icon, task menu Minimize/Restore/Close PASS ($version)"
+
+    kill -0 "$plate" || fail "RicePlate died"
+    python3 "$root/scripts/luna_taskbar_menu_check.py" "$runtime" || fail "pixel checks failed"
+' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$root"
