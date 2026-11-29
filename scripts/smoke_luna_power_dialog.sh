@@ -186,7 +186,11 @@ dbus-run-session -- sh -eu -c '
     # Shift+Stand By would hibernate, but CanHibernate=na: refused, no call.
     fresh
     open_from_find 0 "turn off"
-    wtype -k Tab; sleep 0.2; wtype -M shift -k Return -m shift; sleep 0.6
+    wtype -k Tab; sleep 0.2; wtype -M shift -k Return -m shift
+    tries=0
+    until grep -q "key=Activate focus=0 outcome=Repaint" "$runtime/native.log" || [ "$tries" -ge 50 ]; do
+        tries=$((tries + 1)); sleep 0.1
+    done
     grep -q "key=Activate focus=0 outcome=Repaint" "$runtime/native.log" \
         || fail "Shift+Stand By without CanHibernate=yes was not refused"
     wtype -k Escape; sleep 0.5
