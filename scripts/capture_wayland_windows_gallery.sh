@@ -45,15 +45,31 @@ else
     recipe=chrome
 fi
 
-# The shipped labwc config plus one line: new windows open at the pointer, so
-# the two real clients do not stack on the same spot.
-cp -r "$source_root/macrice/de/resources/labwc" "$runtime/labwc-config"
+# The private labwc config the real session compiles for this rice (XP Luna:
+# named RiceBowl-Luna theme, themerc-override, client menu; an earlier
+# capture used the bare shipped config and showed labwc's default grey frame)
+# plus one line: new windows open at the pointer, so the two real clients do
+# not stack on the same spot.
+labwc_config=$(python3 - "$source_root" "$runtime" "$rice" <<'PY'
+import sys
+from pathlib import Path
+root, runtime, rice = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+sys.path.insert(0, str(root))
+from macrice.de import recipes, session
+recipe = (recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
+          if rice == "luna" else recipes.load("chrome"))
+print(session._custom_labwc_config(recipe if recipe.menu is not None else None, runtime))
+PY
+)
 sed -i 's|</labwc_config>|  <placement><policy>cursor</policy></placement>\n</labwc_config>|' \
-    "$runtime/labwc-config/rc.xml"
+    "$labwc_config/rc.xml"
+XDG_DATA_DIRS="$labwc_config/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export XDG_DATA_DIRS
 
 dbus-run-session -- sh -eu -c '
     source_root=$1; runtime=$2; native=$3; clicker=$4; recipe=$5; rice=$6; output=$7
-    labwc --config-dir "$runtime/labwc-config" --startup true \
+    labwc_config=$8
+    labwc --config-dir "$labwc_config" --startup true \
         >"$runtime/labwc.log" 2>&1 &
     compositor=$!
     plate= term= files= wall=
@@ -103,4 +119,4 @@ dbus-run-session -- sh -eu -c '
     sleep 0.6
     grim "$output/$rice-windows-apps.png"
     echo "captured $rice windows frame"
-' sh "$source_root" "$runtime" "$native" "$clicker" "$recipe" "$rice" "$output"
+' sh "$source_root" "$runtime" "$native" "$clicker" "$recipe" "$rice" "$output" "$labwc_config"

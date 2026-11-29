@@ -75,7 +75,7 @@ SOURCES = {
                   _ENV + "python3 -m scripts.verify_wayland_creator_examples --output-dir <dir>",
                   "system"),
     "lunachrome": ("scripts/smoke_luna_window_chrome.sh",
-                   _ENV + "dbus-run-session -- sh scripts/smoke_luna_window_chrome.sh", "system"),
+                   _ENV + "sh scripts/smoke_luna_window_chrome.sh <dir>", "system"),
 }
 
 DIALOG = (459, 248, 907, 480)   # exact Run dialog bounds in the 1366x768 SG5 frames
@@ -107,9 +107,10 @@ GALLERY = [
     ("luna-start-menu-scale-125", "native", "xp-luna-columns-menu-scale-125.png", None,
      "xp-luna-columns", 1.25, "Start menu on a 1.25 fractional output scale"),
     ("luna-window-frame-default", "lunachrome", "xp-luna-window-default.png", None,
-     "xp-luna-columns", 1.0, "XWayland test client with the default labwc server-side frame"),
+     "xp-luna-columns", 1.0, "Two foot windows under the classic rice: default labwc server-side frame"),
     ("luna-window-frame-luna", "lunachrome", "xp-luna-window-chrome.png", None,
-     "xp-luna-columns", 1.0, "Same client after the optional Luna labwc theme is applied"),
+     "xp-luna-columns", 1.0, "Same windows after a live switch to XP Luna: private RiceBowl-Luna "
+     "labwc theme (flat 28 px title, original buttons; labwc 0.7.x has no title gradient)"),
     # --- XDG file desktop -------------------------------------------------------------
     ("luna-file-desktop-before", "native", "xdg-before.png", None, "xp-luna-columns", 1.0,
      "Desktop icons before an external file is created (CI fixture: no wallpaper)"),
