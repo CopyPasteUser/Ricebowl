@@ -101,14 +101,14 @@ class DebianUpgradeContracts(unittest.TestCase):
         self.assertNotIn("rm -rf /home", script)
         self.assertNotIn("apt-get purge -y ricebowl-wayland-desktop", script.split('PHASE 3c/5:', 1)[1].split('PHASE 4/5:', 1)[0])
 
-    def test_old_selected_rice_and_luna_v12_survive_real_apt_transition(self):
+    def test_old_selected_rice_and_luna_v13_survive_real_apt_transition(self):
         script = (ROOT / "scripts/smoke_wayland_upgrade_rollback.sh").read_text()
         self.assertIn("/usr/lib/ricebowl-wayland/examples/wayland/heritage-modern-v10.json", script)
         self.assertIn("assert_review \"$legacy\" heritage-modern-v10 10", script)
         self.assertIn("run_as_owner de recipe-select --recipe heritage-modern-v10", script)
         self.assertIn("assert_selected heritage-modern-v10", script)
         self.assertIn("/usr/lib/ricebowl-wayland/examples/wayland/xp-luna-columns.json", script)
-        self.assertIn("assert_review \"$luna\" xp-luna-columns 12", script)
+        self.assertIn("assert_review \"$luna\" xp-luna-columns 13", script)
         self.assertIn("run_as_owner de recipe-select --recipe xp-luna-columns", script)
         self.assertIn("run_as_owner de recipe-restore", script)
         self.assertIn("if run_as_owner de review --recipe \"$luna\"", script)
@@ -137,7 +137,7 @@ class DebianUpgradeContracts(unittest.TestCase):
         self.assertIn('assert_selected xp-luna-columns', recovered)
         self.assertIn('check_user_state', recovered)
         self.assertIn('assert_review "$legacy" heritage-modern-v10 10', recovered)
-        self.assertIn('assert_review "$luna" xp-luna-columns 12', recovered)
+        self.assertIn('assert_review "$luna" xp-luna-columns 13', recovered)
         self.assertNotIn("apt-get purge", recovered)
         self.assertNotIn("rm -rf /home", recovered)
         self.assertIn("docker run --rm -i", before)
