@@ -408,3 +408,7 @@ Execution lanes (each package lands on `main` separately, after its tests):
 Physical Mint/ThinkPad sign-off (`RELEASE_1_0_GATES.md`): real suspend /
 poweroff / reboot via the new dialog, polkit prompts, battery/AC events,
 HiDPI, Orca, multi-monitor. Never inferred from local CI.
+
+### Status note (29 Nov 2026): native smoke
+* Fixed on main (13937fc4): RiceClip pinned to Gdk 3.0 (an installed `gir1.2-gtk-4.0` made it load Gdk 4 and exit); Luna icon-surface leave no longer resets the double-click timer on labwc 0.7.2.
+* **Open, pre-existing, not covered by the `native-smoke` CI step (it runs labwc 0.7.1):** on labwc 0.7.2 the Type-to-Select check fails because the shortcut/file focus surface drops from Exclusive to OnDemand and labwc moves the keyboard away (same cause as the SG1 panel-lease fix 4ab62570). Candidate fix: keep that focus Exclusive for its bounded 5 s life and release it on pointer leave. Not done; would also change 0.7.1 behaviour.
