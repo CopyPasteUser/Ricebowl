@@ -9,7 +9,7 @@ description = "Experimental event-driven native Wayland layer-shell surface for 
 [dependencies]
 smithay-client-toolkit = { version = "=0.21.1", default-features = false, features = ["calloop", "xkbcommon"] }
 wayland-client = "=0.31.14"
-wayland-protocols = { version = "=0.32.13", features = ["client", "unstable"] }
+wayland-protocols = { version = "=0.32.13", features = ["client", "staging", "unstable"] }
 wayland-protocols-wlr = { version = "=0.3.12", features = ["client"] }
 # Existing lockfile dependency used only by the external SG5 protocol fixture.
 wayland-protocols-misc = { version = "=0.3.12", features = ["client"] }

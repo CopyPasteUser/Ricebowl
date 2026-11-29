@@ -137,6 +137,8 @@ pub enum Target {
     MenuSearch,
     MenuClose,
     MenuSaved,
+    /// LX4 Start cascade row (column, row) as painted.
+    StartFlyout(u8, usize),
     CalendarPrevious,
     CalendarNext,
     CalendarToday,

@@ -1,0 +1,1013 @@
+//! LX4: the schema-v13 XP Start menu painted at output resolution.
+//!
+//! Geometry (tiles, cascades, footer) stays in `native_menu`'s 320×304
+//! logical units so pointer, keyboard and AT-SPI share one contract; this
+//! painter maps every edge to output pixels with a single scale and renders
+//! all text with a real face at the output pixel size (Tahoma when
+//! `fonts-wine` is installed, else the embedded Liberation Sans). Panels,
+//! rules, highlights and the footer are drawn natively; only the small
+//! original pixel-art pictograms (12–34 logical px) are resampled.
+//! No Microsoft artwork is used.
+
+use crate::{
+    menu_chrome::{self, blend},
+    native_menu::{self, FlyoutRow, Hit, MenuState, View},
+    recent_documents::Document,
+    recipe::{MenuContentKind, MenuPalette, NativeMenu, PanelStyle},
+    start_fonts::StartFonts,
+};
+
+const ICON_SCRATCH_ROWS: u32 = 40;
+
+/// Text sizes in logical pixels (scaled with the menu).
+pub const TEXT_PX: f32 = 10.0;
+pub const NAME_PX: f32 = 13.0;
+pub const SMALL_PX: f32 = 9.0;
+
+/// Uniform logical→output scale for a native Start surface.
+pub fn scale(size: (u32, u32)) -> f64 {
+    f64::from(size.1.max(1)) / f64::from(native_menu::HEIGHT)
+}
+
+/// Faces the painter will ask for at `size`; call before `paint`.
+pub fn prepare_fonts(fonts: &mut StartFonts, size: (u32, u32)) {
+    let s = scale(size) as f32;
+    for (bold, px) in [
+        (false, TEXT_PX),
+        (true, TEXT_PX),
+        (true, NAME_PX),
+        (false, SMALL_PX),
+    ] {
+        fonts.prepare(bold, px * s);
+    }
+}
+
+struct Canvas<'a> {
+    pixels: &'a mut [u8],
+    w: u32,
+    h: u32,
+    s: f64,
+}
+
+impl Canvas<'_> {
+    fn px(&self, logical: u32) -> u32 {
+        (f64::from(logical) * self.s).round() as u32
+    }
+
+    /// Fill the logical rect, snapping each edge (not the size) to pixels.
+    fn rect(&mut self, x: u32, y: u32, w: u32, h: u32, color: u32) {
+        let (x0, y0) = (self.px(x), self.px(y));
+        let (x1, y1) = (self.px(x + w), self.px(y + h));
+        crate::raster::fill_rect(
+            self.pixels,
+            self.w,
+            self.h,
+            x0,
+            y0,
+            x1.saturating_sub(x0),
+            y1.saturating_sub(y0),
+            color,
+        );
+    }
+
+    fn rounded(&mut self, x: u32, y: u32, w: u32, h: u32, radius: u32, color: u32) {
+        let (x0, y0) = (self.px(x), self.px(y));
+        let (x1, y1) = (self.px(x + w), self.px(y + h));
+        crate::raster::fill_rounded_rect(
+            self.pixels,
+            self.w,
+            self.h,
+            x0,
+            y0,
+            x1.saturating_sub(x0),
+            y1.saturating_sub(y0),
+            self.px(radius).max(1),
+            color,
+        );
+    }
+
+    /// One output-pixel hairline at logical `y` (never blurred or doubled).
+    fn hline(&mut self, x: u32, y: u32, w: u32, color: u32) {
+        let (x0, x1, py) = (self.px(x), self.px(x + w), self.px(y));
+        crate::raster::fill_rect(
+            self.pixels,
+            self.w,
+            self.h,
+            x0,
+            py,
+            x1.saturating_sub(x0),
+            1,
+            color,
+        );
+    }
+
+    fn vline(&mut self, x: u32, y: u32, h: u32, color: u32) {
+        let (y0, y1, px) = (self.px(y), self.px(y + h), self.px(x));
+        crate::raster::fill_rect(
+            self.pixels,
+            self.w,
+            self.h,
+            px,
+            y0,
+            1,
+            y1.saturating_sub(y0),
+            color,
+        );
+    }
+
+    /// Text whose visual centre sits at logical `center_y`.
+    #[allow(clippy::too_many_arguments)]
+    fn text(
+        &mut self,
+        fonts: &StartFonts,
+        x: u32,
+        center_y: f64,
+        max_width: u32,
+        label: &str,
+        px: f32,
+        bold: bool,
+        color: u32,
+    ) -> u32 {
+        let size = px * self.s as f32;
+        let (face, synthetic) = fonts.face(bold, size);
+        let available = self.px(max_width);
+        let fitted = fit(face, label, available);
+        let top = (center_y * self.s - f64::from(size) * 0.66)
+            .round()
+            .max(0.0) as u32;
+        let left = self.px(x);
+        face.draw(
+            self.pixels,
+            self.w,
+            self.h,
+            left,
+            top,
+            &fitted,
+            color,
+            synthetic,
+        );
+        face.measure_text(&fitted) + u32::from(synthetic)
+    }
+
+    /// Resample one small piece of original 320-stride pixel art.
+    fn art(
+        &mut self,
+        paint: impl FnOnce(&mut [u8]),
+        source: (u32, u32, u32, u32),
+        dest: (f64, f64, f64, f64),
+    ) {
+        let mut scratch = vec![0_u8; (native_menu::WIDTH * ICON_SCRATCH_ROWS * 4) as usize];
+        paint(&mut scratch);
+        let (sx, sy, sw, sh) = source;
+        let (dx, dy, dw, dh) = (
+            dest.0 * self.s,
+            dest.1 * self.s,
+            dest.2 * self.s,
+            dest.3 * self.s,
+        );
+        let (x0, y0) = (dx.round().max(0.0) as u32, dy.round().max(0.0) as u32);
+        let (x1, y1) = (
+            ((dx + dw).round() as u32).min(self.w),
+            ((dy + dh).round() as u32).min(self.h),
+        );
+        let sample = |x: i64, y: i64| -> [f64; 4] {
+            if x < 0 || y < 0 || x >= i64::from(sw) || y >= i64::from(sh) {
+                return [0.0; 4];
+            }
+            let index = (((sy + y as u32) * native_menu::WIDTH + sx + x as u32) * 4) as usize;
+            let p = &scratch[index..index + 4];
+            [
+                f64::from(p[0]),
+                f64::from(p[1]),
+                f64::from(p[2]),
+                f64::from(p[3]),
+            ]
+        };
+        for py in y0..y1 {
+            let fy = (f64::from(py) + 0.5 - dy) * f64::from(sh) / dh - 0.5;
+            let (iy, ty) = (fy.floor() as i64, fy - fy.floor());
+            for px in x0..x1 {
+                let fx = (f64::from(px) + 0.5 - dx) * f64::from(sw) / dw - 0.5;
+                let (ix, tx) = (fx.floor() as i64, fx - fx.floor());
+                let (a, b, c, d) = (
+                    sample(ix, iy),
+                    sample(ix + 1, iy),
+                    sample(ix, iy + 1),
+                    sample(ix + 1, iy + 1),
+                );
+                let mut out = [0.0; 4];
+                for k in 0..4 {
+                    out[k] = (a[k] * (1.0 - tx) + b[k] * tx) * (1.0 - ty)
+                        + (c[k] * (1.0 - tx) + d[k] * tx) * ty;
+                }
+                let alpha = out[3] / 255.0;
+                if alpha <= 0.0 {
+                    continue;
+                }
+                let index = ((py * self.w + px) * 4) as usize;
+                if index + 4 > self.pixels.len() {
+                    continue;
+                }
+                // Scratch pixels are opaque or fully transparent zeros, so
+                // the interpolated value is already premultiplied.
+                for k in 0..3 {
+                    let dst = f64::from(self.pixels[index + k]);
+                    self.pixels[index + k] =
+                        (out[k] + dst * (1.0 - alpha)).round().clamp(0.0, 255.0) as u8;
+                }
+                self.pixels[index + 3] = 255;
+            }
+        }
+    }
+
+    fn action_icon(&mut self, action: &str, selected: bool, x: f64, y: f64, size: f64) {
+        self.art(
+            |scratch| menu_chrome::action_icon(scratch, 2, 2, action, selected),
+            (2, 2, 13, 13),
+            (x, y, size, size),
+        );
+    }
+}
+
+fn fit(face: &crate::style_art::FontSprites, label: &str, available: u32) -> String {
+    if face.measure_text(label) <= available {
+        return label.to_owned();
+    }
+    let end = face.fitting_prefix_end(label, available, '…');
+    format!("{}…", &label[..end])
+}
+
+fn icon_action<'a>(state: &'a MenuState, action: &'a str) -> &'a str {
+    match action {
+        "internet" | "email" => state
+            .default_app(action)
+            .map_or("applications", |app| app.action.as_str()),
+        "recent-documents" => "documents",
+        "network" => "computer",
+        "search" => "help",
+        "log-off" => "logout",
+        _ => action,
+    }
+}
+
+pub struct Inputs<'a> {
+    pub menu: &'a NativeMenu,
+    pub style: &'a PanelStyle,
+    pub state: &'a MenuState,
+    pub fonts: &'a StartFonts,
+    pub logout_enabled: bool,
+    pub user: &'a str,
+}
+
+fn header(c: &mut Canvas<'_>, fonts: &StartFonts, palette: MenuPalette, user: &str) {
+    let rows = c.px(38);
+    for py in 0..rows {
+        let y = (f64::from(py) / c.s) as u32;
+        let tone = if py == 0 {
+            0xffd2_ecff
+        } else if y <= 3 {
+            blend(palette.header, 0xffb0_dcff, 174u32.saturating_sub(y * 18))
+        } else if y <= 14 {
+            blend(palette.header, 0xff64_a4f3, 110 - (y - 4) * 4)
+        } else if y <= 29 {
+            blend(palette.header, 0xff03_317c, (y - 14) * 5)
+        } else {
+            blend(palette.header, 0xff07_245c, 90 + (y - 30) * 10)
+        };
+        crate::raster::fill_rect(
+            c.pixels,
+            c.w,
+            c.h,
+            0,
+            py,
+            c.w.min(c.px(native_menu::WIDTH)),
+            1,
+            tone,
+        );
+    }
+    let base_w = c.px(native_menu::WIDTH);
+    crate::raster::fill_rect(
+        c.pixels,
+        c.w,
+        c.h,
+        0,
+        rows.saturating_sub(2),
+        base_w,
+        1,
+        0xff0a_2e72,
+    );
+    crate::raster::fill_rect(
+        c.pixels,
+        c.w,
+        c.h,
+        0,
+        rows.saturating_sub(1),
+        base_w,
+        1,
+        0xffff_d28a,
+    );
+    // Original penguin user picture (resampled pixel art) in a white frame.
+    c.rounded(5, 2, 34, 34, 4, 0xffff_ffff);
+    c.art(
+        |scratch| menu_chrome::header(scratch, palette),
+        (6, 3, 32, 32),
+        (6.0, 3.0, 32.0, 32.0),
+    );
+    // Name with a soft drop shadow, as XP's account banner.
+    c.text(fonts, 46, 20.0, 260, user, NAME_PX, true, 0xff0b_2a66);
+    c.text(
+        fonts,
+        45,
+        19.0,
+        260,
+        user,
+        NAME_PX,
+        true,
+        palette.header_foreground,
+    );
+}
+
+fn shelf(c: &mut Canvas<'_>, palette: MenuPalette) {
+    let split = native_menu::COLUMNS_SPLIT;
+    let (top, bottom) = (c.px(38), c.px(native_menu::LUNA_FOOTER_Y));
+    let (split_px, width_px) = (c.px(split), c.px(native_menu::WIDTH));
+    for py in top..bottom {
+        let progress = (py - top) * 255 / (bottom - top).max(1);
+        let warm = blend(palette.background, 0xfff0_e9d9, progress / 13);
+        crate::raster::fill_rect(c.pixels, c.w, c.h, 0, py, split_px, 1, warm);
+        let blue = blend(palette.selection, 0xffff_ffff, 5 + 43 * progress / 255);
+        crate::raster::fill_rect(
+            c.pixels,
+            c.w,
+            c.h,
+            split_px,
+            py,
+            width_px - split_px,
+            1,
+            blue,
+        );
+    }
+    let h = native_menu::LUNA_FOOTER_Y - 39;
+    c.vline(split, 39, h, 0xff71_96d0);
+    crate::raster::fill_rect(
+        c.pixels,
+        c.w,
+        c.h,
+        split_px + 1,
+        c.px(39),
+        1,
+        c.px(39 + h) - c.px(39),
+        0xfff4_faff,
+    );
+    crate::raster::fill_rect(
+        c.pixels,
+        c.w,
+        c.h,
+        width_px - 1,
+        top,
+        1,
+        bottom - top,
+        0xff86_a7d5,
+    );
+    crate::raster::fill_rect(c.pixels, c.w, c.h, 0, top, 1, bottom - top, 0xff86_a7d5);
+}
+
+fn left_rule(c: &mut Canvas<'_>, y: u32) {
+    let span = native_menu::COLUMNS_SPLIT - 20;
+    c.hline(10, y, span, 0xffbd_bab0);
+    let py = c.px(y) + 1;
+    let (x0, x1) = (c.px(10), c.px(10 + span));
+    crate::raster::fill_rect(c.pixels, c.w, c.h, x0, py, x1 - x0, 1, 0xffff_ffff);
+}
+
+fn right_rule(c: &mut Canvas<'_>, y: u32) {
+    let x = native_menu::COLUMNS_SPLIT + 8;
+    let span = native_menu::WIDTH - native_menu::COLUMNS_SPLIT - 18;
+    c.hline(x, y, span, 0xffa7_c5e8);
+    let py = c.px(y) + 1;
+    let (x0, x1) = (c.px(x), c.px(x + span));
+    crate::raster::fill_rect(c.pixels, c.w, c.h, x0, py, x1 - x0, 1, 0xfff7_ffff);
+}
+
+fn footer(
+    c: &mut Canvas<'_>,
+    fonts: &StartFonts,
+    palette: MenuPalette,
+    hovered: Option<Hit>,
+    logout: bool,
+) {
+    let top = native_menu::LUNA_FOOTER_Y;
+    let (y0, y1) = (c.px(top), c.px(native_menu::HEIGHT));
+    let base_w = c.px(native_menu::WIDTH);
+    for py in y0..y1 {
+        let local = ((f64::from(py - y0)) / c.s) as u32;
+        let shade = if local < 3 {
+            blend(palette.header, 0xffa3_cfff, 115 - local * 20)
+        } else if local < 17 {
+            blend(palette.header, 0xff2e_73d1, 46)
+        } else {
+            blend(palette.header, 0xff00_174e, 40 + (local - 17) * 5)
+        };
+        crate::raster::fill_rect(c.pixels, c.w, c.h, 0, py, base_w, 1, shade);
+    }
+    crate::raster::fill_rect(c.pixels, c.w, c.h, 0, y0, base_w, 1, 0xffac_d5ff);
+    for (rect, hit, label, tint, glyph, enabled) in [
+        (
+            native_menu::LUNA_LOCK_RECT,
+            Hit::FooterLock,
+            "Lock",
+            0xff3d_70be_u32,
+            0_u8,
+            true,
+        ),
+        (
+            native_menu::LUNA_START_LOGOFF_RECT,
+            Hit::FooterLogout,
+            "Log Off",
+            0xffb7_7a12,
+            1,
+            logout,
+        ),
+        (
+            native_menu::LUNA_START_TURNOFF_RECT,
+            Hit::FooterTurnOff,
+            "Turn Off Computer",
+            0xffc2_3a22,
+            2,
+            true,
+        ),
+    ] {
+        let hover = hovered == Some(hit) && enabled;
+        let span = rect.1 - rect.0;
+        // XP footer: a small glossy square icon followed by white text.
+        let icon_x = rect.0 + 4;
+        let base = if enabled { tint } else { 0xff64_7895 };
+        if hover {
+            c.rounded(
+                rect.0,
+                top + 3,
+                span,
+                22,
+                3,
+                blend(palette.header, 0xffff_ffff, 60),
+            );
+        }
+        c.rounded(icon_x, top + 5, 18, 18, 4, blend(base, 0xff00_1039, 94));
+        c.rounded(
+            icon_x + 1,
+            top + 6,
+            16,
+            16,
+            3,
+            blend(base, 0xffff_ffff, if hover { 80 } else { 30 }),
+        );
+        match glyph {
+            0 => {
+                c.rounded(icon_x + 5, top + 8, 8, 8, 4, 0xffde_ecff);
+                c.rect(icon_x + 4, top + 12, 10, 7, 0xffff_cb68);
+            }
+            _ => {
+                c.rounded(
+                    icon_x + 4,
+                    top + 9,
+                    10,
+                    10,
+                    5,
+                    if enabled { 0xffff_f2d8 } else { 0xffa5_b5c9 },
+                );
+                c.rounded(icon_x + 6, top + 11, 6, 6, 3, blend(base, 0xffff_ffff, 30));
+                c.rect(
+                    icon_x + 8,
+                    top + 7,
+                    2,
+                    7,
+                    if enabled { 0xffff_f2d8 } else { 0xffa5_b5c9 },
+                );
+            }
+        }
+        let color = if enabled { 0xffff_ffff } else { 0xffb4_c3d8 };
+        c.text(
+            fonts,
+            icon_x + 22,
+            f64::from(top) + 14.5,
+            span.saturating_sub(26),
+            label,
+            TEXT_PX,
+            false,
+            color,
+        );
+    }
+}
+
+fn disabled_color(style: &PanelStyle) -> u32 {
+    if style.disabled != 0 {
+        style.disabled
+    } else {
+        0xff8c_8c8c
+    }
+}
+
+fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight: bool) {
+    let (menu, state, fonts) = (input.menu, input.state, input.fonts);
+    let Some(start) = menu.start.as_ref() else {
+        return;
+    };
+    let sections = state.start_sections_for_paint(menu, start);
+    let mut right_seen = false;
+    left_rule(c, native_menu::START_ALL_PROGRAMS_Y - 4);
+    for section in &sections {
+        let right = section.x >= native_menu::COLUMNS_SPLIT;
+        if right {
+            if right_seen {
+                right_rule(c, section.top);
+            }
+            right_seen = true;
+        } else if section.kind == MenuContentKind::Frequent
+            && section
+                .items
+                .first()
+                .is_some_and(|tile| tile.y > section.top + 1)
+        {
+            left_rule(c, section.top);
+        }
+        for tile in &section.items {
+            let selected = highlight && tile.index == state.selected;
+            let available = state.action_available(tile.action, input.logout_enabled);
+            if selected {
+                c.rounded(
+                    tile.x + 1,
+                    tile.y + 1,
+                    tile.width - 2,
+                    tile.height - 2,
+                    2,
+                    palette.header,
+                );
+            }
+            let fg = if !available {
+                disabled_color(input.style)
+            } else if selected {
+                palette.header_foreground
+            } else {
+                palette.foreground
+            };
+            let label = state.visible_label(menu, tile.action, input.logout_enabled);
+            let (th, ty) = (f64::from(tile.height), f64::from(tile.y));
+            match section.kind {
+                MenuContentKind::Pinned => {
+                    let icon = (th - 6.0).min(24.0);
+                    c.action_icon(
+                        icon_action(state, tile.action),
+                        selected,
+                        f64::from(tile.x) + 3.0,
+                        ty + (th - icon) / 2.0,
+                        icon,
+                    );
+                    let text_x = tile.x + 6 + icon as u32;
+                    let width = tile.width.saturating_sub(text_x - tile.x + 4);
+                    let sub = state
+                        .default_app(tile.action)
+                        .map(|app| app.name.as_str())
+                        .or_else(|| state.unavailable_reason(tile.action))
+                        .unwrap_or("");
+                    c.text(
+                        fonts,
+                        text_x,
+                        ty + th * 0.34,
+                        width,
+                        label,
+                        TEXT_PX,
+                        true,
+                        fg,
+                    );
+                    let sub_color = if selected {
+                        palette.header_foreground
+                    } else {
+                        0xff6d_6d6d
+                    };
+                    c.text(
+                        fonts,
+                        text_x,
+                        ty + th * 0.74,
+                        width,
+                        sub,
+                        SMALL_PX,
+                        false,
+                        sub_color,
+                    );
+                }
+                _ if tile.action == "applications" => {
+                    let w = c.text(
+                        fonts,
+                        tile.x + 30,
+                        ty + th / 2.0,
+                        tile.width.saturating_sub(56),
+                        "All Programs",
+                        TEXT_PX,
+                        true,
+                        fg,
+                    );
+                    let chevron_x = f64::from(tile.x + 34) + f64::from(w) / c.s;
+                    c.art(
+                        |scratch| menu_chrome::all_programs_chevron(scratch, 2, 2, selected),
+                        (2, 2, 17, 17),
+                        (chevron_x, ty + (th - 15.0) / 2.0, 15.0, 15.0),
+                    );
+                }
+                _ => {
+                    let icon = (th - 4.0).clamp(10.0, 18.0);
+                    c.action_icon(
+                        icon_action(state, tile.action),
+                        selected,
+                        f64::from(tile.x) + 4.0,
+                        ty + (th - icon) / 2.0,
+                        icon,
+                    );
+                    let arrow = matches!(tile.action, "recent-documents");
+                    let text_x = tile.x + 7 + icon as u32;
+                    let width = tile
+                        .width
+                        .saturating_sub(text_x - tile.x + if arrow { 11 } else { 4 });
+                    c.text(
+                        fonts,
+                        text_x,
+                        ty + th / 2.0,
+                        width,
+                        label,
+                        TEXT_PX,
+                        false,
+                        fg,
+                    );
+                    if arrow {
+                        submenu_arrow(c, tile.x + tile.width - 9, tile.y + tile.height / 2, fg);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn submenu_arrow(c: &mut Canvas<'_>, x: u32, center_y: u32, color: u32) {
+    // A small solid ▸ drawn per output row.
+    let (x0, cy) = (c.px(x), c.px(center_y));
+    let half = c.px(4).max(3);
+    for dy in 0..=half * 2 {
+        let reach = half - dy.abs_diff(half);
+        crate::raster::fill_rect(
+            c.pixels,
+            c.w,
+            c.h,
+            x0,
+            (cy + dy).saturating_sub(half),
+            reach.max(1),
+            1,
+            color,
+        );
+    }
+}
+
+fn flyouts(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
+    let state = input.state;
+    let fonts = input.fonts;
+    for column in state.flyout_columns(input.menu) {
+        let (x, y, w, h) = (column.x, column.y, column.width, column.height());
+        // Drop shadow, XP's blue frame and white body.
+        c.rect(x + 2, y + 2, w, h, 0x5000_0000);
+        c.rect(x, y, w, h, 0xff7a_96df);
+        c.rect(x + 1, y + 1, w - 2, h - 2, 0xffff_ffff);
+        for (visible, row) in column.rows.iter().enumerate() {
+            let (rx, ry, rw, rh) = column.row_rect(visible);
+            let selected = column.selected == Some(column.first + visible)
+                && !matches!(row, FlyoutRow::Note(_));
+            if selected {
+                let fill = if column.focused {
+                    palette.header
+                } else {
+                    0xffcb_dffa
+                };
+                c.rect(rx, ry, rw, rh, fill);
+            }
+            let fg = if selected && column.focused {
+                palette.header_foreground
+            } else {
+                palette.foreground
+            };
+            let center = f64::from(ry) + f64::from(rh) / 2.0;
+            let icon_y = f64::from(ry) + (f64::from(rh) - 14.0) / 2.0;
+            match row {
+                FlyoutRow::Category(category, count) => {
+                    c.action_icon("applications", selected, f64::from(rx) + 3.0, icon_y, 14.0);
+                    let label = category.label();
+                    let _ = count;
+                    c.text(fonts, rx + 22, center, rw - 36, label, TEXT_PX, false, fg);
+                    submenu_arrow(c, rx + rw - 9, ry + rh / 2, fg);
+                }
+                FlyoutRow::App(action) => {
+                    c.action_icon(action, selected, f64::from(rx) + 3.0, icon_y, 14.0);
+                    c.text(
+                        fonts,
+                        rx + 22,
+                        center,
+                        rw - 26,
+                        state.label(action),
+                        TEXT_PX,
+                        false,
+                        fg,
+                    );
+                }
+                FlyoutRow::Document(Document { name, .. }) => {
+                    c.action_icon("documents", selected, f64::from(rx) + 3.0, icon_y, 14.0);
+                    c.text(fonts, rx + 22, center, rw - 26, name, TEXT_PX, false, fg);
+                }
+                FlyoutRow::Note(note) => {
+                    c.text(
+                        fonts,
+                        rx + 8,
+                        center,
+                        rw - 12,
+                        note,
+                        TEXT_PX,
+                        false,
+                        0xff80_8080,
+                    );
+                }
+            }
+        }
+        if column.total > column.rows.len() {
+            // Bounded list: a scroll position hint, not a fake control.
+            let more = format!(
+                "{}–{} of {}",
+                column.first + 1,
+                column.first + column.rows.len(),
+                column.total
+            );
+            c.text(
+                fonts,
+                x + w - 64,
+                f64::from(y + h) - 2.0,
+                60,
+                &more,
+                SMALL_PX - 1.5,
+                false,
+                0xff9a_9a9a,
+            );
+        }
+    }
+}
+
+/// Generic Search / Saved result list (same rows as `MenuState::hit`).
+fn list_view(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
+    let (menu, state, fonts) = (input.menu, input.state, input.fonts);
+    let base_w = c.px(native_menu::WIDTH);
+    for py in c.px(38)..c.px(native_menu::LUNA_FOOTER_Y) {
+        crate::raster::fill_rect(c.pixels, c.w, c.h, 0, py, base_w, 1, palette.background);
+    }
+    let title = match state.view {
+        View::Saved => format!("Saved actions: {}", state.actions(menu).len()),
+        _ => format!("Search: {}", state.displayed_query()),
+    };
+    c.text(
+        fonts,
+        12,
+        95.0,
+        296,
+        &title,
+        TEXT_PX,
+        true,
+        palette.foreground,
+    );
+    let actions = state.actions(menu);
+    if actions.is_empty() {
+        let empty = if state.view == View::Saved {
+            "No saved actions"
+        } else {
+            "No matching actions"
+        };
+        c.text(
+            fonts,
+            17,
+            139.0,
+            290,
+            empty,
+            TEXT_PX,
+            false,
+            palette.foreground,
+        );
+    }
+    let first = state.first_action_row();
+    for (row, action) in actions
+        .iter()
+        .skip(first)
+        .take(native_menu::VISIBLE_ACTIONS)
+        .enumerate()
+    {
+        let index = first + row;
+        let top = native_menu::ACTION_TOP + row as u32 * native_menu::ACTION_HEIGHT;
+        let selected = index == state.selected;
+        if selected {
+            c.rounded(
+                8,
+                top + 2,
+                native_menu::WIDTH - 16,
+                native_menu::ACTION_HEIGHT - 4,
+                3,
+                palette.header,
+            );
+        }
+        let fg = if selected {
+            palette.header_foreground
+        } else {
+            palette.foreground
+        };
+        c.action_icon(
+            icon_action(state, action),
+            selected,
+            14.0,
+            f64::from(top) + 12.0,
+            18.0,
+        );
+        let label = state.visible_label(menu, action, input.logout_enabled);
+        c.text(
+            fonts,
+            40,
+            f64::from(top) + 21.0,
+            270,
+            label,
+            TEXT_PX,
+            false,
+            fg,
+        );
+    }
+    if let Some((first, last, total)) = state.page_status(menu, native_menu::VISIBLE_ACTIONS) {
+        c.text(
+            fonts,
+            200,
+            100.0,
+            110,
+            &format!("{first}–{last} of {total}"),
+            SMALL_PX,
+            false,
+            0xff6d_6d6d,
+        );
+    }
+}
+
+/// Paint the whole native Start surface (`size` is in output pixels).
+pub fn paint(pixels: &mut [u8], size: (u32, u32), input: &Inputs<'_>) {
+    let Some(palette) = input.menu.palette else {
+        return;
+    };
+    // Cascade extension area stays fully transparent.
+    pixels.fill(0);
+    let mut c = Canvas {
+        pixels,
+        w: size.0,
+        h: size.1,
+        s: scale(size),
+    };
+    let base_w = c.px(native_menu::WIDTH);
+    crate::raster::fill_rect(c.pixels, c.w, c.h, 0, 0, base_w, c.h, palette.background);
+    header(&mut c, input.fonts, palette, input.user);
+    let state = input.state;
+    if matches!(state.view, View::Search | View::Saved)
+        || (state.view == View::Programs && !state.flyout().programs)
+    {
+        list_view(&mut c, input, palette);
+    } else {
+        shelf(&mut c, palette);
+        tiles(
+            &mut c,
+            input,
+            palette,
+            state.view == View::Groups && !state.flyout().recent,
+        );
+        if state.view == View::Programs {
+            let query = state.displayed_query();
+            if !query.is_empty() {
+                c.text(
+                    input.fonts,
+                    10,
+                    48.0,
+                    150,
+                    &format!("Find: {query}"),
+                    SMALL_PX,
+                    true,
+                    palette.foreground,
+                );
+            }
+        }
+    }
+    if let Some(notice) = state.notice {
+        c.rounded(8, 40, native_menu::COLUMNS_SPLIT - 12, 15, 3, 0xffff_ffe1);
+        c.text(
+            input.fonts,
+            12,
+            47.5,
+            native_menu::COLUMNS_SPLIT - 20,
+            notice,
+            SMALL_PX,
+            false,
+            0xff40_3000,
+        );
+    }
+    footer(
+        &mut c,
+        input.fonts,
+        palette,
+        state.footer_hover,
+        input.logout_enabled,
+    );
+    flyouts(&mut c, input, palette);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn luna() -> PanelStyle {
+        crate::recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap()
+    }
+
+    fn render(state: &MenuState, size: (u32, u32)) -> Vec<u8> {
+        let style = luna();
+        let mut fonts = StartFonts::from_sources(None);
+        prepare_fonts(&mut fonts, size);
+        let mut pixels = vec![0x55; (size.0 * size.1 * 4) as usize];
+        paint(
+            &mut pixels,
+            size,
+            &Inputs {
+                menu: style.menu.as_ref().unwrap(),
+                style: &style,
+                state,
+                fonts: &fonts,
+                logout_enabled: true,
+                user: "xpuser",
+            },
+        );
+        pixels
+    }
+
+    fn pixel(pixels: &[u8], width: u32, x: u32, y: u32) -> u32 {
+        let index = ((y * width + x) * 4) as usize;
+        u32::from_le_bytes(pixels[index..index + 4].try_into().unwrap())
+    }
+
+    #[test]
+    fn start_is_painted_at_output_resolution_with_crisp_rules_and_text() {
+        let mut state = MenuState::default();
+        state.open();
+        let background = luna().menu.unwrap().palette.unwrap().background;
+        for size in [(400, 380), (480, 456), (560, 532), (600, 570)] {
+            let pixels = render(&state, size);
+            let s = scale(size);
+            let px = |v: u32| (f64::from(v) * s).round() as u32;
+            // The column divider is one output pixel wide, not a blurred band.
+            let split = px(native_menu::COLUMNS_SPLIT);
+            let y = px(150);
+            assert_eq!(pixel(&pixels, size.0, split, y), 0xff71_96d0, "{size:?}");
+            assert_ne!(pixel(&pixels, size.0, split - 1, y), 0xff71_96d0);
+            // Real glyph ink in the footer label ("Turn Off Computer").
+            let (x0, x1) = (px(200), px(300));
+            let rows = px(native_menu::LUNA_FOOTER_Y + 8)..px(native_menu::LUNA_FOOTER_Y + 22);
+            let white = rows
+                .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let p = pixel(&pixels, size.0, x, y);
+                    (0..3).all(|k| (p >> (8 * k)) & 0xff > 0xd0)
+                })
+                .count();
+            assert!(white > 20, "{size:?}: {white}");
+            // No Find/Saved header buttons: the banner's right edge is the
+            // blue gradient, never the menu background colour.
+            for x in px(native_menu::WIDTH - 116)..px(native_menu::WIDTH - 4) {
+                assert_ne!(pixel(&pixels, size.0, x, px(16)), background);
+            }
+        }
+    }
+
+    #[test]
+    fn cascade_area_is_transparent_outside_its_columns() {
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState::default();
+        state.open();
+        state.show_recent_from(crate::recent_documents::Recent::Unavailable(
+            "No recent documents",
+        ));
+        let wide =
+            native_menu::start_surface_size((400, 380), state.start_logical_width(menu), 1016);
+        assert_eq!(wide, (588, 380));
+        let pixels = render(&state, wide);
+        // Below the flyout, the extension is fully transparent.
+        assert_eq!(pixel(&pixels, wide.0, 580, 370) >> 24, 0);
+        // Inside the flyout: the white body.
+        let column = &state.flyout_columns(menu)[0];
+        let x = (f64::from(column.x + 100) * 1.25) as u32;
+        let y = (f64::from(column.y + column.height() - 2) * 1.25) as u32;
+        assert_eq!(pixel(&pixels, wide.0, x, y), 0xffff_ffff);
+    }
+}

@@ -130,7 +130,7 @@ See the roadmap LX2 entry.
 
 ### 3.5 Start menu (item 5)
 
-Current: logical 320 × 304 raster smoothed up to 400–560 px
+**LX4 (29 Nov 2026): the table below is the pre-LX4 audit; see the LX4 status.** Was: logical 320 × 304 raster smoothed up to 400–560 px
 (`native_menu.rs:17-75`, `main.rs:6840-6858`), so text is resampled, not
 rendered at output size. Header has `Find`/`Saved` buttons
 (`native_menu.rs:23-29`, `main.rs:10137, 10382`); footer Lock / Log off /
@@ -328,6 +328,42 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
   trusted-table rules of `system_fallback.rs`) over the embedded Liberation
   Sans for `builtin-luna-ui`, with an injectable font source so visual tests
   stay deterministic and a measured PSS cost for fontdue's eager glyphs.
+* **Status (29 Nov 2026): DONE** (local evidence, no hardware claim).
+  `luna_start.rs` paints the v13 Start menu at output resolution: text,
+  panels, rules and highlights are drawn at output pixels (the old 320×304
+  bitmap upscaling is no longer used for Start); only the small original
+  pixel-art pictograms are resampled. At fractional scales the Start surface
+  uses `wp_fractional_scale_v1` + `wp_viewporter` (both in labwc 0.7.1/0.7.2),
+  so text is sharp at 1.25×. Hit geometry stays in the 320×304 logical units
+  (pointer automation and keyboard order unchanged); base sizes per output are
+  unchanged. Header: avatar + `$USER`, no Find/Saved buttons (typing and F3
+  still work). Left: Internet/E-mail with the default handler's name
+  (XDG `mimeapps.list` `[Default Applications]`, the lookup `gio mime` does,
+  in-process; then the fixed list; disabled with reason if none), MFU from
+  `menu_recents.rs` schema 2 (bounded launch scores, ~14-day half-life,
+  schema-1 migration), All Programs ▸ category ▸ program cascade from
+  `Categories=` (`installed_apps::Category`; typing still filters in the same
+  editable view, IME/AT-SPI unchanged). Right: My Recent Documents ▸ from
+  `recently-used.xbel` (`recent_documents.rs`: `O_NOFOLLOW`, 1 MiB, 2000
+  bookmarks scanned, 15 shown, `file://` only, opened with `gio open`),
+  Printers and Faxes enabled only when CUPS (`lpstat -e`, 400 ms bound, only
+  if the CUPS socket exists) lists a queue *and* a printer settings tool is
+  installed, else greyed with the reason. Cascades grow the surface to the
+  right (transparent outside the columns) and shift left on narrow outputs.
+  Font: the already-parsed embedded Liberation Sans by default. Wine Tahoma
+  was measured at +6.9 MB PSS (fontdue geometry for both faces; 18.6 vs
+  25.5 MB, labwc 0.7.1, 1024×768, Start opened), over the few-MB budget, so it
+  is opt-in only (`RICEBOWL_START_FONT=tahoma`, trusted paths, never
+  embedded). Tests: Rust unit (geometry per size/scale, default
+  handler, MFU decay/migration, categories, xbel malformed/huge/symlink,
+  cascade keyboard/hits, painter crispness/transparency) and the
+  `luna-start-menu` local CI step (`scripts/smoke_luna_start_menu.sh`) on
+  labwc 0.7.1 and 0.7.2: hover-open cascade, launch through it, Recent
+  Documents open, keyboard Down/Right/Right/Enter, captures at
+  1024×768/1366×768/1920×1080/1.25×. Not done: user pins in the pinned area,
+  My Network Places in the recipe, XP's multi-column overflow (cascades scroll
+  instead, 14 rows), hover-open delay. Printers with a real CUPS queue were not
+  exercised (no CUPS here); Orca reading of the cascade is a physical check.
 
 ### LX5 — Taskbar polish (shell + core) · M
 * Files: new `app_icons.rs`, `panel_chrome.rs`, `main.rs` (task right-click

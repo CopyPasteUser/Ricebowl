@@ -9,9 +9,12 @@ use std::{
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
-    installed_apps::{self, App},
+    installed_apps::{self, App, Category},
+    menu_recents::Frequency,
     native_ime::{Pending, Preedit},
+    recent_documents::{self, Document, Recent},
     recipe::{MenuContentKind, MenuPresentation, NativeMenu, StartMenu},
+    start_backends::{self, Printers},
 };
 
 pub const WIDTH: u32 = 320;
@@ -104,7 +107,6 @@ pub const ACTION_TOP: u32 = 108;
 pub const ACTION_HEIGHT: u32 = 42;
 pub const VISIBLE_ACTIONS: usize = 4;
 pub const MAX_PINS: usize = 8;
-const MAX_RECENT_APPS: usize = 8;
 // A small output gets a real, full-resolution list instead of a downscaled
 // 320x304 bitmap. The smallest outputs still use the existing proportional
 // fit: below this bound even a single readable row cannot be guaranteed.
@@ -158,10 +160,9 @@ const MAIL_APPS: &[&str] = &[
     "desktop:geary.desktop",
     "desktop:org.gnome.Geary.desktop",
 ];
-/// Start identifiers whose backend has not landed yet (LX4 recent documents
-/// and printers). Shown disabled, never faked. `turn-off` landed with LX3:
-/// it opens a dialog whose buttons show the real logind state.
-pub const START_PENDING_ACTIONS: &[&str] = &["recent-documents", "printers"];
+/// Start identifiers whose backend has not landed yet. Empty since LX4:
+/// recent documents and printers now report their real state.
+pub const START_PENDING_ACTIONS: &[&str] = &[];
 const APP_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 const APP_REMOVED_NOTICE: &str = "Selected application is no longer available";
 const CONTENT_HEADER_HEIGHT: u32 = 14;
@@ -253,6 +254,12 @@ pub enum Hit {
     FooterLogout,
     /// v13 Start only: opens the Turn Off Computer dialog.
     FooterTurnOff,
+    /// LX4 cascade row: (column index, row index within the column).
+    Flyout(u8, usize),
+    /// Inside the cascade area but on no row (padding / transparent).
+    FlyoutBlank,
+    /// A base Start tile (Groups index) while All Programs is open.
+    StartBase(usize),
 }
 
 /// One geometry contract for painting, pointer input and compact reflow.
@@ -331,6 +338,15 @@ pub struct MenuState {
     /// Only discovered XDG apps are displayed; the opt-in XP Luna rice may
     /// restore a bounded private history, while all other rices remain session-only.
     recent_apps: Vec<String>,
+    /// LX4: bounded launch counts with decay; `recent_apps` is its ranking.
+    frequency: Frequency,
+    /// LX4 Start cascades, recent documents and backend state.
+    start: StartFlyout,
+    recent: Recent,
+    printers: Printers,
+    defaults: [Option<String>; 2],
+    start_viewport: u32,
+    last_backend_refresh: Option<Instant>,
     wheel_remainder: f64,
     last_app_refresh: Option<Instant>,
 }
@@ -343,16 +359,21 @@ impl MenuState {
         }
     }
 
-    pub fn with_pins_and_recents(pins: Vec<String>, recent_apps: Vec<String>) -> Self {
+    pub fn with_pins_and_recents(pins: Vec<String>, frequency: Frequency) -> Self {
         Self {
             pins,
-            recent_apps,
+            recent_apps: frequency.ids(),
+            frequency,
             ..Self::default()
         }
     }
 
     pub fn recent_apps(&self) -> &[String] {
         &self.recent_apps
+    }
+
+    pub fn frequency(&self) -> &Frequency {
+        &self.frequency
     }
 
     /// Refresh the bounded application index when the menu is opened, never on
@@ -397,12 +418,21 @@ impl MenuState {
         }
         self.recent_apps
             .retain(|id| self.apps.iter().any(|app| app.action == *id));
+        let apps = &self.apps;
+        self.frequency
+            .retain(|id| apps.iter().any(|app| app.action == id));
     }
 
     /// A single catalog ordering contract for painting, keyboard selection
     /// and index reconciliation across fast filtering and XDG refreshes.
     fn program_actions(&self) -> Vec<&str> {
         let query = self.search.trim();
+        if query.is_empty() && self.start.programs {
+            return self
+                .open_category()
+                .map(|category| self.category_apps(category))
+                .unwrap_or_default();
+        }
         if query.is_empty() {
             return self.apps.iter().map(|app| app.action.as_str()).collect();
         }
@@ -439,18 +469,14 @@ impl MenuState {
         if menu.start.is_some() {
             // Short painted forms for the narrow 320px bridge raster; the full
             // action_label() names remain for search and AT-SPI.
-            let available = self.action_available(action, logout_enabled);
-            match (action, available) {
-                ("internet", true) => return "Internet",
-                ("internet", false) => return "Internet (N/A)",
-                ("email", true) => return "E-mail",
-                ("email", false) => return "E-mail (N/A)",
-                ("recent-documents", _) => return "My Recent (N/A)",
-                ("printers", _) => return "Printers (N/A)",
-                ("turn-off", _) => return "Turn Off",
-                ("log-off", true) => return "Log Off",
-                ("log-off", false) => return "Log Off (N/A)",
-                ("network", _) => return "My Network",
+            // LX4 paints at output resolution: XP's full names fit. A
+            // disabled entry is greyed; its reason is the notice/AT-SPI text.
+            match action {
+                "internet" | "email" | "recent-documents" | "printers" | "network" | "search"
+                | "turn-off" | "log-off" => return action_label(action),
+                "applications" => return "All Programs",
+                "settings" => return "Control Panel",
+                "help" => return "Help and Support",
                 _ => {}
             }
         }
@@ -486,15 +512,18 @@ impl MenuState {
         if !self.apps.iter().any(|app| app.action == action) {
             return false;
         }
-        self.recent_apps.retain(|previous| previous != action);
-        self.recent_apps.insert(0, action.to_owned());
-        self.recent_apps.truncate(MAX_RECENT_APPS);
+        self.frequency.record(action, crate::menu_recents::today());
+        self.recent_apps = self.frequency.ids();
         true
     }
 
     /// A launcher helper that reported failure must not leave the app in the
     /// recent-programs shelf as if it had started. Returns true when removed.
     pub fn forget_app_launch(&mut self, action: &str) -> bool {
+        if self.frequency.forget(action) {
+            self.recent_apps = self.frequency.ids();
+            return true;
+        }
         let before = self.recent_apps.len();
         self.recent_apps.retain(|previous| previous != action);
         self.recent_apps.len() != before
@@ -546,14 +575,20 @@ impl MenuState {
     /// The discovered XDG application behind a v13 `internet` / `email`
     /// action (see `BROWSER_APPS`); `None` means honestly unavailable.
     pub fn default_app(&self, action: &str) -> Option<&App> {
-        let candidates = match action {
-            "internet" => BROWSER_APPS,
-            "email" => MAIL_APPS,
+        let (candidates, resolved) = match action {
+            "internet" => (BROWSER_APPS, self.defaults[0].as_deref()),
+            "email" => (MAIL_APPS, self.defaults[1].as_deref()),
             _ => return None,
         };
-        candidates
-            .iter()
-            .find_map(|id| self.apps.iter().find(|app| app.action == *id))
+        // LX4: the desktop's configured default handler first (XDG
+        // mimeapps.list, as `gio mime` reports it), then the fixed list.
+        resolved
+            .and_then(|id| self.apps.iter().find(|app| app.action == id))
+            .or_else(|| {
+                candidates
+                    .iter()
+                    .find_map(|id| self.apps.iter().find(|app| app.action == *id))
+            })
     }
 
     /// Whether a schema-v13 Start identifier can act right now. Every other
@@ -562,6 +597,7 @@ impl MenuState {
         match action {
             "internet" | "email" => self.default_app(action).is_some(),
             "log-off" => logout_enabled,
+            "printers" => self.printers == Printers::Available,
             _ => !START_PENDING_ACTIONS.contains(&action),
         }
     }
@@ -737,7 +773,17 @@ impl MenuState {
         result
     }
 
+    /// The v13 Start sections the native painter draws (same as hits).
+    pub fn start_sections_for_paint<'a>(
+        &'a self,
+        menu: &'a NativeMenu,
+        start: &'a StartMenu,
+    ) -> Vec<MenuSection<'a>> {
+        self.start_sections(menu, start)
+    }
+
     pub fn open(&mut self) {
+        self.start = StartFlyout::default();
         self.visible = true;
         self.group = 0;
         self.selected = 0;
@@ -750,6 +796,7 @@ impl MenuState {
     }
 
     pub fn close(&mut self) {
+        self.start = StartFlyout::default();
         self.visible = false;
         self.search.clear();
         self.preedit = None;
@@ -832,6 +879,7 @@ impl MenuState {
     }
 
     pub fn open_group(&mut self, index: usize) {
+        self.start = StartFlyout::default();
         self.group = index;
         self.selected = 0;
         self.view = View::Groups;
@@ -1272,6 +1320,7 @@ impl MenuState {
     }
 
     pub fn start_search(&mut self) {
+        self.start = StartFlyout::default();
         self.view = View::Search;
         self.clear_search();
     }
@@ -1309,6 +1358,7 @@ impl MenuState {
     }
 
     fn query_changed(&mut self) {
+        self.start.apps_focused = false;
         self.selected = 0;
         self.notice = None;
         self.wheel_remainder = 0.0;
@@ -1459,6 +1509,7 @@ impl MenuState {
     }
 
     pub fn show_saved(&mut self) {
+        self.start = StartFlyout::default();
         self.view = if self.view == View::Saved {
             View::Groups
         } else {
@@ -1472,6 +1523,7 @@ impl MenuState {
             return false;
         }
         self.view = View::Groups;
+        self.start = StartFlyout::default();
         self.clear_search();
         true
     }
@@ -1600,6 +1652,9 @@ impl MenuState {
     }
 
     pub fn hit(&self, menu: &NativeMenu, x: f64, y: f64) -> Option<Hit> {
+        if menu.start.is_some() && (self.view == View::Groups || self.start.programs) {
+            return self.start_hit(menu, x, y);
+        }
         if !self.visible
             || !x.is_finite()
             || !y.is_finite()
@@ -1610,7 +1665,8 @@ impl MenuState {
         {
             return None;
         }
-        if let Some(hit) = header_hit(x, y, (WIDTH, HEIGHT)) {
+        // LX4: XP's Start has no Find/Saved header; typing and F3 remain.
+        if let Some(hit) = header_hit(x, y, (WIDTH, HEIGHT)).filter(|_| menu.start.is_none()) {
             return Some(hit);
         }
         if menu.presentation == MenuPresentation::Columns
@@ -1701,6 +1757,686 @@ impl MenuState {
     }
 }
 
+// ---------------------------------------------------------------------------
+// LX4: XP Start cascades (All Programs ▸ category ▸ program, My Recent
+// Documents ▸). Geometry is in the same logical units as the 320×304 base
+// menu (the painter renders it at output resolution, not as a bitmap); a
+// cascade may extend the logical surface to the right. One geometry drives
+// painting, pointer hits, keyboard order and AT-SPI.
+// ---------------------------------------------------------------------------
+
+pub const FLYOUT_WIDTH: u32 = 150;
+pub const FLYOUT_ROW: u32 = 20;
+pub const FLYOUT_PAD: u32 = 3;
+pub const FLYOUT_MAX_ROWS: usize = 14;
+const BACKEND_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
+
+/// Cascade state for the schema-v13 Start menu.
+#[derive(Debug, Clone, Default)]
+pub struct StartFlyout {
+    /// All Programs is open (only together with `View::Programs`).
+    pub programs: bool,
+    /// Row in the category column; the matching category is always open.
+    pub category_row: usize,
+    /// Keyboard focus is in the program column (else the category column).
+    pub apps_focused: bool,
+    /// My Recent Documents is open (Groups view).
+    pub recent: bool,
+    pub recent_row: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FlyoutRow<'a> {
+    Category(Category, usize),
+    App(&'a str),
+    Document(&'a Document),
+    /// Honest empty/unavailable state; never a hit target.
+    Note(&'static str),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlyoutKind {
+    Categories,
+    Programs,
+    Recent,
+}
+
+#[derive(Debug, Clone)]
+pub struct FlyoutColumn<'a> {
+    pub kind: FlyoutKind,
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    /// Visible rows only (`first..first + rows.len()` of `total`).
+    pub rows: Vec<FlyoutRow<'a>>,
+    pub first: usize,
+    pub total: usize,
+    pub selected: Option<usize>,
+    pub focused: bool,
+}
+
+impl FlyoutColumn<'_> {
+    pub fn height(&self) -> u32 {
+        self.rows.len().max(1) as u32 * FLYOUT_ROW + 2 * FLYOUT_PAD
+    }
+
+    pub fn row_rect(&self, visible: usize) -> (u32, u32, u32, u32) {
+        (
+            self.x + FLYOUT_PAD,
+            self.y + FLYOUT_PAD + visible as u32 * FLYOUT_ROW,
+            self.width - 2 * FLYOUT_PAD,
+            FLYOUT_ROW,
+        )
+    }
+}
+
+/// Keys the Start cascade consumes before generic menu navigation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartKey {
+    Up,
+    Down,
+    Left,
+    Right,
+    Activate,
+    Escape,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StartOutcome {
+    Redraw,
+    /// Launch this discovered desktop application.
+    Launch(String),
+    /// `gio open` this recent document URI.
+    Open(String),
+}
+
+/// Keep `selected` visible in a column of `total` rows.
+fn window(total: usize, selected: Option<usize>) -> (usize, usize) {
+    let rows = total.min(FLYOUT_MAX_ROWS);
+    let first = selected
+        .filter(|selected| *selected < total)
+        .map_or(0, |selected| {
+            selected.saturating_sub(rows.saturating_sub(1))
+        });
+    (first, rows)
+}
+
+/// The logical surface needed for `menu` + open cascades and its scale.
+pub fn start_surface_size(
+    base: (u32, u32),
+    logical_width: u32,
+    available_width: u32,
+) -> (u32, u32) {
+    let scale = f64::from(base.1.max(1)) / f64::from(HEIGHT);
+    let wanted = (f64::from(logical_width) * scale).round() as u32;
+    (wanted.min(available_width.max(base.0)).max(base.0), base.1)
+}
+
+/// Inverse transform for the native Start surface: uniform scale from the
+/// surface height, so a wider (cascade) surface keeps the base mapping.
+pub fn start_input_coords(position: (f64, f64), size: (u32, u32)) -> (f64, f64) {
+    let scale = f64::from(HEIGHT) / f64::from(size.1.max(1));
+    (position.0 * scale, position.1 * scale)
+}
+
+impl MenuState {
+    /// LX4 Start backends: default handlers, printers. Refreshed on open at
+    /// most every 30 s, never per keypress or frame.
+    pub fn refresh_start_backends(&mut self, menu: &NativeMenu) {
+        let Some(start) = menu.start.as_ref() else {
+            return;
+        };
+        if self
+            .last_backend_refresh
+            .is_some_and(|last| last.elapsed() < BACKEND_REFRESH_INTERVAL)
+        {
+            return;
+        }
+        self.last_backend_refresh = Some(Instant::now());
+        let lists = start_backends::mimeapps_lists();
+        let installed = |id: &str| self.apps.iter().any(|app| app.action == id);
+        self.defaults = [
+            start_backends::default_handler(&lists, "x-scheme-handler/http", installed).or_else(
+                || start_backends::default_handler(&lists, "x-scheme-handler/https", installed),
+            ),
+            start_backends::default_handler(&lists, "x-scheme-handler/mailto", installed),
+        ];
+        let wants_printers = start
+            .right
+            .iter()
+            .flatten()
+            .any(|action| action == "printers");
+        if wants_printers {
+            let tool = start_backends::PRINTER_TOOLS
+                .iter()
+                .any(|id| self.apps.iter().any(|app| app.action == *id));
+            self.printers = start_backends::probe_printers(tool);
+        }
+    }
+
+    /// Test/injection seam for the resolved default handlers and printers.
+    #[cfg(test)]
+    pub fn set_start_backends(&mut self, defaults: [Option<String>; 2], printers: Printers) {
+        self.defaults = defaults;
+        self.printers = printers;
+        self.last_backend_refresh = Some(Instant::now());
+    }
+
+    pub fn printers(&self) -> Printers {
+        self.printers
+    }
+
+    /// The printer settings desktop entry, only when printers are available.
+    pub fn printer_tool(&self) -> Option<&str> {
+        (self.printers == Printers::Available)
+            .then(|| {
+                start_backends::PRINTER_TOOLS
+                    .iter()
+                    .find(|id| self.apps.iter().any(|app| app.action == **id))
+                    .copied()
+            })
+            .flatten()
+    }
+
+    /// Why a v13 Start entry is disabled, for the menu notice and AT-SPI.
+    pub fn unavailable_reason(&self, action: &str) -> Option<&'static str> {
+        match action {
+            "internet" if self.default_app(action).is_none() => Some("No web browser installed"),
+            "email" if self.default_app(action).is_none() => Some("No e-mail app installed"),
+            "printers" if self.printers != Printers::Available => Some(self.printers.reason()),
+            _ => None,
+        }
+    }
+
+    pub fn set_start_viewport(&mut self, logical_width: u32) {
+        self.start_viewport = logical_width.max(WIDTH);
+    }
+
+    pub fn flyout(&self) -> &StartFlyout {
+        &self.start
+    }
+
+    /// Categories that actually contain an installed program, in XP order.
+    pub fn program_categories(&self) -> Vec<(Category, usize)> {
+        Category::ALL
+            .into_iter()
+            .filter_map(|category| {
+                let count = self
+                    .apps
+                    .iter()
+                    .filter(|app| app.category == category)
+                    .count();
+                (count > 0).then_some((category, count))
+            })
+            .collect()
+    }
+
+    fn open_category(&self) -> Option<Category> {
+        self.program_categories()
+            .get(self.start.category_row)
+            .map(|(category, _)| *category)
+    }
+
+    fn category_apps(&self, category: Category) -> Vec<&str> {
+        let mut apps: Vec<&App> = self
+            .apps
+            .iter()
+            .filter(|app| app.category == category)
+            .collect();
+        apps.sort_by_cached_key(|app| app.name.to_lowercase());
+        apps.into_iter().map(|app| app.action.as_str()).collect()
+    }
+
+    /// All Programs ▸ for the v13 Start menu: a real cascade; typing still
+    /// filters (same editable `View::Programs`, IME and AT-SPI text input).
+    pub fn show_programs_cascade(&mut self) {
+        self.show_programs();
+        self.start = StartFlyout {
+            programs: true,
+            ..StartFlyout::default()
+        };
+    }
+
+    /// My Recent Documents ▸: read the bounded xbel when opening.
+    pub fn show_recent(&mut self) {
+        self.show_recent_from(recent_documents::load());
+    }
+
+    pub fn show_recent_from(&mut self, recent: Recent) {
+        self.recent = recent;
+        self.start = StartFlyout {
+            recent: true,
+            ..StartFlyout::default()
+        };
+    }
+
+    pub fn close_flyouts(&mut self) {
+        self.start = StartFlyout::default();
+    }
+
+    pub fn cascade_open(&self) -> bool {
+        self.start.programs && self.view == View::Programs || self.start.recent
+    }
+
+    /// The base tiles of the v13 Start menu, whatever the current view.
+    pub fn start_tiles<'a>(&'a self, menu: &'a NativeMenu) -> Vec<MenuTile<'a>> {
+        menu.start
+            .as_ref()
+            .map(|start| {
+                self.start_sections(menu, start)
+                    .into_iter()
+                    .flat_map(|section| section.items)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Open cascade columns, laid out against the granted logical viewport.
+    pub fn flyout_columns<'a>(&'a self, menu: &'a NativeMenu) -> Vec<FlyoutColumn<'a>> {
+        // 0 = not yet granted by the compositor: unconstrained geometry.
+        let viewport = match self.start_viewport {
+            0 => u32::MAX,
+            width => width,
+        };
+        self.flyout_columns_in(menu, viewport)
+    }
+
+    fn flyout_columns_in<'a>(
+        &'a self,
+        menu: &'a NativeMenu,
+        viewport: u32,
+    ) -> Vec<FlyoutColumn<'a>> {
+        if menu.start.is_none() {
+            return Vec::new();
+        }
+        let mut columns = Vec::new();
+        let tiles = self.start_tiles(menu);
+        let tile_y = |action: &str| {
+            tiles
+                .iter()
+                .find(|tile| tile.action == action)
+                .map(|tile| (tile.y, tile.y + tile.height))
+        };
+        if self.start.programs && self.view == View::Programs {
+            let (_, anchor_bottom) = tile_y("applications").unwrap_or((0, START_ALL_PROGRAMS_Y));
+            if self.search.trim().is_empty() {
+                let categories = self.program_categories();
+                let selected = (!categories.is_empty())
+                    .then_some(self.start.category_row.min(categories.len() - 1));
+                let (first, rows) = window(categories.len(), selected);
+                let mut column = FlyoutColumn {
+                    kind: FlyoutKind::Categories,
+                    x: COLUMNS_SPLIT,
+                    y: 0,
+                    width: FLYOUT_WIDTH,
+                    rows: if categories.is_empty() {
+                        vec![FlyoutRow::Note("No installed programs")]
+                    } else {
+                        categories[first..first + rows]
+                            .iter()
+                            .map(|(category, count)| FlyoutRow::Category(*category, *count))
+                            .collect()
+                    },
+                    first,
+                    total: categories.len(),
+                    selected,
+                    focused: !self.start.apps_focused,
+                };
+                column.y = anchor_bottom.saturating_sub(column.height());
+                let category_y = selected.map_or(column.y, |row| {
+                    column.y + FLYOUT_PAD + (row - first) as u32 * FLYOUT_ROW - FLYOUT_PAD
+                });
+                let right = column.x + column.width;
+                columns.push(column);
+                if let Some(category) = self.open_category() {
+                    let apps = self.category_apps(category);
+                    let selected = self.start.apps_focused.then_some(self.selected);
+                    let (first, rows) = window(apps.len(), selected);
+                    let mut column = FlyoutColumn {
+                        kind: FlyoutKind::Programs,
+                        x: right,
+                        y: category_y,
+                        width: FLYOUT_WIDTH,
+                        rows: apps[first..first + rows]
+                            .iter()
+                            .map(|action| FlyoutRow::App(action))
+                            .collect(),
+                        first,
+                        total: apps.len(),
+                        selected,
+                        focused: self.start.apps_focused,
+                    };
+                    column.y = column.y.min(HEIGHT.saturating_sub(column.height()));
+                    columns.push(column);
+                }
+            } else {
+                let apps = self.program_actions();
+                let selected = (!apps.is_empty()).then_some(self.selected);
+                let (first, rows) = window(apps.len(), selected);
+                let mut column = FlyoutColumn {
+                    kind: FlyoutKind::Programs,
+                    x: COLUMNS_SPLIT,
+                    y: 0,
+                    width: FLYOUT_WIDTH,
+                    rows: if apps.is_empty() {
+                        vec![FlyoutRow::Note("No matching programs")]
+                    } else {
+                        apps[first..first + rows]
+                            .iter()
+                            .map(|action| FlyoutRow::App(action))
+                            .collect()
+                    },
+                    first,
+                    total: apps.len(),
+                    selected,
+                    focused: true,
+                };
+                column.y = anchor_bottom.saturating_sub(column.height());
+                columns.push(column);
+            }
+        } else if self.start.recent && self.view == View::Groups {
+            let (top, _) = tile_y("recent-documents").unwrap_or((START_RIGHT_TOP, 0));
+            let (rows, total, first, selected) = match &self.recent {
+                Recent::Items(items) => {
+                    let selected = self.start.recent_row.min(items.len().saturating_sub(1));
+                    let (first, rows) = window(items.len(), Some(selected));
+                    (
+                        items[first..first + rows]
+                            .iter()
+                            .map(FlyoutRow::Document)
+                            .collect(),
+                        items.len(),
+                        first,
+                        Some(selected),
+                    )
+                }
+                Recent::Unavailable(reason) => (vec![FlyoutRow::Note(reason)], 0, 0, None),
+                Recent::NotLoaded => (vec![FlyoutRow::Note("No recent documents")], 0, 0, None),
+            };
+            let mut column = FlyoutColumn {
+                kind: FlyoutKind::Recent,
+                x: WIDTH,
+                y: top.saturating_sub(FLYOUT_PAD),
+                width: FLYOUT_WIDTH,
+                rows,
+                first,
+                total,
+                selected,
+                focused: true,
+            };
+            column.y = column.y.min(HEIGHT.saturating_sub(column.height()));
+            columns.push(column);
+        }
+        // Shift left (over the menu) when the output cannot grant the width.
+        let right = columns.iter().map(|c| c.x + c.width).max().unwrap_or(0);
+        let overflow = right.saturating_sub(viewport.max(WIDTH));
+        for column in &mut columns {
+            column.x = column.x.saturating_sub(overflow);
+        }
+        columns
+    }
+
+    /// Logical width the open cascades need (at least the base menu width).
+    pub fn start_logical_width(&self, menu: &NativeMenu) -> u32 {
+        self.flyout_columns_in(menu, u32::MAX)
+            .iter()
+            .map(|column| column.x + column.width)
+            .max()
+            .unwrap_or(0)
+            .max(WIDTH)
+    }
+
+    /// Pointer hits on the native Start menu (logical coordinates).
+    pub fn start_hit(&self, menu: &NativeMenu, x: f64, y: f64) -> Option<Hit> {
+        if !self.visible || !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
+            return None;
+        }
+        let viewport = match self.start_viewport {
+            0 => self.start_logical_width(menu),
+            width => width,
+        };
+        if y >= f64::from(HEIGHT) || x >= f64::from(viewport) {
+            return None;
+        }
+        for (column_index, column) in self.flyout_columns(menu).iter().enumerate() {
+            let inside = x >= f64::from(column.x)
+                && x < f64::from(column.x + column.width)
+                && y >= f64::from(column.y)
+                && y < f64::from(column.y + column.height());
+            if !inside {
+                continue;
+            }
+            for (visible, row) in column.rows.iter().enumerate() {
+                let (rx, ry, rw, rh) = column.row_rect(visible);
+                if !matches!(row, FlyoutRow::Note(_))
+                    && x >= f64::from(rx)
+                    && x < f64::from(rx + rw)
+                    && y >= f64::from(ry)
+                    && y < f64::from(ry + rh)
+                {
+                    return Some(Hit::Flyout(column_index as u8, column.first + visible));
+                }
+            }
+            return Some(Hit::FlyoutBlank);
+        }
+        if x >= f64::from(WIDTH) {
+            // Transparent cascade extension outside every column.
+            return Some(Hit::FlyoutBlank);
+        }
+        if y >= f64::from(LUNA_FOOTER_Y) {
+            return luna_footer_hit(menu, x, y);
+        }
+        if self.view == View::Groups {
+            return self
+                .start_tiles(menu)
+                .iter()
+                .find(|tile| {
+                    x >= f64::from(tile.x)
+                        && x < f64::from(tile.x + tile.width)
+                        && y >= f64::from(tile.y)
+                        && y < f64::from(tile.y + tile.height)
+                })
+                .map(|tile| Hit::Action(tile.index));
+        }
+        if self.view == View::Programs && self.start.programs {
+            // The base menu stays visible under All Programs: its tiles are
+            // reachable, but they index the Groups list, not the cascade.
+            return self
+                .start_tiles(menu)
+                .iter()
+                .find(|tile| {
+                    x >= f64::from(tile.x)
+                        && x < f64::from(tile.x + tile.width)
+                        && y >= f64::from(tile.y)
+                        && y < f64::from(tile.y + tile.height)
+                })
+                .map(|tile| Hit::StartBase(tile.index));
+        }
+        None
+    }
+
+    /// Pointer hover on a cascade row: move selection, open the category.
+    pub fn hover_flyout(&mut self, menu: &NativeMenu, column: u8, row: usize) -> bool {
+        let Some(kind) = self
+            .flyout_columns(menu)
+            .get(usize::from(column))
+            .map(|column| column.kind)
+        else {
+            return false;
+        };
+        let before = (self.start.clone(), self.selected);
+        match kind {
+            FlyoutKind::Categories => {
+                if self.start.category_row != row || self.start.apps_focused {
+                    self.start.category_row = row;
+                    self.start.apps_focused = false;
+                    self.selected = 0;
+                }
+            }
+            FlyoutKind::Programs => {
+                if self.search.trim().is_empty() {
+                    self.start.apps_focused = true;
+                }
+                self.selected = row;
+            }
+            FlyoutKind::Recent => self.start.recent_row = row,
+        }
+        (
+            self.start.category_row,
+            self.start.apps_focused,
+            self.start.recent_row,
+            self.selected,
+        ) != (
+            before.0.category_row,
+            before.0.apps_focused,
+            before.0.recent_row,
+            before.1,
+        )
+    }
+
+    /// What a click (or Enter) on a cascade row does.
+    pub fn flyout_activation(
+        &mut self,
+        menu: &NativeMenu,
+        column: u8,
+        row: usize,
+    ) -> Option<StartOutcome> {
+        self.hover_flyout(menu, column, row);
+        let kind = self.flyout_columns(menu).get(usize::from(column))?.kind;
+        match kind {
+            FlyoutKind::Categories => {
+                self.start.apps_focused = true;
+                self.selected = 0;
+                Some(StartOutcome::Redraw)
+            }
+            FlyoutKind::Programs => self
+                .current_action(menu)
+                .map(|action| StartOutcome::Launch(action.to_owned())),
+            FlyoutKind::Recent => match &self.recent {
+                Recent::Items(items) => items
+                    .get(row)
+                    .map(|item| StartOutcome::Open(item.uri.clone())),
+                _ => None,
+            },
+        }
+    }
+
+    /// Wheel over a cascade column moves its selection one row per notch.
+    pub fn scroll_flyout(&mut self, menu: &NativeMenu, column: u8, steps: i32) -> bool {
+        let Some((kind, total, selected)) = self
+            .flyout_columns(menu)
+            .get(usize::from(column))
+            .map(|column| (column.kind, column.total, column.selected))
+        else {
+            return false;
+        };
+        if total == 0 || steps == 0 {
+            return false;
+        }
+        let current = selected.unwrap_or(0) as i64;
+        let target = (current + i64::from(steps)).clamp(0, total as i64 - 1) as usize;
+        match kind {
+            FlyoutKind::Categories => {
+                self.start.category_row = target;
+                self.selected = 0;
+            }
+            FlyoutKind::Programs => self.selected = target,
+            FlyoutKind::Recent => self.start.recent_row = target,
+        }
+        Some(target) != selected
+    }
+
+    /// XP Start keyboard: Right/Enter open a cascade, Left/Esc close one
+    /// level, Up/Down move within the focused cascade column. `None` means
+    /// "not consumed": generic menu navigation (and type-to-search) applies.
+    pub fn start_key(&mut self, menu: &NativeMenu, key: StartKey) -> Option<StartOutcome> {
+        menu.start.as_ref()?;
+        if self.start.programs && self.view == View::Programs {
+            if !self.search.trim().is_empty() {
+                return match key {
+                    StartKey::Left => {
+                        self.back();
+                        Some(StartOutcome::Redraw)
+                    }
+                    _ => None,
+                };
+            }
+            let categories = self.program_categories().len();
+            if self.start.apps_focused {
+                return match key {
+                    StartKey::Left | StartKey::Escape => {
+                        self.start.apps_focused = false;
+                        self.selected = 0;
+                        Some(StartOutcome::Redraw)
+                    }
+                    StartKey::Right => Some(StartOutcome::Redraw),
+                    _ => None,
+                };
+            }
+            return match key {
+                StartKey::Up | StartKey::Down if categories > 0 => {
+                    let step = if key == StartKey::Up {
+                        categories - 1
+                    } else {
+                        1
+                    };
+                    self.start.category_row = (self.start.category_row + step) % categories;
+                    self.selected = 0;
+                    Some(StartOutcome::Redraw)
+                }
+                StartKey::Right | StartKey::Activate if categories > 0 => {
+                    self.start.apps_focused = true;
+                    self.selected = 0;
+                    Some(StartOutcome::Redraw)
+                }
+                StartKey::Left | StartKey::Escape => {
+                    self.back();
+                    Some(StartOutcome::Redraw)
+                }
+                _ => Some(StartOutcome::Redraw),
+            };
+        }
+        if self.start.recent && self.view == View::Groups {
+            let count = match &self.recent {
+                Recent::Items(items) => items.len(),
+                _ => 0,
+            };
+            return match key {
+                StartKey::Up | StartKey::Down if count > 0 => {
+                    let step = if key == StartKey::Up { count - 1 } else { 1 };
+                    self.start.recent_row = (self.start.recent_row + step) % count;
+                    Some(StartOutcome::Redraw)
+                }
+                StartKey::Activate => match &self.recent {
+                    Recent::Items(items) => items
+                        .get(self.start.recent_row)
+                        .map(|item| StartOutcome::Open(item.uri.clone())),
+                    _ => Some(StartOutcome::Redraw),
+                },
+                StartKey::Left | StartKey::Escape => {
+                    self.close_flyouts();
+                    Some(StartOutcome::Redraw)
+                }
+                _ => Some(StartOutcome::Redraw),
+            };
+        }
+        if self.view == View::Groups && key == StartKey::Right {
+            match self.current_action(menu) {
+                Some("applications") => {
+                    self.show_programs_cascade();
+                    return Some(StartOutcome::Redraw);
+                }
+                Some("recent-documents") => {
+                    self.show_recent();
+                    return Some(StartOutcome::Redraw);
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1713,6 +2449,7 @@ mod tests {
                 name: format!("Demo App {index}"),
                 search_text: format!("demo app {index}"),
                 path: format!("/usr/share/applications/demo-{index}.desktop").into(),
+                category: crate::installed_apps::Category::Other,
             })
             .collect()
     }
@@ -2047,6 +2784,7 @@ mod tests {
             name: name.into(),
             search_text: search_text.into(),
             path: format!("/usr/share/applications/app-{index}.desktop").into(),
+            category: crate::installed_apps::Category::Other,
         })
         .collect();
         state.open();
@@ -2131,6 +2869,7 @@ mod tests {
             name: name.into(),
             search_text: name.to_lowercase(),
             path: format!("/usr/share/applications/{id}").into(),
+            category: crate::installed_apps::Category::Other,
         };
         state.apps = vec![
             app("a-editor.desktop", "Editor"),
@@ -2180,12 +2919,14 @@ mod tests {
                 name: "A".into(),
                 search_text: "a".into(),
                 path: "/tmp/a.desktop".into(),
+                category: crate::installed_apps::Category::Other,
             },
             App {
                 action: "desktop:z.desktop".into(),
                 name: "Z".into(),
                 search_text: "z".into(),
                 path: "/tmp/z.desktop".into(),
+                category: crate::installed_apps::Category::Other,
             },
         ];
         state.recent_apps = vec![
@@ -2273,8 +3014,17 @@ mod tests {
         for index in 0..12 {
             assert!(state.record_app_launch(&format!("desktop:demo-{index}.desktop")));
         }
-        assert_eq!(state.recent_apps.len(), MAX_RECENT_APPS);
-        assert_eq!(state.recent_apps[0], "desktop:demo-11.desktop");
+        assert_eq!(state.recent_apps.len(), 12);
+        // Most frequently used first (9 and 4 were launched earlier), then
+        // equal counts most-recent first.
+        assert_eq!(
+            state.recent_apps[..3],
+            [
+                "desktop:demo-9.desktop",
+                "desktop:demo-4.desktop",
+                "desktop:demo-11.desktop"
+            ]
+        );
         state.apps.clear();
         assert!(state.luna_preview_apps(2).is_empty());
         assert!(state.luna_preview_apps(0).is_empty());
@@ -2902,6 +3652,7 @@ mod tests {
             name: "Example Editor".into(),
             search_text: "example editor writing".into(),
             path: "/usr/share/applications/org.example.Editor.desktop".into(),
+            category: crate::installed_apps::Category::Other,
         }];
         state.open();
         state.start_search();
@@ -2938,6 +3689,7 @@ mod tests {
             name: "Schreibwerk".into(),
             search_text: "schreibwerk büro".into(),
             path: "/usr/share/applications/schreibwerk.desktop".into(),
+            category: crate::installed_apps::Category::Other,
         });
         state.open();
         assert!(state.search_input("ü"));
@@ -3082,6 +3834,7 @@ mod tests {
             name: name.into(),
             search_text: search.into(),
             path: format!("/usr/share/applications/{id}.desktop").into(),
+            category: crate::installed_apps::Category::Other,
         };
         state.apps = vec![
             app("a", "Archive", "archive file manager utility"),
@@ -3155,12 +3908,14 @@ mod tests {
                 name: "Editor".into(),
                 search_text: "editor".into(),
                 path: "/usr/share/applications/a.desktop".into(),
+                category: crate::installed_apps::Category::Other,
             },
             App {
                 action: "desktop:b.desktop".into(),
                 name: "Browser".into(),
                 search_text: "browser".into(),
                 path: "/usr/share/applications/b.desktop".into(),
+                category: crate::installed_apps::Category::Other,
             },
         ];
         state.open();
@@ -3213,6 +3968,7 @@ mod tests {
             name: "Editor".into(),
             search_text: "editor".into(),
             path: "/usr/share/applications/a.desktop".into(),
+            category: crate::installed_apps::Category::Other,
         }];
         state.open();
         assert_eq!(state.actions(&data), vec!["terminal", "desktop:a.desktop"]);
@@ -3270,10 +4026,13 @@ mod tests {
         let data = menu();
         let mut state = MenuState::with_pins_and_recents(
             Vec::new(),
-            vec![
-                "desktop:demo-2.desktop".into(),
-                "desktop:removed.desktop".into(),
-            ],
+            Frequency::ranked(
+                &[
+                    "desktop:demo-2.desktop".into(),
+                    "desktop:removed.desktop".into(),
+                ],
+                1,
+            ),
         );
         state.open();
         state.replace_apps(demo_apps(6));
@@ -3394,16 +4153,20 @@ mod tests {
     fn restored_recents_only_surface_installed_apps_and_remain_bounded() {
         let mut state = MenuState::with_pins_and_recents(
             Vec::new(),
-            vec![
-                "desktop:removed.desktop".into(),
-                "desktop:demo-1.desktop".into(),
-            ],
+            Frequency::ranked(
+                &[
+                    "desktop:removed.desktop".into(),
+                    "desktop:demo-1.desktop".into(),
+                ],
+                1,
+            ),
         );
         state.apps = vec![App {
             action: "desktop:demo-1.desktop".into(),
             name: "Editor".into(),
             search_text: "editor".into(),
             path: "/usr/share/applications/demo-1.desktop".into(),
+            category: crate::installed_apps::Category::Other,
         }];
         assert_eq!(state.luna_preview_apps(3), vec!["desktop:demo-1.desktop"]);
         assert!(state.record_app_launch("desktop:demo-1.desktop"));
@@ -3425,6 +4188,7 @@ mod tests {
             name: name.into(),
             search_text: name.to_lowercase(),
             path: format!("/usr/share/applications/{id}").into(),
+            category: crate::installed_apps::Category::Other,
         };
         vec![
             app("a-editor.desktop", "Editor"),
@@ -3437,6 +4201,248 @@ mod tests {
             app("g-viewer.desktop", "Viewer"),
             app("thunderbird.desktop", "Thunderbird"),
         ]
+    }
+
+    fn lx4_state() -> MenuState {
+        use crate::installed_apps::Category as C;
+        let app = |id: &str, name: &str, category: C| App {
+            action: format!("desktop:{id}"),
+            name: name.into(),
+            search_text: name.to_lowercase(),
+            path: format!("/usr/share/applications/{id}").into(),
+            category,
+        };
+        let mut state = MenuState {
+            apps: vec![
+                app("notes.desktop", "Notes", C::Accessories),
+                app("calc.desktop", "Calculator", C::Accessories),
+                app("firefox.desktop", "Firefox", C::Internet),
+                app("web.desktop", "Web", C::Internet),
+                app("mail.desktop", "Mail", C::Internet),
+                app("chess.desktop", "Chess", C::Games),
+            ],
+            ..MenuState::default()
+        };
+        state.open();
+        state
+    }
+
+    #[test]
+    fn lx4_default_handler_present_absent_and_uninstalled() {
+        let mut state = lx4_state();
+        // Configured default (mimeapps.list) wins over the fixed list.
+        state.set_start_backends(
+            [
+                Some("desktop:web.desktop".into()),
+                Some("desktop:mail.desktop".into()),
+            ],
+            Printers::NoPrinters,
+        );
+        assert_eq!(state.default_app("internet").unwrap().name, "Web");
+        assert_eq!(state.default_app("email").unwrap().name, "Mail");
+        // No configured default: the fixed preference list applies.
+        state.set_start_backends([None, None], Printers::NoPrinters);
+        assert_eq!(state.default_app("internet").unwrap().name, "Firefox");
+        assert!(state.default_app("email").is_none());
+        assert_eq!(
+            state.unavailable_reason("email"),
+            Some("No e-mail app installed")
+        );
+        // A configured default that is not installed falls back too.
+        state.set_start_backends(
+            [Some("desktop:gone.desktop".into()), None],
+            Printers::NoCups,
+        );
+        assert_eq!(state.default_app("internet").unwrap().name, "Firefox");
+        // Printers: disabled with the honest reason until a queue + tool exist.
+        assert!(!state.action_available("printers", true));
+        assert_eq!(
+            state.unavailable_reason("printers"),
+            Some("No printing service (CUPS) found")
+        );
+        state.set_start_backends([None, None], Printers::Available);
+        assert!(state.action_available("printers", true));
+        assert_eq!(state.unavailable_reason("printers"), None);
+    }
+
+    #[test]
+    fn lx4_all_programs_cascade_keyboard_order_and_hits() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        // Categories in XP order, only non-empty ones.
+        let categories: Vec<_> = state
+            .program_categories()
+            .into_iter()
+            .map(|(category, count)| (category.label(), count))
+            .collect();
+        assert_eq!(
+            categories,
+            [("Accessories", 2), ("Games", 1), ("Internet", 3)]
+        );
+        // Keyboard: select All Programs, Right opens the cascade.
+        let all = state
+            .actions(menu)
+            .iter()
+            .position(|action| *action == "applications")
+            .unwrap();
+        state.selected = all;
+        assert_eq!(
+            state.start_key(menu, StartKey::Right),
+            Some(StartOutcome::Redraw)
+        );
+        assert!(state.flyout().programs);
+        assert_eq!(state.view, View::Programs);
+        // Category column: Accessories open, its programs sorted by name.
+        assert_eq!(
+            state.actions(menu),
+            ["desktop:calc.desktop", "desktop:notes.desktop"]
+        );
+        assert_eq!(
+            state.start_key(menu, StartKey::Down),
+            Some(StartOutcome::Redraw)
+        );
+        assert_eq!(state.actions(menu), ["desktop:chess.desktop"]);
+        assert_eq!(
+            state.start_key(menu, StartKey::Up),
+            Some(StartOutcome::Redraw)
+        );
+        // Right focuses the program column; Up/Down/Enter are generic there.
+        assert_eq!(
+            state.start_key(menu, StartKey::Right),
+            Some(StartOutcome::Redraw)
+        );
+        assert!(state.flyout().apps_focused);
+        assert_eq!(state.start_key(menu, StartKey::Down), None);
+        state.select_by(menu, 1);
+        assert_eq!(state.current_action(menu), Some("desktop:notes.desktop"));
+        assert_eq!(state.start_key(menu, StartKey::Activate), None);
+        // Left returns to categories; Escape closes the cascade.
+        assert_eq!(
+            state.start_key(menu, StartKey::Left),
+            Some(StartOutcome::Redraw)
+        );
+        assert!(!state.flyout().apps_focused);
+        assert_eq!(
+            state.start_key(menu, StartKey::Escape),
+            Some(StartOutcome::Redraw)
+        );
+        assert_eq!(state.view, View::Groups);
+        assert!(!state.flyout().programs);
+
+        // Geometry: categories over the right column, programs beside it,
+        // bottom-anchored at the All Programs tile; everything hit-tested.
+        state.show_programs_cascade();
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns.len(), 2);
+        assert_eq!(
+            (columns[0].x, columns[0].width),
+            (COLUMNS_SPLIT, FLYOUT_WIDTH)
+        );
+        assert_eq!(
+            columns[0].y + columns[0].height(),
+            START_ALL_PROGRAMS_Y + START_ALL_PROGRAMS_HEIGHT
+        );
+        assert_eq!(columns[1].x, COLUMNS_SPLIT + FLYOUT_WIDTH);
+        assert_eq!(columns[1].y, columns[0].y);
+        assert_eq!(
+            state.start_logical_width(menu),
+            COLUMNS_SPLIT + 2 * FLYOUT_WIDTH
+        );
+        let (rx, ry, _, rh) = columns[0].row_rect(1);
+        let hit = state.start_hit(menu, f64::from(rx + 10), f64::from(ry + rh / 2));
+        assert_eq!(hit, Some(Hit::Flyout(0, 1)));
+        assert!(state.hover_flyout(menu, 0, 1));
+        assert_eq!(state.actions(menu), ["desktop:chess.desktop"]);
+        let columns = state.flyout_columns(menu);
+        let (px, py, _, ph) = columns[1].row_rect(0);
+        assert_eq!(
+            state.start_hit(menu, f64::from(px + 5), f64::from(py + ph / 2)),
+            Some(Hit::Flyout(1, 0))
+        );
+        assert_eq!(
+            state.flyout_activation(menu, 1, 0),
+            Some(StartOutcome::Launch("desktop:chess.desktop".into()))
+        );
+        // The base menu stays clickable under the cascade, by Groups index.
+        assert!(matches!(
+            state.start_hit(menu, 20.0, 70.0),
+            Some(Hit::StartBase(0))
+        ));
+        // Typing filters into one program column (same editable view).
+        assert!(state.keyboard_text("f", false, false));
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns.len(), 1);
+        assert!(columns[0]
+            .rows
+            .contains(&FlyoutRow::App("desktop:firefox.desktop")));
+    }
+
+    #[test]
+    fn lx4_recent_documents_flyout_keyboard_and_honest_empty_state() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        let xbel = "<xbel><bookmark href=\"file:///d/old.txt\" visited=\"2026-01-01T00:00:00Z\"/><bookmark href=\"file:///d/new.txt\" visited=\"2026-02-01T00:00:00Z\"/></xbel>";
+        state.show_recent_from(Recent::Items(recent_documents::parse(xbel).unwrap()));
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns[0].kind, FlyoutKind::Recent);
+        assert_eq!(columns[0].x, WIDTH);
+        assert_eq!(
+            state.start_key(menu, StartKey::Down),
+            Some(StartOutcome::Redraw)
+        );
+        assert_eq!(
+            state.start_key(menu, StartKey::Activate),
+            Some(StartOutcome::Open("file:///d/old.txt".into()))
+        );
+        assert_eq!(
+            state.start_key(menu, StartKey::Left),
+            Some(StartOutcome::Redraw)
+        );
+        assert!(!state.flyout().recent);
+        // Missing/refused list: a non-interactive note, never a fake entry.
+        state.show_recent_from(Recent::Unavailable("No recent documents"));
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns[0].rows, [FlyoutRow::Note("No recent documents")]);
+        let (rx, ry, _, _) = columns[0].row_rect(0);
+        assert_eq!(
+            state.start_hit(menu, f64::from(rx + 4), f64::from(ry + 4)),
+            Some(Hit::FlyoutBlank)
+        );
+        assert_eq!(
+            state.start_key(menu, StartKey::Activate),
+            Some(StartOutcome::Redraw)
+        );
+    }
+
+    #[test]
+    fn lx4_surface_geometry_per_size_and_scale() {
+        // Base sizes per output (unchanged contract) and the cascade growth.
+        for (output, base) in [
+            ((1024, 768), (400, 380)),
+            ((1366, 768), (480, 456)),
+            ((1920, 1080), (560, 532)),
+            ((1536, 864), (480, 456)), // 1920x1080 at 1.25x
+        ] {
+            assert_eq!(fitted_luna_size(output.0, output.1, 30), base, "{output:?}");
+            let s = f64::from(base.1) / f64::from(HEIGHT);
+            let wide = start_surface_size(base, WIDTH + FLYOUT_WIDTH, output.0 - 8);
+            assert_eq!(wide.1, base.1);
+            assert_eq!(wide.0, (f64::from(WIDTH + FLYOUT_WIDTH) * s).round() as u32);
+            // Same logical point at every size (uniform scale from height).
+            let logical = start_input_coords((100.0 * s, 200.0 * s), wide);
+            assert!((logical.0 - 100.0).abs() < 1e-9 && (logical.1 - 200.0).abs() < 1e-9);
+        }
+        // A narrow output never grants more than it has; cascades shift left.
+        assert_eq!(start_surface_size((400, 380), 470, 420), (420, 380));
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        state.show_recent_from(Recent::Unavailable("No recent documents"));
+        state.set_start_viewport(336);
+        let column = &state.flyout_columns(menu)[0];
+        assert_eq!(column.x + column.width, 336);
     }
 
     #[test]
@@ -3579,7 +4585,10 @@ mod tests {
         // LX3: Turn Off always opens its dialog; the dialog shows real state.
         assert!(!START_PENDING_ACTIONS.contains(&"turn-off"));
         assert!(state.action_available("turn-off", false));
-        assert_eq!(state.visible_label(menu, "turn-off", true), "Turn Off");
+        assert_eq!(
+            state.visible_label(menu, "turn-off", true),
+            "Turn Off Computer"
+        );
         // v13 Start footer: Lock / Log Off / Turn Off Computer, no Close.
         for (x, expected) in [
             (45.0, Some(Hit::FooterLock)),
@@ -3596,7 +4605,8 @@ mod tests {
         assert!(state.action_available("network", true));
         assert!(state.action_available("log-off", true));
         assert!(!state.action_available("log-off", false));
-        assert_eq!(state.visible_label(menu, "log-off", false), "Log Off (N/A)");
+        // LX4: full XP names; a disabled entry is greyed with a real reason.
+        assert_eq!(state.visible_label(menu, "log-off", false), "Log Off");
         // No browser or mail client installed: no guessed command, just N/A.
         state.apps.retain(|app| {
             !BROWSER_APPS.contains(&app.action.as_str())
@@ -3604,11 +4614,15 @@ mod tests {
         });
         assert!(state.default_app("internet").is_none());
         assert!(!state.action_available("email", true));
+        assert_eq!(state.visible_label(menu, "internet", true), "Internet");
         assert_eq!(
-            state.visible_label(menu, "internet", true),
-            "Internet (N/A)"
+            state.unavailable_reason("internet"),
+            Some("No web browser installed")
         );
-        assert_eq!(state.visible_label(menu, "email", true), "E-mail (N/A)");
+        assert_eq!(
+            state.unavailable_reason("email"),
+            Some("No e-mail app installed")
+        );
         // The fixed pinned rows stay in place (disabled), and frequent fills
         // from discovered apps only.
         state.open();

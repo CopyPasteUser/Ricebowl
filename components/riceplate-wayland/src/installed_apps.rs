@@ -20,6 +20,78 @@ pub struct App {
     pub name: String,
     pub search_text: String,
     pub path: PathBuf,
+    /// All Programs group from the entry's `Categories=` (LX4).
+    pub category: Category,
+}
+
+/// XP-style All Programs groups mapped from freedesktop *main* categories
+/// (Desktop Menu Specification, Appendix A). Order = cascade order.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Category {
+    Accessories,
+    Education,
+    Games,
+    Graphics,
+    Internet,
+    Multimedia,
+    Office,
+    Programming,
+    SystemTools,
+    #[default]
+    Other,
+}
+
+impl Category {
+    pub const ALL: [Category; 10] = [
+        Category::Accessories,
+        Category::Education,
+        Category::Games,
+        Category::Graphics,
+        Category::Internet,
+        Category::Multimedia,
+        Category::Office,
+        Category::Programming,
+        Category::SystemTools,
+        Category::Other,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Category::Accessories => "Accessories",
+            Category::Education => "Education",
+            Category::Games => "Games",
+            Category::Graphics => "Graphics",
+            Category::Internet => "Internet",
+            Category::Multimedia => "Multimedia",
+            Category::Office => "Office",
+            Category::Programming => "Programming",
+            Category::SystemTools => "System Tools",
+            Category::Other => "Other",
+        }
+    }
+
+    /// The first registered main category in the list wins; additional
+    /// categories and unknown/vendor `X-` names never move an entry.
+    pub fn from_categories(value: &str) -> Category {
+        value
+            .split(';')
+            .take(32)
+            .find_map(|name| {
+                Some(match name.trim() {
+                    "Utility" | "Accessibility" | "TextEditor" => Category::Accessories,
+                    "Education" | "Science" => Category::Education,
+                    "Game" => Category::Games,
+                    "Graphics" => Category::Graphics,
+                    "Network" => Category::Internet,
+                    "AudioVideo" | "Audio" | "Video" => Category::Multimedia,
+                    "Office" => Category::Office,
+                    "Development" => Category::Programming,
+                    "System" | "Settings" => Category::SystemTools,
+                    _ => return None,
+                })
+            })
+            .unwrap_or(Category::Other)
+    }
 }
 
 impl App {
@@ -187,6 +259,7 @@ fn scan_dir(
                 name,
                 search_text,
                 path,
+                category: entry_category(&data),
             });
         }
     }
@@ -359,6 +432,24 @@ fn parse_entry(data: &str, current_desktop: &str, locale: &str) -> Option<(Strin
     Some((name, search_text))
 }
 
+/// `Categories=` of the main `[Desktop Entry]` group only.
+fn entry_category(data: &str) -> Category {
+    let mut in_section = false;
+    for line in data.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_section = line == "[Desktop Entry]";
+            continue;
+        }
+        if in_section {
+            if let Some(value) = line.strip_prefix("Categories=") {
+                return Category::from_categories(value);
+            }
+        }
+    }
+    Category::Other
+}
+
 fn desktop_matches(list: &str, current: &str) -> bool {
     current
         .split(':')
@@ -381,6 +472,34 @@ fn executable_exists(value: &str) -> bool {
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn categories_map_to_xp_all_programs_groups() {
+        for (value, expected) in [
+            (
+                "GTK;Utility;TerminalEmulator;System;",
+                Category::Accessories,
+            ),
+            ("Network;WebBrowser;", Category::Internet),
+            ("GNOME;GTK;AudioVideo;Player;", Category::Multimedia),
+            ("Office;WordProcessor;", Category::Office),
+            ("Game;ArcadeGame;", Category::Games),
+            ("Settings;HardwareSettings;", Category::SystemTools),
+            ("Development;IDE;", Category::Programming),
+            ("X-Vendor;Qt;", Category::Other),
+            ("", Category::Other),
+        ] {
+            assert_eq!(Category::from_categories(value), expected, "{value}");
+        }
+        let entry = "[Desktop Entry]\nType=Application\nName=A\nExec=a\nCategories=Graphics;\n[Desktop Action x]\nCategories=Game;\n";
+        assert_eq!(entry_category(entry), Category::Graphics);
+        assert_eq!(
+            entry_category("[Other]\nCategories=Game;\n"),
+            Category::Other
+        );
+        assert_eq!(Category::ALL.len(), 10);
+        assert_eq!(Category::SystemTools.label(), "System Tools");
+    }
 
     #[test]
     fn filters_hidden_and_desktop_specific_entries() {
@@ -562,6 +681,7 @@ mod tests {
             name: name.into(),
             search_text: search.into(),
             path: "/usr/share/applications/test.desktop".into(),
+            category: Category::Other,
         };
         let exact = app("File Manager", "file manager browse folders");
         let prefix = app("File Manager Pro", "file manager pro browse folders");
@@ -586,6 +706,7 @@ mod tests {
             name: "Büro Verwaltung".into(),
             search_text: "büro verwaltung office dokumente".into(),
             path: "/usr/share/applications/office.desktop".into(),
+            category: Category::Other,
         };
         assert_eq!(app.match_score("VERWALT büro"), Some(2));
         assert_eq!(app.match_score("Office dokumente"), Some(4));

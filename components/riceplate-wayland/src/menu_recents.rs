@@ -7,7 +7,7 @@ use std::{
     env,
     error::Error,
     ffi::{CStr, CString},
-    fs::{self, File},
+    fs::File,
     io::{self, Read, Write},
     os::{
         fd::{AsRawFd, FromRawFd},
@@ -17,9 +17,15 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub const MAX_RECENT: usize = 8;
-const MAX_BYTES: u64 = 2048;
+/// Most distinct programs tracked (XP shows six; extra rows absorb removals).
+pub const MAX_RECENT: usize = 16;
+const MAX_BYTES: u64 = 4096;
 const RICE_ID: &str = "xp-luna-columns";
+/// One launch adds this many points; scores are bounded integers.
+pub const LAUNCH_POINTS: u32 = 100;
+const MAX_SCORE: u32 = 100 * LAUNCH_POINTS;
+/// Scores halve about every this many days without use.
+pub const HALF_LIFE_DAYS: u32 = 14;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -27,6 +33,133 @@ struct History {
     schema_version: u32,
     recipe: String,
     apps: Vec<String>,
+}
+
+/// Schema 2 (LX4): bounded launch scores with decay, ranked best first.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HistoryV2 {
+    schema_version: u32,
+    recipe: String,
+    day: u32,
+    apps: Vec<Usage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Usage {
+    pub app: String,
+    pub score: u32,
+}
+
+/// Private, bounded most-frequently-used counts. Only desktop IDs and
+/// integers: no Exec line, path or timestamp finer than a day is stored.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Frequency {
+    /// Day number (days since the Unix epoch) the scores were decayed to.
+    pub day: u32,
+    /// Ranked: highest score first, ties keep the most recent first.
+    pub apps: Vec<Usage>,
+}
+
+pub fn today() -> u32 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| (elapsed.as_secs() / 86_400) as u32)
+}
+
+impl Frequency {
+    /// Schema-1 migration and tests: an ordered list becomes descending scores.
+    pub fn ranked(apps: &[String], day: u32) -> Self {
+        let count = apps.len().min(MAX_RECENT) as u32;
+        Self {
+            day,
+            apps: apps
+                .iter()
+                .take(MAX_RECENT)
+                .enumerate()
+                .map(|(rank, app)| Usage {
+                    app: app.clone(),
+                    score: (count - rank as u32) * LAUNCH_POINTS / 2,
+                })
+                .collect(),
+        }
+    }
+
+    pub fn ids(&self) -> Vec<String> {
+        self.apps.iter().map(|usage| usage.app.clone()).collect()
+    }
+
+    /// Exponential decay to `today`; a clock moving backwards never inflates.
+    pub fn decay_to(&mut self, today: u32) {
+        let elapsed = today.saturating_sub(self.day);
+        if elapsed > 0 {
+            for usage in &mut self.apps {
+                let mut score = u64::from(usage.score);
+                // 2^(-1/14) ~= 0.9517 per whole day; bounded loop.
+                for _ in 0..elapsed.min(HALF_LIFE_DAYS * 12) {
+                    score = score * 9517 / 10_000;
+                }
+                usage.score = score as u32;
+            }
+            self.apps.retain(|usage| usage.score > 0);
+        }
+        self.day = self.day.max(today);
+    }
+
+    /// Count one launch: decay, add points, re-rank, keep the bound.
+    pub fn record(&mut self, app: &str, today: u32) {
+        self.decay_to(today);
+        let previous = self
+            .apps
+            .iter()
+            .position(|usage| usage.app == app)
+            .map(|index| self.apps.remove(index).score)
+            .unwrap_or(0);
+        let usage = Usage {
+            app: app.to_owned(),
+            score: previous.saturating_add(LAUNCH_POINTS).min(MAX_SCORE),
+        };
+        // The just-launched app goes before equal scores.
+        let at = self
+            .apps
+            .iter()
+            .position(|other| other.score <= usage.score)
+            .unwrap_or(self.apps.len());
+        self.apps.insert(at, usage);
+        self.apps.truncate(MAX_RECENT);
+    }
+
+    /// Withdraw one launch that failed to start; drop the app at zero.
+    pub fn forget(&mut self, app: &str) -> bool {
+        let Some(index) = self.apps.iter().position(|usage| usage.app == app) else {
+            return false;
+        };
+        let mut usage = self.apps.remove(index);
+        usage.score = usage.score.saturating_sub(LAUNCH_POINTS);
+        if usage.score > 0 {
+            let at = self
+                .apps
+                .iter()
+                .position(|other| other.score < usage.score)
+                .unwrap_or(self.apps.len());
+            self.apps.insert(at, usage);
+        }
+        true
+    }
+
+    pub fn retain(&mut self, keep: impl Fn(&str) -> bool) {
+        self.apps.retain(|usage| keep(&usage.app));
+    }
+
+    fn valid(&self) -> bool {
+        valid(&self.ids())
+            && self.apps.iter().all(|usage| usage.score <= MAX_SCORE)
+            && self
+                .apps
+                .windows(2)
+                .all(|pair| pair[0].score >= pair[1].score)
+    }
 }
 
 fn path(id: &str) -> Option<PathBuf> {
@@ -59,12 +192,43 @@ fn valid(apps: &[String]) -> bool {
         })
 }
 
-fn parse(bytes: &[u8], id: &str) -> Result<Vec<String>, Box<dyn Error>> {
-    let data: History = serde_json::from_slice(bytes)?;
-    if data.schema_version != 1 || data.recipe != id || id != RICE_ID || !valid(&data.apps) {
+#[derive(Deserialize)]
+struct Version {
+    schema_version: u32,
+}
+
+/// Schema 1 (ordered recents) is migrated in memory; schema 2 is native.
+fn parse_frequency(bytes: &[u8], id: &str) -> Result<Frequency, Box<dyn Error>> {
+    let version: Version = serde_json::from_slice(bytes)?;
+    if id != RICE_ID {
         return Err("Invalid XP Luna recent applications".into());
     }
-    Ok(data.apps)
+    match version.schema_version {
+        1 => {
+            let data: History = serde_json::from_slice(bytes)?;
+            if data.recipe != id || data.apps.len() > 8 || !valid(&data.apps) {
+                return Err("Invalid XP Luna recent applications".into());
+            }
+            Ok(Frequency::ranked(&data.apps, today()))
+        }
+        2 => {
+            let data: HistoryV2 = serde_json::from_slice(bytes)?;
+            let frequency = Frequency {
+                day: data.day,
+                apps: data.apps,
+            };
+            if data.recipe != id || !frequency.valid() {
+                return Err("Invalid XP Luna recent applications".into());
+            }
+            Ok(frequency)
+        }
+        _ => Err("Unsupported XP Luna recent applications schema".into()),
+    }
+}
+
+#[cfg(test)]
+fn parse(bytes: &[u8], id: &str) -> Result<Vec<String>, Box<dyn Error>> {
+    parse_frequency(bytes, id).map(|frequency| frequency.ids())
 }
 
 // Keep the entire path walk anchored to open directory descriptors. A
@@ -200,47 +364,81 @@ fn checked_history_file(directory: &File, name: &CStr) -> Result<Option<File>, B
     Ok(Some(file))
 }
 
-pub fn restore(id: &str) -> Result<Vec<String>, Box<dyn Error>> {
+pub fn restore(id: &str) -> Result<Frequency, Box<dyn Error>> {
     let Some(location) = path(id) else {
-        return Ok(Vec::new());
+        return Ok(Frequency::default());
     };
-    restore_at(&location, id)
+    restore_frequency_at(&location, id)
 }
 
-fn restore_from(directory: &File, name: &CStr, id: &str) -> Result<Vec<String>, Box<dyn Error>> {
+fn restore_frequency_from(
+    directory: &File,
+    name: &CStr,
+    id: &str,
+) -> Result<Frequency, Box<dyn Error>> {
     let Some(file) = checked_history_file(directory, name)? else {
-        return Ok(Vec::new());
+        return Ok(Frequency::default());
     };
     let mut bytes = Vec::new();
     file.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err("XP Luna recent applications file is oversized".into());
     }
-    parse(&bytes, id)
+    parse_frequency(&bytes, id)
 }
 
-fn restore_at(location: &Path, id: &str) -> Result<Vec<String>, Box<dyn Error>> {
+fn restore_frequency_at(location: &Path, id: &str) -> Result<Frequency, Box<dyn Error>> {
     let Some(directory) = history_directory(location, false)? else {
-        return Ok(Vec::new());
+        return Ok(Frequency::default());
     };
-    restore_from(&directory, &history_name(location)?, id)
+    restore_frequency_from(&directory, &history_name(location)?, id)
 }
 
-pub fn save(id: &str, apps: &[String]) -> Result<(), Box<dyn Error>> {
+pub fn save(id: &str, frequency: &Frequency) -> Result<(), Box<dyn Error>> {
     let Some(location) = path(id) else {
         return Ok(());
     };
-    save_at(&location, id, apps)
+    save_frequency_at(&location, id, frequency)
 }
 
+// Schema-1-shaped helpers keep the path/permission tests readable.
+#[cfg(test)]
+fn restore_from(directory: &File, name: &CStr, id: &str) -> Result<Vec<String>, Box<dyn Error>> {
+    restore_frequency_from(directory, name, id).map(|frequency| frequency.ids())
+}
+
+#[cfg(test)]
+fn restore_at(location: &Path, id: &str) -> Result<Vec<String>, Box<dyn Error>> {
+    restore_frequency_at(location, id).map(|frequency| frequency.ids())
+}
+
+#[cfg(test)]
 fn save_to(directory: &File, name: &CStr, id: &str, apps: &[String]) -> Result<(), Box<dyn Error>> {
+    save_frequency_to(directory, name, id, &Frequency::ranked(apps, 20_000))
+}
+
+#[cfg(test)]
+fn save_at(location: &Path, id: &str, apps: &[String]) -> Result<(), Box<dyn Error>> {
+    if !valid(apps) {
+        return Err("Unsupported XP Luna app history".into());
+    }
+    save_frequency_at(location, id, &Frequency::ranked(apps, 20_000))
+}
+
+fn save_frequency_to(
+    directory: &File,
+    name: &CStr,
+    id: &str,
+    frequency: &Frequency,
+) -> Result<(), Box<dyn Error>> {
     // A pre-existing file must be owned, private and regular. The atomic
     // rename is relative to the same already-validated directory descriptor.
     let existing = checked_history_file(directory, name)?;
-    let bytes = serde_json::to_vec(&History {
-        schema_version: 1,
+    let bytes = serde_json::to_vec(&HistoryV2 {
+        schema_version: 2,
         recipe: id.to_owned(),
-        apps: apps.to_vec(),
+        day: frequency.day,
+        apps: frequency.apps.clone(),
     })?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err("Recent applications file is oversized".into());
@@ -289,13 +487,17 @@ fn save_to(directory: &File, name: &CStr, id: &str, apps: &[String]) -> Result<(
     result
 }
 
-fn save_at(location: &Path, id: &str, apps: &[String]) -> Result<(), Box<dyn Error>> {
-    if id != RICE_ID || !valid(apps) {
+fn save_frequency_at(
+    location: &Path,
+    id: &str,
+    frequency: &Frequency,
+) -> Result<(), Box<dyn Error>> {
+    if id != RICE_ID || !frequency.valid() {
         return Err("Unsupported XP Luna app history".into());
     }
     let directory =
         history_directory(location, true)?.ok_or("Cannot create XP Luna history directory")?;
-    save_to(&directory, &history_name(location)?, id, apps)
+    save_frequency_to(&directory, &history_name(location)?, id, frequency)
 }
 
 /// Explicit privacy escape hatch, anchored to the same private directory FD.
@@ -328,6 +530,7 @@ fn clear_at(location: &Path) -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::os::unix::fs::symlink;
 
     fn location() -> PathBuf {
@@ -411,13 +614,79 @@ mod tests {
     }
 
     #[test]
+    fn frequency_ranks_by_launch_count_and_decays_with_disuse() {
+        let mut freq = Frequency::default();
+        freq.record("desktop:a.desktop", 100);
+        freq.record("desktop:b.desktop", 100);
+        freq.record("desktop:b.desktop", 100);
+        freq.record("desktop:c.desktop", 100);
+        // b (2 launches) first; c (latest, tie with a) before a.
+        assert_eq!(
+            freq.ids(),
+            [
+                "desktop:b.desktop",
+                "desktop:c.desktop",
+                "desktop:a.desktop"
+            ]
+        );
+        // Four weeks later one fresh launch of a beats b's stale two.
+        freq.record("desktop:a.desktop", 128);
+        assert_eq!(freq.ids()[0], "desktop:a.desktop");
+        let b = freq
+            .apps
+            .iter()
+            .find(|u| u.app == "desktop:b.desktop")
+            .unwrap();
+        assert!(b.score < 2 * LAUNCH_POINTS / 3, "{b:?}");
+        // A clock moving backwards never inflates scores.
+        let before = freq.clone();
+        freq.decay_to(50);
+        assert_eq!(freq.apps, before.apps);
+        // Long disuse forgets entirely; the list stays bounded.
+        freq.decay_to(128 + 400);
+        assert!(freq.apps.is_empty());
+        for n in 0..40 {
+            freq.record(&format!("desktop:app{n}.desktop"), 600);
+        }
+        assert_eq!(freq.apps.len(), MAX_RECENT);
+        assert!(freq.valid());
+        assert!(freq.forget("desktop:app39.desktop"));
+        assert!(!freq.forget("desktop:app39.desktop"));
+        freq.record("desktop:app1.desktop", 600);
+        freq.record("desktop:app1.desktop", 600);
+        assert!(freq.forget("desktop:app1.desktop"));
+        assert!(freq.ids().contains(&"desktop:app1.desktop".to_owned()));
+    }
+
+    #[test]
+    fn schema_one_history_migrates_to_ranked_scores() {
+        let v1 = br#"{"schema_version":1,"recipe":"xp-luna-columns","apps":["desktop:x.desktop","desktop:y.desktop"]}"#;
+        let freq = parse_frequency(v1, RICE_ID).unwrap();
+        assert_eq!(freq.ids(), ["desktop:x.desktop", "desktop:y.desktop"]);
+        assert!(freq.apps[0].score > freq.apps[1].score);
+        let location = location();
+        save_frequency_at(&location, RICE_ID, &freq).unwrap();
+        let text = fs::read_to_string(&location).unwrap();
+        assert!(text.contains("\"schema_version\":2"), "{text}");
+        assert_eq!(restore_frequency_at(&location, RICE_ID).unwrap(), freq);
+        for bad in [
+            br#"{"schema_version":2,"recipe":"xp-luna-columns","day":1,"apps":[{"app":"desktop:a.desktop","score":1},{"app":"desktop:b.desktop","score":5}]}"#.as_slice(),
+            br#"{"schema_version":2,"recipe":"xp-luna-columns","day":1,"apps":[{"app":"desktop:a.desktop","score":99999999}]}"#.as_slice(),
+            br#"{"schema_version":3,"recipe":"xp-luna-columns","day":1,"apps":[]}"#.as_slice(),
+        ] {
+            assert!(parse_frequency(bad, RICE_ID).is_err());
+        }
+        fs::remove_dir_all(location.ancestors().nth(3).unwrap()).unwrap();
+    }
+
+    #[test]
     fn invalid_history_is_rejected_without_partial_use() {
         let location = location();
         let good = "desktop:org.example.App.desktop".to_owned();
         assert!(!valid(&[good.clone(), good.clone()]));
         assert!(!valid(&["desktop:../../bad.desktop".into()]));
         assert!(!valid(&["terminal".into()]));
-        assert!(!valid(&vec![good.clone(); 9]));
+        assert!(!valid(&vec![good.clone(); 17]));
         for bad in [
             br#"{"schema_version":1,"recipe":"xp-luna","apps":[]}"#.as_slice(),
             br#"{"schema_version":2,"recipe":"xp-luna-columns","apps":[]}"#.as_slice(),

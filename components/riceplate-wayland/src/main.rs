@@ -32,6 +32,7 @@ mod luna_clock;
 mod luna_desktop_ipc;
 mod luna_dialog;
 mod luna_places;
+mod luna_start;
 mod luna_taskbar;
 mod menu_chrome;
 mod menu_pins;
@@ -47,12 +48,15 @@ mod overlay_renderer;
 mod panel_chrome;
 mod power;
 mod raster;
+mod recent_documents;
 mod recipe;
 mod ricepop;
 mod ricepop_text;
 mod seat_routing;
 mod shortcut_focus;
 mod sni_recovery;
+mod start_backends;
+mod start_fonts;
 mod style_art;
 mod system_fallback;
 mod system_status;
@@ -173,9 +177,17 @@ use wayland_client::{
     protocol::{wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
     Connection, Dispatch, QueueHandle,
 };
+use wayland_protocols::wp::fractional_scale::v1::client::{
+    wp_fractional_scale_manager_v1::{self, WpFractionalScaleManagerV1},
+    wp_fractional_scale_v1::{self, WpFractionalScaleV1},
+};
 use wayland_protocols::wp::text_input::zv3::client::{
     zwp_text_input_manager_v3::{self, ZwpTextInputManagerV3},
     zwp_text_input_v3::{self, ChangeCause, ContentHint, ContentPurpose, ZwpTextInputV3},
+};
+use wayland_protocols::wp::viewporter::client::{
+    wp_viewport::{self, WpViewport},
+    wp_viewporter::{self, WpViewporter},
 };
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::{self, ZwlrForeignToplevelHandleV1},
@@ -478,7 +490,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     });
     let saved_menu_recents = menu_recents::restore(&recipe.id).unwrap_or_else(|error| {
         eprintln!("RicePlate: ignored invalid XP Luna recent applications: {error}");
-        Vec::new()
+        menu_recents::Frequency::default()
     });
     if (preview_menu
         || preview_notifications
@@ -635,6 +647,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     let shm = Shm::bind(&globals, &qh)?;
     let toplevel_manager: Option<ZwlrForeignToplevelManagerV1> = globals.bind(&qh, 1..=3, ()).ok();
     let text_input_manager: Option<ZwpTextInputManagerV3> = globals.bind(&qh, 1..=2, ()).ok();
+    // LX4: only the native XP Start surface renders at the preferred
+    // fractional scale (sharp text at e.g. 1.25x); other surfaces unchanged.
+    let start_native = recipe
+        .menu
+        .as_ref()
+        .is_some_and(|menu| menu.start.is_some() && menu.palette.is_some());
+    let fractional_manager: Option<WpFractionalScaleManagerV1> = start_native
+        .then(|| globals.bind(&qh, 1..=1, ()).ok())
+        .flatten();
+    let viewporter: Option<WpViewporter> = start_native
+        .then(|| globals.bind(&qh, 1..=1, ()).ok())
+        .flatten();
     // Core wl_data_device protocol: no clipboard helper process or data-control privilege.
     let clipboard_manager: Option<
         wayland_client::protocol::wl_data_device_manager::WlDataDeviceManager,
@@ -771,6 +795,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::None);
+        let scaling = menu_scaling(
+            fractional_manager.as_ref(),
+            viewporter.as_ref(),
+            surface.wl_surface(),
+            &qh,
+        );
         surface.commit();
         MenuLayer {
             surface,
@@ -778,6 +808,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             configured: false,
             output: None,
             size: (native_menu::WIDTH, native_menu::HEIGHT),
+            scale120: 120,
+            scaling,
         }
     });
     let preview_secondary_menu = preview_menu
@@ -951,6 +983,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         active_calendar: None,
         preview_secondary_calendar,
         menu_state: MenuState::with_pins_and_recents(saved_menu_pins, saved_menu_recents),
+        start_fonts: None,
+        pending_start_outcome: None,
+        start_pointer_consumed: false,
         notification_state: NotificationState::with_language(ui_language::Language::from_env()),
         notification_sender: None,
         power_sender: None,
@@ -1001,6 +1036,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         primary_output_seen: false,
         primary_output_handoff: output_handoff::PrimaryOutputHandoff::default(),
         toplevel_manager,
+        fractional_manager,
+        viewporter,
         trace_window_events: std::env::var("RICEBOWL_DE_TRACE_WINDOWS").as_deref() == Ok("1"),
         trace_frames: std::env::var("RICEBOWL_DE_TRACE_FRAMES").as_deref() == Ok("1"),
         ready_fd,
@@ -1764,6 +1801,23 @@ struct MenuLayer {
     configured: bool,
     output: Option<wl_output::WlOutput>,
     size: (u32, u32),
+    /// LX4 native Start: compositor-preferred scale (120 = 1.0) and the
+    /// viewport that maps the larger buffer back to `size`.
+    scale120: u32,
+    scaling: Option<(WpFractionalScaleV1, WpViewport)>,
+}
+
+fn menu_scaling(
+    fractional: Option<&WpFractionalScaleManagerV1>,
+    viewporter: Option<&WpViewporter>,
+    surface: &wl_surface::WlSurface,
+    qh: &QueueHandle<RicePlate>,
+) -> Option<(WpFractionalScaleV1, WpViewport)> {
+    let (fractional, viewporter) = (fractional?, viewporter?);
+    Some((
+        fractional.get_fractional_scale(surface, qh, surface.clone()),
+        viewporter.get_viewport(surface, qh, ()),
+    ))
 }
 
 struct CalendarLayer {
@@ -1856,6 +1910,11 @@ struct RicePlate {
     active_calendar: Option<wl_surface::WlSurface>,
     preview_secondary_calendar: bool,
     menu_state: MenuState,
+    /// LX4: a Start pointer event resolved to an action run after its redraw.
+    pending_start_outcome: Option<native_menu::StartOutcome>,
+    start_pointer_consumed: bool,
+    /// LX4 Start faces (Tahoma if installed), loaded on the first Start paint.
+    start_fonts: Option<start_fonts::StartFonts>,
     notification_state: NotificationState,
     notification_sender: Option<mpsc::SyncSender<NotificationRequest>>,
     /// LX3 Turn Off / Log Off results. Created only for a v13 Start menu; a
@@ -1911,6 +1970,8 @@ struct RicePlate {
     primary_output_seen: bool,
     primary_output_handoff: output_handoff::PrimaryOutputHandoff,
     toplevel_manager: Option<ZwlrForeignToplevelManagerV1>,
+    fractional_manager: Option<WpFractionalScaleManagerV1>,
+    viewporter: Option<WpViewporter>,
     trace_window_events: bool,
     trace_frames: bool,
     ready_fd: Option<std::fs::File>,
@@ -3281,7 +3342,7 @@ impl RicePlate {
         // failure would be visible only in the log.
         self.show_failure(osd::Failure::AppStart);
         if changed && self.recipe.id == "xp-luna-columns" {
-            if let Err(error) = menu_recents::save(&self.recipe.id, self.menu_state.recent_apps()) {
+            if let Err(error) = menu_recents::save(&self.recipe.id, self.menu_state.frequency()) {
                 eprintln!("RicePlate: cannot save XP Luna recents: {error}");
             }
         }
@@ -5252,12 +5313,31 @@ impl RicePlate {
                 } else {
                     self.menu_state.first_action_row_for(rows)
                 };
-                for (index, action) in menu_actions.into_iter().enumerate().skip(first).take(rows) {
+                // An open All Programs cascade is exposed by its own rows below.
+                let listed = if menu.start.is_some() && self.menu_state.flyout().programs {
+                    0
+                } else {
+                    rows
+                };
+                for (index, action) in menu_actions
+                    .into_iter()
+                    .enumerate()
+                    .skip(first)
+                    .take(listed)
+                {
                     let pending = recipe::START_MENU_ACTIONS.contains(&action)
                         && !self.menu_state.action_available(action, logout_available());
                     let (label, enabled) = if pending {
                         (
-                            format!("{}, unavailable", self.menu_state.label(action)),
+                            match self.menu_state.unavailable_reason(action) {
+                                Some(reason) => {
+                                    format!(
+                                        "{}, unavailable: {reason}",
+                                        self.menu_state.label(action)
+                                    )
+                                }
+                                None => format!("{}, unavailable", self.menu_state.label(action)),
+                            },
                             false,
                         )
                     } else {
@@ -5309,28 +5389,88 @@ impl RicePlate {
                     self.menu_state.accessible_summary(menu, rows),
                     None,
                 );
-                model.add(
-                    20_985,
-                    20_000,
-                    AccessibleRole::Button,
-                    match self.menu_state.search_button_label() {
-                        "Find" => "Find applications and actions",
-                        "Clear" => "Clear search query",
-                        _ => "Back to menu groups",
-                    },
-                    Some(Target::MenuSearch),
-                );
-                model.add(
-                    20_990,
-                    20_000,
-                    AccessibleRole::Button,
-                    if self.menu_state.view == native_menu::View::Saved {
-                        "Back to menu groups"
-                    } else {
-                        "Show saved actions"
-                    },
-                    Some(Target::MenuSaved),
-                );
+                // LX4: cascade rows (categories, programs, recent documents).
+                let mut cascade_focus = None;
+                for (column_index, column) in
+                    self.menu_state.flyout_columns(menu).iter().enumerate()
+                {
+                    let kind = match column.kind {
+                        native_menu::FlyoutKind::Categories => "All Programs",
+                        native_menu::FlyoutKind::Programs => "Programs",
+                        native_menu::FlyoutKind::Recent => "My Recent Documents",
+                    };
+                    let column_id = 21_000 + column_index as u64 * 100;
+                    model.add(
+                        column_id,
+                        20_000,
+                        AccessibleRole::Menu,
+                        kind.to_owned(),
+                        None,
+                    );
+                    for (visible, row) in column.rows.iter().enumerate() {
+                        let index = column.first + visible;
+                        let (label, target) = match row {
+                            native_menu::FlyoutRow::Category(category, count) => (
+                                format!("{} submenu, {count} programs", category.label()),
+                                Some(Target::StartFlyout(column_index as u8, index)),
+                            ),
+                            native_menu::FlyoutRow::App(action) => (
+                                self.menu_state.label(action).to_owned(),
+                                Some(Target::StartFlyout(column_index as u8, index)),
+                            ),
+                            native_menu::FlyoutRow::Document(document) => (
+                                format!("{}, recent document", document.name),
+                                Some(Target::StartFlyout(column_index as u8, index)),
+                            ),
+                            native_menu::FlyoutRow::Note(note) => ((*note).to_owned(), None),
+                        };
+                        let role = if target.is_some() {
+                            AccessibleRole::Button
+                        } else {
+                            AccessibleRole::Label
+                        };
+                        // The category column keeps AT focus on the live
+                        // All Programs filter field (type-to-filter).
+                        if column.focused
+                            && column.kind != native_menu::FlyoutKind::Categories
+                            && column.selected == Some(index)
+                            && target.is_some()
+                        {
+                            cascade_focus = Some(column_id + 1 + visible as u64);
+                        }
+                        model.add(
+                            column_id + 1 + visible as u64,
+                            column_id,
+                            role,
+                            label,
+                            target,
+                        );
+                    }
+                }
+                if menu.start.is_none() {
+                    model.add(
+                        20_985,
+                        20_000,
+                        AccessibleRole::Button,
+                        match self.menu_state.search_button_label() {
+                            "Find" => "Find applications and actions",
+                            "Clear" => "Clear search query",
+                            _ => "Back to menu groups",
+                        },
+                        Some(Target::MenuSearch),
+                    );
+                    model.add(
+                        20_990,
+                        20_000,
+                        AccessibleRole::Button,
+                        if self.menu_state.view == native_menu::View::Saved {
+                            "Back to menu groups"
+                        } else {
+                            "Show saved actions"
+                        },
+                        Some(Target::MenuSaved),
+                    );
+                }
                 // The opt-in full-size Luna footer contains two additional
                 // genuine buttons. Expose their own AT-SPI nodes; compact and
                 // palette-free menu trees must not announce invisible controls.
@@ -5369,7 +5509,12 @@ impl RicePlate {
                     // The menu surface has real wl_keyboard focus. While its
                     // query is editing, the semantic AT focus belongs to the
                     // live search field, not an unrelated selected result.
-                    model.focus = if matches!(
+                    model.focus = if let Some(id) =
+                        cascade_focus.filter(|_| self.menu_state.search.is_empty())
+                    {
+                        // Keyboard focus is in an open Start cascade row.
+                        id
+                    } else if matches!(
                         self.menu_state.view,
                         native_menu::View::Search | native_menu::View::Programs
                     ) {
@@ -5791,6 +5936,13 @@ impl RicePlate {
             Target::MenuSaved => {
                 self.menu_state.show_saved();
                 self.redraw_menu(qh);
+            }
+            Target::StartFlyout(column, row) => {
+                if let Some(menu) = self.recipe.menu.as_ref() {
+                    if let Some(outcome) = self.menu_state.flyout_activation(menu, column, row) {
+                        self.start_outcome(outcome, qh);
+                    }
+                }
             }
             Target::CalendarPrevious => {
                 self.calendar_state.shift(-1);
@@ -6316,6 +6468,12 @@ impl RicePlate {
                 );
                 surface.set_exclusive_zone(-1);
                 surface.set_keyboard_interactivity(KeyboardInteractivity::None);
+                let scaling = menu_scaling(
+                    self.fractional_manager.as_ref(),
+                    self.viewporter.as_ref(),
+                    surface.wl_surface(),
+                    qh,
+                );
                 surface.commit();
                 self.menu_mirrors.push(MenuLayer {
                     surface,
@@ -6323,6 +6481,8 @@ impl RicePlate {
                     configured: false,
                     output: Some(output.clone()),
                     size: (native_menu::WIDTH, native_menu::HEIGHT),
+                    scale120: 120,
+                    scaling,
                 });
             }
         }
@@ -6669,6 +6829,7 @@ impl RicePlate {
         self.notification_state.close();
         self.menu_focused = false;
         self.active_menu = None;
+        self.reset_start_menu_size();
         self.sync_menu_ime(ChangeCause::Other);
         for layer in self.menu_layer.iter().chain(self.menu_mirrors.iter()) {
             layer
@@ -6720,6 +6881,9 @@ impl RicePlate {
             self.set_tray_popup_visible(false, qh);
         }
         self.menu_state.refresh_apps();
+        if let Some(menu) = self.recipe.menu.as_ref() {
+            self.menu_state.refresh_start_backends(menu);
+        }
         self.menu_state.open();
         self.notification_state.close();
         self.menu_focused = false;
@@ -6813,6 +6977,26 @@ impl RicePlate {
             if self.menu_state.visible {
                 self.menu_state.start_search();
                 self.redraw_menu(qh);
+            }
+            return;
+        }
+        if action == "recent-documents" {
+            if self.menu_state.visible {
+                self.menu_state.show_recent();
+                self.redraw_menu(qh);
+            }
+            return;
+        }
+        if action == "printers" {
+            if let Some(tool) = self.menu_state.printer_tool().map(str::to_owned) {
+                self.activate_action(&tool, qh);
+            } else {
+                let reason = self.menu_state.printers().reason();
+                eprintln!("RicePlate: Printers and Faxes unavailable: {reason}");
+                self.menu_state.notice = Some(reason);
+                if self.menu_state.visible {
+                    self.redraw_menu(qh);
+                }
             }
             return;
         }
@@ -6942,7 +7126,7 @@ impl RicePlate {
                             && self.recipe.id == "xp-luna-columns"
                         {
                             if let Err(error) =
-                                menu_recents::save(&self.recipe.id, self.menu_state.recent_apps())
+                                menu_recents::save(&self.recipe.id, self.menu_state.frequency())
                             {
                                 eprintln!("RicePlate: cannot save XP Luna recents: {error}");
                             }
@@ -7000,7 +7184,19 @@ impl RicePlate {
                 menu.presentation == recipe::MenuPresentation::Columns && menu.palette.is_some()
             })
         {
-            self.menu_state.show_programs();
+            if self
+                .recipe
+                .menu
+                .as_ref()
+                .is_some_and(|menu| menu.start.is_some())
+            {
+                // LX4: All Programs ▸ cascade (typing still filters).
+                if !self.menu_state.flyout().programs {
+                    self.menu_state.show_programs_cascade();
+                }
+            } else {
+                self.menu_state.show_programs();
+            }
             self.redraw_menu(qh);
         } else {
             self.activate_action(action, qh);
@@ -7056,8 +7252,285 @@ impl RicePlate {
         self.redraw_menu(qh);
     }
 
+    /// LX4: grow/shrink the active native Start surface for its open
+    /// cascades and prepare faces. False while a resize is pending.
+    fn sync_start_menu_size(&mut self) -> bool {
+        let Some(menu) = self.recipe.menu.as_ref() else {
+            return true;
+        };
+        if menu.start.is_none() || menu.palette.is_none() || self.notification_state.open {
+            return true;
+        }
+        let Some(active) = self.active_menu.clone() else {
+            return true;
+        };
+        let output = self
+            .menu_layer
+            .iter()
+            .chain(self.menu_mirrors.iter())
+            .find(|layer| layer.surface.wl_surface() == &active)
+            .and_then(|layer| layer.output.clone())
+            .or_else(|| self.primary_output.clone());
+        let available = output
+            .as_ref()
+            .and_then(|output| self.logical_output_size(output))
+            .map_or(u32::MAX, |(width, _)| width.saturating_sub(8));
+        let wanted = self.menu_state.start_logical_width(menu);
+        let Some(layer) = self
+            .menu_layer
+            .iter_mut()
+            .chain(self.menu_mirrors.iter_mut())
+            .find(|layer| layer.surface.wl_surface() == &active)
+        else {
+            return true;
+        };
+        if native_menu::compact_layout(layer.size) {
+            return true;
+        }
+        let base_width =
+            (f64::from(native_menu::WIDTH) * luna_start::scale(layer.size)).round() as u32;
+        let size = native_menu::start_surface_size((base_width, layer.size.1), wanted, available);
+        let granted = (f64::from(size.0) / luna_start::scale(size)).floor() as u32;
+        self.menu_state.set_start_viewport(granted);
+        let fonts = self.start_fonts.get_or_insert_with(|| {
+            let fonts = start_fonts::StartFonts::load(
+                self.recipe
+                    .native_art
+                    .as_ref()
+                    .and_then(|art| art.font.as_ref()),
+            );
+            eprintln!("RicePlate: Start menu face {:?}", fonts.family());
+            fonts
+        });
+        let buffer_scale = if layer.scaling.is_some() {
+            layer.scale120
+        } else {
+            120
+        };
+        luna_start::prepare_fonts(
+            fonts,
+            (
+                (size.0 * buffer_scale).div_ceil(120),
+                (size.1 * buffer_scale).div_ceil(120),
+            ),
+        );
+        if size != layer.size && layer.configured {
+            if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+                eprintln!(
+                    "RicePlate: menu trace start cascade {:?} -> {:?}",
+                    layer.size, size
+                );
+            }
+            layer.size = size;
+            layer.configured = false;
+            layer.pool = None;
+            layer.surface.set_size(size.0, size.1);
+            layer.surface.commit();
+            return false;
+        }
+        true
+    }
+
+    /// Restore every Start surface to its base size (no cascade) when hidden.
+    fn reset_start_menu_size(&mut self) {
+        if !self
+            .recipe
+            .menu
+            .as_ref()
+            .is_some_and(|menu| menu.start.is_some() && menu.palette.is_some())
+        {
+            return;
+        }
+        for layer in self
+            .menu_layer
+            .iter_mut()
+            .chain(self.menu_mirrors.iter_mut())
+        {
+            if native_menu::compact_layout(layer.size) {
+                continue;
+            }
+            let base = (
+                (f64::from(native_menu::WIDTH) * luna_start::scale(layer.size)).round() as u32,
+                layer.size.1,
+            );
+            if base != layer.size {
+                layer.size = base;
+                layer.configured = false;
+                layer.pool = None;
+                layer.surface.set_size(base.0, base.1);
+                layer.surface.commit();
+            }
+        }
+    }
+
+    /// LX4 My Recent Documents: fixed argv `gio open <file URI>`, no shell.
+    fn open_recent_document(&mut self, uri: &str, qh: &QueueHandle<Self>) {
+        if self.menu_state.visible {
+            self.set_menu_visible(false, qh);
+        }
+        if !uri.starts_with("file:///") {
+            return;
+        }
+        match Command::new("gio").arg("open").arg(uri).spawn() {
+            Ok(child) => {
+                eprintln!("RicePlate: opening recent document");
+                self.app_launches
+                    .push(("recent-document".to_owned(), child));
+            }
+            Err(error) => {
+                eprintln!("RicePlate: cannot open recent document: {error}");
+                self.show_failure(osd::Failure::AppStart);
+            }
+        }
+    }
+
+    /// LX4 Start pointer: hover opens cascades (XP), the wheel scrolls a
+    /// cascade column, clicks on cascade rows launch/open. Returns whether
+    /// to repaint. Left/right presses on base tiles fall through to the
+    /// generic handler unless `start_pointer_consumed` is set.
+    fn start_pointer(&mut self, kind: &PointerEventKind, pointer: (f64, f64)) -> bool {
+        let Some(menu) = self.recipe.menu.as_ref() else {
+            return false;
+        };
+        let hit = self.menu_state.start_hit(menu, pointer.0, pointer.1);
+        match kind {
+            PointerEventKind::Axis { vertical, .. } => {
+                if let Some(MenuHit::Flyout(column, _)) = hit {
+                    let steps = if vertical.discrete != 0 {
+                        vertical.discrete
+                    } else {
+                        (vertical.absolute / 15.0).round() as i32
+                    };
+                    self.start_pointer_consumed = true;
+                    return self.menu_state.scroll_flyout(menu, column, steps);
+                }
+                false
+            }
+            PointerEventKind::Leave { .. } => self.menu_state.footer_hover.take().is_some(),
+            PointerEventKind::Motion { .. } | PointerEventKind::Enter { .. } => {
+                let hovered = match hit {
+                    Some(MenuHit::FooterLock | MenuHit::FooterLogout | MenuHit::FooterTurnOff) => {
+                        hit
+                    }
+                    _ => None,
+                };
+                let mut changed = self.menu_state.footer_hover != hovered;
+                self.menu_state.footer_hover = hovered;
+                match hit {
+                    Some(MenuHit::Flyout(column, row)) => {
+                        changed |= self.menu_state.hover_flyout(menu, column, row);
+                    }
+                    Some(MenuHit::Action(index)) => {
+                        if self.menu_state.selected != index {
+                            self.menu_state.selected = index;
+                            changed = true;
+                        }
+                        let tiles = self.menu_state.start_tiles(menu);
+                        let tile = tiles.iter().find(|tile| tile.index == index);
+                        let action = tile.map(|tile| tile.action);
+                        let right = tile.is_some_and(|tile| tile.x >= native_menu::COLUMNS_SPLIT);
+                        match action {
+                            Some("applications") => {
+                                self.menu_state.show_programs_cascade();
+                                self.menu_state.selected = 0;
+                                changed = true;
+                            }
+                            Some("recent-documents") if !self.menu_state.flyout().recent => {
+                                self.menu_state.show_recent();
+                                changed = true;
+                            }
+                            Some("recent-documents") => {}
+                            _ if self.menu_state.flyout().recent && right => {
+                                self.menu_state.close_flyouts();
+                                changed = true;
+                            }
+                            _ => {}
+                        }
+                    }
+                    Some(MenuHit::StartBase(index)) => {
+                        let tiles = self.menu_state.start_tiles(menu);
+                        if let Some(tile) = tiles.iter().find(|tile| tile.index == index) {
+                            if tile.action != "applications" && tile.x < native_menu::COLUMNS_SPLIT
+                            {
+                                self.menu_state.back();
+                                self.menu_state.selected = index;
+                                changed = true;
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                changed
+            }
+            PointerEventKind::Press {
+                button: BTN_LEFT, ..
+            } => match hit {
+                Some(MenuHit::Flyout(column, row)) => {
+                    self.start_pointer_consumed = true;
+                    self.pending_start_outcome =
+                        self.menu_state.flyout_activation(menu, column, row);
+                    false
+                }
+                Some(MenuHit::FlyoutBlank) => {
+                    self.start_pointer_consumed = true;
+                    if self.menu_state.cascade_open() {
+                        self.menu_state.back();
+                        self.menu_state.close_flyouts();
+                        return true;
+                    }
+                    false
+                }
+                Some(MenuHit::StartBase(index)) => {
+                    self.start_pointer_consumed = true;
+                    let action = self
+                        .menu_state
+                        .start_tiles(menu)
+                        .iter()
+                        .find(|tile| tile.index == index)
+                        .map(|tile| tile.action.to_owned());
+                    if action.as_deref() == Some("applications") {
+                        return false; // the open cascade's own anchor
+                    }
+                    self.menu_state.back();
+                    self.menu_state.selected = index;
+                    if let Some(action) = action {
+                        self.pending_start_outcome =
+                            Some(native_menu::StartOutcome::Launch(action));
+                    }
+                    true
+                }
+                Some(MenuHit::Action(index)) => {
+                    // Clicking the already-open cascade's anchor keeps it.
+                    let action = self
+                        .menu_state
+                        .start_tiles(menu)
+                        .iter()
+                        .find(|tile| tile.index == index)
+                        .map(|tile| tile.action);
+                    if action == Some("recent-documents") && self.menu_state.flyout().recent {
+                        self.start_pointer_consumed = true;
+                    }
+                    false
+                }
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    fn start_outcome(&mut self, outcome: native_menu::StartOutcome, qh: &QueueHandle<Self>) {
+        match outcome {
+            native_menu::StartOutcome::Redraw => self.redraw_menu(qh),
+            native_menu::StartOutcome::Launch(action) => self.activate_menu_action(&action, qh),
+            native_menu::StartOutcome::Open(uri) => self.open_recent_document(&uri, qh),
+        }
+    }
+
     fn redraw_menu(&mut self, _qh: &QueueHandle<Self>) {
         self.sync_menu_ime(ChangeCause::Other);
+        if !self.sync_start_menu_size() {
+            return; // a resized Start surface repaints on its configure
+        }
         let Some(active) = self.active_menu.as_ref() else {
             return;
         };
@@ -7092,7 +7565,29 @@ impl RicePlate {
         let Some(pool) = layer.pool.as_mut() else {
             return;
         };
-        let (width, height) = layer.size;
+        let native_start = menu.start.is_some()
+            && menu.palette.is_some()
+            && menu.presentation == recipe::MenuPresentation::Columns
+            && !self.notification_state.open
+            && !native_menu::compact_layout(layer.size);
+        // LX4: a native Start buffer at the preferred fractional scale,
+        // mapped back to its logical size; every other state stays 1:1.
+        let fractional = native_start && layer.scale120 != 120 && layer.scaling.is_some();
+        let (width, height) = if fractional {
+            (
+                (layer.size.0 * layer.scale120).div_ceil(120),
+                (layer.size.1 * layer.scale120).div_ceil(120),
+            )
+        } else {
+            layer.size
+        };
+        if let Some((_, viewport)) = layer.scaling.as_ref() {
+            if fractional {
+                viewport.set_destination(layer.size.0 as i32, layer.size.1 as i32);
+            } else {
+                viewport.set_destination(-1, -1);
+            }
+        }
         let (buffer, canvas) = match pool.create_buffer(
             width as i32,
             height as i32,
@@ -7105,7 +7600,23 @@ impl RicePlate {
                 return;
             }
         };
-        if self.notification_state.open && native_menu::compact_layout(layer.size) {
+        if native_start {
+            // LX4: XP Start painted at output resolution (luna_start).
+            if let Some(fonts) = self.start_fonts.as_ref() {
+                luna_start::paint(
+                    canvas,
+                    (width, height),
+                    &luna_start::Inputs {
+                        menu,
+                        style: &self.recipe,
+                        state: &self.menu_state,
+                        fonts,
+                        logout_enabled: logout_available(),
+                        user: &start_user_name(),
+                    },
+                );
+            }
+        } else if self.notification_state.open && native_menu::compact_layout(layer.size) {
             paint_compact_notifications(canvas, &self.recipe, &self.notification_state, layer.size);
         } else if native_menu::compact_layout(layer.size) {
             // Keep the bitmap font at its native pixel size on rotated/small
@@ -10095,6 +10606,21 @@ fn logout_available() -> bool {
         .ok()
         .and_then(|value| value.parse::<u32>().ok())
         .is_some_and(|pid| pid > 1)
+}
+
+/// The account banner name: `$USER`, sanitized and bounded, never a passwd read.
+fn start_user_name() -> String {
+    std::env::var("USER")
+        .ok()
+        .map(|value| {
+            value
+                .chars()
+                .filter(|ch| ch.is_alphanumeric() || matches!(ch, '_' | '-' | '.'))
+                .take(24)
+                .collect::<String>()
+        })
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "RiceBowl".to_owned())
 }
 
 fn fit_menu_pixels(original: &[u8], canvas: &mut [u8], size: (u32, u32)) {
@@ -14164,6 +14690,21 @@ impl KeyboardHandler for RicePlate {
             .filter(|layer| native_menu::compact_layout(layer.size))
             .map(|layer| native_menu::compact_visible_actions(layer.size));
         let visible_rows = active_compact.unwrap_or(native_menu::VISIBLE_ACTIONS);
+        if active_compact.is_none() && menu.start.is_some() {
+            let key = match event.keysym {
+                Keysym::Up => Some(native_menu::StartKey::Up),
+                Keysym::Down => Some(native_menu::StartKey::Down),
+                Keysym::Left => Some(native_menu::StartKey::Left),
+                Keysym::Right => Some(native_menu::StartKey::Right),
+                Keysym::Return | Keysym::KP_Enter => Some(native_menu::StartKey::Activate),
+                Keysym::Escape => Some(native_menu::StartKey::Escape),
+                _ => None,
+            };
+            if let Some(outcome) = key.and_then(|key| self.menu_state.start_key(menu, key)) {
+                self.start_outcome(outcome, qh);
+                return;
+            }
+        }
         let action = match event.keysym {
             Keysym::Escape => {
                 if self.menu_state.back() {
@@ -14750,11 +15291,41 @@ impl PointerHandler for RicePlate {
                         layer.size
                     });
                 let compact = native_menu::compact_layout(menu_size);
+                let native_start = !compact
+                    && !self.notification_state.open
+                    && self
+                        .recipe
+                        .menu
+                        .as_ref()
+                        .is_some_and(|menu| menu.start.is_some() && menu.palette.is_some());
                 let pointer = if compact {
                     event.position
+                } else if native_start {
+                    native_menu::start_input_coords(event.position, menu_size)
                 } else {
                     native_menu::input_coords(event.position, menu_size)
                 };
+                let start_view = self.menu_state.view == native_menu::View::Groups
+                    || self.menu_state.flyout().programs;
+                if native_start && start_view {
+                    if self.start_pointer(&event.kind, pointer) {
+                        self.redraw_menu(qh);
+                    }
+                    if let Some(outcome) = self.pending_start_outcome.take() {
+                        self.start_outcome(outcome, qh);
+                    }
+                    let consumed = std::mem::take(&mut self.start_pointer_consumed);
+                    if consumed
+                        || matches!(
+                            event.kind,
+                            PointerEventKind::Motion { .. }
+                                | PointerEventKind::Enter { .. }
+                                | PointerEventKind::Leave { .. }
+                        )
+                    {
+                        continue;
+                    }
+                }
                 if let PointerEventKind::Axis { vertical, .. } = event.kind {
                     if self.notification_state.open {
                         if self.notification_state.scroll_at(
@@ -14965,6 +15536,9 @@ impl PointerHandler for RicePlate {
                                 }
                             }
                             Some(MenuHit::Close) => self.set_menu_visible(false, qh),
+                            Some(
+                                MenuHit::Flyout(..) | MenuHit::FlyoutBlank | MenuHit::StartBase(_),
+                            ) => {}
                             Some(MenuHit::FooterLock) if !compact => {
                                 self.activate_action("lock", qh);
                             }
@@ -15602,6 +16176,80 @@ impl PointerHandler for RicePlate {
 
 // The text-input manager has no runtime events, but the proxy's typed
 // dispatch must still be registered for wayland-client.
+impl Dispatch<WpFractionalScaleManagerV1, ()> for RicePlate {
+    fn event(
+        _: &mut Self,
+        _: &WpFractionalScaleManagerV1,
+        _: wp_fractional_scale_manager_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<WpViewporter, ()> for RicePlate {
+    fn event(
+        _: &mut Self,
+        _: &WpViewporter,
+        _: wp_viewporter::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<WpViewport, ()> for RicePlate {
+    fn event(
+        _: &mut Self,
+        _: &WpViewport,
+        _: wp_viewport::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<WpFractionalScaleV1, wl_surface::WlSurface> for RicePlate {
+    fn event(
+        state: &mut Self,
+        _: &WpFractionalScaleV1,
+        event: wp_fractional_scale_v1::Event,
+        surface: &wl_surface::WlSurface,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+    ) {
+        let wp_fractional_scale_v1::Event::PreferredScale { scale } = event else {
+            return;
+        };
+        // Bounded: 0.5x..4x; anything else keeps 1:1 rendering.
+        let scale = if (60..=480).contains(&scale) {
+            scale
+        } else {
+            120
+        };
+        let mut changed = false;
+        for layer in state
+            .menu_layer
+            .iter_mut()
+            .chain(state.menu_mirrors.iter_mut())
+        {
+            if layer.surface.wl_surface() == surface && layer.scale120 != scale {
+                layer.scale120 = scale;
+                changed = true;
+            }
+        }
+        if changed && std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+            eprintln!("RicePlate: menu trace preferred scale {scale}/120");
+        }
+        if changed && state.menu_state.visible && state.active_menu.as_ref() == Some(surface) {
+            state.redraw_menu(qh);
+        }
+    }
+}
+
 impl Dispatch<ZwpTextInputManagerV3, ()> for RicePlate {
     fn event(
         _: &mut Self,
@@ -16273,6 +16921,7 @@ mod tests {
             name: "Test Editor".into(),
             search_text: "test editor".into(),
             path: "/usr/share/applications/test.desktop".into(),
+            category: crate::installed_apps::Category::Other,
         });
         state.open();
         let mut frame = vec![0; (native_menu::WIDTH * native_menu::HEIGHT * 4) as usize];
@@ -17519,10 +18168,10 @@ mod tests {
             (y..y + h).any(|row| (x..x + w).any(|column| pixel(column, row) == colour))
         };
         assert_ne!(style.disabled, 0);
-        // No backend yet: painted with the recipe's disabled token.
-        for pending in ["recent-documents", "printers"] {
-            assert!(has_colour(tile(pending), style.disabled), "{pending}");
-        }
+        // LX4: printers are disabled until CUPS shows a queue; recent
+        // documents have a real (read-only) backend.
+        assert!(has_colour(tile("printers"), style.disabled));
+        assert!(!has_colour(tile("recent-documents"), style.disabled));
         // No browser discovered in this test: Internet is shown unavailable.
         assert!(has_colour(tile("internet"), style.disabled));
         for real in ["documents", "settings", "run"] {

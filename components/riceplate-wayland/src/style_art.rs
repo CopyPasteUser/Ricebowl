@@ -9,7 +9,7 @@ use std::{
     io::{Cursor, Read},
     os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::PathBuf,
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use crate::bidi_layout::{BaseDirection, LineLayout};
@@ -59,8 +59,8 @@ enum FontFace {
 type GlyphKey = (FontFace, char);
 
 pub struct FontSprites {
-    font: fontdue::Font,
-    source: Vec<u8>,
+    font: Arc<fontdue::Font>,
+    source: Arc<Vec<u8>>,
     fallback: Option<&'static fontdue::Font>,
     cache: Mutex<GlyphCache>,
     cell: u32,
@@ -209,7 +209,10 @@ fn font_glyphs(
     scale: u32,
     proportional: bool,
 ) -> Result<FontSprites, Box<dyn Error>> {
-    let font = fontdue::Font::from_bytes(data.clone(), fontdue::FontSettings::default())?;
+    let font = Arc::new(fontdue::Font::from_bytes(
+        data.as_slice(),
+        fontdue::FontSettings::default(),
+    )?);
     let cell = 8 * scale;
     let size = if proportional {
         11.0 * scale as f32
@@ -258,7 +261,7 @@ fn font_glyphs(
     };
     Ok(FontSprites {
         font,
-        source: data,
+        source: Arc::new(data),
         fallback,
         cache: Mutex::new(GlyphCache {
             glyphs,
@@ -463,6 +466,65 @@ pub fn paint_icon(canvas: &mut [u8], canvas_width: u32, asset: &IconPixels, at_x
 }
 
 impl FontSprites {
+    /// A proportional, shaped face at an exact pixel size (LX4 Start menu
+    /// painted at output resolution). Nothing is pre-rasterized: glyphs are
+    /// cached lazily and bounded like any dynamic glyph.
+    pub fn proportional(data: Vec<u8>, px: f32) -> Result<FontSprites, Box<dyn Error>> {
+        let font = fontdue::Font::from_bytes(data.as_slice(), fontdue::FontSettings::default())?;
+        Ok(Self::with_parts(Arc::new(font), Arc::new(data), px))
+    }
+
+    /// The same parsed face (shared, not re-parsed) at another pixel size.
+    pub fn resized(&self, px: f32) -> FontSprites {
+        Self::with_parts(Arc::clone(&self.font), Arc::clone(&self.source), px)
+    }
+
+    pub fn is_proportional(&self) -> bool {
+        self.proportional
+    }
+
+    #[cfg(test)]
+    pub fn pixel_size(&self) -> f32 {
+        self.size
+    }
+
+    fn with_parts(font: Arc<fontdue::Font>, source: Arc<Vec<u8>>, px: f32) -> FontSprites {
+        let px = px.clamp(6.0, 28.0);
+        // Only the visible '?' replacement is warmed up front.
+        let mut glyphs = HashMap::new();
+        if font.lookup_glyph_index('?') != 0 {
+            let (metrics, pixels) = font.rasterize('?', px);
+            glyphs.insert(
+                (FontFace::Primary, '?'),
+                Glyph {
+                    width: metrics.width as u32,
+                    height: metrics.height as u32,
+                    xmin: metrics.xmin,
+                    ymin: metrics.ymin,
+                    advance: metrics.advance_width,
+                    pixels,
+                },
+            );
+        }
+        FontSprites {
+            font,
+            source,
+            fallback: None,
+            cache: Mutex::new(GlyphCache {
+                glyphs,
+                dynamic: VecDeque::new(),
+                shaped: HashMap::new(),
+                shaped_dynamic: VecDeque::new(),
+                layouts: HashMap::new(),
+                layout_order: VecDeque::new(),
+            }),
+            cell: px.ceil() as u32,
+            size: px,
+            proportional: true,
+            system_fallback: true,
+        }
+    }
+
     fn font_for(&self, face: FontFace) -> &fontdue::Font {
         match face {
             FontFace::Primary => &self.font,
