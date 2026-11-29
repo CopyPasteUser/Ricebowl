@@ -302,6 +302,13 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
   bus with a fake `org.freedesktop.login1` *test fixture* asserting the
   exact method called (never real poweroff in CI).
 * Accept: XP footer "Log Off" / "Turn Off Computer"; no fake power actions.
+* **Status (29 Nov 2026): DONE.** logind via `busctl` (fixed argv) and the
+  `ricebowl de power` JSON CLI; Turn Off and Log Off dialogs with keyboard,
+  AT-SPI and real disabled reasons; the LX9 log-off chime is wired in. No
+  Switch User (no DM backend). The `luna-power-dialog` smoke uses a fake
+  login1 fixture and passed on labwc 0.7.1 and 0.7.2. Start's footer has no
+  Close button any more (Esc or an outside click closes it). Physical
+  suspend/poweroff/polkit checks stay open (§6).
 
 ### LX4 — XP Start menu structure at native resolution (shell lane; needs LX0, LX3) · L
 * Files: `native_menu.rs` (new Luna layout, remove Find/Saved header for
@@ -364,8 +371,8 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
 
 ### LX9 — Optional original sounds · S
 * Off by default; original assets with provenance; `pw-play` if present.
-* **Status (29 Nov 2026): DONE** except the log-off chime hook (needs LX3's
-  log-off flow). Not verified audibly (no audio device in CI).
+* **Status (29 Nov 2026): DONE**; the log-off chime is wired into LX3's
+  Log Off dialog. Not verified audibly (no audio device in CI).
 
 ### LX10 — Acceptance and docs (integration) · S
 * Re-capture the gallery, update `WAYLAND_XP_LUNA_PARITY.md`,

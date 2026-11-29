@@ -188,6 +188,8 @@ CATALOG: tuple[Step, ...] = (
        requires=NATIVE + f" cmd:foot file:{SG5_LABWC}/labwc"),
     _s("luna-balloons-lock", 300, "compositor", needs="rust-build",
        requires=NATIVE + f" cmd:mako cmd:busctl cmd:notify-send cmd:swaylock file:{SG5_LABWC}/labwc"),
+    _s("luna-power-dialog", 480, "compositor", needs="rust-build",
+       requires=NATIVE + f" cmd:wtype cmd:busctl cmd:dbus-daemon py:gi file:{SG5_LABWC}/labwc"),
     _s("waybar-recipe-css", 240, "compositor",
        requires=f"cmd:labwc cmd:waybar cmd:wlr-randr cmd:dbus-run-session file:{SG5_LABWC}/labwc"),
     _s("creator-examples-render", 1200, "compositor", needs="rust-build", requires=NATIVE),

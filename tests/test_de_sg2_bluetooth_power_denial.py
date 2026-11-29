@@ -146,10 +146,14 @@ class LogindDenialTests(unittest.TestCase):
         calls = []
 
         def fake_run(argv, **_kw):
+            if argv[0].endswith("busctl"):
+                # LX3: logind over D-Bus; record only the Manager method.
+                calls.append("logind " + argv[7])
+                if argv[7].startswith("Can"):
+                    return mock.Mock(returncode=0, stderr=b"", stdout=b's "yes"')
+                return mock.Mock(returncode=loginctl_code, stderr=loginctl_stderr, stdout=b"")
             calls.append(argv[0].rsplit("/", 1)[-1] + " " + " ".join(argv[1:]))
-            if argv[0].endswith("swaylock"):
-                return mock.Mock(returncode=0, stderr=b"")
-            return mock.Mock(returncode=loginctl_code, stderr=loginctl_stderr, stdout=b"")
+            return mock.Mock(returncode=0, stderr=b"")
 
         with mock.patch.object(backend.shutil, "which",
                                side_effect=lambda name: "/usr/bin/" + name), \
@@ -169,13 +173,13 @@ class LogindDenialTests(unittest.TestCase):
                     self.run_action("suspend", stderr)
                 self.assertEqual(str(caught.exception), authorization.DENIED_MESSAGE)
                 self.assertNotIn(SECRET, str(caught.exception))
-                self.assertEqual(self.calls, ["swaylock -f", "loginctl suspend"])
+                self.assertEqual(self.calls, ["logind CanSuspend", "swaylock -f", "logind Suspend"])
 
     def test_pw_logind_generic_failure_claims_no_suspend_and_is_not_denial(self):
         with self.assertRaises(backend.SettingsError) as caught:
             self.run_action("suspend", b"Failed to connect to bus " + SECRET.encode())
         self.assertNotIsInstance(caught.exception, backend.SettingsDenied)
-        self.assertIn("nothing was suspended", str(caught.exception))
+        self.assertIn("nothing was changed", str(caught.exception))
         self.assertNotIn(SECRET, str(caught.exception))
 
     def test_pw_lock_never_invokes_loginctl(self):
@@ -185,12 +189,13 @@ class LogindDenialTests(unittest.TestCase):
     def test_pw_failed_lock_never_reaches_logind(self):
         with mock.patch.object(backend.shutil, "which",
                                side_effect=lambda name: "/usr/bin/" + name), \
-             mock.patch.object(backend.subprocess, "run",
-                               return_value=mock.Mock(returncode=1, stderr=b"")) as run, \
+             mock.patch.object(backend.subprocess, "run", side_effect=lambda argv, **_kw: (
+                 mock.Mock(returncode=0, stdout=b's "yes"', stderr=b"")
+                 if argv[0].endswith("busctl") else mock.Mock(returncode=1, stderr=b""))) as run, \
              mock.patch.dict(backend.os.environ, {"RICEBOWL_DE_NESTED": "0"}):
             with self.assertRaisesRegex(backend.SettingsError, "lock failed"):
                 backend.power_action("suspend")
-        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_count, 2)  # CanSuspend + lock; never Suspend
 
 
 if __name__ == "__main__":

@@ -610,44 +610,168 @@ def set_bluetooth_connection(address: str, connected: bool, *, expected: bool,
     return after
 
 
-def power_action(action: str, *, nested: bool = False) -> None:
-    """Securely lock before requesting system suspend; no nested suspend.
+_LOGIND_ACTIONS = {
+    "suspend": ("CanSuspend", "Suspend"),
+    "poweroff": ("CanPowerOff", "PowerOff"),
+    "reboot": ("CanReboot", "Reboot"),
+    "hibernate": ("CanHibernate", "Hibernate"),
+}
+#: logind ``Can*`` answers -> Turn Off dialog state. ``challenge`` means polkit
+#: will ask (the session's supervised agent shows the prompt); ``no``/``na``
+#: disable the button with a reason.
+LOGIND_STATES = {"yes": "enabled", "challenge": "needs-auth", "no": "disabled", "na": "disabled"}
+_LOGIND_REASONS = {"no": "not-permitted", "na": "not-supported"}
+_BUSCTL_STRING = re.compile(r's "([a-z-]{1,16})"')
+_QUERY_TIMEOUT = 5
+# A "challenge" waits for the user at the polkit prompt: bounded, not forever.
+_ACTION_TIMEOUT = 90
+_TIMEOUT_MESSAGE = "The power service did not answer in time; nothing was confirmed"
 
-    swaylock -f returns only after the compositor has accepted the lock
-    surface and the locker has forked. Merely starting a subprocess is not
-    proof of lock acquisition and must not authorize system suspend.
+
+class PowerTimeout(SettingsError):
+    """logind (or its polkit prompt) did not answer in time; nothing confirmed."""
+
+
+def _nested(nested: bool) -> bool:
+    return nested or os.environ.get("RICEBOWL_DE_NESTED") == "1"
+
+
+def _logind_call(busctl: str, method: str, *args: str, timeout: int) -> str:
+    """One fixed-argv logind Manager call over the system bus (``busctl``).
+
+    ``DBUS_SYSTEM_BUS_ADDRESS`` is honoured, which is how the LX3 smoke points
+    this at a private bus with a fake ``org.freedesktop.login1`` fixture.
     """
-    if action not in ("lock", "suspend"):
-        raise SettingsError("Unsupported power action")
-    if action == "suspend" and (nested or os.environ.get("RICEBOWL_DE_NESTED") == "1"):
-        raise SettingsError("Suspend is disabled in isolated nested previews")
-    locker = shutil.which("swaylock")
-    if not locker:
-        raise SettingsError("swaylock is not installed; screen cannot be secured")
-    loginctl = shutil.which("loginctl") if action == "suspend" else None
-    if action == "suspend" and not loginctl:
-        raise SettingsError("loginctl is not installed")
+    argv = [busctl, "--system", f"--timeout={timeout}", "call", "org.freedesktop.login1",
+            "/org/freedesktop/login1", "org.freedesktop.login1.Manager", method, *args]
     try:
+        result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True,
+                                timeout=timeout + 2, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise PowerTimeout(_TIMEOUT_MESSAGE) from exc
+    except OSError as exc:
+        raise SettingsError("Power service could not complete the request") from exc
+    if result.returncode:
+        if authorization.is_authorization_denial(result.stderr):
+            raise SettingsDenied()
+        stderr = result.stderr if isinstance(result.stderr, (bytes, bytearray)) else b""
+        if b"timed out" in bytes(stderr[:4096]).lower():
+            raise PowerTimeout(_TIMEOUT_MESSAGE)
+        raise SettingsError(f"logind refused {method}; nothing was changed")
+    out = result.stdout
+    return bytes(out).decode("utf-8", "replace") if isinstance(out, (bytes, bytearray)) else ""
+
+
+def _can(busctl: str, action: str) -> str:
+    method = _LOGIND_ACTIONS[action][0]
+    match = _BUSCTL_STRING.fullmatch(_logind_call(busctl, method, timeout=_QUERY_TIMEOUT).strip())
+    if not match:
+        raise SettingsError(f"logind returned an unreadable {method} answer")
+    return match.group(1)
+
+
+def power_query(*, nested: bool = False) -> dict[str, Any]:
+    """Read-only Turn Off dialog state: only logind ``Can*`` methods are called.
+
+    Each action is ``enabled``, ``needs-auth`` or ``disabled`` with a reason
+    code (``nested``, ``not-permitted``, ``not-supported``, ``timeout``,
+    ``unavailable``). A nested preview disables all without touching D-Bus.
+    """
+    actions: dict[str, dict[str, Any]] = {}
+    if _nested(nested):
+        for action in _LOGIND_ACTIONS:
+            actions[action] = {"state": "disabled", "logind": None, "reason": "nested"}
+        return {"nested": True, "actions": actions}
+    busctl = shutil.which("busctl")
+    for action in _LOGIND_ACTIONS:
+        answer = None
+        reason = "unavailable"
+        if busctl:
+            try:
+                answer = _can(busctl, action)
+            except PowerTimeout:
+                reason = "timeout"
+            except SettingsError:
+                pass
+        state = LOGIND_STATES.get(answer or "", "disabled")
+        if state != "disabled":
+            reason = None
+        elif answer in _LOGIND_REASONS:
+            reason = _LOGIND_REASONS[answer]
+        actions[action] = {"state": state, "logind": answer, "reason": reason}
+    return {"nested": False, "actions": actions}
+
+
+def power_action(action: str, *, nested: bool = False) -> None:
+    """Lock, or ask logind to suspend / power off / reboot / hibernate.
+
+    Callers reach this only after an explicit confirmation (the Turn Off
+    dialog button or the Settings power page). Suspend and hibernate first
+    lock the screen with the shared swaylock argv: swaylock -f returns only
+    after the compositor has accepted the lock surface and the locker has
+    forked, so a failed lock never reaches logind. ``Can*`` is re-checked
+    right before the call; hibernate needs ``CanHibernate=yes``. Nested
+    previews never reach logind.
+    """
+    if action != "lock" and action not in _LOGIND_ACTIONS:
+        raise SettingsError("Unsupported power action")
+    if action != "lock" and _nested(nested):
+        raise SettingsError("Power actions are disabled in isolated nested previews")
+    locks = action in ("lock", "suspend", "hibernate")
+    locker = shutil.which("swaylock") if locks else None
+    if locks and not locker:
+        raise SettingsError("swaylock is not installed; screen cannot be secured")
+    busctl = shutil.which("busctl") if action != "lock" else None
+    if action != "lock" and not busctl:
+        raise SettingsError("busctl is not installed; logind is unreachable")
+    if busctl:
+        answer = _can(busctl, action)
+        if answer not in (("yes",) if action == "hibernate" else ("yes", "challenge")):
+            raise SettingsError(f"logind does not allow {action} here ({answer}); "
+                                "nothing was changed")
+    if locker:
         from .lock import swaylock_argv
-        # No pipes: the daemonized (-f) swaylock inherits them and would
-        # keep run() waiting for EOF until the timeout, after a good lock.
-        locked = subprocess.run(
-            swaylock_argv(locker), stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            timeout=8, check=False)
+        try:
+            # No pipes: the daemonized (-f) swaylock inherits them and would
+            # keep run() waiting for EOF until the timeout, after a good lock.
+            locked = subprocess.run(
+                swaylock_argv(locker), stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=8, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise SettingsError("Screen lock failed; nothing was requested") from exc
         if locked.returncode:
             raise SettingsError("Screen lock failed; suspend was not requested")
-        if action == "suspend":
-            assert loginctl is not None
-            result = subprocess.run(
-                [loginctl, "suspend"], stdin=subprocess.DEVNULL,
-                capture_output=True, timeout=8, check=False)
-            if result.returncode:
-                if authorization.is_authorization_denial(result.stderr):
-                    raise SettingsDenied()
-                raise SettingsError("logind refused suspend; nothing was suspended")
+    if busctl:
+        # interactive=true: a "challenge" is answered by the session polkit agent.
+        _logind_call(busctl, _LOGIND_ACTIONS[action][1], "b", "true", timeout=_ACTION_TIMEOUT)
+
+
+def log_off(*, nested: bool = False, which: Any = shutil.which, play: Any = None) -> None:
+    """End the labwc session after the Log Off dialog's explicit confirmation.
+
+    Plays the optional LX9 log-off chime first (fire and forget, only when the
+    owner enabled Luna sounds). Refused in nested previews and outside a
+    labwc-managed session, exactly like RicePlate's existing logout guard.
+    """
+    if _nested(nested):
+        raise SettingsError("Log Off is disabled in isolated nested previews")
+    pid = os.environ.get("LABWC_PID", "")
+    if not pid.isdigit() or int(pid) <= 1:
+        raise SettingsError("Log Off needs a labwc-managed session")
+    labwc = which("labwc")
+    if not labwc:
+        raise SettingsError("labwc is not installed")
+    if play is None:
+        from .luna_sounds import play
+    play("logoff", which=which)
+    try:
+        result = subprocess.run([labwc, "--exit"], stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=8, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise SettingsError("Power service could not complete the request") from exc
+        raise SettingsError("labwc did not accept the Log Off request") from exc
+    if result.returncode:
+        raise SettingsError("labwc did not accept the Log Off request")
 
 
 def power_snapshot() -> dict[str, Any]:

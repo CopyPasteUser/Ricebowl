@@ -130,6 +130,8 @@ pub enum Target {
     /// snapshot of one dialog from confirming a different one.
     DialogAccept(crate::luna_dialog::Kind),
     DialogCancel(crate::luna_dialog::Kind),
+    /// LX3 Turn Off / Log Off button by index; bound to the dialog kind.
+    DialogChoice(crate::luna_dialog::Kind, u8),
     MenuGroup(usize),
     MenuAction(String),
     MenuSearch,

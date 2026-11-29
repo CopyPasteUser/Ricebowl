@@ -4,7 +4,7 @@
 
 use crate::{fill_rect, fill_rounded_rect, native_menu, recipe::MenuPalette};
 
-fn blend(base: u32, tint: u32, amount: u32) -> u32 {
+pub(crate) fn blend(base: u32, tint: u32, amount: u32) -> u32 {
     let amount = amount.min(255);
     let channel = |shift: u32| {
         let a = (base >> shift) & 255;
@@ -112,16 +112,24 @@ fn footer_button(
     disabled: bool,
     warm: bool,
 ) {
+    let tint = if warm { 0xffa8_5829 } else { 0xff3d_70be };
+    footer_button_tinted(canvas, left, right, hovered, disabled, warm, tint);
+}
+
+/// `warm` selects the power glyph (else the lock glyph); `tint` the face.
+fn footer_button_tinted(
+    canvas: &mut [u8],
+    left: u32,
+    right: u32,
+    hovered: bool,
+    disabled: bool,
+    warm: bool,
+    tint: u32,
+) {
     let (w, h) = (native_menu::WIDTH, native_menu::HEIGHT);
     let y = native_menu::LUNA_FOOTER_Y + 3;
     let span = right.saturating_sub(left);
-    let base = if disabled {
-        0xff64_7895
-    } else if warm {
-        0xffa8_5829
-    } else {
-        0xff3d_70be
-    };
+    let base = if disabled { 0xff64_7895 } else { tint };
     let face = if hovered && !disabled {
         blend(base, 0xffff_ffff, 75)
     } else {
@@ -180,12 +188,48 @@ fn footer_button(
     }
 }
 
-pub fn footer(
+/// Schema-v13 Start footer (LX3): Lock, an amber "Log Off" and a red
+/// "Turn Off Computer". Both session buttons only open confirmation dialogs;
+/// Log Off looks disabled exactly when the guarded labwc logout is.
+pub fn start_footer(
     canvas: &mut [u8],
     palette: MenuPalette,
     hovered: Option<native_menu::Hit>,
     logout_enabled: bool,
 ) {
+    footer_band(canvas, palette);
+    let lock = native_menu::LUNA_LOCK_RECT;
+    let logoff = native_menu::LUNA_START_LOGOFF_RECT;
+    let turnoff = native_menu::LUNA_START_TURNOFF_RECT;
+    footer_button(
+        canvas,
+        lock.0,
+        lock.1,
+        hovered == Some(native_menu::Hit::FooterLock),
+        false,
+        false,
+    );
+    footer_button_tinted(
+        canvas,
+        logoff.0,
+        logoff.1,
+        hovered == Some(native_menu::Hit::FooterLogout),
+        !logout_enabled,
+        true,
+        0xffb7_7a12,
+    );
+    footer_button_tinted(
+        canvas,
+        turnoff.0,
+        turnoff.1,
+        hovered == Some(native_menu::Hit::FooterTurnOff),
+        false,
+        true,
+        0xffc2_3a22,
+    );
+}
+
+fn footer_band(canvas: &mut [u8], palette: MenuPalette) {
     let (w, h) = (native_menu::WIDTH, native_menu::HEIGHT);
     for y in h - 28..h {
         let local = y - (h - 28);
@@ -200,6 +244,16 @@ pub fn footer(
     }
     fill_rect(canvas, w, h, 0, h - 28, w, 1, 0xffac_d5ff);
     fill_rect(canvas, w, h, 0, h - 1, w, 1, 0xff0b_317a);
+}
+
+pub fn footer(
+    canvas: &mut [u8],
+    palette: MenuPalette,
+    hovered: Option<native_menu::Hit>,
+    logout_enabled: bool,
+) {
+    let (w, h) = (native_menu::WIDTH, native_menu::HEIGHT);
+    footer_band(canvas, palette);
     let lock = native_menu::LUNA_LOCK_RECT;
     let logout = native_menu::LUNA_LOGOUT_RECT;
     let close = native_menu::LUNA_CLOSE_RECT;
@@ -594,6 +648,35 @@ mod tests {
     }
 
     #[test]
+    fn start_footer_paints_log_off_and_turn_off_with_independent_states() {
+        let style = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        let palette = style.menu.unwrap().palette.unwrap();
+        let paint = |hover, logout| {
+            let mut pixels = vec![0; (native_menu::WIDTH * native_menu::HEIGHT * 4) as usize];
+            start_footer(&mut pixels, palette, hover, logout);
+            pixels
+        };
+        let idle = paint(None, true);
+        let turn_off = paint(Some(native_menu::Hit::FooterTurnOff), true);
+        let log_off = paint(Some(native_menu::Hit::FooterLogout), true);
+        assert_ne!(idle, turn_off);
+        assert_ne!(idle, log_off);
+        assert_ne!(turn_off, log_off);
+        // Unavailable Log Off is painted disabled, and its hover is inert.
+        let disabled = paint(None, false);
+        assert_ne!(idle, disabled);
+        assert_eq!(disabled, paint(Some(native_menu::Hit::FooterLogout), false));
+        // The red Turn Off face differs from the legacy Close-button footer.
+        let mut legacy = vec![0; (native_menu::WIDTH * native_menu::HEIGHT * 4) as usize];
+        footer(&mut legacy, palette, None, true);
+        assert_ne!(legacy, idle);
+    }
+
+    #[test]
     fn luna_footer_hover_and_logout_unavailability_are_painted_not_faked() {
         let style = recipe::parse(
             include_str!("../../../examples/wayland/xp-luna-columns.json"),
@@ -665,7 +748,8 @@ mod tests {
         state.open();
         assert_eq!(
             state.hit(&menu, 280.0, f64::from(native_menu::HEIGHT - 16)),
-            Some(native_menu::Hit::Close)
+            // LX3: the v13 Start footer's right button is Turn Off Computer.
+            Some(native_menu::Hit::FooterTurnOff)
         );
     }
 

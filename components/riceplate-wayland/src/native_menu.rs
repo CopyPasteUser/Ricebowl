@@ -21,6 +21,11 @@ pub const LUNA_FOOTER_Y: u32 = HEIGHT - 28;
 pub const LUNA_LOCK_RECT: (u32, u32) = (7, 79);
 pub const LUNA_LOGOUT_RECT: (u32, u32) = (86, 183);
 pub const LUNA_CLOSE_RECT: (u32, u32) = (251, 315);
+/// Schema-v13 Start footer (LX3): Lock keeps its place; "Log Off" and
+/// "Turn Off Computer" open their confirmation dialogs. Esc / outside
+/// click still close the menu.
+pub const LUNA_START_LOGOFF_RECT: (u32, u32) = (86, 166);
+pub const LUNA_START_TURNOFF_RECT: (u32, u32) = (172, 315);
 const HEADER_BUTTON_WIDTH: u32 = 56;
 const HEADER_BUTTON_GAP: u32 = 4;
 const HEADER_BUTTON_MARGIN: u32 = 4;
@@ -153,9 +158,10 @@ const MAIL_APPS: &[&str] = &[
     "desktop:geary.desktop",
     "desktop:org.gnome.Geary.desktop",
 ];
-/// Start identifiers whose backend has not landed yet (LX3 power dialog,
-/// LX4 recent documents and printers). Shown disabled, never faked.
-pub const START_PENDING_ACTIONS: &[&str] = &["recent-documents", "printers", "turn-off"];
+/// Start identifiers whose backend has not landed yet (LX4 recent documents
+/// and printers). Shown disabled, never faked. `turn-off` landed with LX3:
+/// it opens a dialog whose buttons show the real logind state.
+pub const START_PENDING_ACTIONS: &[&str] = &["recent-documents", "printers"];
 const APP_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 const APP_REMOVED_NOTICE: &str = "Selected application is no longer available";
 const CONTENT_HEADER_HEIGHT: u32 = 14;
@@ -245,6 +251,8 @@ pub enum Hit {
     Close,
     FooterLock,
     FooterLogout,
+    /// v13 Start only: opens the Turn Off Computer dialog.
+    FooterTurnOff,
 }
 
 /// One geometry contract for painting, pointer input and compact reflow.
@@ -272,6 +280,18 @@ pub fn luna_footer_hit(menu: &NativeMenu, x: f64, y: f64) -> Option<Hit> {
         || y >= f64::from(HEIGHT)
     {
         return None;
+    }
+    let within = |rect: (u32, u32)| x >= f64::from(rect.0) && x < f64::from(rect.1);
+    if menu.start.is_some() {
+        return if within(LUNA_LOCK_RECT) {
+            Some(Hit::FooterLock)
+        } else if within(LUNA_START_LOGOFF_RECT) {
+            Some(Hit::FooterLogout)
+        } else if within(LUNA_START_TURNOFF_RECT) {
+            Some(Hit::FooterTurnOff)
+        } else {
+            None
+        };
     }
     if x >= f64::from(LUNA_LOCK_RECT.0) && x < f64::from(LUNA_LOCK_RECT.1) {
         Some(Hit::FooterLock)
@@ -427,7 +447,7 @@ impl MenuState {
                 ("email", false) => return "E-mail (N/A)",
                 ("recent-documents", _) => return "My Recent (N/A)",
                 ("printers", _) => return "Printers (N/A)",
-                ("turn-off", _) => return "Turn Off (N/A)",
+                ("turn-off", _) => return "Turn Off",
                 ("log-off", true) => return "Log Off",
                 ("log-off", false) => return "Log Off (N/A)",
                 ("network", _) => return "My Network",
@@ -3555,6 +3575,22 @@ mod tests {
         for pending in START_PENDING_ACTIONS {
             assert!(!state.action_available(pending, true), "{pending}");
             assert!(state.visible_label(menu, pending, true).ends_with("(N/A)"));
+        }
+        // LX3: Turn Off always opens its dialog; the dialog shows real state.
+        assert!(!START_PENDING_ACTIONS.contains(&"turn-off"));
+        assert!(state.action_available("turn-off", false));
+        assert_eq!(state.visible_label(menu, "turn-off", true), "Turn Off");
+        // v13 Start footer: Lock / Log Off / Turn Off Computer, no Close.
+        for (x, expected) in [
+            (45.0, Some(Hit::FooterLock)),
+            (86.0, Some(Hit::FooterLogout)),
+            (138.0, Some(Hit::FooterLogout)),
+            (166.0, None),
+            (172.0, Some(Hit::FooterTurnOff)),
+            (275.0, Some(Hit::FooterTurnOff)),
+            (315.0, None),
+        ] {
+            assert_eq!(luna_footer_hit(menu, x, 290.0), expected, "x={x}");
         }
         assert!(state.action_available("search", true));
         assert!(state.action_available("network", true));

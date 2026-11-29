@@ -6,7 +6,7 @@ use std::{
     error::Error,
     io::Write,
     os::fd::{AsFd, FromRawFd, OwnedFd},
-    process::Command,
+    process::{Command, Stdio},
     sync::mpsc,
     time::{Duration, Instant},
 };
@@ -953,6 +953,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         menu_state: MenuState::with_pins_and_recents(saved_menu_pins, saved_menu_recents),
         notification_state: NotificationState::with_language(ui_language::Language::from_env()),
         notification_sender: None,
+        power_sender: None,
+        power_generation: 0,
         calendar_state: CalendarState::new(Local::now().date_naive()),
         calendar_focused: false,
         recipe,
@@ -1315,6 +1317,22 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             }
         });
+    }
+    if app
+        .recipe
+        .menu
+        .as_ref()
+        .is_some_and(|menu| menu.start.is_some())
+    {
+        let (sender, receiver) = channel::channel::<PowerEvent>();
+        app.power_sender = Some(sender);
+        event_loop
+            .handle()
+            .insert_source(receiver, move |event, _, app: &mut RicePlate| {
+                if let channel::Event::Msg(event) = event {
+                    app.handle_power_event(event);
+                }
+            })?;
     }
     if has_notifications {
         let (sender, receiver) =
@@ -1840,6 +1858,10 @@ struct RicePlate {
     menu_state: MenuState,
     notification_state: NotificationState,
     notification_sender: Option<mpsc::SyncSender<NotificationRequest>>,
+    /// LX3 Turn Off / Log Off results. Created only for a v13 Start menu; a
+    /// short-lived thread per explicit request, never a resident worker.
+    power_sender: Option<channel::Sender<PowerEvent>>,
+    power_generation: u64,
     calendar_state: CalendarState,
     calendar_focused: bool,
     recipe: PanelStyle,
@@ -1981,6 +2003,13 @@ fn reap_finished_app_launches(
 /// user (the control that started it has usually closed by then). The child is
 /// still reaped by the same bounded, event-loop-driven check as every other
 /// helper; there is no thread and no timer while none is pending.
+/// One `ricebowl de power` answer, tagged with the dialog generation that
+/// asked so a stale answer never updates a newer dialog.
+enum PowerEvent {
+    Query(u64, Result<luna_dialog::Power, &'static str>),
+    Action(u64, Result<(), &'static str>),
+}
+
 struct WatchedLaunch {
     failure: osd::Failure,
     started: Instant,
@@ -4052,18 +4081,152 @@ impl RicePlate {
         // keystrokes. The normal desktop and other rices remain untouched.
         surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         surface.commit();
+        let mut state = luna_dialog::State::new(kind);
+        state.logoff_enabled = logout_available();
         self.luna_dialog = Some(LunaDialogLayer {
             surface,
             pool: None,
             configured: false,
-            state: luna_dialog::State::new(kind),
+            state,
         });
+        self.power_generation = self.power_generation.wrapping_add(1);
+        if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+            eprintln!("RicePlate: Luna dialog opened {kind:?}");
+        }
+        if kind == luna_dialog::Kind::TurnOff {
+            // Read-only logind Can* query; the buttons stay "checking" until
+            // it answers and are disabled with a reason if it cannot.
+            self.spawn_power(None);
+        }
+    }
+
+    /// Run one fixed `ricebowl de power` argv on a short-lived thread. `None`
+    /// is the read-only query; `Some(verb)` only follows an explicit button
+    /// activation in the open dialog (`luna_dialog::Outcome::Run`).
+    fn spawn_power(&mut self, verb: Option<luna_dialog::PowerVerb>) {
+        let generation = self.power_generation;
+        let Some(sender) = self.power_sender.clone() else {
+            let event = match verb {
+                None => PowerEvent::Query(generation, Err("Power service unavailable")),
+                Some(_) => PowerEvent::Action(generation, Err("Power service unavailable")),
+            };
+            self.handle_power_event(event);
+            return;
+        };
+        let spawned = std::thread::Builder::new()
+            .name("riceplate-power".into())
+            .spawn(move || {
+                let mut command = Command::new("ricebowl");
+                command.args(["de", "power"]);
+                match verb {
+                    None => command.arg("--query"),
+                    Some(verb) => command.args(["--action", verb.as_str()]),
+                };
+                let output = command.stdin(Stdio::null()).stderr(Stdio::null()).output();
+                let stdout = output.map(|output| output.stdout).unwrap_or_default();
+                let event = match verb {
+                    None => PowerEvent::Query(generation, luna_dialog::parse_power_report(&stdout)),
+                    Some(verb) => PowerEvent::Action(
+                        generation,
+                        luna_dialog::parse_action_result(&stdout, verb.as_str()),
+                    ),
+                };
+                let _ = sender.send(event);
+            });
+        if spawned.is_err() {
+            let event = match verb {
+                None => PowerEvent::Query(generation, Err("Power service unavailable")),
+                Some(_) => PowerEvent::Action(generation, Err("Power service unavailable")),
+            };
+            self.handle_power_event(event);
+        }
+    }
+
+    fn handle_power_event(&mut self, event: PowerEvent) {
+        let current = self.power_generation;
+        let dialog = self
+            .luna_dialog
+            .as_mut()
+            .filter(|dialog| dialog.state.is_session());
+        match event {
+            PowerEvent::Query(generation, result) => {
+                let Some(dialog) = dialog.filter(|_| generation == current) else {
+                    return;
+                };
+                dialog.state.set_power(result.unwrap_or_else(|reason| {
+                    luna_dialog::Power::all(luna_dialog::Avail::Disabled(reason))
+                }));
+                if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+                    eprintln!("RicePlate: Luna power query {:?}", dialog.state.power);
+                }
+                self.redraw_luna_dialog();
+            }
+            PowerEvent::Action(generation, result) => {
+                if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+                    eprintln!("RicePlate: Luna power action result {result:?}");
+                }
+                match dialog.filter(|_| generation == current) {
+                    Some(dialog) => {
+                        if dialog.state.finish(result) {
+                            self.close_luna_dialog();
+                        } else {
+                            self.redraw_luna_dialog();
+                        }
+                    }
+                    None => {
+                        // The dialog was cancelled while the request ran: a
+                        // failure must still be visible, never silent.
+                        if let Err(reason) = result {
+                            eprintln!("RicePlate: power request failed: {reason}");
+                            self.show_failure(osd::Failure::Command);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Apply one session-dialog outcome from keyboard, pointer or AT-SPI.
+    fn apply_session_outcome(&mut self, outcome: luna_dialog::Outcome) {
+        match outcome {
+            luna_dialog::Outcome::Ignored => {}
+            luna_dialog::Outcome::Repaint => self.redraw_luna_dialog(),
+            luna_dialog::Outcome::Close => self.close_luna_dialog(),
+            luna_dialog::Outcome::Run(luna_dialog::Request::LogOff) => {
+                self.close_luna_dialog();
+                if !logout_available() {
+                    return;
+                }
+                // Plays the optional LX9 chime, then the guarded labwc exit.
+                self.watch_helper(
+                    osd::Failure::Command,
+                    Some(HELPER_START_WINDOW),
+                    Command::new("ricebowl")
+                        .args(["de", "power", "--action", "log-off"])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .spawn(),
+                    "log off",
+                );
+            }
+            luna_dialog::Outcome::Run(luna_dialog::Request::Power(verb)) => {
+                if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+                    eprintln!("RicePlate: Luna power confirmed {}", verb.as_str());
+                }
+                self.redraw_luna_dialog();
+                self.spawn_power(Some(verb));
+            }
+        }
     }
 
     fn execute_luna_dialog(&mut self, qh: &QueueHandle<Self>) {
         let Some(kind) = self.luna_dialog.as_ref().map(|dialog| dialog.state.kind) else {
             return;
         };
+        if matches!(kind, luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff) {
+            // Session dialogs have no generic Accept: only a specific button.
+            return;
+        }
         if matches!(
             kind,
             luna_dialog::Kind::FileRename | luna_dialog::Kind::FileTrash
@@ -5229,26 +5392,65 @@ impl RicePlate {
                 luna_dialog::Kind::FileRename => ("Rename File", Some("File name")),
                 luna_dialog::Kind::FileTrash => ("Move to Recycle Bin", None),
                 luna_dialog::Kind::Help => ("Help and Support", None),
+                luna_dialog::Kind::TurnOff => ("Turn Off Computer", None),
+                luna_dialog::Kind::LogOff => ("Log Off", None),
             };
             model.add(60_000, ROOT, AccessibleRole::Dialog, title, None);
+            if dialog.state.is_session() {
+                // Every visible button, with its real state in its name. A
+                // disabled or still-checking button has no action target.
+                for (index, &choice) in dialog.state.choices().iter().enumerate() {
+                    let id = 60_300 + index as u64;
+                    let name = match dialog.state.availability(choice) {
+                        luna_dialog::Avail::Enabled => choice.label().to_owned(),
+                        luna_dialog::Avail::NeedsAuth => {
+                            format!("{} (asks for authorization)", choice.label())
+                        }
+                        luna_dialog::Avail::Loading => format!("{} (checking)", choice.label()),
+                        luna_dialog::Avail::Disabled(reason) => {
+                            format!("{} (unavailable: {reason})", choice.label())
+                        }
+                    };
+                    let usable = dialog.state.availability(choice).usable();
+                    model.add(
+                        id,
+                        60_000,
+                        AccessibleRole::Button,
+                        name,
+                        usable.then_some(Target::DialogChoice(dialog.state.kind, index as u8)),
+                    );
+                }
+                model.add(
+                    60_350,
+                    60_000,
+                    AccessibleRole::Label,
+                    dialog.state.session_status(),
+                    None,
+                );
+                if self.luna_dialog_focused {
+                    model.focus = 60_300 + dialog.state.focus as u64;
+                }
+            }
             // The visible OK/Rename/Trash/Close and Cancel buttons are real
             // accessible controls with the same effect as the pointer.
             let primary = luna_dialog_primary_label(dialog.state.kind);
-            model.add(
-                60_200,
-                60_000,
-                AccessibleRole::Button,
-                primary,
-                Some(Target::DialogAccept(dialog.state.kind)),
-            );
-            if dialog.state.kind != luna_dialog::Kind::Help {
+            if !dialog.state.is_session() {
                 model.add(
-                    60_201,
+                    60_200,
                     60_000,
                     AccessibleRole::Button,
-                    "Cancel",
-                    Some(Target::DialogCancel(dialog.state.kind)),
+                    primary,
+                    Some(Target::DialogAccept(dialog.state.kind)),
                 );
+                if dialog.state.kind != luna_dialog::Kind::Help {
+                    model.add(
+                        60_201,
+                        60_000,
+                        AccessibleRole::Button,
+                        "Cancel",
+                        Some(Target::DialogCancel(dialog.state.kind)),
+                    );
+                }
             }
             if let Some(label) = label {
                 model.add_text_input(
@@ -5521,6 +5723,16 @@ impl RicePlate {
                 {
                     self.execute_luna_dialog(qh);
                 }
+            }
+            Target::DialogChoice(kind, index) => {
+                let outcome = self
+                    .luna_dialog
+                    .as_mut()
+                    .filter(|dialog| dialog.configured && dialog.state.kind == kind)
+                    .map_or(luna_dialog::Outcome::Ignored, |dialog| {
+                        dialog.state.activate(usize::from(index), false)
+                    });
+                self.apply_session_outcome(outcome);
             }
             Target::DialogCancel(kind) => {
                 if self
@@ -6614,12 +6826,27 @@ impl RicePlate {
             }
             return;
         }
-        // The v13 footer identifier; its confirmation dialog arrives with LX3.
-        let action = if action == "log-off" {
-            "logout"
-        } else {
-            action
-        };
+        // v13 footer identifiers (LX3): each only opens its confirmation
+        // dialog. Nothing session- or power-related runs from here.
+        if matches!(action, "turn-off" | "log-off") {
+            if action == "log-off" && !logout_available() {
+                eprintln!("RicePlate: log off unavailable outside a labwc-managed session");
+                self.menu_state.notice = Some("Log Off is unavailable in previews");
+                if self.menu_state.visible {
+                    self.redraw_menu(qh);
+                }
+                return;
+            }
+            self.open_luna_dialog(
+                if action == "turn-off" {
+                    luna_dialog::Kind::TurnOff
+                } else {
+                    luna_dialog::Kind::LogOff
+                },
+                qh,
+            );
+            return;
+        }
         if matches!(action, "run" | "help") {
             // The schema permits these only in the themed columns profile.
             if self.recipe.menu.as_ref().is_some_and(|menu| {
@@ -10905,7 +11132,14 @@ fn paint_menu_state(
             }
         }
     }
-    if luna_columns {
+    if luna_columns && menu.start.is_some() {
+        menu_chrome::start_footer(
+            canvas,
+            menu.palette.unwrap(),
+            state.footer_hover,
+            logout_available(),
+        );
+    } else if luna_columns {
         menu_chrome::footer(
             canvas,
             menu.palette.unwrap(),
@@ -10922,17 +11156,19 @@ fn paint_menu_state(
             draw_rice_text(canvas, width, height, x, height - 16, value, color, style);
         };
         caption(31, "Lock", header_fg, canvas);
-        caption(
-            109,
-            "Log off",
-            if logout_available() {
-                header_fg
-            } else {
-                0xffb9_c9e0
-            },
-            canvas,
-        );
-        caption(261, "Close", header_fg, canvas);
+        let logout_fg = if logout_available() {
+            header_fg
+        } else {
+            0xffb9_c9e0
+        };
+        if menu.start.is_some() {
+            // XP footer wording (LX3); each opens a confirmation dialog.
+            caption(109, "Log Off", logout_fg, canvas);
+            caption(196, "Turn Off Computer", header_fg, canvas);
+        } else {
+            caption(109, "Log off", logout_fg, canvas);
+            caption(261, "Close", header_fg, canvas);
+        }
         // Moving real controls into the footer must not silently remove the
         // action feedback / keyboard discovery it previously provided. The
         // left shelf has a free strip above its first action; bound text to
@@ -10943,23 +11179,34 @@ fn paint_menu_state(
             native_menu::View::Saved => "F2 Remove  F3 Back",
             native_menu::View::Groups => "F2 Pin  F3 Saved",
         });
-        if state.view != native_menu::View::Groups || state.notice.is_some() {
+        let page = state
+            .page_status(menu, native_menu::VISIBLE_ACTIONS)
+            .map(|(start, end, total)| format!("{start}-{end}/{total}"));
+        // The v13 footer has no free gap (Turn Off Computer fills it), so
+        // its range indicator joins the status strip instead.
+        let start_page = page.as_ref().filter(|_| menu.start.is_some());
+        if state.view != native_menu::View::Groups || state.notice.is_some() || start_page.is_some()
+        {
             let available_chars = (native_menu::COLUMNS_SPLIT.saturating_sub(20)
                 / (8 * style.font_scale.max(1))) as usize;
+            let status = match start_page {
+                Some(page) => Cow::Owned(format!("{status}  {page}")),
+                None => Cow::Borrowed(status),
+            };
             draw_rice_text(
                 canvas,
                 width,
                 height,
                 12,
                 47,
-                &fit_cells(status, available_chars as u32, style),
+                &fit_cells(&status, available_chars as u32, style),
                 fg,
                 style,
             );
         }
         // Keep the genuine range indicator visible on long search pages.
-        if let Some((start, end, total)) = state.page_status(menu, native_menu::VISIBLE_ACTIONS) {
-            caption(190, &format!("{start}-{end}/{total}"), header_fg, canvas);
+        if let Some(page) = page.filter(|_| menu.start.is_none()) {
+            caption(190, &page, header_fg, canvas);
         }
         return;
     }
@@ -11054,10 +11301,159 @@ fn luna_dialog_primary_label(kind: luna_dialog::Kind) -> &'static str {
         luna_dialog::Kind::Help => "Close",
         luna_dialog::Kind::FileRename => "Rename",
         luna_dialog::Kind::FileTrash => "Trash",
+        luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff => "Cancel",
     }
 }
 
+/// Original XP-style session dialog: dark blue title and button bands, a
+/// lighter blue body and three (or one) large hand-painted buttons. No
+/// Microsoft artwork. Disabled buttons are grey and say why below.
+fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog::State) {
+    use luna_dialog::{Avail, Choice, Hit};
+    let (w, h) = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
+    canvas.fill(0);
+    fill_rect(canvas, w, h, 0, 0, w, h, 0xff00_2a8c);
+    fill_rect(canvas, w, h, 0, 42, w, 132, 0xff5a_7edc);
+    fill_rect(canvas, w, h, 0, 42, w, 2, 0xffd8_a530);
+    fill_rect(canvas, w, h, 0, 172, w, 2, 0xff8c_a9ee);
+    draw_rice_text(
+        canvas,
+        w,
+        h,
+        18,
+        15,
+        if state.kind == luna_dialog::Kind::TurnOff {
+            "Turn off computer"
+        } else {
+            "Log Off RiceBowl"
+        },
+        0xffff_ffff,
+        style,
+    );
+    fill_rounded_rect(canvas, w, h, 414, 9, 24, 23, 3, 0xffd8_4039);
+    draw_rice_text(canvas, w, h, 422, 16, "x", 0xffff_ffff, style);
+    let choices = state.choices();
+    for (index, &choice) in choices.iter().enumerate() {
+        if choice == Choice::Cancel {
+            continue;
+        }
+        let avail = state.availability(choice);
+        let usable = avail.usable();
+        let center = luna_dialog::choice_center(state.kind, index);
+        let (x, y) = (center - 24, 70);
+        let tint = match choice {
+            _ if !usable => 0xff8d_9bb5,
+            Choice::StandBy | Choice::LogOff => 0xffe3_a01a,
+            Choice::TurnOff => 0xffd2_4a26,
+            _ => 0xff3a_a038,
+        };
+        let hovered = state.hover == Some(Hit::Choice(index as u8)) && usable;
+        if state.focus == index {
+            fill_rounded_rect(canvas, w, h, x - 4, y - 4, 56, 56, 12, 0xffff_ffff);
+        }
+        fill_rounded_rect(canvas, w, h, x - 1, y - 1, 50, 50, 10, 0xff1b_3f8f);
+        fill_rounded_rect(
+            canvas,
+            w,
+            h,
+            x,
+            y,
+            48,
+            48,
+            9,
+            if hovered {
+                menu_chrome::blend(tint, 0xffff_ffff, 70)
+            } else {
+                tint
+            },
+        );
+        fill_rect(
+            canvas,
+            w,
+            h,
+            x + 6,
+            y + 3,
+            36,
+            2,
+            menu_chrome::blend(tint, 0xffff_ffff, 140),
+        );
+        // Simple original glyphs: power ring + bar, restart arrow, key.
+        let ink = if usable { 0xffff_ffff } else { 0xffd6_dcea };
+        match choice {
+            Choice::LogOff => {
+                fill_rounded_rect(canvas, w, h, x + 10, y + 14, 16, 16, 8, ink);
+                fill_rounded_rect(canvas, w, h, x + 14, y + 18, 8, 8, 4, tint);
+                fill_rect(canvas, w, h, x + 25, y + 21, 14, 3, ink);
+                fill_rect(canvas, w, h, x + 33, y + 24, 3, 6, ink);
+            }
+            Choice::Restart => {
+                fill_rounded_rect(canvas, w, h, x + 11, y + 11, 26, 26, 13, ink);
+                fill_rounded_rect(canvas, w, h, x + 15, y + 15, 18, 18, 9, tint);
+                fill_rect(canvas, w, h, x + 24, y + 9, 12, 10, tint);
+                fill_rect(canvas, w, h, x + 27, y + 9, 9, 3, ink);
+                fill_rect(canvas, w, h, x + 33, y + 9, 3, 9, ink);
+            }
+            _ => {
+                fill_rounded_rect(canvas, w, h, x + 11, y + 12, 26, 26, 13, ink);
+                fill_rounded_rect(canvas, w, h, x + 15, y + 16, 18, 18, 9, tint);
+                fill_rect(canvas, w, h, x + 20, y + 8, 8, 14, tint);
+                fill_rect(canvas, w, h, x + 22, y + 8, 4, 16, ink);
+            }
+        }
+        let label = choice.label();
+        let label_width = luna_dialog_text_width(style, label);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            center.saturating_sub(label_width / 2),
+            128,
+            label,
+            if usable { 0xffff_ffff } else { 0xffc9_d4ea },
+            style,
+        );
+    }
+    let status = state.session_status();
+    let error = state
+        .notice
+        .is_some_and(|notice| notice != luna_dialog::BUSY_NOTICE)
+        || matches!(
+            choices
+                .get(state.focus)
+                .map(|choice| state.availability(*choice)),
+            Some(Avail::Disabled(_))
+        );
+    draw_rice_text(
+        canvas,
+        w,
+        h,
+        18,
+        152,
+        &status.chars().take(56).collect::<String>(),
+        if error { 0xffff_e27a } else { 0xffe8_eefc },
+        style,
+    );
+    let cancel = choices.len() - 1;
+    let shade = if state.pressed == Some(Hit::Cancel) {
+        0xffc9_c4b0
+    } else if state.hover == Some(Hit::Cancel) {
+        0xffff_fdf2
+    } else {
+        0xfff1_eee2
+    };
+    if state.focus == cancel {
+        fill_rounded_rect(canvas, w, h, 343, 185, 84, 36, 4, 0xffff_ffff);
+    }
+    fill_rounded_rect(canvas, w, h, 346, 188, 78, 30, 3, 0xff00_3c74);
+    fill_rounded_rect(canvas, w, h, 347, 189, 76, 28, 3, shade);
+    draw_rice_text(canvas, w, h, 358, 198, "Cancel", 0xff10_2849, style);
+}
+
 fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog::State) {
+    if state.is_session() {
+        paint_session_dialog(canvas, style, state);
+        return;
+    }
     let (w, h) = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
     canvas.fill(0);
     fill_rect(canvas, w, h, 0, 0, w, h, 0xff1a_439c);
@@ -11075,6 +11471,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
             luna_dialog::Kind::Help => "Help and Support",
             luna_dialog::Kind::FileRename => "Rename File",
             luna_dialog::Kind::FileTrash => "Move to Recycle Bin",
+            luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff => "",
         },
         0xffff_ffff,
         style,
@@ -11224,6 +11621,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 style,
             );
         }
+        luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff => {}
         luna_dialog::Kind::Help => {
             for (line, text) in [
                 "Start menu: All Programs lists installed apps.",
@@ -13078,6 +13476,45 @@ impl KeyboardHandler for RicePlate {
         if self.dispatch_desktop_keyboard_focus(&event, qh) {
             return;
         }
+        if self.luna_dialog_focused
+            && self
+                .luna_dialog
+                .as_ref()
+                .is_some_and(|dialog| dialog.state.is_session())
+        {
+            // LX3 Turn Off / Log Off: buttons only, no text and no IME.
+            // Tab/arrows move focus, Enter/Space activate, Esc cancels.
+            let shift = self.selection_modifiers.shift;
+            let key = match event.keysym {
+                Keysym::Escape => Some(luna_dialog::SessionKey::Cancel),
+                Keysym::ISO_Left_Tab => Some(luna_dialog::SessionKey::Previous),
+                Keysym::Tab if shift => Some(luna_dialog::SessionKey::Previous),
+                Keysym::Tab | Keysym::Right | Keysym::Down => Some(luna_dialog::SessionKey::Next),
+                Keysym::Left | Keysym::Up => Some(luna_dialog::SessionKey::Previous),
+                Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                    Some(luna_dialog::SessionKey::Activate)
+                }
+                _ => None,
+            };
+            if let Some(key) = key {
+                let outcome = self
+                    .luna_dialog
+                    .as_mut()
+                    .map_or(luna_dialog::Outcome::Ignored, |dialog| {
+                        dialog.state.session_key(key, shift)
+                    });
+                if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+                    if let Some(dialog) = self.luna_dialog.as_ref() {
+                        eprintln!(
+                            "RicePlate: Luna session dialog key={key:?} focus={} outcome={outcome:?}",
+                            dialog.state.focus
+                        );
+                    }
+                }
+                self.apply_session_outcome(outcome);
+            }
+            return;
+        }
         if self.luna_dialog_focused {
             let current_dialog = self
                 .luna_dialog
@@ -13985,6 +14422,16 @@ impl PointerHandler for RicePlate {
                     }
                 }
                 match activate {
+                    Some(luna_dialog::Hit::Choice(index)) => {
+                        let shift = self.selection_modifiers.shift;
+                        let outcome = self
+                            .luna_dialog
+                            .as_mut()
+                            .map_or(luna_dialog::Outcome::Ignored, |dialog| {
+                                dialog.state.activate(usize::from(index), shift)
+                            });
+                        self.apply_session_outcome(outcome);
+                    }
                     Some(luna_dialog::Hit::Accept) => self.execute_luna_dialog(qh),
                     Some(luna_dialog::Hit::Cancel) => self.close_luna_dialog(),
                     Some(luna_dialog::Hit::Input) => {
@@ -14382,7 +14829,10 @@ impl PointerHandler for RicePlate {
                         {
                             match hit {
                                 Some(
-                                    MenuHit::FooterLock | MenuHit::FooterLogout | MenuHit::Close,
+                                    MenuHit::FooterLock
+                                    | MenuHit::FooterLogout
+                                    | MenuHit::FooterTurnOff
+                                    | MenuHit::Close,
                                 ) => hit,
                                 _ => None,
                             }
@@ -14519,11 +14969,22 @@ impl PointerHandler for RicePlate {
                                 self.activate_action("lock", qh);
                             }
                             Some(MenuHit::FooterLogout) if !compact => {
-                                if logout_available() {
+                                if menu.start.is_some() {
+                                    // v13: confirmation dialog, never a
+                                    // direct labwc exit.
+                                    self.activate_action("log-off", qh);
+                                } else if logout_available() {
                                     self.activate_action("logout", qh);
                                 }
                             }
-                            Some(MenuHit::FooterLock | MenuHit::FooterLogout) => {}
+                            Some(MenuHit::FooterTurnOff) if !compact => {
+                                self.activate_action("turn-off", qh);
+                            }
+                            Some(
+                                MenuHit::FooterLock
+                                | MenuHit::FooterLogout
+                                | MenuHit::FooterTurnOff,
+                            ) => {}
                             None => {}
                         }
                     }

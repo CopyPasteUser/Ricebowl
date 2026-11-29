@@ -1,6 +1,7 @@
-//! XP Luna's native Run/Help and confirmed Desktop file dialogs.
-//! Only explicit user input may
-//! launch programs; never interpret recipe data or invoke a command shell.
+//! XP Luna's native Run/Help, confirmed Desktop file dialogs and the LX3
+//! Turn Off Computer / Log Off session dialogs. Only explicit user input may
+//! launch programs or request a power action; never interpret recipe data or
+//! invoke a command shell.
 use crate::bidi_layout::{BaseDirection, LineLayout};
 use std::path::Path;
 use unicode_segmentation::UnicodeSegmentation;
@@ -16,6 +17,11 @@ pub enum Kind {
     Help,
     FileRename,
     FileTrash,
+    /// XP "Turn off computer": Stand By / Turn Off / Restart / Cancel.
+    TurnOff,
+    /// XP "Log Off": Log Off / Cancel. No Switch User: there is no real
+    /// display-manager backend for it, so it is omitted rather than faked.
+    LogOff,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,6 +29,8 @@ pub enum Hit {
     Input,
     Accept,
     Cancel,
+    /// One large session-dialog choice (index into `State::choices`).
+    Choice(u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +55,14 @@ pub struct State {
     pub notice: Option<&'static str>,
     pub hover: Option<Hit>,
     pub pressed: Option<Hit>,
+    /// Session dialogs: keyboard focus index into `choices()`.
+    pub focus: usize,
+    /// Turn Off: the real logind answers (all `Loading` until they arrive).
+    pub power: Power,
+    /// Log Off: the existing guarded labwc-session check.
+    pub logoff_enabled: bool,
+    /// A confirmed request is running; no second request is started.
+    pub busy: bool,
 }
 
 /// One painted line of the Run/Rename editor. Every x is relative to the
@@ -115,6 +131,11 @@ impl State {
             notice: None,
             hover: None,
             pressed: None,
+            // Safe default: Enter right after opening only cancels.
+            focus: session_choices(kind).len().saturating_sub(1),
+            power: Power::default(),
+            logoff_enabled: false,
+            busy: false,
         }
     }
 
@@ -698,6 +719,17 @@ pub fn hit(x: f64, y: f64, kind: Kind) -> Option<Hit> {
     if (414.0..438.0).contains(&x) && (9.0..32.0).contains(&y) {
         return Some(Hit::Cancel);
     }
+    if matches!(kind, Kind::TurnOff | Kind::LogOff) {
+        if (346.0..424.0).contains(&x) && (188.0..218.0).contains(&y) {
+            return Some(Hit::Cancel);
+        }
+        let count = session_choices(kind).len() - 1;
+        return (0..count).find_map(|index| {
+            let center = f64::from(choice_center(kind, index));
+            ((center - 44.0..center + 44.0).contains(&x) && (62.0..150.0).contains(&y))
+                .then_some(Hit::Choice(index as u8))
+        });
+    }
     if matches!(kind, Kind::Run | Kind::FileRename)
         && (118.0..424.0).contains(&x)
         && (111.0..143.0).contains(&y)
@@ -711,6 +743,353 @@ pub fn hit(x: f64, y: f64, kind: Kind) -> Option<Hit> {
         return Some(Hit::Cancel);
     }
     None
+}
+
+/// One button of a session dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    StandBy,
+    TurnOff,
+    Restart,
+    LogOff,
+    Cancel,
+}
+
+impl Choice {
+    pub fn label(self) -> &'static str {
+        match self {
+            Choice::StandBy => "Stand By",
+            Choice::TurnOff => "Turn Off",
+            Choice::Restart => "Restart",
+            Choice::LogOff => "Log Off",
+            Choice::Cancel => "Cancel",
+        }
+    }
+}
+
+/// The fixed logind verbs `ricebowl de power --action` accepts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PowerVerb {
+    Suspend,
+    PowerOff,
+    Reboot,
+    Hibernate,
+}
+
+impl PowerVerb {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PowerVerb::Suspend => "suspend",
+            PowerVerb::PowerOff => "poweroff",
+            PowerVerb::Reboot => "reboot",
+            PowerVerb::Hibernate => "hibernate",
+        }
+    }
+}
+
+/// One button's real state. `NeedsAuth` is logind `challenge`: usable, and
+/// the session's polkit agent asks for authorization.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Avail {
+    #[default]
+    Loading,
+    Enabled,
+    NeedsAuth,
+    Disabled(&'static str),
+}
+
+impl Avail {
+    pub fn usable(self) -> bool {
+        matches!(self, Avail::Enabled | Avail::NeedsAuth)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Power {
+    pub suspend: Avail,
+    pub poweroff: Avail,
+    pub reboot: Avail,
+    pub hibernate: Avail,
+}
+
+impl Power {
+    pub fn all(state: Avail) -> Self {
+        Self {
+            suspend: state,
+            poweroff: state,
+            reboot: state,
+            hibernate: state,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Request {
+    Power(PowerVerb),
+    LogOff,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionKey {
+    Next,
+    Previous,
+    Activate,
+    Cancel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Ignored,
+    Repaint,
+    Close,
+    /// The only path to a power/session request: an explicit activation of
+    /// a usable button. Opening, focus moves or a late query never yield it.
+    Run(Request),
+}
+
+pub fn session_choices(kind: Kind) -> &'static [Choice] {
+    match kind {
+        Kind::TurnOff => &[
+            Choice::StandBy,
+            Choice::TurnOff,
+            Choice::Restart,
+            Choice::Cancel,
+        ],
+        Kind::LogOff => &[Choice::LogOff, Choice::Cancel],
+        _ => &[],
+    }
+}
+
+/// Horizontal centre of a large choice button (Cancel excluded).
+pub fn choice_center(kind: Kind, index: usize) -> u32 {
+    match kind {
+        Kind::TurnOff => 112 + 112 * index as u32,
+        _ => WIDTH / 2,
+    }
+}
+
+pub const LOADING_NOTICE: &str = "Checking what this computer allows...";
+pub const BUSY_NOTICE: &str = "Waiting for the system...";
+
+impl State {
+    pub fn is_session(&self) -> bool {
+        matches!(self.kind, Kind::TurnOff | Kind::LogOff)
+    }
+
+    pub fn choices(&self) -> &'static [Choice] {
+        session_choices(self.kind)
+    }
+
+    pub fn availability(&self, choice: Choice) -> Avail {
+        match choice {
+            Choice::StandBy => self.power.suspend,
+            Choice::TurnOff => self.power.poweroff,
+            Choice::Restart => self.power.reboot,
+            Choice::LogOff if self.logoff_enabled => Avail::Enabled,
+            Choice::LogOff => Avail::Disabled("Unavailable in preview sessions"),
+            Choice::Cancel => Avail::Enabled,
+        }
+    }
+
+    /// Hibernate is reachable only by Shift + Stand By, and only for a
+    /// plain logind `yes` (never `challenge`).
+    pub fn hibernate_available(&self) -> bool {
+        self.kind == Kind::TurnOff && self.power.hibernate == Avail::Enabled
+    }
+
+    /// A late query answer only updates state; it never activates anything.
+    pub fn set_power(&mut self, power: Power) {
+        self.power = power;
+    }
+
+    /// Status line: a live notice, else the focused button's honest reason,
+    /// else a neutral hint.
+    pub fn session_status(&self) -> &'static str {
+        if let Some(notice) = self.notice {
+            return notice;
+        }
+        let focused = self.choices().get(self.focus).copied();
+        match focused.map(|choice| self.availability(choice)) {
+            Some(Avail::Disabled(reason)) => reason,
+            Some(Avail::Loading) => LOADING_NOTICE,
+            Some(Avail::NeedsAuth) => "The system will ask for authorization.",
+            _ if self.kind == Kind::LogOff => "Close your programs and end this session.",
+            _ if self.power == Power::default() => LOADING_NOTICE,
+            _ if self.hibernate_available() => "Hold Shift with Stand By to hibernate.",
+            _ => "Save your work before turning off.",
+        }
+    }
+
+    fn step_focus(&mut self, forward: bool) -> bool {
+        let count = self.choices().len();
+        if count == 0 {
+            return false;
+        }
+        let mut index = self.focus.min(count - 1);
+        for _ in 0..count {
+            index = if forward {
+                (index + 1) % count
+            } else {
+                (index + count - 1) % count
+            };
+            // Disabled (and still-loading) buttons are skipped, as in XP.
+            if self.availability(self.choices()[index]).usable() {
+                break;
+            }
+        }
+        let changed = index != self.focus;
+        self.focus = index;
+        if changed {
+            self.notice = None;
+        }
+        changed
+    }
+
+    pub fn session_key(&mut self, key: SessionKey, shift: bool) -> Outcome {
+        if !self.is_session() {
+            return Outcome::Ignored;
+        }
+        match key {
+            SessionKey::Cancel => Outcome::Close,
+            SessionKey::Next | SessionKey::Previous => {
+                if self.step_focus(key == SessionKey::Next) {
+                    Outcome::Repaint
+                } else {
+                    Outcome::Ignored
+                }
+            }
+            SessionKey::Activate => self.activate(self.focus, shift),
+        }
+    }
+
+    /// Pointer, keyboard and AT-SPI activation share this one gate.
+    pub fn activate(&mut self, index: usize, shift: bool) -> Outcome {
+        let Some(&choice) = self.choices().get(index) else {
+            return Outcome::Ignored;
+        };
+        self.focus = index;
+        if choice == Choice::Cancel {
+            return Outcome::Close;
+        }
+        if self.busy {
+            self.notice = Some(BUSY_NOTICE);
+            return Outcome::Repaint;
+        }
+        match self.availability(choice) {
+            Avail::Loading => {
+                self.notice = Some(LOADING_NOTICE);
+                return Outcome::Repaint;
+            }
+            Avail::Disabled(reason) => {
+                self.notice = Some(reason);
+                return Outcome::Repaint;
+            }
+            Avail::Enabled | Avail::NeedsAuth => {}
+        }
+        let request = match choice {
+            Choice::StandBy if shift => {
+                if !self.hibernate_available() {
+                    // Never silently fall back to a different power state.
+                    self.notice = Some("Hibernate is not available on this computer");
+                    return Outcome::Repaint;
+                }
+                Request::Power(PowerVerb::Hibernate)
+            }
+            Choice::StandBy => Request::Power(PowerVerb::Suspend),
+            Choice::TurnOff => Request::Power(PowerVerb::PowerOff),
+            Choice::Restart => Request::Power(PowerVerb::Reboot),
+            Choice::LogOff => Request::LogOff,
+            Choice::Cancel => return Outcome::Close,
+        };
+        self.busy = true;
+        self.notice = Some(BUSY_NOTICE);
+        Outcome::Run(request)
+    }
+
+    /// The backend answered a confirmed request. True means close (success);
+    /// a failure stays visible with its notice and the dialog stays usable.
+    pub fn finish(&mut self, result: Result<(), &'static str>) -> bool {
+        self.busy = false;
+        match result {
+            Ok(()) => true,
+            Err(notice) => {
+                self.notice = Some(notice);
+                false
+            }
+        }
+    }
+}
+
+fn reason_text(code: Option<&str>) -> &'static str {
+    match code {
+        Some("nested") => "Unavailable in preview sessions",
+        Some("not-permitted") => "Not permitted on this system",
+        Some("not-supported") => "Not supported by this computer",
+        Some("timeout") => "The power service did not answer",
+        _ => "Power service unavailable",
+    }
+}
+
+/// Parse `ricebowl de power --query` JSON. Anything unexpected disables the
+/// button with a reason; nothing is ever guessed as available.
+pub fn parse_power_report(raw: &[u8]) -> Result<Power, &'static str> {
+    const UNAVAILABLE: &str = "Power service unavailable";
+    if raw.len() > 4096 {
+        return Err(UNAVAILABLE);
+    }
+    let value: serde_json::Value = serde_json::from_slice(raw).map_err(|_| UNAVAILABLE)?;
+    if value
+        .get("power_version")
+        .and_then(serde_json::Value::as_u64)
+        != Some(1)
+        || value.get("ok").and_then(serde_json::Value::as_bool) != Some(true)
+    {
+        return Err(UNAVAILABLE);
+    }
+    let actions = value
+        .pointer("/query/actions")
+        .and_then(serde_json::Value::as_object)
+        .ok_or(UNAVAILABLE)?;
+    let read = |name: &str| -> Avail {
+        let Some(entry) = actions.get(name) else {
+            return Avail::Disabled(reason_text(None));
+        };
+        match entry.get("state").and_then(serde_json::Value::as_str) {
+            Some("enabled") => Avail::Enabled,
+            Some("needs-auth") => Avail::NeedsAuth,
+            _ => Avail::Disabled(reason_text(
+                entry.get("reason").and_then(serde_json::Value::as_str),
+            )),
+        }
+    };
+    Ok(Power {
+        suspend: read("suspend"),
+        poweroff: read("poweroff"),
+        reboot: read("reboot"),
+        hibernate: read("hibernate"),
+    })
+}
+
+/// Parse `ricebowl de power --action` JSON into success or a fixed notice.
+pub fn parse_action_result(raw: &[u8], verb: &str) -> Result<(), &'static str> {
+    let value: serde_json::Value = serde_json::from_slice(&raw[..raw.len().min(4096)])
+        .map_err(|_| "Request failed; nothing was confirmed")?;
+    if value.get("ok").and_then(serde_json::Value::as_bool) == Some(true)
+        && value.get("action").and_then(serde_json::Value::as_str) == Some(verb)
+    {
+        return Ok(());
+    }
+    Err(
+        match value
+            .pointer("/error/code")
+            .and_then(serde_json::Value::as_str)
+        {
+            Some("denied") => "Permission denied; nothing was changed",
+            Some("timeout") => "The system did not answer in time",
+            Some("nested") => "Unavailable in preview sessions",
+            _ => "Request refused; nothing was changed",
+        },
+    )
 }
 
 pub fn position(output: (u32, u32), panel: u32, top: bool) -> Option<(u32, u32)> {
@@ -1552,5 +1931,216 @@ mod file_dialog_tests {
         assert!(!state.erase());
         assert!(!state.delete());
         assert_eq!(hit(130.0, 125.0, Kind::FileTrash), None);
+    }
+
+    fn ready_turn_off() -> State {
+        let mut state = State::new(Kind::TurnOff);
+        state.set_power(Power::all(Avail::Enabled));
+        state
+    }
+
+    #[test]
+    fn turn_off_opens_on_cancel_and_nothing_runs_without_activation() {
+        let mut state = State::new(Kind::TurnOff);
+        assert_eq!(
+            state.choices(),
+            [
+                Choice::StandBy,
+                Choice::TurnOff,
+                Choice::Restart,
+                Choice::Cancel
+            ]
+        );
+        assert_eq!(state.focus, 3);
+        // Still loading: no focus target, and Enter on Cancel only closes.
+        assert_eq!(state.session_key(SessionKey::Next, false), Outcome::Ignored);
+        assert_eq!(state.session_status(), LOADING_NOTICE);
+        assert_eq!(
+            state.session_key(SessionKey::Activate, false),
+            Outcome::Close
+        );
+        assert_eq!(state.activate(1, false), Outcome::Repaint);
+        assert_eq!(state.notice, Some(LOADING_NOTICE));
+        // A late query answer only updates state; it never runs anything.
+        state.set_power(Power::all(Avail::Enabled));
+        assert!(!state.busy);
+        assert_eq!(state.session_key(SessionKey::Cancel, false), Outcome::Close);
+        assert!(State::new(Kind::Run).choices().is_empty());
+    }
+
+    #[test]
+    fn keyboard_tab_and_arrows_cycle_then_enter_runs_exactly_the_focused_verb() {
+        let mut state = ready_turn_off();
+        assert_eq!(state.session_key(SessionKey::Next, false), Outcome::Repaint);
+        assert_eq!(state.focus, 0); // wraps Cancel -> Stand By
+        assert_eq!(
+            state.session_key(SessionKey::Previous, false),
+            Outcome::Repaint
+        );
+        assert_eq!(state.focus, 3);
+        state.session_key(SessionKey::Previous, false);
+        state.session_key(SessionKey::Previous, false);
+        assert_eq!(state.choices()[state.focus], Choice::TurnOff);
+        assert_eq!(
+            state.session_key(SessionKey::Activate, false),
+            Outcome::Run(Request::Power(PowerVerb::PowerOff))
+        );
+        assert!(state.busy);
+        // A second Enter while the request runs never starts another one.
+        assert_eq!(
+            state.session_key(SessionKey::Activate, false),
+            Outcome::Repaint
+        );
+        assert_eq!(state.notice, Some(BUSY_NOTICE));
+        assert!(!state.finish(Err("Permission denied; nothing was changed")));
+        assert_eq!(
+            state.session_status(),
+            "Permission denied; nothing was changed"
+        );
+        assert_eq!(
+            state.activate(2, false),
+            Outcome::Run(Request::Power(PowerVerb::Reboot))
+        );
+        assert!(state.finish(Ok(())));
+        assert_eq!(
+            ready_turn_off().activate(0, false),
+            Outcome::Run(Request::Power(PowerVerb::Suspend))
+        );
+    }
+
+    #[test]
+    fn disabled_buttons_show_reasons_are_skipped_and_never_run() {
+        let mut state = State::new(Kind::TurnOff);
+        state.set_power(Power {
+            suspend: Avail::Disabled("Not supported by this computer"),
+            poweroff: Avail::NeedsAuth,
+            reboot: Avail::Disabled("Not permitted on this system"),
+            hibernate: Avail::Disabled("Not supported by this computer"),
+        });
+        assert_eq!(state.session_key(SessionKey::Next, false), Outcome::Repaint);
+        assert_eq!(state.choices()[state.focus], Choice::TurnOff);
+        assert_eq!(
+            state.session_status(),
+            "The system will ask for authorization."
+        );
+        state.session_key(SessionKey::Next, false);
+        assert_eq!(state.choices()[state.focus], Choice::Cancel);
+        assert_eq!(state.activate(2, false), Outcome::Repaint);
+        assert_eq!(state.session_status(), "Not permitted on this system");
+        assert_eq!(state.activate(0, false), Outcome::Repaint);
+        assert!(!state.busy);
+        // Shift + Stand By never falls back to suspend without hibernate.
+        let mut shifted = ready_turn_off();
+        shifted.power.hibernate = Avail::NeedsAuth;
+        assert_eq!(shifted.activate(0, true), Outcome::Repaint);
+        assert!(!shifted.busy);
+        shifted.power.hibernate = Avail::Enabled;
+        assert_eq!(
+            shifted.activate(0, true),
+            Outcome::Run(Request::Power(PowerVerb::Hibernate))
+        );
+        // Nested: every power button disabled with the reason.
+        let mut nested = State::new(Kind::TurnOff);
+        nested.set_power(Power::all(Avail::Disabled(
+            "Unavailable in preview sessions",
+        )));
+        for index in 0..3 {
+            assert_eq!(nested.activate(index, false), Outcome::Repaint);
+            assert_eq!(nested.notice, Some("Unavailable in preview sessions"));
+        }
+        // Focus can only reach Cancel, and stays there.
+        assert_eq!(
+            nested.session_key(SessionKey::Next, false),
+            Outcome::Repaint
+        );
+        assert_eq!(nested.choices()[nested.focus], Choice::Cancel);
+        assert_eq!(
+            nested.session_key(SessionKey::Next, false),
+            Outcome::Ignored
+        );
+    }
+
+    #[test]
+    fn log_off_has_no_switch_user_and_honours_the_existing_guard() {
+        let mut state = State::new(Kind::LogOff);
+        assert_eq!(state.choices(), [Choice::LogOff, Choice::Cancel]);
+        assert_eq!(state.focus, 1);
+        assert_eq!(state.activate(0, false), Outcome::Repaint);
+        assert_eq!(state.notice, Some("Unavailable in preview sessions"));
+        state.logoff_enabled = true;
+        state.focus = 1;
+        assert_eq!(
+            state.session_key(SessionKey::Previous, false),
+            Outcome::Repaint
+        );
+        assert_eq!(
+            state.session_key(SessionKey::Activate, false),
+            Outcome::Run(Request::LogOff)
+        );
+        // Non-session dialogs ignore session keys.
+        assert_eq!(
+            State::new(Kind::Run).session_key(SessionKey::Activate, false),
+            Outcome::Ignored
+        );
+    }
+
+    #[test]
+    fn session_hit_geometry() {
+        assert_eq!(hit(112.0, 100.0, Kind::TurnOff), Some(Hit::Choice(0)));
+        assert_eq!(hit(224.0, 100.0, Kind::TurnOff), Some(Hit::Choice(1)));
+        assert_eq!(hit(336.0, 149.0, Kind::TurnOff), Some(Hit::Choice(2)));
+        assert_eq!(hit(168.0, 100.0, Kind::TurnOff), None);
+        assert_eq!(hit(380.0, 200.0, Kind::TurnOff), Some(Hit::Cancel));
+        assert_eq!(hit(420.0, 18.0, Kind::TurnOff), Some(Hit::Cancel));
+        assert_eq!(hit(280.0, 200.0, Kind::TurnOff), None);
+        assert_eq!(hit(224.0, 100.0, Kind::LogOff), Some(Hit::Choice(0)));
+        assert_eq!(hit(112.0, 100.0, Kind::LogOff), None);
+        assert_eq!(hit(f64::NAN, 100.0, Kind::LogOff), None);
+    }
+
+    #[test]
+    fn backend_json_maps_states_and_errors_to_fixed_text() {
+        let raw = br#"{"power_version":1,"ok":true,"query":{"nested":false,"actions":{
+            "suspend":{"state":"enabled","logind":"yes","reason":null},
+            "poweroff":{"state":"needs-auth","logind":"challenge","reason":null},
+            "reboot":{"state":"disabled","logind":"no","reason":"not-permitted"},
+            "hibernate":{"state":"bogus","reason":"<script>"}}}}"#;
+        let power = parse_power_report(raw).unwrap();
+        assert_eq!(power.suspend, Avail::Enabled);
+        assert_eq!(power.poweroff, Avail::NeedsAuth);
+        assert_eq!(
+            power.reboot,
+            Avail::Disabled("Not permitted on this system")
+        );
+        assert_eq!(
+            power.hibernate,
+            Avail::Disabled("Power service unavailable")
+        );
+        for bad in [
+            &b"not json"[..],
+            br#"{"power_version":2,"ok":true}"#,
+            br#"{"power_version":1,"ok":false}"#,
+        ] {
+            assert!(parse_power_report(bad).is_err());
+        }
+        assert!(parse_power_report(&vec![b' '; 5000]).is_err());
+        assert_eq!(
+            parse_action_result(
+                br#"{"power_version":1,"ok":true,"action":"reboot"}"#,
+                "reboot"
+            ),
+            Ok(())
+        );
+        // A success for a different verb is not a success.
+        assert!(parse_action_result(br#"{"ok":true,"action":"suspend"}"#, "reboot").is_err());
+        assert_eq!(
+            parse_action_result(br#"{"ok":false,"error":{"code":"denied"}}"#, "reboot"),
+            Err("Permission denied; nothing was changed")
+        );
+        assert_eq!(
+            parse_action_result(br#"{"ok":false,"error":{"code":"timeout"}}"#, "reboot"),
+            Err("The system did not answer in time")
+        );
+        assert!(parse_action_result(b"", "reboot").is_err());
     }
 }

@@ -84,7 +84,12 @@ def parser() -> argparse.ArgumentParser:
         "audio-devices", "audio-default",
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
-        "luna-sounds", "luna-sounds-on", "luna-sounds-off"))
+        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "power"))
+    de.add_argument("--query", action="store_true",
+                    help="de power: read-only logind Turn Off options as JSON")
+    de.add_argument("--action", dest="power_action",
+                    choices=("suspend", "poweroff", "reboot", "hibernate", "log-off"),
+                    help="de power: one explicitly confirmed session/power action (JSON result)")
     de.add_argument("--json", action="store_true", help="Read-only machine-readable preflight")
     de.add_argument("--nested", action="store_true",
                     help="Explicitly test a separate labwc session inside an active desktop")
@@ -939,6 +944,35 @@ def main(argv: list[str] | None = None) -> int:
                 state = "on" if luna_sounds.enabled() else "off"
                 player = luna_sounds.player() or "none (install pipewire-bin or pulseaudio-utils)"
                 print(f"XP Luna sounds: {state} (next Luna login); player: {player}")
+                return 0
+            if args.power_action is not None or args.query:
+                if args.action != "power":
+                    raise ValueError("--query/--action only apply to de power")
+            if args.action == "power":
+                # Fixed argv, JSON only: used by the native Luna Turn Off /
+                # Log Off dialogs after an explicit button confirmation.
+                if args.query == (args.power_action is not None) or args.recipe \
+                        or args.panel != "waybar" or args.output:
+                    raise ValueError("de power takes exactly one of --query or --action")
+                from .de import settings_backend as power
+                try:
+                    if args.query:
+                        report = {"power_version": 1, "ok": True,
+                                  "query": power.power_query(nested=args.nested)}
+                    else:
+                        if args.power_action == "log-off":
+                            power.log_off(nested=args.nested)
+                        else:
+                            power.power_action(args.power_action, nested=args.nested)
+                        report = {"power_version": 1, "ok": True, "action": args.power_action}
+                except power.SettingsError as exc:
+                    code = ("denied" if isinstance(exc, power.SettingsDenied)
+                            else "timeout" if isinstance(exc, power.PowerTimeout)
+                            else "nested" if "nested" in str(exc) else "failed")
+                    print(json.dumps({"power_version": 1, "ok": False,
+                                      "error": {"code": code, "message": str(exc)}}))
+                    return 2
+                print(json.dumps(report))
                 return 0
             if args.action == "lock":
                 if args.nested or args.recipe or args.panel != "waybar" or args.json:
