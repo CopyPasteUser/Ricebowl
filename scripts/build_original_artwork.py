@@ -17,7 +17,7 @@ any operating system's logo, hero wallpaper or stock photograph:
                                       raster version of the bowl-of-light scene
 * ``assets/wallpapers/luna-hills.jpg``
                                       layered, terraced rice-hill ridges at dusk
-                                      (many receding ridges, streak clouds and a
+                                      (many receding ridges, soft clouds and a
                                       low sun; not one hill under a cumulus sky)
 * ``assets/ricebowl-chrome-start.svg``
                                       launcher circle with a bowl glyph in the
@@ -231,7 +231,7 @@ def ten_wallpaper(variant: str = "blue"):
 
 
 def luna_hills():
-    """Terraced rice hills at dusk: five receding ridges, streak clouds and a low sun."""
+    """Terraced rice hills at dusk: five receding ridges, soft puffy clouds and a low sun."""
     Image, _chops, ImageDraw, ImageFilter = _pillow()
     scale = 2
     w, h = W * scale, H * scale
@@ -254,15 +254,26 @@ def luna_hills():
                                 fill=(255, 250, 226, 255))
     sky = Image.alpha_composite(sky, sun.filter(ImageFilter.GaussianBlur(2 * scale)))
 
-    clouds = Image.new("RGBA", (w, h), (255, 240, 236, 0))
+    # Soft puffy clouds: each is a short row of overlapping discs (a bright
+    # crown, a flatter blue-grey underside), then blurred. Deliberately small
+    # and high so the horizon stays warm and the ridges stay the subject.
+    clouds = Image.new("RGBA", (w, h), (255, 252, 248, 0))  # same hue as the discs: no dark fringe
     cd = ImageDraw.Draw(clouds)
-    for x, y, rx, ry, alpha in ((1330, 150, 520, 9, 150), (1500, 188, 360, 6, 120),
-                                (1150, 232, 430, 8, 110), (1650, 262, 300, 5, 120),
-                                (780, 330, 380, 7, 90), (1400, 370, 520, 8, 95),
-                                (300, 120, 250, 5, 90), (1010, 445, 420, 6, 80)):
-        cd.ellipse(((x - rx) * scale, (y - ry) * scale, (x + rx) * scale, (y + ry) * scale),
-                   fill=(255, 240, 236, alpha))
-    sky = Image.alpha_composite(sky, clouds.filter(ImageFilter.GaussianBlur(5 * scale)))
+    for cx, cy, span, alpha in ((1450, 170, 330, 235), (1700, 300, 210, 200),
+                                (520, 130, 260, 220), (900, 300, 190, 175),
+                                (1180, 440, 240, 150), (210, 330, 170, 160)):
+        base_r = span // 6
+        for k in range(7):
+            u = k / 6
+            rx = cx - span // 2 + int(u * span)
+            r = int(base_r * (1.0 + 0.9 * math.sin(math.pi * u)))
+            cd.ellipse(((rx - r) * scale, (cy - r) * scale, (rx + r) * scale, (cy + r // 3) * scale),
+                       fill=(255, 252, 248, alpha))
+        # flat blue-grey underside
+        cd.ellipse(((cx - span // 2 + base_r) * scale, (cy + base_r // 3) * scale,
+                    (cx + span // 2 - base_r) * scale, (cy + base_r) * scale),
+                   fill=(226, 236, 248, alpha * 2 // 3))
+    sky = Image.alpha_composite(sky, clouds.filter(ImageFilter.GaussianBlur(6 * scale)))
 
     # (baseline y, amplitude, waves [(wavelength, phase, weight)], top colour, bottom colour, terraces)
     layers = (
@@ -297,9 +308,9 @@ def luna_hills():
                 curve = [(x, y + shift) for x, y in points]
                 if min(y for _x, y in curve) > h:
                     break
-                lines.line(curve, fill=(255, 240, 170, 34), width=2 * scale)
+                lines.line(curve, fill=(255, 240, 170, 14), width=scale)
                 lines.line([(x, y + shift + 3 * scale) for x, y in curve],
-                           fill=(10, 60, 40, 30), width=2 * scale)
+                           fill=(10, 60, 40, 12), width=scale)
         layer.putalpha(mask)
         rim = Image.new("RGBA", (w, h))
         ImageDraw.Draw(rim).line(points, fill=(255, 238, 190, 70), width=2 * scale)

@@ -90,7 +90,7 @@ def _glyph_mask(kind: str) -> Image.Image:
                        fill=0)
 
     if kind == "iconify":
-        draw.rectangle([_s(5), _s(13), _s(12) - 1, _s(16) - 1], fill=255)
+        draw.rectangle([_s(5), _s(13), _s(14) - 1, _s(16.5) - 1], fill=255)
     elif kind == "max":
         box(5, 5, 16, 16, 3, 1.5)
     elif kind == "max_toggled":

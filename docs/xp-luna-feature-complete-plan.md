@@ -125,7 +125,7 @@ See the roadmap LX2 entry.
 | Quick Launch | P | Fixed `applications/terminal/show-desktop` glyphs (`main.rs:8745-8790`, `luna_taskbar.rs:97`); no browser/user items | recipe vocabulary (LX0) + `desktop:` ids |
 | Tray (SNI) | E | `tray.rs`, popup `luna-tray-popup` capture | — |
 | Clock | P | 12/24 h `luna_clock.rs:36-40`, calendar popup on click `main.rs:14956`; no hover date tooltip (no tooltip primitive in RicePlate) | `main.rs` + small `tooltip` primitive in core |
-| Start button | P | 94 px, label `start` regular weight (`xp-luna-columns.json:24-30`); XP: bold-italic, ~100 × 30 | `panel_chrome.rs:199` · font |
+| Start button | E | 94 px full-height anti-aliased capsule (flat left, round right), tilted four-colour RiceBowl seal, bold-italic `start` label with shadow, distinct hover/pressed faces; 30 Nov 2026 Lane V | `luna_chrome.rs` |
 | Panel height | P | 40 px (recipe allows 28–64, `recipes.py:621`); XP is 30 px. Owner decision D3 (touch targets vs fidelity) | recipe |
 
 ### 3.5 Start menu (item 5)
