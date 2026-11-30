@@ -322,8 +322,21 @@ fn header_hit(x: f64, y: f64, size: (u32, u32)) -> Option<Hit> {
     })
 }
 
+/// XP's `MenuShowDelay` default: a submenu opens after the pointer rests
+/// on its anchor this long, so a diagonal move to another row is not hijacked.
+pub const CASCADE_OPEN_DELAY: Duration = Duration::from_millis(400);
+
+/// Start cascades that open from a hovered anchor row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cascade {
+    Programs,
+    Recent,
+}
+
 #[derive(Debug, Default)]
 pub struct MenuState {
+    /// Anchor the pointer rests on, and when its cascade opens.
+    hover_pending: Option<(Cascade, Instant)>,
     pub visible: bool,
     pub group: usize,
     pub selected: usize,
@@ -814,6 +827,7 @@ impl MenuState {
         self.selected = 0;
         self.notice = None;
         self.footer_hover = None;
+        self.hover_pending = None;
         self.view = View::Groups;
         self.search.clear();
         self.preedit = None;
@@ -821,6 +835,7 @@ impl MenuState {
     }
 
     pub fn close(&mut self) {
+        self.hover_pending = None;
         self.start = StartFlyout::default();
         self.visible = false;
         self.search.clear();
@@ -2043,6 +2058,45 @@ impl MenuState {
             recent: true,
             ..StartFlyout::default()
         };
+    }
+
+    /// The pointer is over a cascade anchor (`Some`) or anywhere else
+    /// (`None`). Starts, keeps or cancels the open delay; never restarts it
+    /// for repeated motion on the same anchor. Returns whether state changed.
+    pub fn hover_cascade_anchor(&mut self, anchor: Option<Cascade>, now: Instant) -> bool {
+        let open = |state: &Self, cascade| match cascade {
+            Cascade::Programs => state.start.programs && state.view == View::Programs,
+            Cascade::Recent => state.start.recent,
+        };
+        let target = anchor.filter(|cascade| !open(self, *cascade));
+        match (target, self.hover_pending) {
+            (None, None) => false,
+            (None, Some(_)) => {
+                self.hover_pending = None;
+                true
+            }
+            (Some(cascade), Some((pending, _))) if cascade == pending => false,
+            (Some(cascade), _) => {
+                self.hover_pending = Some((cascade, now + CASCADE_OPEN_DELAY));
+                true
+            }
+        }
+    }
+
+    /// When the main loop must wake to open a hovered cascade.
+    pub fn hover_deadline(&self) -> Option<Instant> {
+        self.hover_pending.map(|(_, due)| due)
+    }
+
+    /// The cascade whose delay has elapsed, if any (consumed).
+    pub fn take_hover_due(&mut self, now: Instant) -> Option<Cascade> {
+        match self.hover_pending {
+            Some((cascade, due)) if now >= due && self.visible => {
+                self.hover_pending = None;
+                Some(cascade)
+            }
+            _ => None,
+        }
     }
 
     pub fn close_flyouts(&mut self) {
@@ -4487,6 +4541,54 @@ mod tests {
         }
         assert_eq!(pinned, spare);
         assert_eq!(state.pins.len(), spare);
+    }
+
+    #[test]
+    fn cascade_opens_only_after_the_xp_hover_delay_and_cancels_on_leave() {
+        let t0 = Instant::now();
+        let mut state = MenuState::default();
+        state.open();
+        assert_eq!(state.hover_deadline(), None);
+        assert!(state.hover_cascade_anchor(Some(Cascade::Programs), t0));
+        assert_eq!(state.hover_deadline(), Some(t0 + CASCADE_OPEN_DELAY));
+        // Motion on the same anchor must not restart the delay.
+        assert!(
+            !state.hover_cascade_anchor(Some(Cascade::Programs), t0 + Duration::from_millis(300))
+        );
+        assert_eq!(state.hover_deadline(), Some(t0 + CASCADE_OPEN_DELAY));
+        // Too early: nothing opens.
+        assert_eq!(state.take_hover_due(t0 + Duration::from_millis(399)), None);
+        // Due: opens once, then is consumed.
+        assert_eq!(
+            state.take_hover_due(t0 + CASCADE_OPEN_DELAY),
+            Some(Cascade::Programs)
+        );
+        assert_eq!(state.take_hover_due(t0 + CASCADE_OPEN_DELAY), None);
+        // A diagonal pass over another row cancels, and a new anchor restarts.
+        assert!(state.hover_cascade_anchor(Some(Cascade::Recent), t0));
+        assert!(state.hover_cascade_anchor(None, t0 + Duration::from_millis(100)));
+        assert_eq!(state.take_hover_due(t0 + Duration::from_secs(5)), None);
+        assert!(state.hover_cascade_anchor(Some(Cascade::Programs), t0));
+        assert!(state.hover_cascade_anchor(Some(Cascade::Recent), t0 + Duration::from_millis(200)));
+        assert_eq!(
+            state.hover_deadline(),
+            Some(t0 + Duration::from_millis(200) + CASCADE_OPEN_DELAY)
+        );
+        // Closing the menu drops a pending open.
+        state.close();
+        assert_eq!(state.hover_deadline(), None);
+    }
+
+    #[test]
+    fn an_already_open_cascade_has_no_pending_hover_open() {
+        let t0 = Instant::now();
+        let mut state = MenuState::default();
+        state.open();
+        state.show_programs_cascade();
+        assert!(!state.hover_cascade_anchor(Some(Cascade::Programs), t0));
+        assert_eq!(state.hover_deadline(), None);
+        // Another anchor still waits for its own delay.
+        assert!(state.hover_cascade_anchor(Some(Cascade::Recent), t0));
     }
 
     #[test]

@@ -1526,6 +1526,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .and_then(|w| w.next_deadline())
                 .map(|at| at.saturating_duration_since(Instant::now())),
             app.notification_state.refresh_timeout(Instant::now()),
+            app.menu_state
+                .hover_deadline()
+                .map(|at| at.saturating_duration_since(Instant::now())),
             // Only while a Start-menu launch helper is pending: wake briefly
             // to learn whether it failed. Idle shells keep no poll.
             (!app.app_launches.is_empty() || !app.helper_launches.is_empty())
@@ -1540,6 +1543,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .unwrap_or_else(next_clock_timeout);
         event_loop.dispatch(Some(timeout), &mut app)?;
         app.process_clipboard_paste(&qh);
+        app.process_menu_hover(&qh);
         // Only a genuinely unbound primary needs a mirror after the bounded
         // leave/enter handoff. Avoid creating and immediately destroying
         // focusable mirror panels during ordinary compositor reconfiguration.
@@ -8670,6 +8674,21 @@ impl RicePlate {
         }
     }
 
+    /// Open the cascade whose hover delay elapsed (Start menu only).
+    fn process_menu_hover(&mut self, qh: &QueueHandle<Self>) {
+        let Some(cascade) = self.menu_state.take_hover_due(Instant::now()) else {
+            return;
+        };
+        match cascade {
+            native_menu::Cascade::Programs => {
+                self.menu_state.show_programs_cascade();
+                self.menu_state.selected = 0;
+            }
+            native_menu::Cascade::Recent => self.menu_state.show_recent(),
+        }
+        self.redraw_menu(qh);
+    }
+
     /// LX4 Start pointer: hover opens cascades (XP), the wheel scrolls a
     /// cascade column, clicks on cascade rows launch/open. Returns whether
     /// to repaint. Left/right presses on base tiles fall through to the
@@ -8692,7 +8711,10 @@ impl RicePlate {
                 }
                 false
             }
-            PointerEventKind::Leave { .. } => self.menu_state.footer_hover.take().is_some(),
+            PointerEventKind::Leave { .. } => {
+                self.menu_state.hover_cascade_anchor(None, Instant::now());
+                self.menu_state.footer_hover.take().is_some()
+            }
             PointerEventKind::Motion { .. } | PointerEventKind::Enter { .. } => {
                 let hovered = match hit {
                     Some(MenuHit::FooterLock | MenuHit::FooterLogout | MenuHit::FooterTurnOff) => {
@@ -8715,25 +8737,21 @@ impl RicePlate {
                         let tile = tiles.iter().find(|tile| tile.index == index);
                         let action = tile.map(|tile| tile.action);
                         let right = tile.is_some_and(|tile| tile.x >= native_menu::COLUMNS_SPLIT);
-                        match action {
-                            Some("applications") => {
-                                self.menu_state.show_programs_cascade();
-                                self.menu_state.selected = 0;
-                                changed = true;
-                            }
-                            Some("recent-documents") if !self.menu_state.flyout().recent => {
-                                self.menu_state.show_recent();
-                                changed = true;
-                            }
-                            Some("recent-documents") => {}
-                            _ if self.menu_state.flyout().recent && right => {
-                                self.menu_state.close_flyouts();
-                                changed = true;
-                            }
-                            _ => {}
+                        let anchor = match action {
+                            Some("applications") => Some(native_menu::Cascade::Programs),
+                            Some("recent-documents") => Some(native_menu::Cascade::Recent),
+                            _ => None,
+                        };
+                        // XP opens a submenu only after the pointer rests on
+                        // its anchor; leaving cancels the pending open.
+                        changed |= self.menu_state.hover_cascade_anchor(anchor, Instant::now());
+                        if anchor.is_none() && self.menu_state.flyout().recent && right {
+                            self.menu_state.close_flyouts();
+                            changed = true;
                         }
                     }
                     Some(MenuHit::StartBase(index)) => {
+                        self.menu_state.hover_cascade_anchor(None, Instant::now());
                         let tiles = self.menu_state.start_tiles(menu);
                         if let Some(tile) = tiles.iter().find(|tile| tile.index == index) {
                             if tile.action != "applications" && tile.x < native_menu::COLUMNS_SPLIT
