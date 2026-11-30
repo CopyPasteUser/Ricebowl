@@ -177,8 +177,8 @@ Close (`native_menu.rs:20-23`, `main.rs:10816-10832`).
 | Aspect | State | Evidence / gap |
 | --- | --- | --- |
 | Label style white + shadow, cobalt selection | E | `main.rs:11474-11520`; captures confirm white labels |
-| Right-click menu | P | labwc root menu: Arrange Icons, New Folder, Refresh, Properties (`recipes.py:1476-1495`) **followed by the rice's Programs/Places/Session submenus** (`:1496-1518`) — not XP. Missing: Arrange Icons By ▸ (Name/Type/Modified, Auto Arrange), New ▸ Shortcut/Text Document, Paste. Properties → Luna settings `appearance` (`main.rs:3750`) — E |
-| Selection rectangle | M | none; icons are separate 104×88 layer surfaces and the wallpaper is `swaybg`, so no surface receives empty-desktop drags (design decision D4) |
+| Right-click menu | P | (now the native RicePlate desktop menu, same rows as LX6, see D4 note; was) labwc root menu: Arrange Icons, New Folder, Refresh, Properties (`recipes.py:1476-1495`) **followed by the rice's Programs/Places/Session submenus** (`:1496-1518`) — not XP. Missing: Arrange Icons By ▸ (Name/Type/Modified, Auto Arrange), New ▸ Shortcut/Text Document, Paste. Properties → Luna settings `appearance` (`main.rs:3750`) — E |
+| Selection rectangle | E | `desktop_pointer.rs` + a transparent per-output Bottom layer under the icons (D4 reversed, below); left-drag on empty desktop draws the XP rectangle and selects the icons it covers; Escape cancels |
 | Keyboard nav / type-to-select / multi-select | E | `desktop_selection.rs`, roadmap :394, :642 |
 
 ### 3.8 Alt+Tab and lock (item 8)
@@ -394,7 +394,7 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
   Name, Refresh, New > Folder / Text Document, Properties. New real IPC
   `new-text-document` (`O_EXCL|O_NOFOLLOW`); Arrange orders shortcut icons by
   name. Absent by design: Type/Size/Modified, Auto Arrange, New > Shortcut,
-  Paste, selection rectangle. Smoke `luna-taskbar-menu` on labwc 0.7.1/0.7.2.
+  Paste. (The selection rectangle was added later, see D4.) Smoke `luna-taskbar-menu` on labwc 0.7.1/0.7.2.
 
 ### LX7 — Balloons, lock screen, Alt+Tab font (system lane) · S
 * Files: `notification_prefs.py`/`session.py` (Luna Mako section),
@@ -448,8 +448,27 @@ CI receipt per `docs/de-integration-governance.md`, labwc smokes on **both**
   proven by a test, a private dconf profile. Never run global `gsettings set`.
   Whatever cannot be applied session-only is reported honestly as unstyled.
 * **D3 = 30 px taskbar** for Luna at scale 1 (scaled with the output).
-* **D4 = no.** No RicePlate-owned wallpaper surface and no selection
+* **D4 = no (superseded 30 Nov 2026, see below).** No RicePlate-owned wallpaper surface and no selection
   rectangle in this phase; documented as a platform difference.
+* **D4 reversed (30 Nov 2026, owner request): XP desktop pointer behaviour.**
+  The wallpaper stays `swaybg`'s; RicePlate instead adds one fully transparent
+  Bottom-layer surface per output, created BELOW the icons, that receives
+  empty-desktop input (its buffer is never written except while a band is
+  drawn, so no resident memory). Consequences: left-drag draws the selection
+  rectangle and selects every icon it overlaps (Ctrl keeps the old selection);
+  right-click on empty desktop opens the native Luna desktop menu (Arrange
+  Icons By Name, Refresh, New Folder, New Text Document, Properties; same
+  handlers as the private IPC) and replaces the labwc root menu in the native
+  Luna session; right-click on an icon still opens the shortcut menu. Icon drag
+  snaps on drop to the layout grid (112x96 cells, origin 8 px / panel+8 px,
+  nearest FREE cell; XP's own 75x75 grid does not fit the 104x88 icon
+  surfaces) and persists in the private layout file; a release beyond the
+  output edge cancels. Escape cancels a band or drag through a bounded 8x8
+  keyboard witness that lives only for the gesture (needs a seat keyboard).
+  Not done: middle-click labwc client list on the desktop, Auto Arrange, grid
+  toggle, and a wallpaper drawn by RicePlate (needs a JPEG decoder; swaybg is
+  still required, see the session warning when it is missing). Smoke
+  `luna-desktop-pointer` on labwc 0.7.1/0.7.2.
 * **D5 = yes.** Wine's LGPL Tahoma (`fonts-wine`) is a runtime Recommends,
   never embedded, with Liberation Sans fallback.
 

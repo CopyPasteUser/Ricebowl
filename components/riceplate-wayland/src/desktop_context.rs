@@ -106,6 +106,94 @@ pub fn details(action: &str) -> (&'static str, &'static str) {
     }
 }
 
+/// The Luna empty-desktop menu reuses the shortcut menu's five bounded rows.
+/// Row N is the same slot, relabelled and mapped to a real desktop command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RootCommand {
+    ArrangeByName,
+    Refresh,
+    NewFolder,
+    NewTextDocument,
+    Properties,
+}
+
+pub fn root_command(action: Action) -> RootCommand {
+    match action {
+        Action::Open => RootCommand::ArrangeByName,
+        Action::NextDisplay => RootCommand::Refresh,
+        Action::AllDisplays => RootCommand::NewFolder,
+        Action::ResetPosition => RootCommand::NewTextDocument,
+        Action::Properties => RootCommand::Properties,
+    }
+}
+
+pub fn root_label(action: Action) -> &'static str {
+    match root_command(action) {
+        RootCommand::ArrangeByName => "Arrange Icons By Name",
+        RootCommand::Refresh => "Refresh",
+        RootCommand::NewFolder => "New Folder",
+        RootCommand::NewTextDocument => "New Text Document",
+        RootCommand::Properties => "Properties",
+    }
+}
+
+/// Top-left of the empty-desktop menu: at the pointer, shifted back inside the
+/// output work area when it would overflow. None when the output is too small.
+pub fn root_placement(
+    pointer: (f64, f64),
+    output: (u32, u32),
+    panel: u32,
+    top: bool,
+) -> Option<(u32, u32)> {
+    if !pointer.0.is_finite() || !pointer.1.is_finite() {
+        return None;
+    }
+    let (upper, lower) = if top { (panel, 0) } else { (0, panel) };
+    let max_x = output.0.checked_sub(WIDTH)?;
+    let max_y = output.1.checked_sub(lower.saturating_add(HEIGHT))?;
+    if max_y < upper {
+        return None;
+    }
+    Some((
+        (pointer.0.max(0.0) as u32).min(max_x),
+        (pointer.1.max(0.0) as u32).clamp(upper, max_y),
+    ))
+}
+
+#[cfg(test)]
+mod root_menu_tests {
+    use super::*;
+
+    #[test]
+    fn root_menu_maps_every_row_to_a_distinct_real_command() {
+        let commands: Vec<_> = Action::ALL.iter().map(|a| root_command(*a)).collect();
+        for (i, a) in commands.iter().enumerate() {
+            for b in &commands[i + 1..] {
+                assert_ne!(a, b);
+            }
+        }
+        assert_eq!(root_label(Action::NextDisplay), "Refresh");
+        assert_ne!(root_label(Action::Open), Action::Open.label());
+    }
+
+    #[test]
+    fn root_menu_placement_stays_inside_the_work_area() {
+        assert_eq!(
+            root_placement((100.0, 100.0), (1024, 768), 30, false),
+            Some((100, 100))
+        );
+        let (x, y) = root_placement((1020.0, 760.0), (1024, 768), 30, false).unwrap();
+        assert!(x + WIDTH <= 1024 && y + HEIGHT <= 768 - 30);
+        let (_, y) = root_placement((5.0, 2.0), (1024, 768), 30, true).unwrap();
+        assert_eq!(y, 30);
+        assert_eq!(
+            root_placement((f64::NAN, 0.0), (1024, 768), 30, false),
+            None
+        );
+        assert_eq!(root_placement((0.0, 0.0), (100, 100), 30, false), None);
+    }
+}
+
 /// Position in the chosen wl_output's logical coordinates, never outside its
 /// work area; no global pointer coordinates or cross-output assumptions.
 pub fn placement(

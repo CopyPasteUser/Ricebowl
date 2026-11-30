@@ -142,39 +142,37 @@ dbus-run-session -- sh -eu -c '
     wait "$window" 2>/dev/null || :; window=
     echo "LX5: foot icon, task menu Minimize/Restore/Close PASS ($version)"
 
-    # ---- LX6: the labwc root menu on the empty desktop.
+    # ---- LX6: the Luna desktop menu on the empty desktop (native RicePlate menu:
+    # the desktop surface receives the click, so it replaces labwc root menu).
     "$clicker" --move-only 700 300 1024 768 >/dev/null; sleep 0.3
     grim "$runtime/desktop-plain.png"
     "$clicker" --right-click 700 300 1024 768 >/dev/null
     sleep 0.8
     grim "$out/xp-luna-desktop-menu-$(printf %s "$version" | sed "s/[^0-9.]//g").png"
     cp "$out/xp-luna-desktop-menu-$(printf %s "$version" | sed "s/[^0-9.]//g").png" "$runtime/desktop-menu.png"
-    # Keyboard: Down x3 = Arrange, Refresh, New; Right opens it on Folder; Return.
-    for _ in 1 2 3; do wtype -k Down; sleep 0.15; done
-    wtype -k Right; sleep 0.3
+    # Rows are 28 px from y+36: Arrange, Refresh, New Folder, New Text Document.
+    "$clicker" --move-only 760 406 1024 768 >/dev/null; sleep 0.3
     grim "$out/xp-luna-desktop-new-$(printf %s "$version" | sed "s/[^0-9.]//g").png"
-    wtype -k Return
+    "$clicker" 760 406 1024 768 >/dev/null
     count=0
     while [ ! -d "$XDG_DESKTOP_DIR/New Folder" ] && [ "$count" -lt 40 ]; do
         count=$((count + 1)); sleep 0.1
     done
     [ -d "$XDG_DESKTOP_DIR/New Folder" ] || { ls -la "$XDG_DESKTOP_DIR" >&2; fail "New > Folder created nothing"; }
-    echo "LX6: root menu New > Folder created a real folder ($version)"
+    echo "LX6: desktop menu New Folder created a real folder ($version)"
     # The same menu, New > Text Document.
     sleep 0.6
     "$clicker" --move-only 700 300 1024 768 >/dev/null; sleep 0.3
     "$clicker" --right-click 700 300 1024 768 >/dev/null
     sleep 0.8
-    for _ in 1 2 3; do wtype -k Down; sleep 0.15; done
-    wtype -k Right; sleep 0.3
-    wtype -k Down; sleep 0.15
-    wtype -k Return
+    "$clicker" --move-only 760 434 1024 768 >/dev/null; sleep 0.3
+    "$clicker" 760 434 1024 768 >/dev/null
     count=0
     while [ ! -f "$XDG_DESKTOP_DIR/New Text Document.txt" ] && [ "$count" -lt 40 ]; do
         count=$((count + 1)); sleep 0.1
     done
     [ -f "$XDG_DESKTOP_DIR/New Text Document.txt" ] || { ls -la "$XDG_DESKTOP_DIR" >&2; fail "New > Text Document created nothing"; }
-    echo "LX6: root menu New > Text Document created a real file ($version)"
+    echo "LX6: desktop menu New Text Document created a real file ($version)"
     kill -0 "$plate" || fail "RicePlate died"
     python3 "$root/scripts/luna_taskbar_menu_check.py" "$runtime" || fail "pixel checks failed"
 ' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$root"

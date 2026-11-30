@@ -40,6 +40,10 @@ impl Selection {
         self.selected.contains(&icon)
     }
 
+    pub fn indices(&self) -> Vec<usize> {
+        self.selected.iter().copied().collect()
+    }
+
     pub fn count(&self) -> usize {
         self.selected.len()
     }
@@ -135,6 +139,23 @@ impl Selection {
             .filter_map(|(index, visible)| visible.then_some(index))
             .collect();
         self.anchor = Some(anchor);
+        self.cancel();
+        before
+            .symmetric_difference(&self.selected)
+            .copied()
+            .collect()
+    }
+
+    /// Rubber-band result: exactly `wanted` (restricted to `peers`) is
+    /// selected. Returns only the changed indices, so repaints stay minimal.
+    pub fn set_exact(&mut self, wanted: &[usize], peers: &[bool]) -> Vec<usize> {
+        let before = self.selected.clone();
+        self.selected = wanted
+            .iter()
+            .copied()
+            .filter(|index| peers.get(*index).copied().unwrap_or(false))
+            .collect();
+        self.anchor = self.selected.iter().next().copied();
         self.cancel();
         before
             .symmetric_difference(&self.selected)
@@ -312,5 +333,18 @@ mod tests {
         assert!(!state.release(1, (8.0, 8.0), t)); // out of order
         assert!(!state.release(1, (8.0, 8.0), t + Duration::from_millis(651)));
         assert!(state.release(1, (8.0, 8.0), t + Duration::from_millis(660)));
+    }
+
+    #[test]
+    fn set_exact_replaces_selection_and_reports_only_changes() {
+        let mut selection = Selection::default();
+        let peers = [true, true, true, false];
+        assert_eq!(selection.set_exact(&[0, 1, 3], &peers), vec![0, 1]);
+        assert!(selection.is_selected(0) && selection.is_selected(1));
+        assert!(!selection.is_selected(3), "hidden peers are never selected");
+        assert_eq!(selection.set_exact(&[1, 2], &peers), vec![0, 2]);
+        assert_eq!(selection.count(), 2);
+        assert_eq!(selection.set_exact(&[], &peers), vec![1, 2]);
+        assert_eq!(selection.selected(), None);
     }
 }

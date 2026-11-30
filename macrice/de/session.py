@@ -1194,6 +1194,15 @@ def shell(
                 wallpaper_process = _spawn_optional_process(
                     "wallpaper", [swaybg, "--image", str(wallpaper), "--mode", "fill"],
                     env=env, spawn=spawn, background=background)
+            elif not swaybg:
+                # The wallpaper is drawn by swaybg, not by RicePlate. Never leave
+                # a bare desktop unexplained.
+                print("RiceBowl: no wallpaper: swaybg is not installed "
+                      "(install the 'swaybg' package); the desktop stays plain.",
+                      file=sys.stderr)
+            else:
+                print(f"RiceBowl: no wallpaper: image {wallpaper.name} is missing.",
+                      file=sys.stderr)
 
             # Nested previews normally inherit the parent's D-Bus. Never
             # compete for its notification name. A *separate*, explicitly

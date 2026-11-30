@@ -151,6 +151,17 @@ fn main() -> Result<(), Box<dyn Error>> {
                 std::thread::sleep(Duration::from_millis(25));
             }
         }
+        // CI-only: keep the button held at the drag end so a smoke can capture
+        // the in-flight rubber band / dragged icon. Hard-capped at 5 s, and the
+        // release below always follows.
+        if end.is_some() {
+            if let Some(hold) = std::env::var("WAYLAND_CLICK_DRAG_HOLD_MS")
+                .ok()
+                .and_then(|value| value.parse::<u64>().ok())
+            {
+                std::thread::sleep(Duration::from_millis(hold.min(5000)));
+            }
+        }
         pointer.button(25, button, wl_pointer::ButtonState::Released);
         pointer.frame();
     }

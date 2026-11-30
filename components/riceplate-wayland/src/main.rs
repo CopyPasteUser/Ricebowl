@@ -23,6 +23,7 @@ mod control_feedback;
 mod desktop_context;
 mod desktop_file_menu;
 mod desktop_layout;
+mod desktop_pointer;
 mod desktop_selection;
 mod external_launcher;
 mod frame_scheduler;
@@ -691,8 +692,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     layer.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
     layer.commit();
 
-    // One small Bottom-layer surface per icon: transparent desktop space is
-    // never covered by a full-screen input-catching window.
+    // XP Luna only: one transparent Bottom-layer surface under the icons so a
+    // click on empty desktop is a real event (rubber band, desktop menu). It
+    // is created BEFORE the icons so they stack above it.
+    let mut desktop_canvases = Vec::new();
+    if recipe.id == "xp-luna-columns" {
+        desktop_canvases.push(new_desktop_canvas(&layer_shell, &compositor, &qh, None));
+    }
+    // One small Bottom-layer surface per icon.
     let mut icon_layers = Vec::new();
     for (recipe_index, icon) in recipe.desktop_icons.iter().enumerate() {
         let surface = layer_shell.create_layer_surface(
@@ -1039,6 +1046,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         hovered_panel: None,
         pressed_panel: None,
         icon_drag: None,
+        desktop_canvases,
+        rubber_band: None,
         icon_position_dirty: false,
         icon_outputs,
         menu_focused: false,
@@ -1714,6 +1723,28 @@ struct DesktopWidgetLayer {
     placed: Option<(u32, u32)>,
 }
 
+/// One transparent Bottom-layer surface per output (below every icon) that
+/// receives clicks on the *empty* desktop. Its buffer stays untouched (zero)
+/// except while a rubber band is drawn, so it costs no resident memory.
+struct DesktopCanvasLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    bound_output: Option<wl_output::WlOutput>,
+    size: (u32, u32),
+}
+
+/// Rubber-band gesture on the empty desktop. Always ends on release, Escape,
+/// pointer-capability loss or output change; never a persistent grab.
+struct RubberBand {
+    canvas: usize,
+    origin: (f64, f64),
+    current: (f64, f64),
+    active: bool,
+    keep_before: bool,
+    before: Vec<usize>,
+}
+
 struct IconDrag {
     index: usize,
     anchor: (f64, f64),
@@ -1813,6 +1844,8 @@ struct DesktopContextLayer {
     pool: Option<SlotPool>,
     configured: bool,
     icon_index: usize,
+    /// Empty-desktop menu (no shortcut): same rows, Luna desktop commands.
+    root: bool,
     selected: DesktopContextAction,
     hovered: Option<DesktopContextAction>,
     pressed: Option<DesktopContextAction>,
@@ -1992,6 +2025,8 @@ struct RicePlate {
     hovered_panel: Option<(wl_surface::WlSurface, Hit)>,
     pressed_panel: Option<(wl_surface::WlSurface, Hit)>,
     icon_drag: Option<IconDrag>,
+    desktop_canvases: Vec<DesktopCanvasLayer>,
+    rubber_band: Option<RubberBand>,
     icon_position_dirty: bool,
     icon_outputs: icon_positions::OutputPositions,
     menu_focused: bool,
@@ -4679,6 +4714,381 @@ impl RicePlate {
         dialog.surface.commit();
     }
 
+    // ---- XP Luna empty-desktop gestures (rubber band, desktop menu) ----
+
+    fn canvas_icon_peers(&self, canvas: usize) -> Vec<bool> {
+        let output = self
+            .desktop_canvases
+            .get(canvas)
+            .and_then(|layer| layer.bound_output.as_ref())
+            .or(self.primary_output.as_ref());
+        self.icon_layers
+            .iter()
+            .map(|icon| {
+                shortcut_focus::focus_output_matches(
+                    output,
+                    icon.bound_output.as_ref(),
+                    icon.output.as_ref(),
+                    self.primary_output.as_ref(),
+                    icon.placed.is_some(),
+                )
+            })
+            .collect()
+    }
+
+    /// Show the band (Some) or a fully transparent buffer (None). The
+    /// transparent buffer comes from a FRESH pool, so no pixel is ever written
+    /// and no memory stays resident when no gesture is active.
+    fn present_desktop_canvas(&mut self, index: usize, band: Option<desktop_pointer::Rect>) {
+        let Some(canvas) = self.desktop_canvases.get_mut(index) else {
+            return;
+        };
+        let (width, height) = canvas.size;
+        if !canvas.configured || width == 0 || height == 0 {
+            return;
+        }
+        let bytes = (width as usize) * (height as usize) * 4;
+        if band.is_none() || canvas.pool.is_none() {
+            match SlotPool::new(bytes, &self.shm) {
+                Ok(pool) => canvas.pool = Some(pool),
+                Err(error) => {
+                    eprintln!("RicePlate: desktop canvas unavailable: {error}");
+                    return;
+                }
+            }
+        }
+        let Some(pool) = canvas.pool.as_mut() else {
+            return;
+        };
+        let (buffer, pixels) = match pool.create_buffer(
+            width as i32,
+            height as i32,
+            (width * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) {
+            Ok(result) => result,
+            Err(error) => {
+                eprintln!("RicePlate: desktop canvas buffer unavailable: {error}");
+                return;
+            }
+        };
+        if let Some(band) = band {
+            paint_rubber_band(pixels, width, height, &band);
+        }
+        let surface = canvas.surface.wl_surface();
+        surface.damage_buffer(0, 0, width as i32, height as i32);
+        if let Err(error) = buffer.attach_to(surface) {
+            eprintln!("RicePlate: desktop canvas attach failed: {error}");
+            return;
+        }
+        canvas.surface.commit();
+    }
+
+    fn desktop_canvas_pointer(
+        &mut self,
+        canvas: usize,
+        event: &PointerEvent,
+        qh: &QueueHandle<Self>,
+    ) {
+        let position = event.position;
+        match event.kind {
+            PointerEventKind::Press { button, .. } => {
+                match desktop_pointer::dispatch_press(desktop_pointer::Target::EmptyDesktop, button)
+                {
+                    desktop_pointer::Press::BeginRubberBand => {
+                        self.close_desktop_context();
+                        self.close_file_context();
+                        self.close_desktop_keyboard_focus();
+                        self.desktop_selection.cancel();
+                        self.icon_drag = None;
+                        let keep_before = self.selection_modifiers.ctrl;
+                        let before = self.desktop_selection.indices();
+                        if !keep_before {
+                            self.clear_luna_selection();
+                        }
+                        self.rubber_band = Some(RubberBand {
+                            canvas,
+                            origin: position,
+                            current: position,
+                            active: false,
+                            keep_before,
+                            before,
+                        });
+                    }
+                    desktop_pointer::Press::DesktopMenu => {
+                        self.end_rubber_band(true);
+                        self.clear_luna_selection();
+                        self.open_desktop_root_menu(canvas, position, qh);
+                    }
+                    _ => {}
+                }
+            }
+            PointerEventKind::Motion { .. } => {
+                let Some(gesture) = self
+                    .rubber_band
+                    .as_mut()
+                    .filter(|gesture| gesture.canvas == canvas)
+                else {
+                    return;
+                };
+                gesture.current = position;
+                if !gesture.active {
+                    if !desktop_pointer::exceeds_threshold(gesture.origin, position) {
+                        return;
+                    }
+                    gesture.active = true;
+                    self.open_canvas_keyboard_focus(canvas, qh);
+                }
+                let Some(gesture) = self.rubber_band.as_ref() else {
+                    return;
+                };
+                let (origin, keep, before) =
+                    (gesture.origin, gesture.keep_before, gesture.before.clone());
+                let Some(band) = desktop_pointer::Rect::from_corners(origin, position) else {
+                    return;
+                };
+                let peers = self.canvas_icon_peers(canvas);
+                let positions: Vec<Option<(u32, u32)>> = self
+                    .icon_layers
+                    .iter()
+                    .zip(&peers)
+                    .map(|(layer, peer)| peer.then_some(layer.placed).flatten())
+                    .collect();
+                let mut wanted = desktop_pointer::icons_in_band(&positions, &band);
+                if keep {
+                    for index in before {
+                        if !wanted.contains(&index) {
+                            wanted.push(index);
+                        }
+                    }
+                }
+                for changed in self.desktop_selection.set_exact(&wanted, &peers) {
+                    self.redraw_icon(changed);
+                }
+                self.present_desktop_canvas(canvas, Some(band));
+            }
+            PointerEventKind::Release {
+                button: BTN_LEFT, ..
+            } => {
+                if self
+                    .rubber_band
+                    .as_ref()
+                    .is_some_and(|gesture| gesture.canvas == canvas)
+                {
+                    // Releasing beyond the output edge cancels the gesture.
+                    let size = self.desktop_canvases[canvas].size;
+                    self.end_rubber_band(desktop_pointer::outside_output(position, size));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Bounded 8x8 keyboard witness for the duration of a desktop gesture so
+    /// that Escape reaches us. It uses the panel-lease kind: labwc >= 0.7.2
+    /// would drop a downgraded lease. Released when the gesture ends; expires
+    /// on its own after a few seconds; never a full-screen grab.
+    fn open_gesture_keyboard_focus(
+        &mut self,
+        surface: wl_surface::WlSurface,
+        output: Option<wl_output::WlOutput>,
+        qh: &QueueHandle<Self>,
+    ) {
+        let Some(output) = output.or_else(|| self.primary_output.clone()) else {
+            return;
+        };
+        self.begin_desktop_keyboard_focus((0, 0), output, DesktopFocusTarget::Panel(surface), qh);
+    }
+
+    fn open_canvas_keyboard_focus(&mut self, canvas: usize, qh: &QueueHandle<Self>) {
+        let Some(layer) = self.desktop_canvases.get(canvas) else {
+            return;
+        };
+        let surface = layer.surface.wl_surface().clone();
+        let output = layer.bound_output.clone();
+        self.open_gesture_keyboard_focus(surface, output, qh);
+    }
+
+    /// Finish the rubber band; `restore` returns the pre-gesture selection.
+    fn end_rubber_band(&mut self, restore: bool) {
+        let Some(gesture) = self.rubber_band.take() else {
+            return;
+        };
+        self.close_desktop_keyboard_focus();
+        if gesture.active {
+            trace_desktop(format_args!(
+                "rubber band {} selected={:?}",
+                if restore { "cancelled" } else { "committed" },
+                if restore {
+                    gesture.before.clone()
+                } else {
+                    self.desktop_selection.indices()
+                }
+            ));
+        }
+        if restore {
+            let peers = self.canvas_icon_peers(gesture.canvas);
+            for changed in self.desktop_selection.set_exact(&gesture.before, &peers) {
+                self.redraw_icon(changed);
+            }
+        }
+        if gesture.active {
+            self.present_desktop_canvas(gesture.canvas, None);
+        }
+    }
+
+    /// Escape (or loss of the pointer): abandon any in-flight desktop gesture
+    /// and put everything back where it was. True when something was active.
+    fn cancel_desktop_gestures(&mut self) -> bool {
+        let mut active = false;
+        if self.rubber_band.is_some() {
+            self.end_rubber_band(true);
+            active = true;
+        }
+        if self.icon_drag.as_ref().is_some_and(|drag| drag.moved) {
+            if let Some(drag) = self.icon_drag.take() {
+                if drag.index < self.icon_layers.len() {
+                    trace_desktop(format_args!("icon drag cancelled"));
+                    self.move_icon(drag.index, drag.started);
+                    self.save_icon_positions();
+                }
+                active = true;
+            }
+        }
+        active
+    }
+
+    /// Drop an icon on the Luna grid (nearest free cell inside the work area).
+    fn snap_icon_to_grid(&mut self, index: usize) {
+        if self.recipe.id != "xp-luna-columns" {
+            return;
+        }
+        let Some(placed) = self.icon_layers.get(index).and_then(|icon| icon.placed) else {
+            return;
+        };
+        let Some(output) = self.icon_layers.get(index).and_then(|icon| {
+            icon.bound_output
+                .as_ref()
+                .or(icon.output.as_ref())
+                .or(self.primary_output.as_ref())
+        }) else {
+            return;
+        };
+        let Some(size) = self.logical_output_size(output) else {
+            return;
+        };
+        let peers = self.luna_icon_peers(index);
+        let occupied: Vec<(u32, u32)> = self
+            .icon_layers
+            .iter()
+            .enumerate()
+            .filter(|(other, _)| *other != index && peers.get(*other).copied().unwrap_or(false))
+            .filter_map(|(_, icon)| icon.placed)
+            .collect();
+        let grid = desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height);
+        if let Some(target) = desktop_pointer::snap(
+            grid,
+            placed,
+            size,
+            self.recipe.top,
+            self.recipe.height,
+            &occupied,
+        ) {
+            trace_desktop(format_args!(
+                "icon {index} dropped at {placed:?} snapped to {target:?}"
+            ));
+            if target != placed {
+                self.move_icon(index, target);
+            }
+        }
+    }
+
+    fn open_desktop_root_menu(
+        &mut self,
+        canvas: usize,
+        pointer: (f64, f64),
+        qh: &QueueHandle<Self>,
+    ) {
+        if self.recipe.id != "xp-luna-columns" {
+            return;
+        }
+        let Some(layer) = self.desktop_canvases.get(canvas) else {
+            return;
+        };
+        let output = layer
+            .bound_output
+            .clone()
+            .or_else(|| self.primary_output.clone());
+        let size = output
+            .as_ref()
+            .and_then(|output| self.logical_output_size(output))
+            .unwrap_or(layer.size);
+        let Some((x, y)) =
+            desktop_context::root_placement(pointer, size, self.recipe.height, self.recipe.top)
+        else {
+            return;
+        };
+        self.icon_drag = None;
+        self.close_desktop_keyboard_focus();
+        self.desktop_selection.cancel();
+        if self.menu_state.visible {
+            self.set_menu_visible(false, qh);
+        }
+        if self.calendar_state.visible {
+            self.set_calendar_visible(false, qh);
+        }
+        if self.tray_popup_open() {
+            self.set_tray_popup_visible(false, qh);
+        }
+        self.close_desktop_context();
+        self.close_file_context();
+        trace_desktop(format_args!("context menu opened at ({x}, {y})"));
+        self.context_generation = self.context_generation.wrapping_add(1);
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-luna-desktop-context"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        surface.set_size(desktop_context::WIDTH, desktop_context::HEIGHT);
+        surface.set_margin(y as i32, 0, 0, x as i32);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+        surface.commit();
+        self.desktop_context = Some(DesktopContextLayer {
+            surface,
+            pool: None,
+            configured: false,
+            icon_index: usize::MAX,
+            root: true,
+            selected: DesktopContextAction::Open,
+            hovered: None,
+            pressed: None,
+            can_move: true,
+            can_reset: true,
+            properties: false,
+            back_hovered: false,
+            back_pressed: false,
+        });
+    }
+
+    fn choose_desktop_root(&mut self, action: DesktopContextAction, qh: &QueueHandle<Self>) {
+        use desktop_context::RootCommand;
+        use luna_desktop_ipc::Request;
+        let request = match desktop_context::root_command(action) {
+            RootCommand::ArrangeByName => Request::Arrange,
+            RootCommand::Refresh => Request::Refresh,
+            RootCommand::NewFolder => Request::NewFolder,
+            RootCommand::NewTextDocument => Request::NewTextDocument,
+            RootCommand::Properties => Request::Properties,
+        };
+        self.close_desktop_context();
+        // The very same handlers as the private Luna IPC / labwc root menu.
+        self.handle_luna_desktop_request(request, qh);
+    }
+
     fn close_desktop_context(&mut self) {
         self.context_focused = false;
         // Drop the real, strictly bounded layer-shell surface. A hidden
@@ -4774,6 +5184,7 @@ impl RicePlate {
             pool: None,
             configured: false,
             icon_index: index,
+            root: false,
             selected: DesktopContextAction::Open,
             hovered: None,
             pressed: None,
@@ -4791,6 +5202,10 @@ impl RicePlate {
         };
         let index = menu.icon_index;
         if !action.enabled(menu.can_move, menu.can_reset) {
+            return;
+        }
+        if menu.root {
+            self.choose_desktop_root(action, qh);
             return;
         }
         if action == DesktopContextAction::Properties {
@@ -4858,6 +5273,7 @@ impl RicePlate {
             menu.properties,
             details,
             menu.back_hovered,
+            menu.root,
         );
         let surface = menu.surface.wl_surface();
         surface.damage_buffer(
@@ -5198,13 +5614,27 @@ impl RicePlate {
                     model.focus = 32_900;
                 }
             } else {
-                model.add(32_000, ROOT, AccessibleRole::Menu, "Shortcut actions", None);
+                model.add(
+                    32_000,
+                    ROOT,
+                    AccessibleRole::Menu,
+                    if menu.root {
+                        "Desktop actions"
+                    } else {
+                        "Shortcut actions"
+                    },
+                    None,
+                );
                 for action in DesktopContextAction::ALL {
                     model.add(
                         32_100 + action.index() as u64,
                         32_000,
                         AccessibleRole::MenuItem,
-                        action.label(),
+                        if menu.root {
+                            desktop_context::root_label(action)
+                        } else {
+                            action.label()
+                        },
                         action.enabled(menu.can_move, menu.can_reset).then_some(
                             Target::DesktopContextAction {
                                 icon: menu.icon_index,
@@ -6558,7 +6988,30 @@ impl RicePlate {
             self.icon_drag = None;
             self.save_icon_positions();
         }
+        let before_canvases = self.desktop_canvases.len();
+        self.desktop_canvases.retain(|canvas| {
+            canvas
+                .bound_output
+                .as_ref()
+                .is_none_or(|output| outputs.contains(output))
+        });
+        if before_canvases != self.desktop_canvases.len() {
+            self.rubber_band = None;
+        }
         for output in &outputs {
+            if self.recipe.id == "xp-luna-columns"
+                && !self
+                    .desktop_canvases
+                    .iter()
+                    .any(|canvas| canvas.bound_output.as_ref() == Some(output))
+            {
+                self.desktop_canvases.push(new_desktop_canvas(
+                    &self.layer_shell,
+                    &self.compositor,
+                    qh,
+                    Some(output.clone()),
+                ));
+            }
             for (recipe_index, icon) in self.recipe.desktop_icons.iter().enumerate() {
                 if self.icon_layers.iter().any(|layer| {
                     layer.recipe_index == recipe_index
@@ -12608,6 +13061,76 @@ fn paint_file_context(canvas: &mut [u8], style: &PanelStyle, menu: &FileContextV
     }
 }
 
+/// Opt-in trace for the desktop-gesture smoke (no user data is logged).
+fn trace_desktop(message: std::fmt::Arguments<'_>) {
+    if std::env::var("RICEBOWL_DE_TRACE_DESKTOP").as_deref() == Ok("1") {
+        eprintln!("RicePlate: desktop {message}");
+    }
+}
+
+fn new_desktop_canvas(
+    layer_shell: &LayerShell,
+    compositor: &CompositorState,
+    qh: &QueueHandle<RicePlate>,
+    output: Option<wl_output::WlOutput>,
+) -> DesktopCanvasLayer {
+    let surface = layer_shell.create_layer_surface(
+        qh,
+        compositor.create_surface(qh),
+        Layer::Bottom,
+        Some("riceplate-desktop-canvas"),
+        output.as_ref(),
+    );
+    surface.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+    surface.set_size(0, 0);
+    surface.set_exclusive_zone(-1);
+    surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+    surface.commit();
+    DesktopCanvasLayer {
+        surface,
+        pool: None,
+        configured: false,
+        bound_output: output,
+        size: (0, 0),
+    }
+}
+
+/// Translucent XP selection rectangle (premultiplied ARGB).
+fn paint_rubber_band(canvas: &mut [u8], width: u32, height: u32, band: &desktop_pointer::Rect) {
+    canvas.fill(0);
+    let x = band.x.max(0.0) as u32;
+    let y = band.y.max(0.0) as u32;
+    let w = band.w as u32;
+    let h = band.h as u32;
+    if w == 0 || h == 0 {
+        return;
+    }
+    fill_rect(canvas, width, height, x, y, w, h, 0x5511_2341);
+    let edge = 0xff31_6ac5;
+    fill_rect(canvas, width, height, x, y, w, 1, edge);
+    fill_rect(
+        canvas,
+        width,
+        height,
+        x,
+        y + h.saturating_sub(1),
+        w,
+        1,
+        edge,
+    );
+    fill_rect(canvas, width, height, x, y, 1, h, edge);
+    fill_rect(
+        canvas,
+        width,
+        height,
+        x + w.saturating_sub(1),
+        y,
+        1,
+        h,
+        edge,
+    );
+}
+
 fn paint_desktop_context(
     canvas: &mut [u8],
     style: &PanelStyle,
@@ -12618,6 +13141,7 @@ fn paint_desktop_context(
     properties: bool,
     details: Option<(&str, &str)>,
     back_hovered: bool,
+    root: bool,
 ) {
     let (w, h) = (desktop_context::WIDTH, desktop_context::HEIGHT);
     canvas.fill(0);
@@ -12630,7 +13154,13 @@ fn paint_desktop_context(
         h,
         12,
         11,
-        if properties { "Properties" } else { "Shortcut" },
+        if properties {
+            "Properties"
+        } else if root {
+            "Desktop"
+        } else {
+            "Shortcut"
+        },
         0xffff_ffff,
         style,
     );
@@ -12700,7 +13230,12 @@ fn paint_desktop_context(
         } else {
             0xff1d_273d
         };
-        draw_rice_text(canvas, w, h, 15, y + 8, action.label(), color, style);
+        let label = if root {
+            desktop_context::root_label(action)
+        } else {
+            action.label()
+        };
+        draw_rice_text(canvas, w, h, 15, y + 8, label, color, style);
     }
 }
 
@@ -13302,6 +13837,13 @@ impl LayerShellHandler for RicePlate {
             if self.active_tray_popup.as_ref() == Some(layer.wl_surface()) {
                 self.set_tray_popup_visible(false, qh);
             }
+        } else if let Some(canvas) = self
+            .desktop_canvases
+            .iter_mut()
+            .find(|canvas| canvas.surface.wl_surface() == layer.wl_surface())
+        {
+            canvas.configured = false;
+            self.rubber_band = None;
         } else if let Some(icon) = self
             .icon_layers
             .iter_mut()
@@ -13382,6 +13924,33 @@ impl LayerShellHandler for RicePlate {
             }
             dialog.configured = true;
             self.redraw_luna_dialog();
+            return;
+        }
+        if let Some(index) = self
+            .desktop_canvases
+            .iter()
+            .position(|canvas| canvas.surface.wl_surface() == layer.wl_surface())
+        {
+            let (width, height) = config.new_size;
+            if width == 0 || height == 0 || width > 16_384 || height > 16_384 {
+                return;
+            }
+            let canvas = &mut self.desktop_canvases[index];
+            let resized = canvas.size != (width, height);
+            canvas.size = (width, height);
+            canvas.configured = true;
+            if resized {
+                // Output size/scale change: abandon any gesture on the old geometry.
+                if self
+                    .rubber_band
+                    .as_ref()
+                    .is_some_and(|gesture| gesture.canvas == index)
+                {
+                    self.rubber_band = None;
+                }
+                self.desktop_canvases[index].pool = None;
+                self.present_desktop_canvas(index, None);
+            }
             return;
         }
         if self
@@ -13954,6 +14523,7 @@ impl SeatHandler for RicePlate {
             if let Some(pointer) = self.pointer.take() {
                 pointer.release();
             }
+            self.cancel_desktop_gestures();
             self.icon_drag = None;
             self.restore_file_drag(qh);
             self.desktop_selection.cancel();
@@ -14331,6 +14901,9 @@ impl KeyboardHandler for RicePlate {
         event: KeyEvent,
     ) {
         if self.keyboard.as_ref() != Some(keyboard) {
+            return;
+        }
+        if event.keysym == Keysym::Escape && self.cancel_desktop_gestures() {
             return;
         }
         if self.dispatch_desktop_keyboard_focus(&event, qh) {
@@ -16190,6 +16763,14 @@ impl PointerHandler for RicePlate {
                 }
                 continue;
             }
+            if let Some(canvas) = self
+                .desktop_canvases
+                .iter()
+                .position(|layer| &event.surface == layer.surface.wl_surface())
+            {
+                self.desktop_canvas_pointer(canvas, event, qh);
+                continue;
+            }
             if let Some(index) = self
                 .icon_layers
                 .iter()
@@ -16249,13 +16830,25 @@ impl PointerHandler for RicePlate {
                             let current = self.icon_layers[index].placed.unwrap();
                             let desired =
                                 desktop_layout::dragged_to(current, drag.anchor, event.position);
+                            let mut first_move = false;
                             if desired.0.abs_diff(drag.started.0)
                                 + desired.1.abs_diff(drag.started.1)
                                 >= 6
                             {
+                                first_move = !drag.moved;
                                 drag.moved = true;
                             }
-                            if drag.moved && desired != current {
+                            let moved = drag.moved;
+                            if first_move {
+                                // A bounded 8x8 keyboard witness lets Escape
+                                // reach us while the icon is held; it is
+                                // released at the drop.
+                                let layer = &self.icon_layers[index];
+                                let surface = layer.surface.wl_surface().clone();
+                                let output = layer.bound_output.clone().or(layer.output.clone());
+                                self.open_gesture_keyboard_focus(surface, output, qh);
+                            }
+                            if moved && desired != current {
                                 self.move_icon(index, desired);
                             }
                         }
@@ -16293,8 +16886,34 @@ impl PointerHandler for RicePlate {
                             } else if drag.index == index {
                                 self.desktop_selection.cancel();
                                 if !self.finish_cross_output_drag(&drag, event.position) {
+                                    let outside =
+                                        self.icon_layers[index].placed.is_some_and(|placed| {
+                                            self.icon_layers[index]
+                                                .bound_output
+                                                .as_ref()
+                                                .or(self.icon_layers[index].output.as_ref())
+                                                .or(self.primary_output.as_ref())
+                                                .and_then(|output| self.logical_output_size(output))
+                                                .is_some_and(|size| {
+                                                    desktop_pointer::outside_output(
+                                                        (
+                                                            f64::from(placed.0) + event.position.0,
+                                                            f64::from(placed.1) + event.position.1,
+                                                        ),
+                                                        size,
+                                                    )
+                                                })
+                                        });
+                                    if outside {
+                                        // Released beyond the output: cancel the move.
+                                        trace_desktop(format_args!("icon drag cancelled"));
+                                        self.move_icon(index, drag.started);
+                                    } else {
+                                        self.snap_icon_to_grid(index);
+                                    }
                                     self.save_icon_positions();
                                 }
+                                self.close_desktop_keyboard_focus();
                             }
                         }
                     }
@@ -19364,6 +19983,7 @@ mod tests {
             false,
             None,
             false,
+            false,
         );
         paint_desktop_context(
             &mut selected,
@@ -19374,6 +19994,7 @@ mod tests {
             false,
             false,
             None,
+            false,
             false,
         );
         let pixel = |buffer: &[u8], x: u32, y: u32| -> u32 {
@@ -19416,6 +20037,7 @@ mod tests {
             false,
             None,
             false,
+            false,
         );
         assert_eq!(
             pixel(
@@ -19436,6 +20058,7 @@ mod tests {
             true,
             Some(("Recycle Bin", "trash")),
             true,
+            false,
         );
         assert_ne!(info, before);
         assert_eq!(pixel(&info, 10, desktop_context::BACK_ROW), 0xff36_6ac9);
@@ -19449,6 +20072,7 @@ mod tests {
             true,
             false,
             None,
+            false,
             false,
         );
         assert_eq!(
