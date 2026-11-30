@@ -251,17 +251,17 @@ class LiveRiceTests(unittest.TestCase):
         self.assertEqual(override.stat().st_mode & 0o777, 0o600)
         from macrice.de import luna_hotkeys
         bindings = luna_hotkeys.commands(self.rc.read_text())
-        self.assertEqual(bindings["W-d"], "riceplate-native --desktop-command show-desktop")
-        self.assertEqual(bindings["W-e"], "riceplate-native --desktop-command explorer")
-        self.assertEqual(bindings["W-r"], "riceplate-native --desktop-command run")
+        self.assertEqual(bindings["C-A-d"], "riceplate-native --desktop-command show-desktop")
+        self.assertEqual(bindings["C-A-e"], "riceplate-native --desktop-command explorer")
+        self.assertEqual(bindings["C-A-r"], "riceplate-native --desktop-command run")
         self.assertEqual(self.rc.stat().st_mode & 0o777, 0o600)
         self.assertEqual(recipes.current_selection()[0], token)
         self.change("restore", expected=token)
         self.assertFalse(override.exists())
         bindings = luna_hotkeys.commands(self.rc.read_text())
-        self.assertNotIn("W-d", bindings)
-        self.assertNotIn("W-e", bindings)
-        self.assertNotIn("W-r", bindings)
+        self.assertNotIn("C-A-d", bindings)
+        self.assertNotIn("C-A-e", bindings)
+        self.assertNotIn("C-A-r", bindings)
         self.assertEqual(recipes.current_selection()[0], "classic")
 
     def test_luna_chrome_rolls_back_on_failed_selection(self):

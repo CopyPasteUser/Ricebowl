@@ -347,17 +347,17 @@ labwc keyboard map for the XP-era Super/Windows-key combinations:
 
 | Key | Actual native action | Guarantee |
 | --- | --- | --- |
-| Super+D | Toggle RicePlate Show Desktop | Shares the real taskbar restoration list; does not invent a second compositor window-state model |
-| Super+E | Open My Computer | Uses the existing RiceField-then-Gio local navigation fallback |
-| Super+R | Open native Run | Uses the existing explicit Run dialog with argv-only execution, not a shell |
+| Ctrl+Alt+D | Toggle RicePlate Show Desktop | Shares the real taskbar restoration list; does not invent a second compositor window-state model |
+| Ctrl+Alt+E | Open My Computer | Uses the existing RiceField-then-Gio local navigation fallback |
+| Ctrl+Alt+R | Open native Run | Uses the existing explicit Run dialog with argv-only execution, not a shell |
 
 The session compiler only enables these fixed, allowlisted IPC commands for
 a full native XP Luna session. Nested previews, Waybar and all other rices
-keep labwc's original defaults, including its own Super+D binding.
+keep labwc's original defaults, including its own Super+D binding. Because bare Super opens Start, the Luna session moves its other Super combos (D, M, Shift+M, Pause, L, Return, Space) to Ctrl+Alt.
 Live rice switching adds/removes the shortcuts transactionally and restores
 the exact previous XML if reconfigure or persistence fails. A successful
 Waybar rescue removes stale IPC shortcuts. No global/XFCE/system labwc
-configuration is changed. Super+L and Super+Return remain the existing
+configuration is changed. Ctrl+Alt+L and Ctrl+Alt+Return remain the existing
 RiceBowl Lock and Terminal shortcuts.
 
 **Not a keyboard focus fix:** This does not change the draft desktop icon

@@ -3,16 +3,25 @@
 Never installs global shortcuts, mutates ~/.config/labwc, or shells out. Only the
 opt-in full native XP Luna session enables these fixed bindings. A Waybar
 fallback and every other rice retain labwc's standard bindings. labwc 0.7.x
-has no show-desktop action of its own, so W-d is unbound there.
+has no show-desktop action of its own, so C-A-d is unbound there.
+
+Owner decision A (XP behaviour): a bare Super tap opens Start (``Super_L``;
+labwc 0.7.1 has no release-only binds, so it fires on press) and the former
+Super+letter shortcuts moved to Ctrl+Alt so no Super+letter combo is bound
+and the press bind swallows nothing: C-A-e Explorer, C-A-r Run, C-A-l lock,
+C-A-f Find. Every other Super combo conflicts with the press-fired Start bind
+for the same reason and moves too: Super+D/M/Shift+M/Pause become
+C-A-d/m/S-m/Pause, and the base rc's Super+L/Return/Space (lock, foot, fuzzel)
+are re-keyed to C-A-l/Return/space for Luna (restored on disable).
 
 LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
 
-* C-Escape (Start) and W-f (Start's Find view) via RicePlate IPC.
-* W-m: labwc ``ForEach`` + ``Iconify`` minimizes every window. W-S-m:
+* C-Escape (Start) and C-A-f (Start's Find view) via RicePlate IPC.
+* C-A-m: labwc ``ForEach`` + ``Iconify`` minimizes every window. C-A-S-m:
   ``ForEach`` + ``Focus`` restores every minimized window (labwc keeps no
-  "minimized by W-m" set, so windows minimized earlier come back too, and
+  "minimized by C-A-m" set, so windows minimized earlier come back too, and
   focus ends on the last window in labwc's order).
-* W-Pause: the Luna Control Panel overview (RiceBowl has no System
+* C-A-Pause: the Luna Control Panel overview (RiceBowl has no System
   Properties page; XP opened System Properties).
 * C-S-Escape: only when an installed task manager exists, else unbound.
 * XF86PowerOff: the energy policy's power-button choice (default: the Turn Off
@@ -31,15 +40,19 @@ _COMMAND_PREFIX = "riceplate-native --desktop-command "
 # labwc's documented keybind syntax: W = Super. Do not use recipe-provided
 # executable strings or allow an arbitrary command to cross the IPC socket.
 _SHORTCUTS = (
-    ("W-d", "show-desktop"),
-    ("W-e", "explorer"),
-    ("W-r", "run"),
+    ("C-A-d", "show-desktop"),
+    ("C-A-e", "explorer"),
+    ("C-A-r", "run"),
     ("C-Escape", "start-menu"),
-    # No bare ``Super_L``: labwc 0.7.x matches keybinds on key press only, so a
-    # Super_L bind fires Start on every Win+E/R/L and swallows W-e (verified on
-    # labwc 0.7.1 with wtype -P Super_L -k e). Ctrl+Esc opens Start.
-    ("W-f", "search"),
+    # Bare Super fires on press (labwc 0.7.1); safe because no W-<letter> bind
+    # remains in this session (a held Super + other key still reaches clients).
+    ("Super_L", "start-menu"),
+    ("C-A-f", "search"),
 )
+LOCK_COMMAND = "ricebowl de lock"
+# Base-rc Super binds re-keyed for Luna: {base key: (Luna key, command)}.
+_MOVED = {"W-l": ("C-A-l", LOCK_COMMAND), "W-Return": ("C-A-Return", "foot"),
+          "W-space": ("C-A-space", "fuzzel")}
 CONTROL_PANEL = "ricebowl de settings --luna"
 # Installed task managers, in order of preference (fixed executable names).
 TASK_MANAGERS = ("gnome-system-monitor", "xfce4-taskmanager", "mate-system-monitor", "lxtask")
@@ -79,8 +92,9 @@ def bindings(which: Callable[[str], str | None] = shutil.which,
              power_button: str = "ask") -> list[ET.Element]:
     """Every binding the Luna session gets on this host, in a fixed order."""
     result = [_execute(key, _COMMAND_PREFIX + request) for key, request in _SHORTCUTS]
-    result += [_for_each("W-m", "Iconify"), _for_each("W-S-m", "Focus"),
-               _execute("W-Pause", CONTROL_PANEL), _none("A-F3")]
+    result += [_execute(new, command) for new, command in _MOVED.values()]
+    result += [_for_each("C-A-m", "Iconify"), _for_each("C-A-S-m", "Focus"),
+               _execute("C-A-Pause", CONTROL_PANEL), _none("A-F3")]
     manager = task_manager(which)
     if manager is not None:
         result.append(_execute("C-S-Escape", manager))
@@ -101,10 +115,8 @@ def _owned() -> set[bytes]:
     """Every exact binding this module may have written, on any host."""
     owned = bindings(lambda _name: None)
     owned += [_execute("C-S-Escape", name) for name in TASK_MANAGERS]
-    # 5a8528fb wrote a bare Super_L Start bind; keep cleaning it up.
     for choice in ("ask", "suspend"):
         owned += power_key(choice)
-    owned.append(_execute("Super_L", _COMMAND_PREFIX + "start-menu"))
     return {_normal(element) for element in owned}
 
 
@@ -140,6 +152,10 @@ def _remove_owned(root: ET.Element) -> bool:
         if _normal(binding) in owned:
             keyboard.remove(binding)
             removed = True
+    if removed:  # re-key the moved base binds back to their Super keys
+        for old, (new, command) in _MOVED.items():
+            if not any(b.get("key") == old for b in keyboard.findall("keybind")):
+                keyboard.append(_execute(old, command))
     return removed
 
 
@@ -167,6 +183,10 @@ def render(source: str, enabled: bool,
     keyboard = _keyboard(root)
     if keyboard is None:
         keyboard = ET.SubElement(root, "keyboard")
+    for old, (_new, command) in _MOVED.items():
+        for binding in list(keyboard.findall("keybind")):
+            if _normal(binding) == _normal(_execute(old, command)):
+                keyboard.remove(binding)  # would fire together with the Super press
     for element in bindings(which, power_button):
         key = element.get("key")
         for binding in list(keyboard.findall("keybind")):

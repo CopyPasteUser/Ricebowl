@@ -883,8 +883,8 @@ class _LiveSwitch:
             _stop_process(candidate)
             raise LiveError("Waybar rescue exited during activation", code="component_failed")
         # The Luna IPC listener belongs to native RicePlate. If that process
-        # crashed, a rescue bar must not inherit dead W-d/W-e/W-r bindings
-        # (labwc 0.7.x has no show-desktop action; W-d is then unbound).
+        # crashed, a rescue bar must not inherit dead Ctrl+Alt Luna bindings
+        # (labwc 0.7.x has no show-desktop action; C-A-d is then unbound).
         # The Luna window chrome itself stays: it does not depend on RicePlate.
         old_rc = self.rc.read_text(encoding="utf-8") if self._base_rc is not None else None
         rescue_rc = (luna_hotkeys.render(window_chrome.labwc_rc(self._base_rc, recipe), False)

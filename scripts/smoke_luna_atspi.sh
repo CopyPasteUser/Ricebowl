@@ -41,7 +41,7 @@ sys.path.insert(0, str(root))
 from macrice.de import luna_hotkeys, recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
-assert luna_hotkeys.commands((config / "rc.xml").read_text())["W-r"] == \
+assert luna_hotkeys.commands((config / "rc.xml").read_text())["C-A-r"] == \
     "riceplate-native --desktop-command run"
 (runtime / "config-path").write_text(str(config))
 PY
@@ -216,7 +216,7 @@ dbus-run-session -- sh -eu -c '
     kill -0 "$plate"
     echo "SG5: real All Programs filter keyboard/AT-SPI focus/text/teardown PASS"
 
-    wtype -M logo -k r -m logo
+    wtype -M ctrl -M alt -k r -m alt -m ctrl
     probe --text "" --caret 0
     wtype "AB"
     probe --text "AB" --caret 2
@@ -242,7 +242,7 @@ dbus-run-session -- sh -eu -c '
     copy_owner=$!
     sleep 0.3
     kill -0 "$copy_owner" || { echo "External Wayland clipboard source died" >&2; exit 1; }
-    wtype -M logo -k r -m logo
+    wtype -M ctrl -M alt -k r -m alt -m ctrl
     probe --text "" --caret 0
     wtype -M ctrl -k v -m ctrl
     # AT-SPI indices are Unicode scalar offsets, while native cursor and
@@ -301,7 +301,7 @@ dbus-run-session -- sh -eu -c '
     # Meaningful only on a plate that has not yet shown any non-ASCII text.
     rss_matrix() {
         label=$1
-        wtype -M logo -k r -m logo
+        wtype -M ctrl -M alt -k r -m alt -m ctrl
         probe --text "" --caret 0
         wtype "abc"
         probe --text "abc" --caret 3
@@ -319,21 +319,21 @@ dbus-run-session -- sh -eu -c '
         probe --absent
         echo "SG5: RSS KiB riceplate-native ($label): ascii=$r0 +hindi=$r1 +cjk=$r2 +hangul=$r3"
     }
-    wtype -M logo -k r -m logo
+    wtype -M ctrl -M alt -k r -m alt -m ctrl
     probe --text "" --caret 0
     shot empty
     wtype -k Escape
     probe --absent
     check_script() {
         mode=$1; tag=$2; text=$3; chars=$4; replacement=$5
-        wtype -M logo -k r -m logo
+        wtype -M ctrl -M alt -k r -m alt -m ctrl
         probe --text "" --caret 0
         wtype "$text"
         probe --text "$text" --caret "$chars"
         shot "$mode-$tag-script"
         wtype -k Escape
         probe --absent
-        wtype -M logo -k r -m logo
+        wtype -M ctrl -M alt -k r -m alt -m ctrl
         probe --text "" --caret 0
         wtype "$replacement"
         probe --text "$replacement" --caret "${#replacement}"
@@ -378,7 +378,7 @@ dbus-run-session -- sh -eu -c '
     within() { d=$(($1 - $2)); [ "$d" -le "$3" ] && [ "$d" -ge "-$3" ]; }
     check_rtl() {
         tag=$1; text=$2; n=$3
-        wtype -M logo -k r -m logo
+        wtype -M ctrl -M alt -k r -m alt -m ctrl
         probe --text "" --caret 0
         wtype "$text"
         probe --text "$text" --caret "$n"
@@ -421,7 +421,7 @@ dbus-run-session -- sh -eu -c '
     check_rtl hebrew "שלום" 4
     # LTR paragraph (first strong letter Latin), painted "abc 123 םולש".
     mixed="abc שלום 123"
-    wtype -M logo -k r -m logo
+    wtype -M ctrl -M alt -k r -m alt -m ctrl
     probe --text "" --caret 0
     wtype "$mixed"
     probe --text "$mixed" --caret 12
@@ -459,7 +459,7 @@ dbus-run-session -- sh -eu -c '
     timeout -k 2s 16s "$ime" >"$runtime/ime.log" 2>&1 &
     imepid=$!
     sleep 0.3
-    wtype -M logo -k r -m logo
+    wtype -M ctrl -M alt -k r -m alt -m ctrl
     if ! wait "$imepid"; then
         echo "External IME v2 -> text-input-v3 transaction failed:" >&2
         sed -n "1,100p" "$runtime/ime.log" >&2
@@ -683,14 +683,14 @@ dbus-run-session -- sh -eu -c '
     probe --name "File name" --absent
     test "$(ls -A "$desk")" = "00-sg5.txt"
     # Run dialog: Cancel via action does not execute, OK via action does.
-    wtype -M logo -k r -m logo
+    wtype -M ctrl -M alt -k r -m alt -m ctrl
     probe --text "" --caret 0
     cancelled="touch $runtime/run-cancelled-marker"
     wtype "$cancelled"
     probe --text "$cancelled" --caret "${#cancelled}"
     probe --do-action "Cancel" --role button
     probe --absent
-    wtype -M logo -k r -m logo
+    wtype -M ctrl -M alt -k r -m alt -m ctrl
     probe --text "" --caret 0
     wtype "touch $runtime/run-ok-marker"
     probe --do-action "OK" --role button
@@ -729,7 +729,7 @@ dbus-run-session -- sh -eu -c '
         [ "$count" -ge 10 ] && [ -S "$runtime/riceplate-luna-desktop.sock" ] && break
     done
     test -S "$runtime/riceplate-luna-desktop.sock"
-    wtype -M logo -k r -m logo
+    wtype -M ctrl -M alt -k r -m alt -m ctrl
     probe --text "" --caret 0
     shot empty
     wtype -k Escape

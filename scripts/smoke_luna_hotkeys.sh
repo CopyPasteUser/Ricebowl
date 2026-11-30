@@ -41,15 +41,16 @@ from macrice.de import luna_hotkeys, recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
 commands = luna_hotkeys.commands((config / "rc.xml").read_text())
-assert commands["W-d"] == "riceplate-native --desktop-command show-desktop"
-assert commands["W-e"] == "riceplate-native --desktop-command explorer"
-assert commands["W-r"] == "riceplate-native --desktop-command run"
+assert commands["C-A-d"] == "riceplate-native --desktop-command show-desktop"
+assert commands["C-A-e"] == "riceplate-native --desktop-command explorer"
+assert commands["C-A-r"] == "riceplate-native --desktop-command run"
+assert commands["Super_L"] == "riceplate-native --desktop-command start-menu"
 assert commands["C-Escape"] == "riceplate-native --desktop-command start-menu"
-assert commands["W-f"] == "riceplate-native --desktop-command search"
-assert commands["W-Pause"] == "ricebowl de settings --luna"
+assert commands["C-A-f"] == "riceplate-native --desktop-command search"
+assert commands["C-A-Pause"] == "ricebowl de settings --luna"
 assert commands["C-S-Escape"] == "gnome-system-monitor"  # the PATH mock above
 actions = luna_hotkeys.actions((config / "rc.xml").read_text())
-assert actions["W-m"] == ["ForEach", "Iconify"] and actions["W-S-m"] == ["ForEach", "Focus"]
+assert actions["C-A-m"] == ["ForEach", "Iconify"] and actions["C-A-S-m"] == ["ForEach", "Focus"]
 assert actions["A-F3"] == ["None"]
 (runtime / "config-path").write_text(str(config))
 PY
@@ -102,28 +103,28 @@ dbus-run-session -- sh -eu -c '
     }
     sleep 1
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-before.png"
-    WAYLAND_DISPLAY=wayland-0 wtype -M logo -k d -m logo
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k d -m alt -m ctrl
     sleep 0.3
     grep -q "Luna private IPC ShowDesktop" "$runtime/native.log" || {
-        echo "Super+D did not reach the RicePlate Show Desktop action" >&2
+        echo "Ctrl+Alt+D did not reach the RicePlate Show Desktop action" >&2
         sed -n "1,100p" "$runtime/native.log" >&2; exit 1;
     }
-    WAYLAND_DISPLAY=wayland-0 wtype -M logo -k e -m logo
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k e -m alt -m ctrl
     count=0
     while [ ! -s "$runtime/explorer-args" ] && [ "$count" -lt 20 ]; do
         count=$((count + 1)); sleep 0.1
     done
     test -s "$runtime/explorer-args" || {
-        echo "Super+E did not reach the existing My Computer action" >&2; exit 1;
+        echo "Ctrl+Alt+E did not reach the existing My Computer action" >&2; exit 1;
     }
     grep -q "Luna private IPC Explorer" "$runtime/native.log"
-    WAYLAND_DISPLAY=wayland-0 wtype -M logo -k r -m logo
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k r -m alt -m ctrl
     sleep 0.7
     grep -q "Luna private IPC Run" "$runtime/native.log" || {
-        echo "Super+R did not reach RicePlate Run" >&2; exit 1;
+        echo "Ctrl+Alt+R did not reach RicePlate Run" >&2; exit 1;
     }
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-run.png"
-    # P0-0: a real held Super_L key press (wtype -P) must not also open Start.
+    # Owner decision A: a bare Super tap opens Start (press-fired bind).
     grep -c "Luna private IPC StartMenu" "$runtime/native.log" > "$runtime/start-before" || :
     WAYLAND_DISPLAY=wayland-0 wtype -k Escape
     sleep 0.6
@@ -134,12 +135,14 @@ dbus-run-session -- sh -eu -c '
         done
         test -e "$runtime/$1" || { echo "$2" >&2; exit 1; }
     }
-    WAYLAND_DISPLAY=wayland-0 wtype -P Super_L -k e -p Super_L
-    sleep 0.5
-    test "$(grep -c "Luna private IPC StartMenu" "$runtime/native.log" || :)" = \
+    WAYLAND_DISPLAY=wayland-0 wtype -k Super_L
+    sleep 0.6
+    test "$(grep -c "Luna private IPC StartMenu" "$runtime/native.log" || :)" -gt \
         "$(cat "$runtime/start-before")" || {
-        echo "Super+E also opened the Start menu (bare Super bind)" >&2; exit 1;
+        echo "A bare Super tap did not open Start" >&2; exit 1;
     }
+    WAYLAND_DISPLAY=wayland-0 wtype -k Super_L
+    sleep 0.6
     # LX8 Ctrl+Esc: the real Start menu (IPC), toggled closed again.
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-closed.png"
     WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -k Escape -m ctrl
@@ -150,17 +153,17 @@ dbus-run-session -- sh -eu -c '
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-start.png"
     WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -k Escape -m ctrl
     sleep 0.6
-    # LX8 Win+F: Start opened on its Find view.
-    WAYLAND_DISPLAY=wayland-0 wtype -M logo -k f -m logo
+    # LX8 Ctrl+Alt+F: Start opened on its Find view.
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k f -m alt -m ctrl
     sleep 0.8
     grep -q "Luna private IPC Search" "$runtime/native.log" || {
-        echo "Super+F did not reach the RicePlate Find view" >&2; exit 1;
+        echo "Ctrl+Alt+F did not reach the RicePlate Find view" >&2; exit 1;
     }
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-find.png"
     WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -k Escape -m ctrl
     sleep 0.6
     # LX8 Win+Pause / Ctrl+Shift+Esc: fixed commands through labwc.
-    WAYLAND_DISPLAY=wayland-0 wtype -M logo -k Pause -m logo
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k Pause -m alt -m ctrl
     wait_file ricebowl-args "Super+Pause did not open the Luna Control Panel"
     WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M shift -k Escape -m shift -m ctrl
     wait_file gnome-system-monitor-args "Ctrl+Shift+Esc did not start the task manager"
@@ -174,10 +177,10 @@ dbus-run-session -- sh -eu -c '
     window=$!
     sleep 1.5
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-window.png"
-    WAYLAND_DISPLAY=wayland-0 wtype -M logo -k m -m logo
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k m -m alt -m ctrl
     sleep 0.8
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-minimized.png"
-    WAYLAND_DISPLAY=wayland-0 wtype -M logo -M shift -k m -m shift -m logo
+    WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -M shift -k m -m shift -m alt -m ctrl
     sleep 0.8
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-restored.png"
     kill "$window" 2>/dev/null || :
@@ -191,15 +194,15 @@ from PIL import Image, ImageChops
 runtime, artifact = map(Path, sys.argv[1:])
 assert (runtime / "explorer-args").read_text().splitlines() == [
     "--theme", "xp-luna", "--separate-window", "/"
-], "Super+E must navigate only to the fixed Computer location"
+], "Ctrl+Alt+E must navigate only to the fixed Computer location"
 before = Image.open(artifact / "xp-luna-hotkeys-before.png").convert("RGB")
 after = Image.open(artifact / "xp-luna-hotkeys-run.png").convert("RGB")
 assert before.size == after.size == (1366, 768)
 diff = ImageChops.difference(before.crop((410, 160, 980, 560)),
                              after.crop((410, 160, 980, 560)))
 changed = sum(pixel != (0, 0, 0) for pixel in diff.getdata())
-assert changed > 2000, f"Super+R did not display the real native Run dialog ({changed} pixels)"
-print(f"Native labwc Super+D/E/R dispatched; Run changed {changed} real compositor pixels")
+assert changed > 2000, f"Ctrl+Alt+R did not display the real native Run dialog ({changed} pixels)"
+print(f"Native labwc Ctrl+Alt+D/E/R dispatched; Run changed {changed} real compositor pixels")
 
 assert (runtime / "ricebowl-args").read_text().splitlines() == ["de", "settings", "--luna"]
 
@@ -218,7 +221,7 @@ closed, start, find = shot("closed"), shot("start"), shot("find")
 opened = differing(closed, start, menu_box)
 assert opened > 5000, f"Ctrl+Esc did not show the Start menu ({opened} px)"
 found = differing(start, find, menu_box)
-assert found > 100, f"Super+F did not show the Find view ({found} px)"
+assert found > 100, f"Ctrl+Alt+F did not show the Find view ({found} px)"
 
 
 def magenta(image):
@@ -228,9 +231,9 @@ def magenta(image):
 window, minimized, restored = (magenta(shot(name)) for name in
                                ("window", "minimized", "restored"))
 assert window > 20000, f"test window not visible ({window} px)"
-assert minimized < 50, f"Super+M did not minimize the window ({minimized} px)"
+assert minimized < 50, f"Ctrl+Alt+M did not minimize the window ({minimized} px)"
 assert restored > 20000, f"Super+Shift+M did not restore the window ({restored} px)"
-print(f"LX8: Ctrl+Esc Start {opened} px, Super+F Find {found} px, Super+M "
+print(f"LX8: Ctrl+Esc Start {opened} px, Ctrl+Alt+F Find {found} px, Ctrl+Alt+M "
       f"{window}->{minimized}->{restored} magenta px, Super+Pause, Ctrl+Shift+Esc, "
       "Alt+F3 masked")
 PY

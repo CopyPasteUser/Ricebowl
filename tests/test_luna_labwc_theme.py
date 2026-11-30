@@ -403,10 +403,10 @@ class LiveSwitchRollbackTests(unittest.TestCase):
     def test_waybar_rescue_keeps_luna_chrome_but_drops_native_hotkeys(self):
         controller, config = self.controller("xp-luna-columns")
         from macrice.de import luna_hotkeys
-        self.assertIn("W-d", luna_hotkeys.commands((config / "rc.xml").read_text()))
+        self.assertIn("C-A-d", luna_hotkeys.commands((config / "rc.xml").read_text()))
         controller.rescue_panel()
         rc = (config / "rc.xml").read_text()
-        self.assertNotIn("W-d", luna_hotkeys.commands(rc))
+        self.assertNotIn("C-A-d", luna_hotkeys.commands(rc))
         self.assertEqual(ET.fromstring(rc).findtext("theme/name"), "RiceBowl-Luna")
 
 

@@ -4501,7 +4501,7 @@ impl RicePlate {
             Request::ShowDesktop => self.activate_action("show-desktop", qh),
             Request::Run => self.activate_action("run", qh),
             Request::Explorer => self.activate_action("computer", qh),
-            // LX8: Ctrl+Esc toggles the real Start menu; Win+F opens it on
+            // LX8: Ctrl+Esc toggles the real Start menu; Ctrl+Alt+F opens it on
             // its existing Find view (apps and actions; no file search).
             Request::StartMenu => self.toggle_menu_for_panel(None, qh),
             // Power button: the real Turn Off dialog, never an immediate power off.

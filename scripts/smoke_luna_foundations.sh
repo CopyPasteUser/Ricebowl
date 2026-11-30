@@ -1,6 +1,6 @@
 #!/bin/sh
 # Real labwc + virtual keyboard gate for the Luna system foundations (no Rust
-# build needed): Super+E/R/L must run exactly their own action and never also
+# build needed): Ctrl+Alt+E/R/L must run exactly their own action and never also
 # the Start menu (labwc 0.7.x matches binds on key press), the power button
 # asks (Turn Off request, never an immediate power off) and the safe-close
 # path SIGTERMs a real client of THIS private compositor only.
@@ -67,18 +67,21 @@ dbus-run-session -- sh -eu -c '
         [ "$actual" = "$1" ] || { printf "%s\nexpected:\n%s\nactual:\n%s\n" "$2" "$1" "$actual" >&2; exit 1; }
         : > "$runtime/calls"
     }
-    # Logo-modified keys; a Super_L bind would only show up in the bare tap below.
-    wtype -M logo -k e -m logo
-    expect_calls "riceplate-native --desktop-command explorer" "Super+E must open only Explorer"
-    wtype -M logo -k r -m logo
-    expect_calls "riceplate-native --desktop-command run" "Super+R must open only Run"
-    wtype -M logo -k l -m logo
-    expect_calls "ricebowl de lock" "Super+L must only lock"
-    wtype -M logo -k f -m logo
-    expect_calls "riceplate-native --desktop-command search" "Super+F must open only Find"
-    # A bare Super tap is not a Start binding on labwc 0.7.x (Ctrl+Esc is).
+    # Ctrl+Alt letters run exactly their own action (no Super+letter binds exist).
+    wtype -M ctrl -M alt -k e -m alt -m ctrl
+    expect_calls "riceplate-native --desktop-command explorer" "Ctrl+Alt+E must open only Explorer"
+    wtype -M ctrl -M alt -k r -m alt -m ctrl
+    expect_calls "riceplate-native --desktop-command run" "Ctrl+Alt+R must open only Run"
+    wtype -M ctrl -M alt -k l -m alt -m ctrl
+    expect_calls "ricebowl de lock" "Ctrl+Alt+L must only lock"
+    wtype -M ctrl -M alt -k f -m alt -m ctrl
+    expect_calls "riceplate-native --desktop-command search" "Ctrl+Alt+F must open only Find"
+    # A bare Super tap opens Start (press-fired bind on labwc 0.7.1).
     wtype -k Super_L
-    expect_calls "" "A bare Super tap must not run anything on labwc 0.7.x"
+    expect_calls "riceplate-native --desktop-command start-menu" "A bare Super tap must open Start"
+    # Super+letter is no longer bound to anything (modifier-state only: no Super_L press).
+    wtype -M logo -k e -m logo
+    expect_calls "" "Super+E must not be bound"
     wtype -M ctrl -k Escape -m ctrl
     expect_calls "riceplate-native --desktop-command start-menu" "Ctrl+Esc must open Start"
     # The power button asks (Turn Off dialog request); it never powers off.
@@ -105,5 +108,5 @@ PY
         echo "client survived the close request (left: $left)" >&2; exit 1
     fi
     app=
-    echo "Luna foundations: Super+E/R/L exclusive, bare Super inert, power button asks, apps asked to close"
+    echo "Luna foundations: Ctrl+Alt+E/R/L/F exclusive, bare Super opens Start, power button asks, apps asked to close"
 ' sh "$runtime" "$root"

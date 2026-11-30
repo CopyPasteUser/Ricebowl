@@ -75,7 +75,7 @@ these results.
 | --- | --- | --- |
 | Login and recovery | Greeter choice, repeated native login/logout, return to XFCE | NOT RUN |
 | Start and search | Open/cancel, multiword app search, keyboard navigation, actual launch | NOT RUN |
-| Luna Run | Super+R, editing, Shift selection, Ctrl+A, Unicode insertion, failed executable, Escape | NOT RUN |
+| Luna Run | Ctrl+Alt+R, editing, Shift selection, Ctrl+A, Unicode insertion, failed executable, Escape | NOT RUN |
 | Desktop files | Create folder, rename, Trash/restore, file manager/RiceField, denied/stale action | NOT RUN |
 | Taskbar/windows | Native and XWayland application tasks, minimize/restore, Alt+Tab, Show Desktop | NOT RUN |
 | Tray and controls | SNI context menu, Wi-Fi/volume unavailable and write/readback states | NOT RUN |
