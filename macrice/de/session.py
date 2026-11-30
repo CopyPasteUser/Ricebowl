@@ -205,6 +205,44 @@ def _cleanup_labwc_config(env: Mapping[str, str]) -> None:
     shutil.rmtree(directory)
 
 
+def x11_displays_in_use(unix_table: str = "/proc/net/unix",
+                        tmp: str = "/tmp") -> set[int]:
+    """Display numbers whose X socket/lock exists (abstract sockets included)."""
+    import re
+    used: set[int] = set()
+    try:
+        text = Path(unix_table).read_text(errors="replace")
+        used.update(int(n) for n in re.findall(r"@/tmp/\.X11-unix/X(\d+)\b", text))
+    except OSError:
+        pass
+    try:
+        for entry in os.listdir(tmp):
+            m = re.fullmatch(r"\.X(\d+)-lock", entry)
+            if m:
+                used.add(int(m.group(1)))
+        for entry in os.listdir(Path(tmp) / ".X11-unix"):
+            m = re.fullmatch(r"X(\d+)", entry)
+            if m:
+                used.add(int(m.group(1)))
+    except OSError:
+        pass
+    return used
+
+
+def check_nested_xwayland_display(used: set[int] | None = None) -> None:
+    """Nested labwc's Xwayland takes the lowest free display; never fail silently."""
+    used = x11_displays_in_use() if used is None else used
+    if all(n in used for n in range(33)):
+        raise SessionError("No free X display number (0-32) for the nested Xwayland; "
+                           "close an X server or remove stale /tmp/.X*-lock files.")
+    if 0 in used:
+        free = next(n for n in range(33) if n not in used)
+        print(f"RiceBowl: X display :0 is in use by the parent session; nested "
+              f"Xwayland needs :{free}. If labwc reports 'Failed to bind socket "
+              f"@/tmp/.X11-unix/X0', remove a stale /tmp/.X0-lock or start nested "
+              f"from a session without DISPLAY.", file=sys.stderr)
+
+
 def start(
     *,
     nested: bool = False,
@@ -228,6 +266,8 @@ def start(
     ):
         raise SessionError("A desktop is already active. Use --nested to test without replacing it.")
     _check_runtime_dir(env)
+    if nested and env.get("DISPLAY"):
+        check_nested_xwayland_display()
     if not nested:
         # A display manager may inherit its greeter's display variables.
         # Do not accidentally make the primary login session a nested client.

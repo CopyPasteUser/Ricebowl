@@ -46,6 +46,26 @@ class _FakeProcess:
         return 0
 
 
+class NestedXwaylandDisplayTests(unittest.TestCase):
+    def test_scan_finds_abstract_socket_and_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            table = Path(tmp) / "unix"
+            table.write_text("0: 1 2 3 4 5 6 @/tmp/.X11-unix/X0\n")
+            (Path(tmp) / ".X1-lock").write_text("1")
+            self.assertEqual(session.x11_displays_in_use(str(table), tmp), {0, 1})
+
+    def test_busy_display_zero_warns_with_free_number(self):
+        err = io.StringIO()
+        with mock.patch("sys.stderr", err):
+            session.check_nested_xwayland_display({0, 1})
+        self.assertIn(":2", err.getvalue())
+        self.assertIn("X0", err.getvalue())
+
+    def test_no_free_display_fails_clearly(self):
+        with self.assertRaisesRegex(session.SessionError, "No free X display"):
+            session.check_nested_xwayland_display(set(range(33)))
+
+
 class WaylandSessionTests(unittest.TestCase):
     def setUp(self):
         self.runtime = tempfile.TemporaryDirectory()
