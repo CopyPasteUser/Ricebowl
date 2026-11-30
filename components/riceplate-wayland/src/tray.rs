@@ -365,6 +365,18 @@ impl MenuPopup {
         true
     }
 
+    /// Id of a selectable row of a native status card, whatever the card's
+    /// own scroll position is.
+    pub fn local_choice(&self, index: usize) -> Option<i32> {
+        if !self.is_local() {
+            return None;
+        }
+        self.rows()
+            .get(index)
+            .filter(|row| row.selectable())
+            .map(|row| row.id)
+    }
+
     pub fn is_local(&self) -> bool {
         self.visible && self.bus_name.is_empty()
     }

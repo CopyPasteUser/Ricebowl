@@ -35,6 +35,7 @@ mod luna_clock;
 mod luna_desktop_ipc;
 mod luna_dialog;
 mod luna_places;
+mod luna_popups;
 mod luna_start;
 mod luna_taskbar;
 mod menu_chrome;
@@ -93,6 +94,13 @@ use tray::{MenuChoice as TrayMenuChoice, MenuHit as TrayMenuHit, PopupHit as Tra
 
 enum StatusEvent {
     State(SystemStatus),
+    /// Result of the Wi-Fi popup's background `nmcli` scan.
+    Wifi(luna_popups::WifiList),
+    WifiChanged {
+        connecting: bool,
+        result: Result<(), String>,
+        list: luna_popups::WifiList,
+    },
     Control {
         action: ControlAction,
         success: bool,
@@ -1101,6 +1109,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         tray_popup_state: tray::Popup::default(),
         tray_menu_state: tray::MenuPopup::default(),
         luna_status_widget: None,
+        luna_card: None,
+        volume_writer: None,
+        status_sender: None,
         tray_popup_focused: false,
         control_sender: None,
         pointer: None,
@@ -1319,6 +1330,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut next_backlight_check = Instant::now() + Duration::from_millis(800);
     if poll_network || poll_audio || poll_bluetooth {
         let (sender, receiver) = channel::channel::<StatusEvent>();
+        app.status_sender = Some(sender.clone());
         // Zero-capacity rendezvous: repeated clicks cannot queue a burst of
         // Wi-Fi toggles while the hardware service is slow or unavailable.
         let (control_sender, controls) = mpsc::sync_channel::<ControlAction>(0);
@@ -1333,7 +1345,20 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
                 if let channel::Event::Msg(message) = event {
                     let control_completed = matches!(&message, StatusEvent::Control { .. });
+                    let observed_audio = matches!(&message, StatusEvent::ObservedAudio(_));
                     let status = match message {
+                        StatusEvent::Wifi(list) => {
+                            app.apply_wifi_list(list, None);
+                            return;
+                        }
+                        StatusEvent::WifiChanged {
+                            connecting,
+                            result,
+                            list,
+                        } => {
+                            app.apply_wifi_list(list, Some((connecting, result)));
+                            return;
+                        }
                         StatusEvent::State(status) => {
                             // A poll is not an announcement of a change.
                             app.osd_state.note_polled_audio(&status.audio);
@@ -1377,12 +1402,19 @@ fn main() -> Result<(), Box<dyn Error>> {
                         }
                     };
                     let status_changed = app.system_status != status;
+                    let wifi_before = app.system_status.wifi;
                     if status_changed {
                         app.system_status = status;
                         app.request_redraw(&redraw_qh);
                         app.redraw_widgets();
                     }
-                    if status_changed || control_completed {
+                    if observed_audio {
+                        app.settle_volume_override();
+                    }
+                    if app.system_status.wifi != wifi_before {
+                        app.rescan_wifi_after_radio_change();
+                    }
+                    if status_changed || control_completed || observed_audio {
                         app.refresh_luna_status_menu();
                     }
                     // Commit the verified readback before painting the live menu.
@@ -2129,6 +2161,9 @@ struct RicePlate {
     tray_popup_state: tray::Popup,
     tray_menu_state: tray::MenuPopup,
     luna_status_widget: Option<Widget>,
+    luna_card: Option<luna_popups::CardState>,
+    volume_writer: Option<luna_popups::VolumeWriter>,
+    status_sender: Option<channel::Sender<StatusEvent>>,
     tray_popup_focused: bool,
     control_sender: Option<mpsc::SyncSender<ControlAction>>,
     pointer: Option<wl_pointer::WlPointer>,
@@ -10174,11 +10209,22 @@ impl RicePlate {
         let Some(target) = self.tray_popup_target(source) else {
             return;
         };
-        let Some((title, rows)) =
-            luna_status_rows(widget, &self.system_status, &self.power, |action| {
-                self.control_feedback(action)
-            })
-        else {
+        let mut card = match widget {
+            Widget::Audio => Some(luna_popups::CardState::new(luna_popups::Kind::Volume)),
+            Widget::Network => Some(luna_popups::CardState::new(luna_popups::Kind::Network)),
+            Widget::Battery => Some(luna_popups::CardState::new(luna_popups::Kind::Power)),
+            _ => None,
+        };
+        if let Some(card) = card.as_mut().filter(|c| c.kind == luna_popups::Kind::Power) {
+            card.power = power::Detail::current();
+        }
+        let Some((title, rows)) = luna_status_rows(
+            widget,
+            &self.system_status,
+            &self.power,
+            card.as_ref(),
+            |action| self.control_feedback(action),
+        ) else {
             return;
         };
         let mut popup = tray::MenuPopup::default();
@@ -10188,7 +10234,344 @@ impl RicePlate {
         self.set_tray_popup_visible(false, qh);
         self.tray_menu_state = popup;
         self.luna_status_widget = Some(widget);
+        let scan = card
+            .as_ref()
+            .is_some_and(|c| c.kind == luna_popups::Kind::Network);
+        if std::env::var("RICEBOWL_DE_TRACE_TRAY").as_deref() == Ok("1") {
+            eprintln!(
+                "RicePlate: Luna status card {:?}",
+                card.as_ref().map(|c| c.kind)
+            );
+        }
+        self.luna_card = card;
         self.show_tray_surface_at(target, qh);
+        if scan {
+            self.start_wifi_scan();
+        }
+    }
+
+    fn luna_card_kind(&self) -> Option<luna_popups::Kind> {
+        self.luna_card
+            .as_ref()
+            .filter(|_| self.tray_menu_state.is_local())
+            .map(|card| card.kind)
+    }
+
+    fn start_wifi_scan(&mut self) {
+        let Some(sender) = self.status_sender.clone() else {
+            if let Some(card) = self.luna_card.as_mut() {
+                card.wifi = luna_popups::WifiList::Unavailable(
+                    "Network status service is not running".into(),
+                );
+            }
+            return;
+        };
+        if let Some(card) = self.luna_card.as_mut() {
+            card.wifi = luna_popups::WifiList::Loading;
+        }
+        std::thread::spawn(move || {
+            let _ = sender.send(StatusEvent::Wifi(luna_popups::scan_wifi()));
+        });
+    }
+
+    /// NetworkManager list arrived (or a connect/disconnect finished).
+    fn apply_wifi_list(
+        &mut self,
+        list: luna_popups::WifiList,
+        change: Option<(bool, Result<(), String>)>,
+    ) {
+        let Some(card) = self
+            .luna_card
+            .as_mut()
+            .filter(|c| c.kind == luna_popups::Kind::Network)
+        else {
+            return;
+        };
+        card.wifi = list;
+        match change {
+            Some((_, Ok(()))) => card.busy = luna_popups::Busy::Idle,
+            Some((_, Err(reason))) => card.busy = luna_popups::Busy::Failed(reason),
+            None => {}
+        }
+        self.refresh_luna_status_menu();
+    }
+
+    fn rescan_wifi_after_radio_change(&mut self) {
+        if self
+            .luna_card
+            .as_ref()
+            .is_some_and(|c| c.kind == luna_popups::Kind::Network)
+            && self.system_status.wifi == system_status::WifiRadio::Enabled
+        {
+            self.start_wifi_scan();
+        }
+    }
+
+    fn activate_wifi_row(&mut self, id: i32) {
+        let Some(card) = self.luna_card.as_mut() else {
+            return;
+        };
+        let luna_popups::WifiList::Ready(list) = &card.wifi else {
+            return;
+        };
+        let Some(net) = usize::try_from(id - luna_popups::ID_WIFI_BASE)
+            .ok()
+            .and_then(|index| list.get(index))
+            .cloned()
+        else {
+            return;
+        };
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        let connecting = !net.active;
+        card.busy = luna_popups::Busy::Working {
+            ssid: net.ssid.clone(),
+            connecting,
+        };
+        self.refresh_luna_status_menu();
+        std::thread::spawn(move || {
+            let result = luna_popups::change_connection(&net.ssid, connecting);
+            let list = luna_popups::scan_wifi();
+            let _ = sender.send(StatusEvent::WifiChanged {
+                connecting,
+                result,
+                list,
+            });
+        });
+    }
+
+    /// Write the slider level through WirePlumber. The slider shows the
+    /// requested level only until the real readback arrives.
+    fn set_volume_from_card(&mut self, level: u16) {
+        if self.writer_sender_missing() {
+            return;
+        }
+        if self.volume_writer.is_none() {
+            let Some(sender) = self.status_sender.clone() else {
+                return;
+            };
+            self.volume_writer = Some(luna_popups::VolumeWriter::start(move |_ok| {
+                let _ = sender.send(StatusEvent::ObservedAudio(SystemStatus::read(
+                    false, true, false,
+                )));
+            }));
+        }
+        if let Some(card) = self.luna_card.as_mut() {
+            card.volume_override = Some(level);
+        }
+        if let Some(writer) = self.volume_writer.as_ref() {
+            writer.set(level);
+        }
+        self.refresh_luna_status_menu();
+    }
+
+    fn writer_sender_missing(&self) -> bool {
+        self.status_sender.is_none()
+    }
+
+    /// Once the last write has been read back, show the real value again.
+    fn settle_volume_override(&mut self) {
+        let idle = self.volume_writer.as_ref().is_none_or(|w| w.idle());
+        if let Some(card) = self.luna_card.as_mut() {
+            if idle && !card.dragging {
+                card.volume_override = None;
+            }
+        }
+    }
+
+    fn handle_luna_card_pointer(
+        &mut self,
+        kind: luna_popups::Kind,
+        event_kind: &PointerEventKind,
+        position: (f64, f64),
+        qh: &QueueHandle<Self>,
+    ) {
+        use luna_popups::Hit;
+        let rows = self.tray_menu_state.rows().len();
+        let first = self.tray_menu_state.first;
+        let hit = luna_popups::hit(kind, rows, first, position.0, position.1);
+        match event_kind {
+            PointerEventKind::Press { button, .. } if tray::menu_activation_button(*button) => {
+                match hit {
+                    Hit::Outside | Hit::Close => self.set_tray_popup_visible(false, qh),
+                    Hit::Inside => {}
+                    Hit::Slider(level) => {
+                        let enabled = self
+                            .tray_menu_state
+                            .rows()
+                            .first()
+                            .is_some_and(|row| row.id == luna_popups::ID_SLIDER && row.enabled);
+                        if enabled {
+                            self.tray_menu_state.selected = 0;
+                            if let Some(card) = self.luna_card.as_mut() {
+                                card.dragging = true;
+                            }
+                            self.set_volume_from_card(level);
+                        }
+                    }
+                    Hit::Row(index) => {
+                        if self
+                            .tray_menu_state
+                            .rows()
+                            .get(index)
+                            .is_some_and(|row| row.selectable())
+                        {
+                            self.tray_menu_state.selected = index;
+                            self.choose_tray_menu_row(index, qh);
+                        }
+                    }
+                }
+            }
+            PointerEventKind::Motion { .. } => {
+                let dragging = self.luna_card.as_ref().is_some_and(|c| c.dragging);
+                if dragging {
+                    self.set_volume_from_card(luna_popups::slider_value(position.1));
+                } else if let Hit::Row(index) = hit {
+                    if self
+                        .tray_menu_state
+                        .rows()
+                        .get(index)
+                        .is_some_and(|row| row.selectable())
+                        && self.tray_menu_state.selected != index
+                    {
+                        self.tray_menu_state.selected = index;
+                        self.redraw_tray_popup();
+                    }
+                }
+            }
+            PointerEventKind::Release { .. } => {
+                if let Some(card) = self.luna_card.as_mut() {
+                    if card.dragging {
+                        card.dragging = false;
+                    }
+                }
+                self.settle_volume_override();
+                self.redraw_tray_popup();
+            }
+            PointerEventKind::Axis { vertical, .. } => match kind {
+                luna_popups::Kind::Volume => {
+                    let current = self
+                        .luna_card
+                        .as_ref()
+                        .and_then(|card| card.shown_volume(&self.system_status));
+                    if let Some(next) = current.and_then(|c| {
+                        luna_popups::wheel_value(c, vertical.discrete, vertical.absolute)
+                    }) {
+                        self.set_volume_from_card(next);
+                    }
+                }
+                luna_popups::Kind::Network => {
+                    let steps = if vertical.discrete != 0 {
+                        vertical.discrete
+                    } else {
+                        (vertical.absolute / 15.0).round() as i32
+                    };
+                    let networks = rows.saturating_sub(2);
+                    self.tray_menu_state.first =
+                        luna_popups::scroll_first(first, steps as isize, networks);
+                    self.redraw_tray_popup();
+                }
+                luna_popups::Kind::Power => {}
+            },
+            _ => {}
+        }
+    }
+
+    /// Keys with card-specific meaning; `true` when consumed.
+    fn handle_luna_card_key(
+        &mut self,
+        kind: luna_popups::Kind,
+        key: Keysym,
+        qh: &QueueHandle<Self>,
+    ) -> bool {
+        use luna_popups::{Kind, SliderKey};
+        match kind {
+            Kind::Volume => {
+                let on_slider = self.tray_menu_state.selected == 0
+                    && self
+                        .tray_menu_state
+                        .rows()
+                        .first()
+                        .is_some_and(|row| row.id == luna_popups::ID_SLIDER && row.enabled);
+                let slider_key = match key {
+                    Keysym::Right => SliderKey::Up,
+                    Keysym::Left => SliderKey::Down,
+                    Keysym::Prior => SliderKey::PageUp,
+                    Keysym::Next => SliderKey::PageDown,
+                    Keysym::Home => SliderKey::Home,
+                    Keysym::End => SliderKey::End,
+                    _ => return false,
+                };
+                if !on_slider {
+                    // Left/Right on a disabled slider must not close the popup.
+                    return !matches!(key, Keysym::Left);
+                }
+                if let Some(current) = self
+                    .luna_card
+                    .as_ref()
+                    .and_then(|card| card.shown_volume(&self.system_status))
+                {
+                    let next = luna_popups::key_value(current, slider_key);
+                    if next != current {
+                        self.set_volume_from_card(next);
+                    }
+                }
+                true
+            }
+            Kind::Network => {
+                let networks = self.tray_menu_state.rows().len().saturating_sub(2);
+                match key {
+                    Keysym::Up | Keysym::ISO_Left_Tab | Keysym::Down | Keysym::Tab => {
+                        let delta = if matches!(key, Keysym::Up | Keysym::ISO_Left_Tab) {
+                            -1
+                        } else {
+                            1
+                        };
+                        self.tray_menu_state.select(delta);
+                        self.tray_menu_state.first = luna_popups::fix_first(
+                            self.tray_menu_state.first,
+                            self.tray_menu_state.selected,
+                            networks,
+                        );
+                    }
+                    Keysym::Prior | Keysym::Next => {
+                        let delta = if key == Keysym::Prior {
+                            -(luna_popups::NET_WINDOW as isize)
+                        } else {
+                            luna_popups::NET_WINDOW as isize
+                        };
+                        self.tray_menu_state.first =
+                            luna_popups::scroll_first(self.tray_menu_state.first, delta, networks);
+                    }
+                    Keysym::Left => {
+                        self.set_tray_popup_visible(false, qh);
+                        return true;
+                    }
+                    _ => return false,
+                }
+                self.redraw_tray_popup();
+                true
+            }
+            Kind::Power => false,
+        }
+    }
+
+    /// Row activation inside a native Luna status card.
+    fn run_local_row(&mut self, id: i32, qh: &QueueHandle<Self>) {
+        match id {
+            luna_popups::ID_SLIDER => {}
+            luna_popups::ID_MUTE | luna_popups::ID_NET_TOGGLE => {
+                self.activate_luna_status_action(id, qh)
+            }
+            id if (luna_popups::ID_WIFI_BASE..luna_popups::ID_WIFI_BASE + 100).contains(&id) => {
+                self.activate_wifi_row(id)
+            }
+            _ => {
+                self.set_tray_popup_visible(false, qh);
+                self.activate_luna_status_action(id, qh);
+            }
+        }
     }
 
     /// ", <state>" for the first listed control that is not ready, so the
@@ -10231,11 +10614,22 @@ impl RicePlate {
         if !self.tray_menu_state.is_local() {
             return;
         }
-        let rows = luna_status_rows(widget, &self.system_status, &self.power, |action| {
-            self.control_feedback(action)
-        })
+        let rows = luna_status_rows(
+            widget,
+            &self.system_status,
+            &self.power,
+            self.luna_card.as_ref(),
+            |action| self.control_feedback(action),
+        )
         .map(|(_, rows)| rows);
         if rows.is_some_and(|rows| self.tray_menu_state.replace_local_rows(rows)) {
+            if self.luna_card_kind() == Some(luna_popups::Kind::Network) {
+                self.tray_menu_state.first = luna_popups::fix_first(
+                    self.tray_menu_state.first,
+                    self.tray_menu_state.selected,
+                    self.tray_menu_state.rows().len().saturating_sub(2),
+                );
+            }
             self.redraw_tray_popup();
         }
     }
@@ -10425,6 +10819,7 @@ impl RicePlate {
                 }
             }
             self.tray_menu_state.close();
+            self.luna_card = None;
             self.tray_popup_state.close();
             self.tray_popup_focused = false;
             self.active_tray_popup = None;
@@ -10576,14 +10971,13 @@ impl RicePlate {
                 return;
             }
         }
-        let choice = self.tray_menu_state.choice(index);
         if self.tray_menu_state.is_local() {
-            if let TrayMenuChoice::Click(id) = choice {
-                self.set_tray_popup_visible(false, qh);
-                self.activate_luna_status_action(id, qh);
+            if let Some(id) = self.tray_menu_state.local_choice(index) {
+                self.run_local_row(id, qh);
             }
             return;
         }
+        let choice = self.tray_menu_state.choice(index);
         match choice {
             TrayMenuChoice::None => return,
             TrayMenuChoice::Open(id) => {
@@ -10672,7 +11066,24 @@ impl RicePlate {
                 return;
             }
         };
-        if self.tray_menu_state.visible {
+        if let Some(card) = self
+            .luna_card
+            .as_ref()
+            .filter(|_| self.tray_menu_state.is_local())
+        {
+            let volume = card.shown_volume(&self.system_status);
+            let view = luna_popups::View {
+                state: card,
+                rows: self.tray_menu_state.rows(),
+                selected: self.tray_menu_state.selected,
+                first: self.tray_menu_state.first,
+                volume,
+                muted: self.system_status.audio == Audio::Muted,
+                network_status: luna_popups::network_status_text(&self.system_status, card),
+                wifi_enabled: self.system_status.wifi == system_status::WifiRadio::Enabled,
+            };
+            luna_popups::paint(canvas, &self.recipe, &view);
+        } else if self.tray_menu_state.visible {
             paint_tray_menu(canvas, &self.recipe, &self.tray_menu_state);
         } else {
             paint_tray_popup(
@@ -11730,6 +12141,7 @@ fn luna_status_rows(
     widget: Widget,
     status: &SystemStatus,
     power: &PowerStatus,
+    card: Option<&luna_popups::CardState>,
     feedback: impl Fn(ControlAction) -> ControlFeedback,
 ) -> Option<(&'static str, Vec<tray::MenuRow>)> {
     let row = |id: i32, label: String, enabled: bool, checked: bool| tray::MenuRow {
@@ -11741,72 +12153,65 @@ fn luna_status_rows(
             radio: false,
         },
     };
+    let fallback;
+    let card = match (card, widget) {
+        (Some(card), _) => card,
+        (None, Widget::Audio) => {
+            fallback = luna_popups::CardState::new(luna_popups::Kind::Volume);
+            &fallback
+        }
+        (None, Widget::Battery) => {
+            fallback = luna_popups::CardState::new(luna_popups::Kind::Power);
+            &fallback
+        }
+        (None, _) => {
+            fallback = luna_popups::CardState::new(luna_popups::Kind::Network);
+            &fallback
+        }
+    };
     match widget {
-        Widget::Network => Some((
-            "Network Connections",
-            vec![
-                row(
-                    0,
-                    format!("Status: {}", status.network.label()),
-                    false,
-                    false,
+        Widget::Network => {
+            let mut rows = luna_popups::network_rows(status, card);
+            rows.push(luna_control_row(
+                luna_popups::ID_NET_TOGGLE,
+                &format!(
+                    "Turn Wi-Fi {}",
+                    if status.wifi == system_status::WifiRadio::Enabled {
+                        "off"
+                    } else {
+                        "on"
+                    }
                 ),
-                luna_control_row(
-                    101,
-                    &format!(
-                        "Turn Wi-Fi {}",
-                        if status.wifi == system_status::WifiRadio::Enabled {
-                            "off"
-                        } else {
-                            "on"
-                        }
-                    ),
-                    ControlAction::WifiToggle,
-                    status,
-                    status.wifi == system_status::WifiRadio::Enabled,
-                    &feedback,
-                ),
-                row(100, "Network Connections...".into(), true, false),
-            ],
-        )),
-        Widget::Audio => Some((
-            "Volume Control",
-            vec![
-                row(0, format!("Volume: {}", status.audio.label()), false, false),
-                luna_control_row(
-                    103,
-                    "Mute",
-                    ControlAction::AudioMute,
-                    status,
-                    status.audio == Audio::Muted,
-                    &feedback,
-                ),
-                luna_control_row(
-                    104,
-                    "Volume Down",
-                    ControlAction::AudioDown,
-                    status,
-                    false,
-                    &feedback,
-                ),
-                luna_control_row(
-                    105,
-                    "Volume Up",
-                    ControlAction::AudioUp,
-                    status,
-                    false,
-                    &feedback,
-                ),
-                row(102, "Audio Properties...".into(), true, false),
-            ],
-        )),
-        Widget::Battery => Some((
-            "Power Meter",
-            vec![
-                row(0, format!("Battery: {}", power.label()), false, false),
-                row(106, "Power Options...".into(), true, false),
-            ],
-        )),
+                ControlAction::WifiToggle,
+                status,
+                status.wifi == system_status::WifiRadio::Enabled,
+                &feedback,
+            ));
+            rows.push(row(
+                luna_popups::ID_NET_LINK,
+                "Network Connections...".into(),
+                true,
+                false,
+            ));
+            Some(("Wireless Networks", rows))
+        }
+        Widget::Audio => {
+            let mute = luna_control_row(
+                luna_popups::ID_MUTE,
+                "Mute",
+                ControlAction::AudioMute,
+                status,
+                status.audio == Audio::Muted,
+                &feedback,
+            );
+            Some((
+                "Volume",
+                luna_popups::volume_rows(status, card, mute.label, mute.enabled),
+            ))
+        }
+        Widget::Battery if luna_popups::power_popup_available(power) => {
+            Some(("Power Meter", luna_popups::power_rows(card.power.as_ref())))
+        }
         Widget::Clock => Some((
             "Date and Time",
             vec![
@@ -16047,6 +16452,11 @@ impl KeyboardHandler for RicePlate {
             return;
         }
         if self.tray_menu_state.visible && self.tray_popup_focused {
+            if let Some(kind) = self.luna_card_kind() {
+                if self.handle_luna_card_key(kind, event.keysym, qh) {
+                    return;
+                }
+            }
             match event.keysym {
                 Keysym::Up | Keysym::ISO_Left_Tab => self.tray_menu_state.select(-1),
                 Keysym::Down | Keysym::Tab => self.tray_menu_state.select(1),
@@ -16904,6 +17314,10 @@ impl PointerHandler for RicePlate {
                 continue;
             }
             if self.active_tray_popup.as_ref() == Some(&event.surface) {
+                if let Some(kind) = self.luna_card_kind() {
+                    self.handle_luna_card_pointer(kind, &event.kind, event.position, qh);
+                    continue;
+                }
                 if self.tray_menu_state.visible {
                     match event.kind {
                         // Secondary clicks may open a provider's own context
@@ -19358,6 +19772,7 @@ mod tests {
             Widget::Network,
             &SystemStatus::default(),
             &PowerStatus::NotPresent,
+            None,
             |_| ControlFeedback::Ready,
         )
         .unwrap();
@@ -19377,19 +19792,27 @@ mod tests {
             Widget::Network,
             &unavailable,
             &PowerStatus::NotPresent,
+            None,
             |_| ControlFeedback::Ready,
         )
         .unwrap();
-        assert!(!network[1].enabled);
-        assert!(network[2].enabled);
+        // No adapter: no Wi-Fi rows at all, the switch is disabled and the
+        // Network Connections page stays reachable.
+        assert_eq!(network.len(), 2);
+        assert!(!network[0].enabled);
+        assert!(network[1].enabled);
         let (_, audio) = luna_status_rows(
             Widget::Audio,
             &unavailable,
             &PowerStatus::NotPresent,
+            None,
             |_| ControlFeedback::Ready,
         )
         .unwrap();
-        assert!(audio[1..4].iter().all(|row| !row.enabled));
+        // Slider and Mute are disabled without audio; the Sound page link is
+        // not (it opens settings, which explains the problem).
+        assert!(audio[..2].iter().all(|row| !row.enabled));
+        assert!(audio[2].enabled);
         let active = SystemStatus {
             network: system_status::Network::Global,
             audio: Audio::Volume(65),
@@ -19397,25 +19820,54 @@ mod tests {
             bluetooth: system_status::BluetoothRadio::Unavailable,
             muted_level: None,
         };
-        let (_, network) =
-            luna_status_rows(Widget::Network, &active, &PowerStatus::NotPresent, |_| {
+        let (_, network) = luna_status_rows(
+            Widget::Network,
+            &active,
+            &PowerStatus::NotPresent,
+            None,
+            |_| ControlFeedback::Ready,
+        )
+        .unwrap();
+        assert!(network[0].enabled);
+        let (_, volume) = luna_status_rows(
+            Widget::Audio,
+            &active,
+            &PowerStatus::NotPresent,
+            None,
+            |_| ControlFeedback::Ready,
+        )
+        .unwrap();
+        assert!(volume.iter().all(|row| row.enabled));
+        assert_eq!(volume[0].label, "Volume 65%");
+        assert_eq!(volume[2].id, 102);
+        assert!(luna_status_rows(
+            Widget::Tray,
+            &active,
+            &PowerStatus::NotPresent,
+            None,
+            |_| { ControlFeedback::Ready }
+        )
+        .is_none());
+        // The battery popup exists only when a system battery does.
+        assert!(luna_status_rows(
+            Widget::Battery,
+            &active,
+            &PowerStatus::NotPresent,
+            None,
+            |_| { ControlFeedback::Ready }
+        )
+        .is_none());
+        let battery = PowerStatus::Battery {
+            percent: 50,
+            charging: false,
+        };
+        let (title, power_rows) =
+            luna_status_rows(Widget::Battery, &active, &battery, None, |_| {
                 ControlFeedback::Ready
             })
             .unwrap();
-        assert!(network[1].enabled);
-        let (_, volume) =
-            luna_status_rows(Widget::Audio, &active, &PowerStatus::NotPresent, |_| {
-                ControlFeedback::Ready
-            })
-            .unwrap();
-        assert!(volume[1..4].iter().all(|row| row.enabled));
-        assert_eq!(volume[4].id, 102);
-        assert!(
-            luna_status_rows(Widget::Tray, &active, &PowerStatus::NotPresent, |_| {
-                ControlFeedback::Ready
-            })
-            .is_none()
-        );
+        assert_eq!(title, "Power Meter");
+        assert_eq!(power_rows.last().map(|row| row.id), Some(106));
     }
 
     #[test]
@@ -19428,7 +19880,7 @@ mod tests {
             muted_level: Some(40),
         };
         let rows = |widget, pending, result| {
-            luna_status_rows(widget, &status, &PowerStatus::NotPresent, |action| {
+            luna_status_rows(widget, &status, &PowerStatus::NotPresent, None, |action| {
                 ControlFeedback::snapshot(action, &status, pending, result, true)
             })
             .unwrap()
@@ -19436,23 +19888,23 @@ mod tests {
         };
         // Ready: plain labels, as before.
         let ready = rows(Widget::Network, None, None);
-        assert_eq!(ready[1].label, "Turn Wi-Fi off");
-        assert!(ready[1].enabled);
+        assert_eq!(ready[0].label, "Turn Wi-Fi off");
+        assert!(ready[0].enabled);
         // A failed Wi-Fi write is named by the same word the v7 button and
         // AT-SPI use, and stays retryable (failure never disables a control).
         let wifi = ControlAction::WifiToggle;
         let failed = rows(Widget::Network, None, Some((wifi, false)));
-        assert_eq!(failed[1].label, "Turn Wi-Fi off (failed)");
-        assert!(failed[1].enabled);
-        assert_eq!(failed[0].label, ready[0].label);
+        assert_eq!(failed[0].label, "Turn Wi-Fi off (failed)");
+        assert!(failed[0].enabled);
+        assert_eq!(failed[1].label, ready[1].label);
         // Pending: the row is named and not actionable; another control in
         // flight makes it busy.
         let applying = rows(Widget::Network, Some(wifi), None);
-        assert_eq!(applying[1].label, "Turn Wi-Fi off (applying)");
-        assert!(!applying[1].enabled);
+        assert_eq!(applying[0].label, "Turn Wi-Fi off (applying)");
+        assert!(!applying[0].enabled);
         let busy = rows(Widget::Network, Some(ControlAction::AudioUp), None);
-        assert_eq!(busy[1].label, "Turn Wi-Fi off (busy)");
-        assert!(!busy[1].enabled);
+        assert_eq!(busy[0].label, "Turn Wi-Fi off (busy)");
+        assert!(!busy[0].enabled);
         // The failure clears on the next successful action (of any control)
         // and when the pending state is replaced.
         for cleared in [
@@ -19460,31 +19912,32 @@ mod tests {
             rows(Widget::Network, None, Some((ControlAction::AudioUp, true))),
             rows(Widget::Network, None, None),
         ] {
-            assert_eq!(cleared[1].label, "Turn Wi-Fi off");
+            assert_eq!(cleared[0].label, "Turn Wi-Fi off");
         }
         // Only the failed control carries the failure; the others stay ready.
-        let audio = rows(Widget::Audio, None, Some((ControlAction::AudioUp, false)));
-        assert_eq!(audio[1].label, "Mute");
-        assert_eq!(audio[3].label, "Volume Up (failed)");
-        assert!(audio[3].enabled);
+        let audio = rows(Widget::Audio, None, Some((ControlAction::AudioMute, false)));
+        assert_eq!(audio[1].label, "Mute (failed)");
+        assert!(audio[1].enabled, "a failed write stays retryable");
+        assert_eq!(audio[0].label, "Volume 40%");
         // Unavailable hardware is named and not actionable.
         let missing = SystemStatus::default();
         let rows_missing = luna_status_rows(
             Widget::Network,
             &missing,
             &PowerStatus::NotPresent,
+            None,
             |action| ControlFeedback::snapshot(action, &missing, None, None, true),
         )
         .unwrap()
         .1;
-        assert_eq!(rows_missing[1].label, "Turn Wi-Fi on (unavailable)");
-        assert!(!rows_missing[1].enabled);
+        assert_eq!(rows_missing[0].label, "Turn Wi-Fi on (unavailable)");
+        assert!(!rows_missing[0].enabled);
         // Rows of an open native menu can be refreshed in place, but a
         // provider-owned or closed menu is never replaced.
         let mut popup = tray::MenuPopup::default();
         assert!(popup.open_local("Network Connections", ready));
         assert!(popup.replace_local_rows(failed));
-        assert_eq!(popup.rows()[1].label, "Turn Wi-Fi off (failed)");
+        assert_eq!(popup.rows()[0].label, "Turn Wi-Fi off (failed)");
         let mut closed = tray::MenuPopup::default();
         assert!(!closed.replace_local_rows(rows(Widget::Network, None, None)));
     }

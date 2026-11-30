@@ -429,6 +429,31 @@ impl Drop for AudioWatcher {
 }
 
 fn spawn_bounded(program: &str, args: &[&str], output: bool) -> Option<(bool, String)> {
+    spawn_bounded_with(program, args, output, 1024, 4000)
+}
+
+/// Absolute master volume for the popup slider (never above 100 %).
+pub fn set_volume_percent(percent: u16) -> bool {
+    let value = format!("{}%", percent.min(100));
+    command_status(
+        "wpctl",
+        &[
+            "set-volume",
+            "@DEFAULT_AUDIO_SINK@",
+            &value,
+            "--limit",
+            "1.0",
+        ],
+    )
+}
+
+pub(crate) fn spawn_bounded_with(
+    program: &str,
+    args: &[&str],
+    output: bool,
+    max_bytes: usize,
+    timeout_ms: u64,
+) -> Option<(bool, String)> {
     let mut child = Command::new(program)
         .args(args)
         .env("LC_ALL", "C")
@@ -477,7 +502,7 @@ fn spawn_bounded(program: &str, args: &[&str], output: bool) -> Option<(bool, St
                 eof = true;
             }
             Some(Ok(len)) => {
-                if bytes.len().saturating_add(len) > 1024 {
+                if bytes.len().saturating_add(len) > max_bytes {
                     let _ = child.kill();
                     let _ = child.wait();
                     return None; // Reject oversized state, never truncate it.
@@ -509,7 +534,7 @@ fn spawn_bounded(program: &str, args: &[&str], output: bool) -> Option<(bool, St
                 return Some((success, String::from_utf8(bytes).ok()?));
             }
         }
-        if started.elapsed() >= Duration::from_millis(4000) {
+        if started.elapsed() >= Duration::from_millis(timeout_ms) {
             if status.is_none() {
                 let _ = child.kill();
                 let _ = child.wait();

@@ -43,10 +43,7 @@ impl PowerStatus {
             let path = entry.path();
             // LX5: `scope=Device` is a peripheral (mouse, headset, pen,
             // gamepad), never the laptop battery the taskbar reports.
-            if read_trimmed(&path.join("type")).as_deref() != Some("Battery")
-                || read_trimmed(&path.join("present")).as_deref() == Some("0")
-                || read_trimmed(&path.join("scope")).as_deref() == Some("Device")
-            {
+            if !is_system_battery(&path) {
                 continue;
             }
             count += 1;
@@ -69,6 +66,132 @@ impl PowerStatus {
             percent: ((total + count / 2) / count) as u8,
             charging,
         }
+    }
+}
+
+fn is_system_battery(path: &Path) -> bool {
+    read_trimmed(&path.join("type")).as_deref() == Some("Battery")
+        && read_trimmed(&path.join("present")).as_deref() != Some("0")
+        && read_trimmed(&path.join("scope")).as_deref() != Some("Device")
+}
+
+/// Charge state of the laptop battery as the kernel reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChargeState {
+    Charging,
+    Discharging,
+    Full,
+    NotCharging,
+    Unknown,
+}
+
+impl ChargeState {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Charging => "Charging",
+            Self::Discharging => "Discharging",
+            Self::Full => "Fully charged",
+            Self::NotCharging => "Not charging",
+            Self::Unknown => "Unknown",
+        }
+    }
+}
+
+/// What the XP power popup shows, read only from the fixed sysfs root.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Detail {
+    pub percent: u8,
+    pub state: ChargeState,
+    /// Minutes until empty (discharging) or full (charging); `None` when the
+    /// firmware reports no usable rate. Never estimated from the percentage.
+    pub minutes: Option<u32>,
+}
+
+/// Time to empty/full from one kernel reading (`now`, `full`, `rate` share a
+/// unit family: uWh/uW or uAh/uA). A zero or missing rate has no estimate.
+pub fn minutes_remaining(state: ChargeState, now: u64, full: u64, rate: u64) -> Option<u32> {
+    if rate == 0 {
+        return None;
+    }
+    let units = match state {
+        ChargeState::Discharging => now,
+        ChargeState::Charging => full.saturating_sub(now),
+        _ => return None,
+    };
+    let minutes = units.saturating_mul(60) / rate;
+    // More than two days is a sensor artefact (rate near zero), not a time.
+    (minutes <= 48 * 60).then_some(minutes as u32)
+}
+
+impl Detail {
+    pub fn current() -> Option<Self> {
+        Self::read(Path::new("/sys/class/power_supply"))
+    }
+
+    pub fn read(root: &Path) -> Option<Self> {
+        let PowerStatus::Battery { percent, .. } = PowerStatus::read(root) else {
+            return None;
+        };
+        let (mut charging, mut discharging, mut full, mut other) = (false, false, 0, 0);
+        let (mut energy, mut charge) = ((0_u64, 0_u64, 0_u64), (0_u64, 0_u64, 0_u64));
+        let (mut energy_ok, mut charge_ok) = (true, true);
+        for entry in fs::read_dir(root).ok()?.flatten() {
+            let path = entry.path();
+            if !is_system_battery(&path) {
+                continue;
+            }
+            match read_trimmed(&path.join("status")).as_deref() {
+                Some("Charging") => charging = true,
+                Some("Discharging") => discharging = true,
+                Some("Full") => full += 1,
+                Some("Not charging") => other += 1,
+                _ => {}
+            }
+            let number = |name: &str| read_trimmed(&path.join(name))?.parse::<u64>().ok();
+            match (
+                number("energy_now"),
+                number("energy_full"),
+                number("power_now"),
+            ) {
+                (Some(a), Some(b), Some(c)) => {
+                    energy = (energy.0 + a, energy.1 + b, energy.2 + c);
+                }
+                _ => energy_ok = false,
+            }
+            match (
+                number("charge_now"),
+                number("charge_full"),
+                number("current_now"),
+            ) {
+                (Some(a), Some(b), Some(c)) => {
+                    charge = (charge.0 + a, charge.1 + b, charge.2 + c);
+                }
+                _ => charge_ok = false,
+            }
+        }
+        let state = if charging {
+            ChargeState::Charging
+        } else if discharging {
+            ChargeState::Discharging
+        } else if full > 0 && other == 0 {
+            ChargeState::Full
+        } else if other > 0 || full > 0 {
+            ChargeState::NotCharging
+        } else {
+            ChargeState::Unknown
+        };
+        let family = if energy_ok {
+            Some(energy)
+        } else if charge_ok {
+            Some(charge)
+        } else {
+            None
+        };
+        Some(Self {
+            percent,
+            state,
+            minutes: family.and_then(|(now, max, rate)| minutes_remaining(state, now, max, rate)),
+        })
     }
 }
 
@@ -147,6 +270,43 @@ mod tests {
         add(&root, "BAT0", "Battery", "80", "Discharging");
         fs::write(root.join("BAT0/scope"), "System").unwrap();
         assert_eq!(PowerStatus::read(&root).label(), "80%");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn time_remaining_uses_the_kernel_rate_and_never_guesses() {
+        use ChargeState::*;
+        assert_eq!(
+            minutes_remaining(Discharging, 30_000, 50_000, 15_000),
+            Some(120)
+        );
+        assert_eq!(
+            minutes_remaining(Charging, 30_000, 50_000, 10_000),
+            Some(120)
+        );
+        assert_eq!(minutes_remaining(Discharging, 30_000, 50_000, 0), None);
+        assert_eq!(minutes_remaining(Full, 50_000, 50_000, 10_000), None);
+        assert_eq!(minutes_remaining(Discharging, 50_000_000, 50_000, 1), None);
+    }
+
+    #[test]
+    fn detail_reads_state_and_time_and_is_absent_without_a_battery() {
+        let root = temp_supply();
+        assert_eq!(Detail::read(&root), None);
+        add(&root, "AC", "Mains", "100", "Charging");
+        assert_eq!(Detail::read(&root), None);
+        add(&root, "BAT0", "Battery", "60", "Discharging");
+        let bat = root.join("BAT0");
+        fs::write(bat.join("energy_now"), "30000000").unwrap();
+        fs::write(bat.join("energy_full"), "50000000").unwrap();
+        fs::write(bat.join("power_now"), "15000000").unwrap();
+        let detail = Detail::read(&root).unwrap();
+        assert_eq!(detail.percent, 60);
+        assert_eq!(detail.state, ChargeState::Discharging);
+        assert_eq!(detail.minutes, Some(120));
+        fs::write(bat.join("status"), "Full").unwrap();
+        assert_eq!(Detail::read(&root).unwrap().state, ChargeState::Full);
+        assert_eq!(Detail::read(&root).unwrap().minutes, None);
         fs::remove_dir_all(&root).unwrap();
     }
 }

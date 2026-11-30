@@ -1,0 +1,1437 @@
+//! XP-style notification-area popups (volume, Wi-Fi networks, power) for the
+//! Luna rice. Original artwork drawn with rectangles only; every value shown
+//! comes from a real source (WirePlumber, NetworkManager, kernel supplies)
+//! and an unavailable source says so instead of showing a made-up value.
+//!
+//! The pure parts (slider math, Wi-Fi ordering, row building, hit testing)
+//! live here and are unit tested; the Wayland plumbing stays in `main.rs`.
+
+use crate::{
+    power::{ChargeState, Detail},
+    raster::fill_rect,
+    recipe::PanelStyle,
+    system_status::{self, Audio, SystemStatus, WifiRadio},
+    text_render::rice_text_width,
+    tray::{self, MenuKind, MenuRow},
+};
+use std::{
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Condvar, Mutex,
+    },
+    thread,
+};
+
+const W: u32 = tray::POPUP_WIDTH;
+const H: u32 = tray::POPUP_HEIGHT;
+
+pub const ID_NET_LINK: i32 = 100;
+pub const ID_NET_TOGGLE: i32 = 101;
+pub const ID_SOUND_LINK: i32 = 102;
+pub const ID_MUTE: i32 = 103;
+pub const ID_POWER_LINK: i32 = 106;
+pub const ID_SLIDER: i32 = 110;
+pub const ID_WIFI_BASE: i32 = 200;
+pub const MAX_NETWORKS: usize = 12;
+/// Wi-Fi rows visible at once; the two footer buttons are always visible.
+pub const NET_WINDOW: usize = 5;
+const NET_ROW_TOP: u32 = 44;
+const NET_ROW_H: u32 = 24;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Volume,
+    Network,
+    Power,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Rect {
+    const fn new(x: i32, y: i32, w: i32, h: i32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    pub fn contains(&self, x: f64, y: f64) -> bool {
+        x >= f64::from(self.x)
+            && y >= f64::from(self.y)
+            && x < f64::from(self.x + self.w)
+            && y < f64::from(self.y + self.h)
+    }
+}
+
+/// The card sits in the bottom-right corner of the fixed popup surface, next
+/// to the notification area; the transparent rest dismisses on click.
+pub fn card_rect(kind: Kind) -> Rect {
+    let (w, h) = match kind {
+        Kind::Volume => (128, 178),
+        Kind::Network => (W as i32, H as i32),
+        Kind::Power => (232, 128),
+    };
+    Rect::new(W as i32 - w, H as i32 - h, w, h)
+}
+
+// ---- volume slider -------------------------------------------------------
+
+const TRACK_TOP: i32 = 38;
+const TRACK_LEN: i32 = 86;
+
+struct VolumeLayout {
+    card: Rect,
+    track_x: i32,
+    track_top: i32,
+    track_bottom: i32,
+    slider: Rect,
+    mute: Rect,
+    link: Rect,
+}
+
+fn volume_layout() -> VolumeLayout {
+    let card = card_rect(Kind::Volume);
+    let track_x = card.x + card.w / 2;
+    let track_top = card.y + TRACK_TOP;
+    VolumeLayout {
+        card,
+        track_x,
+        track_top,
+        track_bottom: track_top + TRACK_LEN,
+        slider: Rect::new(card.x + 8, track_top - 10, card.w - 16, TRACK_LEN + 20),
+        mute: Rect::new(card.x + 6, card.y + 134, card.w - 12, 20),
+        link: Rect::new(card.x + 6, card.y + 154, card.w - 12, 20),
+    }
+}
+
+/// Pointer y (surface coordinates) to a 0..=100 level; 100 at the top.
+pub fn slider_value(y: f64) -> u16 {
+    let layout = volume_layout();
+    value_at(y, layout.track_top, layout.track_bottom)
+}
+
+fn value_at(y: f64, top: i32, bottom: i32) -> u16 {
+    if !y.is_finite() {
+        return 0;
+    }
+    let span = f64::from(bottom - top);
+    let fraction = ((f64::from(bottom) - y) / span).clamp(0.0, 1.0);
+    (fraction * 100.0).round() as u16
+}
+
+/// Thumb centre (surface y) for a level.
+pub fn thumb_y(value: u16) -> i32 {
+    let layout = volume_layout();
+    layout.track_bottom - i32::from(value.min(100)) * TRACK_LEN / 100
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SliderKey {
+    Up,
+    Down,
+    PageUp,
+    PageDown,
+    Home,
+    End,
+}
+
+/// Keyboard slider semantics (WAI-ARIA slider): small step 2 %, large 10 %.
+pub fn key_value(current: u16, key: SliderKey) -> u16 {
+    let step = system_status::VOLUME_STEP_PERCENT as u16;
+    match key {
+        SliderKey::Up => current.saturating_add(step).min(100),
+        SliderKey::Down => current.saturating_sub(step),
+        SliderKey::PageUp => current.saturating_add(10).min(100),
+        SliderKey::PageDown => current.saturating_sub(10),
+        SliderKey::Home => 0,
+        SliderKey::End => 100,
+    }
+}
+
+/// Wheel over the slider: up raises, with the same touchpad dead zone as the
+/// tray-icon wheel. Returns the new level, `None` when nothing moves.
+pub fn wheel_value(current: u16, discrete: i32, absolute: f64) -> Option<u16> {
+    let raise = matches!(
+        system_status::wheel_volume_action(discrete, absolute)?,
+        system_status::ControlAction::AudioUp
+    );
+    let next = key_value(
+        current,
+        if raise {
+            SliderKey::Up
+        } else {
+            SliderKey::Down
+        },
+    );
+    (next != current).then_some(next)
+}
+
+// ---- Wi-Fi ---------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WifiNetwork {
+    pub ssid: String,
+    pub signal: u8,
+    pub secured: bool,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WifiList {
+    Loading,
+    Ready(Vec<WifiNetwork>),
+    Unavailable(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Busy {
+    Idle,
+    Working { ssid: String, connecting: bool },
+    Failed(String),
+}
+
+/// Split one `nmcli -t` line on unescaped colons (`\:` and `\\` unescape).
+pub fn split_terse(line: &str) -> Vec<String> {
+    let mut fields = vec![String::new()];
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    fields.last_mut().unwrap().push(next);
+                }
+            }
+            ':' => fields.push(String::new()),
+            _ => fields.last_mut().unwrap().push(c),
+        }
+    }
+    fields
+}
+
+fn clean_ssid(raw: &str) -> String {
+    raw.chars().filter(|c| !c.is_control()).take(32).collect()
+}
+
+/// Parse `nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list`. Hidden
+/// networks (empty SSID) and malformed lines are skipped, never invented.
+pub fn parse_wifi_list(output: &str) -> Vec<WifiNetwork> {
+    let networks = output
+        .lines()
+        .filter_map(|line| {
+            let fields = split_terse(line);
+            if fields.len() < 4 {
+                return None;
+            }
+            let ssid = clean_ssid(&fields[1]);
+            let signal = fields[2].trim().parse::<u8>().ok().filter(|v| *v <= 100)?;
+            (!ssid.is_empty()).then(|| WifiNetwork {
+                ssid,
+                signal,
+                secured: !matches!(fields[3].trim(), "" | "--"),
+                active: fields[0].trim() == "*",
+            })
+        })
+        .collect();
+    order_networks(networks)
+}
+
+/// Connected network first, then strongest signal, then name. Access points
+/// sharing an SSID collapse to the connected (else strongest) one.
+pub fn order_networks(mut networks: Vec<WifiNetwork>) -> Vec<WifiNetwork> {
+    let key = |n: &WifiNetwork| {
+        (
+            std::cmp::Reverse(n.active),
+            std::cmp::Reverse(n.signal),
+            n.ssid.to_lowercase(),
+            n.ssid.clone(),
+        )
+    };
+    networks.sort_by_key(key);
+    let mut seen = std::collections::HashSet::new();
+    networks.retain(|n| seen.insert(n.ssid.clone()));
+    networks.truncate(MAX_NETWORKS);
+    networks
+}
+
+/// 0..=4 filled bars.
+pub fn signal_bars(signal: u8) -> u8 {
+    match signal {
+        0 => 0,
+        1..=24 => 1,
+        25..=49 => 2,
+        50..=74 => 3,
+        _ => 4,
+    }
+}
+
+/// The wifi device NetworkManager currently has connected, from
+/// `nmcli -t -f DEVICE,TYPE,STATE device`.
+pub fn connected_wifi_device(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let fields = split_terse(line);
+        (fields.len() >= 3
+            && fields[1] == "wifi"
+            && fields[2].starts_with("connected")
+            && !fields[0].is_empty()
+            && !fields[0].starts_with('-'))
+        .then(|| fields[0].clone())
+    })
+}
+
+fn run(program: &str, args: &[&str], timeout_ms: u64) -> Option<(bool, String)> {
+    system_status::spawn_bounded_with(program, args, true, 16 * 1024, timeout_ms)
+}
+
+/// Blocking; call only from a worker thread.
+pub fn scan_wifi() -> WifiList {
+    match run(
+        "nmcli",
+        &[
+            "--wait",
+            "3",
+            "-t",
+            "-f",
+            "IN-USE,SSID,SIGNAL,SECURITY",
+            "dev",
+            "wifi",
+            "list",
+        ],
+        6000,
+    ) {
+        None => WifiList::Unavailable("NetworkManager (nmcli) is not available".into()),
+        Some((false, _)) => WifiList::Unavailable("NetworkManager could not list networks".into()),
+        Some((true, output)) => WifiList::Ready(parse_wifi_list(&output)),
+    }
+}
+
+/// Blocking connect/disconnect through NetworkManager. `Err` carries the
+/// reason shown in the popup.
+pub fn change_connection(ssid: &str, connect: bool) -> Result<(), String> {
+    if connect {
+        if ssid.starts_with('-') {
+            return Err("Use Network Connections for this network".into());
+        }
+        return match run(
+            "nmcli",
+            &["--wait", "25", "dev", "wifi", "connect", ssid],
+            30_000,
+        ) {
+            Some((true, _)) => Ok(()),
+            _ => {
+                Err("Could not connect (a password may be needed: use Network Connections)".into())
+            }
+        };
+    }
+    let device = run("nmcli", &["-t", "-f", "DEVICE,TYPE,STATE", "device"], 6000)
+        .filter(|(ok, _)| *ok)
+        .and_then(|(_, out)| connected_wifi_device(&out))
+        .ok_or_else(|| "No connected Wi-Fi device found".to_owned())?;
+    match run(
+        "nmcli",
+        &["--wait", "10", "device", "disconnect", &device],
+        12_000,
+    ) {
+        Some((true, _)) => Ok(()),
+        _ => Err("NetworkManager refused to disconnect".into()),
+    }
+}
+
+// ---- state and rows --------------------------------------------------------
+
+#[derive(Debug, Clone)]
+pub struct CardState {
+    pub kind: Kind,
+    pub wifi: WifiList,
+    pub busy: Busy,
+    pub power: Option<Detail>,
+    pub dragging: bool,
+    /// Level the user just set; shown until WirePlumber reads back.
+    pub volume_override: Option<u16>,
+}
+
+impl CardState {
+    pub fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            wifi: WifiList::Loading,
+            busy: Busy::Idle,
+            power: None,
+            dragging: false,
+            volume_override: None,
+        }
+    }
+
+    pub fn shown_volume(&self, status: &SystemStatus) -> Option<u16> {
+        self.volume_override.or_else(|| status.volume_level())
+    }
+}
+
+/// One line explaining the list (or why there is none).
+pub fn network_status_text(status: &SystemStatus, card: &CardState) -> String {
+    match (&status.wifi, &card.busy) {
+        (WifiRadio::Unavailable, _) => {
+            return "No Wi-Fi adapter or NetworkManager not running".into()
+        }
+        (WifiRadio::Disabled, _) => return "Wi-Fi is turned off".into(),
+        (_, Busy::Working { ssid, connecting }) => {
+            return format!(
+                "{} {ssid}...",
+                if *connecting {
+                    "Connecting to"
+                } else {
+                    "Disconnecting from"
+                }
+            )
+        }
+        (_, Busy::Failed(reason)) => return reason.clone(),
+        _ => {}
+    }
+    match &card.wifi {
+        WifiList::Loading => "Scanning for wireless networks...".into(),
+        WifiList::Unavailable(reason) => reason.clone(),
+        WifiList::Ready(list) if list.is_empty() => "No wireless networks in range".into(),
+        WifiList::Ready(list) => format!(
+            "{} wireless network{} available",
+            list.len(),
+            if list.len() == 1 { "" } else { "s" }
+        ),
+    }
+}
+
+fn action(id: i32, label: String, enabled: bool, checked: bool) -> MenuRow {
+    MenuRow {
+        id,
+        label,
+        enabled,
+        kind: MenuKind::Action {
+            checked,
+            radio: false,
+        },
+    }
+}
+
+/// Rows for one Wi-Fi list entry; the label is the accessible name too.
+pub fn network_row(index: usize, net: &WifiNetwork, busy: bool) -> MenuRow {
+    action(
+        ID_WIFI_BASE + index as i32,
+        format!(
+            "{}, signal {}%{}{}",
+            net.ssid,
+            net.signal,
+            if net.secured { ", secured" } else { ", open" },
+            if net.active { ", connected" } else { "" }
+        ),
+        !busy,
+        net.active,
+    )
+}
+
+pub fn network_rows(status: &SystemStatus, card: &CardState) -> Vec<MenuRow> {
+    let busy = matches!(card.busy, Busy::Working { .. });
+    let mut rows = Vec::new();
+    if status.wifi == WifiRadio::Enabled {
+        if let WifiList::Ready(list) = &card.wifi {
+            rows.extend(
+                list.iter()
+                    .enumerate()
+                    .map(|(i, n)| network_row(i, n, busy)),
+            );
+        }
+    }
+    rows
+}
+
+pub fn volume_rows(
+    status: &SystemStatus,
+    card: &CardState,
+    mute_label: String,
+    mute_enabled: bool,
+) -> Vec<MenuRow> {
+    let level = card.shown_volume(status);
+    let slider = match (&status.audio, level) {
+        (Audio::Unavailable, _) | (_, None) => {
+            "Volume unavailable: audio service (wpctl) not responding".to_owned()
+        }
+        (_, Some(level)) => format!("Volume {level}%"),
+    };
+    vec![
+        action(ID_SLIDER, slider, level.is_some(), false),
+        action(
+            ID_MUTE,
+            mute_label,
+            mute_enabled,
+            status.audio == Audio::Muted,
+        ),
+        action(ID_SOUND_LINK, "Sound settings...".into(), true, false),
+    ]
+}
+
+/// "2 hr 14 min" / "45 min".
+pub fn format_minutes(minutes: u32) -> String {
+    if minutes >= 60 {
+        format!("{} hr {:02} min", minutes / 60, minutes % 60)
+    } else {
+        format!("{minutes} min")
+    }
+}
+
+pub fn power_lines(detail: Option<&Detail>) -> Vec<String> {
+    let Some(detail) = detail else {
+        return vec!["Battery status unavailable: kernel supply not readable".into()];
+    };
+    vec![
+        format!("Charge: {}%", detail.percent),
+        format!("State: {}", detail.state.label()),
+        match (detail.state, detail.minutes) {
+            (ChargeState::Discharging, Some(m)) => {
+                format!("Time left: {}", format_minutes(m))
+            }
+            (ChargeState::Charging, Some(m)) => format!("Full in: {}", format_minutes(m)),
+            (ChargeState::Discharging | ChargeState::Charging, None) => {
+                "Time left: not reported".into()
+            }
+            _ => "Time left: not applicable".into(),
+        },
+    ]
+}
+
+pub fn power_rows(detail: Option<&Detail>) -> Vec<MenuRow> {
+    let mut rows: Vec<MenuRow> = power_lines(detail)
+        .into_iter()
+        .map(|line| action(0, line, false, false))
+        .collect();
+    rows.push(action(
+        ID_POWER_LINK,
+        "Power Options...".into(),
+        true,
+        false,
+    ));
+    rows
+}
+
+/// The battery popup exists only for a real system battery.
+pub fn power_popup_available(power: &crate::power::PowerStatus) -> bool {
+    !power.hides_item()
+}
+
+/// Keep the selected Wi-Fi row inside the five-row window.
+pub fn fix_first(first: usize, selected: usize, networks: usize) -> usize {
+    let max_first = networks.saturating_sub(NET_WINDOW);
+    let mut first = first.min(max_first);
+    if selected < networks {
+        if selected < first {
+            first = selected;
+        } else if selected >= first + NET_WINDOW {
+            first = selected + 1 - NET_WINDOW;
+        }
+    }
+    first.min(max_first)
+}
+
+pub fn scroll_first(first: usize, delta: isize, networks: usize) -> usize {
+    first
+        .saturating_add_signed(delta)
+        .min(networks.saturating_sub(NET_WINDOW))
+}
+
+// ---- hit testing -----------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hit {
+    Outside,
+    Inside,
+    Close,
+    Slider(u16),
+    Row(usize),
+}
+
+fn net_footer(index: u32) -> Rect {
+    Rect::new(8, 172 + index as i32 * 26, W as i32 - 16, 24)
+}
+
+/// `rows` is the number of popup rows; for Network the last two are the
+/// Wi-Fi switch and the Network Connections button.
+pub fn hit(kind: Kind, rows: usize, first: usize, x: f64, y: f64) -> Hit {
+    if !x.is_finite() || !y.is_finite() || !card_rect(kind).contains(x, y) {
+        return Hit::Outside;
+    }
+    match kind {
+        Kind::Volume => {
+            let layout = volume_layout();
+            if layout.slider.contains(x, y) {
+                Hit::Slider(value_at(y, layout.track_top, layout.track_bottom))
+            } else if layout.mute.contains(x, y) {
+                Hit::Row(1)
+            } else if layout.link.contains(x, y) {
+                Hit::Row(2)
+            } else {
+                Hit::Inside
+            }
+        }
+        Kind::Power => {
+            let card = card_rect(kind);
+            let link = Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22);
+            if link.contains(x, y) && rows > 0 {
+                Hit::Row(rows - 1)
+            } else {
+                Hit::Inside
+            }
+        }
+        Kind::Network => {
+            if y < 28.0 {
+                return if x >= f64::from(W - 32) {
+                    Hit::Close
+                } else {
+                    Hit::Inside
+                };
+            }
+            let networks = rows.saturating_sub(2);
+            let list_bottom = NET_ROW_TOP + NET_WINDOW as u32 * NET_ROW_H;
+            if y >= f64::from(NET_ROW_TOP) && y < f64::from(list_bottom) {
+                let index = first + ((y as u32 - NET_ROW_TOP) / NET_ROW_H) as usize;
+                return if index < networks {
+                    Hit::Row(index)
+                } else {
+                    Hit::Inside
+                };
+            }
+            for (slot, button) in [net_footer(0), net_footer(1)].iter().enumerate() {
+                if button.contains(x, y) && rows >= 2 {
+                    return Hit::Row(networks + slot);
+                }
+            }
+            Hit::Inside
+        }
+    }
+}
+
+// ---- background volume writer ----------------------------------------------
+
+/// Coalescing `wpctl set-volume` writer: a drag produces many values, only
+/// the newest is applied. A fresh readback follows each batch so the slider
+/// shows what WirePlumber really holds.
+pub struct VolumeWriter {
+    slot: Arc<(Mutex<Option<u16>>, Condvar)>,
+    busy: Arc<AtomicBool>,
+}
+
+impl VolumeWriter {
+    pub fn start(on_done: impl Fn(bool) + Send + 'static) -> Self {
+        let slot = Arc::new((Mutex::new(None::<u16>), Condvar::new()));
+        let busy = Arc::new(AtomicBool::new(false));
+        let (worker_slot, worker_busy) = (slot.clone(), busy.clone());
+        thread::spawn(move || loop {
+            let value = {
+                let (lock, cvar) = &*worker_slot;
+                let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                while guard.is_none() {
+                    guard = cvar.wait(guard).unwrap_or_else(|e| e.into_inner());
+                }
+                let value = guard.take();
+                if value.is_some() {
+                    worker_busy.store(true, Ordering::SeqCst);
+                }
+                value
+            };
+            let Some(value) = value else { continue };
+            let ok = system_status::set_volume_percent(value);
+            let pending = worker_slot.0.lock().map(|g| g.is_some()).unwrap_or(false);
+            if !pending {
+                worker_busy.store(false, Ordering::SeqCst);
+                on_done(ok);
+            }
+        });
+        Self { slot, busy }
+    }
+
+    pub fn set(&self, percent: u16) {
+        let (lock, cvar) = &*self.slot;
+        *lock.lock().unwrap_or_else(|e| e.into_inner()) = Some(percent.min(100));
+        self.busy.store(true, Ordering::SeqCst);
+        cvar.notify_one();
+    }
+
+    pub fn idle(&self) -> bool {
+        !self.busy.load(Ordering::SeqCst)
+    }
+}
+
+// ---- painting --------------------------------------------------------------
+
+const BEIGE: u32 = 0xffec_e9d8;
+const WHITE: u32 = 0xffff_ffff;
+const SHADOW: u32 = 0xffac_a899;
+const DARK: u32 = 0xff71_6f64;
+const INK: u32 = 0xff00_0000;
+const GRAY: u32 = 0xff80_8080;
+const LINK: u32 = 0xff00_3399;
+const SELECT: u32 = 0xff31_6ac5;
+const FRAME: u32 = 0xff00_3c74;
+const TITLE_TOP: u32 = 0xff3a_80f0;
+const TITLE_BOTTOM: u32 = 0xff0a_4fd0;
+const GREEN: u32 = 0xff2e_a043;
+const AMBER: u32 = 0xffd9_8a00;
+const RED: u32 = 0xffc8_2a1e;
+
+struct Pen<'a> {
+    canvas: &'a mut [u8],
+    style: &'a PanelStyle,
+}
+
+impl Pen<'_> {
+    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+        if w > 0 && h > 0 && x >= 0 && y >= 0 {
+            fill_rect(
+                self.canvas,
+                W,
+                H,
+                x as u32,
+                y as u32,
+                w as u32,
+                h as u32,
+                color,
+            );
+        }
+    }
+
+    fn bevel(&mut self, r: Rect, raised: bool) {
+        let (hi, lo) = if raised { (WHITE, DARK) } else { (DARK, WHITE) };
+        self.rect(r.x, r.y, r.w, r.h, if raised { BEIGE } else { WHITE });
+        self.rect(r.x, r.y, r.w, 1, hi);
+        self.rect(r.x, r.y, 1, r.h, hi);
+        self.rect(r.x, r.y + r.h - 1, r.w, 1, lo);
+        self.rect(r.x + r.w - 1, r.y, 1, r.h, lo);
+        if raised {
+            self.rect(r.x + 1, r.y + r.h - 2, r.w - 2, 1, SHADOW);
+            self.rect(r.x + r.w - 2, r.y + 1, 1, r.h - 2, SHADOW);
+        }
+    }
+
+    fn text(&mut self, x: i32, y: i32, text: &str, color: u32) {
+        crate::paint_popup_label(
+            self.canvas,
+            W,
+            H,
+            x.max(0) as u32,
+            y.max(0) as u32,
+            text,
+            color,
+            self.style,
+        );
+    }
+
+    fn fit(&self, text: &str, width: u32) -> String {
+        crate::text_render::fit_rice_text(text, width, self.style)
+    }
+
+    fn text_right(&mut self, right: i32, y: i32, text: &str, color: u32) {
+        let width = rice_text_width(text, self.style) as i32;
+        self.text(right - width, y, text, color);
+    }
+
+    fn focus_ring(&mut self, r: Rect) {
+        for dx in (0..r.w).step_by(2) {
+            self.rect(r.x + dx, r.y, 1, 1, SELECT);
+            self.rect(r.x + dx, r.y + r.h - 1, 1, 1, SELECT);
+        }
+        for dy in (0..r.h).step_by(2) {
+            self.rect(r.x, r.y + dy, 1, 1, SELECT);
+            self.rect(r.x + r.w - 1, r.y + dy, 1, 1, SELECT);
+        }
+    }
+
+    fn title_bar(&mut self, r: Rect, title: &str) {
+        for row in 0..r.h {
+            let t = row as u32 * 255 / r.h.max(1) as u32;
+            let mix = |a: u32, b: u32, shift: u32| {
+                (((a >> shift) & 0xff) * (255 - t) + ((b >> shift) & 0xff) * t) / 255
+            };
+            let color = 0xff00_0000
+                | (mix(TITLE_TOP, TITLE_BOTTOM, 16) << 16)
+                | (mix(TITLE_TOP, TITLE_BOTTOM, 8) << 8)
+                | mix(TITLE_TOP, TITLE_BOTTOM, 0);
+            self.rect(r.x, r.y + row, r.w, 1, color);
+        }
+        self.text(r.x + 8, r.y + (r.h - 10) / 2, title, WHITE);
+    }
+
+    fn checkbox(&mut self, x: i32, y: i32, checked: bool, enabled: bool) {
+        self.bevel(Rect::new(x, y, 13, 13), false);
+        self.rect(x + 1, y + 1, 11, 11, if enabled { WHITE } else { BEIGE });
+        if checked {
+            let ink = if enabled { INK } else { GRAY };
+            self.rect(x + 3, y + 6, 1, 3, ink);
+            self.rect(x + 4, y + 7, 1, 3, ink);
+            self.rect(x + 5, y + 8, 1, 1, ink);
+            for step in 0..5 {
+                self.rect(x + 5 + step, y + 8 - step, 1, 2, ink);
+            }
+        }
+    }
+
+    fn link(&mut self, x: i32, y: i32, text: &str, selected: bool) {
+        let color = if selected { SELECT } else { LINK };
+        self.text(x, y, text, color);
+        let width = rice_text_width(text, self.style) as i32;
+        self.rect(x, y + 11, width, 1, color);
+    }
+}
+
+/// Everything the painter needs, resolved by the caller from real state.
+pub struct View<'a> {
+    pub state: &'a CardState,
+    pub rows: &'a [MenuRow],
+    pub selected: usize,
+    pub first: usize,
+    pub volume: Option<u16>,
+    pub muted: bool,
+    pub network_status: String,
+    pub wifi_enabled: bool,
+}
+
+pub fn paint(canvas: &mut [u8], style: &PanelStyle, view: &View) {
+    for pixel in canvas.chunks_exact_mut(4) {
+        pixel.copy_from_slice(&0_u32.to_le_bytes());
+    }
+    let mut pen = Pen { canvas, style };
+    match view.state.kind {
+        Kind::Volume => paint_volume(&mut pen, view),
+        Kind::Network => paint_network(&mut pen, view),
+        Kind::Power => paint_power(&mut pen, view),
+    }
+}
+
+fn frame(pen: &mut Pen, card: Rect) {
+    pen.rect(card.x, card.y, card.w, card.h, FRAME);
+    pen.bevel(
+        Rect::new(card.x + 1, card.y + 1, card.w - 2, card.h - 2),
+        true,
+    );
+}
+
+fn paint_volume(pen: &mut Pen, view: &View) {
+    let layout = volume_layout();
+    frame(pen, layout.card);
+    let card = layout.card;
+    pen.text(card.x + 10, card.y + 9, "Volume", INK);
+    let readout = match (view.volume, view.muted) {
+        (None, _) => "N/A".to_owned(),
+        (Some(_), true) => "Muted".to_owned(),
+        (Some(level), false) => format!("{level}%"),
+    };
+    pen.text_right(card.x + card.w - 10, card.y + 9, &readout, GRAY);
+    pen.rect(card.x + 8, card.y + 26, card.w - 16, 1, SHADOW);
+    pen.rect(card.x + 8, card.y + 27, card.w - 16, 1, WHITE);
+    let enabled = view.volume.is_some();
+    // Tick marks every 10 %, longer at 0/50/100 (none without a real level).
+    for step in (0..=10).filter(|_| enabled) {
+        let y = layout.track_bottom - step * TRACK_LEN / 10;
+        let len = if step % 5 == 0 { 8 } else { 5 };
+        pen.rect(layout.track_x - 20, y, len, 1, DARK);
+        pen.rect(layout.track_x + 20 - len, y, len, 1, DARK);
+    }
+    if enabled {
+        pen.bevel(
+            Rect::new(layout.track_x - 3, layout.track_top - 2, 6, TRACK_LEN + 5),
+            false,
+        );
+    }
+    if let Some(level) = view.volume {
+        let thumb = thumb_y(level);
+        let fill = if view.muted { SHADOW } else { 0xff5b9bd5 };
+        pen.rect(
+            layout.track_x - 1,
+            thumb,
+            2,
+            (layout.track_bottom - thumb).max(0),
+            fill,
+        );
+    }
+    if enabled {
+        let center = thumb_y(view.volume.unwrap_or(0));
+        let thumb = Rect::new(layout.track_x - 10, center - 6, 20, 12);
+        pen.bevel(thumb, true);
+        pen.rect(thumb.x + 4, thumb.y + 5, thumb.w - 8, 1, DARK);
+        if view.selected == 0 {
+            pen.focus_ring(Rect::new(
+                thumb.x - 2,
+                thumb.y - 2,
+                thumb.w + 4,
+                thumb.h + 4,
+            ));
+        }
+    } else {
+        pen.text(card.x + 20, card.y + 62, "Audio service", GRAY);
+        pen.text(card.x + 20, card.y + 76, "unavailable", GRAY);
+    }
+    pen.checkbox(
+        layout.mute.x + 6,
+        layout.mute.y + 3,
+        view.muted,
+        view.rows.get(1).is_some_and(|row| row.enabled),
+    );
+    pen.text(layout.mute.x + 26, layout.mute.y + 5, "Mute", INK);
+    if view.selected == 1 {
+        pen.focus_ring(layout.mute);
+    }
+    pen.link(
+        layout.link.x + 6,
+        layout.link.y + 4,
+        "Sound settings",
+        view.selected == 2,
+    );
+}
+
+fn bars(pen: &mut Pen, x: i32, y: i32, filled: u8, color: u32) {
+    for index in 0..4_i32 {
+        let height = 4 + index * 3;
+        let on = index < i32::from(filled);
+        pen.rect(
+            x + index * 5,
+            y + 13 - height,
+            3,
+            height,
+            if on { color } else { 0xffc9_c7ba },
+        );
+    }
+}
+
+fn paint_network(pen: &mut Pen, view: &View) {
+    let card = card_rect(Kind::Network);
+    frame(pen, card);
+    pen.title_bar(Rect::new(2, 2, W as i32 - 4, 26), "Wireless Networks");
+    pen.rect(W as i32 - 26, 7, 16, 16, 0xffc8_4a2a);
+    pen.text(W as i32 - 22, 10, "x", WHITE);
+    let status = pen.fit(&view.network_status, W - 24);
+    pen.text(10, 31, &status, if view.wifi_enabled { INK } else { GRAY });
+
+    let networks = view.rows.len().saturating_sub(2);
+    let list = Rect::new(
+        6,
+        NET_ROW_TOP as i32,
+        W as i32 - 12,
+        (NET_WINDOW as u32 * NET_ROW_H) as i32,
+    );
+    pen.bevel(list, false);
+    let show = view
+        .rows
+        .iter()
+        .take(networks)
+        .enumerate()
+        .skip(view.first)
+        .take(NET_WINDOW);
+    for (index, row) in show {
+        let top = NET_ROW_TOP as i32 + (index - view.first) as i32 * NET_ROW_H as i32;
+        let net = match &view.state.wifi {
+            WifiList::Ready(list) => list.get(index),
+            _ => None,
+        };
+        let selected = index == view.selected;
+        if selected {
+            pen.rect(list.x + 2, top, list.w - 4, NET_ROW_H as i32, SELECT);
+        }
+        let ink = if selected { WHITE } else { INK };
+        if let Some(net) = net {
+            bars(
+                pen,
+                14,
+                top + 5,
+                signal_bars(net.signal),
+                if selected { WHITE } else { GREEN },
+            );
+            if net.secured {
+                // Padlock: shackle above a body.
+                pen.rect(41, top + 6, 1, 3, ink);
+                pen.rect(45, top + 6, 1, 3, ink);
+                pen.rect(41, top + 6, 5, 1, ink);
+                pen.rect(40, top + 9, 7, 6, ink);
+            }
+            let right = if net.active {
+                "Connected"
+            } else if selected {
+                "Connect"
+            } else {
+                ""
+            };
+            let right = if net.active && selected {
+                "Disconnect"
+            } else {
+                right
+            };
+            let ssid = pen.fit(&net.ssid, W - 12 - 56 - 96);
+            pen.text(56, top + 7, &ssid, if row.enabled { ink } else { GRAY });
+            pen.text_right(
+                W as i32 - 16,
+                top + 7,
+                right,
+                if selected {
+                    WHITE
+                } else if net.active {
+                    GREEN
+                } else {
+                    GRAY
+                },
+            );
+        }
+    }
+    if networks > NET_WINDOW {
+        let track = Rect::new(list.x + list.w - 7, list.y + 2, 5, list.h - 4);
+        pen.rect(track.x, track.y, track.w, track.h, 0xffd8_d5c4);
+        let thumb_h = (track.h * NET_WINDOW as i32 / networks as i32).max(8);
+        let travel = track.h - thumb_h;
+        let steps = (networks - NET_WINDOW).max(1) as i32;
+        pen.rect(
+            track.x,
+            track.y + travel * view.first.min(networks - NET_WINDOW) as i32 / steps,
+            track.w,
+            thumb_h,
+            DARK,
+        );
+    }
+    for (slot, label) in [
+        (
+            0_u32,
+            if view.wifi_enabled {
+                "Turn Wi-Fi off"
+            } else {
+                "Turn Wi-Fi on"
+            },
+        ),
+        (1, "Network Connections..."),
+    ] {
+        let rect = net_footer(slot);
+        let row = view.rows.get(networks + slot as usize);
+        let enabled = row.is_some_and(|row| row.enabled);
+        pen.bevel(rect, true);
+        pen.text(
+            rect.x + 10,
+            rect.y + 7,
+            label,
+            if enabled { INK } else { GRAY },
+        );
+        if view.selected == networks + slot as usize {
+            pen.focus_ring(Rect::new(rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4));
+        }
+    }
+}
+
+fn paint_power(pen: &mut Pen, view: &View) {
+    let card = card_rect(Kind::Power);
+    frame(pen, card);
+    pen.text(card.x + 10, card.y + 9, "Power Meter", INK);
+    pen.rect(card.x + 8, card.y + 26, card.w - 16, 1, SHADOW);
+    pen.rect(card.x + 8, card.y + 27, card.w - 16, 1, WHITE);
+    let lines = power_lines(view.state.power.as_ref());
+    if let Some(detail) = view.state.power {
+        // Battery glyph with a charge level taken from the real percentage.
+        let (bx, by) = (card.x + 12, card.y + 38);
+        pen.rect(bx, by, 36, 18, DARK);
+        pen.rect(bx + 36, by + 5, 3, 8, DARK);
+        pen.rect(bx + 1, by + 1, 34, 16, WHITE);
+        let fill = 32 * i32::from(detail.percent.min(100)) / 100;
+        let color = if detail.percent <= 15 {
+            RED
+        } else if detail.percent <= 30 {
+            AMBER
+        } else {
+            GREEN
+        };
+        pen.rect(bx + 2, by + 2, fill, 14, color);
+        pen.text(bx + 50, by + 4, &format!("{}%", detail.percent), INK);
+    }
+    for (index, line) in lines.iter().enumerate() {
+        if view.state.power.is_some() && index == 0 {
+            continue;
+        }
+        let fitted = pen.fit(line, card.w as u32 - 20);
+        pen.text(
+            card.x + 10,
+            card.y + 62 + (index as i32 - 1).max(0) * 14,
+            &fitted,
+            INK,
+        );
+    }
+    let link = Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22);
+    pen.link(
+        link.x + 2,
+        link.y + 5,
+        "Power Options",
+        view.selected + 1 == view.rows.len(),
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slider_value_is_clamped_rounded_and_inverted() {
+        let layout = volume_layout();
+        assert_eq!(slider_value(f64::from(layout.track_top)), 100);
+        assert_eq!(slider_value(f64::from(layout.track_bottom)), 0);
+        assert_eq!(slider_value(f64::from(layout.track_top - 50)), 100);
+        assert_eq!(slider_value(f64::from(layout.track_bottom + 50)), 0);
+        let middle = f64::from(layout.track_top + layout.track_bottom) / 2.0;
+        assert_eq!(slider_value(middle), 50);
+        assert_eq!(slider_value(f64::NAN), 0);
+        // Value and thumb position round-trip within one pixel.
+        for value in [0_u16, 1, 33, 50, 99, 100] {
+            let back = slider_value(f64::from(thumb_y(value)));
+            assert!(back.abs_diff(value) <= 1, "{value} -> {back}");
+        }
+    }
+
+    #[test]
+    fn keyboard_and_wheel_steps_clamp_to_full_scale() {
+        assert_eq!(key_value(50, SliderKey::Up), 52);
+        assert_eq!(key_value(99, SliderKey::Up), 100);
+        assert_eq!(key_value(1, SliderKey::Down), 0);
+        assert_eq!(key_value(50, SliderKey::PageUp), 60);
+        assert_eq!(key_value(5, SliderKey::PageDown), 0);
+        assert_eq!(key_value(33, SliderKey::Home), 0);
+        assert_eq!(key_value(33, SliderKey::End), 100);
+        // Wheel up (negative discrete, like the tray icon) raises.
+        assert_eq!(wheel_value(40, -1, 0.0), Some(42));
+        assert_eq!(wheel_value(40, 1, 0.0), Some(38));
+        assert_eq!(wheel_value(100, -1, 0.0), None);
+        assert_eq!(wheel_value(0, 1, 0.0), None);
+        assert_eq!(wheel_value(40, 0, 0.2), None);
+    }
+
+    #[test]
+    fn terse_nmcli_lines_unescape_colons() {
+        assert_eq!(
+            split_terse(r"*:My\:Net:80:WPA2"),
+            ["*", "My:Net", "80", "WPA2"]
+        );
+        assert_eq!(split_terse(r"a\\b:c"), [r"a\b", "c"]);
+    }
+
+    #[test]
+    fn wifi_list_is_connected_first_then_signal_deduplicated_and_never_invented() {
+        let output = " :Cafe:35:WPA2\n\
+                      *:Home:60:WPA2\n\
+                      :Guest:90:--\n\
+                      :Cafe:70:WPA2\n\
+                      :Hidden:88:WPA2\n\
+                      ::50:WPA2\n\
+                      garbage\n\
+                      :Bad:250:WPA2\n\
+                      :alpha:60:--\n";
+        let nets = parse_wifi_list(output);
+        let names: Vec<_> = nets.iter().map(|n| n.ssid.as_str()).collect();
+        assert_eq!(names, ["Home", "Guest", "Hidden", "Cafe", "alpha"]);
+        assert!(nets[0].active && nets[0].secured);
+        assert!(!nets[1].secured && !nets[1].active);
+        assert_eq!(nets[3].signal, 70, "strongest duplicate wins");
+        assert!(parse_wifi_list("").is_empty());
+    }
+
+    #[test]
+    fn ordering_is_stable_for_equal_signals_and_capped() {
+        let make = |name: &str, signal| WifiNetwork {
+            ssid: name.into(),
+            signal,
+            secured: true,
+            active: false,
+        };
+        let ordered = order_networks(vec![make("b", 50), make("A", 50), make("c", 50)]);
+        let names: Vec<_> = ordered.iter().map(|n| n.ssid.as_str()).collect();
+        assert_eq!(names, ["A", "b", "c"]);
+        let many = (0..40).map(|i| make(&format!("n{i}"), i as u8)).collect();
+        assert_eq!(order_networks(many).len(), MAX_NETWORKS);
+    }
+
+    #[test]
+    fn signal_bars_cover_the_full_range() {
+        assert_eq!(
+            [0, 1, 24, 25, 49, 50, 74, 75, 100].map(signal_bars),
+            [0, 1, 1, 2, 2, 3, 3, 4, 4]
+        );
+    }
+
+    #[test]
+    fn disconnect_targets_only_a_connected_wifi_device() {
+        let out = "lo:loopback:unmanaged\neth0:ethernet:connected\nwlan0:wifi:connected\n";
+        assert_eq!(connected_wifi_device(out).as_deref(), Some("wlan0"));
+        assert_eq!(connected_wifi_device("wlan0:wifi:disconnected\n"), None);
+        assert_eq!(
+            connected_wifi_device("wlan0:wifi:connecting (getting IP)\n"),
+            None
+        );
+        assert_eq!(connected_wifi_device("-x:wifi:connected\n"), None);
+    }
+
+    #[test]
+    fn status_text_names_the_real_reason() {
+        let mut status = SystemStatus::default();
+        let card = CardState::new(Kind::Network);
+        assert!(network_status_text(&status, &card).contains("No Wi-Fi adapter"));
+        status.wifi = WifiRadio::Disabled;
+        assert_eq!(network_status_text(&status, &card), "Wi-Fi is turned off");
+        status.wifi = WifiRadio::Enabled;
+        assert!(network_status_text(&status, &card).starts_with("Scanning"));
+        let mut card = card;
+        card.wifi = WifiList::Ready(vec![]);
+        assert_eq!(
+            network_status_text(&status, &card),
+            "No wireless networks in range"
+        );
+        card.wifi = WifiList::Unavailable("NetworkManager (nmcli) is not available".into());
+        assert!(network_status_text(&status, &card).contains("nmcli"));
+        assert!(network_rows(&status, &card).is_empty());
+    }
+
+    #[test]
+    fn connected_network_row_is_checked_and_named_for_screen_readers() {
+        let net = WifiNetwork {
+            ssid: "Home".into(),
+            signal: 62,
+            secured: true,
+            active: true,
+        };
+        let row = network_row(0, &net, false);
+        assert_eq!(row.id, ID_WIFI_BASE);
+        assert!(row.label.contains("connected") && row.label.contains("secured"));
+        assert!(matches!(row.kind, MenuKind::Action { checked: true, .. }));
+        assert!(!network_row(0, &net, true).enabled);
+    }
+
+    #[test]
+    fn battery_popup_only_exists_for_a_real_battery() {
+        use crate::power::PowerStatus;
+        assert!(!power_popup_available(&PowerStatus::NotPresent));
+        assert!(power_popup_available(&PowerStatus::Unknown));
+        assert!(power_popup_available(&PowerStatus::Battery {
+            percent: 50,
+            charging: false
+        }));
+    }
+
+    #[test]
+    fn power_lines_report_state_and_never_invent_a_time() {
+        let detail = |state, minutes| Detail {
+            percent: 40,
+            state,
+            minutes,
+        };
+        let lines = power_lines(Some(&detail(ChargeState::Discharging, Some(135))));
+        assert_eq!(lines[0], "Charge: 40%");
+        assert_eq!(lines[1], "State: Discharging");
+        assert_eq!(lines[2], "Time left: 2 hr 15 min");
+        assert_eq!(
+            power_lines(Some(&detail(ChargeState::Charging, Some(45))))[2],
+            "Full in: 45 min"
+        );
+        assert!(
+            power_lines(Some(&detail(ChargeState::Discharging, None)))[2].contains("not reported")
+        );
+        assert!(power_lines(Some(&detail(ChargeState::Full, None)))[2].contains("not applicable"));
+        assert!(power_lines(None)[0].contains("unavailable"));
+        let rows = power_rows(None);
+        assert_eq!(rows.last().unwrap().id, ID_POWER_LINK);
+        assert!(rows[..rows.len() - 1].iter().all(|row| !row.enabled));
+    }
+
+    #[test]
+    fn volume_rows_are_honest_when_audio_is_unavailable_or_muted() {
+        let card = CardState::new(Kind::Volume);
+        let rows = volume_rows(&SystemStatus::default(), &card, "Mute".into(), false);
+        assert_eq!(rows[0].id, ID_SLIDER);
+        assert!(!rows[0].enabled && rows[0].label.contains("unavailable"));
+        assert!(!rows[1].enabled);
+        assert!(rows[2].enabled, "the Sound page link always works");
+        let status = SystemStatus {
+            audio: Audio::Muted,
+            muted_level: Some(37),
+            ..SystemStatus::default()
+        };
+        let rows = volume_rows(&status, &card, "Mute".into(), true);
+        assert_eq!(rows[0].label, "Volume 37%");
+        assert!(matches!(
+            rows[1].kind,
+            MenuKind::Action { checked: true, .. }
+        ));
+        let mut dragged = CardState::new(Kind::Volume);
+        dragged.volume_override = Some(80);
+        assert_eq!(dragged.shown_volume(&status), Some(80));
+    }
+
+    #[test]
+    fn hits_distinguish_slider_checkbox_link_and_outside() {
+        let layout = volume_layout();
+        let cx = f64::from(layout.track_x);
+        assert_eq!(hit(Kind::Volume, 3, 0, 4.0, 4.0), Hit::Outside);
+        assert_eq!(
+            hit(Kind::Volume, 3, 0, cx, f64::from(layout.track_top)),
+            Hit::Slider(100)
+        );
+        assert_eq!(
+            hit(Kind::Volume, 3, 0, cx, f64::from(layout.track_bottom)),
+            Hit::Slider(0)
+        );
+        assert_eq!(
+            hit(Kind::Volume, 3, 0, cx, f64::from(layout.mute.y + 5)),
+            Hit::Row(1)
+        );
+        assert_eq!(
+            hit(Kind::Volume, 3, 0, cx, f64::from(layout.link.y + 5)),
+            Hit::Row(2)
+        );
+        assert_eq!(
+            hit(
+                Kind::Volume,
+                3,
+                0,
+                f64::from(layout.card.x + 2),
+                f64::from(layout.card.y + 3)
+            ),
+            Hit::Inside
+        );
+        assert_eq!(hit(Kind::Volume, 3, 0, f64::NAN, 5.0), Hit::Outside);
+    }
+
+    #[test]
+    fn network_hits_follow_the_scroll_window_and_footer_buttons() {
+        // 8 networks + 2 footer rows, scrolled by 2.
+        let y = |row: u32| f64::from(NET_ROW_TOP + row * NET_ROW_H + 4);
+        assert_eq!(hit(Kind::Network, 10, 2, 40.0, y(0)), Hit::Row(2));
+        assert_eq!(hit(Kind::Network, 10, 2, 40.0, y(4)), Hit::Row(6));
+        assert_eq!(hit(Kind::Network, 10, 0, 40.0, 180.0), Hit::Row(8));
+        assert_eq!(hit(Kind::Network, 10, 0, 40.0, 206.0), Hit::Row(9));
+        assert_eq!(hit(Kind::Network, 10, 0, 270.0, 8.0), Hit::Close);
+        // Empty list: the rows area has no phantom row.
+        assert_eq!(hit(Kind::Network, 2, 0, 40.0, y(0)), Hit::Inside);
+        assert_eq!(hit(Kind::Network, 2, 0, 40.0, 180.0), Hit::Row(0));
+    }
+
+    #[test]
+    fn power_link_hit_and_scroll_window_math() {
+        let card = card_rect(Kind::Power);
+        assert_eq!(
+            hit(
+                Kind::Power,
+                4,
+                0,
+                f64::from(card.x + 20),
+                f64::from(card.y + card.h - 15)
+            ),
+            Hit::Row(3)
+        );
+        assert_eq!(hit(Kind::Power, 4, 0, 2.0, 2.0), Hit::Outside);
+        assert_eq!(fix_first(0, 7, 8), 3);
+        assert_eq!(fix_first(3, 1, 8), 1);
+        assert_eq!(fix_first(3, 9, 8), 3, "footer selection keeps the window");
+        assert_eq!(scroll_first(0, 1, 3), 0);
+        assert_eq!(scroll_first(2, -5, 9), 0);
+        assert_eq!(scroll_first(0, 99, 9), 4);
+    }
+
+    fn luna() -> PanelStyle {
+        crate::recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap()
+    }
+
+    fn render(view: &View) -> Vec<u8> {
+        let mut canvas = vec![0_u8; (W * H * 4) as usize];
+        paint(&mut canvas, &luna(), view);
+        if let Some(dir) = std::env::var_os("RICEBOWL_DUMP_POPUPS") {
+            let name = format!("{:?}-{}.ppm", view.state.kind, view.volume.unwrap_or(0));
+            let mut ppm = format!("P6\n{W} {H}\n255\n").into_bytes();
+            for px in canvas.chunks_exact(4) {
+                ppm.extend_from_slice(&[px[2], px[1], px[0]]);
+            }
+            std::fs::write(std::path::Path::new(&dir).join(name), ppm).unwrap();
+        }
+        canvas
+    }
+
+    fn at(canvas: &[u8], x: u32, y: u32) -> u32 {
+        let i = ((y * W + x) * 4) as usize;
+        u32::from_le_bytes(canvas[i..i + 4].try_into().unwrap())
+    }
+
+    #[test]
+    fn populated_cards_paint_real_values_and_stay_in_their_corner() {
+        let status = SystemStatus {
+            audio: Audio::Volume(70),
+            wifi: WifiRadio::Enabled,
+            ..SystemStatus::default()
+        };
+        let mut volume = CardState::new(Kind::Volume);
+        let rows = volume_rows(&status, &volume, "Mute".into(), true);
+        let view = View {
+            state: &volume,
+            rows: &rows,
+            selected: 0,
+            first: 0,
+            volume: Some(70),
+            muted: false,
+            network_status: String::new(),
+            wifi_enabled: true,
+        };
+        let canvas = render(&view);
+        assert_eq!(at(&canvas, 5, 5), 0, "outside the card stays transparent");
+        let layout = volume_layout();
+        // The blue fill of the groove stops at the thumb for 70 %.
+        let x = layout.track_x as u32;
+        assert_eq!(at(&canvas, x, (thumb_y(70) + 20) as u32), 0xff5b_9bd5);
+        assert_ne!(at(&canvas, x, (thumb_y(70) - 20) as u32), 0xff5b_9bd5);
+        volume.volume_override = Some(10);
+
+        let mut card = CardState::new(Kind::Network);
+        card.wifi = WifiList::Ready(parse_wifi_list(
+            "*:Home:80:WPA2\n:Cafe:55:--\n:Library:20:WPA2\n:A:10:WPA2\n:B:9:WPA2\n:C:8:WPA2\n",
+        ));
+        let mut rows = network_rows(&status, &card);
+        rows.push(action(ID_NET_TOGGLE, "Turn Wi-Fi off".into(), true, true));
+        rows.push(action(
+            ID_NET_LINK,
+            "Network Connections...".into(),
+            true,
+            false,
+        ));
+        let view = View {
+            state: &card,
+            rows: &rows,
+            selected: 1,
+            first: 0,
+            volume: None,
+            muted: false,
+            network_status: network_status_text(&status, &card),
+            wifi_enabled: true,
+        };
+        let canvas = render(&view);
+        // Selected row 1 is highlighted, row 0 (connected) shows green bars.
+        assert_eq!(at(&canvas, 100, NET_ROW_TOP + NET_ROW_H + 2), SELECT);
+        assert_eq!(at(&canvas, 14 + 15, NET_ROW_TOP + 5 + 4), GREEN);
+
+        let mut card = CardState::new(Kind::Power);
+        card.power = Some(Detail {
+            percent: 50,
+            state: ChargeState::Discharging,
+            minutes: Some(95),
+        });
+        let rows = power_rows(card.power.as_ref());
+        let view = View {
+            state: &card,
+            rows: &rows,
+            selected: 3,
+            first: 0,
+            volume: None,
+            muted: false,
+            network_status: String::new(),
+            wifi_enabled: false,
+        };
+        let canvas = render(&view);
+        let power = card_rect(Kind::Power);
+        assert_eq!(at(&canvas, 5, 5), 0);
+        assert_eq!(at(&canvas, power.x as u32 + 14, power.y as u32 + 45), GREEN);
+    }
+}
