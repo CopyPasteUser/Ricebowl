@@ -1002,8 +1002,8 @@ dependencies = [
  "unicode-segmentation",
  "wayland-client",
  "wayland-protocols",
- "wayland-protocols-wlr",
  "wayland-protocols-misc",
+ "wayland-protocols-wlr",
 ]
 
 [[package]]

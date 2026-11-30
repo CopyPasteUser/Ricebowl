@@ -805,6 +805,36 @@ pub fn place_files(
     panel_top: bool,
     panel_height: u32,
 ) -> Vec<Option<(u32, u32)>> {
+    place_files_on_grid(
+        entries,
+        saved,
+        output_name,
+        is_primary,
+        connected,
+        static_positions,
+        width,
+        height,
+        panel_top,
+        panel_height,
+        false,
+    )
+}
+
+/// Like `place_files`; with `snap_grid` remembered positions are snapped to
+/// the nearest free Luna grid cell instead of being kept as free pixels.
+pub fn place_files_on_grid(
+    entries: &[inventory::Entry],
+    saved: &file_state::FilePositions,
+    output_name: &str,
+    is_primary: bool,
+    connected: &[String],
+    static_positions: &[Option<(u32, u32)>],
+    width: u32,
+    height: u32,
+    panel_top: bool,
+    panel_height: u32,
+    snap_grid: bool,
+) -> Vec<Option<(u32, u32)>> {
     let mut result = vec![None; entries.len()];
     let upper = if panel_top {
         panel_height.saturating_add(GAP)
@@ -856,6 +886,20 @@ pub fn place_files(
         let remembered = saved
             .coordinates(&entry.key, output_name)
             .map(|p| (p.x.min(max_x), p.y.clamp(upper, max_y)))
+            .and_then(|(x, y)| {
+                if !snap_grid {
+                    return Some((x, y));
+                }
+                let cells: Vec<(u32, u32)> = occupied.iter().map(|r| (r.x, r.y)).collect();
+                crate::desktop_pointer::snap(
+                    crate::desktop_pointer::Grid::luna(panel_top, panel_height),
+                    (x, y),
+                    (width, height),
+                    panel_top,
+                    panel_height,
+                    &cells,
+                )
+            })
             .filter(|&(x, y)| is_free(x, y, &occupied));
         let mut chosen = remembered;
         if chosen.is_none() {

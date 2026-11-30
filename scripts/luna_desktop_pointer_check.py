@@ -49,14 +49,15 @@ def main(argv):
         else:
             assert count < 8, f"region {x},{y} {w}x{h} changed unexpectedly ({count} px)"
     elif command == "band":
-        # Compare each edge pixel with the wallpaper just outside the band.
+        # Compare each edge pixel with the wallpaper just outside the band (the
+        # left sample sits in the gap between two grid cells, y=196).
         shot = load(argv[1])
         x0, y0, x1, y1 = map(int, argv[2:6])
         mid_x = (x0 + x1) // 2
         for inside, outside in (
             ((mid_x, y0), (mid_x, y0 - 4)),
             ((mid_x, y1 - 1), (mid_x, y1 + 3)),
-            ((x0, 185), (x0 - 4, 185)),
+            ((x0, 196), (x0 - 4, 196)),
             ((x1 - 1, 185), (x1 + 3, 185)),
         ):
             a, b = shot.getpixel(inside), shot.getpixel(outside)

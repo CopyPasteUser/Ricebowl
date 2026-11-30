@@ -1,0 +1,1 @@
+/home/user/Ricebowl/.claude/worktrees/agent-a8ebd0a802f5232ed/components/riceplate-wayland/target/release/riceplate_focus_probe: /home/user/Ricebowl/.claude/worktrees/agent-a8ebd0a802f5232ed/components/riceplate-wayland/src/bin/riceplate_focus_probe.rs /home/user/Ricebowl/.claude/worktrees/agent-a8ebd0a802f5232ed/components/riceplate-wayland/vendor/status-notifier/src/lib.rs

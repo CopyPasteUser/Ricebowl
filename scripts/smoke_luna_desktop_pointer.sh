@@ -118,20 +118,20 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     check wallpaper "$runtime/idle.png"
 
     # ---- Left click on an icon selects it; no menu opens.
-    click 76 132
+    click 60 52
     shot icon-selected
-    check changed "$runtime/idle.png" "$runtime/icon-selected.png" 24 88 104 88
+    check changed "$runtime/idle.png" "$runtime/icon-selected.png" 8 8 104 88
     [ "$(count_log "desktop context menu opened")" -eq 0 ] || fail "left click opened a menu"
 
     # ---- Right click on an icon: the SHORTCUT menu, not the desktop menu.
-    rclick 76 232
+    rclick 60 152
     shot icon-menu
-    check changed "$runtime/icon-selected.png" "$runtime/icon-menu.png" 140 300 150 100
+    check changed "$runtime/icon-selected.png" "$runtime/icon-menu.png" 124 220 150 100
     [ "$(count_log "desktop context menu opened")" -eq 0 ] || fail "icon right-click opened the desktop menu"
     # ---- Left click on empty desktop dismisses it and opens nothing.
     click 700 120
     shot menu-dismissed
-    check same "$runtime/icon-selected.png" "$runtime/menu-dismissed.png" 140 300 150 100
+    check same "$runtime/icon-selected.png" "$runtime/menu-dismissed.png" 124 220 150 100
     [ "$(count_log "desktop context menu opened")" -eq 0 ] || fail "left click on desktop opened a menu"
 
     # ---- Right click on empty desktop: the DESKTOP menu.
@@ -158,7 +158,7 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     grim "$out/xp-luna-pointer-rubber-band-$tag.png"; cp "$out/xp-luna-pointer-rubber-band-$tag.png" "$runtime/band.png"
     check band "$runtime/band.png" 60 100 300 250
     wait "$held"; held=
-    wait_log "desktop rubber band committed selected=\[0, 1, 4, 5\]" 1 "rubber band did not select exactly icons 0,1,4,5"
+    wait_log "desktop rubber band committed selected=\[1, 2\]" 1 "rubber band did not select exactly icons 1,2"
     shot band-released
     check same "$runtime/idle.png" "$runtime/band-released.png" 150 98 100 4
 
@@ -173,14 +173,14 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     absent_log "desktop rubber band committed" 0.5 "a cancelled rubber band still committed"
 
     # ---- Drag an icon: it follows the pointer, then snaps to the grid on drop.
-    # Recycle Bin (icon 3) is at (24,400); grab at (76,444), release at (400,200).
+    # Recycle Bin (icon 3) sits on grid cell (8,296); grab at (60,340), release at (400,200).
     shot before-drag
-    WAYLAND_CLICK_DRAG_HOLD_MS=1500 "$clicker" --drag-to 400 200 76 444 1024 768 >"$runtime/drag3.log" 2>&1 &
+    WAYLAND_CLICK_DRAG_HOLD_MS=1500 "$clicker" --drag-to 400 200 60 340 1024 768 >"$runtime/drag3.log" 2>&1 &
     held=$!
     sleep 1.1
     grim "$out/xp-luna-pointer-icon-drag-$tag.png"; cp "$out/xp-luna-pointer-icon-drag-$tag.png" "$runtime/dragging.png"
     check changed "$runtime/before-drag.png" "$runtime/dragging.png" 348 156 104 88
-    check changed "$runtime/before-drag.png" "$runtime/dragging.png" 24 400 104 88
+    check changed "$runtime/before-drag.png" "$runtime/dragging.png" 8 296 104 88
     wait "$held"; held=
     wait_log "desktop icon 3 dropped at (348, 156) snapped to (344, 200)" 1 "icon drop did not snap to the Luna grid"
     shot icon-dropped
@@ -202,6 +202,9 @@ data = json.load(open(sys.argv[1]))
 icon = data["icons"][3]
 named = [v[3] for v in data.get("outputs", {}).values()]
 assert (icon["x"], icon["y"]) == (344, 200) or any((v["x"], v["y"]) == (344, 200) for v in named), data
+cells = [(v["x"], v["y"]) for out in data.get("outputs", {}).values() for v in out]
+assert cells and all((x - 8) % 112 == 0 and (y - 8) % 96 == 0 for x, y in cells), cells
+assert len(set(cells)) == len(cells), cells
 print("persisted", icon, named)
 PY
     echo "desktop-pointer ($tag): wallpaper, select, menus, rubber band, Escape, drag+snap PASS"

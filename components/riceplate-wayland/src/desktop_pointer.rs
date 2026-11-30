@@ -166,24 +166,8 @@ pub fn snap(
     panel_height: u32,
     occupied: &[(u32, u32)],
 ) -> Option<(u32, u32)> {
-    let lower = if panel_top {
-        GRID_GAP
-    } else {
-        panel_height.saturating_add(GRID_GAP)
-    };
-    let max_x = output.0.checked_sub(ICON_WIDTH)?;
-    let max_y = output.1.checked_sub(lower.saturating_add(ICON_HEIGHT))?;
-    if max_x < grid.origin.0 || max_y < grid.origin.1 {
-        return None;
-    }
-    let cols = (max_x - grid.origin.0) / grid.cell.0;
-    let rows = (max_y - grid.origin.1) / grid.cell.1;
-    let free = |position: (u32, u32)| {
-        occupied.iter().all(|other| {
-            other.0.abs_diff(position.0) >= ICON_WIDTH
-                || other.1.abs_diff(position.1) >= ICON_HEIGHT
-        })
-    };
+    let (cols, rows) = grid_extent(grid, output, panel_top, panel_height)?;
+    let free = |position: (u32, u32)| cell_free(position, occupied);
     let mut best: Option<((u64, u32, u32), (u32, u32))> = None;
     for row in 0..=rows {
         for col in 0..=cols {
@@ -200,6 +184,86 @@ pub fn snap(
         }
     }
     best.map(|(_, position)| position)
+}
+
+fn cell_free(position: (u32, u32), occupied: &[(u32, u32)]) -> bool {
+    occupied.iter().all(|other| {
+        other.0.abs_diff(position.0) >= ICON_WIDTH || other.1.abs_diff(position.1) >= ICON_HEIGHT
+    })
+}
+
+/// Highest usable column and row index inside the output work area.
+fn grid_extent(
+    grid: Grid,
+    output: (u32, u32),
+    panel_top: bool,
+    panel_height: u32,
+) -> Option<(u32, u32)> {
+    let lower = if panel_top {
+        GRID_GAP
+    } else {
+        panel_height.saturating_add(GRID_GAP)
+    };
+    let max_x = output.0.checked_sub(ICON_WIDTH)?;
+    let max_y = output.1.checked_sub(lower.saturating_add(ICON_HEIGHT))?;
+    if max_x < grid.origin.0 || max_y < grid.origin.1 {
+        return None;
+    }
+    Some((
+        (max_x - grid.origin.0) / grid.cell.0,
+        (max_y - grid.origin.1) / grid.cell.1,
+    ))
+}
+
+/// What one desktop icon asks of the grid when a layout is normalized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Request {
+    /// Not shown on this output: takes no cell.
+    Hidden,
+    /// No saved position: first free cell, top-left, filled column-major.
+    Default,
+    /// Saved or dragged position: nearest free cell.
+    At((u32, u32)),
+}
+
+/// Put every shown icon on its own grid cell. Saved positions keep priority
+/// (index order) and are snapped to the nearest free cell; icons without one
+/// then fill the remaining cells top-to-bottom, then left-to-right. An icon
+/// stays None when the output has no free cell left.
+pub fn arrange(
+    requests: &[Request],
+    grid: Grid,
+    output: (u32, u32),
+    panel_top: bool,
+    panel_height: u32,
+) -> Vec<Option<(u32, u32)>> {
+    let mut result = vec![None; requests.len()];
+    let Some((cols, rows)) = grid_extent(grid, output, panel_top, panel_height) else {
+        return result;
+    };
+    let mut taken: Vec<(u32, u32)> = Vec::new();
+    for (index, request) in requests.iter().enumerate() {
+        if let Request::At(drop) = request {
+            if let Some(cell) = snap(grid, *drop, output, panel_top, panel_height, &taken) {
+                taken.push(cell);
+                result[index] = Some(cell);
+            }
+        }
+    }
+    for (index, request) in requests.iter().enumerate() {
+        if *request != Request::Default {
+            continue;
+        }
+        let cell = (0..=cols)
+            .flat_map(|col| (0..=rows).map(move |row| (col, row)))
+            .map(|(col, row)| grid.cell_position(col, row))
+            .find(|position| cell_free(*position, &taken));
+        if let Some(cell) = cell {
+            taken.push(cell);
+            result[index] = Some(cell);
+        }
+    }
+    result
 }
 
 #[cfg(test)]
@@ -347,5 +411,59 @@ mod tests {
             }
         }
         assert_eq!(snap(grid, (10, 10), out, false, 30, &all), None);
+    }
+
+    #[test]
+    fn arrange_defaults_fill_column_major_from_top_left() {
+        let grid = Grid::luna(false, 30);
+        // 400 px high: (400 - 30 - 8 - 8 - 88) / 96 -> 3 rows (0..=2).
+        let got = arrange(&[Request::Default; 5], grid, (1024, 400), false, 30);
+        assert_eq!(
+            got,
+            vec![
+                Some((8, 8)),
+                Some((8, 104)),
+                Some((8, 200)),
+                Some((120, 8)),
+                Some((120, 104)),
+            ]
+        );
+    }
+
+    #[test]
+    fn arrange_snaps_saved_positions_without_overlap_or_free_floating() {
+        let grid = Grid::luna(false, 30);
+        let requests = [
+            Request::At((24, 88)),
+            Request::At((24, 88)),
+            Request::At((137, 91)),
+            Request::Hidden,
+            Request::Default,
+        ];
+        let got = arrange(&requests, grid, (1024, 768), false, 30);
+        assert_eq!(got[3], None);
+        let cells: Vec<_> = got.iter().flatten().copied().collect();
+        assert_eq!(cells.len(), 4);
+        for (i, a) in cells.iter().enumerate() {
+            assert_eq!((a.0 - 8) % 112, 0);
+            assert_eq!((a.1 - 8) % 96, 0);
+            for b in &cells[i + 1..] {
+                assert_ne!(a, b);
+            }
+        }
+        assert_eq!(got[0], Some((8, 104)));
+        // Idempotent: a normalized layout is a fixed point.
+        let again: Vec<_> = got
+            .iter()
+            .map(|p| p.map_or(Request::Hidden, Request::At))
+            .collect();
+        assert_eq!(arrange(&again, grid, (1024, 768), false, 30), got);
+    }
+
+    #[test]
+    fn arrange_leaves_icons_unplaced_when_the_output_is_full() {
+        let grid = Grid::luna(false, 30);
+        let got = arrange(&[Request::Default; 3], grid, (130, 160), false, 30);
+        assert_eq!(got.iter().flatten().count(), 1);
     }
 }

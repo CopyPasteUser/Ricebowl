@@ -3375,7 +3375,7 @@ impl RicePlate {
                     .filter(|icon| icon.bound_output == layer.bound_output)
                     .map(|icon| icon.placed)
                     .collect();
-                desktop_layout::place_files(
+                desktop_layout::place_files_on_grid(
                     &entries,
                     &self.file_positions,
                     &name,
@@ -3386,6 +3386,7 @@ impl RicePlate {
                     height,
                     self.recipe.top,
                     self.recipe.height,
+                    self.recipe.id == "xp-luna-columns",
                 )
             });
             let placement = entries
@@ -5081,6 +5082,8 @@ impl RicePlate {
             ));
             if target != placed {
                 self.move_icon(index, target);
+            } else {
+                self.reflow_icons();
             }
         }
     }
@@ -8943,6 +8946,33 @@ impl RicePlate {
             y: desired.1,
         };
         if let Some(output) = self.icon_output_name(layer_index) {
+            // First move on this output: keep the displayed default grid
+            // arrangement for the other icons instead of recipe pixels.
+            if self.recipe.id == "xp-luna-columns"
+                && self
+                    .icon_outputs
+                    .for_output(&output, self.recipe.desktop_icons.len())
+                    .is_none()
+            {
+                let shown: Vec<_> = (0..self.icon_layers.len())
+                    .filter(|other| self.icon_output_name(*other).as_deref() == Some(&output))
+                    .filter_map(|other| {
+                        let layer = &self.icon_layers[other];
+                        layer.placed.map(|cell| (layer.recipe_index, cell))
+                    })
+                    .collect();
+                for (slot, cell) in shown {
+                    let _ = self.icon_outputs.set(
+                        &output,
+                        &self.recipe.desktop_icons,
+                        slot,
+                        icon_positions::Coordinates {
+                            x: cell.0,
+                            y: cell.1,
+                        },
+                    );
+                }
+            }
             if let Err(error) =
                 self.icon_outputs
                     .set(&output, &self.recipe.desktop_icons, recipe_index, coords)
@@ -9197,6 +9227,10 @@ impl RicePlate {
             };
             let name = self.icon_output_name(index);
             let mut local_icons = self.recipe.desktop_icons.clone();
+            let saved = name
+                .as_deref()
+                .and_then(|name| self.icon_outputs.for_output(name, local_icons.len()))
+                .is_some();
             if let Some(positions) = name
                 .as_deref()
                 .and_then(|name| self.icon_outputs.for_output(name, local_icons.len()))
@@ -9215,6 +9249,55 @@ impl RicePlate {
                     )
                 })
                 .collect();
+            // XP Luna: every shown icon sits on its own grid cell. Saved free
+            // positions are snapped (and written back), unsaved icons take
+            // the default top-left column-major arrangement. Free movement
+            // is allowed only while an icon is being dragged.
+            let mut luna_writeback: Vec<(usize, (u32, u32))> = Vec::new();
+            if self.recipe.id == "xp-luna-columns"
+                && !self.icon_drag.as_ref().is_some_and(|drag| drag.moved)
+            {
+                let requests: Vec<_> = local_icons
+                    .iter()
+                    .zip(&visible)
+                    .map(|(icon, shown)| match (shown, saved) {
+                        (false, _) => desktop_pointer::Request::Hidden,
+                        (true, true) => desktop_pointer::Request::At((icon.x, icon.y)),
+                        (true, false) => desktop_pointer::Request::Default,
+                    })
+                    .collect();
+                let arranged = desktop_pointer::arrange(
+                    &requests,
+                    desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height),
+                    (width, height),
+                    self.recipe.top,
+                    self.recipe.height,
+                );
+                for (slot, cell) in arranged.iter().enumerate() {
+                    if let Some(cell) = *cell {
+                        if saved && (local_icons[slot].x, local_icons[slot].y) != cell {
+                            luna_writeback.push((slot, cell));
+                        }
+                        (local_icons[slot].x, local_icons[slot].y) = (cell.0, cell.1);
+                    }
+                }
+            }
+            if let Some(name) = name.as_deref() {
+                for (slot, cell) in luna_writeback {
+                    let coords = icon_positions::Coordinates {
+                        x: cell.0,
+                        y: cell.1,
+                    };
+                    if self
+                        .icon_outputs
+                        .set(name, &self.recipe.desktop_icons, slot, coords)
+                        .is_ok()
+                    {
+                        self.icon_position_dirty = true;
+                    }
+                }
+            }
+            let layer = &self.icon_layers[index];
             let placement = if let Some(composition) = &self.recipe.composition {
                 desktop_layout::compose_visible(
                     &local_icons,
