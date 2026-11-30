@@ -48,6 +48,7 @@ mod output_handoff;
 mod output_watch;
 mod overlay_renderer;
 mod panel_chrome;
+mod panel_tooltip;
 mod power;
 mod raster;
 mod recent_documents;
@@ -154,7 +155,12 @@ use smithay_client_toolkit::{
     delegate_registry,
     output::{OutputHandler, OutputState},
     reexports::{
-        calloop::{channel, generic::Generic, EventLoop, Interest, LoopHandle, Mode, PostAction},
+        calloop::{
+            channel,
+            generic::Generic,
+            timer::{TimeoutAction, Timer},
+            EventLoop, Interest, LoopHandle, Mode, PostAction, RegistrationToken,
+        },
         calloop_wayland_source::WaylandSource,
     },
     registry::{ProvidesRegistryState, RegistryState},
@@ -202,6 +208,7 @@ const MAX_HEIGHT: u32 = 256;
 const MAX_OUTPUT_PANELS: usize = 8;
 const BTN_LEFT: u32 = 0x110;
 const BTN_RIGHT: u32 = 0x111;
+const BTN_MIDDLE: u32 = task_menu::BTN_MIDDLE;
 
 fn luna_hover_target(hit: Option<Hit>) -> Option<Hit> {
     hit.filter(|target| matches!(target, Hit::Launcher | Hit::Task(_) | Hit::Action(_)))
@@ -250,8 +257,16 @@ impl MenuResize {
     fn on_configure(&mut self, expected: (u32, u32), offered: (u32, u32)) -> MenuSizeDecision {
         // A zero axis means "client's choice" in layer-shell: keep ours.
         let offered = (
-            if offered.0 == 0 { expected.0 } else { offered.0 },
-            if offered.1 == 0 { expected.1 } else { offered.1 },
+            if offered.0 == 0 {
+                expected.0
+            } else {
+                offered.0
+            },
+            if offered.1 == 0 {
+                expected.1
+            } else {
+                offered.1
+            },
         );
         if offered == expected {
             self.last_offered = None;
@@ -1033,6 +1048,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         file_context: None,
         task_menu: None,
         task_menu_focused: false,
+        loop_handle: event_loop.handle(),
+        tooltip: None,
+        tooltip_target: None,
+        tooltip_timer: None,
+        settings_pid: None,
         file_context_focused: false,
         file_dialog_target: None,
         desktop_keyboard_focus_lease: input_core::DesktopFocusLease::default(),
@@ -1689,6 +1709,7 @@ struct Task {
     app_id: String,
     active: bool,
     minimized: bool,
+    maximized: bool,
     ready: bool,
     /// Set by State, consumed by Done; metadata-only Done is not an ACK.
     state_seen: bool,
@@ -1861,12 +1882,21 @@ impl NativeIme {
 }
 
 /// LX5: taskbar-button context menu (Minimize/Restore, Close).
+/// One hover tooltip (Start, clock). Pointer-transparent, dropped on leave.
+struct TooltipLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    text: String,
+    size: (u32, u32),
+}
+
 struct TaskMenuLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
     configured: bool,
     handle: ZwlrForeignToplevelHandleV1,
-    minimized: bool,
+    state: task_menu::WindowState,
     selected: usize,
     hovered: Option<usize>,
     pressed: Option<usize>,
@@ -2044,6 +2074,12 @@ struct RicePlate {
     file_context_focused: bool,
     task_menu: Option<TaskMenuLayer>,
     task_menu_focused: bool,
+    loop_handle: LoopHandle<'static, RicePlate>,
+    tooltip: Option<TooltipLayer>,
+    tooltip_target: Option<panel_tooltip::Target>,
+    tooltip_timer: Option<RegistrationToken>,
+    /// pid of the Luna settings window we started (single window per login).
+    settings_pid: Option<u32>,
     file_dialog_target: Option<desktop_layout::inventory::Key>,
     desktop_keyboard_focus_lease:
         input_core::DesktopFocusLease<wl_seat::WlSeat, wl_output::WlOutput, wl_surface::WlSurface>,
@@ -3613,6 +3649,161 @@ impl RicePlate {
         }
     }
 
+    fn cancel_tooltip(&mut self) {
+        if let Some(token) = self.tooltip_timer.take() {
+            self.loop_handle.remove(token);
+        }
+        self.tooltip = None;
+        self.tooltip_target = None;
+    }
+
+    /// Pointer moved over the panel: arm (or keep, or drop) the tooltip timer.
+    /// One-shot calloop timer; nothing runs while the pointer rests elsewhere.
+    fn hover_tooltip(
+        &mut self,
+        hit: Option<Hit>,
+        x: f64,
+        mirror: Option<usize>,
+        qh: &QueueHandle<Self>,
+    ) {
+        let target = panel_tooltip::target(hit);
+        if target == self.tooltip_target {
+            return;
+        }
+        self.cancel_tooltip();
+        let Some(target) = target else {
+            return;
+        };
+        self.tooltip_target = Some(target);
+        let qh = qh.clone();
+        let timer = Timer::from_duration(panel_tooltip::DELAY);
+        self.tooltip_timer = self
+            .loop_handle
+            .insert_source(timer, move |_, _, app: &mut RicePlate| {
+                app.tooltip_timer = None;
+                app.show_tooltip(target, x, mirror, &qh);
+                TimeoutAction::Drop
+            })
+            .ok();
+    }
+
+    fn show_tooltip(
+        &mut self,
+        target: panel_tooltip::Target,
+        pointer_x: f64,
+        mirror: Option<usize>,
+        qh: &QueueHandle<Self>,
+    ) {
+        if self.recipe.id != "xp-luna-columns"
+            || self.tooltip_target != Some(target)
+            || self.menu_state.visible
+            || self.calendar_state.visible
+            || self.task_menu.is_some()
+            || self.tray_popup_open()
+        {
+            return;
+        }
+        let output = match mirror {
+            Some(index) => self.mirrors.get(index).map(|panel| panel.output.clone()),
+            None => self.primary_output.clone(),
+        };
+        let Some(output) = output else {
+            return;
+        };
+        let Some((output_width, output_height)) = self.logical_output_size(&output) else {
+            return;
+        };
+        let text = panel_tooltip::text(target, Local::now().date_naive());
+        let width = panel_tooltip::width(
+            text_render::rice_text_width(&text, &self.recipe),
+            output_width,
+        );
+        let Some(x) = panel_tooltip::placement_x(pointer_x, width, output_width) else {
+            return;
+        };
+        if output_height < panel_tooltip::HEIGHT + self.recipe.height + 4 {
+            return;
+        }
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-luna-tooltip"),
+            Some(&output),
+        );
+        let top = self.recipe.top;
+        surface.set_anchor(if top { Anchor::TOP } else { Anchor::BOTTOM } | Anchor::LEFT);
+        surface.set_size(width, panel_tooltip::HEIGHT);
+        let panel = self.recipe.height as i32 + 2;
+        surface.set_margin(
+            if top { panel } else { 0 },
+            0,
+            if top { 0 } else { panel },
+            x as i32,
+        );
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::None);
+        match Region::new(&self.compositor) {
+            Ok(empty) => surface
+                .wl_surface()
+                .set_input_region(Some(empty.wl_region())),
+            Err(error) => {
+                eprintln!("RicePlate: tooltip cannot be input-transparent: {error}");
+                return;
+            }
+        }
+        surface.commit();
+        if self.trace_window_events {
+            eprintln!("RicePlate tooltip shown text={text:?}");
+        }
+        self.tooltip = Some(TooltipLayer {
+            surface,
+            pool: None,
+            configured: false,
+            text,
+            size: (width, panel_tooltip::HEIGHT),
+        });
+    }
+
+    fn redraw_tooltip(&mut self) {
+        let Some(tip) = self.tooltip.as_mut() else {
+            return;
+        };
+        if !tip.configured {
+            return;
+        }
+        let (w, h) = tip.size;
+        let Some(pool) = tip.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) =
+            pool.create_buffer(w as i32, h as i32, (w * 4) as i32, wl_shm::Format::Argb8888)
+        else {
+            self.tooltip = None;
+            return;
+        };
+        canvas.fill(0);
+        fill_rect(canvas, w, h, 0, 0, w, h, 0xff00_0000);
+        fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, 0xffff_ffe1);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            panel_tooltip::PAD_X,
+            h.saturating_sub(8 * self.recipe.font_scale) / 2,
+            &tip.text,
+            0xff00_0000,
+            &self.recipe,
+        );
+        let surface = tip.surface.wl_surface();
+        surface.damage_buffer(0, 0, w as i32, h as i32);
+        if buffer.attach_to(surface).is_err() {
+            self.tooltip = None;
+            return;
+        }
+        tip.surface.commit();
+    }
+
     fn close_task_menu(&mut self) {
         self.task_menu = None;
         self.task_menu_focused = false;
@@ -3637,7 +3828,11 @@ impl RicePlate {
         let Some(task) = self.tasks.get(group.representative) else {
             return;
         };
-        let (handle, minimized) = (task.handle.clone(), task.minimized);
+        let handle = task.handle.clone();
+        let state = task_menu::WindowState {
+            minimized: task.minimized,
+            maximized: task.maximized,
+        };
         let output = match mirror {
             Some(index) => self.mirrors.get(index).map(|panel| panel.output.clone()),
             None => self.primary_output.clone(),
@@ -3692,8 +3887,8 @@ impl RicePlate {
             pool: None,
             configured: false,
             handle,
-            minimized,
-            selected: 0,
+            state,
+            selected: task_menu::first_enabled(state),
             hovered: None,
             pressed: None,
         });
@@ -3703,7 +3898,11 @@ impl RicePlate {
         let Some(menu) = self.task_menu.as_ref() else {
             return;
         };
-        let Some(item) = task_menu::items(menu.minimized).get(row).copied() else {
+        let Some(item) = task_menu::items()
+            .get(row)
+            .copied()
+            .filter(|&item| task_menu::enabled(item, menu.state))
+        else {
             return;
         };
         let handle = menu.handle.clone();
@@ -3719,16 +3918,28 @@ impl RicePlate {
         else {
             return;
         };
+        let activate = |task: &Task, seats: &seat_routing::SeatAssignments<wl_seat::WlSeat>| {
+            if let Some(seat) = seats.activation_seat_for(ActivationSource::Pointer) {
+                task.handle.activate(seat);
+            }
+        };
         match item {
             task_menu::Item::Minimize => task.handle.set_minimized(),
             task_menu::Item::Restore => {
-                task.handle.unset_minimized();
-                if let Some(seat) = self
-                    .seat_assignments
-                    .activation_seat_for(ActivationSource::Pointer)
-                {
-                    task.handle.activate(seat);
+                if task.minimized {
+                    task.handle.unset_minimized();
                 }
+                if task.maximized {
+                    task.handle.unset_maximized();
+                }
+                activate(task, &self.seat_assignments);
+            }
+            task_menu::Item::Maximize => {
+                if task.minimized {
+                    task.handle.unset_minimized();
+                }
+                task.handle.set_maximized();
+                activate(task, &self.seat_assignments);
             }
             task_menu::Item::Close => task.handle.close(),
         }
@@ -3742,7 +3953,7 @@ impl RicePlate {
         if !menu.configured {
             return;
         }
-        let (selected, hovered, minimized) = (menu.selected, menu.hovered, menu.minimized);
+        let (selected, hovered, state) = (menu.selected, menu.hovered, menu.state);
         let Some(pool) = menu.pool.as_mut() else {
             return;
         };
@@ -3760,7 +3971,7 @@ impl RicePlate {
                 return;
             }
         };
-        paint_task_menu(canvas, &self.recipe, minimized, selected, hovered);
+        paint_task_menu(canvas, &self.recipe, state, selected, hovered);
         let surface = menu.surface.wl_surface();
         surface.damage_buffer(0, 0, w as i32, h as i32);
         if let Err(error) = buffer.attach_to(surface) {
@@ -5323,7 +5534,11 @@ impl RicePlate {
         if self.recipe.id != "xp-luna-columns" {
             return;
         }
-        let Some(layer) = self.file_layers.iter().find(|layer| &layer.entry.key == key) else {
+        let Some(layer) = self
+            .file_layers
+            .iter()
+            .find(|layer| &layer.entry.key == key)
+        else {
             return;
         };
         let Some(cell) = layer.placed else { return };
@@ -7118,6 +7333,21 @@ impl RicePlate {
             }
         }
         self.request_redraw(qh);
+    }
+
+    /// Ask the group's representative window to close (live-handle checked).
+    fn close_task_group(&mut self, index: usize, qh: &QueueHandle<Self>) {
+        let groups = self.grouped_tasks();
+        let Some(group) = groups.get(index) else {
+            return;
+        };
+        if let Some(task) = self.tasks.get(group.representative).filter(|t| t.ready) {
+            if self.trace_window_events {
+                eprintln!("RicePlate task button action=Close (middle click)");
+            }
+            task.handle.close();
+            self.request_redraw(qh);
+        }
     }
 
     fn activate_group(&mut self, index: usize, source: ActivationSource) {
@@ -9719,6 +9949,7 @@ impl RicePlate {
                     app_id: &task.app_id,
                     title: &task.title,
                     active: task.active,
+                    minimized: task.minimized,
                     ready: task.ready,
                 }),
         )
@@ -9978,10 +10209,31 @@ impl RicePlate {
     fn launch_luna_settings(&mut self, page: &str) {
         // Only hard-coded menu actions reach this path. The overview has no
         // --page argument; notification-area shortcuts keep their deep links.
+        // One settings window at a time: a tray/Start click while it is still
+        // open must not stack another Control Panel process.
+        if let Some(pid) = self.settings_pid {
+            if luna_taskbar::pid_is_settings_window(pid) {
+                if self.trace_window_events {
+                    eprintln!("RicePlate: Luna settings already open; not starting another");
+                }
+                return;
+            }
+            self.settings_pid = None;
+        }
         let mut command = Command::new("ricebowl");
         command.args(["de", "settings", "--luna"]);
         if page != "home" {
             command.args(["--page", page]);
+        }
+        if let Ok(spawned) = command.spawn() {
+            self.settings_pid = Some(spawned.id());
+            self.watch_helper(
+                osd::Failure::Settings,
+                Some(HELPER_START_WINDOW),
+                Ok(spawned),
+                &format!("open Luna settings page {page}"),
+            );
+            return;
         }
         // Keep the Child: dropping it without wait leaves a zombie for every
         // settings window until RicePlate exits.
@@ -10849,7 +11101,7 @@ fn paint_panel_pointer(
                         height.saturating_sub(8 * style.font_scale) / 2
                             + u32::from(task_visual == panel_chrome::ButtonVisual::Pressed),
                         &label,
-                        style.foreground,
+                        panel_chrome::task_label_color(style, group.minimized),
                         style,
                     );
                     if selected == Some(KeyboardTarget::Task(view.start + index)) {
@@ -13342,7 +13594,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
 fn paint_task_menu(
     canvas: &mut [u8],
     style: &PanelStyle,
-    minimized: bool,
+    state: task_menu::WindowState,
     selected: usize,
     hovered: Option<usize>,
 ) {
@@ -13350,9 +13602,10 @@ fn paint_task_menu(
     canvas.fill(0);
     fill_rect(canvas, w, h, 0, 0, w, h, 0xff20_3f7e);
     fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, 0xfffc_faf2);
-    for (row, item) in task_menu::items(minimized).into_iter().enumerate() {
+    for (row, item) in task_menu::items().into_iter().enumerate() {
         let y = task_menu::row_y(row);
-        let active = selected == row || hovered == Some(row);
+        let usable = task_menu::enabled(item, state);
+        let active = usable && (selected == row || hovered == Some(row));
         if active {
             fill_rect(
                 canvas,
@@ -13372,7 +13625,13 @@ fn paint_task_menu(
             14,
             y + task_menu::ROW_HEIGHT.saturating_sub(8 * style.font_scale) / 2,
             item.label(),
-            if active { 0xffff_ffff } else { 0xff1d_273d },
+            if active {
+                0xffff_ffff
+            } else if usable {
+                0xff1d_273d
+            } else {
+                0xff9a_a3b5
+            },
             style,
         );
     }
@@ -14197,6 +14456,13 @@ impl LayerShellHandler for RicePlate {
             .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
         {
             self.close_task_menu();
+        } else if self
+            .tooltip
+            .as_ref()
+            .is_some_and(|tip| tip.surface.wl_surface() == layer.wl_surface())
+        {
+            self.tooltip = None;
+            self.tooltip_target = None;
         } else if layer.wl_surface() == self.layer.wl_surface() {
             self.closed = true;
         } else if let Some(index) = self
@@ -14408,6 +14674,30 @@ impl LayerShellHandler for RicePlate {
             }
             menu.configured = true;
             self.redraw_desktop_context();
+            return;
+        }
+        if self
+            .tooltip
+            .as_ref()
+            .is_some_and(|tip| tip.surface.wl_surface() == layer.wl_surface())
+        {
+            let tip = self.tooltip.as_mut().expect("matched tooltip");
+            if config.new_size != tip.size {
+                self.tooltip = None;
+                return;
+            }
+            if tip.pool.is_none() {
+                match SlotPool::new((tip.size.0 * tip.size.1 * 4 * 3) as usize, &self.shm) {
+                    Ok(pool) => tip.pool = Some(pool),
+                    Err(error) => {
+                        eprintln!("RicePlate: tooltip allocation failed: {error}");
+                        self.tooltip = None;
+                        return;
+                    }
+                }
+            }
+            tip.configured = true;
+            self.redraw_tooltip();
             return;
         }
         if self
@@ -15539,11 +15829,11 @@ impl KeyboardHandler for RicePlate {
                         return;
                     }
                     Keysym::Up | Keysym::ISO_Left_Tab => {
-                        menu.selected = task_menu::navigate(menu.selected, -1);
+                        menu.selected = task_menu::navigate(menu.selected, -1, menu.state);
                         redraw = true;
                     }
                     Keysym::Down | Keysym::Tab => {
-                        menu.selected = task_menu::navigate(menu.selected, 1);
+                        menu.selected = task_menu::navigate(menu.selected, 1, menu.state);
                         redraw = true;
                     }
                     Keysym::Return | Keysym::KP_Enter | Keysym::space => {
@@ -16339,7 +16629,7 @@ impl PointerHandler for RicePlate {
                 let mut dismiss = false;
                 let focused = self.task_menu_focused;
                 if let Some(menu) = self.task_menu.as_mut() {
-                    let hit = task_menu::hit(event.position.0, event.position.1);
+                    let hit = task_menu::hit(event.position.0, event.position.1, menu.state);
                     match event.kind {
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                             if menu.hovered != hit {
@@ -17310,7 +17600,8 @@ impl PointerHandler for RicePlate {
                                                     // surface as the compositor last saw it,
                                                     // which lags a moved icon. The held icon
                                                     // and its grab offset are authoritative.
-                                                    let at = if self.recipe.id == "xp-luna-columns" {
+                                                    let at = if self.recipe.id == "xp-luna-columns"
+                                                    {
                                                         (
                                                             f64::from(drag.hover.0) + drag.anchor.0,
                                                             f64::from(drag.hover.1) + drag.anchor.1,
@@ -17451,14 +17742,24 @@ impl PointerHandler for RicePlate {
             // Physical feedback is per surface, while the shared recipe hit
             // geometry stays authoritative for actual activation.
             if self.recipe.id == "xp-luna-columns" {
-                let hit = luna_hover_target(input_core::panel_hit(
+                let raw_hit = input_core::panel_hit(
                     &self.recipe,
                     panel_width,
                     panel_height,
                     event.position,
                     self.cached_task_group_count,
                     panel_offset,
-                ));
+                );
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        self.hover_tooltip(raw_hit, event.position.0, mirror_index, qh)
+                    }
+                    PointerEventKind::Leave { .. } | PointerEventKind::Press { .. } => {
+                        self.cancel_tooltip()
+                    }
+                    _ => {}
+                }
+                let hit = luna_hover_target(raw_hit);
                 let signal = match event.kind {
                     PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                         Some(PointerSignal::Hover)
@@ -17484,8 +17785,33 @@ impl PointerHandler for RicePlate {
                     self.request_redraw(qh);
                 }
             }
+            // XP: the wheel over the tray volume icon steps the volume.
+            if let PointerEventKind::Axis { vertical, .. } = event.kind {
+                if self.recipe.id == "xp-luna-columns"
+                    && event.position.1 >= 0.0
+                    && event.position.1 < f64::from(panel_height)
+                    && matches!(
+                        input_core::panel_hit(
+                            &self.recipe,
+                            panel_width,
+                            panel_height,
+                            event.position,
+                            self.cached_task_group_count,
+                            panel_offset,
+                        ),
+                        Some(Hit::Status(Widget::Audio))
+                    )
+                {
+                    match system_status::wheel_volume_action(vertical.discrete, vertical.absolute) {
+                        Some(ControlAction::AudioUp) => self.activate_action("audio-up", qh),
+                        Some(_) => self.activate_action("audio-down", qh),
+                        None => {}
+                    }
+                    continue;
+                }
+            }
             if let PointerEventKind::Press { button, .. } = event.kind {
-                if (button == BTN_LEFT || button == BTN_RIGHT)
+                if (button == BTN_LEFT || button == BTN_RIGHT || button == BTN_MIDDLE)
                     && event.position.1 >= 0.0
                     && event.position.1 < f64::from(panel_height)
                 {
@@ -17525,6 +17851,15 @@ impl PointerHandler for RicePlate {
                         groups.len(),
                         panel_offset,
                     ) {
+                        // XP: middle-click closes the task's window. Nothing
+                        // else on the panel reacts to the middle button.
+                        Some(Hit::Task(index))
+                            if task_menu::button_action(button)
+                                == Some(task_menu::ButtonAction::Close) =>
+                        {
+                            self.close_task_group(index, qh);
+                        }
+                        _ if button == BTN_MIDDLE => {}
                         Some(Hit::Tray(slot)) => {
                             if slot == tray::VISIBLE_ITEMS - 1
                                 && self.tray_state.overflow_count() > 0
@@ -17951,6 +18286,7 @@ impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for RicePlate {
                         app_id: String::new(),
                         active: false,
                         minimized: false,
+                        maximized: false,
                         ready: false,
                         state_seen: false,
                     });
@@ -18062,6 +18398,7 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                     let window_state = task_groups::decode_window_state(&states);
                     task.active = window_state.active;
                     task.minimized = window_state.minimized;
+                    task.maximized = window_state.maximized;
                     task.state_seen = true;
                     application_activated = window_state.active;
                 }
@@ -18087,8 +18424,8 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                     let task = &state.tasks[index];
                     // App IDs are escaped; titles and user content are never traced.
                     eprintln!(
-                        "RicePlate window event=ready app_id={:?} active={} minimized={}",
-                        task.app_id, task.active, task.minimized
+                        "RicePlate window event=ready app_id={:?} active={} minimized={} maximized={}",
+                        task.app_id, task.active, task.minimized, task.maximized
                     );
                     eprintln!(
                         "RicePlate window group_count={} visible_windows={}",
@@ -18214,7 +18551,10 @@ mod tests {
         let mut resize = MenuResize::default();
         let generation = resize.begin();
         for _ in 0..16 {
-            assert_eq!(resize.on_configure(want, old), MenuSizeDecision::AwaitBarrier);
+            assert_eq!(
+                resize.on_configure(want, old),
+                MenuSizeDecision::AwaitBarrier
+            );
         }
         // The compositor's answer to the request arrives before the barrier.
         assert_eq!(resize.on_configure(want, want), MenuSizeDecision::Accept);
@@ -18228,7 +18568,10 @@ mod tests {
         let want = (400, 380);
         let mut resize = MenuResize::default();
         let generation = resize.begin();
-        assert_eq!(resize.on_configure(want, old), MenuSizeDecision::AwaitBarrier);
+        assert_eq!(
+            resize.on_configure(want, old),
+            MenuSizeDecision::AwaitBarrier
+        );
         // Barrier completes without a matching configure: adopt the answer.
         assert_eq!(resize.barrier_done(generation), Some(old));
         assert_eq!(resize.barrier_done(generation), None);
@@ -18253,8 +18596,14 @@ mod tests {
         assert_eq!(resize.barrier_done(second), Some((320, 304)));
         // Zero axes mean "client's choice" and are never adopted.
         let mut resize = MenuResize::default();
-        assert_eq!(resize.on_configure((400, 380), (0, 0)), MenuSizeDecision::Accept);
-        assert_eq!(resize.on_configure((400, 380), (0, 380)), MenuSizeDecision::Accept);
+        assert_eq!(
+            resize.on_configure((400, 380), (0, 0)),
+            MenuSizeDecision::Accept
+        );
+        assert_eq!(
+            resize.on_configure((400, 380), (0, 380)),
+            MenuSizeDecision::Accept
+        );
     }
 
     #[test]
@@ -18831,6 +19180,7 @@ mod tests {
             label: "File Manager".into(),
             app_id: "thunar".into(),
             active: true,
+            minimized: false,
         }];
         let render = |style: &PanelStyle, visual: PanelPointerVisual| {
             let width = 1366;
@@ -20734,6 +21084,7 @@ mod tests {
             label: "An application title with a long name".into(),
             app_id: "app".into(),
             active: false,
+            minimized: false,
         };
         for width in [90, 100, 124, 156] {
             let short = fitted_task_label(&group, width, &luna);

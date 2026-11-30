@@ -69,16 +69,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         _ => 0.0,
     };
     let right_click = values.first().map(String::as_str) == Some("--right-click");
+    let middle_click = values.first().map(String::as_str) == Some("--middle-click");
     let drag = values.first().map(String::as_str) == Some("--drag-to");
     let args = if hold_ms.is_some() {
         &values[2..]
-    } else if move_only || scroll != 0.0 || right_click || drag {
+    } else if move_only || scroll != 0.0 || right_click || middle_click || drag {
         &values[1..]
     } else {
         &values[..]
     };
     if args.len() != if drag { 6 } else { 4 } {
-        return Err("Usage: wayland_pointer_click [--hold-ms N|--move-only|--scroll-down|--scroll-up|--right-click|--drag-to END_X END_Y] X Y OUTPUT_WIDTH OUTPUT_HEIGHT".into());
+        return Err("Usage: wayland_pointer_click [--hold-ms N|--move-only|--scroll-down|--scroll-up|--right-click|--middle-click|--drag-to END_X END_Y] X Y OUTPUT_WIDTH OUTPUT_HEIGHT".into());
     }
     let coordinates = args
         .iter()
@@ -124,7 +125,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         pointer.axis(2, wl_pointer::Axis::VerticalScroll, scroll * 64.0);
         pointer.frame();
     } else if !move_only {
-        let button = if right_click { 0x111 } else { 0x110 };
+        let button = if right_click {
+            0x111
+        } else if middle_click {
+            0x112
+        } else {
+            0x110
+        };
         pointer.button(2, button, wl_pointer::ButtonState::Pressed);
         pointer.frame();
         conn.flush()?;
@@ -181,6 +188,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             "wheel axis"
         } else if right_click {
             "right click"
+        } else if middle_click {
+            "middle click"
         } else if drag {
             "drag-and-drop"
         } else {

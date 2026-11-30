@@ -7,6 +7,7 @@ use std::collections::HashMap;
 pub struct WindowState {
     pub active: bool,
     pub minimized: bool,
+    pub maximized: bool,
 }
 
 /// wlroots foreign-toplevel `state` is a native-endian array of u32 values.
@@ -16,6 +17,7 @@ pub fn decode_window_state(raw: &[u8]) -> WindowState {
     for chunk in raw.chunks_exact(4) {
         let state = u32::from_ne_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         match state {
+            0 => result.maximized = true,
             1 => result.minimized = true,
             2 => result.active = true,
             _ => {}
@@ -29,6 +31,7 @@ pub struct WindowInfo<'a> {
     pub app_id: &'a str,
     pub title: &'a str,
     pub active: bool,
+    pub minimized: bool,
     pub ready: bool,
 }
 
@@ -40,6 +43,8 @@ pub struct TaskGroup {
     /// Toplevel `app_id` of the representative window (icon lookup key).
     pub app_id: String,
     pub active: bool,
+    /// True only when every member window is minimized (the XP "flat" button).
+    pub minimized: bool,
 }
 
 pub fn task_label(title: &str, app_id: &str) -> String {
@@ -69,6 +74,7 @@ pub fn group_windows<'a>(windows: impl IntoIterator<Item = WindowInfo<'a>>) -> V
             if let Some(&index) = by_app_id.get(id) {
                 let group = &mut groups[index];
                 group.members.push(window.index);
+                group.minimized &= window.minimized;
                 if window.active {
                     group.active = true;
                     group.representative = window.index;
@@ -84,6 +90,7 @@ pub fn group_windows<'a>(windows: impl IntoIterator<Item = WindowInfo<'a>>) -> V
             label: task_label(window.title, window.app_id),
             app_id: window.app_id.trim().to_owned(),
             active: window.active,
+            minimized: window.minimized,
         });
     }
     groups
@@ -143,6 +150,7 @@ mod tests {
             app_id,
             title,
             active,
+            minimized: false,
             ready: true,
         }
     }
@@ -160,6 +168,7 @@ mod tests {
                 app_id: "editor",
                 title: "Incomplete",
                 active: false,
+                minimized: false,
                 ready: false,
             },
         ];
@@ -218,6 +227,7 @@ mod tests {
             label: "Documents".to_owned(),
             app_id: String::new(),
             active: false,
+            minimized: false,
         };
         assert_eq!(visible_label(&many, 24), "+");
         assert_eq!(visible_label(&many, 32), "12");
@@ -233,17 +243,32 @@ mod tests {
             decode_window_state(&encoded),
             WindowState {
                 active: true,
-                minimized: true
+                minimized: true,
+                maximized: true
             }
         );
         assert_eq!(
             decode_window_state(&1_u32.to_ne_bytes()),
             WindowState {
                 active: false,
-                minimized: true
+                minimized: true,
+                maximized: false
             }
         );
         assert_eq!(decode_window_state(&[0, 0, 0]), WindowState::default());
         assert_eq!(decode_window_state(&[]), WindowState::default());
+    }
+
+    #[test]
+    fn group_is_minimized_only_when_every_member_is() {
+        let mut a = window(0, "editor", "One", false);
+        let mut b = window(1, "editor", "Two", false);
+        a.minimized = true;
+        b.minimized = true;
+        assert!(group_windows([a, b])[0].minimized);
+        let mut a = window(0, "editor", "One", false);
+        a.minimized = true;
+        let b = window(1, "editor", "Two", false);
+        assert!(!group_windows([a, b])[0].minimized);
     }
 }

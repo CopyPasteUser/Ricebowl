@@ -11,6 +11,40 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// One tray/key/wheel volume step. Finer than the old 5 %: a wheel notch or
+/// a menu click moves the master volume by 2 percentage points.
+pub const VOLUME_STEP_PERCENT: u32 = 2;
+
+/// `wpctl set-volume` arguments for one step (never above 100 %).
+pub fn volume_step_args(up: bool) -> Vec<String> {
+    let mut args = vec![
+        "set-volume".to_owned(),
+        "@DEFAULT_AUDIO_SINK@".to_owned(),
+        format!("{VOLUME_STEP_PERCENT}%{}", if up { '+' } else { '-' }),
+    ];
+    if up {
+        args.extend(["--limit".to_owned(), "1.0".to_owned()]);
+    }
+    args
+}
+
+/// Mouse-wheel over the tray volume icon: scrolling up raises the volume,
+/// like XP. Pixel-only (touchpad) scroll uses a small dead zone.
+pub fn wheel_volume_action(discrete: i32, absolute: f64) -> Option<ControlAction> {
+    let direction = if discrete != 0 {
+        f64::from(discrete)
+    } else if absolute.is_finite() && absolute.abs() >= 1.0 {
+        absolute
+    } else {
+        return None;
+    };
+    Some(if direction < 0.0 {
+        ControlAction::AudioUp
+    } else {
+        ControlAction::AudioDown
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlAction {
     WifiToggle,
@@ -55,17 +89,11 @@ impl ControlAction {
                 }
             }
             Self::AudioMute => ("wpctl", vec!["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]),
-            Self::AudioUp => (
-                "wpctl",
-                vec![
-                    "set-volume",
-                    "@DEFAULT_AUDIO_SINK@",
-                    "5%+",
-                    "--limit",
-                    "1.0",
-                ],
-            ),
-            Self::AudioDown => ("wpctl", vec!["set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"]),
+            Self::AudioUp | Self::AudioDown => {
+                let args = volume_step_args(self == Self::AudioUp);
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                return command_status("wpctl", &args);
+            }
         };
         command_status(command.0, &command.1)
     }
@@ -503,6 +531,36 @@ fn command_status(program: &str, args: &[&str]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn volume_steps_are_finer_than_five_percent_and_never_exceed_full_scale() {
+        assert!(VOLUME_STEP_PERCENT < 5);
+        assert_eq!(
+            volume_step_args(true),
+            [
+                "set-volume",
+                "@DEFAULT_AUDIO_SINK@",
+                "2%+",
+                "--limit",
+                "1.0"
+            ]
+        );
+        assert_eq!(
+            volume_step_args(false),
+            ["set-volume", "@DEFAULT_AUDIO_SINK@", "2%-"]
+        );
+    }
+
+    #[test]
+    fn wheel_up_raises_and_down_lowers_with_a_touchpad_dead_zone() {
+        assert_eq!(wheel_volume_action(-1, -15.0), Some(ControlAction::AudioUp));
+        assert_eq!(wheel_volume_action(1, 15.0), Some(ControlAction::AudioDown));
+        assert_eq!(wheel_volume_action(0, -12.0), Some(ControlAction::AudioUp));
+        assert_eq!(wheel_volume_action(0, 0.4), None);
+        assert_eq!(wheel_volume_action(0, f64::NAN), None);
+    }
+
     use super::*;
 
     #[test]

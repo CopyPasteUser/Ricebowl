@@ -610,6 +610,17 @@ pub fn task_button(
     );
 }
 
+/// Label colour of a task button. A minimized window's title is dimmed
+/// toward the button face so it reads as "not on screen" next to the active
+/// (recessed) and normal buttons; other rices keep their foreground.
+pub fn task_label_color(style: &PanelStyle, minimized: bool) -> u32 {
+    if minimized && style.id == "xp-luna-columns" && style.launcher.is_some() {
+        mix_rgb(style.foreground, 0xff39_7cda, 110)
+    } else {
+        style.foreground
+    }
+}
+
 /// Luna task entries have distinct hover and depressed faces without
 /// changing the original hit rectangles, window activation or task grouping.
 pub fn task_button_visual(
@@ -875,6 +886,21 @@ mod tests {
             px(&pixels, width, width - 4, 18),
             px(&pixels, width, width / 2, 18)
         );
+    }
+
+    #[test]
+    fn minimized_luna_task_labels_are_dimmed_and_others_untouched() {
+        let style = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        assert_eq!(task_label_color(&style, false), style.foreground);
+        let dim = task_label_color(&style, true);
+        assert_ne!(dim, style.foreground);
+        assert_eq!(dim >> 24, 0xff);
+        // Non-Luna rices never change colour.
+        assert_eq!(task_label_color(&luna(), true), luna().foreground);
     }
 
     #[test]

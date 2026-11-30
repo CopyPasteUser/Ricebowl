@@ -120,27 +120,67 @@ dbus-run-session -- sh -eu -c '
         "$clicker" --right-click "$bx" "$by" 1024 768 >/dev/null
         sleep 0.8
         grim "$out/xp-luna-taskmenu-$2.png"
-        rowy=$((684 + 3 + $1 * 24 + 12))
+        # Menu: 4 rows of 24 px + 3 px padding, bottom-anchored above the 30 px panel.
+        rowy=$((768 - 30 - 102 + 3 + $1 * 24 + 12))
         "$clicker" --move-only $((bx + 40)) "$rowy" 1024 768 >/dev/null; sleep 0.3
         "$clicker" $((bx + 40)) "$rowy" 1024 768 >/dev/null
         wait_log "task menu action=$2" 1 "task menu $2 was not invoked"
     }
     # Keep a before-image of the window area to see it hide and return.
     grim -g "100,100 600x400" "$runtime/win-visible.png"
-    task_menu 0 Minimize
+    task_menu 1 Minimize
     sleep 1
     grim -g "100,100 600x400" "$runtime/win-minimized.png"
     task_menu 0 Restore
     sleep 1
     grim -g "100,100 600x400" "$runtime/win-restored.png"
-    task_menu 1 Close
+    # Maximize really maximizes (compositor-confirmed state), then Restore
+    # (row 0, enabled only while maximized) returns it.
+    task_menu 2 Maximize
+    wait_log "minimized=false maximized=true" 1 "window did not become maximized"
+    task_menu 0 Restore
+    wait_log "minimized=false maximized=false" 2 "maximized window was not restored"
+    # XP click-to-toggle on the task button: an active window minimizes, the
+    # next click restores it.
+    "$clicker" --move-only 600 400 1024 768 >/dev/null; sleep 0.2
+    "$clicker" "$bx" "$by" 1024 768 >/dev/null
+    wait_log "taskbar action=minimize" 1 "left click did not minimize the active window"
+    sleep 0.8
+    "$clicker" "$bx" "$by" 1024 768 >/dev/null
+    wait_log "taskbar action=restore" 1 "left click did not restore the window"
+    sleep 0.8
+    # Hover tooltips: Start button and clock (full date), after the delay.
+    "$clicker" --move-only 600 400 1024 768 >/dev/null; sleep 0.2
+    "$clicker" --move-only 30 753 1024 768 >/dev/null; sleep 1.2
+    wait_log "tooltip shown text=\"Click here to begin\"" 1 "Start tooltip did not appear"
+    grim "$out/xp-luna-tooltip-start.png"
+    "$clicker" --move-only 600 400 1024 768 >/dev/null; sleep 0.2
+    "$clicker" --move-only 985 753 1024 768 >/dev/null; sleep 1.2
+    wait_log "tooltip shown text=\"$(date "+%A, %B %-d, %Y")\"" 1 "clock tooltip with full date did not appear"
+    grim "$out/xp-luna-tooltip-clock.png"
+    "$clicker" --move-only 600 400 1024 768 >/dev/null; sleep 0.2
+    task_menu 3 Close
     count=0
     while kill -0 "$window" 2>/dev/null && [ "$count" -lt 50 ]; do
         count=$((count + 1)); sleep 0.1
     done
     ! kill -0 "$window" 2>/dev/null || fail "Close did not end the foot window"
     wait "$window" 2>/dev/null || :; window=
-    echo "LX5: foot icon, task menu Minimize/Restore/Close PASS ($version)"
+    # Middle-click on the task button closes a real window.
+    foot --app-id foot -o colors.background=203040 sh -c "sleep 120" >"$runtime/foot2.log" 2>&1 &
+    window=$!
+    sleep 1.5  # let the new toplevel map and appear as a task button
+    sleep 0.5
+    "$clicker" --move-only 600 400 1024 768 >/dev/null; sleep 0.2
+    "$clicker" --middle-click "$bx" "$by" 1024 768 >/dev/null
+    wait_log "task button action=Close" 1 "middle click did not request close"
+    count=0
+    while kill -0 "$window" 2>/dev/null && [ "$count" -lt 50 ]; do
+        count=$((count + 1)); sleep 0.1
+    done
+    ! kill -0 "$window" 2>/dev/null || fail "middle click did not end the foot window"
+    wait "$window" 2>/dev/null || :; window=
+    echo "LX5: foot icon, task menu Minimize/Restore/Maximize/Close, click toggle, tooltips, middle-click PASS ($version)"
 
     # ---- LX6: the Luna desktop menu on the empty desktop (native RicePlate menu:
     # the desktop surface receives the click, so it replaces labwc root menu).

@@ -1,0 +1,90 @@
+//! XP Luna taskbar tooltips (Start button, clock). Pure policy only: which
+//! panel target has a tooltip, its text and its geometry. The shell shows one
+//! on a one-shot calloop timer (no polling) and drops it on leave or click.
+
+use crate::recipe::Hit;
+use chrono::NaiveDate;
+use std::time::Duration;
+
+/// Hover time before a tooltip appears.
+pub const DELAY: Duration = Duration::from_millis(500);
+pub const HEIGHT: u32 = 22;
+pub const PAD_X: u32 = 6;
+const MAX_TEXT: usize = 64;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    Start,
+    Clock,
+}
+
+pub fn target(hit: Option<Hit>) -> Option<Target> {
+    match hit? {
+        Hit::Launcher => Some(Target::Start),
+        Hit::Clock => Some(Target::Clock),
+        _ => None,
+    }
+}
+
+/// "Monday, November 30, 2026" (English, matching the shell's UI language).
+pub fn clock_text(date: NaiveDate) -> String {
+    date.format("%A, %B %-d, %Y").to_string()
+}
+
+pub fn text(target: Target, today: NaiveDate) -> String {
+    match target {
+        Target::Start => "Click here to begin".to_owned(),
+        Target::Clock => clock_text(today),
+    }
+    .chars()
+    .take(MAX_TEXT)
+    .collect()
+}
+
+/// Surface width for a measured text width, bounded to the output.
+pub fn width(text_width: u32, output_width: u32) -> u32 {
+    (text_width + PAD_X * 2 + 2).clamp(24, output_width.max(24))
+}
+
+/// Left margin: centered on the pointer, kept inside the output.
+pub fn placement_x(pointer_x: f64, width: u32, output_width: u32) -> Option<u32> {
+    if !pointer_x.is_finite() || pointer_x < 0.0 || width > output_width {
+        return None;
+    }
+    let left = (pointer_x.round() as i64 - i64::from(width) / 2).max(0) as u32;
+    Some(left.min(output_width - width))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_start_and_clock_have_tooltips() {
+        assert_eq!(target(Some(Hit::Launcher)), Some(Target::Start));
+        assert_eq!(target(Some(Hit::Clock)), Some(Target::Clock));
+        assert_eq!(target(Some(Hit::Task(0))), None);
+        assert_eq!(target(Some(Hit::Tray(1))), None);
+        assert_eq!(target(None), None);
+    }
+
+    #[test]
+    fn clock_tooltip_shows_the_full_date() {
+        let day = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+        assert_eq!(text(Target::Clock, day), "Monday, November 30, 2026");
+        let day = NaiveDate::from_ymd_opt(2027, 3, 5).unwrap();
+        assert_eq!(text(Target::Clock, day), "Friday, March 5, 2027");
+        assert_eq!(text(Target::Start, day), "Click here to begin");
+    }
+
+    #[test]
+    fn placement_is_centered_and_clamped() {
+        assert_eq!(placement_x(500.0, 100, 1024), Some(450));
+        assert_eq!(placement_x(10.0, 100, 1024), Some(0));
+        assert_eq!(placement_x(1020.0, 100, 1024), Some(924));
+        assert_eq!(placement_x(f64::NAN, 100, 1024), None);
+        assert_eq!(placement_x(5.0, 2000, 1024), None);
+        assert_eq!(width(80, 1024), 94);
+        assert_eq!(width(5000, 300), 300);
+    }
+}

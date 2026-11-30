@@ -116,9 +116,37 @@ pub fn should_collapse(options: Options, pointer_inside: bool, popup_open: bool)
     options.auto_hide && !pointer_inside && !popup_open
 }
 
+/// Whether a NUL-separated `/proc/<pid>/cmdline` is our Luna settings window
+/// (`... de settings --luna ...`). Zombies and recycled pids have an empty or
+/// different command line, so they never block a new window.
+pub fn is_settings_cmdline(raw: &[u8]) -> bool {
+    let args: Vec<&[u8]> = raw.split(|&b| b == 0).filter(|a| !a.is_empty()).collect();
+    args.windows(2)
+        .any(|pair| pair[0] == b"de" && pair[1] == b"settings")
+        && args.contains(&b"--luna".as_slice())
+}
+
+pub fn pid_is_settings_window(pid: u32) -> bool {
+    fs::read(format!("/proc/{pid}/cmdline"))
+        .map(|raw| is_settings_cmdline(&raw))
+        .unwrap_or(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_window_detection_matches_only_our_command_line() {
+        assert!(is_settings_cmdline(
+            b"/usr/bin/python3\0/usr/bin/ricebowl\0de\0settings\0--luna\0--page\0audio\0"
+        ));
+        assert!(is_settings_cmdline(b"ricebowl\0de\0settings\0--luna\0"));
+        assert!(!is_settings_cmdline(b""));
+        assert!(!is_settings_cmdline(b"ricebowl\0de\0settings\0"));
+        assert!(!is_settings_cmdline(b"sleep\0--luna\0"));
+        assert!(!pid_is_settings_window(u32::MAX));
+    }
 
     #[test]
     fn options_are_bounded_and_reject_unsupported_types() {
