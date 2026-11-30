@@ -177,7 +177,7 @@ use task_groups::{TaskGroup, WindowInfo};
 use task_navigation::Target as KeyboardTarget;
 use wayland_client::{
     globals::registry_queue_init,
-    protocol::{wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
+    protocol::{wl_callback, wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
     Connection, Dispatch, QueueHandle,
 };
 use wayland_protocols::wp::fractional_scale::v1::client::{
@@ -207,39 +207,78 @@ fn luna_hover_target(hit: Option<Hit>) -> Option<Hit> {
     hit.filter(|target| matches!(target, Hit::Launcher | Hit::Task(_) | Hit::Action(_)))
 }
 
-const MENU_STALE_CONFIGURE_RETRIES: u8 = 3;
-
 #[derive(Debug, PartialEq, Eq)]
 enum MenuSizeDecision {
+    /// The configure matches the size we asked for.
     Accept,
-    /// First stale configure while a resize is in flight: the matching
-    /// configure is still expected; nothing needs re-sending.
-    AwaitNewConfigure,
-    /// The compositor keeps offering a different size: re-request ours.
-    RetryExpectedSize,
-    /// Retries exhausted: stop fighting and adopt the compositor's size.
-    AdoptOfferedSize,
+    /// Our latest resize request has not been round-tripped yet, so this
+    /// configure may have been queued before the compositor saw it.
+    AwaitBarrier,
+    /// The compositor has seen our request and still answers with another
+    /// size: its configure is authoritative (layer-shell), adopt it.
+    Adopt((u32, u32)),
 }
 
-/// `stale_count` is the number of mismatching configures seen since the last
-/// accepted one, including the current one (so it is at least 1 on mismatch).
-fn menu_size_decision(
-    expected: (u32, u32),
-    offered: (u32, u32),
-    awaiting_resize: bool,
-    stale_count: u8,
-) -> MenuSizeDecision {
-    if offered == expected {
-        MenuSizeDecision::Accept
-    } else if offered.0 == 0 || offered.1 == 0 || stale_count <= MENU_STALE_CONFIGURE_RETRIES {
-        if awaiting_resize && stale_count <= 1 {
-            MenuSizeDecision::AwaitNewConfigure
-        } else {
-            MenuSizeDecision::RetryExpectedSize
-        }
-    } else {
-        MenuSizeDecision::AdoptOfferedSize
+/// Tracks one native menu layer's pending size request.
+///
+/// labwc sends a configure to every layer surface whenever any layer
+/// surface commits, so several configures carrying the *old* size are
+/// already queued to the client when it requests a bigger menu. Counting
+/// mismatches (a previous attempt did) mistakes that burst for the
+/// compositor refusing the size. Instead, every request is followed by a
+/// `wl_display.sync` barrier: the compositor processes the request before
+/// answering the sync, so every configure that arrives before the barrier
+/// completes may predate the request, and the last one received before it
+/// completes is the compositor's actual answer.
+#[derive(Debug, Default)]
+struct MenuResize {
+    generation: u64,
+    barrier: Option<u64>,
+    /// Last mismatching size seen while the barrier was pending.
+    last_offered: Option<(u32, u32)>,
+}
+
+impl MenuResize {
+    /// A new size was requested; returns the barrier generation to wait for.
+    fn begin(&mut self) -> u64 {
+        self.generation += 1;
+        self.barrier = Some(self.generation);
+        self.last_offered = None;
+        self.generation
     }
+
+    fn on_configure(&mut self, expected: (u32, u32), offered: (u32, u32)) -> MenuSizeDecision {
+        // A zero axis means "client's choice" in layer-shell: keep ours.
+        let offered = (
+            if offered.0 == 0 { expected.0 } else { offered.0 },
+            if offered.1 == 0 { expected.1 } else { offered.1 },
+        );
+        if offered == expected {
+            self.last_offered = None;
+            MenuSizeDecision::Accept
+        } else if self.barrier.is_some() {
+            self.last_offered = Some(offered);
+            MenuSizeDecision::AwaitBarrier
+        } else {
+            MenuSizeDecision::Adopt(offered)
+        }
+    }
+
+    /// The barrier of `generation` completed. Returns the size to adopt when
+    /// the compositor's final answer differed from the request. A barrier
+    /// superseded by a newer request is ignored.
+    fn barrier_done(&mut self, generation: u64) -> Option<(u32, u32)> {
+        if self.barrier != Some(generation) {
+            return None;
+        }
+        self.barrier = None;
+        self.last_offered.take()
+    }
+}
+
+struct MenuResizeBarrier {
+    surface: wl_surface::WlSurface,
+    generation: u64,
 }
 
 fn clock_now(format: luna_clock::ClockFormat) -> String {
@@ -829,7 +868,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             surface,
             pool: None,
             configured: false,
-            stale_configures: 0,
+            resize: MenuResize::default(),
             output: None,
             size: (native_menu::WIDTH, native_menu::HEIGHT),
             scale120: 120,
@@ -1875,14 +1914,40 @@ struct MenuLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
     configured: bool,
-    /// Mismatching configures since the last accepted one (bounded retry).
-    stale_configures: u8,
+    resize: MenuResize,
     output: Option<wl_output::WlOutput>,
     size: (u32, u32),
     /// LX4 native Start: compositor-preferred scale (120 = 1.0) and the
     /// viewport that maps the larger buffer back to `size`.
     scale120: u32,
     scaling: Option<(WpFractionalScaleV1, WpViewport)>,
+}
+
+impl MenuLayer {
+    /// Request a new layer size and open a `wl_display.sync` barrier so
+    /// configures queued before the compositor saw it are not mistaken for
+    /// its answer (see `MenuResize`).
+    fn request_size(&mut self, size: (u32, u32), qh: &QueueHandle<RicePlate>) {
+        self.size = size;
+        self.configured = false;
+        self.pool = None;
+        self.surface.set_size(size.0, size.1);
+        self.surface.commit();
+        let generation = self.resize.begin();
+        let surface = self.surface.wl_surface().clone();
+        if let Some(backend) = wayland_client::Proxy::backend(&surface).upgrade() {
+            let _ = Connection::from_backend(backend).display().sync(
+                qh,
+                MenuResizeBarrier {
+                    surface,
+                    generation,
+                },
+            );
+        } else {
+            // No connection to round-trip on: nothing can be queued.
+            self.resize.barrier = None;
+        }
+    }
 }
 
 fn menu_scaling(
@@ -7187,7 +7252,7 @@ impl RicePlate {
                     surface,
                     pool: None,
                     configured: false,
-                    stale_configures: 0,
+                    resize: MenuResize::default(),
                     output: Some(output.clone()),
                     size: (native_menu::WIDTH, native_menu::HEIGHT),
                     scale120: 120,
@@ -7242,12 +7307,7 @@ impl RicePlate {
                         menu.size, size, self.menu_state.visible
                     );
                 }
-                menu.size = size;
-                menu.configured = false;
-                menu.stale_configures = 0;
-                menu.pool = None;
-                menu.surface.set_size(size.0, size.1);
-                menu.surface.commit();
+                menu.request_size(size, qh);
             }
         }
         if self.active_menu.as_ref().is_some_and(|surface| {
@@ -7539,7 +7599,7 @@ impl RicePlate {
         self.notification_state.close();
         self.menu_focused = false;
         self.active_menu = None;
-        self.reset_start_menu_size();
+        self.reset_start_menu_size(qh);
         self.sync_menu_ime(ChangeCause::Other);
         for layer in self.menu_layer.iter().chain(self.menu_mirrors.iter()) {
             layer
@@ -7964,7 +8024,7 @@ impl RicePlate {
 
     /// LX4: grow/shrink the active native Start surface for its open
     /// cascades and prepare faces. False while a resize is pending.
-    fn sync_start_menu_size(&mut self) -> bool {
+    fn sync_start_menu_size(&mut self, qh: &QueueHandle<Self>) -> bool {
         let Some(menu) = self.recipe.menu.as_ref() else {
             return true;
         };
@@ -8031,18 +8091,14 @@ impl RicePlate {
                     layer.size, size
                 );
             }
-            layer.size = size;
-            layer.configured = false;
-            layer.pool = None;
-            layer.surface.set_size(size.0, size.1);
-            layer.surface.commit();
+            layer.request_size(size, qh);
             return false;
         }
         true
     }
 
     /// Restore every Start surface to its base size (no cascade) when hidden.
-    fn reset_start_menu_size(&mut self) {
+    fn reset_start_menu_size(&mut self, qh: &QueueHandle<Self>) {
         if !self
             .recipe
             .menu
@@ -8064,11 +8120,7 @@ impl RicePlate {
                 layer.size.1,
             );
             if base != layer.size {
-                layer.size = base;
-                layer.configured = false;
-                layer.pool = None;
-                layer.surface.set_size(base.0, base.1);
-                layer.surface.commit();
+                layer.request_size(base, qh);
             }
         }
     }
@@ -8236,9 +8288,9 @@ impl RicePlate {
         }
     }
 
-    fn redraw_menu(&mut self, _qh: &QueueHandle<Self>) {
+    fn redraw_menu(&mut self, qh: &QueueHandle<Self>) {
         self.sync_menu_ime(ChangeCause::Other);
-        if !self.sync_start_menu_size() {
+        if !self.sync_start_menu_size(qh) {
             return; // a resized Start surface repaints on its configure
         }
         let Some(active) = self.active_menu.as_ref() else {
@@ -8812,6 +8864,33 @@ impl RicePlate {
         for index in 0..self.widget_layers.len() {
             self.redraw_widget(index);
         }
+    }
+
+    /// Allocate the buffer pool for a native menu at its settled size,
+    /// mark it configured and repaint.
+    fn settle_menu_layer(&mut self, surface: &wl_surface::WlSurface, qh: &QueueHandle<Self>) {
+        let Some(menu_layer) = self
+            .menu_layer
+            .iter_mut()
+            .chain(self.menu_mirrors.iter_mut())
+            .find(|menu| menu.surface.wl_surface() == surface)
+        else {
+            return;
+        };
+        if menu_layer.pool.is_none() {
+            let size = menu_layer.size;
+            let byte_count = (size.0 * size.1 * 4 * 3) as usize;
+            match SlotPool::new(byte_count, &self.shm) {
+                Ok(pool) => menu_layer.pool = Some(pool),
+                Err(error) => {
+                    eprintln!("RicePlate: cannot allocate native menu: {error}");
+                    self.set_menu_visible(false, qh);
+                    return;
+                }
+            }
+        }
+        menu_layer.configured = true;
+        self.redraw_menu(qh);
     }
 
     fn logical_output_size(&self, output: &wl_output::WlOutput) -> Option<(u32, u32)> {
@@ -14192,95 +14271,30 @@ impl LayerShellHandler for RicePlate {
                 .iter()
                 .any(|menu| menu.surface.wl_surface() == layer.wl_surface())
         {
-            let (expected_size, awaiting_resize, stale_count) = {
+            let decision = {
                 let menu = self
                     .menu_layer
                     .iter_mut()
                     .chain(self.menu_mirrors.iter_mut())
                     .find(|menu| menu.surface.wl_surface() == layer.wl_surface())
                     .expect("matched a live native menu layer");
-                if config.new_size == menu.size {
-                    menu.stale_configures = 0;
-                } else {
-                    menu.stale_configures = menu.stale_configures.saturating_add(1);
-                }
-                (menu.size, !menu.configured, menu.stale_configures)
-            };
-            let mut expected_size = expected_size;
-            let disposition =
-                menu_size_decision(expected_size, config.new_size, awaiting_resize, stale_count);
-            if disposition == MenuSizeDecision::AwaitNewConfigure {
-                // wl_layer_surface configure is asynchronous: an older
-                // configure can arrive after a larger size was requested.
-                // Keep the layer alive until the matching one arrives.
-                eprintln!(
-                    "RicePlate: ignoring superseded native menu configure {:?}; waiting for {:?}",
-                    config.new_size, expected_size
-                );
-                return;
-            }
-            if disposition == MenuSizeDecision::RetryExpectedSize {
-                // The compositor keeps offering another size. Re-request ours
-                // (bounded); logged once, on the first retry only.
-                if stale_count == 1 || stale_count == 2 && awaiting_resize {
+                let expected = menu.size;
+                let decision = menu.resize.on_configure(expected, config.new_size);
+                if let MenuSizeDecision::Adopt(size) = decision {
                     eprintln!(
-                        "RicePlate: native menu configure {:?} != requested {:?}; re-requesting (max {})",
-                        config.new_size, expected_size, MENU_STALE_CONFIGURE_RETRIES
+                        "RicePlate: compositor sets native menu to {size:?} (requested {expected:?}); adopting it"
                     );
+                    menu.size = size;
+                    menu.pool = None;
                 }
-                let menu_layer = self
-                    .menu_layer
-                    .iter_mut()
-                    .chain(self.menu_mirrors.iter_mut())
-                    .find(|menu| menu.surface.wl_surface() == layer.wl_surface())
-                    .expect("matched a live native menu layer");
-                menu_layer.configured = false;
-                menu_layer
-                    .surface
-                    .set_size(expected_size.0, expected_size.1);
-                menu_layer.surface.commit();
+                decision
+            };
+            if decision == MenuSizeDecision::AwaitBarrier {
+                // A configure queued before the compositor saw our resize:
+                // the answer arrives before the sync barrier completes.
                 return;
             }
-            if disposition == MenuSizeDecision::AdoptOfferedSize {
-                eprintln!(
-                    "RicePlate: compositor keeps native menu at {:?} (requested {:?}); adopting it",
-                    config.new_size, expected_size
-                );
-                expected_size = config.new_size;
-                if let Some(menu) = self
-                    .menu_layer
-                    .iter_mut()
-                    .chain(self.menu_mirrors.iter_mut())
-                    .find(|menu| menu.surface.wl_surface() == layer.wl_surface())
-                {
-                    menu.size = expected_size;
-                    menu.pool = None;
-                    menu.stale_configures = 0;
-                }
-            }
-            let menu_layer = self
-                .menu_layer
-                .as_mut()
-                .filter(|menu| menu.surface.wl_surface() == layer.wl_surface())
-                .or_else(|| {
-                    self.menu_mirrors
-                        .iter_mut()
-                        .find(|menu| menu.surface.wl_surface() == layer.wl_surface())
-                })
-                .expect("matched a live native menu layer");
-            if menu_layer.pool.is_none() {
-                let byte_count = (expected_size.0 * expected_size.1 * 4 * 3) as usize;
-                match SlotPool::new(byte_count, &self.shm) {
-                    Ok(pool) => menu_layer.pool = Some(pool),
-                    Err(error) => {
-                        eprintln!("RicePlate: cannot allocate native menu: {error}");
-                        self.set_menu_visible(false, qh);
-                        return;
-                    }
-                }
-            }
-            menu_layer.configured = true;
-            self.redraw_menu(qh);
+            self.settle_menu_layer(layer.wl_surface(), qh);
             return;
         }
         if let Some(index) = self
@@ -17728,6 +17742,40 @@ impl ShmHandler for RicePlate {
     }
 }
 
+impl Dispatch<wl_callback::WlCallback, MenuResizeBarrier> for RicePlate {
+    fn event(
+        state: &mut Self,
+        _: &wl_callback::WlCallback,
+        event: wl_callback::Event,
+        barrier: &MenuResizeBarrier,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+    ) {
+        if !matches!(event, wl_callback::Event::Done { .. }) {
+            return;
+        }
+        let Some(menu) = state
+            .menu_layer
+            .iter_mut()
+            .chain(state.menu_mirrors.iter_mut())
+            .find(|menu| menu.surface.wl_surface() == &barrier.surface)
+        else {
+            return;
+        };
+        let Some(size) = menu.resize.barrier_done(barrier.generation) else {
+            return;
+        };
+        // The compositor saw our request and answered with another size.
+        eprintln!(
+            "RicePlate: compositor sets native menu to {size:?} (requested {:?}); adopting it",
+            menu.size
+        );
+        menu.size = size;
+        menu.pool = None;
+        state.settle_menu_layer(&barrier.surface, qh);
+    }
+}
+
 delegate_registry!(RicePlate);
 impl ProvidesRegistryState for RicePlate {
     fn registry(&mut self) -> &mut RegistryState {
@@ -17788,34 +17836,56 @@ mod tests {
     use super::*;
 
     #[test]
-    fn menu_configure_sequence_converges_with_bounded_retries() {
+    fn menu_resize_ignores_queued_stale_configures_until_the_barrier() {
+        // Nested labwc: the menu is asked for 400x380 but a burst of
+        // configures for the old 320x304 is already queued (labwc configures
+        // every layer on any layer commit). They are not a refusal.
         let old = (native_menu::WIDTH, native_menu::HEIGHT);
         let want = (400, 380);
-        let d = |offered, awaiting, n| menu_size_decision(want, offered, awaiting, n);
-        // Matching configure always accepted.
-        assert_eq!(d(want, true, 0), MenuSizeDecision::Accept);
-        // One in-flight stale configure is waited out without re-sending.
-        assert_eq!(d(old, true, 1), MenuSizeDecision::AwaitNewConfigure);
-        // A compositor that keeps sending the stale size gets re-requests...
-        for n in 2..=MENU_STALE_CONFIGURE_RETRIES {
-            assert_eq!(d(old, true, n), MenuSizeDecision::RetryExpectedSize);
+        let mut resize = MenuResize::default();
+        let generation = resize.begin();
+        for _ in 0..16 {
+            assert_eq!(resize.on_configure(want, old), MenuSizeDecision::AwaitBarrier);
         }
-        assert_eq!(d(old, false, 1), MenuSizeDecision::RetryExpectedSize);
-        // ...then we stop and adopt its size instead of looping forever.
+        // The compositor's answer to the request arrives before the barrier.
+        assert_eq!(resize.on_configure(want, want), MenuSizeDecision::Accept);
+        assert_eq!(resize.barrier_done(generation), None);
+        assert_eq!(resize.on_configure(want, want), MenuSizeDecision::Accept);
+    }
+
+    #[test]
+    fn menu_resize_adopts_a_real_compositor_clamp_exactly_once() {
+        let old = (native_menu::WIDTH, native_menu::HEIGHT);
+        let want = (400, 380);
+        let mut resize = MenuResize::default();
+        let generation = resize.begin();
+        assert_eq!(resize.on_configure(want, old), MenuSizeDecision::AwaitBarrier);
+        // Barrier completes without a matching configure: adopt the answer.
+        assert_eq!(resize.barrier_done(generation), Some(old));
+        assert_eq!(resize.barrier_done(generation), None);
+        // Later mismatching configures are authoritative immediately.
         assert_eq!(
-            d(old, true, MENU_STALE_CONFIGURE_RETRIES + 1),
-            MenuSizeDecision::AdoptOfferedSize
+            resize.on_configure(old, (360, 342)),
+            MenuSizeDecision::Adopt((360, 342))
         );
-        // A zero-sized configure is never adopted.
+    }
+
+    #[test]
+    fn menu_resize_superseded_barrier_and_zero_axes() {
+        let mut resize = MenuResize::default();
+        let first = resize.begin();
+        let second = resize.begin();
         assert_eq!(
-            d((0, 0), true, MENU_STALE_CONFIGURE_RETRIES + 5),
-            MenuSizeDecision::RetryExpectedSize
+            resize.on_configure((400, 380), (320, 304)),
+            MenuSizeDecision::AwaitBarrier
         );
-        // Shrinking back to the default size accepts the old configure.
-        assert_eq!(
-            menu_size_decision(old, old, false, 0),
-            MenuSizeDecision::Accept
-        );
+        // A barrier from an older request must not settle the newer one.
+        assert_eq!(resize.barrier_done(first), None);
+        assert_eq!(resize.barrier_done(second), Some((320, 304)));
+        // Zero axes mean "client's choice" and are never adopted.
+        let mut resize = MenuResize::default();
+        assert_eq!(resize.on_configure((400, 380), (0, 0)), MenuSizeDecision::Accept);
+        assert_eq!(resize.on_configure((400, 380), (0, 380)), MenuSizeDecision::Accept);
     }
 
     #[test]
