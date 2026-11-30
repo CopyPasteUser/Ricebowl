@@ -304,6 +304,13 @@ def start(
             print("RiceBowl: classic is used until the damaged or inaccessible "
                   f"{live_recovery.FILE_NAME} journal in the private recipe directory "
                   "(~/.config/ricebowl/recipes) is inspected and removed.", file=sys.stderr)
+        # The previous session's supervisor can still be finishing at a quick
+        # re-login. Wait (bounded) for it instead of starting classic.
+        for _ in range(_RECOVERY_WAIT_TICKS):
+            if recovered["status"] != "in_progress":
+                break
+            time.sleep(_RECOVERY_WAIT_STEP)
+            recovered = live_recovery.reconcile()
         use_saved_selection = recovered["use_saved_selection"]
     if recipe is None and not use_saved_selection:
         # Do not honor a possibly half-committed selection on a fresh login.
@@ -459,6 +466,10 @@ def _stop_process(process: subprocess.Popen[bytes]) -> None:
 
 
 FIRST_LOGIN_RECIPE = "xp-luna-columns"
+# Logout grace for the supervisor's SIGTERM, and bounded wait at login for a
+# previous session's supervisor that still owns a live-switch journal.
+_SHUTDOWN_GRACE_TICKS, _SHUTDOWN_GRACE_STEP = 20, 0.1
+_RECOVERY_WAIT_TICKS, _RECOVERY_WAIT_STEP = 50, 0.2
 
 
 def default_luna_applies(panel: str, nested: bool) -> bool:
@@ -1471,6 +1482,20 @@ def shell(
                             if exit_code is not None:
                                 if exit_code == 0:
                                     break  # Explicit clean panel exit remains a session exit.
+                                # Logout (labwc --exit) drops the panel's Wayland
+                                # connection before this supervisor's SIGTERM
+                                # arrives. Give that signal a short moment so a
+                                # dying compositor is never treated as a crashed
+                                # panel: a restore/rescue now would rewrite the
+                                # next-login selection and leave a live-switch
+                                # journal behind, so the next login would start
+                                # the safe classic rice instead of the saved one.
+                                for _ in range(_SHUTDOWN_GRACE_TICKS):
+                                    if shutting_down:
+                                        break
+                                    time.sleep(_SHUTDOWN_GRACE_STEP)
+                                if shutting_down:
+                                    break
                                 if not auto_restore_attempted and live_controller.previous is not None:
                                     auto_restore_attempted = True
                                     try:

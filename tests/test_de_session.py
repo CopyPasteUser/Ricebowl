@@ -939,5 +939,104 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertIsNotNone(menu.find(".//action[@command='foot']"))
 
 
+class LogoutThenLoginTests(unittest.TestCase):
+    """A logout followed by a login in the same boot must restart the saved rice."""
+
+    def setUp(self):
+        self.runtime = tempfile.TemporaryDirectory()
+        os.chmod(self.runtime.name, 0o700)
+        self.addCleanup(self.runtime.cleanup)
+        self.config = Path(self.runtime.name) / "config"
+        self.config.mkdir(mode=0o700)
+        self.tools = {name: f"/usr/bin/{name}" for name in
+                      (*session.REQUIRED_TOOLS, "dbus-run-session", "swayidle", "swaylock",
+                       "swaybg", "riceplate-native")}
+        patcher = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.config)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        digest = staging._hash("xp-luna-columns")
+        # Saved selection: Luna, with classic as its undo target (a live
+        # restore target, exactly what the supervisor would auto-restore to).
+        recipes.change_selection("xp-luna-columns", expected_active="classic",
+                                 expected_semantic_sha256=digest)
+        self.saved = recipes._selection_snapshot()
+
+    def _login(self):
+        env = {"XDG_RUNTIME_DIR": self.runtime.name, "RICEBOWL_DM_SESSION": "1",
+               "DBUS_SESSION_BUS_ADDRESS": "unix:path=test"}
+        real_euid, first = os.geteuid, []
+
+        def euid():  # Only start()'s "not root" guard sees an unprivileged user.
+            return real_euid() if first else (first.append(1) or 1000)
+
+        with mock.patch("macrice.de.session._check_runtime_dir"), \
+                mock.patch("macrice.de.session.os.geteuid", side_effect=euid), \
+                self.assertRaises(_ExecCalled) as caught:
+            session.start(panel="native", environment=env, which=self.tools.get,
+                          execute=_record_exec)
+        directory = Path(caught.exception.env["RICEBOWL_DE_SESSION_CONFIG"])
+        self.addCleanup(session._cleanup_labwc_config,
+                        {"RICEBOWL_DE_SESSION_CONFIG": str(directory),
+                         "XDG_RUNTIME_DIR": self.runtime.name})
+        return caught.exception
+
+    def _logout(self):
+        """Run the supervisor until the panel dies because labwc is exiting."""
+        handlers, commands = {}, []
+
+        class LoggedOutPanel(_FakeProcess):
+            def poll(self):
+                return 1  # Wayland connection lost before SIGTERM reaches us.
+
+            def wait(self, timeout=None):
+                return 1
+
+        def spawn(command, **_kwargs):
+            commands.append(command)
+            return LoggedOutPanel() if command[0].endswith("riceplate-native") else _FakeProcess()
+
+        def sigterm_arrives(_seconds):
+            handlers[signal.SIGTERM](signal.SIGTERM, None)
+
+        env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
+               "RICEBOWL_DE_PANEL": "native", "RICEBOWL_DE_LIVE": "1",
+               "RICEBOWL_DE_RECIPE": "xp-luna-columns", "WAYLAND_DISPLAY": "wayland-0",
+               "XDG_RUNTIME_DIR": self.runtime.name,
+               "RICEBOWL_DE_SESSION_CONFIG": self.runtime.name}
+        with mock.patch("macrice.de.session.signal.signal", side_effect=handlers.__setitem__), \
+                mock.patch("macrice.de.live.listen", return_value=nullcontext(object())), \
+                mock.patch("macrice.de.session.time.sleep", side_effect=sigterm_arrives), \
+                mock.patch("macrice.de.session._LiveSwitch._reconfigure"), \
+                mock.patch("sys.stderr"):
+            code = session.shell(environment=env, which=self.tools.get, spawn=spawn)
+        return code, commands
+
+    def test_logout_then_login_starts_saved_luna_again(self):
+        first = self._login()
+        self.assertEqual(first.env["RICEBOWL_DE_RECIPE"], "xp-luna-columns")
+        _code, commands = self._logout()
+        # The dying compositor must not trigger a restore/rescue panel...
+        self.assertEqual([c for c in commands if c[0].endswith("riceplate-native")],
+                         [["/usr/bin/riceplate-native", "--recipe", "xp-luna-columns"]])
+        self.assertFalse([c for c in commands if c[0].endswith("waybar")])
+        # ...and leaves the saved selection and journal exactly as they were.
+        self.assertEqual(recipes._selection_snapshot(), self.saved)
+        self.assertIsNone(live_recovery.read())
+        second = self._login()
+        self.assertEqual(second.env["RICEBOWL_DE_RECIPE"], "xp-luna-columns")
+        self.assertEqual(recipes.selected_recipe(), "xp-luna-columns")
+
+    def test_login_waits_for_previous_supervisor_before_falling_back(self):
+        states = iter([{"status": "in_progress", "use_saved_selection": False},
+                       {"status": "in_progress", "use_saved_selection": False},
+                       {"status": "clean", "use_saved_selection": True}])
+        sleeps = []
+        with mock.patch("macrice.de.live_recovery.reconcile", side_effect=lambda: next(states)), \
+                mock.patch("macrice.de.session.time.sleep", side_effect=sleeps.append):
+            call = self._login()
+        self.assertEqual(call.env["RICEBOWL_DE_RECIPE"], "xp-luna-columns")
+        self.assertEqual(len(sleeps), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
