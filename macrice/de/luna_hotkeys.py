@@ -15,6 +15,9 @@ LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
 * W-Pause: the Luna Control Panel overview (RiceBowl has no System
   Properties page; XP opened System Properties).
 * C-S-Escape: only when an installed task manager exists, else unbound.
+* XF86PowerOff: the energy policy's power-button choice (default: the Turn Off
+  dialog; never an immediate power off). logind's own handling is inhibited
+  by the session, see ``energy_policy``.
 * A-F3: labwc's default ``bemenu-run`` is masked with ``None`` (dead without
   bemenu; XP has no Alt+F3 binding).
 """
@@ -65,7 +68,15 @@ def task_manager(which: Callable[[str], str | None] = shutil.which) -> str | Non
     return next((name for name in TASK_MANAGERS if which(name)), None)
 
 
-def bindings(which: Callable[[str], str | None] = shutil.which) -> list[ET.Element]:
+def power_key(power_button: str) -> list[ET.Element]:
+    """XF86PowerOff per the owner's energy policy; never an immediate power off."""
+    from .energy_policy import power_key_command
+    command = power_key_command({"power_button": power_button})
+    return [] if command is None else [_execute("XF86PowerOff", command)]
+
+
+def bindings(which: Callable[[str], str | None] = shutil.which,
+             power_button: str = "ask") -> list[ET.Element]:
     """Every binding the Luna session gets on this host, in a fixed order."""
     result = [_execute(key, _COMMAND_PREFIX + request) for key, request in _SHORTCUTS]
     result += [_for_each("W-m", "Iconify"), _for_each("W-S-m", "Focus"),
@@ -73,7 +84,7 @@ def bindings(which: Callable[[str], str | None] = shutil.which) -> list[ET.Eleme
     manager = task_manager(which)
     if manager is not None:
         result.append(_execute("C-S-Escape", manager))
-    return result
+    return result + power_key(power_button)
 
 
 def _normal(element: ET.Element) -> bytes:
@@ -91,6 +102,8 @@ def _owned() -> set[bytes]:
     owned = bindings(lambda _name: None)
     owned += [_execute("C-S-Escape", name) for name in TASK_MANAGERS]
     # 5a8528fb wrote a bare Super_L Start bind; keep cleaning it up.
+    for choice in ("ask", "suspend"):
+        owned += power_key(choice)
     owned.append(_execute("Super_L", _COMMAND_PREFIX + "start-menu"))
     return {_normal(element) for element in owned}
 
@@ -126,7 +139,8 @@ def without_shortcuts(source: str) -> str:
 
 
 def render(source: str, enabled: bool,
-           which: Callable[[str], str | None] = shutil.which) -> str:
+           which: Callable[[str], str | None] = shutil.which,
+           power_button: str = "ask") -> str:
     """Compile the Luna bindings into an already private, validated labwc rc.
 
     This is idempotent; any previous RicePlate hotkeys are removed first.
@@ -139,7 +153,7 @@ def render(source: str, enabled: bool,
     keyboard = root.find("keyboard")
     if keyboard is None:
         keyboard = ET.SubElement(root, "keyboard")
-    for element in bindings(which):
+    for element in bindings(which, power_button):
         key = element.get("key")
         for binding in list(keyboard.findall("keybind")):
             if binding.get("key") == key:

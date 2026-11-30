@@ -573,8 +573,13 @@ class WaylandSessionTests(unittest.TestCase):
         idle = next(command for command in commands if command[0] == "/usr/bin/swayidle")
         lock = shlex.join([session.sys.executable,
                            str(session.project_root() / "launcher.py"), "de", "lock"])
+        suspend = shlex.join([session.sys.executable,
+                              str(session.project_root() / "launcher.py"),
+                              "de", "power", "--action", "suspend"])
+        # Default energy policy; the fixture has no wlopm, so no screen-off timer.
         self.assertEqual(idle, ["/usr/bin/swayidle", "-w", "timeout", "600",
-                                lock, "before-sleep", lock, "lock", lock])
+                                lock, "timeout", "1800", suspend,
+                                "before-sleep", lock, "lock", lock])
 
     def test_idle_lock_watcher_crash_stops_live_session_instead_of_rescuing(self):
         commands = []

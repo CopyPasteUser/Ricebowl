@@ -186,6 +186,8 @@ CATALOG: tuple[Step, ...] = (
        " file:/usr/share/wine/fonts/tahoma.ttf file:/usr/share/icons/DMZ-White/cursors"),
     _s("luna-hotkeys", 300, "compositor", needs="rust-build",
        requires=NATIVE + f" cmd:foot file:{SG5_LABWC}/labwc"),
+    _s("luna-foundations", 120, "compositor",
+       requires="cmd:labwc cmd:wtype cmd:foot cmd:dbus-run-session"),
     _s("luna-balloons-lock", 300, "compositor", needs="rust-build",
        requires=NATIVE + f" cmd:mako cmd:busctl cmd:notify-send cmd:swaylock file:{SG5_LABWC}/labwc"),
     _s("luna-power-dialog", 480, "compositor", needs="rust-build",

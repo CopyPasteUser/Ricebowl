@@ -4243,6 +4243,8 @@ impl RicePlate {
             // LX8: Ctrl+Esc toggles the real Start menu; Win+F opens it on
             // its existing Find view (apps and actions; no file search).
             Request::StartMenu => self.toggle_menu_for_panel(None, qh),
+            // Power button: the real Turn Off dialog, never an immediate power off.
+            Request::TurnOff => self.activate_action("turn-off", qh),
             Request::Search => {
                 if !self.menu_state.visible {
                     self.toggle_menu_for_panel(None, qh);

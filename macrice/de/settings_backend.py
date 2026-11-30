@@ -632,6 +632,24 @@ class PowerTimeout(SettingsError):
     """logind (or its polkit prompt) did not answer in time; nothing confirmed."""
 
 
+class AppsOpen(SettingsError):
+    """Applications were asked to close but some are still running (maybe unsaved work)."""
+
+    def __init__(self, names: list[str]):
+        self.names = names
+        from .app_close import AppsStillOpen
+        super().__init__(str(AppsStillOpen(names)))
+
+
+def _close_open_apps(force: bool, closer: Any) -> None:
+    """Ask GUI apps to quit (SIGTERM) before the session ends; never kill."""
+    if closer is None:
+        from .app_close import close_apps as closer
+    left = closer()
+    if left and not force:
+        raise AppsOpen(left)
+
+
 def _nested(nested: bool) -> bool:
     return nested or os.environ.get("RICEBOWL_DE_NESTED") == "1"
 
@@ -702,7 +720,8 @@ def power_query(*, nested: bool = False) -> dict[str, Any]:
     return {"nested": False, "actions": actions}
 
 
-def power_action(action: str, *, nested: bool = False) -> None:
+def power_action(action: str, *, nested: bool = False, force: bool = False,
+                 close_apps: Any = None) -> None:
     """Lock, or ask logind to suspend / power off / reboot / hibernate.
 
     Callers reach this only after an explicit confirmation (the Turn Off
@@ -742,12 +761,15 @@ def power_action(action: str, *, nested: bool = False) -> None:
             raise SettingsError("Screen lock failed; nothing was requested") from exc
         if locked.returncode:
             raise SettingsError("Screen lock failed; suspend was not requested")
+    if action in ("poweroff", "reboot"):
+        _close_open_apps(force, close_apps)
     if busctl:
         # interactive=true: a "challenge" is answered by the session polkit agent.
         _logind_call(busctl, _LOGIND_ACTIONS[action][1], "b", "true", timeout=_ACTION_TIMEOUT)
 
 
-def log_off(*, nested: bool = False, which: Any = shutil.which, play: Any = None) -> None:
+def log_off(*, nested: bool = False, which: Any = shutil.which, play: Any = None,
+            force: bool = False, close_apps: Any = None) -> None:
     """End the labwc session after the Log Off dialog's explicit confirmation.
 
     Plays the optional LX9 log-off chime first (fire and forget, only when the
@@ -762,6 +784,7 @@ def log_off(*, nested: bool = False, which: Any = shutil.which, play: Any = None
     labwc = which("labwc")
     if not labwc:
         raise SettingsError("labwc is not installed")
+    _close_open_apps(force, close_apps)
     if play is None:
         from .luna_sounds import play
     play("logoff", which=which)

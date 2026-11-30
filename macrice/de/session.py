@@ -162,7 +162,8 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
             _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe))
         if native_luna_hotkeys and getattr(recipe, "recipe_id", None) == "xp-luna-columns":
             from . import luna_hotkeys
-            _atomic_labwc_text(rc, luna_hotkeys.render(rc.read_text(encoding="utf-8"), True))
+            _atomic_labwc_text(rc, luna_hotkeys.render(rc.read_text(encoding="utf-8"), True,
+                                                          power_button=_power_button()))
         (directory / ".ricebowl-managed").touch(mode=0o600)
         return directory
     except BaseException:
@@ -313,6 +314,11 @@ def start(
             recipe = selected_recipe()
         except RecipeError as error:
             print(f"RiceBowl: ignoring invalid saved recipe selection: {error}", file=sys.stderr)
+        else:
+            if recipe is None and default_luna_applies(panel, nested):
+                # First login: no selection exists yet. A saved choice (even
+                # "classic"), a damaged selection and Waybar keep their rules.
+                recipe = FIRST_LOGIN_RECIPE
     if recipe is not None:
         try:
             loaded_recipe = load(recipe)  # Fail closed for explicitly chosen recipes.
@@ -450,6 +456,19 @@ def _stop_process(process: subprocess.Popen[bytes]) -> None:
     except subprocess.TimeoutExpired:
         print("RiceBowl: owned child did not exit after bounded termination",
               file=sys.stderr)
+
+
+FIRST_LOGIN_RECIPE = "xp-luna-columns"
+
+
+def default_luna_applies(panel: str, nested: bool) -> bool:
+    """The full native login starts XP Luna until the owner selects another rice."""
+    return panel == "native" and not nested
+
+
+def _power_button() -> str:
+    from . import energy_policy
+    return energy_policy.load()[0]["power_button"]
 
 
 def _spawn_optional_process(
@@ -947,7 +966,7 @@ class _LiveSwitch:
                       if self._base_rc is not None else None)
             new_rc = (luna_hotkeys.render(window_chrome.labwc_rc(self._base_rc, recipe),
                 self.mode == "native" and not self.fallback and not self.nested
-                and recipe.recipe_id == "xp-luna-columns")
+                and recipe.recipe_id == "xp-luna-columns", power_button=_power_button())
                 if self._base_rc is not None else None)
             if (window_chrome.uses_luna_theme(recipe)
                     and not window_chrome.private_theme_installed(self.menu.parent)):
@@ -1176,8 +1195,19 @@ def shell(
                 # best-effort IPC clear runs, avoiding plaintext before sleep.
                 lock_command = shlex.join(
                     [sys.executable, str(project_root() / "launcher.py"), "de", "lock"])
+                # Energy policy: screen off / idle suspend (swayidle timers
+                # only, no polling); suspend always locks first.
+                from . import energy_policy
+                policy, policy_problem = energy_policy.load()
+                energy_notices = [policy_problem] if policy_problem else []
+                energy_args, more = energy_policy.idle_arguments(
+                    policy, wlopm=which("wlopm"), suspend_command=shlex.join(
+                        [sys.executable, str(project_root() / "launcher.py"),
+                         "de", "power", "--action", "suspend"]))
+                energy_notices += more
                 idle_process = spawn(
                     [idle, "-w", "timeout", "600", lock_command,
+                     *energy_args,
                      "before-sleep", lock_command, "lock", lock_command],
                     env=env, stdin=subprocess.DEVNULL,
                 )
@@ -1288,9 +1318,8 @@ def shell(
             # never register a competing polkit listener on the same user bus.
             # Full RiceBowl logins own one unprivileged authentication agent.
             if not nested:
-                agents = [binary for name in (
-                    "lxpolkit", "mate-polkit", "polkit-gnome-authentication-agent-1")
-                    if (binary := which(name))]
+                from . import session_services
+                agents = session_services.polkit_agents(which)
                 for index, agent in enumerate(agents):
                     service = _OptionalService(
                         "polkit authentication agent", [agent], env=env,
@@ -1299,6 +1328,38 @@ def shell(
                     if service.process is not None:
                         optional_services.append(service)
                         break
+
+            if not nested:
+                # Network / Bluetooth / update companions only when installed,
+                # then power-key + lid inhibitor and the UPower battery watcher.
+                services, notices = session_services.plan(which)
+                for label, argv in services:
+                    optional_services.append(_OptionalService(
+                        label, argv, env=env, spawn=spawn, background=background))
+                inhibit, problem = energy_policy.inhibitor_argv(
+                    policy, systemd_inhibit=which("systemd-inhibit"))
+                if inhibit:
+                    _spawn_optional_process("power-key inhibitor", inhibit, env=env,
+                                            spawn=spawn, background=background)
+                if problem:
+                    notices.append(problem)
+                if which("gdbus") and which("notify-send"):
+                    _spawn_optional_process(
+                        "low-battery warning",
+                        [sys.executable, str(project_root() / "launcher.py"),
+                         "de", "battery-watch"],
+                        env=env, spawn=spawn, background=background)
+                else:
+                    notices.append("Low-battery warnings are unavailable: install "
+                                   "libglib2.0-bin (gdbus) and libnotify-bin (notify-send).")
+                notices = energy_notices + notices
+                for line in notices:
+                    print(f"RiceBowl: {line}", file=sys.stderr)
+                if notices and which("notify-send"):
+                    _spawn_optional_process(
+                        "setup notice",
+                        [which("notify-send"), "--app-name=RiceBowl", "RiceBowl setup",
+                         "\n".join(notices)], env=env, spawn=spawn, background=background)
 
             shutting_down = False
             shutdown_signal = signal.SIGTERM

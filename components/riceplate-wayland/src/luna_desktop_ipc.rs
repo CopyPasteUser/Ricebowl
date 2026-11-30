@@ -28,6 +28,7 @@ pub enum Request {
     Explorer,
     StartMenu,
     Search,
+    TurnOff,
 }
 
 impl Request {
@@ -43,6 +44,7 @@ impl Request {
             "explorer" => Some(Self::Explorer),
             "start-menu" => Some(Self::StartMenu),
             "search" => Some(Self::Search),
+            "turn-off" => Some(Self::TurnOff),
             _ => None,
         }
     }
@@ -58,6 +60,7 @@ impl Request {
             Self::Explorer => b"explorer",
             Self::StartMenu => b"start-menu",
             Self::Search => b"search",
+            Self::TurnOff => b"turn-off",
         }
     }
     pub fn decode(raw: &[u8]) -> Option<Self> {
@@ -377,6 +380,7 @@ mod tests {
             ("explorer", Request::Explorer),
             ("start-menu", Request::StartMenu),
             ("search", Request::Search),
+            ("turn-off", Request::TurnOff),
         ] {
             assert_eq!(Request::parse(command), Some(request));
             assert_eq!(Request::decode(request.wire()), Some(request));

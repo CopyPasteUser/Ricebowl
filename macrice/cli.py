@@ -84,12 +84,18 @@ def parser() -> argparse.ArgumentParser:
         "audio-devices", "audio-default",
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
-        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "power"))
+        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "power",
+        "energy", "battery-watch"))
     de.add_argument("--query", action="store_true",
                     help="de power: read-only logind Turn Off options as JSON")
     de.add_argument("--action", dest="power_action",
                     choices=("suspend", "poweroff", "reboot", "hibernate", "log-off"),
                     help="de power: one explicitly confirmed session/power action (JSON result)")
+    de.add_argument("--force", action="store_true",
+                    help="de power: end the session even if applications are still open")
+    de.add_argument("--set", dest="energy_set", action="append", default=[], metavar="KEY=VALUE",
+                    help="de energy: screen_off_s, suspend_idle_s (seconds, 0 = never), "
+                         "lid (suspend|nothing), power_button (ask|suspend|nothing)")
     de.add_argument("--json", action="store_true", help="Read-only machine-readable preflight")
     de.add_argument("--nested", action="store_true",
                     help="Explicitly test a separate labwc session inside an active desktop")
@@ -961,18 +967,36 @@ def main(argv: list[str] | None = None) -> int:
                                   "query": power.power_query(nested=args.nested)}
                     else:
                         if args.power_action == "log-off":
-                            power.log_off(nested=args.nested)
+                            power.log_off(nested=args.nested, force=args.force)
                         else:
-                            power.power_action(args.power_action, nested=args.nested)
+                            power.power_action(args.power_action, nested=args.nested,
+                                               force=args.force)
                         report = {"power_version": 1, "ok": True, "action": args.power_action}
                 except power.SettingsError as exc:
-                    code = ("denied" if isinstance(exc, power.SettingsDenied)
+                    code = ("apps-open" if isinstance(exc, power.AppsOpen)
+                            else "denied" if isinstance(exc, power.SettingsDenied)
                             else "timeout" if isinstance(exc, power.PowerTimeout)
                             else "nested" if "nested" in str(exc) else "failed")
                     print(json.dumps({"power_version": 1, "ok": False,
                                       "error": {"code": code, "message": str(exc)}}))
                     return 2
                 print(json.dumps(report))
+                return 0
+            if args.action == "battery-watch":
+                from .de import battery_watch
+                return battery_watch.run()
+            if args.action == "energy":
+                from .de import energy_policy
+                try:
+                    changes = {}
+                    for item in args.energy_set:
+                        key, _, value = item.partition("=")
+                        changes[key] = int(value) if key.endswith("_s") and value.isdigit() else value
+                    policy = energy_policy.save(changes) if changes else energy_policy.load()[0]
+                except energy_policy.EnergyError as exc:
+                    print(f"RiceBowl: {exc}", file=sys.stderr)
+                    return 1
+                print(json.dumps(policy, sort_keys=True))
                 return 0
             if args.action == "lock":
                 if args.nested or args.recipe or args.panel != "waybar" or args.json:

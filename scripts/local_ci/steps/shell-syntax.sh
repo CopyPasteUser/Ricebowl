@@ -15,6 +15,7 @@ sh -n scripts/smoke_sg4_imported_rices_labwc.sh
 /usr/bin/python3 -m py_compile scripts/fixtures/sg1_sni_provider.py scripts/sg1_notice_probe.py
 sh -n scripts/smoke_luna_window_chrome.sh
 sh -n scripts/smoke_luna_hotkeys.sh
+sh -n scripts/smoke_luna_foundations.sh
 sh -n scripts/smoke_luna_atspi.sh
 /usr/bin/python3 -m py_compile scripts/smoke_riceplate_atspi_client.py
 sh -n scripts/wayland_luna_chrome_client.sh

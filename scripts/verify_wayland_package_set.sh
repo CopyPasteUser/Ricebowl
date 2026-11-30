@@ -100,6 +100,16 @@ for i in 1 2 3; do
     fi
 done
 
+# The session package must name every runtime tool its features use (the
+# session starts without them and says what is missing; never silently).
+recommends=$(dpkg-deb -f "${files[1]}" Recommends)
+for tool in brightnessctl grim slurp wlr-randr wlopm network-manager-gnome \
+        libglib2.0-bin libnotify-bin "lxpolkit | policykit-1-gnome"; do
+    if ! grep -q -F -- "$tool" <<< "$recommends"; then
+        echo "Session package does not recommend runtime tool: $tool" >&2
+        exit 1
+    fi
+done
 depends=$(dpkg-deb -f "${files[3]}" Depends)
 # Debian dependencies are comma-delimited relationship atoms. Substring
 # matching could accept e.g. notricebowl-wayland-core (= VERSION) as the
