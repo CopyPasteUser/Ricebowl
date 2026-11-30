@@ -212,11 +212,11 @@ class PowerCliTests(unittest.TestCase):
         query.assert_called_once_with(nested=False)
         with mock.patch.object(backend, "power_action") as action:
             code, report = self.cli("--action", "reboot")
-        action.assert_called_once_with("reboot", nested=False)
+        action.assert_called_once_with("reboot", nested=False, force=False)
         self.assertEqual(report, {"power_version": 1, "ok": True, "action": "reboot"})
         with mock.patch.object(backend, "log_off") as log_off:
             self.cli("--action", "log-off", "--nested")
-        log_off.assert_called_once_with(nested=True)
+        log_off.assert_called_once_with(nested=True, force=False)
 
     def test_errors_have_codes(self):
         for error, code in ((backend.SettingsDenied(), "denied"),
