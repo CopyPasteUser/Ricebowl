@@ -623,6 +623,29 @@ impl MenuState {
         result
     }
 
+    /// Fixed recipe pins followed by the user's pinned installed apps that are
+    /// still installed, bounded by the recipe's pinned budget.
+    fn start_pinned_actions<'a>(&'a self, start: &'a StartMenu) -> Vec<&'a str> {
+        let mut result: Vec<&str> = start.pinned.iter().map(String::as_str).collect();
+        let fixed_apps: Vec<&str> = start
+            .pinned
+            .iter()
+            .filter_map(|action| self.default_app(action))
+            .map(|app| app.action.as_str())
+            .collect();
+        for pin in &self.pins {
+            if result.len() >= start.pinned_limit {
+                break;
+            }
+            if let Some(app) = self.apps.iter().find(|app| app.action == *pin) {
+                if !fixed_apps.contains(&app.action.as_str()) && !result.contains(&pin.as_str()) {
+                    result.push(pin.as_str());
+                }
+            }
+        }
+        result
+    }
+
     /// Schema-v13 Start layout: pinned, frequent, All Programs on the left;
     /// right blocks with separators. `MenuSection::top` is the separator
     /// line for every block after the first. Same tiles drive painting,
@@ -643,7 +666,8 @@ impl MenuState {
         let left_width = COLUMNS_SPLIT - COLUMNS_LEFT - 8;
         let mut result = Vec::with_capacity(3 + start.right.len());
         let mut index = 0;
-        let pinned_rows = start.pinned.len() as u32;
+        let pinned_actions = self.start_pinned_actions(start);
+        let pinned_rows = pinned_actions.len() as u32;
         let gap = if pinned_rows > 0 && start.frequent_limit > 0 {
             START_SEPARATOR
         } else {
@@ -660,9 +684,9 @@ impl MenuState {
             wanted.min(available.saturating_sub(pinned_rows * pinned_height) / frequent_height);
         let mut y = START_LEFT_TOP;
         if start.pinned_limit > 0 {
-            let items = start
-                .pinned
+            let items = pinned_actions
                 .iter()
+                .copied()
                 .enumerate()
                 .map(|(row, action)| MenuTile {
                     action,
@@ -685,11 +709,12 @@ impl MenuState {
             y += pinned_rows * pinned_height + gap;
         }
         if start.frequent_limit > 0 {
-            let exclude: Vec<&str> = start
-                .pinned
+            let exclude: Vec<&str> = pinned_actions
                 .iter()
-                .filter_map(|action| self.default_app(action))
-                .map(|app| app.action.as_str())
+                .map(|action| {
+                    self.default_app(action)
+                        .map_or(*action, |app| app.action.as_str())
+                })
                 .collect();
             let items = self
                 .frequent_apps(frequent_rows as usize, &exclude)
@@ -1532,18 +1557,28 @@ impl MenuState {
         let Some(action) = self.current_action(menu).map(str::to_owned) else {
             return false;
         };
-        // A pin is a validated recipe action. Installed apps are searchable,
-        // but are not persisted in the recipe-action pin format.
-        if !menu
-            .groups
-            .iter()
-            .any(|group| group.actions.contains(&action))
-        {
+        // Recipe actions stay pinnable in classic menus. The XP Start menu
+        // pins installed apps (`desktop:<id>`); fixed recipe pins are not
+        // user-removable and are never duplicated into the saved list.
+        let installed = menu.start.is_some()
+            && action.starts_with("desktop:")
+            && self.apps.iter().any(|app| app.action == action);
+        let recipe_action = menu.start.is_none()
+            && menu
+                .groups
+                .iter()
+                .any(|group| group.actions.contains(&action));
+        if !installed && !recipe_action {
             return false;
         }
         if let Some(index) = self.pins.iter().position(|item| *item == action) {
             self.pins.remove(index);
-        } else if self.pins.len() < MAX_PINS {
+        } else if self.pins.len() < MAX_PINS
+            && menu
+                .start
+                .as_ref()
+                .is_none_or(|start| start.pinned.len() + self.pins.len() < start.pinned_limit)
+        {
             self.pins.push(action);
         } else {
             return false;
@@ -2719,7 +2754,8 @@ mod tests {
         assert!(state
             .accessible_summary(menu, VISIBLE_ACTIONS)
             .contains("Showing apps 5 through 8 of 9"));
-        // Recipe pin storage cannot persist arbitrary .desktop file paths.
+        // This v12 fixture reserves no spare pinned slot, so the budget
+        // refuses the pin (the shipped recipe's budget is tested separately).
         assert!(!state.toggle_pin(menu));
         assert!(state.pins.is_empty());
         state.search_button();
@@ -4376,6 +4412,81 @@ mod tests {
         assert!(columns[0]
             .rows
             .contains(&FlyoutRow::App("desktop:firefox.desktop")));
+    }
+
+    #[test]
+    fn start_pins_installed_apps_into_the_pinned_area_and_unpins_them() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState::default();
+        state.replace_apps(demo_apps(6));
+        state.open();
+        // Fixed recipe pins cannot be turned into user pins.
+        state.selected = 0;
+        assert!(!state.toggle_pin(menu));
+        // Pin an installed app that is shown in the Frequent shelf.
+        let start = menu.start.as_ref().unwrap();
+        let before = state.start_pinned_actions(start).len();
+        let frequent = state
+            .start_sections_for_paint(menu, start)
+            .into_iter()
+            .find(|section| section.kind == MenuContentKind::Frequent)
+            .unwrap()
+            .items[0]
+            .index;
+        state.selected = frequent;
+        let app = state.current_action(menu).unwrap().to_owned();
+        assert!(state.toggle_pin(menu));
+        assert_eq!(state.pins, [app.clone()]);
+        let pinned = state.start_pinned_actions(start);
+        assert_eq!(pinned.len(), before + 1);
+        assert_eq!(pinned.last(), Some(&app.as_str()));
+        // It moved out of Frequent and into the Pinned section.
+        let sections = state.start_sections_for_paint(menu, start);
+        let in_pinned = sections
+            .iter()
+            .find(|section| section.kind == MenuContentKind::Pinned)
+            .unwrap();
+        assert!(in_pinned.items.iter().any(|tile| tile.action == app));
+        let in_frequent = sections
+            .iter()
+            .find(|section| section.kind == MenuContentKind::Frequent)
+            .unwrap();
+        assert!(!in_frequent.items.iter().any(|tile| tile.action == app));
+        // Unpin through the pinned tile.
+        let pinned_index = in_pinned
+            .items
+            .iter()
+            .find(|tile| tile.action == app)
+            .unwrap()
+            .index;
+        state.selected = pinned_index;
+        assert!(state.toggle_pin(menu));
+        assert!(state.pins.is_empty());
+        // An uninstalled pin is hidden, not shown as a dead row.
+        state.pins.push("desktop:gone.desktop".into());
+        assert_eq!(state.start_pinned_actions(start).len(), before);
+    }
+
+    #[test]
+    fn start_pins_stop_at_the_recipe_pinned_budget() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let start = menu.start.as_ref().unwrap();
+        let mut state = MenuState::default();
+        state.replace_apps(demo_apps(6));
+        state.open();
+        state.show_programs();
+        let spare = start.pinned_limit - start.pinned.len();
+        let mut pinned = 0;
+        for index in 0..6 {
+            state.selected = index;
+            if state.toggle_pin(menu) {
+                pinned += 1;
+            }
+        }
+        assert_eq!(pinned, spare);
+        assert_eq!(state.pins.len(), spare);
     }
 
     #[test]

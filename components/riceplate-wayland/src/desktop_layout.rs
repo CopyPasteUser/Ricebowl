@@ -1032,7 +1032,10 @@ mod desktop_file_layout_tests {
         let entries = files(3);
         let outputs = ["eDP-1".to_string()];
         let grid = crate::desktop_pointer::Grid::luna(true, 40);
-        let (home, hover) = ((grid.origin.0, grid.origin.1), (grid.origin.0 + 5, grid.origin.1 + 7));
+        let (home, hover) = (
+            (grid.origin.0, grid.origin.1),
+            (grid.origin.0 + 5, grid.origin.1 + 7),
+        );
         let mut saved = file_state::FilePositions::default();
         let set = |saved: &mut file_state::FilePositions, index: usize, at: (u32, u32)| {
             saved
@@ -1048,10 +1051,24 @@ mod desktop_file_layout_tests {
         set(&mut saved, 1, (home.0 + 112, home.1));
         set(&mut saved, 2, home);
         let placed = place_files_on_grid(
-            &entries, &saved, "eDP-1", true, &outputs, &[], 1024, 768, true, 40, true,
+            &entries,
+            &saved,
+            "eDP-1",
+            true,
+            &outputs,
+            &[],
+            1024,
+            768,
+            true,
+            40,
+            true,
         );
         assert_eq!(placed[2], Some(home), "settled file moved");
-        assert_eq!(placed[1], Some((home.0 + 112, home.1)), "settled file moved");
+        assert_eq!(
+            placed[1],
+            Some((home.0 + 112, home.1)),
+            "settled file moved"
+        );
         assert!(placed[0].is_some_and(|cell| grid.on_grid(cell) && cell != home));
     }
 

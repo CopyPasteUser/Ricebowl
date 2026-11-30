@@ -1869,7 +1869,7 @@ mod tests {
         let menu = style.menu.as_ref().unwrap();
         let start = menu.start.as_ref().unwrap();
         assert_eq!(start.pinned, ["internet", "email"]);
-        assert_eq!((start.pinned_limit, start.frequent_limit), (2, 6));
+        assert_eq!((start.pinned_limit, start.frequent_limit), (4, 6));
         assert_eq!(start.right.len(), 3);
         assert_eq!(start.footer, ["log-off", "turn-off"]);
         let kinds: Vec<_> = menu.groups[0]

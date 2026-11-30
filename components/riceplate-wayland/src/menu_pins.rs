@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{native_menu::MAX_PINS, recipe::NativeMenu};
 
-const MAX_BYTES: u64 = 1024;
+const MAX_BYTES: u64 = 4096;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,6 +40,19 @@ fn path(id: &str) -> Option<PathBuf> {
     })
 }
 
+/// A pinned installed app: `desktop:<desktop-file-id>`, never a path or a command.
+fn installed_app_id(pin: &str) -> bool {
+    pin.strip_prefix("desktop:").is_some_and(|id| {
+        (9..=160).contains(&id.len())
+            && id.ends_with(".desktop")
+            && !id.starts_with('.')
+            && !id.contains("..")
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'+'))
+    })
+}
+
 fn valid(id: &str, menu: &NativeMenu, pins: &[String]) -> bool {
     let allowed: HashSet<&str> = menu
         .groups
@@ -48,9 +61,9 @@ fn valid(id: &str, menu: &NativeMenu, pins: &[String]) -> bool {
         .collect();
     let mut seen = HashSet::new();
     pins.len() <= MAX_PINS
-        && pins
-            .iter()
-            .all(|pin| allowed.contains(pin.as_str()) && seen.insert(pin.as_str()))
+        && pins.iter().all(|pin| {
+            (allowed.contains(pin.as_str()) || installed_app_id(pin)) && seen.insert(pin.as_str())
+        })
         && !id.is_empty()
         && id.len() <= 32
         && id.as_bytes()[0].is_ascii_lowercase()
@@ -218,6 +231,27 @@ mod tests {
             fs::metadata(location.parent().unwrap()).unwrap().mode() & 0o077,
             0
         );
+        fs::remove_dir_all(location.ancestors().nth(3).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn persists_pinned_installed_apps_and_rejects_paths_and_commands() {
+        let location = location();
+        let data = menu();
+        let pins = vec!["desktop:org.gnome.Calculator.desktop".to_owned()];
+        save_at(&location, TEST_ID, &data, &pins).unwrap();
+        assert_eq!(restore_at(&location, TEST_ID, &data).unwrap(), pins);
+        for bad in [
+            "desktop:../../etc/passwd.desktop",
+            "desktop:/usr/bin/x.desktop",
+            "desktop:a b.desktop",
+            "desktop:x;rm.desktop",
+            "desktop:.desktop",
+            "desktop:nodesktopsuffix",
+            "/bin/sh",
+        ] {
+            assert!(!valid(TEST_ID, &data, &[bad.to_owned()]), "{bad}");
+        }
         fs::remove_dir_all(location.ancestors().nth(3).unwrap()).unwrap();
     }
 

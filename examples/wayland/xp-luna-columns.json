@@ -116,7 +116,7 @@
           {
             "type": "pinned",
             "title": "Pinned",
-            "limit": 2
+            "limit": 4
           },
           {
             "type": "frequent",

@@ -321,11 +321,10 @@ pub fn drop_cell(
 ) -> Option<(u32, u32)> {
     let mut others = requests.to_vec();
     *others.get_mut(index)? = Request::Hidden;
-    let mut occupied: Vec<(u32, u32)> =
-        arrange(&others, grid, output, panel_top, panel_height)
-            .into_iter()
-            .flatten()
-            .collect();
+    let mut occupied: Vec<(u32, u32)> = arrange(&others, grid, output, panel_top, panel_height)
+        .into_iter()
+        .flatten()
+        .collect();
     occupied.extend_from_slice(blocked);
     snap(grid, drop, output, panel_top, panel_height, &occupied)
 }
@@ -604,7 +603,10 @@ mod tests {
                 hover[icon] = Request::Floating(drop);
                 let during = arrange(&hover, grid, out, false, 30);
                 for other in shown.iter().filter(|i| **i != icon) {
-                    assert_eq!(during[*other], drawn[*other], "step {step}: hover moved {other}");
+                    assert_eq!(
+                        during[*other], drawn[*other],
+                        "step {step}: hover moved {other}"
+                    );
                 }
                 // Drop (a full output has no free cell: nothing changes).
                 if let Some(cell) = drop_cell(&store, icon, drop, &[], grid, out, false, 30) {
