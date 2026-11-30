@@ -388,6 +388,9 @@ def start(
         env["RICEBOWL_DE_SCREEN_READER"] = "1"
     else:
         env.pop("RICEBOWL_DE_SCREEN_READER", None)
+    # Follow the system keyboard layout (session environment only).
+    from . import keyboard_layout
+    keyboard_layout.apply(env)
     # Always use the marked, disposable config in this opt-in session. Live
     # profile switches must never edit the system or the user's labwc files.
     config = _custom_labwc_config(

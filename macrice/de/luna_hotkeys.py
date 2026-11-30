@@ -32,6 +32,9 @@ _SHORTCUTS = (
     ("W-e", "explorer"),
     ("W-r", "run"),
     ("C-Escape", "start-menu"),
+    # labwc fires a bare modifier on release only when no other key was
+    # pressed with it, so Super+E/R/L never also open Start (smoke-tested).
+    ("Super_L", "start-menu"),
     ("W-f", "search"),
 )
 CONTROL_PANEL = "ricebowl de settings --luna"

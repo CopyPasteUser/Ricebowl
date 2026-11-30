@@ -25,7 +25,7 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertEqual(commands["W-Return"], "foot")
         self.assertEqual(commands["Print"], "ricebowl de shot --clipboard")
         self.assertEqual(set(commands) - set(luna_hotkeys.commands(raw)),
-                         {"W-d", "W-e", "W-r", "C-Escape", "W-f", "W-Pause"}
+                         {"W-d", "W-e", "W-r", "C-Escape", "Super_L", "W-f", "W-Pause"}
                          | ({"C-S-Escape"} if luna_hotkeys.task_manager() else set()))
         self.assertEqual(luna_hotkeys.render(result, True), result)
         # XML serialization deliberately discards the original declaration
