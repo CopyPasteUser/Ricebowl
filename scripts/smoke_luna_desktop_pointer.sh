@@ -207,5 +207,41 @@ assert cells and all((x - 8) % 112 == 0 and (y - 8) % 96 == 0 for x, y in cells)
 assert len(set(cells)) == len(cells), cells
 print("persisted", icon, named)
 PY
+    layout_check() { # message [icon-index expected-x expected-y]
+        python3 - "$XDG_CONFIG_HOME/ricebowl/native-icon-positions/xp-luna-columns.json" "$@" <<"PY" || fail "layout check failed: $1"
+import json, sys
+data = json.load(open(sys.argv[1]))
+for out in data.get("outputs", {}).values():
+    cells = [(v["x"], v["y"]) for v in out]
+    assert all((x - 8) % 112 == 0 and (y - 8) % 96 == 0 for x, y in cells), cells
+    assert len(set(cells)) == len(cells), ("duplicate cell", cells)
+    if len(sys.argv) > 4:
+        got = (out[int(sys.argv[3])]["x"], out[int(sys.argv[3])]["y"])
+        assert got == (int(sys.argv[4]), int(sys.argv[5])), got
+PY
+    }
+    # ---- Drag icon 1 (8,104) away and back to its own cell: it returns exactly.
+    WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 600 400 60 152 1024 768 >"$runtime/drag5.log" 2>&1 &
+    held=$!; wait "$held"; held=
+    sleep 0.6
+    layout_check "away" 
+    WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 62 150 500 340 1024 768 >"$runtime/drag6.log" 2>&1 &
+    held=$!; wait "$held"; held=
+    sleep 0.6
+    layout_check "away-and-back" 1 8 104
+    # ---- Drop icon 1 right onto icon 0 and icon 2 onto icon 1: never overlap or lose one.
+    WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 70 60 60 152 1024 768 >"$runtime/drag7.log" 2>&1 &
+    held=$!; wait "$held"; held=
+    sleep 0.6
+    layout_check "onto-icon"
+    WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 64 150 60 248 1024 768 >"$runtime/drag8.log" 2>&1 &
+    held=$!; wait "$held"; held=
+    sleep 0.6
+    layout_check "next-to-icon"
+    # ---- Lower-index icon 0 dropped onto the cell of icon 1: icon 1 must keep its cell.
+    WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 62 150 60 52 1024 768 >"$runtime/drag9.log" 2>&1 &
+    held=$!; wait "$held"; held=
+    sleep 0.6
+    layout_check "low-onto-high" 1 8 104
     echo "desktop-pointer ($tag): wallpaper, select, menus, rubber band, Escape, drag+snap PASS"
 ' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$root"

@@ -466,4 +466,46 @@ mod tests {
         let got = arrange(&[Request::Default; 3], grid, (130, 160), false, 30);
         assert_eq!(got.iter().flatten().count(), 1);
     }
+
+    #[test]
+    fn move_sequences_keep_every_icon_on_a_distinct_grid_cell() {
+        let grid = Grid::luna(false, 30);
+        let out = (1024, 768);
+        let mut cells: Vec<(u32, u32)> =
+            arrange(&[Request::Default; 6], grid, out, false, 30).into_iter().flatten().collect();
+        assert_eq!(cells.len(), 6);
+        // Drag icon 0 away and back, onto icon 1, next to icon 2, far away.
+        let drops = [
+            (0, (500, 300)),
+            (0, (8, 8)),
+            (0, (10, 100)),
+            (3, (cells[2].0 + 5, cells[2].1 + 40)),
+            (4, (cells[4].0 + 3, cells[4].1 + 3)),
+            (5, (2000, 2000)),
+        ];
+        for (icon, drop) in drops {
+            let others: Vec<_> =
+                cells.iter().enumerate().filter(|(i, _)| *i != icon).map(|(_, c)| *c).collect();
+            cells[icon] = snap(grid, drop, out, false, 30, &others).unwrap();
+            let again: Vec<_> = arrange(
+                &cells.iter().map(|c| Request::At(*c)).collect::<Vec<_>>(),
+                grid, out, false, 30,
+            )
+            .into_iter()
+            .flatten()
+            .collect();
+            assert_eq!(again, cells, "arrange must be a fixed point after {drop:?}");
+            for (a, ca) in cells.iter().enumerate() {
+                assert_eq!((ca.0 - 8) % 112, 0);
+                assert_eq!((ca.1 - 8) % 96, 0);
+                for cb in &cells[a + 1..] {
+                    assert_ne!(ca, cb);
+                }
+            }
+        }
+        // Dropping back on its own freed origin cell returns exactly there.
+        let home = cells[1];
+        let others: Vec<_> = cells.iter().copied().filter(|c| *c != home).collect();
+        assert_eq!(snap(grid, (home.0 + 9, home.1 + 7), out, false, 30, &others), Some(home));
+    }
 }

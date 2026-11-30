@@ -5066,7 +5066,13 @@ impl RicePlate {
             .iter()
             .enumerate()
             .filter(|(other, _)| *other != index && peers.get(*other).copied().unwrap_or(false))
-            .filter_map(|(_, icon)| icon.placed)
+            .filter_map(|(other, icon)| {
+                // While an icon hovers over another, the layout engine shows
+                // the displaced one elsewhere; its SAVED cell stays reserved.
+                icon.placed?;
+                let saved = self.icon_coordinates(other);
+                Some((saved.x, saved.y))
+            })
             .collect();
         let grid = desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height);
         if let Some(target) = desktop_pointer::snap(
