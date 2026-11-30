@@ -198,6 +198,8 @@ CATALOG: tuple[Step, ...] = (
        requires=NATIVE + f" cmd:wtype cmd:grim cmd:wlr-randr file:{SG5_LABWC}/labwc"),
     _s("luna-desktop-pointer", 480, "compositor", needs="rust-build",
        requires=NATIVE + f" cmd:wtype cmd:grim cmd:wlr-randr py:PIL file:{SG5_LABWC}/labwc"),
+    _s("luna-pin-launch", 480, "compositor", needs="rust-build",
+       requires=NATIVE + f" cmd:wtype cmd:grim cmd:wlr-randr py:PIL file:{SG5_LABWC}/labwc"),
     _s("waybar-recipe-css", 240, "compositor",
        requires=f"cmd:labwc cmd:waybar cmd:wlr-randr cmd:dbus-run-session file:{SG5_LABWC}/labwc"),
     _s("creator-examples-render", 1200, "compositor", needs="rust-build", requires=NATIVE),
