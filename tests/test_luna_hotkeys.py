@@ -14,6 +14,33 @@ LUNA = ROOT / "examples/wayland/xp-luna-columns.json"
 
 
 class LunaHotkeyTests(unittest.TestCase):
+    def test_session_rc_has_one_keyboard_section_and_super_binds(self):
+        """The rc labwc actually loads: one <keyboard>, W-e/r/l/f once each."""
+        with tempfile.TemporaryDirectory() as runtime:
+            os.chmod(runtime, 0o700)
+            rice = recipes.parse(LUNA.read_bytes())
+            config = session._custom_labwc_config(rice, runtime, native_luna_hotkeys=True)
+            source = (config / "rc.xml").read_text()
+        root = ET.fromstring(source)
+        self.assertEqual(len(root.findall("keyboard")), 1)
+        keys = [node.get("key") for node in root.find("keyboard").findall("keybind")]
+        self.assertEqual(len(keys), len(set(keys)), "duplicate keybinds")
+        commands = luna_hotkeys.commands(source)
+        for key, name in (("W-e", "explorer"), ("W-r", "run"), ("W-f", "search")):
+            self.assertEqual(commands[key], f"riceplate-native --desktop-command {name}")
+        self.assertEqual(commands["W-l"], "ricebowl de lock")
+        self.assertNotIn("Super_L", keys)
+
+    def test_stray_second_keyboard_section_is_folded_in(self):
+        raw = (session.resources() / "labwc/rc.xml").read_text()
+        broken = raw.replace("</labwc_config>", '<keyboard><keybind key="W-e"><action '
+                             'name="Execute" command="stale" /></keybind></keyboard></labwc_config>')
+        for result in (luna_hotkeys.render(broken, True), luna_hotkeys.render(broken, False)):
+            root = ET.fromstring(result)
+            self.assertEqual(len(root.findall("keyboard")), 1)
+        self.assertEqual(luna_hotkeys.commands(luna_hotkeys.render(broken, True))["W-e"],
+                         "riceplate-native --desktop-command explorer")
+
     def test_exact_fixed_commands_and_no_shell_expansion(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
         result = luna_hotkeys.render(raw, True)

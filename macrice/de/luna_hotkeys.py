@@ -117,8 +117,21 @@ def _root(source: str) -> ET.Element:
     return root
 
 
+def _keyboard(root: ET.Element) -> ET.Element | None:
+    """The single ``<keyboard>`` section; stray extra ones are folded into it.
+
+    labwc reads one keyboard section, so binds left in a second one (older
+    generators appended a second block) would be dropped or shadowed.
+    """
+    sections = root.findall("keyboard")
+    for extra in sections[1:]:
+        sections[0].extend(list(extra))
+        root.remove(extra)
+    return sections[0] if sections else None
+
+
 def _remove_owned(root: ET.Element) -> bool:
-    keyboard = root.find("keyboard")
+    keyboard = _keyboard(root)
     if keyboard is None:
         return False
     owned = _owned()
@@ -133,7 +146,8 @@ def _remove_owned(root: ET.Element) -> bool:
 def without_shortcuts(source: str) -> str:
     """Remove only our exact bindings; preserve unrelated user/session settings."""
     root = _root(source)
-    if not _remove_owned(root):
+    merged = len(root.findall("keyboard")) > 1
+    if not _remove_owned(root) and not merged:
         return source
     return ET.tostring(root, encoding="unicode")
 
@@ -150,7 +164,7 @@ def render(source: str, enabled: bool,
         return without_shortcuts(source)
     root = _root(source)
     _remove_owned(root)
-    keyboard = root.find("keyboard")
+    keyboard = _keyboard(root)
     if keyboard is None:
         keyboard = ET.SubElement(root, "keyboard")
     for element in bindings(which, power_button):
@@ -167,8 +181,7 @@ def render(source: str, enabled: bool,
 
 def commands(source: str) -> dict[str, str]:
     """Inspect the effective explicit keybinds (useful for UI and CI QA)."""
-    root = _root(source)
-    keyboard = root.find("keyboard")
+    keyboard = _keyboard(_root(source))
     if keyboard is None:
         return {}
     return {
@@ -181,8 +194,7 @@ def commands(source: str) -> dict[str, str]:
 
 def actions(source: str) -> dict[str, list[str]]:
     """Every keybind's action names, nested ones flattened (for QA)."""
-    root = _root(source)
-    keyboard = root.find("keyboard")
+    keyboard = _keyboard(_root(source))
     if keyboard is None:
         return {}
     return {node.get("key", ""): [action.get("name", "") for action in node.iter("action")]

@@ -13,6 +13,8 @@ mkdir -m 0700 "$runtime/config" "$runtime/mock-bin"
 export XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config"
 export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
 export PATH="$runtime/mock-bin:$PATH"
+# The owner's laptop: German pc105 (labwc reads XKB_DEFAULT_* from its env).
+export XKB_DEFAULT_LAYOUT=de XKB_DEFAULT_MODEL=pc105
 
 # Record (never run) every fixed command the bindings execute.
 for tool in riceplate-native ricebowl; do
@@ -29,11 +31,12 @@ from pathlib import Path
 import sys
 root, runtime = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import luna_hotkeys, session
-config = runtime / "labwc"
-config.mkdir(mode=0o700)
-base = (session.resources() / "labwc/rc.xml").read_text()
-(config / "rc.xml").write_text(luna_hotkeys.render(base, True, power_button="ask"))
+from macrice.de import luna_hotkeys, recipes, session
+# The exact rc the session writes (generator end to end), single keyboard section.
+rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
+built = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
+(runtime / "labwc").symlink_to(built)
+assert (built / "rc.xml").read_text().count("<keyboard>") == 1
 PY
 
 dbus-run-session -- sh -eu -c '
@@ -71,6 +74,8 @@ dbus-run-session -- sh -eu -c '
     expect_calls "riceplate-native --desktop-command run" "Super+R must open only Run"
     wtype -M logo -k l -m logo
     expect_calls "ricebowl de lock" "Super+L must only lock"
+    wtype -M logo -k f -m logo
+    expect_calls "riceplate-native --desktop-command search" "Super+F must open only Find"
     # A bare Super tap is not a Start binding on labwc 0.7.x (Ctrl+Esc is).
     wtype -k Super_L
     expect_calls "" "A bare Super tap must not run anything on labwc 0.7.x"

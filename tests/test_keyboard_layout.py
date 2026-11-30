@@ -36,3 +36,14 @@ class KeyboardLayoutTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_super_key_is_never_remapped_away(self):
+        text = 'XKBLAYOUT="de"\nXKBOPTIONS="caps:escape,altwin:meta_win"\n'
+        self.assertEqual(kl.detect(self.file(text), localectl=lambda: {}),
+                         {"XKB_DEFAULT_LAYOUT": "de", "XKB_DEFAULT_OPTIONS": "caps:escape"})
+        text = 'XKBLAYOUT="de"\nXKBOPTIONS="altwin:meta_win"\n'
+        self.assertEqual(kl.detect(self.file(text), localectl=lambda: {}),
+                         {"XKB_DEFAULT_LAYOUT": "de"})
+        text = 'XKBLAYOUT="de"\nXKBOPTIONS="altwin:swap_lalt_lwin"\n'
+        self.assertEqual(kl.detect(self.file(text), localectl=lambda: {})["XKB_DEFAULT_OPTIONS"],
+                         "altwin:swap_lalt_lwin")

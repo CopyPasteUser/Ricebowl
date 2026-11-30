@@ -17,6 +17,12 @@ _FILE = Path("/etc/default/keyboard")
 _FIELDS = (("XKBLAYOUT", "XKB_DEFAULT_LAYOUT"), ("XKBVARIANT", "XKB_DEFAULT_VARIANT"),
            ("XKBOPTIONS", "XKB_DEFAULT_OPTIONS"), ("XKBMODEL", "XKB_DEFAULT_MODEL"))
 _SAFE = re.compile(r"[A-Za-z0-9_,:+\-]*")
+# XKB options that turn the Windows key into Alt/Meta/Hyper, so no key is
+# Super (Mod4) any more and every labwc ``W-`` shortcut of the session (Win+E,
+# Win+R, Win+L, Win+F) could never match. Dropped for this session only; the
+# system setting is untouched. Swaps that keep a Super key (swap_lalt_lwin) stay.
+_NO_SUPER = frozenset({"altwin:meta_win", "altwin:alt_win", "altwin:hyper_win",
+                       "altwin:left_meta_win", "altwin:meta_alt"})
 
 
 def _parse_file(text: str) -> dict[str, str]:
@@ -55,6 +61,8 @@ def detect(path: Path = _FILE, localectl=_localectl) -> dict[str, str]:
     result = {}
     for source, target in _FIELDS:
         value = values.get(source, "")
+        if target == "XKB_DEFAULT_OPTIONS":
+            value = ",".join(o for o in value.split(",") if o not in _NO_SUPER)
         if value and _SAFE.fullmatch(value):
             result[target] = value
     return result if "XKB_DEFAULT_LAYOUT" in result else {}
