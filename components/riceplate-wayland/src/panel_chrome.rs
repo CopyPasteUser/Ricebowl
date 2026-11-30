@@ -87,43 +87,7 @@ pub fn background(
             .map(|item| item.x)
             .min();
         if let Some(start) = shelf_start {
-            let left = start.saturating_sub(4);
-            for y in 1..height {
-                let tone = if y < height / 2 {
-                    mix_rgb(
-                        0xff49_b9ee,
-                        0xffd0_faff,
-                        60_u32.saturating_sub(y.saturating_mul(3)),
-                    )
-                } else {
-                    mix_rgb(
-                        0xff2c_98db,
-                        0xff0d_5aab,
-                        (y - height / 2) * 84 / (height / 2).max(1),
-                    )
-                };
-                fill_rect(canvas, width, height, left, y, width - left, 1, tone);
-            }
-            fill_rect(
-                canvas,
-                width,
-                height,
-                left,
-                1,
-                1,
-                height.saturating_sub(1),
-                0xff11_448d,
-            );
-            fill_rect(
-                canvas,
-                width,
-                height,
-                left + 1,
-                1,
-                1,
-                height.saturating_sub(1),
-                0xff98_dfff,
-            );
+            crate::luna_chrome::tray_shelf(canvas, width, height, start.saturating_sub(4));
         }
         return;
     }
@@ -522,51 +486,14 @@ pub fn task_button(
     }
 
     if style.id == "xp-luna-columns" {
-        // Inactive task buttons are raised and luminous; active windows sit
-        // slightly recessed with the unmistakable deeper cobalt-blue face.
-        let edge = if active { 0xff0c_327b } else { 0xff1c_479f };
-        let face = if active { 0xff174a9e } else { 0xff397cda };
-        fill_rounded_rect(
+        crate::luna_chrome::task_button(
             canvas,
             width,
             height,
-            x + 1,
-            3,
-            span - 3,
-            height - 6,
-            4,
-            edge,
-        );
-        fill_rounded_rect(
-            canvas,
-            width,
-            height,
-            x + 2,
-            4,
-            span - 5,
-            height - 8,
-            3,
-            face,
-        );
-        fill_rect(
-            canvas,
-            width,
-            height,
-            x + 6,
-            4,
-            span.saturating_sub(13),
-            1,
-            if active { 0xff2e_69bf } else { 0xffa2_d5ff },
-        );
-        fill_rect(
-            canvas,
-            width,
-            height,
-            x + 6,
-            height - 6,
-            span.saturating_sub(13),
-            1,
-            if active { 0xff0c_306e } else { 0xff1b_4ba5 },
+            x,
+            span,
+            active,
+            ButtonVisual::Normal,
         );
         return;
     }
@@ -633,6 +560,10 @@ pub fn task_button_visual(
     style: &PanelStyle,
     visual: ButtonVisual,
 ) {
+    if style.id == "xp-luna-columns" && style.launcher.is_some() {
+        crate::luna_chrome::task_button(canvas, width, height, x, span, active, visual);
+        return;
+    }
     task_button(canvas, width, height, x, span, active, style);
     if style.launcher.is_none() || span < 18 || height < 16 {
         return;

@@ -294,7 +294,7 @@ fn header(c: &mut Canvas<'_>, fonts: &StartFonts, palette: MenuPalette, user: &s
         rows.saturating_sub(2),
         base_w,
         1,
-        0xff0a_2e72,
+        0xffe7_9a3c,
     );
     crate::raster::fill_rect(
         c.pixels,

@@ -30,6 +30,7 @@ mod frame_scheduler;
 mod icon_positions;
 mod input_core;
 mod installed_apps;
+mod luna_chrome;
 mod luna_clock;
 mod luna_desktop_ipc;
 mod luna_dialog;
@@ -10880,7 +10881,23 @@ fn paint_panel_pointer(
     for placed in layout {
         match placed.widget {
             Widget::Launcher => {
-                if let Some(launcher) = style.launcher.as_ref() {
+                let luna_start = style.id == "xp-luna-columns" && style.launcher.is_some();
+                if luna_start {
+                    // Anti-aliased XP Luna Start capsule, seal and label.
+                    luna_chrome::start_button(
+                        canvas,
+                        width,
+                        height,
+                        placed.x,
+                        placed.width,
+                        visual.button(Hit::Launcher),
+                        style
+                            .launcher
+                            .as_ref()
+                            .map_or("start", |item| item.label.as_str()),
+                        style.native_art.as_ref().and_then(|art| art.font.as_ref()),
+                    );
+                } else if let Some(launcher) = style.launcher.as_ref() {
                     panel_chrome::launcher_visual(
                         canvas,
                         width,
@@ -10912,10 +10929,14 @@ fn paint_panel_pointer(
                         style.active,
                     );
                 }
-                let launcher_label = style
-                    .launcher
-                    .as_ref()
-                    .map_or("Apps", |item| item.label.as_str());
+                let launcher_label = if luna_start {
+                    ""
+                } else {
+                    style
+                        .launcher
+                        .as_ref()
+                        .map_or("Apps", |item| item.label.as_str())
+                };
                 let label_width = rice_text_width(launcher_label, style);
                 let label_x =
                     if style.launcher.is_some() && placed.width >= label_width.saturating_add(35) {
