@@ -18,7 +18,7 @@ from typing import Callable
 from macrice import display_guard
 from macrice.riceware import media
 
-from . import audio_devices, display_presets, display_restore, network_enrollment, ricepop_i18n
+from . import audio_devices, daily_settings, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays
 
@@ -34,6 +34,10 @@ SECTIONS = (
     ("timezone", "Date & time", "System clock and timezone preferences"),
     ("power", "Power & security", "Lock and suspend via system services"),
     ("appearance", "Rice & appearance", "Next-login shell recipe selection"),
+    ("region", "Language & region", "System locale and keyboard layout"),
+    ("users", "User accounts", "Current user and password"),
+    ("updates", "Updates", "Pending package updates"),
+    ("printers", "Printers", "CUPS print queues and default printer"),
 )
 
 
@@ -51,6 +55,10 @@ LUNA_SECTIONS = (
     ("accessibility", "Accessibility Options", "Assistive preferences for next login"),
     ("notifications", "Notifications", "RicePop history and banner preferences"),
     ("taskbar", "Taskbar and Start Menu", "XP panel actions and notification area"),
+    ("region", "Language and Regional Settings", "System locale and keyboard layout"),
+    ("users", "User Accounts", "Current user and password change"),
+    ("updates", "Automatic Updates", "Pending package updates and the update tool"),
+    ("printers", "Printers and Faxes", "CUPS print queues and default printer"),
 )
 
 LUNA_ICONS = {
@@ -65,6 +73,10 @@ LUNA_ICONS = {
     "accessibility": "preferences-desktop-accessibility",
     "notifications": "preferences-desktop-notification",
     "taskbar": "preferences-desktop",
+    "region": "preferences-desktop-locale",
+    "users": "system-users",
+    "updates": "system-software-update",
+    "printers": "printer",
 }
 
 
@@ -83,6 +95,10 @@ LUNA_ICON_FILES = {
     "accessibility": "ricehub-luna-cp-accessibility.svg",
     "notifications": "ricehub-luna-task-preferences-desktop-notification.svg",
     "taskbar": "ricehub-luna-task-preferences-system-windows.svg",
+    "region": "ricehub-luna-cp-regional.svg",
+    "users": "ricehub-luna-cp-accounts.svg",
+    "updates": "ricehub-luna-cp-programs.svg",
+    "printers": "ricehub-luna-cp-hardware.svg",
 }
 LUNA_ICON_DIR = (Path(__file__).resolve().parents[2] /
                  "assets/icons/RiceHub-Luna-Icons/scalable/apps")
@@ -92,8 +108,9 @@ LUNA_ICON_DIR = (Path(__file__).resolve().parents[2] /
 # Keep these keys stable: CLI deep links and backend dispatch depend on them.
 LUNA_GROUPS = (
     ("Appearance & desktop", ("appearance", "displays", "taskbar")),
-    ("Hardware & connectivity", ("network", "audio", "bluetooth", "input")),
-    ("System & accessibility", ("power", "timezone", "notifications", "accessibility")),
+    ("Hardware & connectivity", ("network", "audio", "bluetooth", "input", "printers")),
+    ("System & accessibility", ("power", "timezone", "region", "updates", "users",
+                                "notifications", "accessibility")),
 )
 
 # Explorer-style XP overview. Every item is a real native settings page;
@@ -107,9 +124,12 @@ LUNA_CONTROL_CATEGORIES = (
     ("sound", "Sounds, Speech, and Audio Devices", "audio",
      "Playback, recording and notifications", ("audio", "notifications")),
     ("hardware", "Mouse, Keyboard and Other Hardware", "input",
-     "Pointer, keyboard and touchpad", ("input",)),
+     "Pointer, keyboard, touchpad and printers", ("input", "printers")),
     ("maintenance", "Performance and Maintenance", "power",
-     "Power profiles, date and time", ("power", "timezone")),
+     "Power, date and time, language and updates",
+     ("power", "timezone", "region", "updates")),
+    ("accounts", "User Accounts", "users",
+     "Current user and password", ("users",)),
     ("accessibility", "Accessibility Options", "accessibility",
      "Make the desktop easier to use", ("accessibility",)),
 )
@@ -144,6 +164,10 @@ LUNA_SEARCH_HINTS = {
     "power": "battery suspend energy profile lock performance maintenance",
     "timezone": "clock synchronization ntp time zone",
     "notifications": "alerts banners do not disturb",
+    "region": "language locale keyboard layout regional",
+    "users": "account password user name login",
+    "updates": "apt upgrade software packages",
+    "printers": "printer print cups fax default",
 }
 
 
@@ -1158,6 +1182,14 @@ class RiceSpiceWindow:
             self._power()
         elif name == "timezone":
             self._timezone()
+        elif name == "region":
+            self._region()
+        elif name == "users":
+            self._users()
+        elif name == "updates":
+            self._updates()
+        elif name == "printers":
+            self._printers()
         elif name == "appearance":
             self._appearance()
         elif name == "taskbar":
@@ -1641,10 +1673,10 @@ class RiceSpiceWindow:
                     return exc
 
             return (read(audio_devices.inspect), read(media.read_media_players),
-                    read(audio_devices.playback_streams))
+                    read(audio_devices.playback_streams), read(audio_devices.default_levels))
 
         def present(snapshot):
-            inventory, players, stream_state = snapshot
+            inventory, players, stream_state, levels = snapshot
             self._state("Current audio and media state")
             self._text("Playback and recording devices", css="ricespice-section")
             if isinstance(inventory, Exception):
@@ -1675,6 +1707,37 @@ class RiceSpiceWindow:
                             lambda _result: self.show_page("audio"))
 
                     self._button(f"Set default {title.lower()}", apply, primary=True)
+
+            self._text("Master volume", css="ricespice-section")
+            if isinstance(levels, Exception):
+                self._text(f"Volume unavailable: {levels}", css="ricespice-note")
+            else:
+                for kind, key, title in (("sink", "output", "Output volume"),
+                                         ("source", "input", "Microphone volume")):
+                    level = levels[key]
+                    self._text(f"{title}: {level['volume']}%"
+                               + (" · Muted" if level["mute"] else ""), css="ricespice-note")
+                    scale = self.Gtk.Scale.new_with_range(
+                        self.Gtk.Orientation.HORIZONTAL, 0, 100, 5)
+                    scale.set_value(min(level["volume"], 100))
+                    scale.get_accessible().set_name(title)
+                    self.content.pack_start(scale, False, False, 0)
+
+                    def apply_level(kind=kind, scale=scale, before=level["volume"]):
+                        self._background(
+                            lambda: audio_devices.set_default_level(
+                                kind, int(scale.get_value()), expected=before),
+                            lambda _result: self.show_page("audio"))
+
+                    def toggle_mute(kind=kind, before=level["mute"]):
+                        self._background(
+                            lambda: audio_devices.set_default_mute(
+                                kind, not before, expected=before),
+                            lambda _result: self.show_page("audio"))
+
+                    self._button("Apply " + title.lower(), apply_level)
+                    self._button(("Unmute " if level["mute"] else "Mute ")
+                                 + title.split()[0].lower(), toggle_mute)
 
             self._text("Volume and output per application", css="ricespice-section")
             if isinstance(stream_state, Exception):
@@ -1805,6 +1868,189 @@ class RiceSpiceWindow:
             self._show_content()
 
         self._background(backend.bluetooth_snapshot, present)
+
+    def _energy_policy(self):
+        """Screen off, idle suspend, lid and power button (owner-private file)."""
+        policy, problem = energy_policy.load()
+        self._text("When the computer is idle", css="ricespice-section")
+        if problem:
+            self._text(problem + ". Showing defaults.", css="ricespice-note")
+        choices = (
+            ("screen_off_s", "Turn off the screen after",
+             ((0, "Never"), (300, "5 minutes"), (600, "10 minutes"), (900, "15 minutes"),
+              (1800, "30 minutes"))),
+            ("suspend_idle_s", "Stand by after",
+             ((0, "Never"), (900, "15 minutes"), (1800, "30 minutes"), (3600, "1 hour"))),
+            ("lid", "When the lid is closed", (("suspend", "Stand by"), ("nothing", "Do nothing"))),
+            ("power_button", "When the power button is pressed",
+             (("ask", "Ask what to do"), ("suspend", "Stand by"), ("nothing", "Do nothing"))))
+        combos = {}
+        for key, title, options in choices:
+            self._text(title, css="ricespice-section")
+            combo = self.Gtk.ComboBoxText()
+            combo.get_accessible().set_name(title)
+            for value, label in options:
+                combo.append(str(value), label)
+            if str(policy[key]) not in {str(v) for v, _l in options}:
+                combo.append(str(policy[key]), f"{policy[key]} (custom)")
+            combo.set_active_id(str(policy[key]))
+            combos[key] = (combo, options)
+            self.content.pack_start(combo, False, False, 0)
+        self._text("Applies from the next RiceBowl login. Screen off needs wlopm; the "
+                   "session reports when it is missing.", css="ricespice-note")
+
+        def apply():
+            changes = {}
+            for key, (combo, options) in combos.items():
+                chosen = combo.get_active_id()
+                changes[key] = int(chosen) if key.endswith("_s") else chosen
+            self._background(lambda: energy_policy.save(changes),
+                             lambda _saved: self.show_page("power"))
+
+        self._button("Save power options for next login", apply, primary=True)
+
+    def _launch_action(self, label: str, action: Callable[[], str], done_text: str):
+        self._button(label, lambda: self._background(
+            action, lambda used: self._state(done_text.format(used))))
+
+    def _region(self):
+        self._button("Refresh", lambda: self.show_page("region"))
+
+        def present(snapshot):
+            info, layouts = snapshot
+            self._text("Language and locale", css="ricespice-section")
+            self._text("System locale: " + info["system_locale"], css="ricespice-note")
+            if info["session_locale"]:
+                self._text("This session: " + info["session_locale"], css="ricespice-note")
+            self._text("The locale is shown from systemd-localed. Changing the interface "
+                       "language needs installed language packs and is not done here.",
+                       css="ricespice-note")
+            self._text("Keyboard layout", css="ricespice-section")
+            self._text(f"Current layout: {info['layout']}"
+                       + (f" ({info['variant']})" if info["variant"] else "")
+                       + f" · console keymap: {info['console_keymap']}", css="ricespice-note")
+            if layouts is None:
+                self._text("No layout list is available from this system.", css="ricespice-note")
+            else:
+                combo = self.Gtk.ComboBoxText()
+                combo.get_accessible().set_name("Keyboard layout")
+                for layout in layouts:
+                    combo.append(layout, layout)
+                combo.set_active_id(info["layout"].split(",")[0])
+                self.content.pack_start(combo, False, False, 0)
+
+                def apply():
+                    chosen = combo.get_active_id()
+                    if chosen is None:
+                        self._state("Select a keyboard layout first")
+                        return
+                    self._background(
+                        lambda: daily_settings.set_keyboard_layout(
+                            chosen, expected=info["layout"]),
+                        lambda layout: self._state(
+                            f"Keyboard layout set to {layout}; applies at next login"))
+
+                self._button("Apply keyboard layout", apply, primary=True)
+                self._text("Needs administrator authorization. The running session keeps "
+                           "its layout until you log in again.", css="ricespice-note")
+            self._text("Time zone and clock are on the Date and Time page.", css="ricespice-note")
+            self._show_content()
+
+        def collect():
+            info = daily_settings.region_snapshot()
+            try:
+                layouts = daily_settings.keyboard_layouts()
+            except backend.SettingsError:
+                layouts = None
+            return info, layouts
+
+        self._background(collect, present)
+
+    def _users(self):
+        self._button("Refresh", lambda: self.show_page("users"))
+
+        def present(info):
+            self._text(f"{info['name']} ({info['user']})", css="ricespice-section")
+            self._text(f"User ID {info['uid']} · home {info['home']} · shell {info['shell']}",
+                       css="ricespice-note")
+            self._text("Groups: " + (", ".join(info["groups"]) or "none"), css="ricespice-note")
+            if info["password_tool"] is None:
+                self._state("Password change unavailable: no terminal with passwd is "
+                            "installed. Run passwd in a terminal.")
+            else:
+                self._text("Opens " + info["password_tool"] + " running passwd. Type the "
+                           "password into that prompt; RiceBowl never sees it.",
+                           css="ricespice-note")
+                self._launch_action("Change my password…", daily_settings.change_password,
+                                    "Password prompt opened in {}")
+            self._show_content()
+
+        self._background(daily_settings.users_snapshot, present)
+
+    def _updates(self):
+        self._button("Check again", lambda: self.show_page("updates"))
+        self._text("Pending updates come from the package lists already on this computer; "
+                   "nothing is downloaded or installed here.", css="ricespice-note")
+
+        def present(info):
+            self._text(f"{info['count']} update(s) pending" if info["count"]
+                       else "No pending updates in the current package lists",
+                       css="ricespice-section")
+            for package in info["packages"][:50]:
+                self._text(f"{package['name']}  {package['old']} → {package['new']}",
+                           css="ricespice-note")
+            if info["count"] > 50:
+                self._text(f"…and {info['count'] - 50} more", css="ricespice-note")
+            if info["tool"] is None:
+                self._text("No update tool is installed; run apt in a terminal to install "
+                           "updates.", css="ricespice-note")
+            else:
+                self._launch_action("Open " + info["tool"], daily_settings.open_update_tool,
+                                    "{} launch requested")
+            self._show_content()
+
+        self._background(daily_settings.updates_snapshot, present)
+
+    def _printers(self):
+        self._button("Refresh printers", lambda: self.show_page("printers"))
+
+        def present(info):
+            if not info["printers"]:
+                self._text("No printers are installed.", css="ricespice-note")
+            else:
+                self._text("Installed printers", css="ricespice-section")
+                for printer in info["printers"]:
+                    self._text(f"{printer['name']} · {printer['status']}"
+                               + (" · default" if printer["name"] == info["default"] else ""),
+                               css="ricespice-note")
+                combo = self.Gtk.ComboBoxText()
+                combo.get_accessible().set_name("Default printer")
+                for printer in info["printers"]:
+                    combo.append(printer["name"], printer["name"])
+                if info["default"]:
+                    combo.set_active_id(info["default"])
+                self.content.pack_start(combo, False, False, 0)
+
+                def apply():
+                    chosen = combo.get_active_id()
+                    if chosen is None:
+                        self._state("Select a printer first")
+                        return
+                    self._background(
+                        lambda: daily_settings.set_default_printer(
+                            chosen, expected=info["default"]),
+                        lambda _name: self.show_page("printers"))
+
+                self._button("Set as default printer", apply, primary=True)
+            if info["tool"] is None:
+                self._text("Adding a printer needs system-config-printer, which is not "
+                           "installed.", css="ricespice-note")
+            else:
+                self._launch_action("Add or change printers…", daily_settings.open_printer_tool,
+                                    "{} launch requested")
+            self._show_content()
+
+        self._background(daily_settings.printers_snapshot, present)
 
     def _external(self, page):
         self._text("This setting is not yet implemented directly by RiceSpice.",
@@ -2224,6 +2470,7 @@ class RiceSpiceWindow:
             self._show_content()
 
         self._background(backend.power_snapshot, present)
+        self._energy_policy()
         self._text("Lock the current desktop or request a system suspend.",
                    css="ricespice-note")
         self._button("Lock screen", lambda: self._background(

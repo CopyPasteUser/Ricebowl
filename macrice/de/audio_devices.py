@@ -376,6 +376,73 @@ def set_stream_mute(index: int, enabled: bool, *, expected: bool,
     return after
 
 
+_PERCENT = re.compile(r"/\s*(\d{1,4})%\s*/")
+
+
+def _default_level(kind: str) -> dict[str, Any]:
+    """Real level and mute of the default sink or source (no write)."""
+    if kind not in _KINDS:
+        raise AudioDeviceError("Choose sink or source", "invalid_audio_kind")
+    name = _current(kind)
+    volume = _run(f"get-{kind}-volume", name)
+    mute = _run(f"get-{kind}-mute", name)
+    match = _PERCENT.search(volume)
+    state = re.search(r"Mute:\s*(yes|no)", mute)
+    if match is None or state is None:
+        raise AudioDeviceError("Audio server returned an unreadable volume",
+                               "audio_response_invalid")
+    return {"name": name, "volume": int(match[1]), "mute": state[1] == "yes"}
+
+
+def default_levels() -> dict[str, Any]:
+    """Master output and input level, read from the live audio server."""
+    return {"output": _default_level("sink"), "input": _default_level("source")}
+
+
+def set_default_level(kind: str, percent: int, *, expected: int) -> dict[str, Any]:
+    """Set the default device volume (0-150 %); stale expectations are refused."""
+    if (type(percent) is not int or type(expected) is not int
+            or not 0 <= percent <= 150 or not 0 <= expected <= 1000):
+        raise AudioDeviceError("Invalid volume", "invalid_audio_volume")
+    current = _default_level(kind)
+    if current["volume"] != expected:
+        raise AudioDeviceError("Volume changed; refresh before applying",
+                               "audio_selection_conflict")
+    if current["volume"] == percent:
+        return current
+    try:
+        _run(f"set-{kind}-volume", current["name"], f"{percent}%")
+        after = _default_level(kind)
+    except AudioDeviceError as exc:
+        raise AudioDeviceError("Volume may have changed; refresh and inspect",
+                               "audio_verification_failed", may_have_changed=True) from exc
+    if after["name"] != current["name"] or abs(after["volume"] - percent) > 1:
+        raise AudioDeviceError("Volume could not be verified",
+                               "audio_verification_failed", may_have_changed=True)
+    return after
+
+
+def set_default_mute(kind: str, enabled: bool, *, expected: bool) -> dict[str, Any]:
+    if type(enabled) is not bool or type(expected) is not bool:
+        raise AudioDeviceError("Invalid mute selection", "invalid_audio_volume")
+    current = _default_level(kind)
+    if current["mute"] != expected:
+        raise AudioDeviceError("Mute changed; refresh before applying",
+                               "audio_selection_conflict")
+    if enabled == expected:
+        return current
+    try:
+        _run(f"set-{kind}-mute", current["name"], "1" if enabled else "0")
+        after = _default_level(kind)
+    except AudioDeviceError as exc:
+        raise AudioDeviceError("Mute may have changed; refresh and inspect",
+                               "audio_verification_failed", may_have_changed=True) from exc
+    if after["mute"] != enabled:
+        raise AudioDeviceError("Mute could not be verified",
+                               "audio_verification_failed", may_have_changed=True)
+    return after
+
+
 def invalid(error: AudioDeviceError) -> dict[str, Any]:
     return {"api_version": API_VERSION, "ok": False, "backend": "pactl",
             "may_have_changed": error.may_have_changed,

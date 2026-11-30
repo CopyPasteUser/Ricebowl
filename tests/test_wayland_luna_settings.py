@@ -35,7 +35,7 @@ class WaylandLunaSettingsTests(unittest.TestCase):
         self.assertEqual(set(pages), valid)
         self.assertTrue(all(category[2] in settings.LUNA_ICON_FILES
                             for category in categories))
-        self.assertEqual(settings.luna_category_pages("hardware"), ("input",))
+        self.assertEqual(settings.luna_category_pages("hardware"), ("input", "printers"))
         self.assertIn("audio", settings.luna_category_pages("sound"))
         with self.assertRaises(ValueError):
             settings.luna_category_pages("fake-shell-command")
