@@ -25,7 +25,7 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertEqual(commands["W-Return"], "foot")
         self.assertEqual(commands["Print"], "ricebowl de shot --clipboard")
         self.assertEqual(set(commands) - set(luna_hotkeys.commands(raw)),
-                         {"W-d", "W-e", "W-r", "C-Escape", "Super_L", "W-f", "W-Pause"}
+                         {"W-d", "W-e", "W-r", "C-Escape", "W-f", "W-Pause"}
                          | ({"C-S-Escape"} if luna_hotkeys.task_manager() else set()))
         self.assertEqual(luna_hotkeys.render(result, True), result)
         # XML serialization deliberately discards the original declaration
@@ -146,6 +146,14 @@ class LunaHotkeyTests(unittest.TestCase):
                       "action", name="Execute", command="true")
         custom = ET.tostring(root, encoding="unicode")
         self.assertEqual(luna_hotkeys.without_shortcuts(custom), custom)
+
+
+    def test_no_bare_super_binding_because_labwc_fires_on_press(self):
+        # labwc 0.7.x has no release bindings: Super_L would also open Start
+        # for Super+E/R/L (regression of 5a8528fb, reproduced with wtype).
+        rc = luna_hotkeys.render("<labwc_config/>", True)
+        self.assertNotIn("Super_L", luna_hotkeys.commands(rc))
+        self.assertNotIn("Super_L", luna_hotkeys.actions(rc))
 
 
 if __name__ == "__main__":

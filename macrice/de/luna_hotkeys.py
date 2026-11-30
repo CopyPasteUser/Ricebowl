@@ -32,9 +32,9 @@ _SHORTCUTS = (
     ("W-e", "explorer"),
     ("W-r", "run"),
     ("C-Escape", "start-menu"),
-    # labwc fires a bare modifier on release only when no other key was
-    # pressed with it, so Super+E/R/L never also open Start (smoke-tested).
-    ("Super_L", "start-menu"),
+    # No bare ``Super_L``: labwc 0.7.x matches keybinds on key press only, so a
+    # Super_L bind fires Start on every Win+E/R/L and swallows W-e (verified on
+    # labwc 0.7.1 with wtype -P Super_L -k e). Ctrl+Esc opens Start.
     ("W-f", "search"),
 )
 CONTROL_PANEL = "ricebowl de settings --luna"
@@ -90,6 +90,8 @@ def _owned() -> set[bytes]:
     """Every exact binding this module may have written, on any host."""
     owned = bindings(lambda _name: None)
     owned += [_execute("C-S-Escape", name) for name in TASK_MANAGERS]
+    # 5a8528fb wrote a bare Super_L Start bind; keep cleaning it up.
+    owned.append(_execute("Super_L", _COMMAND_PREFIX + "start-menu"))
     return {_normal(element) for element in owned}
 
 

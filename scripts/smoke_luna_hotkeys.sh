@@ -123,6 +123,8 @@ dbus-run-session -- sh -eu -c '
         echo "Super+R did not reach RicePlate Run" >&2; exit 1;
     }
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-run.png"
+    # P0-0: a real held Super_L key press (wtype -P) must not also open Start.
+    grep -c "Luna private IPC StartMenu" "$runtime/native.log" > "$runtime/start-before" || :
     WAYLAND_DISPLAY=wayland-0 wtype -k Escape
     sleep 0.6
     wait_file() {
@@ -131,6 +133,12 @@ dbus-run-session -- sh -eu -c '
             count=$((count + 1)); sleep 0.1
         done
         test -e "$runtime/$1" || { echo "$2" >&2; exit 1; }
+    }
+    WAYLAND_DISPLAY=wayland-0 wtype -P Super_L -k e -p Super_L
+    sleep 0.5
+    test "$(grep -c "Luna private IPC StartMenu" "$runtime/native.log" || :)" = \
+        "$(cat "$runtime/start-before")" || {
+        echo "Super+E also opened the Start menu (bare Super bind)" >&2; exit 1;
     }
     # LX8 Ctrl+Esc: the real Start menu (IPC), toggled closed again.
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-closed.png"
