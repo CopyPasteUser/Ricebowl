@@ -1022,6 +1022,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         file_watcher,
         file_pressed: None,
         file_drag: None,
+        file_positions_dirty: false,
         file_last_click: None,
         file_launches: Vec::new(),
         app_launches: Vec::new(),
@@ -1803,6 +1804,9 @@ struct IconDrag {
     index: usize,
     anchor: (f64, f64),
     started: (u32, u32),
+    /// Where a moved Luna icon is drawn while held. It is NOT saved and takes
+    /// no grid cell until the drop picks one.
+    hover: (u32, u32),
     moved: bool,
     original_positions: icon_positions::OutputPositions,
 }
@@ -2024,6 +2028,7 @@ struct RicePlate {
     file_watcher: Option<desktop_layout::watcher::Watcher>,
     file_pressed: Option<desktop_layout::inventory::Key>,
     file_drag: Option<FileIconDrag>,
+    file_positions_dirty: bool,
     file_last_click: Option<(desktop_layout::inventory::Key, Instant, (f64, f64))>,
     file_launches: Vec<std::process::Child>,
     /// `gio launch` helpers for Start-menu applications, keyed by action ID so
@@ -3369,11 +3374,19 @@ impl RicePlate {
             let is_primary = layer.bound_output.is_none();
             let cache_key = (name.clone(), is_primary);
             let placements = layouts.entry(cache_key).or_insert_with(|| {
+                // A held shortcut floats: it takes no cell until dropped.
+                let held = self
+                    .icon_drag
+                    .as_ref()
+                    .filter(|drag| drag.moved)
+                    .map(|drag| drag.index);
                 let static_cells: Vec<_> = self
                     .icon_layers
                     .iter()
-                    .filter(|icon| icon.bound_output == layer.bound_output)
-                    .map(|icon| icon.placed)
+                    .enumerate()
+                    .filter(|(index, _)| Some(*index) != held)
+                    .filter(|(_, icon)| icon.bound_output == layer.bound_output)
+                    .map(|(_, icon)| icon.placed)
                     .collect();
                 desktop_layout::place_files_on_grid(
                     &entries,
@@ -4046,8 +4059,6 @@ impl RicePlate {
             Request::Arrange => {
                 // Arrange only currently visible shortcuts on each output,
                 // preserving the recipe's original order and other displays.
-                let mut columns: std::collections::HashMap<Option<String>, usize> =
-                    std::collections::HashMap::new();
                 let mut snapshot: Vec<_> = self
                     .icon_layers
                     .iter()
@@ -4077,21 +4088,50 @@ impl RicePlate {
                         .map(|icon| icon.label.to_lowercase())
                         .unwrap_or_default()
                 });
-                for (index, monitor, (width, height)) in snapshot {
-                    let position = columns.entry(monitor).or_default();
-                    let rows = (height
-                        .saturating_sub(self.recipe.height + 88 + recipe::ICON_HEIGHT)
-                        / 104
-                        + 1)
-                    .max(1);
-                    let cols = (width.saturating_sub(24 + recipe::ICON_WIDTH) / 112 + 1).max(1);
-                    if *position < (rows as usize).saturating_mul(cols as usize) {
-                        let x = 24 + (*position as u32 / rows) * 112;
-                        let y = 88 + (*position as u32 % rows) * 104;
-                        self.move_icon(index, (x, y));
+                // XP default arrangement: column-major from the top-left of
+                // each output, in name order, on the grid cells themselves.
+                let mut groups: Vec<(Option<String>, (u32, u32), Vec<usize>)> = Vec::new();
+                for (index, monitor, size) in snapshot {
+                    match groups.iter_mut().find(|group| group.0 == monitor) {
+                        Some(group) => group.2.push(index),
+                        None => groups.push((monitor, size, vec![index])),
                     }
-                    *position += 1;
                 }
+                let grid = desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height);
+                for (monitor, size, members) in groups {
+                    let cells = desktop_pointer::arrange(
+                        &vec![desktop_pointer::Request::Default; members.len()],
+                        grid,
+                        size,
+                        self.recipe.top,
+                        self.recipe.height,
+                    );
+                    if let Some(name) = monitor.as_deref() {
+                        let mut outputs = self.icon_outputs.clone();
+                        self.luna_materialize_layout(&mut outputs, name);
+                        self.icon_outputs = outputs;
+                    }
+                    for (index, cell) in members.into_iter().zip(cells) {
+                        let Some((x, y)) = cell else { continue };
+                        let slot = self.icon_layers[index].recipe_index;
+                        match monitor.as_deref() {
+                            Some(name) => {
+                                let _ = self.icon_outputs.set(
+                                    name,
+                                    &self.recipe.desktop_icons,
+                                    slot,
+                                    icon_positions::Coordinates { x, y },
+                                );
+                            }
+                            None => {
+                                let icon = &mut self.recipe.desktop_icons[slot];
+                                (icon.x, icon.y) = (x, y);
+                            }
+                        }
+                    }
+                }
+                self.icon_position_dirty = true;
+                self.reflow_icons();
                 self.save_icon_positions();
             }
             Request::NewFolder if std::env::var("RICEBOWL_DE_NESTED").as_deref() == Ok("1") => {
@@ -5032,7 +5072,12 @@ impl RicePlate {
             if let Some(drag) = self.icon_drag.take() {
                 if drag.index < self.icon_layers.len() {
                     trace_desktop(format_args!("icon drag cancelled"));
-                    self.move_icon(drag.index, drag.started);
+                    if self.recipe.id == "xp-luna-columns" {
+                        // Nothing was saved while held: the saved cell is drawn.
+                        self.reflow_icons();
+                    } else {
+                        self.move_icon(drag.index, drag.started);
+                    }
                     self.save_icon_positions();
                 }
                 active = true;
@@ -5041,56 +5086,280 @@ impl RicePlate {
         active
     }
 
-    /// Drop an icon on the Luna grid (nearest free cell inside the work area).
-    fn snap_icon_to_grid(&mut self, index: usize) {
-        if self.recipe.id != "xp-luna-columns" {
-            return;
-        }
-        let Some(placed) = self.icon_layers.get(index).and_then(|icon| icon.placed) else {
-            return;
-        };
-        let Some(output) = self.icon_layers.get(index).and_then(|icon| {
-            icon.bound_output
-                .as_ref()
-                .or(icon.output.as_ref())
-                .or(self.primary_output.as_ref())
-        }) else {
-            return;
-        };
-        let Some(size) = self.logical_output_size(output) else {
-            return;
-        };
-        let peers = self.luna_icon_peers(index);
-        let occupied: Vec<(u32, u32)> = self
+    /// The Luna desktop model of the output `layer_index` shows: one request
+    /// per recipe icon (saved cell, default, hidden or, while it is held, the
+    /// floating dragged icon), the output size, and whether a layout is saved.
+    /// Every placement, drop and normalization derives from this alone.
+    fn luna_requests(
+        &self,
+        layer_index: usize,
+        with_hover: bool,
+    ) -> Option<(Vec<desktop_pointer::Request>, bool, (u32, u32))> {
+        let layer = self.icon_layers.get(layer_index)?;
+        let output = layer
+            .bound_output
+            .as_ref()
+            .or(self.primary_output.as_ref())
+            .or(layer.output.as_ref())?;
+        let size = self.logical_output_size(output)?;
+        let name = self.icon_output_name(layer_index);
+        let count = self.recipe.desktop_icons.len();
+        let connected: Vec<String> = self
             .icon_layers
             .iter()
-            .enumerate()
-            .filter(|(other, _)| *other != index && peers.get(*other).copied().unwrap_or(false))
-            .filter_map(|(other, icon)| {
-                // While an icon hovers over another, the layout engine shows
-                // the displaced one elsewhere; its SAVED cell stays reserved.
-                icon.placed?;
-                let saved = self.icon_coordinates(other);
-                Some((saved.x, saved.y))
+            .filter_map(|other| {
+                let output = other
+                    .bound_output
+                    .as_ref()
+                    .or(self.primary_output.as_ref())
+                    .or(other.output.as_ref())?;
+                self.logical_output_size(output)?;
+                self.outputs.info(output)?.name
             })
             .collect();
+        let stored = name
+            .as_deref()
+            .and_then(|name| self.icon_outputs.for_output(name, count));
+        let hover = self
+            .icon_drag
+            .as_ref()
+            .filter(|drag| with_hover && drag.moved)
+            .filter(|drag| self.icon_output_name(drag.index) == name)
+            .and_then(|drag| {
+                let slot = self.icon_layers.get(drag.index)?.recipe_index;
+                Some((slot, drag.hover))
+            });
+        let requests = (0..count)
+            .map(|slot| {
+                let shown = self.icon_outputs.visible_on(
+                    slot,
+                    name.as_deref(),
+                    layer.bound_output.is_none(),
+                    &connected,
+                );
+                match (shown, stored) {
+                    (false, _) => desktop_pointer::Request::Hidden,
+                    _ if hover.is_some_and(|(held, _)| held == slot) => {
+                        desktop_pointer::Request::Floating(hover.map_or((0, 0), |(_, at)| at))
+                    }
+                    (true, Some(positions)) => {
+                        desktop_pointer::Request::At((positions[slot].x, positions[slot].y))
+                    }
+                    (true, None) => desktop_pointer::Request::Default,
+                }
+            })
+            .collect();
+        Some((requests, stored.is_some(), size))
+    }
+
+    /// Save the cell every shown icon of `name` currently occupies, once, so
+    /// a first move changes only the moved icon and never re-derives the
+    /// others from the recipe's pixel positions.
+    fn luna_materialize_layout(&self, outputs: &mut icon_positions::OutputPositions, name: &str) {
+        if self.recipe.id != "xp-luna-columns"
+            || outputs
+                .for_output(name, self.recipe.desktop_icons.len())
+                .is_some()
+        {
+            return;
+        }
+        for other in 0..self.icon_layers.len() {
+            if self.icon_output_name(other).as_deref() != Some(name) {
+                continue;
+            }
+            let layer = &self.icon_layers[other];
+            if let Some(cell) = layer.placed {
+                let _ = outputs.set(
+                    name,
+                    &self.recipe.desktop_icons,
+                    layer.recipe_index,
+                    icon_positions::Coordinates {
+                        x: cell.0,
+                        y: cell.1,
+                    },
+                );
+            }
+        }
+    }
+
+    fn luna_materialize_for_drag(&mut self, index: usize) {
+        let Some(name) = self.icon_output_name(index) else {
+            return;
+        };
+        let mut outputs = self.icon_outputs.clone();
+        self.luna_materialize_layout(&mut outputs, &name);
+        if outputs != self.icon_outputs {
+            self.icon_outputs = outputs;
+            self.icon_position_dirty = true;
+        }
+    }
+
+    /// Pixel positions of the file icons sharing this icon's output.
+    fn luna_file_cells(&self, index: usize) -> Vec<(u32, u32)> {
+        let bound = self.icon_layers.get(index).map(|icon| &icon.bound_output);
+        self.file_layers
+            .iter()
+            .filter(|file| Some(&file.bound_output) == bound)
+            .filter_map(|file| file.placed)
+            .collect()
+    }
+
+    /// Keyboard move: take exactly `wanted` if it is a free cell, else stay.
+    fn step_icon_to_cell(&mut self, index: usize, wanted: (u32, u32)) {
+        if self.recipe.id != "xp-luna-columns" {
+            self.move_icon(index, wanted);
+            return;
+        }
+        let Some(slot) = self.icon_layers.get(index).map(|icon| icon.recipe_index) else {
+            return;
+        };
+        let Some((requests, _, size)) = self.luna_requests(index, false) else {
+            return;
+        };
+        let blocked = self.luna_file_cells(index);
         let grid = desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height);
-        if let Some(target) = desktop_pointer::snap(
+        let free = desktop_pointer::drop_cell(
+            &requests,
+            slot,
+            wanted,
+            &blocked,
             grid,
-            placed,
             size,
             self.recipe.top,
             self.recipe.height,
-            &occupied,
-        ) {
-            trace_desktop(format_args!(
-                "icon {index} dropped at {placed:?} snapped to {target:?}"
-            ));
-            if target != placed {
-                self.move_icon(index, target);
-            } else {
-                self.reflow_icons();
+        );
+        if free == Some(wanted) {
+            self.move_icon(index, wanted);
+            self.save_icon_positions();
+        }
+    }
+
+    /// Drop a held icon: it takes the nearest cell free of every other icon.
+    fn snap_icon_to_grid(&mut self, index: usize, dropped: (u32, u32)) {
+        if self.recipe.id != "xp-luna-columns" {
+            return;
+        }
+        let Some(slot) = self.icon_layers.get(index).map(|icon| icon.recipe_index) else {
+            return;
+        };
+        let Some((requests, _, size)) = self.luna_requests(index, false) else {
+            return;
+        };
+        let blocked = self.luna_file_cells(index);
+        let grid = desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height);
+        let target = desktop_pointer::drop_cell(
+            &requests,
+            slot,
+            dropped,
+            &blocked,
+            grid,
+            size,
+            self.recipe.top,
+            self.recipe.height,
+        );
+        match target {
+            Some(cell) => trace_desktop(format_args!(
+                "icon {index} dropped at {dropped:?} snapped to {cell:?}"
+            )),
+            None => trace_desktop(format_args!(
+                "icon {index} dropped at {dropped:?}: no free cell"
+            )),
+        }
+        match target {
+            Some(cell) => self.move_icon(index, cell),
+            None => self.reflow_icons(),
+        }
+        self.save_file_positions();
+    }
+
+    /// Give every unsaved file the cell it is drawn on (XP "auto arrange"
+    /// off), so moving another icon never makes it slide into a freed cell.
+    fn freeze_file_cells(&mut self) {
+        if self.recipe.id != "xp-luna-columns" {
+            return;
+        }
+        let mut changed = false;
+        for index in 0..self.file_layers.len() {
+            let layer = &self.file_layers[index];
+            let Some(cell) = layer.placed else { continue };
+            let output = layer
+                .bound_output
+                .as_ref()
+                .or(layer.output.as_ref())
+                .or(self.primary_output.as_ref());
+            let Some(name) = output
+                .and_then(|output| self.outputs.info(output))
+                .and_then(|info| info.name)
+            else {
+                continue;
+            };
+            let key = layer.entry.key.clone();
+            if self.file_positions.coordinates(&key, &name).is_none()
+                && self
+                    .file_positions
+                    .set(
+                        &key,
+                        &name,
+                        icon_positions::Coordinates {
+                            x: cell.0,
+                            y: cell.1,
+                        },
+                    )
+                    .is_ok()
+            {
+                changed = true;
             }
+        }
+        if changed {
+            self.file_positions_dirty = true;
+        }
+    }
+
+    /// A dropped file is saved on the cell it resolved to, never as the raw
+    /// pixel it was released at.
+    fn settle_file_on_cell(&mut self, key: &desktop_layout::inventory::Key) {
+        if self.recipe.id != "xp-luna-columns" {
+            return;
+        }
+        let Some(layer) = self.file_layers.iter().find(|layer| &layer.entry.key == key) else {
+            return;
+        };
+        let Some(cell) = layer.placed else { return };
+        let output = layer
+            .bound_output
+            .as_ref()
+            .or(layer.output.as_ref())
+            .or(self.primary_output.as_ref());
+        let Some(name) = output
+            .and_then(|output| self.outputs.info(output))
+            .and_then(|info| info.name)
+        else {
+            return;
+        };
+        let coords = icon_positions::Coordinates {
+            x: cell.0,
+            y: cell.1,
+        };
+        if self.file_positions.set(key, &name, coords).is_ok() {
+            self.file_positions_dirty = true;
+        }
+    }
+
+    fn save_file_positions(&mut self) {
+        if !self.file_positions_dirty {
+            return;
+        }
+        let result =
+            desktop_layout::file_state::FilePositions::default_path().and_then(|path| match path {
+                Some(path) => {
+                    desktop_layout::file_state::FilePositions::prepare_storage(&path)?;
+                    self.file_positions.save_at(&path)
+                }
+                None => Ok(()),
+            });
+        match result {
+            Ok(()) => self.file_positions_dirty = false,
+            Err(error) => eprintln!("RicePlate: XDG position save refused: {error}"),
         }
     }
 
@@ -8928,23 +9197,6 @@ impl RicePlate {
         self.outputs.info(output)?.name
     }
 
-    fn icon_coordinates(&self, layer_index: usize) -> icon_positions::Coordinates {
-        let layer = &self.icon_layers[layer_index];
-        let original = &self.recipe.desktop_icons[layer.recipe_index];
-        self.icon_output_name(layer_index)
-            .as_deref()
-            .and_then(|name| {
-                self.icon_outputs
-                    .for_output(name, self.recipe.desktop_icons.len())
-            })
-            .and_then(|positions| positions.get(layer.recipe_index))
-            .copied()
-            .unwrap_or(icon_positions::Coordinates {
-                x: original.x,
-                y: original.y,
-            })
-    }
-
     fn move_icon(&mut self, layer_index: usize, desired: (u32, u32)) {
         let recipe_index = self.icon_layers[layer_index].recipe_index;
         let coords = icon_positions::Coordinates {
@@ -8954,31 +9206,9 @@ impl RicePlate {
         if let Some(output) = self.icon_output_name(layer_index) {
             // First move on this output: keep the displayed default grid
             // arrangement for the other icons instead of recipe pixels.
-            if self.recipe.id == "xp-luna-columns"
-                && self
-                    .icon_outputs
-                    .for_output(&output, self.recipe.desktop_icons.len())
-                    .is_none()
-            {
-                let shown: Vec<_> = (0..self.icon_layers.len())
-                    .filter(|other| self.icon_output_name(*other).as_deref() == Some(&output))
-                    .filter_map(|other| {
-                        let layer = &self.icon_layers[other];
-                        layer.placed.map(|cell| (layer.recipe_index, cell))
-                    })
-                    .collect();
-                for (slot, cell) in shown {
-                    let _ = self.icon_outputs.set(
-                        &output,
-                        &self.recipe.desktop_icons,
-                        slot,
-                        icon_positions::Coordinates {
-                            x: cell.0,
-                            y: cell.1,
-                        },
-                    );
-                }
-            }
+            let mut outputs = self.icon_outputs.clone();
+            self.luna_materialize_layout(&mut outputs, &output);
+            self.icon_outputs = outputs;
             if let Err(error) =
                 self.icon_outputs
                     .set(&output, &self.recipe.desktop_icons, recipe_index, coords)
@@ -9058,6 +9288,8 @@ impl RicePlate {
         // Discard transient moves against the source output. A cross-monitor
         // drop should not rewrite its previous layout or mirrored fallback.
         let mut next = drag.original_positions.clone();
+        // The target display keeps the cells its icons already show.
+        self.luna_materialize_layout(&mut next, &name);
         let transferred = match next.transfer(
             &self.recipe.desktop_icons,
             recipe_index,
@@ -9232,102 +9464,96 @@ impl RicePlate {
                 continue;
             };
             let name = self.icon_output_name(index);
-            let mut local_icons = self.recipe.desktop_icons.clone();
-            let saved = name
-                .as_deref()
-                .and_then(|name| self.icon_outputs.for_output(name, local_icons.len()))
-                .is_some();
-            if let Some(positions) = name
-                .as_deref()
-                .and_then(|name| self.icon_outputs.for_output(name, local_icons.len()))
-            {
-                for (icon, position) in local_icons.iter_mut().zip(positions) {
-                    (icon.x, icon.y) = (position.x, position.y);
-                }
-            }
-            let visible: Vec<_> = (0..local_icons.len())
-                .map(|icon| {
-                    self.icon_outputs.visible_on(
-                        icon,
-                        name.as_deref(),
-                        layer.bound_output.is_none(),
-                        &connected,
-                    )
-                })
-                .collect();
-            // XP Luna: every shown icon sits on its own grid cell. Saved free
-            // positions are snapped (and written back), unsaved icons take
-            // the default top-left column-major arrangement. Free movement
-            // is allowed only while an icon is being dragged.
-            let mut luna_writeback: Vec<(usize, (u32, u32))> = Vec::new();
-            if self.recipe.id == "xp-luna-columns"
-                && !self.icon_drag.as_ref().is_some_and(|drag| drag.moved)
-            {
-                let requests: Vec<_> = local_icons
-                    .iter()
-                    .zip(&visible)
-                    .map(|(icon, shown)| match (shown, saved) {
-                        (false, _) => desktop_pointer::Request::Hidden,
-                        (true, true) => desktop_pointer::Request::At((icon.x, icon.y)),
-                        (true, false) => desktop_pointer::Request::Default,
-                    })
-                    .collect();
+            // XP Luna: the desktop IS a mapping icon -> grid cell. The
+            // placement of every icon derives from that mapping only (never
+            // from recipe pixels, a displaced hover or a free position); a
+            // held icon floats without taking a cell. Saved positions that
+            // are not free cells are normalized and written back, so what
+            // is saved is exactly what is drawn.
+            let luna = if self.recipe.id == "xp-luna-columns" {
+                self.luna_requests(index, true)
+            } else {
+                None
+            };
+            let placement = if let Some((requests, saved, size)) = luna {
                 let arranged = desktop_pointer::arrange(
                     &requests,
                     desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height),
-                    (width, height),
+                    size,
                     self.recipe.top,
                     self.recipe.height,
                 );
-                for (slot, cell) in arranged.iter().enumerate() {
-                    if let Some(cell) = *cell {
-                        if saved && (local_icons[slot].x, local_icons[slot].y) != cell {
-                            luna_writeback.push((slot, cell));
+                if let (true, Some(name)) = (saved, name.as_deref()) {
+                    for (slot, cell) in arranged.iter().enumerate() {
+                        let Some(cell) = *cell else { continue };
+                        let held = matches!(requests[slot], desktop_pointer::Request::Floating(_));
+                        let stored = self
+                            .icon_outputs
+                            .for_output(name, requests.len())
+                            .and_then(|positions| positions.get(slot))
+                            .map(|c| (c.x, c.y));
+                        if !held && stored != Some(cell) {
+                            let coords = icon_positions::Coordinates {
+                                x: cell.0,
+                                y: cell.1,
+                            };
+                            if self
+                                .icon_outputs
+                                .set(name, &self.recipe.desktop_icons, slot, coords)
+                                .is_ok()
+                            {
+                                self.icon_position_dirty = true;
+                            }
                         }
-                        (local_icons[slot].x, local_icons[slot].y) = (cell.0, cell.1);
                     }
                 }
-            }
-            if let Some(name) = name.as_deref() {
-                for (slot, cell) in luna_writeback {
-                    let coords = icon_positions::Coordinates {
-                        x: cell.0,
-                        y: cell.1,
-                    };
-                    if self
-                        .icon_outputs
-                        .set(name, &self.recipe.desktop_icons, slot, coords)
-                        .is_ok()
-                    {
-                        self.icon_position_dirty = true;
-                    }
-                }
-            }
-            let layer = &self.icon_layers[index];
-            let placement = if let Some(composition) = &self.recipe.composition {
-                desktop_layout::compose_visible(
-                    &local_icons,
-                    &visible,
-                    composition,
-                    width,
-                    height,
-                    self.recipe.top,
-                    self.recipe.height,
-                    self.recipe
-                        .compact
-                        .as_ref()
-                        .map_or(720, |(threshold, _)| *threshold),
-                )
-                .0[layer.recipe_index]
+                arranged[self.icon_layers[index].recipe_index]
             } else {
-                desktop_layout::place_visible(
-                    &local_icons,
-                    &visible,
-                    width,
-                    height,
-                    self.recipe.top,
-                    self.recipe.height,
-                )[layer.recipe_index]
+                let mut local_icons = self.recipe.desktop_icons.clone();
+                if let Some(positions) = name
+                    .as_deref()
+                    .and_then(|name| self.icon_outputs.for_output(name, local_icons.len()))
+                {
+                    for (icon, position) in local_icons.iter_mut().zip(positions) {
+                        (icon.x, icon.y) = (position.x, position.y);
+                    }
+                }
+                let visible: Vec<_> = (0..local_icons.len())
+                    .map(|icon| {
+                        self.icon_outputs.visible_on(
+                            icon,
+                            name.as_deref(),
+                            self.icon_layers[index].bound_output.is_none(),
+                            &connected,
+                        )
+                    })
+                    .collect();
+                let recipe_index = self.icon_layers[index].recipe_index;
+                if let Some(composition) = &self.recipe.composition {
+                    desktop_layout::compose_visible(
+                        &local_icons,
+                        &visible,
+                        composition,
+                        width,
+                        height,
+                        self.recipe.top,
+                        self.recipe.height,
+                        self.recipe
+                            .compact
+                            .as_ref()
+                            .map_or(720, |(threshold, _)| *threshold),
+                    )
+                    .0[recipe_index]
+                } else {
+                    desktop_layout::place_visible(
+                        &local_icons,
+                        &visible,
+                        width,
+                        height,
+                        self.recipe.top,
+                        self.recipe.height,
+                    )[recipe_index]
+                }
             };
             let restored = {
                 let layer = &mut self.icon_layers[index];
@@ -9466,6 +9692,19 @@ impl RicePlate {
             self.hovered_widget = None;
         }
         self.reflow_file_layers();
+        if self.recipe.id == "xp-luna-columns"
+            && std::env::var("RICEBOWL_DE_TRACE_DESKTOP").as_deref() == Ok("1")
+        {
+            // What is drawn, by recipe slot (primary output), for the smoke.
+            let icons: Vec<_> = self
+                .icon_layers
+                .iter()
+                .filter(|layer| layer.bound_output.is_none())
+                .map(|layer| (layer.recipe_index, layer.placed))
+                .collect();
+            let files: Vec<_> = self.file_layers.iter().map(|layer| layer.placed).collect();
+            trace_desktop(format_args!("layout icons={icons:?} files={files:?}"));
+        }
     }
 
     fn grouped_tasks(&self) -> Vec<TaskGroup> {
@@ -15568,20 +15807,23 @@ impl KeyboardHandler for RicePlate {
                     self.activate_action(&action, qh);
                 }
                 Keysym::Left | Keysym::Right | Keysym::Up | Keysym::Down => {
-                    let coords = self.icon_coordinates(index);
-                    let (mut x, mut y) = (coords.x, coords.y);
-                    match event.keysym {
-                        Keysym::Left => x = x.saturating_sub(16),
-                        Keysym::Right => {
-                            x = x.saturating_add(16).min(desktop_layout::MAX_SAVED_POSITION)
+                    // One grid cell per key press; a blocked or off-screen
+                    // neighbour leaves the icon where it is.
+                    if let Some((x, y)) = self.icon_layers[index].placed {
+                        let (step_x, step_y) = (
+                            recipe::ICON_WIDTH + desktop_pointer::GRID_GAP,
+                            recipe::ICON_HEIGHT + desktop_pointer::GRID_GAP,
+                        );
+                        let wanted = match event.keysym {
+                            Keysym::Left => x.checked_sub(step_x).map(|x| (x, y)),
+                            Keysym::Right => Some((x + step_x, y)),
+                            Keysym::Up => y.checked_sub(step_y).map(|y| (x, y)),
+                            _ => Some((x, y + step_y)),
+                        };
+                        if let Some(wanted) = wanted {
+                            self.step_icon_to_cell(index, wanted);
                         }
-                        Keysym::Up => y = y.saturating_sub(16),
-                        Keysym::Down => {
-                            y = y.saturating_add(16).min(desktop_layout::MAX_SAVED_POSITION)
-                        }
-                        _ => unreachable!(),
                     }
-                    self.move_icon(index, (x, y));
                 }
                 Keysym::F6 => self.assign_icon_to_next_output(index),
                 Keysym::F7 => self.mirror_icon_on_all_outputs(index),
@@ -16822,12 +17064,20 @@ impl PointerHandler for RicePlate {
                         };
                         let desired =
                             desktop_layout::dragged_to(current, drag.anchor, event.position);
+                        let mut newly_moved = false;
                         if desired.0.abs_diff(drag.started.0) + desired.1.abs_diff(drag.started.1)
                             >= 6
                         {
+                            newly_moved = !drag.moved;
                             drag.moved = true;
                         }
-                        if drag.moved && desired != current {
+                        let moved = drag.moved;
+                        if newly_moved {
+                            // Freeze every file at the cell it shows, so
+                            // nothing slides into the cell this one leaves.
+                            self.freeze_file_cells();
+                        }
+                        if moved && desired != current {
                             let output = self.file_layers[index]
                                 .bound_output
                                 .as_ref()
@@ -16874,7 +17124,9 @@ impl PointerHandler for RicePlate {
                             if drag.moved {
                                 self.file_pressed = None;
                                 self.file_last_click = None;
-                                self.transfer_file_drag(&drag, event.position, qh);
+                                if !self.transfer_file_drag(&drag, event.position, qh) {
+                                    self.settle_file_on_cell(&drag.key);
+                                }
                                 self.persist_file_drag(&drag.original_positions, qh);
                                 if std::env::var("RICEBOWL_DE_TRACE_FILES").as_deref() == Ok("1") {
                                     eprintln!("RicePlate: XDG file icon drop committed");
@@ -16964,6 +17216,7 @@ impl PointerHandler for RicePlate {
                                     index,
                                     anchor: event.position,
                                     started: position,
+                                    hover: position,
                                     moved: false,
                                     original_positions: self.icon_outputs.clone(),
                                 });
@@ -16993,7 +17246,18 @@ impl PointerHandler for RicePlate {
                                 let output = layer.bound_output.clone().or(layer.output.clone());
                                 self.open_gesture_keyboard_focus(surface, output, qh);
                             }
-                            if moved && desired != current {
+                            if moved && self.recipe.id == "xp-luna-columns" {
+                                if first_move {
+                                    self.luna_materialize_for_drag(index);
+                                    self.freeze_file_cells();
+                                }
+                                if desired != current || first_move {
+                                    if let Some(drag) = self.icon_drag.as_mut() {
+                                        drag.hover = desired;
+                                    }
+                                    self.reflow_icons();
+                                }
+                            } else if moved && desired != current {
                                 self.move_icon(index, desired);
                             }
                         }
@@ -17040,21 +17304,35 @@ impl PointerHandler for RicePlate {
                                                 .or(self.primary_output.as_ref())
                                                 .and_then(|output| self.logical_output_size(output))
                                                 .is_some_and(|size| {
-                                                    desktop_pointer::outside_output(
+                                                    // A release is reported relative to the
+                                                    // surface as the compositor last saw it,
+                                                    // which lags a moved icon. The held icon
+                                                    // and its grab offset are authoritative.
+                                                    let at = if self.recipe.id == "xp-luna-columns" {
+                                                        (
+                                                            f64::from(drag.hover.0) + drag.anchor.0,
+                                                            f64::from(drag.hover.1) + drag.anchor.1,
+                                                        )
+                                                    } else {
                                                         (
                                                             f64::from(placed.0) + event.position.0,
                                                             f64::from(placed.1) + event.position.1,
-                                                        ),
-                                                        size,
-                                                    )
+                                                        )
+                                                    };
+                                                    desktop_pointer::outside_output(at, size)
                                                 })
                                         });
                                     if outside {
                                         // Released beyond the output: cancel the move.
                                         trace_desktop(format_args!("icon drag cancelled"));
-                                        self.move_icon(index, drag.started);
+                                        if self.recipe.id == "xp-luna-columns" {
+                                            // Nothing was saved while held.
+                                            self.reflow_icons();
+                                        } else {
+                                            self.move_icon(index, drag.started);
+                                        }
                                     } else {
-                                        self.snap_icon_to_grid(index);
+                                        self.snap_icon_to_grid(index, drag.hover);
                                     }
                                     self.save_icon_positions();
                                 }

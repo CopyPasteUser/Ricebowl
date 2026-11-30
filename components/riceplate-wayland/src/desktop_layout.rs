@@ -870,8 +870,43 @@ pub fn place_files_on_grid(
     // Cap both dimensions even if the compositor reports absurd geometry.
     let max_x = max_x.min(MAX_SAVED_POSITION);
     let max_y = max_y.min(MAX_SAVED_POSITION);
+    if snap_grid {
+        // The Luna desktop is a mapping item -> cell. A remembered position
+        // that already is a free cell is authoritative and is placed first,
+        // so a held, legacy or colliding position can never push a settled
+        // file away; only those remaining are snapped, in entry order.
+        let grid = crate::desktop_pointer::Grid::luna(panel_top, panel_height);
+        for (index, entry) in entries.iter().take(inventory::MAX_VISIBLE).enumerate() {
+            if !saved.visible_on(&entry.key, output_name, is_primary, connected) {
+                continue;
+            }
+            let Some(at) = saved
+                .coordinates(&entry.key, output_name)
+                .map(|p| (p.x, p.y))
+            else {
+                continue;
+            };
+            let rect = Rect {
+                x: at.0,
+                y: at.1,
+                w: ICON_WIDTH,
+                h: ICON_HEIGHT,
+            };
+            if grid.on_grid(at)
+                && at.0 <= max_x
+                && at.1 >= upper
+                && at.1 <= max_y
+                && occupied.iter().all(|other| !rect.intersects(*other))
+            {
+                result[index] = Some(at);
+                occupied.push(rect);
+            }
+        }
+    }
     for (index, entry) in entries.iter().take(inventory::MAX_VISIBLE).enumerate() {
-        if !saved.visible_on(&entry.key, output_name, is_primary, connected) {
+        if result[index].is_some()
+            || !saved.visible_on(&entry.key, output_name, is_primary, connected)
+        {
             continue;
         }
         let is_free = |x: u32, y: u32, occupied: &[Rect]| {
@@ -990,6 +1025,34 @@ mod desktop_file_layout_tests {
                     || y.abs_diff(oy) >= ICON_HEIGHT));
             }
         }
+    }
+
+    #[test]
+    fn a_held_file_never_displaces_a_settled_file_on_the_luna_grid() {
+        let entries = files(3);
+        let outputs = ["eDP-1".to_string()];
+        let grid = crate::desktop_pointer::Grid::luna(true, 40);
+        let (home, hover) = ((grid.origin.0, grid.origin.1), (grid.origin.0 + 5, grid.origin.1 + 7));
+        let mut saved = file_state::FilePositions::default();
+        let set = |saved: &mut file_state::FilePositions, index: usize, at: (u32, u32)| {
+            saved
+                .set(
+                    &entries[index].key,
+                    "eDP-1",
+                    crate::icon_positions::Coordinates { x: at.0, y: at.1 },
+                )
+                .unwrap();
+        };
+        // File 0 is held (raw pixels) over the cell file 2 has settled on.
+        set(&mut saved, 0, hover);
+        set(&mut saved, 1, (home.0 + 112, home.1));
+        set(&mut saved, 2, home);
+        let placed = place_files_on_grid(
+            &entries, &saved, "eDP-1", true, &outputs, &[], 1024, 768, true, 40, true,
+        );
+        assert_eq!(placed[2], Some(home), "settled file moved");
+        assert_eq!(placed[1], Some((home.0 + 112, home.1)), "settled file moved");
+        assert!(placed[0].is_some_and(|cell| grid.on_grid(cell) && cell != home));
     }
 
     #[test]

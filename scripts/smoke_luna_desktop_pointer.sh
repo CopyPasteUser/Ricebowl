@@ -11,7 +11,11 @@
 #  * Escape during a rubber band cancels it and restores the selection;
 #  * an icon follows the pointer while dragged and snaps to the Luna grid on
 #    drop, and the position persists in the private layout file;
-#  * the desktop menu's Refresh and New Folder act for real.
+#  * the desktop menu's Refresh and New Folder act for real;
+#  * one model icon -> grid cell: after every drag/drop (away, onto an occupied
+#    cell, back, files and shortcuts) each item is on one grid cell, the saved
+#    layout equals what is drawn, and no other item moves
+#    (scripts/luna_desktop_layout_check.py).
 # Disposable HOME/XDG/runtime; only processes started here are stopped; every
 # phase is bounded by timeout. Usage: smoke_luna_desktop_pointer.sh [OUTDIR]
 set -eu
@@ -243,5 +247,49 @@ PY
     held=$!; wait "$held"; held=
     sleep 0.6
     layout_check "low-onto-high" 1 8 104
-    echo "desktop-pointer ($tag): wallpaper, select, menus, rubber band, Escape, drag+snap PASS"
+    # ---- One model: desktop files share the grid with the shortcuts. After
+    # EVERY step the drawn layout (real RicePlate trace) must have each item on
+    # exactly one grid cell, the saved file must equal what is drawn, and no
+    # item other than the one moved may change cell.
+    for n in 1 2 3 4; do : > "$XDG_DESKTOP_DIR/doc$n.txt"; done
+    sleep 2
+    log="$runtime/native.log"; saved="$XDG_CONFIG_HOME/ricebowl/native-icon-positions/xp-luna-columns.json"
+    lay() { python3 "$root/scripts/luna_desktop_layout_check.py" "$@" || fail "layout model: $*"; }
+    drag() { # from-x from-y to-x to-y
+        WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to "$3" "$4" "$1" "$2" 1024 768 >"$runtime/drag-model.log" 2>&1 &
+        held=$!; wait "$held"; held=
+        sleep 0.8
+    }
+    # Freeze the starting layout (settled by the drops above).
+    lay check "$log" "$saved" --save "$runtime/snap0.json" >/dev/null
+    home0=$(lay center "$log" 0)
+    # 1. Drag icon 0 away to an empty cell.
+    drag $(lay center "$log" 0) $(lay free "$log")
+    lay check "$log" "$saved" --prev "$runtime/snap0.json" --moved 0 --save "$runtime/snap1.json" >/dev/null
+    [ "$(lay center "$log" 0)" != "$home0" ] || fail "icon 0 did not leave its cell"
+    # 2. Drag icon 3 onto the occupied cell of icon 1: nearest free cell, icon 1 stays.
+    drag $(lay center "$log" 3) $(lay center "$log" 1)
+    lay check "$log" "$saved" --prev "$runtime/snap1.json" --moved 3 --save "$runtime/snap2.json" >/dev/null
+    # 3. Drag icon 0 back to its original cell. Icon 3 may have taken it (the
+    # nearest free cell): then icon 0 takes the nearest free cell instead; no
+    # cell is reserved, nobody else moves. Then away-and-back to a FREE cell
+    # must return to exactly that cell.
+    drag $(lay center "$log" 0) $home0
+    lay check "$log" "$saved" --prev "$runtime/snap2.json" --moved 0 --save "$runtime/snap2b.json" >/dev/null
+    cell0=$(lay center "$log" 0)
+    drag $cell0 $(lay free "$log")
+    lay check "$log" "$saved" --prev "$runtime/snap2b.json" --moved 0 --save "$runtime/snap2c.json" >/dev/null
+    drag $(lay center "$log" 0) $cell0
+    lay check "$log" "$saved" --prev "$runtime/snap2b.json" --moved "" --save "$runtime/snap3.json" >/dev/null
+    [ "$(lay center "$log" 0)" = "$cell0" ] || fail "icon 0 did not return to its own free cell"
+    # 4. A file dropped on the cell of a shortcut, and a shortcut dropped on the cell of a file.
+    drag $(lay fileat "$log" 0) $(lay center "$log" 2)
+    lay check "$log" "$saved" --prev "$runtime/snap3.json" --moved f0 --save "$runtime/snap4.json" >/dev/null
+    drag $(lay center "$log" 2) $(lay fileat "$log" 1)
+    lay check "$log" "$saved" --prev "$runtime/snap4.json" --moved 2 --save "$runtime/snap5.json" >/dev/null
+    # 5. A new file arriving (refresh) and a restart-equivalent reflow move nobody.
+    : > "$XDG_DESKTOP_DIR/zz-last.txt"
+    sleep 2
+    lay check "$log" "$saved" --prev "$runtime/snap5.json" --moved "" >/dev/null
+    echo "desktop-pointer ($tag): wallpaper, select, menus, rubber band, Escape, drag+snap, one-model grid PASS"
 ' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$root"

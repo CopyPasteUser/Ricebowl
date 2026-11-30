@@ -153,6 +153,14 @@ impl Grid {
             self.origin.1 + row * self.cell.1,
         )
     }
+
+    /// Is this pixel position exactly the origin of a grid cell?
+    pub fn on_grid(&self, position: (u32, u32)) -> bool {
+        position.0 >= self.origin.0
+            && position.1 >= self.origin.1
+            && (position.0 - self.origin.0) % self.cell.0 == 0
+            && (position.1 - self.origin.1) % self.cell.1 == 0
+    }
 }
 
 /// Snap a dropped icon to the nearest free grid cell fully inside the output
@@ -222,14 +230,20 @@ pub enum Request {
     Hidden,
     /// No saved position: first free cell, top-left, filled column-major.
     Default,
-    /// Saved or dragged position: nearest free cell.
+    /// Saved position: nearest free cell.
     At((u32, u32)),
+    /// An icon being dragged: drawn at this pixel position (clamped to the
+    /// work area) and it takes NO cell, so it never displaces another icon.
+    Floating((u32, u32)),
 }
 
-/// Put every shown icon on its own grid cell. Saved positions keep priority
-/// (index order) and are snapped to the nearest free cell; icons without one
-/// then fill the remaining cells top-to-bottom, then left-to-right. An icon
-/// stays None when the output has no free cell left.
+/// The single placement model of the Luna desktop: every shown icon maps to
+/// exactly one grid cell. Saved cells keep priority (index order; a position
+/// that is not free or not on the grid is snapped to the nearest free cell),
+/// icons without one then fill the remaining cells top-to-bottom, then
+/// left-to-right. A floating (dragged) icon takes no cell. An icon stays None
+/// when the output has no free cell left. Everything drawn, hit-tested,
+/// occupied or saved derives from this result.
 pub fn arrange(
     requests: &[Request],
     grid: Grid,
@@ -242,11 +256,27 @@ pub fn arrange(
         return result;
     };
     let mut taken: Vec<(u32, u32)> = Vec::new();
+    // Positions that already are a free cell win before any snapped one, so a
+    // legacy or colliding position can never push a well-placed icon away.
+    for (index, request) in requests.iter().enumerate() {
+        if let Request::At(at) = request {
+            if grid.on_grid(*at)
+                && at.0 <= grid.cell_position(cols, 0).0
+                && at.1 <= grid.cell_position(0, rows).1
+                && cell_free(*at, &taken)
+            {
+                taken.push(*at);
+                result[index] = Some(*at);
+            }
+        }
+    }
     for (index, request) in requests.iter().enumerate() {
         if let Request::At(drop) = request {
-            if let Some(cell) = snap(grid, *drop, output, panel_top, panel_height, &taken) {
-                taken.push(cell);
-                result[index] = Some(cell);
+            if result[index].is_none() {
+                if let Some(cell) = snap(grid, *drop, output, panel_top, panel_height, &taken) {
+                    taken.push(cell);
+                    result[index] = Some(cell);
+                }
             }
         }
     }
@@ -263,7 +293,41 @@ pub fn arrange(
             result[index] = Some(cell);
         }
     }
+    let max = grid.cell_position(cols, rows);
+    for (index, request) in requests.iter().enumerate() {
+        if let Request::Floating((x, y)) = request {
+            result[index] = Some((
+                (*x).clamp(grid.origin.0, max.0),
+                (*y).clamp(grid.origin.1, max.1),
+            ));
+        }
+    }
     result
+}
+
+/// The cell a dropped icon takes: the nearest cell free of every OTHER icon
+/// (as `arrange` places them) and of `blocked` pixel positions (other desktop
+/// items, such as file icons, that share the grid). None when the output
+/// cannot hold one more icon.
+pub fn drop_cell(
+    requests: &[Request],
+    index: usize,
+    drop: (u32, u32),
+    blocked: &[(u32, u32)],
+    grid: Grid,
+    output: (u32, u32),
+    panel_top: bool,
+    panel_height: u32,
+) -> Option<(u32, u32)> {
+    let mut others = requests.to_vec();
+    *others.get_mut(index)? = Request::Hidden;
+    let mut occupied: Vec<(u32, u32)> =
+        arrange(&others, grid, output, panel_top, panel_height)
+            .into_iter()
+            .flatten()
+            .collect();
+    occupied.extend_from_slice(blocked);
+    snap(grid, drop, output, panel_top, panel_height, &occupied)
 }
 
 #[cfg(test)]
@@ -467,45 +531,111 @@ mod tests {
         assert_eq!(got.iter().flatten().count(), 1);
     }
 
-    #[test]
-    fn move_sequences_keep_every_icon_on_a_distinct_grid_cell() {
-        let grid = Grid::luna(false, 30);
-        let out = (1024, 768);
-        let mut cells: Vec<(u32, u32)> =
-            arrange(&[Request::Default; 6], grid, out, false, 30).into_iter().flatten().collect();
-        assert_eq!(cells.len(), 6);
-        // Drag icon 0 away and back, onto icon 1, next to icon 2, far away.
-        let drops = [
-            (0, (500, 300)),
-            (0, (8, 8)),
-            (0, (10, 100)),
-            (3, (cells[2].0 + 5, cells[2].1 + 40)),
-            (4, (cells[4].0 + 3, cells[4].1 + 3)),
-            (5, (2000, 2000)),
-        ];
-        for (icon, drop) in drops {
-            let others: Vec<_> =
-                cells.iter().enumerate().filter(|(i, _)| *i != icon).map(|(_, c)| *c).collect();
-            cells[icon] = snap(grid, drop, out, false, 30, &others).unwrap();
-            let again: Vec<_> = arrange(
-                &cells.iter().map(|c| Request::At(*c)).collect::<Vec<_>>(),
-                grid, out, false, 30,
-            )
-            .into_iter()
-            .flatten()
+    /// The whole desktop is `store`: icon -> saved request. Nothing else.
+    fn assert_invariant(
+        store: &[Request],
+        grid: Grid,
+        out: (u32, u32),
+        panel: u32,
+        capacity: usize,
+    ) -> Vec<(u32, u32)> {
+        let drawn = arrange(store, grid, out, false, panel);
+        let cells: Vec<_> = drawn.iter().flatten().copied().collect();
+        let shown = store.iter().filter(|r| **r != Request::Hidden).count();
+        assert_eq!(cells.len(), shown.min(capacity), "icon lost or invented");
+        for (i, a) in cells.iter().enumerate() {
+            assert!(grid.on_grid(*a), "off-grid {a:?}");
+            for b in &cells[i + 1..] {
+                assert_ne!(a, b, "two icons on one cell");
+            }
+        }
+        // What is saved is exactly what is drawn: re-arranging the drawn
+        // mapping is a fixed point (refresh and restart cannot move icons).
+        let saved: Vec<_> = drawn
+            .iter()
+            .map(|p| p.map_or(Request::Hidden, Request::At))
             .collect();
-            assert_eq!(again, cells, "arrange must be a fixed point after {drop:?}");
-            for (a, ca) in cells.iter().enumerate() {
-                assert_eq!((ca.0 - 8) % 112, 0);
-                assert_eq!((ca.1 - 8) % 96, 0);
-                for cb in &cells[a + 1..] {
-                    assert_ne!(ca, cb);
+        assert_eq!(arrange(&saved, grid, out, false, panel), drawn);
+        cells
+    }
+
+    #[test]
+    fn random_move_sequences_keep_one_icon_per_cell_and_never_move_others() {
+        // (output, icons, capacity): roomy, wide, and overfull outputs.
+        for (out, count, capacity) in [
+            ((1024u32, 768u32), 9usize, 9usize),
+            ((1366, 768), 14, 14),
+            ((340, 330), 12, 9),
+        ] {
+            let grid = Grid::luna(false, 30);
+            let mut seed = 0x2545_f491_4f6c_dd1du64 ^ u64::from(out.0);
+            let mut next = move |bound: u32| {
+                seed = seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                ((seed >> 33) as u32) % bound
+            };
+            let mut store = vec![Request::Default; count];
+            assert_invariant(&store, grid, out, 30, capacity);
+            // Materialize the default arrangement exactly as drawn.
+            store = arrange(&store, grid, out, false, 30)
+                .into_iter()
+                .map(|p| p.map_or(Request::Hidden, Request::At))
+                .collect();
+            for step in 0..500 {
+                let drawn = arrange(&store, grid, out, false, 30);
+                let shown: Vec<usize> = (0..count).filter(|i| drawn[*i].is_some()).collect();
+                let icon = shown[next(shown.len() as u32) as usize];
+                let drop = match next(4) {
+                    // Anywhere, even beyond the output.
+                    0 => (next(out.0 + 200), next(out.1 + 200)),
+                    1 => {
+                        // Onto another icon's cell, off by a few pixels.
+                        let other = shown[next(shown.len() as u32) as usize];
+                        let c = drawn[other].unwrap();
+                        (c.0 + next(60), c.1 + next(60))
+                    }
+                    // Away-and-back lands on its own cell.
+                    2 => drawn[icon].unwrap(),
+                    _ => (next(150), next(150)),
+                };
+                // Hovering: nobody but the dragged icon is drawn elsewhere.
+                let mut hover = store.clone();
+                hover[icon] = Request::Floating(drop);
+                let during = arrange(&hover, grid, out, false, 30);
+                for other in shown.iter().filter(|i| **i != icon) {
+                    assert_eq!(during[*other], drawn[*other], "step {step}: hover moved {other}");
+                }
+                // Drop (a full output has no free cell: nothing changes).
+                if let Some(cell) = drop_cell(&store, icon, drop, &[], grid, out, false, 30) {
+                    store[icon] = Request::At(cell);
+                }
+                assert_invariant(&store, grid, out, 30, capacity);
+                let drawn_after = arrange(&store, grid, out, false, 30);
+                for other in shown.iter().filter(|i| **i != icon) {
+                    assert_eq!(
+                        drawn_after[*other], drawn[*other],
+                        "step {step}: drop moved {other}"
+                    );
                 }
             }
         }
-        // Dropping back on its own freed origin cell returns exactly there.
-        let home = cells[1];
-        let others: Vec<_> = cells.iter().copied().filter(|c| *c != home).collect();
-        assert_eq!(snap(grid, (home.0 + 9, home.1 + 7), out, false, 30, &others), Some(home));
+    }
+
+    #[test]
+    fn dropping_on_an_occupied_cell_takes_the_nearest_free_cell() {
+        let grid = Grid::luna(false, 30);
+        let out = (1024, 768);
+        let store: Vec<_> = arrange(&[Request::Default; 4], grid, out, false, 30)
+            .into_iter()
+            .map(|p| Request::At(p.unwrap()))
+            .collect();
+        // Icon 0 dropped on icon 1's cell.
+        let cell = drop_cell(&store, 0, (8, 104), &[], grid, out, false, 30).unwrap();
+        assert_ne!(cell, (8, 104));
+        assert!(grid.on_grid(cell));
+        // A blocked position (a file icon) is never taken either.
+        let blocked = drop_cell(&store, 0, (8, 8), &[(8, 8)], grid, out, false, 30).unwrap();
+        assert_ne!(blocked, (8, 8));
     }
 }
