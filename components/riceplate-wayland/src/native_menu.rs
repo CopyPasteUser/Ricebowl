@@ -15,6 +15,7 @@ use crate::{
     recent_documents::{self, Document, Recent},
     recipe::{MenuContentKind, MenuPresentation, NativeMenu, StartMenu},
     start_backends::{self, Printers},
+    ui_language::Language,
 };
 
 pub const WIDTH: u32 = 320;
@@ -322,6 +323,33 @@ fn header_hit(x: f64, y: f64, size: (u32, u32)) -> Option<Hit> {
     })
 }
 
+/// XP-era German wording for the Luna Start menu (decision D8: the audit's
+/// proposal). `None` means the English label is also used in German.
+fn german_start_label(action: &str) -> Option<&'static str> {
+    Some(match action {
+        "internet" => "Internet",
+        "email" => "E-Mail",
+        "applications" => "Alle Programme",
+        "settings" => "Systemsteuerung",
+        "help" => "Hilfe und Support",
+        "run" => "Ausf\u{fc}hren...",
+        "documents" => "Eigene Dateien",
+        "computer" => "Arbeitsplatz",
+        "pictures" => "Eigene Bilder",
+        "music" => "Eigene Musik",
+        "recent-documents" => "Zuletzt verwendete Dokumente",
+        "printers" => "Drucker und Faxger\u{e4}te",
+        "search" => "Suchen",
+        "network" => "Netzwerkumgebung",
+        "notifications" => "Benachrichtigungen",
+        "turn-off" => "Ausschalten",
+        "log-off" => "Abmelden",
+        "lock" => "Sperren",
+        "terminal" => "Terminal",
+        _ => return None,
+    })
+}
+
 /// XP's `MenuShowDelay` default: a submenu opens after the pointer rests
 /// on its anchor this long, so a diagonal move to another row is not hijacked.
 pub const CASCADE_OPEN_DELAY: Duration = Duration::from_millis(400);
@@ -335,6 +363,8 @@ pub enum Cascade {
 
 #[derive(Debug, Default)]
 pub struct MenuState {
+    /// UI language snapshot (session start); the existing `ui_language` catalog.
+    pub language: Language,
     /// Anchor the pointer rests on, and when its cascade opens.
     hover_pending: Option<(Cascade, Instant)>,
     pub visible: bool,
@@ -379,6 +409,11 @@ impl MenuState {
             frequency,
             ..Self::default()
         }
+    }
+
+    pub fn with_language(mut self, language: Language) -> Self {
+        self.language = language;
+        self
     }
 
     pub fn recent_apps(&self) -> &[String] {
@@ -479,6 +514,11 @@ impl MenuState {
         action: &'a str,
         logout_enabled: bool,
     ) -> &'a str {
+        if menu.start.is_some() && self.language == Language::German {
+            if let Some(label) = german_start_label(action) {
+                return label;
+            }
+        }
         if menu.start.is_some() {
             // Short painted forms for the narrow 320px bridge raster; the full
             // action_label() names remain for search and AT-SPI.
@@ -508,6 +548,28 @@ impl MenuState {
             "Log out (unavailable)"
         } else {
             self.label(action)
+        }
+    }
+
+    /// A UI-owned label in the session language (existing `ui_language`).
+    pub fn ui(&self, english: &'static str, german: &'static str) -> &'static str {
+        self.language.label(english, german)
+    }
+
+    /// All Programs group name in the session language.
+    pub fn category_label(&self, category: Category) -> &'static str {
+        match (self.language, category) {
+            (Language::English, _) => category.label(),
+            (Language::German, Category::Accessories) => "Zubeh\u{f6}r",
+            (Language::German, Category::Education) => "Bildung",
+            (Language::German, Category::Games) => "Spiele",
+            (Language::German, Category::Graphics) => "Grafik",
+            (Language::German, Category::Internet) => "Internet",
+            (Language::German, Category::Multimedia) => "Multimedia",
+            (Language::German, Category::Office) => "B\u{fc}ro",
+            (Language::German, Category::Programming) => "Entwicklung",
+            (Language::German, Category::SystemTools) => "Systemwerkzeuge",
+            (Language::German, Category::Other) => "Sonstige",
         }
     }
 
@@ -4685,6 +4747,42 @@ mod tests {
         // Typing filters installed apps and Enter on the result launches it.
         assert!(state.keyboard_text("app 2", false, false));
         assert_eq!(state.current_action(menu), Some("desktop:demo-2.desktop"));
+    }
+
+    #[test]
+    fn german_session_paints_xp_german_start_labels_and_categories() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState {
+            language: Language::German,
+            ..MenuState::default()
+        };
+        assert_eq!(
+            state.visible_label(menu, "applications", true),
+            "Alle Programme"
+        );
+        assert_eq!(state.visible_label(menu, "log-off", true), "Abmelden");
+        assert_eq!(state.visible_label(menu, "turn-off", true), "Ausschalten");
+        assert_eq!(
+            state.visible_label(menu, "settings", true),
+            "Systemsteuerung"
+        );
+        assert_eq!(state.category_label(Category::Accessories), "Zubeh\u{f6}r");
+        assert_eq!(state.ui("Lock", "Sperren"), "Sperren");
+        // Installed app names are never translated.
+        state.replace_apps(demo_apps(1));
+        assert_eq!(
+            state.visible_label(menu, "desktop:demo-0.desktop", true),
+            "Demo App 0"
+        );
+        // English stays the default and the fallback.
+        state.language = Language::English;
+        assert_eq!(
+            state.visible_label(menu, "applications", true),
+            "All Programs"
+        );
+        assert_eq!(state.visible_label(menu, "log-off", true), "Log Off");
+        assert_eq!(state.category_label(Category::Games), "Games");
     }
 
     #[test]

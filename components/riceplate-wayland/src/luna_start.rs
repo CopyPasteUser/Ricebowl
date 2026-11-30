@@ -395,6 +395,7 @@ fn footer(
     palette: MenuPalette,
     hovered: Option<Hit>,
     logout: bool,
+    language: crate::ui_language::Language,
 ) {
     let top = native_menu::LUNA_FOOTER_Y;
     let (y0, y1) = (c.px(top), c.px(native_menu::HEIGHT));
@@ -415,7 +416,7 @@ fn footer(
         (
             native_menu::LUNA_LOCK_RECT,
             Hit::FooterLock,
-            "Lock",
+            language.label("Lock", "Sperren"),
             0xff3d_70be_u32,
             0_u8,
             true,
@@ -423,7 +424,7 @@ fn footer(
         (
             native_menu::LUNA_START_LOGOFF_RECT,
             Hit::FooterLogout,
-            "Log Off",
+            language.label("Log Off", "Abmelden"),
             0xffb7_7a12,
             1,
             logout,
@@ -431,7 +432,7 @@ fn footer(
         (
             native_menu::LUNA_START_TURNOFF_RECT,
             Hit::FooterTurnOff,
-            "Turn Off Computer",
+            language.label("Turn Off Computer", "Ausschalten"),
             0xffc2_3a22,
             2,
             true,
@@ -601,7 +602,7 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
                         tile.x + 30,
                         ty + th / 2.0,
                         tile.width.saturating_sub(56),
-                        "All Programs",
+                        state.ui("All Programs", "Alle Programme"),
                         TEXT_PX,
                         true,
                         fg,
@@ -696,7 +697,7 @@ fn flyouts(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
             match row {
                 FlyoutRow::Category(category, count) => {
                     c.action_icon("applications", selected, f64::from(rx) + 3.0, icon_y, 14.0);
-                    let label = category.label();
+                    let label = state.category_label(*category);
                     let _ = count;
                     c.text(fonts, rx + 22, center, rw - 36, label, TEXT_PX, false, fg);
                     submenu_arrow(c, rx + rw - 9, ry + rh / 2, fg);
@@ -915,6 +916,7 @@ pub fn paint(pixels: &mut [u8], size: (u32, u32), input: &Inputs<'_>) {
         palette,
         state.footer_hover,
         input.logout_enabled,
+        state.language,
     );
     flyouts(&mut c, input, palette);
 }

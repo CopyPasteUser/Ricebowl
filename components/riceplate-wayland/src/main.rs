@@ -1068,7 +1068,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         calendar_mirrors: Vec::new(),
         active_calendar: None,
         preview_secondary_calendar,
-        menu_state: MenuState::with_pins_and_recents(saved_menu_pins, saved_menu_recents),
+        menu_state: MenuState::with_pins_and_recents(saved_menu_pins, saved_menu_recents)
+            .with_language(ui_language::Language::from_env()),
         start_fonts: None,
         pending_start_outcome: None,
         start_pointer_consumed: false,
