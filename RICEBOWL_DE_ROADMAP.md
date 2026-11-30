@@ -30,6 +30,8 @@ Optional RiceClip/RiceShot P1 features remain outside the core release block.
 
 ### XP Luna phase ([plan](docs/xp-luna-feature-complete-plan.md))
 
+**Daily-driver audit (30 November 2026):** [docs/luna-daily-driver-audit.md](docs/luna-daily-driver-audit.md) ranks what the native Luna session still lacks for daily laptop use. P0 covers power/idle policy, session services (autostart, agents), first-run Luna selection, undeclared runtime tools, safe Log Off/Turn Off and the bare-Super check. Source reading only; no hardware result.
+
 #### LX7–LX9 balloons, lock, XP shortcuts, optional sounds, Waybar rescue fix (29 November 2026; local evidence, no hardware claim)
 
 - **Waybar rescue fix:** `recipes.waybar_config` wrote `font-weight: bold; }}` for every recipe with a styled Start/launcher button. Waybar 0.9.24 (Ubuntu 24.04) rejected the file ("Expected a valid selector") and exited, so a native RicePlate crash left no panel. Fixed. A strict CSS unit test covers every shipped recipe. New local CI step `waybar-recipe-css` starts the real host Waybar for all 11 shipped recipes (Luna with its GTK theme) on labwc 0.7.1 and 0.7.2, with a stray-brace negative control. In this container (no system D-Bus), Waybar's bluetooth module aborts, so that module is dropped for `quick-controls` only.
