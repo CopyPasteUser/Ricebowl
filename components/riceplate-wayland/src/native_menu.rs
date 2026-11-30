@@ -1889,6 +1889,8 @@ pub enum StartKey {
     Right,
     Activate,
     Escape,
+    /// Tab and Shift+Tab: between the Start menu's columns.
+    Tab,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2451,6 +2453,11 @@ impl MenuState {
                 };
             }
             let categories = self.program_categories().len();
+            if key == StartKey::Tab && categories > 0 {
+                self.start.apps_focused = !self.start.apps_focused;
+                self.selected = 0;
+                return Some(StartOutcome::Redraw);
+            }
             if self.start.apps_focused {
                 return match key {
                     StartKey::Left | StartKey::Escape => {
@@ -2506,8 +2513,29 @@ impl MenuState {
                     self.close_flyouts();
                     Some(StartOutcome::Redraw)
                 }
+                StartKey::Tab => {
+                    self.close_flyouts();
+                    return self.start_key(menu, key);
+                }
                 _ => Some(StartOutcome::Redraw),
             };
+        }
+        if self.view == View::Groups && key == StartKey::Tab {
+            // Left column <-> right column, landing on the first tile.
+            let tiles = self.start_tiles(menu);
+            let left = tiles
+                .iter()
+                .find(|tile| tile.index == self.selected)
+                .is_none_or(|tile| tile.x < COLUMNS_SPLIT);
+            let target = tiles
+                .iter()
+                .find(|tile| (tile.x < COLUMNS_SPLIT) != left)
+                .map(|tile| tile.index);
+            if let Some(index) = target {
+                self.selected = index;
+            }
+            self.close_flyouts();
+            return Some(StartOutcome::Redraw);
         }
         if self.view == View::Groups && key == StartKey::Right {
             match self.current_action(menu) {
@@ -4589,6 +4617,74 @@ mod tests {
         assert_eq!(state.hover_deadline(), None);
         // Another anchor still waits for its own delay.
         assert!(state.hover_cascade_anchor(Some(Cascade::Recent), t0));
+    }
+
+    #[test]
+    fn start_tab_moves_between_columns_and_between_cascade_columns() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState::default();
+        state.replace_apps(demo_apps(3));
+        state.open();
+        state.selected = 0;
+        let split = |state: &MenuState| {
+            let tile = state
+                .start_tiles(menu)
+                .into_iter()
+                .find(|tile| tile.index == state.selected)
+                .unwrap();
+            tile.x >= COLUMNS_SPLIT
+        };
+        assert!(!split(&state));
+        assert_eq!(
+            state.start_key(menu, StartKey::Tab),
+            Some(StartOutcome::Redraw)
+        );
+        assert!(split(&state), "Tab lands in the right column");
+        let right = state.selected;
+        state.start_key(menu, StartKey::Tab);
+        assert!(!split(&state), "Tab again returns to the left column");
+        assert_eq!(state.selected, 0);
+        assert_ne!(right, 0);
+        // Inside the All Programs cascade Tab switches category/program column.
+        state.show_programs_cascade();
+        assert!(!state.start.apps_focused);
+        state.start_key(menu, StartKey::Tab);
+        assert!(state.start.apps_focused);
+        state.start_key(menu, StartKey::Tab);
+        assert!(!state.start.apps_focused);
+    }
+
+    #[test]
+    fn start_keyboard_arrows_enter_and_escape_walk_the_cascade_end_to_end() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState::default();
+        state.replace_apps(demo_apps(3));
+        state.open();
+        // Select All Programs, open the cascade with Right.
+        let all = state
+            .start_tiles(menu)
+            .into_iter()
+            .find(|tile| tile.action == "applications")
+            .unwrap()
+            .index;
+        state.selected = all;
+        state.start_key(menu, StartKey::Right);
+        assert!(state.cascade_open());
+        // Right focuses the programs column; Enter (generic path) launches.
+        state.start_key(menu, StartKey::Right);
+        assert!(state.start.apps_focused);
+        assert_eq!(state.current_action(menu), Some("desktop:demo-0.desktop"));
+        state.start_key(menu, StartKey::Down);
+        // Escape closes one level at a time.
+        state.start_key(menu, StartKey::Escape);
+        assert!(state.cascade_open());
+        state.start_key(menu, StartKey::Escape);
+        assert!(!state.cascade_open());
+        // Typing filters installed apps and Enter on the result launches it.
+        assert!(state.keyboard_text("app 2", false, false));
+        assert_eq!(state.current_action(menu), Some("desktop:demo-2.desktop"));
     }
 
     #[test]

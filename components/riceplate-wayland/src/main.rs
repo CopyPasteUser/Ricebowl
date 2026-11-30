@@ -16341,6 +16341,7 @@ impl KeyboardHandler for RicePlate {
                 Keysym::Right => Some(native_menu::StartKey::Right),
                 Keysym::Return | Keysym::KP_Enter => Some(native_menu::StartKey::Activate),
                 Keysym::Escape => Some(native_menu::StartKey::Escape),
+                Keysym::Tab | Keysym::ISO_Left_Tab => Some(native_menu::StartKey::Tab),
                 _ => None,
             };
             if let Some(outcome) = key.and_then(|key| self.menu_state.start_key(menu, key)) {
