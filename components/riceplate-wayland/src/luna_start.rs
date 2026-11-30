@@ -243,6 +243,7 @@ fn icon_action<'a>(state: &'a MenuState, action: &'a str) -> &'a str {
             .default_app(action)
             .map_or("applications", |app| app.action.as_str()),
         "recent-documents" => "documents",
+        file if file.starts_with("file:///") => "documents",
         "network" => "computer",
         "search" => "help",
         "log-off" => "logout",
@@ -623,7 +624,8 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
                         ty + (th - icon) / 2.0,
                         icon,
                     );
-                    let arrow = matches!(tile.action, "recent-documents");
+                    let arrow =
+                        matches!(tile.action, "recent-documents" | "documents" | "settings");
                     let text_x = tile.x + 7 + icon as u32;
                     let width = tile
                         .width
@@ -719,6 +721,32 @@ fn flyouts(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
                     c.action_icon("documents", selected, f64::from(rx) + 3.0, icon_y, 14.0);
                     c.text(fonts, rx + 22, center, rw - 26, name, TEXT_PX, false, fg);
                 }
+                FlyoutRow::Item(item, reason) => {
+                    let fg = if reason.is_some() {
+                        if selected && column.focused {
+                            0xffc8_d4ea
+                        } else {
+                            0xff80_8080
+                        }
+                    } else {
+                        fg
+                    };
+                    c.action_icon(item.icon, selected, f64::from(rx) + 3.0, icon_y, 14.0);
+                    let width = rw - if item.submenu { 36 } else { 26 };
+                    c.text(
+                        fonts,
+                        rx + 22,
+                        center,
+                        width,
+                        state.item_label(item),
+                        TEXT_PX,
+                        false,
+                        fg,
+                    );
+                    if item.submenu {
+                        submenu_arrow(c, rx + rw - 9, ry + rh / 2, fg);
+                    }
+                }
                 FlyoutRow::Note(note) => {
                     c.text(
                         fonts,
@@ -776,6 +804,21 @@ fn list_view(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
         true,
         palette.foreground,
     );
+    if state.view == View::Search {
+        // Say plainly what Search covers; it never indexes the whole disk.
+        for (line, text) in state.search_scope().iter().enumerate() {
+            c.text(
+                fonts,
+                12,
+                52.0 + line as f64 * 12.0,
+                296,
+                text,
+                SMALL_PX,
+                false,
+                0xff4a_5f86,
+            );
+        }
+    }
     let actions = state.actions(menu);
     if actions.is_empty() {
         let empty = if state.view == View::Saved {
@@ -1011,5 +1054,54 @@ mod tests {
         let x = (f64::from(column.x + 100) * 1.25) as u32;
         let y = (f64::from(column.y + column.height() - 2) * 1.25) as u32;
         assert_eq!(pixel(&pixels, wide.0, x, y), 0xffff_ffff);
+    }
+
+    #[test]
+    fn settings_and_documents_flyouts_and_search_scope_are_painted() {
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let size = (400, 380);
+        let s = scale(size);
+        let at = |x: u32, y: u32| {
+            (
+                (f64::from(x) * s).round() as u32,
+                (f64::from(y) * s).round() as u32,
+            )
+        };
+        let wide = (native_menu::start_surface_size(size, 620, 2000).0, size.1);
+        for (documents, y_in, y_out) in [(false, 136, 230), (true, 42, 140)] {
+            let mut state = MenuState::default();
+            state.open();
+            state.set_start_viewport(620);
+            if documents {
+                state.show_documents_with([true, true]);
+            } else {
+                state.show_settings();
+            }
+            assert!(state.flyout_columns(menu).len() == 1);
+            let pixels = render(&state, wide);
+            let (x, y) = at(322, y_in);
+            // White flyout body inside the blue frame.
+            assert_eq!(pixel(&pixels, wide.0, x, y), 0xffff_ffff, "{documents}");
+            let (x, y) = at(322, y_out);
+            assert_eq!(
+                pixel(&pixels, wide.0, x, y),
+                0,
+                "{documents}: transparent below"
+            );
+        }
+        // Search states what it covers.
+        let background = menu.palette.unwrap().background;
+        let mut state = MenuState::default();
+        state.open();
+        state.start_search();
+        let pixels = render(&state, size);
+        let (x0, x1) = at(12, 308);
+        let (y0, y1) = at(48, 66);
+        let ink = (y0..y1)
+            .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+            .filter(|&(x, y)| pixel(&pixels, size.0, x, y) != background)
+            .count();
+        assert!(ink > 30, "scope text ink: {ink}");
     }
 }

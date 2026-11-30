@@ -85,6 +85,13 @@ Optional RiceClip/RiceShot P1 features remain outside the core release block.
 - Wine Tahoma measured +6.9 MB PSS (18.6 → 25.5 MB), so it is opt-in (`RICEBOWL_START_FONT=tahoma`); the default reuses the embedded Liberation face.
 - Tests: Rust unit tests and the `luna-start-menu` local CI step (`scripts/smoke_luna_start_menu.sh`) green on labwc 0.7.1 and 0.7.2 with captures at 1024×768, 1366×768, 1920×1080 and 1.25×. Existing `native-smoke`, `luna-power-dialog`, `sg5-atspi`, `luna-hotkeys`, `luna-autohide` and `multioutput` still pass. Open: real CUPS printers, Orca reading the cascade, physical HiDPI.
 
+### LX7: Start submenus complete (30 November 2026; local evidence, no hardware claim)
+
+- Settings flyout (Control Panel, Network Connections, Printers and Faxes, Taskbar and Start Menu) and Documents flyout (My Documents, My Recent Documents nested from `recently-used.xbel`, My Pictures, My Music) open on hover (XP delay), Right/Enter or click, with German XP wording. Items open the matching Luna Control Panel page or the real folder; Printers and Faxes is greyed with its reason without CUPS, My Pictures/Music when the folder is missing, and a click shows that reason instead of doing nothing.
+- Help and Support opens the new Help page of the Luna Control Panel (`ricebowl de settings --luna --page help`; the small native dialog is only the fallback if the Control Panel cannot start). `--page` now also accepts `region`, `users`, `updates` and `printers`.
+- Search covers installed programs, menu actions and the XDG recent-documents list (at most 6 documents); the Start menu says so. It does not index file contents or the disk. Run, Log Off and Turn Off Computer (Stand By, Restart, Turn Off through the guarded logind path) are unchanged.
+- Tests: Rust unit tests per flyout (items, keyboard, pointer, hover, disabled reasons, labels) and `scripts/smoke_luna_start_flyouts.sh` in the `luna-start-menu` local CI step (labwc 0.7.1). Open: real CUPS printers, an already-open Control Panel window is not re-pointed to another page.
+
 ### LX6: Luna desktop context menu (29 November 2026; local evidence, no hardware claim)
 
 - The labwc root menu for `xp-luna-columns` (`recipes.labwc_menu`) is now XP-ordered: Arrange Icons By > Name, Refresh, separator, New > Folder / Text Document, separator, Properties, then the emergency Log out. Every entry is a fixed `riceplate-native --desktop-command ...` through the existing owner-private IPC; nested design previews omit the whole New submenu (never a write to the real Desktop).

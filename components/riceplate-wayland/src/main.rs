@@ -6693,6 +6693,8 @@ impl RicePlate {
                         native_menu::FlyoutKind::Categories => "All Programs",
                         native_menu::FlyoutKind::Programs => "Programs",
                         native_menu::FlyoutKind::Recent => "My Recent Documents",
+                        native_menu::FlyoutKind::Documents => "Documents",
+                        native_menu::FlyoutKind::Settings => "Settings",
                     };
                     let column_id = 21_000 + column_index as u64 * 100;
                     model.add(
@@ -6715,6 +6717,21 @@ impl RicePlate {
                             ),
                             native_menu::FlyoutRow::Document(document) => (
                                 format!("{}, recent document", document.name),
+                                Some(Target::StartFlyout(column_index as u8, index)),
+                            ),
+                            native_menu::FlyoutRow::Item(item, reason) => (
+                                match reason {
+                                    Some(reason) => {
+                                        format!(
+                                            "{}, unavailable: {reason}",
+                                            self.menu_state.item_label(item)
+                                        )
+                                    }
+                                    None if item.submenu => {
+                                        format!("{} submenu", self.menu_state.item_label(item))
+                                    }
+                                    None => self.menu_state.item_label(item).to_owned(),
+                                },
                                 Some(Target::StartFlyout(column_index as u8, index)),
                             ),
                             native_menu::FlyoutRow::Note(note) => ((*note).to_owned(), None),
@@ -8351,6 +8368,33 @@ impl RicePlate {
             }
             return;
         }
+        // Start menu: Documents and Settings are flyouts (XP submenus); with
+        // the menu closed (desktop icon, panel action) they act directly.
+        if matches!(action, "documents" | "settings")
+            && self.menu_state.visible
+            && self
+                .recipe
+                .menu
+                .as_ref()
+                .is_some_and(|menu| menu.start.is_some())
+        {
+            if action == "documents" {
+                self.menu_state.show_documents();
+            } else {
+                self.menu_state.show_settings();
+            }
+            self.redraw_menu(qh);
+            return;
+        }
+        if let Some(command) = action.strip_prefix("start:") {
+            self.activate_start_command(command, qh);
+            return;
+        }
+        if action.starts_with("file:///") {
+            // A Start Search hit on a recent document.
+            self.open_recent_document(action, qh);
+            return;
+        }
         if action == "printers" {
             if let Some(tool) = self.menu_state.printer_tool().map(str::to_owned) {
                 self.activate_action(&tool, qh);
@@ -8400,6 +8444,17 @@ impl RicePlate {
             if self.recipe.menu.as_ref().is_some_and(|menu| {
                 menu.presentation == recipe::MenuPresentation::Columns && menu.palette.is_some()
             }) {
+                if action == "help" {
+                    // Help and Support is the Help page of the Luna Control
+                    // Panel; the small native help dialog is only the
+                    // fallback when the Control Panel cannot be started.
+                    if self.menu_state.visible {
+                        self.set_menu_visible(false, qh);
+                    }
+                    if self.try_launch_luna_settings("help") {
+                        return;
+                    }
+                }
                 self.open_luna_dialog(
                     if action == "run" {
                         luna_dialog::Kind::Run
@@ -8722,6 +8777,8 @@ impl RicePlate {
                 self.menu_state.selected = 0;
             }
             native_menu::Cascade::Recent => self.menu_state.show_recent(),
+            native_menu::Cascade::Documents => self.menu_state.show_documents(),
+            native_menu::Cascade::Settings => self.menu_state.show_settings(),
         }
         self.redraw_menu(qh);
     }
@@ -8777,12 +8834,16 @@ impl RicePlate {
                         let anchor = match action {
                             Some("applications") => Some(native_menu::Cascade::Programs),
                             Some("recent-documents") => Some(native_menu::Cascade::Recent),
+                            Some("documents") => Some(native_menu::Cascade::Documents),
+                            Some("settings") => Some(native_menu::Cascade::Settings),
                             _ => None,
                         };
                         // XP opens a submenu only after the pointer rests on
                         // its anchor; leaving cancels the pending open.
                         changed |= self.menu_state.hover_cascade_anchor(anchor, Instant::now());
-                        if anchor.is_none() && self.menu_state.flyout().recent && right {
+                        let flyout = self.menu_state.flyout();
+                        let item_flyout = flyout.recent || flyout.documents || flyout.settings;
+                        if anchor.is_none() && item_flyout && right {
                             self.menu_state.close_flyouts();
                             changed = true;
                         }
@@ -8848,7 +8909,14 @@ impl RicePlate {
                         .iter()
                         .find(|tile| tile.index == index)
                         .map(|tile| tile.action);
-                    if action == Some("recent-documents") && self.menu_state.flyout().recent {
+                    let flyout = self.menu_state.flyout();
+                    let open = match action {
+                        Some("recent-documents") => flyout.recent && !flyout.documents,
+                        Some("documents") => flyout.documents,
+                        Some("settings") => flyout.settings,
+                        _ => false,
+                    };
+                    if open {
                         self.start_pointer_consumed = true;
                     }
                     false
@@ -8864,6 +8932,11 @@ impl RicePlate {
             native_menu::StartOutcome::Redraw => self.redraw_menu(qh),
             native_menu::StartOutcome::Launch(action) => self.activate_menu_action(&action, qh),
             native_menu::StartOutcome::Open(uri) => self.open_recent_document(&uri, qh),
+            native_menu::StartOutcome::Unavailable(reason) => {
+                eprintln!("RicePlate: Start entry unavailable: {reason}");
+                self.menu_state.notice = Some(reason);
+                self.redraw_menu(qh);
+            }
         }
     }
 
@@ -10634,7 +10707,38 @@ impl RicePlate {
         }
     }
 
+    /// Start flyout commands (`start:*`): fixed internal identifiers only.
+    fn activate_start_command(&mut self, command: &str, qh: &QueueHandle<Self>) {
+        let luna = self.recipe.id == "xp-luna-columns";
+        if self.menu_state.visible {
+            self.set_menu_visible(false, qh);
+        }
+        match command {
+            "documents" | "pictures" | "music" => {
+                luna_places::launch(command, luna);
+            }
+            "control-panel" => {
+                self.launch_luna_settings("home");
+            }
+            "network" => {
+                self.launch_luna_settings("network");
+            }
+            "printers" => {
+                self.launch_luna_settings("printers");
+            }
+            "taskbar" => {
+                self.launch_luna_settings("taskbar");
+            }
+            _ => {}
+        }
+    }
+
     fn launch_luna_settings(&mut self, page: &str) {
+        self.try_launch_luna_settings(page);
+    }
+
+    /// `false` only when the Control Panel process could not be started.
+    fn try_launch_luna_settings(&mut self, page: &str) -> bool {
         // Only hard-coded menu actions reach this path. The overview has no
         // --page argument; notification-area shortcuts keep their deep links.
         // One settings window at a time: a tray/Start click while it is still
@@ -10644,7 +10748,7 @@ impl RicePlate {
                 if self.trace_window_events {
                     eprintln!("RicePlate: Luna settings already open; not starting another");
                 }
-                return;
+                return true;
             }
             self.settings_pid = None;
         }
@@ -10661,16 +10765,19 @@ impl RicePlate {
                 Ok(spawned),
                 &format!("open Luna settings page {page}"),
             );
-            return;
+            return true;
         }
         // Keep the Child: dropping it without wait leaves a zombie for every
         // settings window until RicePlate exits.
+        let retry = command.spawn();
+        let started = retry.is_ok();
         self.watch_helper(
             osd::Failure::Settings,
             Some(HELPER_START_WINDOW),
-            command.spawn(),
+            retry,
             &format!("open Luna settings page {page}"),
         );
+        started
     }
 
     fn activate_luna_status_action(&mut self, id: i32, qh: &QueueHandle<Self>) {

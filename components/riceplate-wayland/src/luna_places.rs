@@ -172,6 +172,12 @@ pub fn open_created_folder(path: &Path) -> bool {
     spawn_preferred("created Desktop folder", Some(ricefield), gio)
 }
 
+/// Whether the fixed location exists right now (My Pictures / My Music are
+/// not silently replaced by `$HOME`). Probed when a flyout opens, not per frame.
+pub fn available(action: &str) -> bool {
+    location_command(action).is_some()
+}
+
 /// Prefer the existing installed RiceField 1.0 for real local Explorer
 /// navigation in the XP profile, but keep working Gio fallback for machines
 /// without RiceField. This does not change desktop file associations.

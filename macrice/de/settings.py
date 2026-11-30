@@ -59,6 +59,7 @@ LUNA_SECTIONS = (
     ("users", "User Accounts", "Current user and password change"),
     ("updates", "Automatic Updates", "Pending package updates and the update tool"),
     ("printers", "Printers and Faxes", "CUPS print queues and default printer"),
+    ("help", "Help and Support", "How this desktop works and where each setting lives"),
 )
 
 LUNA_ICONS = {
@@ -77,6 +78,7 @@ LUNA_ICONS = {
     "users": "system-users",
     "updates": "system-software-update",
     "printers": "printer",
+    "help": "help-browser",
 }
 
 
@@ -99,6 +101,7 @@ LUNA_ICON_FILES = {
     "users": "ricehub-luna-cp-accounts.svg",
     "updates": "ricehub-luna-cp-programs.svg",
     "printers": "ricehub-luna-cp-hardware.svg",
+    "help": "ricehub-luna-cp-programs.svg",
 }
 LUNA_ICON_DIR = (Path(__file__).resolve().parents[2] /
                  "assets/icons/RiceHub-Luna-Icons/scalable/apps")
@@ -110,7 +113,7 @@ LUNA_GROUPS = (
     ("Appearance & desktop", ("appearance", "displays", "taskbar")),
     ("Hardware & connectivity", ("network", "audio", "bluetooth", "input", "printers")),
     ("System & accessibility", ("power", "timezone", "region", "updates", "users",
-                                "notifications", "accessibility")),
+                                "notifications", "accessibility", "help")),
 )
 
 # Explorer-style XP overview. Every item is a real native settings page;
@@ -127,7 +130,7 @@ LUNA_CONTROL_CATEGORIES = (
      "Pointer, keyboard, touchpad and printers", ("input", "printers")),
     ("maintenance", "Performance and Maintenance", "power",
      "Power, date and time, language and updates",
-     ("power", "timezone", "region", "updates")),
+     ("power", "timezone", "region", "updates", "help")),
     ("accounts", "User Accounts", "users",
      "Current user and password", ("users",)),
     ("accessibility", "Accessibility Options", "accessibility",
@@ -168,6 +171,7 @@ LUNA_SEARCH_HINTS = {
     "users": "account password user name login",
     "updates": "apt upgrade software packages",
     "printers": "printer print cups fax default",
+    "help": "support start menu search keyboard shortcuts how do i about",
 }
 
 
@@ -1190,6 +1194,8 @@ class RiceSpiceWindow:
             self._updates()
         elif name == "printers":
             self._printers()
+        elif name == "help":
+            self._help()
         elif name == "appearance":
             self._appearance()
         elif name == "taskbar":
@@ -2010,6 +2016,32 @@ class RiceSpiceWindow:
             self._show_content()
 
         self._background(daily_settings.updates_snapshot, present)
+
+    def _help(self):
+        """Honest, local help: what the Luna desktop does and where to change it."""
+        self._text("This is the help that ships with RiceBowl. It is read from this "
+                   "computer; no online account or service is needed.", css="ricespice-note")
+        self._text("Start menu", css="ricespice-section")
+        for line in (
+            "Programs: All Programs lists the installed applications, grouped by category.",
+            "Documents: My Documents, My Recent Documents (from your recently-used list), "
+            "My Pictures and My Music open real folders; a missing folder is greyed out.",
+            "Settings: Control Panel, Network Connections, Printers and Faxes (only with a "
+            "print service) and Taskbar and Start Menu.",
+            "Search covers programs, menu actions and recent documents. It does not index "
+            "file contents or the whole disk.",
+            "Run starts a typed command without a shell. Log Off and Turn Off Computer "
+            "(Stand By, Restart, Turn Off) ask first and use the system's own permissions; "
+            "an option that is not allowed here is shown as unavailable.",
+        ):
+            self._text(line, css="ricespice-note")
+        self._text("Open a settings page", css="ricespice-section")
+        for key, title in (("network", "Network and Internet Connections"),
+                           ("audio", "Sounds and Audio Devices"),
+                           ("displays", "Display"),
+                           ("taskbar", "Taskbar and Start Menu"),
+                           ("printers", "Printers and Faxes")):
+            self._button(title, lambda key=key: self.show_page(key))
 
     def _printers(self):
         self._button("Refresh printers", lambda: self.show_page("printers"))

@@ -102,7 +102,8 @@ def parser() -> argparse.ArgumentParser:
     de.add_argument("--recipe", help="RicePlate recipe: built-in/imported ID or an owner-private absolute JSON path")
     de.add_argument("--page", choices=("network", "audio", "notifications", "bluetooth",
                     "displays", "input", "accessibility", "timezone", "power",
-                    "appearance", "taskbar"), help="Open one real RiceSpice settings page")
+                    "appearance", "taskbar", "region", "users", "updates", "printers",
+                    "help"), help="Open one real RiceSpice settings page")
     de.add_argument("--luna", action="store_true",
                     help="Use XP Luna Control Panel chrome (de settings only)")
     de.add_argument("--compare", help="Base recipe ID or owner-private absolute path for read-only de review")

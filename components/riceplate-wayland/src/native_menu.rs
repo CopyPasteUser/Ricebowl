@@ -359,6 +359,8 @@ pub const CASCADE_OPEN_DELAY: Duration = Duration::from_millis(400);
 pub enum Cascade {
     Programs,
     Recent,
+    Documents,
+    Settings,
 }
 
 #[derive(Debug, Default)]
@@ -498,10 +500,24 @@ impl MenuState {
     }
 
     pub fn label<'a>(&'a self, action: &'a str) -> &'a str {
+        if let Some(document) = self.search_document(action) {
+            return document.name.as_str();
+        }
         self.apps
             .iter()
             .find(|app| app.action == action)
             .map_or_else(|| action_label(action), |app| app.name.as_str())
+    }
+
+    /// A recent document behind a Search result action (its `file:///` URI).
+    pub fn search_document(&self, action: &str) -> Option<&Document> {
+        if !action.starts_with("file:///") {
+            return None;
+        }
+        match &self.recent {
+            Recent::Items(items) => items.iter().find(|doc| doc.uri == action),
+            _ => None,
+        }
     }
 
     /// The columns rice has a narrow system shelf. Keep the full action names
@@ -1041,6 +1057,19 @@ impl MenuState {
                             .map(|(_, _, action)| action)
                             .filter(|action| seen.insert(*action)),
                     );
+                    // The XDG recent-documents list (newest first), bounded;
+                    // the URI is the action and `gio open` is the only verb.
+                    if menu.start.is_some() {
+                        if let Recent::Items(items) = &self.recent {
+                            result.extend(
+                                items
+                                    .iter()
+                                    .filter(|doc| doc.name.to_lowercase().contains(&query))
+                                    .take(SEARCH_DOCUMENT_LIMIT)
+                                    .map(|doc| doc.uri.as_str()),
+                            );
+                        }
+                    }
                 }
                 result
             }
@@ -1411,7 +1440,7 @@ impl MenuState {
         };
         let help = match self.view {
             View::Programs => "Type to filter installed apps; Backspace edits; Enter opens the selected application; Escape returns to the menu",
-            View::Search => "Type to refine, Backspace deletes; F2 or right click saves an action",
+            View::Search => "Searches programs, menu actions and recent documents, not file contents or the whole disk. Type to refine, Backspace deletes; F2 or right click saves an action",
             View::Groups => "Type to search; F2 or right click pins actions; F3 opens Saved",
             View::Saved => "F2 or right click removes saved actions; F3 returns to menu",
         };
@@ -1878,6 +1907,8 @@ impl MenuState {
 // ---------------------------------------------------------------------------
 
 pub const FLYOUT_WIDTH: u32 = 150;
+/// Most recent-document hits Start Search adds below the program hits.
+const SEARCH_DOCUMENT_LIMIT: usize = 6;
 pub const FLYOUT_ROW: u32 = 20;
 pub const FLYOUT_PAD: u32 = 3;
 pub const FLYOUT_MAX_ROWS: usize = 14;
@@ -1892,16 +1923,112 @@ pub struct StartFlyout {
     pub category_row: usize,
     /// Keyboard focus is in the program column (else the category column).
     pub apps_focused: bool,
-    /// My Recent Documents is open (Groups view).
+    /// My Recent Documents is open (Groups view); nested beside the
+    /// Documents flyout when that is open too.
     pub recent: bool,
     pub recent_row: usize,
+    /// Documents flyout (My Documents, My Recent Documents, Pictures, Music).
+    pub documents: bool,
+    pub documents_row: usize,
+    /// Settings flyout (Control Panel, Network, Printers, Taskbar).
+    pub settings: bool,
+    pub settings_row: usize,
+    /// Reasons My Pictures / My Music cannot open, checked once on opening.
+    pub media_unavailable: [Option<&'static str>; 2],
 }
+
+/// One row of a Start flyout. `command` is an internal RicePlate identifier
+/// (never user data, never a shell string); it is not a recipe action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StartItem {
+    pub command: &'static str,
+    /// Existing painted action icon.
+    pub icon: &'static str,
+    pub english: &'static str,
+    pub german: &'static str,
+    /// Opens a nested flyout instead of acting.
+    pub submenu: bool,
+}
+
+const fn item(
+    command: &'static str,
+    icon: &'static str,
+    english: &'static str,
+    german: &'static str,
+    submenu: bool,
+) -> StartItem {
+    StartItem {
+        command,
+        icon,
+        english,
+        german,
+        submenu,
+    }
+}
+
+pub const CMD_RECENT: &str = "start:recent";
+pub const DOCUMENTS_ITEMS: [StartItem; 4] = [
+    item(
+        "start:documents",
+        "documents",
+        "My Documents",
+        "Eigene Dateien",
+        false,
+    ),
+    item(
+        CMD_RECENT,
+        "documents",
+        "My Recent Documents",
+        "Zuletzt verwendete Dokumente",
+        true,
+    ),
+    item(
+        "start:pictures",
+        "pictures",
+        "My Pictures",
+        "Eigene Bilder",
+        false,
+    ),
+    item("start:music", "music", "My Music", "Eigene Musik", false),
+];
+pub const SETTINGS_ITEMS: [StartItem; 4] = [
+    item(
+        "start:control-panel",
+        "settings",
+        "Control Panel",
+        "Systemsteuerung",
+        false,
+    ),
+    item(
+        "start:network",
+        "computer",
+        "Network Connections",
+        "Netzwerkverbindungen",
+        false,
+    ),
+    item(
+        "start:printers",
+        "printers",
+        "Printers and Faxes",
+        "Drucker und Faxger\u{e4}te",
+        false,
+    ),
+    item(
+        "start:taskbar",
+        "settings",
+        "Taskbar and Start Menu",
+        "Taskleiste und Startmen\u{fc}",
+        false,
+    ),
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FlyoutRow<'a> {
     Category(Category, usize),
     App(&'a str),
     Document(&'a Document),
+    /// A Documents/Settings flyout entry; `Some(reason)` = disabled.
+    Item(StartItem, Option<&'static str>),
     /// Honest empty/unavailable state; never a hit target.
     Note(&'static str),
 }
@@ -1911,6 +2038,8 @@ pub enum FlyoutKind {
     Categories,
     Programs,
     Recent,
+    Documents,
+    Settings,
 }
 
 #[derive(Debug, Clone)]
@@ -1962,6 +2091,8 @@ pub enum StartOutcome {
     Launch(String),
     /// `gio open` this recent document URI.
     Open(String),
+    /// A disabled flyout entry was activated: say why, keep the menu open.
+    Unavailable(&'static str),
 }
 
 /// Keep `selected` visible in a column of `total` rows.
@@ -1997,9 +2128,9 @@ impl MenuState {
     /// LX4 Start backends: default handlers, printers. Refreshed on open at
     /// most every 30 s, never per keypress or frame.
     pub fn refresh_start_backends(&mut self, menu: &NativeMenu) {
-        let Some(start) = menu.start.as_ref() else {
+        if menu.start.is_none() {
             return;
-        };
+        }
         if self
             .last_backend_refresh
             .is_some_and(|last| last.elapsed() < BACKEND_REFRESH_INTERVAL)
@@ -2007,6 +2138,7 @@ impl MenuState {
             return;
         }
         self.last_backend_refresh = Some(Instant::now());
+        self.refresh_search_documents();
         let lists = start_backends::mimeapps_lists();
         let installed = |id: &str| self.apps.iter().any(|app| app.action == id);
         self.defaults = [
@@ -2015,17 +2147,12 @@ impl MenuState {
             ),
             start_backends::default_handler(&lists, "x-scheme-handler/mailto", installed),
         ];
-        let wants_printers = start
-            .right
+        // The Settings flyout always lists Printers and Faxes: probe CUPS so
+        // it is enabled or honestly disabled even without a printers tile.
+        let tool = start_backends::PRINTER_TOOLS
             .iter()
-            .flatten()
-            .any(|action| action == "printers");
-        if wants_printers {
-            let tool = start_backends::PRINTER_TOOLS
-                .iter()
-                .any(|id| self.apps.iter().any(|app| app.action == *id));
-            self.printers = start_backends::probe_printers(tool);
-        }
+            .any(|id| self.apps.iter().any(|app| app.action == *id));
+        self.printers = start_backends::probe_printers(tool);
     }
 
     /// Test/injection seam for the resolved default handlers and printers.
@@ -2124,13 +2251,110 @@ impl MenuState {
         };
     }
 
+    /// Documents flyout: My Documents, My Recent Documents ▸, My Pictures,
+    /// My Music. Missing media folders are checked once, here, never per frame.
+    pub fn show_documents(&mut self) {
+        self.show_documents_with([
+            crate::luna_places::available("pictures"),
+            crate::luna_places::available("music"),
+        ]);
+    }
+
+    pub fn show_documents_with(&mut self, media_present: [bool; 2]) {
+        self.start = StartFlyout {
+            documents: true,
+            media_unavailable: [
+                (!media_present[0]).then_some("No Pictures folder"),
+                (!media_present[1]).then_some("No Music folder"),
+            ],
+            ..StartFlyout::default()
+        };
+    }
+
+    /// Settings flyout: Control Panel, Network Connections, Printers and
+    /// Faxes (only with CUPS), Taskbar and Start Menu.
+    pub fn show_settings(&mut self) {
+        self.start = StartFlyout {
+            settings: true,
+            ..StartFlyout::default()
+        };
+    }
+
+    /// My Recent Documents nested beside the open Documents flyout.
+    fn open_nested_recent(&mut self) {
+        if !self.start.recent {
+            self.open_nested_recent_from(recent_documents::load());
+        }
+    }
+
+    fn open_nested_recent_from(&mut self, recent: Recent) {
+        self.recent = recent;
+        self.start.recent = true;
+        self.start.recent_row = 0;
+    }
+
+    /// Why a flyout entry cannot act right now (`None` = enabled).
+    pub fn item_reason(&self, item: &StartItem) -> Option<&'static str> {
+        match item.command {
+            "start:pictures" => self.start.media_unavailable[0],
+            "start:music" => self.start.media_unavailable[1],
+            "start:printers" => match self.printers {
+                Printers::NoCups | Printers::Unknown => Some(self.printers.reason()),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Flyout entry label in the session language.
+    pub fn item_label(&self, item: &StartItem) -> &'static str {
+        self.language.label(item.english, item.german)
+    }
+
+    fn flyout_items(&self, kind: FlyoutKind) -> &'static [StartItem] {
+        match kind {
+            FlyoutKind::Documents => &DOCUMENTS_ITEMS,
+            FlyoutKind::Settings => &SETTINGS_ITEMS,
+            _ => &[],
+        }
+    }
+
+    /// Reload the bounded XDG recent list used by Search (and nothing else).
+    pub fn refresh_search_documents(&mut self) {
+        if !self.start.recent {
+            self.recent = recent_documents::load();
+        }
+    }
+
+    /// Test seam: the recent list Search consults.
+    #[cfg(test)]
+    pub fn set_search_documents(&mut self, recent: Recent) {
+        self.recent = recent;
+    }
+
+    /// What the Start "Search" entry covers, in the session language.
+    pub fn search_scope(&self) -> [&'static str; 2] {
+        [
+            self.ui(
+                "Searches programs, menu actions and recent documents.",
+                "Durchsucht Programme, Men\u{fc}eintr\u{e4}ge und zuletzt verwendete Dokumente.",
+            ),
+            self.ui(
+                "Not file contents or the whole disk.",
+                "Nicht Dateiinhalte und nicht die ganze Festplatte.",
+            ),
+        ]
+    }
+
     /// The pointer is over a cascade anchor (`Some`) or anywhere else
     /// (`None`). Starts, keeps or cancels the open delay; never restarts it
     /// for repeated motion on the same anchor. Returns whether state changed.
     pub fn hover_cascade_anchor(&mut self, anchor: Option<Cascade>, now: Instant) -> bool {
         let open = |state: &Self, cascade| match cascade {
             Cascade::Programs => state.start.programs && state.view == View::Programs,
-            Cascade::Recent => state.start.recent,
+            Cascade::Recent => state.start.recent && !state.start.documents,
+            Cascade::Documents => state.start.documents,
+            Cascade::Settings => state.start.settings,
         };
         let target = anchor.filter(|cascade| !open(self, *cascade));
         match (target, self.hover_pending) {
@@ -2168,7 +2392,10 @@ impl MenuState {
     }
 
     pub fn cascade_open(&self) -> bool {
-        self.start.programs && self.view == View::Programs || self.start.recent
+        self.start.programs && self.view == View::Programs
+            || self.start.recent
+            || self.start.documents
+            || self.start.settings
     }
 
     /// The base tiles of the v13 Start menu, whatever the current view.
@@ -2287,38 +2514,38 @@ impl MenuState {
                 column.y = anchor_bottom.saturating_sub(column.height());
                 columns.push(column);
             }
-        } else if self.start.recent && self.view == View::Groups {
-            let (top, _) = tile_y("recent-documents").unwrap_or((START_RIGHT_TOP, 0));
-            let (rows, total, first, selected) = match &self.recent {
-                Recent::Items(items) => {
-                    let selected = self.start.recent_row.min(items.len().saturating_sub(1));
-                    let (first, rows) = window(items.len(), Some(selected));
-                    (
-                        items[first..first + rows]
-                            .iter()
-                            .map(FlyoutRow::Document)
-                            .collect(),
-                        items.len(),
-                        first,
-                        Some(selected),
-                    )
-                }
-                Recent::Unavailable(reason) => (vec![FlyoutRow::Note(reason)], 0, 0, None),
-                Recent::NotLoaded => (vec![FlyoutRow::Note("No recent documents")], 0, 0, None),
+        } else if self.view == View::Groups && (self.start.documents || self.start.settings) {
+            let (kind, anchor, row) = if self.start.documents {
+                (FlyoutKind::Documents, "documents", self.start.documents_row)
+            } else {
+                (FlyoutKind::Settings, "settings", self.start.settings_row)
             };
+            let (top, _) = tile_y(anchor).unwrap_or((START_RIGHT_TOP, 0));
+            let items = self.flyout_items(kind);
             let mut column = FlyoutColumn {
-                kind: FlyoutKind::Recent,
+                kind,
                 x: WIDTH,
                 y: top.saturating_sub(FLYOUT_PAD),
                 width: FLYOUT_WIDTH,
-                rows,
-                first,
-                total,
-                selected,
-                focused: true,
+                rows: items
+                    .iter()
+                    .map(|item| FlyoutRow::Item(*item, self.item_reason(item)))
+                    .collect(),
+                first: 0,
+                total: items.len(),
+                selected: Some(row.min(items.len() - 1)),
+                focused: !self.start.recent,
             };
             column.y = column.y.min(HEIGHT.saturating_sub(column.height()));
+            let nested_y = column.y + FLYOUT_ROW;
+            let right = column.x + column.width;
             columns.push(column);
+            if self.start.documents && self.start.recent {
+                columns.push(self.recent_column(right, nested_y));
+            }
+        } else if self.start.recent && self.view == View::Groups {
+            let (top, _) = tile_y("recent-documents").unwrap_or((START_RIGHT_TOP, 0));
+            columns.push(self.recent_column(WIDTH, top.saturating_sub(FLYOUT_PAD)));
         }
         // Shift left (over the menu) when the output cannot grant the width.
         let right = columns.iter().map(|c| c.x + c.width).max().unwrap_or(0);
@@ -2327,6 +2554,40 @@ impl MenuState {
             column.x = column.x.saturating_sub(overflow);
         }
         columns
+    }
+
+    /// The My Recent Documents column at `(x, y)`, kept inside the surface.
+    fn recent_column(&self, x: u32, y: u32) -> FlyoutColumn<'_> {
+        let (rows, total, first, selected) = match &self.recent {
+            Recent::Items(items) => {
+                let selected = self.start.recent_row.min(items.len().saturating_sub(1));
+                let (first, rows) = window(items.len(), Some(selected));
+                (
+                    items[first..first + rows]
+                        .iter()
+                        .map(FlyoutRow::Document)
+                        .collect(),
+                    items.len(),
+                    first,
+                    Some(selected),
+                )
+            }
+            Recent::Unavailable(reason) => (vec![FlyoutRow::Note(reason)], 0, 0, None),
+            Recent::NotLoaded => (vec![FlyoutRow::Note("No recent documents")], 0, 0, None),
+        };
+        let mut column = FlyoutColumn {
+            kind: FlyoutKind::Recent,
+            x,
+            y,
+            width: FLYOUT_WIDTH,
+            rows,
+            first,
+            total,
+            selected,
+            focused: true,
+        };
+        column.y = column.y.min(HEIGHT.saturating_sub(column.height()));
+        column
     }
 
     /// Logical width the open cascades need (at least the base menu width).
@@ -2433,18 +2694,47 @@ impl MenuState {
                 self.selected = row;
             }
             FlyoutKind::Recent => self.start.recent_row = row,
+            FlyoutKind::Documents => {
+                self.start.documents_row = row;
+                match DOCUMENTS_ITEMS.get(row) {
+                    Some(item) if item.command == CMD_RECENT => {
+                        self.open_nested_recent();
+                    }
+                    _ => self.start.recent = false,
+                }
+            }
+            FlyoutKind::Settings => self.start.settings_row = row,
         }
         (
             self.start.category_row,
             self.start.apps_focused,
             self.start.recent_row,
+            self.start.documents_row,
+            self.start.settings_row,
+            self.start.recent,
             self.selected,
         ) != (
             before.0.category_row,
             before.0.apps_focused,
             before.0.recent_row,
+            before.0.documents_row,
+            before.0.settings_row,
+            before.0.recent,
             before.1,
         )
+    }
+
+    /// What activating a Documents/Settings flyout row does.
+    fn item_outcome(&mut self, kind: FlyoutKind, row: usize) -> Option<StartOutcome> {
+        let item = *self.flyout_items(kind).get(row)?;
+        if let Some(reason) = self.item_reason(&item) {
+            return Some(StartOutcome::Unavailable(reason));
+        }
+        if item.submenu {
+            self.open_nested_recent();
+            return Some(StartOutcome::Redraw);
+        }
+        Some(StartOutcome::Launch(item.command.to_owned()))
     }
 
     /// What a click (or Enter) on a cascade row does.
@@ -2471,6 +2761,7 @@ impl MenuState {
                     .map(|item| StartOutcome::Open(item.uri.clone())),
                 _ => None,
             },
+            FlyoutKind::Documents | FlyoutKind::Settings => self.item_outcome(kind, row),
         }
     }
 
@@ -2495,8 +2786,86 @@ impl MenuState {
             }
             FlyoutKind::Programs => self.selected = target,
             FlyoutKind::Recent => self.start.recent_row = target,
+            FlyoutKind::Documents => self.start.documents_row = target,
+            FlyoutKind::Settings => self.start.settings_row = target,
         }
         Some(target) != selected
+    }
+
+    /// Keys inside the Documents / Settings flyout (and the Recent column
+    /// nested beside Documents).
+    fn item_flyout_key(&mut self, menu: &NativeMenu, key: StartKey) -> Option<StartOutcome> {
+        let documents = self.start.documents;
+        let kind = if documents {
+            FlyoutKind::Documents
+        } else {
+            FlyoutKind::Settings
+        };
+        if documents && self.start.recent {
+            let count = match &self.recent {
+                Recent::Items(items) => items.len(),
+                _ => 0,
+            };
+            return match key {
+                StartKey::Up | StartKey::Down if count > 0 => {
+                    let step = if key == StartKey::Up { count - 1 } else { 1 };
+                    self.start.recent_row = (self.start.recent_row + step) % count;
+                    Some(StartOutcome::Redraw)
+                }
+                StartKey::Activate => match &self.recent {
+                    Recent::Items(items) => items
+                        .get(self.start.recent_row)
+                        .map(|item| StartOutcome::Open(item.uri.clone())),
+                    _ => Some(StartOutcome::Redraw),
+                },
+                StartKey::Left | StartKey::Escape => {
+                    self.start.recent = false;
+                    Some(StartOutcome::Redraw)
+                }
+                StartKey::Tab => {
+                    self.close_flyouts();
+                    self.start_key(menu, key)
+                }
+                _ => Some(StartOutcome::Redraw),
+            };
+        }
+        let count = self.flyout_items(kind).len();
+        let row = if documents {
+            self.start.documents_row
+        } else {
+            self.start.settings_row
+        };
+        let moved = match key {
+            StartKey::Up => Some((row + count - 1) % count),
+            StartKey::Down => Some((row + 1) % count),
+            _ => None,
+        };
+        if let Some(target) = moved {
+            if documents {
+                self.start.documents_row = target;
+            } else {
+                self.start.settings_row = target;
+            }
+            return Some(StartOutcome::Redraw);
+        }
+        match key {
+            StartKey::Activate => self.item_outcome(kind, row),
+            StartKey::Right => {
+                if self.flyout_items(kind).get(row).is_some_and(|i| i.submenu) {
+                    self.open_nested_recent();
+                }
+                Some(StartOutcome::Redraw)
+            }
+            StartKey::Left | StartKey::Escape => {
+                self.close_flyouts();
+                Some(StartOutcome::Redraw)
+            }
+            StartKey::Tab => {
+                self.close_flyouts();
+                self.start_key(menu, key)
+            }
+            _ => Some(StartOutcome::Redraw),
+        }
     }
 
     /// XP Start keyboard: Right/Enter open a cascade, Left/Esc close one
@@ -2554,6 +2923,9 @@ impl MenuState {
                 _ => Some(StartOutcome::Redraw),
             };
         }
+        if self.view == View::Groups && (self.start.documents || self.start.settings) {
+            return self.item_flyout_key(menu, key);
+        }
         if self.start.recent && self.view == View::Groups {
             let count = match &self.recent {
                 Recent::Items(items) => items.len(),
@@ -2607,6 +2979,14 @@ impl MenuState {
                 }
                 Some("recent-documents") => {
                     self.show_recent();
+                    return Some(StartOutcome::Redraw);
+                }
+                Some("documents") => {
+                    self.show_documents();
+                    return Some(StartOutcome::Redraw);
+                }
+                Some("settings") => {
+                    self.show_settings();
                     return Some(StartOutcome::Redraw);
                 }
                 _ => {}
@@ -5059,5 +5439,333 @@ mod tests {
         assert!(sections[1].items.is_empty());
         assert_eq!(sections[1].kind, MenuContentKind::Frequent);
         assert_eq!(state.actions(menu).len(), 2 + 1 + 11);
+    }
+
+    fn two_documents() -> Recent {
+        let xbel = "<xbel><bookmark href=\"file:///d/old.txt\" visited=\"2026-01-01T00:00:00Z\"/><bookmark href=\"file:///d/new%20notes.txt\" visited=\"2026-02-01T00:00:00Z\"/></xbel>";
+        Recent::Items(recent_documents::parse(xbel).unwrap())
+    }
+
+    fn commands(column: &FlyoutColumn<'_>) -> Vec<&'static str> {
+        column
+            .rows
+            .iter()
+            .map(|row| match row {
+                FlyoutRow::Item(item, _) => item.command,
+                other => panic!("not an item row: {other:?}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn documents_flyout_lists_places_and_acts_on_each() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        state.show_documents_with([true, true]);
+        assert!(state.cascade_open());
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns.len(), 1);
+        assert_eq!(columns[0].kind, FlyoutKind::Documents);
+        assert_eq!(columns[0].x, WIDTH);
+        assert_eq!(
+            commands(&columns[0]),
+            [
+                "start:documents",
+                "start:recent",
+                "start:pictures",
+                "start:music"
+            ]
+        );
+        // Row 0: My Documents.
+        assert_eq!(
+            state.start_key(menu, StartKey::Activate),
+            Some(StartOutcome::Launch("start:documents".into()))
+        );
+        // Row 1 is a submenu: its nested list sits beside it.
+        state.start_key(menu, StartKey::Down);
+        state.open_nested_recent_from(two_documents());
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns.len(), 2);
+        assert_eq!(columns[1].kind, FlyoutKind::Recent);
+        assert_eq!(columns[1].x, WIDTH + FLYOUT_WIDTH);
+        assert_eq!(columns[1].y, columns[0].y + FLYOUT_ROW);
+        assert_eq!(
+            state.start_key(menu, StartKey::Activate),
+            Some(StartOutcome::Open("file:///d/new%20notes.txt".into()))
+        );
+        // Left closes only the nested list; the Documents flyout stays.
+        assert_eq!(
+            state.start_key(menu, StartKey::Left),
+            Some(StartOutcome::Redraw)
+        );
+        assert_eq!(state.flyout_columns(menu).len(), 1);
+        state.start_key(menu, StartKey::Down);
+        assert_eq!(
+            state.start_key(menu, StartKey::Activate),
+            Some(StartOutcome::Launch("start:pictures".into()))
+        );
+        state.start_key(menu, StartKey::Down);
+        assert_eq!(
+            state.start_key(menu, StartKey::Activate),
+            Some(StartOutcome::Launch("start:music".into()))
+        );
+        assert_eq!(
+            state.start_key(menu, StartKey::Escape),
+            Some(StartOutcome::Redraw)
+        );
+        assert!(!state.cascade_open());
+    }
+
+    #[test]
+    fn documents_flyout_pointer_hit_hover_and_missing_folders() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        state.show_documents_with([false, true]);
+        let columns = state.flyout_columns(menu);
+        let (rx, ry, _, _) = columns[0].row_rect(2);
+        assert_eq!(
+            state.start_hit(menu, f64::from(rx + 4), f64::from(ry + 4)),
+            Some(Hit::Flyout(0, 2))
+        );
+        assert!(matches!(
+            columns[0].rows[2],
+            FlyoutRow::Item(_, Some("No Pictures folder"))
+        ));
+        // A missing Pictures folder is disabled with a reason, never a no-op.
+        assert_eq!(
+            state.flyout_activation(menu, 0, 2),
+            Some(StartOutcome::Unavailable("No Pictures folder"))
+        );
+        assert_eq!(
+            state.flyout_activation(menu, 0, 3),
+            Some(StartOutcome::Launch("start:music".into()))
+        );
+        // Hovering My Recent Documents opens the nested list, leaving it closes.
+        state.open_nested_recent_from(Recent::Unavailable("No recent documents"));
+        state.hover_flyout(menu, 0, 3);
+        assert!(!state.flyout().recent);
+        state.open_nested_recent_from(Recent::Unavailable("No recent documents"));
+        assert_eq!(state.start_logical_width(menu), WIDTH + 2 * FLYOUT_WIDTH);
+        assert_eq!(
+            state.flyout_columns(menu)[1].rows,
+            [FlyoutRow::Note("No recent documents")]
+        );
+    }
+
+    #[test]
+    fn settings_flyout_lists_control_panel_network_printers_taskbar() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        state.show_settings();
+        state.set_start_backends([None, None], Printers::Available);
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns[0].kind, FlyoutKind::Settings);
+        let all = [
+            "start:control-panel",
+            "start:network",
+            "start:printers",
+            "start:taskbar",
+        ];
+        assert_eq!(commands(&columns[0]), all);
+        for (row, command) in all.into_iter().enumerate() {
+            assert_eq!(
+                state.flyout_activation(menu, 0, row),
+                Some(StartOutcome::Launch(command.into())),
+                "{command}"
+            );
+        }
+        // Keyboard: Enter on row 0, then Down x3 + Enter reaches Taskbar.
+        state.hover_flyout(menu, 0, 0);
+        for _ in 0..3 {
+            state.start_key(menu, StartKey::Down);
+        }
+        assert_eq!(
+            state.start_key(menu, StartKey::Activate),
+            Some(StartOutcome::Launch("start:taskbar".into()))
+        );
+        assert_eq!(
+            state.start_key(menu, StartKey::Escape),
+            Some(StartOutcome::Redraw)
+        );
+        assert!(!state.cascade_open());
+    }
+
+    #[test]
+    fn settings_printers_row_is_disabled_without_cups_and_enabled_otherwise() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        for (printers, disabled) in [
+            (Printers::NoCups, Some("No printing service (CUPS) found")),
+            (Printers::Unknown, Some("Checking printers")),
+            (Printers::NoPrinters, None),
+            (Printers::NoSettingsTool, None),
+            (Printers::Available, None),
+        ] {
+            let mut state = lx4_state();
+            state.show_settings();
+            state.set_start_backends([None, None], printers);
+            assert!(matches!(
+                state.flyout_columns(menu)[0].rows[2],
+                FlyoutRow::Item(_, reason) if reason == disabled
+            ));
+            let expected = disabled.map_or_else(
+                || StartOutcome::Launch("start:printers".into()),
+                StartOutcome::Unavailable,
+            );
+            assert_eq!(state.flyout_activation(menu, 0, 2), Some(expected));
+        }
+    }
+
+    #[test]
+    fn documents_and_settings_open_from_their_start_tiles_by_hover_and_key() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        let now = Instant::now();
+        assert!(state.hover_cascade_anchor(Some(Cascade::Documents), now));
+        assert_eq!(
+            state.take_hover_due(now + CASCADE_OPEN_DELAY),
+            Some(Cascade::Documents)
+        );
+        state.show_documents_with([true, true]);
+        // Hovering the open anchor again does not restart anything.
+        assert!(!state.hover_cascade_anchor(Some(Cascade::Documents), now));
+        // Right on the tile opens the matching flyout, aligned with it.
+        for (action, kind) in [
+            ("documents", FlyoutKind::Documents),
+            ("settings", FlyoutKind::Settings),
+        ] {
+            state.close_flyouts();
+            let (index, top) = state
+                .start_tiles(menu)
+                .into_iter()
+                .find(|tile| tile.action == action)
+                .map(|tile| (tile.index, tile.y))
+                .unwrap_or_else(|| panic!("{action} tile"));
+            state.selected = index;
+            assert_eq!(
+                state.start_key(menu, StartKey::Right),
+                Some(StartOutcome::Redraw)
+            );
+            assert_eq!(state.flyout_columns(menu)[0].kind, kind, "{action}");
+            assert!(state.flyout_columns(menu)[0].y <= top);
+        }
+        // Tab leaves the flyout for the other column.
+        assert_eq!(
+            state.start_key(menu, StartKey::Tab),
+            Some(StartOutcome::Redraw)
+        );
+        assert!(!state.cascade_open());
+    }
+
+    #[test]
+    fn flyout_item_labels_follow_the_session_language() {
+        let mut state = lx4_state();
+        let labels = |state: &MenuState| -> Vec<&'static str> {
+            DOCUMENTS_ITEMS
+                .iter()
+                .chain(SETTINGS_ITEMS.iter())
+                .map(|item| state.item_label(item))
+                .collect()
+        };
+        assert_eq!(labels(&state)[0], "My Documents");
+        assert_eq!(labels(&state)[5], "Network Connections");
+        state.language = Language::German;
+        assert_eq!(
+            labels(&state),
+            [
+                "Eigene Dateien",
+                "Zuletzt verwendete Dokumente",
+                "Eigene Bilder",
+                "Eigene Musik",
+                "Systemsteuerung",
+                "Netzwerkverbindungen",
+                "Drucker und Faxger\u{e4}te",
+                "Taskleiste und Startmen\u{fc}"
+            ]
+        );
+    }
+
+    #[test]
+    fn search_covers_programs_actions_and_recent_documents_and_says_so() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        state.set_search_documents(two_documents());
+        state.start_search();
+        state.search_input("notes");
+        // The installed program first, then the recent document.
+        assert_eq!(
+            state.actions(menu),
+            ["desktop:notes.desktop", "file:///d/new%20notes.txt"]
+        );
+        assert_eq!(state.label("file:///d/new%20notes.txt"), "new notes.txt");
+        assert!(state.search_document("file:///d/new%20notes.txt").is_some());
+        assert!(state.search_document("file:///etc/passwd").is_none());
+        // Documents are never pinnable.
+        state.selected = 1;
+        assert!(!state.toggle_pin(menu));
+        // No match, no invented entry.
+        state.search_input("zzz");
+        assert!(state.actions(menu).is_empty());
+        // The scope is stated in the session language.
+        assert_eq!(
+            state.search_scope()[0],
+            "Searches programs, menu actions and recent documents."
+        );
+        state.language = Language::German;
+        assert!(state.search_scope()[0].starts_with("Durchsucht Programme"));
+        assert!(state.search_scope()[1].contains("Festplatte"));
+    }
+
+    #[test]
+    fn search_ignores_an_unreadable_recent_list_and_bounds_documents() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        state.set_search_documents(Recent::Unavailable("No recent documents"));
+        state.start_search();
+        state.search_input("notes");
+        assert_eq!(state.actions(menu), ["desktop:notes.desktop"]);
+        let mut xbel = String::from("<xbel>");
+        for index in 0..12 {
+            xbel.push_str(&format!(
+                "<bookmark href=\"file:///d/report{index}.txt\" visited=\"2026-01-{:02}T00:00:00Z\"/>",
+                index + 1
+            ));
+        }
+        xbel.push_str("</xbel>");
+        let mut state = lx4_state();
+        state.set_search_documents(Recent::Items(recent_documents::parse(&xbel).unwrap()));
+        state.start_search();
+        state.search_input("report");
+        let hits = state
+            .actions(menu)
+            .into_iter()
+            .filter(|action| action.starts_with("file:///"))
+            .count();
+        assert_eq!(hits, SEARCH_DOCUMENT_LIMIT);
+    }
+
+    #[test]
+    fn session_entries_are_footer_buttons_with_power_choices() {
+        // Log Off and Turn Off Computer stay guarded footer entries; the
+        // Turn Off dialog (luna_dialog) offers Stand By, Restart and Turn Off.
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let state = lx4_state();
+        assert_eq!(
+            luna_footer_hit(menu, 100.0, f64::from(LUNA_FOOTER_Y + 4)),
+            Some(Hit::FooterLogout)
+        );
+        assert_eq!(
+            luna_footer_hit(menu, 200.0, f64::from(LUNA_FOOTER_Y + 4)),
+            Some(Hit::FooterTurnOff)
+        );
+        assert!(state.action_available("turn-off", false));
+        assert!(!state.action_available("log-off", false));
     }
 }

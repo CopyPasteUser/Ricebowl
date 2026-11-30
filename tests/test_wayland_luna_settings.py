@@ -12,7 +12,7 @@ class WaylandLunaSettingsTests(unittest.TestCase):
         keys = [name for name, _title, _help in settings.LUNA_SECTIONS]
         self.assertEqual(len(keys), len(set(keys)))
         self.assertIn("taskbar", keys)
-        self.assertTrue(set(keys) - {"taskbar"} <=
+        self.assertTrue(set(keys) - {"taskbar", "help"} <=
                         {name for name, _title, _help in settings.SECTIONS})
         self.assertEqual(set(keys), set(settings.LUNA_ICONS))
         self.assertEqual(set(keys), set(settings.LUNA_ICON_FILES))
@@ -89,6 +89,15 @@ class WaylandLunaSettingsTests(unittest.TestCase):
             GLib.timeout_add(30, lambda: (window.window.destroy(), False)[1])
             Gtk.main()
         self.assertTrue(window.closed)
+
+    def test_start_menu_deep_links_include_help_printers_and_daily_pages(self):
+        # Start > Settings / Help and Support open these pages with --luna --page.
+        for page in ("help", "printers", "network", "taskbar", "region"):
+            with mock.patch("macrice.de.settings.launch") as launch:
+                self.assertEqual(main(["de", "settings", "--luna", "--page", page]), 0)
+                launch.assert_called_once_with(page=page, luna=True)
+        self.assertIn("help", settings.luna_search_matches("support"))
+        self.assertIn("help", settings.luna_category_pages("maintenance"))
 
     def test_luna_search_uses_titles_descriptions_and_keys(self):
         self.assertEqual(settings.luna_search_matches(""), tuple(

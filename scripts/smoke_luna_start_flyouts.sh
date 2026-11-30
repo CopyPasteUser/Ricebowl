@@ -1,0 +1,208 @@
+#!/bin/sh
+# LX7: real labwc + virtual pointer gate for the XP Luna Start submenus.
+# Opens Start, the Settings flyout (Control Panel, Network Connections,
+# Printers and Faxes, Taskbar and Start Menu) and the Documents flyout with
+# the nested My Recent Documents list, launches items, checks the honest
+# disabled Printers row, Help and Support (Control Panel Help page) and Start
+# Search over programs and recent documents. `gio` and `ricebowl` are PATH
+# mocks that record argv; nothing real runs and no host config is touched.
+# Usage: smoke_luna_start_flyouts.sh [OUTDIR]   (labwc from PATH)
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
+native="$root/components/riceplate-wayland/target/release/riceplate-native"
+clicker="$root/components/riceplate-wayland/target/release/examples/wayland_pointer_click"
+test -x "$native" && test -x "$clicker" || { echo 'Build native RicePlate first' >&2; exit 1; }
+labwc_bin=$(command -v labwc) || { echo 'labwc is required' >&2; exit 1; }
+for tool in grim wlr-randr wtype; do
+    command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 1; }
+done
+out=${1:-"$root/dist/riceplate-native-preview"}
+mkdir -p "$out"
+runtime=$(mktemp -d -t ricebowl-luna-flyouts-XXXXXXXX)
+chmod 0700 "$runtime"
+compositor=; plate=
+cleanup() {
+    for pid in "$plate" "$compositor"; do
+        if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; fi
+    done
+    for pid in "$plate" "$compositor"; do
+        if [ -n "$pid" ]; then wait "$pid" 2>/dev/null || :; fi
+    done
+    rm -r -- "$runtime"
+}
+trap cleanup EXIT
+fail() {
+    echo "LX7: $1" >&2
+    sed -n '1,80p' "$runtime/native.log" >&2 || :
+    cp "$runtime/native.log" "$out/xp-luna-flyouts-failure.log" 2>/dev/null || :
+    grim "$out/xp-luna-flyouts-failure.png" 2>/dev/null || :
+    exit 1
+}
+mkdir -m 0700 "$runtime/config" "$runtime/data" "$runtime/data/applications" \
+    "$runtime/labwc" "$runtime/mock-bin" "$runtime/home"
+export XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config" HOME="$runtime/home"
+# Only the fixture programs: the category list is exactly known.
+export XDG_DATA_HOME="$runtime/data" XDG_DATA_DIRS="$runtime/data"
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
+export RICEBOWL_DE_TRACE_MENU=1 USER=xpuser
+# Fixture programs with real Categories=, a default browser and a mail app.
+app() { # id name categories
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nCategories=%s\n' "$2" "$3" \
+        > "$runtime/data/applications/$1.desktop"
+}
+app lx4-notes 'LX4 Notes' 'Utility;TextEditor;'
+app lx4-calc 'LX4 Calculator' 'Utility;Calculator;'
+app lx4-browser 'LX4 Browser' 'Network;WebBrowser;'
+app lx4-mail 'LX4 Mail' 'Network;Email;'
+app lx4-player 'LX4 Player' 'AudioVideo;Player;'
+app lx4-chess 'LX4 Chess' 'Game;BoardGame;'
+printf '[Default Applications]\nx-scheme-handler/http=lx4-browser.desktop\nx-scheme-handler/mailto=lx4-mail.desktop\n' \
+    > "$runtime/config/mimeapps.list"
+cat > "$runtime/data/recently-used.xbel" <<'XBEL'
+<?xml version="1.0" encoding="UTF-8"?>
+<xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks">
+  <bookmark href="file:///tmp/lx4/Quarterly%20Report.odt" added="2026-11-20T10:00:00Z" modified="2026-11-20T10:00:00Z" visited="2026-11-20T10:00:00Z"/>
+  <bookmark href="file:///tmp/lx4/holiday.png" added="2026-11-28T10:00:00Z" modified="2026-11-28T10:00:00Z" visited="2026-11-28T10:00:00Z"/>
+  <bookmark href="https://example.invalid/remote" added="2026-11-29T10:00:00Z" modified="2026-11-29T10:00:00Z" visited="2026-11-29T10:00:00Z"/>
+</xbel>
+XBEL
+cat > "$runtime/mock-bin/gio" <<'SH'
+#!/bin/sh
+printf 'gio %s\n' "$*" >> "$XDG_RUNTIME_DIR/calls"
+SH
+cat > "$runtime/mock-bin/ricebowl" <<'SH'
+#!/bin/sh
+printf 'ricebowl %s\n' "$*" >> "$XDG_RUNTIME_DIR/calls"
+SH
+chmod 0700 "$runtime/mock-bin/gio" "$runtime/mock-bin/ricebowl"
+mkdir -p "$runtime/home/Pictures" "$runtime/home/Music" "$runtime/home/Documents"
+export PATH="$runtime/mock-bin:$PATH"
+: > "$runtime/calls"
+cp "$root/examples/wayland/xp-luna-columns.json" "$runtime/luna.json"
+chmod 0600 "$runtime/luna.json"
+
+"$labwc_bin" --config-dir "$runtime/labwc" >"$runtime/labwc.log" 2>&1 &
+compositor=$!
+count=0
+while [ "$count" -lt 40 ] && [ ! -S "$runtime/wayland-0" ]; do
+    kill -0 "$compositor" 2>/dev/null || { sed -n '1,40p' "$runtime/labwc.log" >&2; exit 1; }
+    sleep 0.25; count=$((count + 1))
+done
+test -S "$runtime/wayland-0" || { echo 'No labwc socket' >&2; exit 1; }
+export WAYLAND_DISPLAY=wayland-0
+output=$(wlr-randr | sed -n '1s/[[:space:]].*//p')
+version=$("$labwc_bin" --version | sed -n 1p)
+tag=$(printf '%s' "$version" | sed 's/[^0-9.]//g')
+
+start_plate() {
+    RICEBOWL_DE_NESTED=1 "$native" --recipe "$runtime/luna.json" >>"$runtime/native.log" 2>&1 &
+    plate=$!
+    count=0
+    until grep -q "menu trace resize\|Luna desktop IPC" "$runtime/native.log" 2>/dev/null; do
+        kill -0 "$plate" 2>/dev/null || fail "RicePlate exited"
+        count=$((count + 1)); [ "$count" -lt 50 ] || break
+        sleep 0.2
+    done
+    sleep 1.2
+}
+stop_plate() {
+    kill "$plate" 2>/dev/null || :; wait "$plate" 2>/dev/null || :; plate=
+}
+# Show Start via the real taskbar Start button (bottom-left).
+open_start() { # width height
+    "$clicker" --move-only 600 300 "$1" "$2" >/dev/null; sleep 0.2
+    "$clicker" 30 "$(($2 - 12))" "$1" "$2" >/dev/null
+    sleep 0.8
+}
+menu_geometry() {
+    sed -n 's/.*menu trace show Some(((\([0-9]*\), \([0-9]*\)), true)).*/\1 \2/p' \
+        "$runtime/native.log" | tail -n 1
+}
+
+
+res=1024x768
+wlr-randr --output "$output" --custom-mode "${res}@60Hz" --scale 1
+sleep 0.5
+lw=1024; lh=768
+: > "$runtime/native.log"
+start_plate
+open_start "$lw" "$lh"
+geometry=$(menu_geometry)
+[ -n "$geometry" ] || fail "Start never showed"
+set -- $geometry
+mw=$1; mh=$2
+top=$((lh - 30 - mh))
+# Logical (320x304) menu coordinates to output pixels (uniform scale).
+px() { echo $(($1 * mh / 304)); }
+py() { echo $((top + $1 * mh / 304)); }
+move() { "$clicker" --move-only "$(px "$1")" "$(py "$2")" "$lw" "$lh" >/dev/null; }
+click() { "$clicker" "$(px "$1")" "$(py "$2")" "$lw" "$lh" >/dev/null; }
+tag=$(printf '%s' "$version" | sed 's/[^0-9.]//g')
+called() { grep -q "$1" "$runtime/calls" || { cat "$runtime/calls" >&2; fail "$2"; }; }
+
+# Settings flyout (anchor y 147): hover opens it after the XP delay.
+move 230 147; sleep 0.9
+grim "$out/xp-luna-start-settings-$tag.png"
+# Printers and Faxes: no CUPS in this fixture, so the row is disabled and a
+# click says why instead of launching anything.
+move 390 188; sleep 0.3
+click 390 188; sleep 0.6
+grim "$out/xp-luna-start-settings-printers-unavailable-$tag.png"
+! grep -q 'page printers' "$runtime/calls" || fail "disabled Printers row launched"
+echo "LX7: Settings > Printers and Faxes shows its unavailable reason PASS"
+# Network Connections.
+move 390 168; sleep 0.3
+click 390 168; sleep 0.8
+called 'ricebowl de settings --luna --page network' "Settings > Network Connections did not open its page"
+echo "LX7: Settings > Network Connections launched PASS"
+# Taskbar and Start Menu, then Control Panel.
+open_start "$lw" "$lh"
+move 230 147; sleep 0.9
+move 390 208; sleep 0.3
+click 390 208; sleep 0.8
+called 'ricebowl de settings --luna --page taskbar' "Settings > Taskbar and Start Menu did not open its page"
+echo "LX7: Settings > Taskbar and Start Menu launched PASS"
+open_start "$lw" "$lh"
+move 230 147; sleep 0.9
+move 390 148; sleep 0.3
+click 390 148; sleep 0.8
+called 'ricebowl de settings --luna$' "Settings > Control Panel did not open"
+echo "LX7: Settings > Control Panel launched PASS"
+
+# Documents flyout (anchor y 53) with the nested My Recent Documents list.
+open_start "$lw" "$lh"
+move 230 53; sleep 0.9
+move 390 74; sleep 0.9
+grim "$out/xp-luna-start-documents-$tag.png"
+move 540 74; sleep 0.3
+click 540 74; sleep 0.8
+called 'gio open file:///tmp/lx4/holiday.png' "Documents > My Recent Documents did not open the newest document"
+! grep -q 'example.invalid' "$runtime/calls" || fail "a non-file recent URI was offered"
+echo "LX7: Documents > My Recent Documents > newest document PASS"
+open_start "$lw" "$lh"
+move 230 53; sleep 0.9
+move 390 94; sleep 0.3
+click 390 94; sleep 0.8
+called "gio open $runtime/home/Pictures" "Documents > My Pictures did not open the Pictures folder"
+echo "LX7: Documents > My Pictures launched PASS"
+
+# Help and Support opens the Help page of the Luna Control Panel.
+open_start "$lw" "$lh"
+move 230 205; sleep 0.3
+click 230 205; sleep 0.8
+called 'ricebowl de settings --luna --page help' "Help and Support did not open the Control Panel Help page"
+echo "LX7: Help and Support opened the Control Panel Help page PASS"
+
+# Search: programs, menu actions and recent documents; the scope is shown.
+open_start "$lw" "$lh"
+move 230 223; sleep 0.3
+click 230 223; sleep 0.8
+"$clicker" "$(px 200)" "$(py 20)" "$lw" "$lh" >/dev/null; sleep 0.4
+wtype -k F13; sleep 0.3
+wtype quarterly; sleep 0.8
+grim "$out/xp-luna-start-search-$tag.png"
+wtype -k Return; sleep 0.8
+called 'gio open file:///tmp/lx4/Quarterly%20Report.odt' "Search did not open the matching recent document"
+echo "LX7: Search found and opened a recent document PASS"
+stop_plate
+echo "LX7: Luna Start flyouts smoke PASS on $version"
