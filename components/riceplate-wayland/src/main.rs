@@ -3610,6 +3610,15 @@ impl RicePlate {
         let Some(entry) = snapshot.entries.iter().find(|e| &e.key == key) else {
             return;
         };
+        // A `.desktop` shortcut launches only when its file name is the ID
+        // of an application the session discovered itself; the shortcut's
+        // own Exec line is never run. Anything else stays honestly refused.
+        if let Some(action) =
+            desktop_layout::actions::installed_launcher_action(entry, &self.menu_state.apps)
+        {
+            self.launch_installed_app(&action);
+            return;
+        }
         // Use the existing descriptor-validated action adapter immediately
         // before launch. Its fixed-argv RiceField -> Gio ENOENT fallback must
         // remain identical for keyboard, pointer and context-menu actions.
@@ -8220,6 +8229,40 @@ impl RicePlate {
         }
     }
 
+    /// Launch a discovered installed application by its `desktop:<id>`
+    /// action. GLib handles field codes, DBusActivatable and quoting; the
+    /// Exec line is never interpreted as a shell command.
+    fn launch_installed_app(&mut self, action: &str) {
+        if let Some(path) = self
+            .menu_state
+            .app_path(action)
+            .map(std::path::Path::to_path_buf)
+        {
+            match Command::new("gio").arg("launch").arg(&path).spawn() {
+                Ok(child) => {
+                    // Gio may exit immediately after activating its target.
+                    // Dropping Child without wait would leak a zombie until
+                    // RicePlate itself exits. Reuse the existing bounded
+                    // desktop opener reaper instead of adding a new thread.
+                    self.app_launches.push((action.to_owned(), child));
+                    if self.menu_state.record_app_launch(action)
+                        && self.recipe.id == "xp-luna-columns"
+                    {
+                        if let Err(error) =
+                            menu_recents::save(&self.recipe.id, self.menu_state.frequency())
+                        {
+                            eprintln!("RicePlate: cannot save XP Luna recents: {error}");
+                        }
+                    }
+                }
+                Err(error) => {
+                    eprintln!("RicePlate: cannot launch desktop application: {error}");
+                    self.show_failure(osd::Failure::AppStart);
+                }
+            }
+        }
+    }
+
     fn activate_action(&mut self, action: &str, qh: &QueueHandle<Self>) {
         if action == "show-desktop" {
             if self.menu_state.visible {
@@ -8388,36 +8431,7 @@ impl RicePlate {
             return;
         }
         if action.starts_with("desktop:") {
-            // Let GLib handle field codes, DBusActivatable, terminal preferences
-            // and desktop-file quoting. Never interpret Exec as a shell command.
-            if let Some(path) = self
-                .menu_state
-                .app_path(action)
-                .map(std::path::Path::to_path_buf)
-            {
-                match Command::new("gio").arg("launch").arg(&path).spawn() {
-                    Ok(child) => {
-                        // Gio may exit immediately after activating its target.
-                        // Dropping Child without wait would leak a zombie until
-                        // RicePlate itself exits. Reuse the existing bounded
-                        // desktop opener reaper instead of adding a new thread.
-                        self.app_launches.push((action.to_owned(), child));
-                        if self.menu_state.record_app_launch(action)
-                            && self.recipe.id == "xp-luna-columns"
-                        {
-                            if let Err(error) =
-                                menu_recents::save(&self.recipe.id, self.menu_state.frequency())
-                            {
-                                eprintln!("RicePlate: cannot save XP Luna recents: {error}");
-                            }
-                        }
-                    }
-                    Err(error) => {
-                        eprintln!("RicePlate: cannot launch desktop application: {error}");
-                        self.show_failure(osd::Failure::AppStart);
-                    }
-                }
-            }
+            self.launch_installed_app(action);
             return;
         }
         // The external applications popup is a single session-owned child:

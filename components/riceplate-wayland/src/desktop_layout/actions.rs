@@ -303,6 +303,23 @@ fn verified_path(
     Ok(desktop.join(&entry.key.name))
 }
 
+/// The installed application a Desktop `.desktop` shortcut stands for: its
+/// file name must be the desktop ID of an app the session discovered itself.
+/// The shortcut's own contents are never executed (decision D7: installed-ID
+/// match only), so a planted launcher with a foreign `Exec` stays inert.
+pub fn installed_launcher_action(
+    entry: &Entry,
+    apps: &[crate::installed_apps::App],
+) -> Option<String> {
+    if entry.kind != Kind::DesktopFile {
+        return None;
+    }
+    let action = format!("desktop:{}", entry.key.name.to_str()?);
+    apps.iter()
+        .any(|app| app.action == action)
+        .then_some(action)
+}
+
 /// Construct a fixed-argv, inert execution plan. No process is created until
 /// the user invokes the action, and callers should re-create it immediately
 /// before dispatch, rather than caching a path over multiple refreshes.
@@ -612,6 +629,50 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn desktop_shortcut_launches_only_an_installed_app_with_the_same_id() {
+        let f = Fixture::new();
+        fs::write(
+            f.0.join("firefox.desktop"),
+            b"[Desktop Entry]\nExec=/bin/true\n",
+        )
+        .unwrap();
+        fs::write(
+            f.0.join("evil.desktop"),
+            b"[Desktop Entry]\nExec=/bin/true\n",
+        )
+        .unwrap();
+        fs::write(f.0.join("note.txt"), b"x").unwrap();
+        let snap = f.snap();
+        let apps = vec![crate::installed_apps::App {
+            action: "desktop:firefox.desktop".into(),
+            name: "Firefox".into(),
+            search_text: "firefox".into(),
+            path: "/usr/share/applications/firefox.desktop".into(),
+            category: crate::installed_apps::Category::Internet,
+        }];
+        assert_eq!(
+            installed_launcher_action(f.entry(&snap, "firefox.desktop"), &apps).as_deref(),
+            Some("desktop:firefox.desktop")
+        );
+        // Unknown launcher, plain file: no launch, no Exec execution.
+        assert_eq!(
+            installed_launcher_action(f.entry(&snap, "evil.desktop"), &apps),
+            None
+        );
+        assert_eq!(
+            installed_launcher_action(f.entry(&snap, "note.txt"), &apps),
+            None
+        );
+        assert!(prepare_open(
+            &snap,
+            &f.0,
+            f.entry(&snap, "evil.desktop"),
+            OpenMode::Default
+        )
+        .is_err());
     }
 
     #[test]
