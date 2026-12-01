@@ -310,6 +310,14 @@ Order: P0-3, P0-5, P0-6 first (small, independent lanes S/C), P0-1 and P0-2
 in parallel (R and C), then P0-4 and P0-8 (session.py handoff after P0-6),
 then P0-7 (needs P0-1's rendering changes merged).
 
+Status (lane S):
+
+* P0-3, 2026-12-01: done. Luna rc masks `A-Left/Right/Up/Down`, `W-a`,
+  `W-Left/Right/Up/Down` (with `A-F3`) via `None`; `W-Return`/`W-l`/`W-space`
+  stay re-keyed to Ctrl+Alt; disable removes every mask. Unit tests plus
+  `smoke_luna_hotkeys.sh` on labwc 0.7.1: Alt+Left/Right reach a foot client
+  as `ESC[1;3D/C`; Super then `l` goes to Start (Find view), not the app.
+
 ### Phase 1: core comfort
 
 | WP | Lane | Size | Depends | Scope and files | Backend | Tests | Acceptance |

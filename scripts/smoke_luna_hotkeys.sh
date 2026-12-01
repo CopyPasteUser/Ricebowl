@@ -8,7 +8,8 @@ test -x "$native" || { echo 'Build native RicePlate first' >&2; exit 1; }
 runtime=$(mktemp -d -t ricebowl-luna-hotkeys-XXXXXXXX)
 chmod 0700 "$runtime"
 trap 'rm -r -- "$runtime"' EXIT
-mkdir -m 0700 "$runtime/config" "$runtime/mock-bin"
+mkdir -m 0700 "$runtime/config" "$runtime/mock-bin" "$runtime/home"
+export HOME="$runtime/home"
 export XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config"
 export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
 export PATH="$runtime/mock-bin:$root/components/riceplate-wayland/target/release:$PATH"
@@ -171,6 +172,38 @@ dbus-run-session -- sh -eu -c '
     WAYLAND_DISPLAY=wayland-0 wtype -M alt -k F3 -m alt
     sleep 0.8
     test ! -e "$runtime/bemenu-run-args" || { echo "Alt+F3 still runs bemenu-run" >&2; exit 1; }
+    # P0-3: masked labwc defaults. A real foot client records raw input bytes;
+    # Alt+Left must reach it unchanged (no MoveToEdge) and, after a bare Super,
+    # the next key must go to Start search, not to the app.
+    WAYLAND_DISPLAY=wayland-0 foot --app-id p03-input sh -c \
+        "stty raw -echo; dd bs=1 count=64 of=\"$runtime/p03-input\" 2>/dev/null" \
+        >"$runtime/foot-p03.log" 2>&1 &
+    p03=$!
+    sleep 1.5
+    WAYLAND_DISPLAY=wayland-0 wtype -M alt -k Left -m alt
+    sleep 0.5
+    WAYLAND_DISPLAY=wayland-0 wtype -M alt -k Right -m alt
+    sleep 0.5
+    od -An -c "$runtime/p03-input" | tr -s " " > "$runtime/p03-got"
+    grep -q "033 \[ 1 ; 3 D" "$runtime/p03-got" || {
+        echo "Alt+Left did not reach the client unchanged: $(cat "$runtime/p03-got")" >&2; exit 1;
+    }
+    grep -q "033 \[ 1 ; 3 C" "$runtime/p03-got" || {
+        echo "Alt+Right did not reach the client unchanged: $(cat "$runtime/p03-got")" >&2; exit 1;
+    }
+    WAYLAND_DISPLAY=wayland-0 wtype -k Super_L
+    sleep 0.8
+    WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-p03-start.png"
+    bytes_before=$(wc -c < "$runtime/p03-input")
+    WAYLAND_DISPLAY=wayland-0 wtype -k l
+    sleep 0.6
+    WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-p03-typed.png"
+    test "$(wc -c < "$runtime/p03-input")" -eq "$bytes_before" || {
+        echo "Super then l leaked the key to the app instead of Start search" >&2; exit 1;
+    }
+    WAYLAND_DISPLAY=wayland-0 wtype -k Escape
+    sleep 0.5
+    kill "$p03" 2>/dev/null || :
     # LX8 Win+M / Win+Shift+M on a real magenta foot window.
     WAYLAND_DISPLAY=wayland-0 foot -o colors.background=ff00ff --app-id lx8-window \
         sh -c "sleep 60" >"$runtime/foot.log" 2>&1 &
@@ -233,6 +266,10 @@ window, minimized, restored = (magenta(shot(name)) for name in
 assert window > 20000, f"test window not visible ({window} px)"
 assert minimized < 50, f"Ctrl+Alt+M did not minimize the window ({minimized} px)"
 assert restored > 20000, f"Super+Shift+M did not restore the window ({restored} px)"
+p03_start, p03_typed = shot("p03-start"), shot("p03-typed")
+typed = differing(p03_start, p03_typed, menu_box)
+assert typed > 30, f"Start search did not change after Super then l ({typed} px)"
+print(f"P0-3: Alt+Left/Right reach the client; Super then l edits Start search ({typed} px)")
 print(f"LX8: Ctrl+Esc Start {opened} px, Ctrl+Alt+F Find {found} px, Ctrl+Alt+M "
       f"{window}->{minimized}->{restored} magenta px, Super+Pause, Ctrl+Shift+Esc, "
       "Alt+F3 masked")

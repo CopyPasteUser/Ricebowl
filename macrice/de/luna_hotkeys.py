@@ -29,6 +29,10 @@ LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
   by the session, see ``energy_policy``.
 * A-F3: labwc's default ``bemenu-run`` is masked with ``None`` (dead without
   bemenu; XP has no Alt+F3 binding).
+* P0-3: labwc defaults that steal application keys (Alt+Arrows is browser
+  Back/Forward and an editor/terminal word key) or collide with the press-fired
+  Super (W-a maximize toggle, W-Arrows snap) are masked with ``None`` for Luna
+  only; ``without_shortcuts`` removes the masks, restoring labwc's defaults.
 """
 from __future__ import annotations
 
@@ -49,6 +53,9 @@ _SHORTCUTS = (
     ("Super_L", "start-menu"),
     ("C-A-f", "search"),
 )
+# labwc 0.7.1 built-in default binds masked (``None``) for Luna only.
+MASKED_DEFAULTS = ("A-F3", "A-Left", "A-Right", "A-Up", "A-Down", "W-a",
+                   "W-Left", "W-Right", "W-Up", "W-Down")
 LOCK_COMMAND = "ricebowl de lock"
 # Base-rc Super binds re-keyed for Luna: {base key: (Luna key, command)}.
 _MOVED = {"W-l": ("C-A-l", LOCK_COMMAND), "W-Return": ("C-A-Return", "foot"),
@@ -94,7 +101,8 @@ def bindings(which: Callable[[str], str | None] = shutil.which,
     result = [_execute(key, _COMMAND_PREFIX + request) for key, request in _SHORTCUTS]
     result += [_execute(new, command) for new, command in _MOVED.values()]
     result += [_for_each("C-A-m", "Iconify"), _for_each("C-A-S-m", "Focus"),
-               _execute("C-A-Pause", CONTROL_PANEL), _none("A-F3")]
+               _execute("C-A-Pause", CONTROL_PANEL)]
+    result += [_none(key) for key in MASKED_DEFAULTS]
     manager = task_manager(which)
     if manager is not None:
         result.append(_execute("C-S-Escape", manager))

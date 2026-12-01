@@ -30,7 +30,9 @@ class LunaHotkeyTests(unittest.TestCase):
                             ("Super_L", "start-menu")):
             self.assertEqual(commands[key], f"riceplate-native --desktop-command {name}")
         self.assertEqual(commands["C-A-l"], "ricebowl de lock")
-        self.assertFalse([k for k in keys if k.startswith("W-")], keys)
+        actions = luna_hotkeys.actions(source)
+        # Only masks (None) may use Super: no live Super+key bind beside press-fired Super.
+        self.assertFalse([k for k in keys if k.startswith("W-") and actions[k] != ["None"]], keys)
 
     def test_stray_second_keyboard_section_is_folded_in(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
@@ -141,6 +143,27 @@ class LunaHotkeyTests(unittest.TestCase):
             'command="ricebowl de settings --luna" /></keybind>',
             '<keybind key="A-F3"><action name="None" /></keybind>',
         ])
+
+    def test_p03_default_collisions_masked_and_restored(self):
+        raw = (session.resources() / "labwc/rc.xml").read_text()
+        compiled = luna_hotkeys.render(raw, True, which=self.NO_TOOLS)
+        actions = luna_hotkeys.actions(compiled)
+        for key in ("A-Left", "A-Right", "A-Up", "A-Down", "W-a",
+                    "W-Left", "W-Right", "W-Up", "W-Down", "A-F3"):
+            self.assertEqual(actions[key], ["None"], key)
+        self.assertNotIn("W-Return", actions)  # re-keyed to C-A-Return
+        self.assertEqual(luna_hotkeys.commands(compiled)["C-A-Return"], "foot")
+        self.assertEqual(len(ET.fromstring(compiled).find("keyboard").findall("keybind")),
+                         len(actions))  # no duplicate keys
+        # Disabling restores labwc's built-in defaults (no mask left behind),
+        # and a rice that never enabled Luna keeps the untouched baseline.
+        for restored in (luna_hotkeys.without_shortcuts(compiled),
+                         luna_hotkeys.render(compiled, False)):
+            self.assertEqual(luna_hotkeys.actions(restored), luna_hotkeys.actions(raw))
+            self.assertNotIn("A-Left", luna_hotkeys.actions(restored))
+        self.assertEqual(luna_hotkeys.render(raw, False), raw)
+        # Idempotent.
+        self.assertEqual(luna_hotkeys.render(compiled, True, which=self.NO_TOOLS), compiled)
 
     def test_task_manager_only_when_installed(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
