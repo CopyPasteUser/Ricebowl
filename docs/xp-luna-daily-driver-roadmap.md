@@ -421,6 +421,50 @@ Status (lane S):
 | **P1-10 Defaults and autostart** | C + S | M | O-1 | Default-apps page (browser, mail, file manager, terminal via `mimeapps.list` and `x-terminal-emulator`); XDG autostart for `OnlyShowIn`/`NotShowIn`-filtered entries if O-1 says yes | XDG specs | Unit: filter matrix | user's own autostarts run (or a documented "no") |
 | **P1-11 Single-instance Control Panel** | C | S | — | A second `--page` request re-points the open window | private socket | Unit + GTK test | one window |
 
+Status (lane C, Phase 1):
+
+* P1-11, 2026-12-01: done. The first `ricebowl de settings` takes a lock and
+  listens on a 0600 socket in `XDG_RUNTIME_DIR` (`settings_instance.py`); a
+  later request sends one validated page ID (peer uid checked, nothing
+  executed), the open window re-points and raises, and the second process
+  exits. A stale socket from a crash is replaced; without a safe runtime dir a
+  window opens as before. RicePlate no longer suppresses a click while the
+  panel is open, it starts that forwarder, so a tray or Start link re-points the
+  one window. Tested: unit (`tests/test_p1_11_single_instance.py`, hostile
+  payloads, stale socket, GTK window re-point through the main loop) and the
+  labwc 0.7.1 driver (second `settings.launch(page="audio")` exits, one Control
+  Panel toplevel, page changed).
+* P1-4, 2026-12-01: done in software, hardware check open (P3-3). Mouse and
+  Keyboard now has separate mouse, touchpad and TrackPoint speeds and
+  disable-while-typing (`ricespice.json` schema 3; v1/v2 migrate, one speed
+  copied to all). Inside a session, Apply rewrites the session's private
+  `rc.xml` and the pre-rice baseline (session.py re-reads the baseline before a
+  live rice switch, the only session.py change), runs `labwc --reconfigure`,
+  restores both files and says so if labwc refuses. The page says "Applied to
+  this session" only after that; outside a session it keeps the next-login
+  wording. A TrackPoint is addressed by its device name from
+  `/proc/bus/input/devices` (labwc has no TrackPoint category) and its control
+  is disabled with a note when none is connected. RicePlate watches
+  `~/.config/ricebowl` with one inotify fd (no polling, `luna_live_prefs.rs`)
+  and re-reads the clock format, auto-hide and Quick Launch live; enabling
+  auto-hide collapses at once unless the pointer is on the panel. Accessibility
+  (cursor size, GTK text scale, high contrast, Orca) stays at the next login:
+  those are environment variables fixed at client start. Tested: unit
+  (`tests/test_p1_live_input.py`: schema, rendering, idempotence, rollback,
+  GTK pages in a fake live session), `tests/test_p1_live_input_labwc.py`
+  (labwc 0.7.1 nested in a headless host labwc for a real, non-virtual
+  keyboard: `wayland-info` reports repeat 15/300 before and 50/300 after
+  pressing Apply in the same session, 25/600 after Restore) and
+  `tests/test_p1_riceplate_live_prefs_smoke.py` (real RicePlate: auto-hide,
+  Quick Launch and 12 h clock change in captures without restart). Open:
+  `wtype` virtual keyboards ignore rc repeat in labwc 0.7.1, so a typed-key
+  measurement needs a physical keyboard (P3-3); TrackPoint/touchpad speed and
+  disable-while-typing are applied through the same reload but only verified
+  as rc content here; labwc 0.7.2 not run; the full suite on this root host with
+  python3.13 (no PyGObject) shows 123 failures in other files (for example
+  "sessions must run as an unprivileged user"); not compared with a clean
+  baseline.
+
 Status (lane S, Phase 1):
 
 * P1-7, 2026-12-01: done. Luna rc binds `Print` -> `ricebowl de screenshot` (the
