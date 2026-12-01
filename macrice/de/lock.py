@@ -6,10 +6,15 @@ read, persisted, logged, or exposed to the locker.
 
 from __future__ import annotations
 
+import ctypes
 import os
+import select
 import shutil
 import subprocess
+import sys
+import time
 from collections.abc import Callable, Mapping
+from pathlib import Path
 
 from . import clip
 
@@ -60,11 +65,141 @@ def swaylock_argv(locker: str, environment: Mapping[str, str] | None = None) -> 
     return argv
 
 
+# P0-8: a swaylock that dies while the session is locked leaves a blank,
+# locked screen (ext-session-lock keeps the lock until a client unlocks it).
+# swaylock -f daemonizes, so nobody can read its exit status; a short-lived
+# guard process owns it instead: it becomes a child subreaper, so the
+# orphaned daemon is reparented to it and its exit status is observable.
+# Exit 0 means the user authenticated and the compositor is unlocked; any
+# other end (signal, crash, abort) relaunches swaylock, at most MAX_RELAUNCHES
+# times within RELAUNCH_WINDOW seconds. Nothing here can unlock the session.
+MAX_RELAUNCHES = 5
+RELAUNCH_WINDOW = 60.0
+EXIT_BURST = 0.5
+_PR_SET_CHILD_SUBREAPER = 36
+_GUARD_CODE = ("import sys; sys.path.insert(0, sys.argv[1]); "
+               "from macrice.de.lock import guard_main; raise SystemExit(guard_main(sys.argv[2:]))")
+
+
+def _project_root() -> str:
+    return str(Path(__file__).resolve().parents[2])
+
+
+def _become_subreaper() -> bool:
+    try:
+        return ctypes.CDLL(None, use_errno=True).prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0
+    except (OSError, AttributeError):
+        return False
+
+
+def _launch(argv: list[str]) -> int:
+    """One ``swaylock -f``: its parent returns 0 only once the lock is confirmed."""
+    try:
+        return subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, check=False, timeout=20).returncode
+    except (OSError, subprocess.SubprocessError):
+        return 1
+
+
+def _clean(status: int) -> bool:
+    return os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0
+
+
+def _poll_child() -> tuple[int, int] | None:
+    pid, status = os.waitpid(-1, os.WNOHANG)  # ChildProcessError: none left
+    return (pid, status) if pid else None
+
+
+def guard_main(argv: list[str], *, report_fd: int = 1,
+               launch: Callable[[list[str]], int] = _launch,
+               reap: Callable[[], tuple[int, int]] = lambda: os.wait(),
+               poll: Callable[[], tuple[int, int] | None] = _poll_child,
+               clock: Callable[[], float] = time.monotonic,
+               sleep: Callable[[float], None] = time.sleep,
+               subreaper: Callable[[], bool] = _become_subreaper) -> int:
+    """Lock, tell the caller, then keep the locker alive until a real unlock.
+
+    swaylock leaves two adopted processes: the daemon and its PAM helper (which
+    always exits 0 on EOF), so one lock end is a short burst of exits. A burst
+    with every status clean is an unlock; any signal or non-zero status, with
+    nothing left running, means the locker died while locked.
+    """
+    reaper = subreaper()
+    first = launch(argv)
+    try:
+        os.write(report_fd, b"locked\n" if first == 0 else b"failed\n")
+    except OSError:
+        pass
+    if first != 0 or not reaper:
+        return first  # cannot observe the daemon: behave as before
+    attempts: list[float] = []
+    while True:
+        try:
+            statuses = [reap()[1]]
+        except ChildProcessError:
+            return 0  # no locker left to watch
+        gone = False
+        deadline = clock() + EXIT_BURST
+        while not gone:
+            try:
+                event = poll()
+            except ChildProcessError:
+                gone = True
+                continue
+            if event is not None:
+                statuses.append(event[1])
+            elif clock() >= deadline:
+                break
+            else:
+                sleep(0.02)
+        if not gone:
+            continue  # something is still running (a lone PAM helper ended)
+        if all(_clean(status) for status in statuses):
+            return 0  # authenticated unlock: never relaunch
+        # Locker crashed or was killed while locked: show a password field again.
+        while True:
+            now = clock()
+            attempts = [moment for moment in attempts if now - moment < RELAUNCH_WINDOW]
+            if len(attempts) >= MAX_RELAUNCHES:
+                return 1
+            attempts.append(now)
+            if launch(argv) == 0:
+                break
+            sleep(0.25)
+
+
+def supervised_lock(argv: list[str], *, timeout: float = 20.0) -> None:
+    """Lock through a guard process; return only after the lock is confirmed.
+
+    Raises ``subprocess.SubprocessError`` when the lock was not confirmed.
+    """
+    reader, writer = os.pipe()
+    try:
+        guard = subprocess.Popen(
+            [sys.executable, "-I", "-c", _GUARD_CODE, _project_root(), *argv],
+            stdin=subprocess.DEVNULL, stdout=writer, stderr=subprocess.DEVNULL,
+            start_new_session=True, close_fds=True)
+    except OSError:
+        os.close(reader)
+        os.close(writer)
+        raise
+    os.close(writer)
+    try:
+        ready, _, _ = select.select([reader], [], [], timeout)
+        answer = os.read(reader, 16) if ready else b""
+    finally:
+        os.close(reader)
+    if answer.strip() != b"locked":
+        if guard.poll() is None:
+            guard.terminate()
+        raise subprocess.SubprocessError("swaylock did not confirm the lock")
+
+
 def lock_screen(
     *,
     environment: Mapping[str, str] | None = None,
     which: Callable[[str], str | None] = shutil.which,
-    run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+    run: Callable[..., subprocess.CompletedProcess] | None = None,
     clear: Callable[[str], dict[str, object]] = clip.request,
 ) -> dict[str, object]:
     """Lock the active full RiceBowl session before clearing volatile history.
@@ -82,8 +217,11 @@ def lock_screen(
     if not locker:
         raise ScreenLockError("swaylock is unavailable; screen not locked")
     try:
-        run(swaylock_argv(locker, env), check=True, timeout=20, stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if run is None:
+            supervised_lock(swaylock_argv(locker, env))
+        else:
+            run(swaylock_argv(locker, env), check=True, timeout=20, stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ScreenLockError("swaylock failed; screen lock not confirmed") from exc
 

@@ -328,6 +328,15 @@ Status (lane S):
   volume card, `bottom` is under the card but behind every app window. Needs
   lane U to move tray popups to `Overlay`; then run the smoke with
   `BALLOON_REQUIRE_CARD_ABOVE=1` (capture `xp-luna-balloon-under-volume.png`).
+* P0-8, 2026-12-01: done for `ricebowl de lock` (idle, Ctrl+Alt+L, lock
+  icon). `swaylock -f` now runs under a short-lived guard (`lock.guard_main`,
+  child subreaper, no polling) that sees the daemon's real exit status and
+  relaunches swaylock only after a signal or non-zero end while locked
+  (max 5 per 60 s); exit 0 (authenticated unlock) ends the guard.
+  `smoke_luna_locker.sh` on labwc 0.7.1: SIGKILL of the swaylock it started ->
+  new Luna lock in 0.1 s, still locked; SIGUSR1 unlock -> no relaunch, guard
+  gone. No `session.py` change was needed. **Open:** the suspend/Turn Off lock
+  in `settings_backend.power_action` still uses an unsupervised `swaylock -f`.
 
 ### Phase 1: core comfort
 
