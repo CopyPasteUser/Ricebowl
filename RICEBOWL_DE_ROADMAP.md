@@ -30,6 +30,8 @@ Optional RiceClip/RiceShot P1 features remain outside the core release block.
 
 ### XP Luna phase ([plan](docs/xp-luna-feature-complete-plan.md))
 
+**Daily-driver review and roadmap (1 December 2026):** [docs/xp-luna-daily-driver-roadmap.md](docs/xp-luna-daily-driver-roadmap.md) answers the owner's ThinkPad report ("still feels very unpolished") with real headless labwc 0.7.1 frames of a full native login (1280×800, and 2560×1440 at scale 1, 2 and 1.5; `docs/evidence/luna-review-20261201/`). Main findings: only the Start menu renders sharply at scale 2/1.5 and the scale is not kept at login; German/English mix; Control Panel shows `classic` while Luna runs; "safe" Log Off sends SIGTERM (no save prompt); labwc default Alt+arrow binds steal app keys. Phases P0 (blockers) to P3 (hardware sign-off) with lanes, tests and owner decisions. No hardware result.
+
 **Daily-driver audit (30 November 2026):** [docs/luna-daily-driver-audit.md](docs/luna-daily-driver-audit.md) ranks what the native Luna session still lacks for daily laptop use. P0 covers power/idle policy, session services (autostart, agents), first-run Luna selection, undeclared runtime tools, safe Log Off/Turn Off and the bare-Super check. Source reading only; no hardware result.
 
 #### LX7–LX9 balloons, lock, XP shortcuts, optional sounds, Waybar rescue fix (29 November 2026; local evidence, no hardware claim)

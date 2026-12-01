@@ -1,0 +1,373 @@
+# XP Luna: review and roadmap to a complete, daily-drivable session
+
+Status: review and plan, 1 December 2026. Code base: `main` at `b143fec6`.
+Scope: the opt-in native session (`ricebowl-wayland-session --native` →
+labwc + `riceplate-native` + recipe `xp-luna-columns`). XFCE/X11 is out of
+scope and must stay unchanged.
+
+**Why this document exists.** The owner tried the native XP Luna session on a
+ThinkPad X1 Yoga 2nd gen (14" 2560×1440 panel, German layout, touchscreen,
+pen, TrackPoint, Mint/Ubuntu 24.04, labwc 0.7.1, SDDM) and reported that it
+"still feels very unpolished". This review looks at the real frames, the code
+and the earlier plans, and turns the result into an ordered roadmap.
+
+**What this review is, and is not.**
+
+* All screenshots are real compositor frames (`grim`) from a **full native
+  login** (`launcher.py de start --panel native`, the same path SDDM uses),
+  run under headless labwc 0.7.1 (pixman), as an unprivileged user, with a
+  temporary `HOME`, `LANG=de_DE.UTF-8` and `XKB_DEFAULT_LAYOUT=de`. Input was
+  driven with the repository's `wayland_pointer_click` example and `wtype`.
+  `riceplate-native` was built from `b143fec6` with Rust 1.88.0.
+* The container has no NetworkManager, PipeWire server, UPower, BlueZ,
+  logind seat, polkit agent, `wlopm` or `fonts-wine`. "Unavailable" states in
+  the frames are therefore expected here and are **not** counted as defects.
+  Fonts fall back because Tahoma is absent (see D-T1).
+* Nothing was run on the ThinkPad. No statement below is a hardware result.
+  The owner's subjective report is the only physical-device evidence.
+* The newest local CI receipt is still for `9163b1d`
+  (`docs/evidence/local-ci/9163b1d9809f/`). About 30 later commits on `main`,
+  including everything listed in §1, have no exact-main receipt.
+
+Size scale: **S** ≤ 1 day, **M** 2–5 days, **L** > 1 week (includes unit
+tests and the labwc smoke the governance contract requires).
+
+Evidence images: `docs/evidence/luna-review-20261201/` (26 WebP files,
+745 KiB). `[NN]` below means the file whose name starts with `NN-`, e.g.
+`[21]` = [21-2560x1440-scale2-start.webp](evidence/luna-review-20261201/21-2560x1440-scale2-start.webp).
+Key frames: [20 scale 1](evidence/luna-review-20261201/20-2560x1440-scale1-start.webp),
+[22 scale 2 crops](evidence/luna-review-20261201/22-scale2-1to1-crops.webp),
+[02 Start](evidence/luna-review-20261201/02-start-menu-de.webp),
+[06 tray](evidence/luna-review-20261201/06-tray-volume-network-tooltip-calendar.webp),
+[17 Control Panel](evidence/luna-review-20261201/17-control-panel-input-region-appearance-bluetooth.webp),
+[26 Super](evidence/luna-review-20261201/26-physical-super-left-super-l.webp).
+
+## 1. Current state (honest summary)
+
+Since the 30 November audit (`docs/luna-daily-driver-audit.md`) a lot landed:
+taskbar task menu with Restore/Minimize/Maximize/Close, middle-click close,
+tooltips and volume wheel (`5000de03`); Start pin/unpin of installed apps
+(`f7536290`); desktop `.desktop` launch (`908d787e`); German Start wording
+(`6cadc63b`); XP hover delay and Tab between columns; Control Panel pages for
+region, users, updates and printers plus master volume and an energy-policy UI
+(`a527b694`); tray popups for volume, Wi-Fi and power (`dfb50aad`); Start
+Settings/Documents flyouts and Help page (`174fd3fc`); energy policy, session
+companions, "safe" log off, first-login Luna and Recommends (`7c939c03`); the
+logout/login rice fix (`b492e8c2`); and the Super→Start / Ctrl+Alt key model
+(`b143fec6`).
+
+The shell now has most XP *surfaces*. It does not yet feel finished because of
+six cross-cutting problems that every frame shows:
+
+1. **HiDPI.** On the owner's 2560×1440 panel the session starts at scale 1
+   (tiny UI, [20]). Scale only comes back through an opt-in 18-second trial at
+   every login. At scale 2 or 1.5 only the Start menu is rendered sharply;
+   taskbar, desktop, tray, dialogs, menus and tooltips are 1× buffers that the
+   compositor upscales, so they are visibly soft next to sharp GTK windows
+   ([21], [22], [24]).
+2. **Language mix.** With `LANG=de_DE.UTF-8` the Start menu is German, but the
+   desktop icons, desktop menu, task menu, tray popups, clock tooltip,
+   calendar, Run/Turn Off/Log Off dialogs, Control Panel, setup balloon and
+   "No recent documents" are English ([01], [02], [05], [06], [09], [11]–[15]).
+3. **State that is not true.** The Control Panel's Appearance page says the
+   desktop theme is `classic` while XP Luna is running, and it cannot offer XP
+   Luna at all ([17]). Power offers a screen-off timeout although the session
+   just reported that screen-off is unavailable ([16]).
+4. **Typography and icon consistency.** The shell uses the embedded Liberation
+   Sans, GTK and labwc ask for Tahoma, titles and balloon titles do not render
+   bold, and the Start menu/All Programs use the same generic glyph for every
+   program ([02], [03], [08], [14]).
+5. **Keyboard collisions.** labwc's `<default/>` binds stay active: Alt+Left
+   moves the focused window to the screen edge instead of reaching the app
+   (browser/Thunar "Back") ([25]). A physical Super tap opens Start on
+   *press*, so Super+Left / Super+L open Start and pass the second key to the
+   focused app ([26]).
+6. **Interaction details that read as "not XP".** Menus have titles and tall
+   rows, dialogs do not dim the desktop, balloons never time out and cover the
+   tray popups, the calendar is a flat Windows-10-style panel, Alt+Tab is a
+   text list, Quick Launch icons look like buttons ([06], [09], [10], [12]).
+
+Daily-use foundations are partly there: energy policy, power-key dialog,
+low-battery watcher, polkit agent lookup in libexec dirs and the nm-applet /
+blueman / update-notifier companions when installed. Still missing or risky:
+"safe" log off sends SIGTERM, which ends most apps **without** a save prompt
+(D-S1); no XDG autostart; no USB notification; no touch long-press, rotation
+or on-screen keyboard for the Yoga; and the locker has no relaunch after a
+crash ([19]).
+
+## 2. Defects seen in the captures
+
+Each defect names the frame, what is wrong, how XP behaves and the code
+location. Severity: **B** = blocks comfortable daily use, **P** = polish that
+users notice every day, **F** = fidelity detail.
+
+### 2.1 HiDPI and scaling
+
+| ID | Sev | Frame | Defect | XP / expected | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| D-H1 | B | [20] | At login the 2560×1440 panel runs at scale 1: 30 px taskbar ≈ 3.6 mm high on a 14" panel, desktop labels ≈ 1 mm | XP at 96 dpi: 30 px ≈ 8 mm | labwc 0.7.1 has no output config; the only scale restore is the opt-in `auto_trial` with an 18 s confirm dialog at every login (`macrice/de/session.py:85-115`, `display_presets.py:66-69`) |
+| D-H2 | B | [21], [22] | Scale 2: taskbar text, clock, Start button, Quick Launch, desktop icons and labels are upscaled 1× buffers (soft edges). Start menu and GTK windows are sharp, so the blur is obvious | Every shell surface sharp at the output scale | Only the Start surface binds `wp_fractional_scale_v1`/`wp_viewporter` (`components/riceplate-wayland/src/main.rs:730-741`, `8987-9003`); `scale_factor_changed` is a no-op (`main.rs:14866-14873`) |
+| D-H3 | B | [23], [24] | Scale 1.5: same softness, plus label shadows smear; Turn Off dialog soft | as above | as above |
+| D-H4 | P | [23] | After a scale change an open window extends under the taskbar | windows stay inside the work area | labwc 0.7 does not re-clamp on output change; RicePlate cannot move windows (no protocol) |
+| D-H5 | P | [16] | Display page shows `1280x800@60.000000Hz`, the connector name `HEADLESS-1`, scale presets 1/1.25/1.5/2 only, X/Y spin boxes | XP "Display Properties ▸ Settings": monitor picture, slider, "1280 by 800 pixels" | `macrice/de/settings.py:2178-2250`, `wayland_displays.py:32` |
+
+### 2.2 Language
+
+| ID | Sev | Frame | Defect | Evidence |
+| --- | --- | --- | --- | --- |
+| D-L1 | B | [01] | Desktop icons "My Computer / My Documents / My Network / Recycle Bin" stay English in a German session | labels are recipe literals, `examples/wayland/xp-luna-columns.json:163-205`; only the OSD has "Papierkorb" (`osd.rs:71`) |
+| D-L2 | B | [06], [09] | Tray "Volume", "Wireless Networks", task menu "Restore/Minimize/Maximize/Close", desktop menu "Arrange Icons By Name…" English | `luna_popups.rs:905`, `task_menu.rs:32-33`, `desktop_context.rs:132` |
+| D-L3 | B | [06] | Clock tooltip "Tuesday, December 1, 2026", calendar "December 2026 / Mo Tu We" | `panel_tooltip.rs:31`, `main.rs:6963` (`chrono` English names) |
+| D-L4 | B | [11]–[13] | "Run", "Turn off computer", "Log Off RiceBowl", "Stand By/Turn Off/Restart/Cancel" | `main.rs:6848, 13795-13797, 13939` |
+| D-L5 | B | [15]–[17] | Whole Control Panel English, including the window title | `settings.py:26-54, 429, 464` |
+| D-L6 | P | [05] | "No recent documents" in the German flyout | `luna_start.rs:1044` |
+| D-L7 | P | [02] | German strings truncated: "Zuletzt verwendete D…", "Dateiverwaltung Einstellu…" | right column width is fixed by the 320×304 logical layout (`native_menu.rs`) |
+
+### 2.3 Truthful state and honesty
+
+| ID | Sev | Frame | Defect | Evidence |
+| --- | --- | --- | --- | --- |
+| D-S1 | B | — (code) | "Safe" Log Off/Turn Off/Restart sends **SIGTERM** to every client. GTK editors such as gedit or Mousepad install no SIGTERM handler and exit without the "Save changes?" prompt; the module comment claims they "may ask to save" | `macrice/de/app_close.py:4-5, 93-102` |
+| D-S2 | B | [17] | Appearance shows `classic` while Luna runs (no saved selection → first-login Luna) and offers only built-ins + imported recipes, never `xp-luna-columns`. "Use at next login" would switch the user to classic | `settings.py:2629-2660` (`choices = [name for name in recipes.BUILTINS]` at 2635) |
+| D-S3 | P | [16] | Power page offers "Turn off the screen after 15 minutes" with only a static note "Screen off needs wlopm"; the session itself reported it unavailable | `settings.py:1877-1906`; `energy_policy.py:84-99` |
+| D-S4 | P | [12] | Turn Off buttons are greyed without a visible reason in the dialog body (container has no logind; the reason is only in AT-SPI names) | `luna_dialog.rs` |
+| D-S5 | P | [01] | Setup balloon ("RiceBowl setup … wlopm … polkit …") appears at every login, is truncated ("polic…") and never expires | `session.py:1365-1373`; Luna Mako style has no `default-timeout` (`notification_prefs.py:111-116`) |
+| D-S6 | P | [19] | If the locker dies, the session stays locked on a black screen with no hint and no automatic relaunch (secure, but a dead end) | swayidle/`ricebowl de lock` start swaylock once (`session.py:1219-1222`, `lock.py`) |
+| D-S7 | P | [01] | A `.desktop` file on the desktop is shown by file name "thunar.desktop" with a generic icon | desktop layout uses the file name, not `Name=`/`Icon=` |
+
+### 2.4 Start menu
+
+| ID | Sev | Frame | Defect | XP behaviour |
+| --- | --- | --- | --- | --- |
+| D-M1 | P | [02], [03] | Every program in MFU and All Programs has the same generic glyph; Internet/E-mail use a folder | 32 px app icons left, 16 px in All Programs. Task buttons already resolve icons (`app_icons.rs`, used only at `main.rs:11659-11665`) |
+| D-M2 | P | [02] | Opening Start with the pointer pre-highlights "Internet" (disabled, grey text on blue: unreadable) | no selection until hover or arrow key |
+| D-M3 | P | [04], [05] | Classic and XP structures are mixed: right column already has My Documents/My Pictures/My Music, the "Eigene Dateien ▸" flyout repeats them; "Systemsteuerung ▸" repeats Systemsteuerung | XP: My Documents opens the folder; only My Recent Documents is a flyout; Control Panel is a link (menu mode optional) |
+| D-M4 | F | [02] | "Hilfe und Support" and "Suchen" share one icon; right-column entries of the first group are not bold; header has square corners | XP: distinct icons, bold first group, rounded top corners |
+| D-M5 | P | [03] | All Programs auto-opens the first category ("Zubehör") without hover | XP opens a category only on hover/arrow |
+| D-M6 | F | [02] | "Benachrichtigungen" row is not XP (known, gates RicePop) | — |
+
+### 2.5 Taskbar, tray, balloons
+
+| ID | Sev | Frame | Defect | XP behaviour |
+| --- | --- | --- | --- | --- |
+| D-T1 | P | [08], [14] | Titles and balloon titles render regular weight with wide letter spacing (Tahoma requested, absent here, fallback not bold). With `fonts-wine` installed GTK/labwc use Tahoma but RicePlate stays on Liberation Sans (`start_fonts.rs:6, 69`): two typefaces on one screen | Tahoma 8 pt UI, Trebuchet-style bold titles |
+| D-T2 | P | [06] | Balloons stay on top of the tray popups and hide the volume card | balloon and popup never overlap; popup wins |
+| D-T3 | P | [14] | Balloons: no icon, no close button, no tail to the tray icon, critical = normal look, no timeout | XP balloon: tail, icon, ✕, auto-hide ~10 s |
+| D-T4 | F | [01] | Quick Launch icons drawn as raised buttons; no grip/separator before the task area | flat 16 px icons, dotted grip |
+| D-T5 | F | [06] | Clicking the clock opens a large flat blue month panel | XP: tooltip on hover, "Date and Time Properties" on double-click |
+| D-T6 | F | [01] | Start "seal" uses four red/green/blue/yellow tiles that read as the Windows flag | AGENTS.md: original artwork only (decision O-6) |
+| D-T7 | F | [07] | Thunar icon resolves to a hammer glyph | real app icon |
+
+### 2.6 Menus, dialogs, windows
+
+| ID | Sev | Frame | Defect | XP behaviour |
+| --- | --- | --- | --- | --- |
+| D-W1 | P | [09] | Desktop menu has a blue "Desktop" title, 28 px rows, no separators, flat "New Folder / New Text Document" | no title, ~18 px rows, "Neu ▸" submenu, separators |
+| D-W2 | P | [09] | Task menu has no icons, no bold default, first row pre-highlighted | XP system menu with glyphs, bold "Schließen" |
+| D-W3 | F | [12], [13] | Turn Off / Log Off do not dim the desktop; buttons are grey, not yellow/red/green | XP fades the screen to grey behind the dialog |
+| D-W4 | P | [11] | Run dialog: "Open:" label is half hidden behind the entry; developer wording ("No shell expansion", "Executes a command directly as your user"); no history; blue filled buttons | XP Run wording, combo with history, Browse… |
+| D-W5 | F | [10] | Alt+Tab is a text list with a raised preview window | XP: 32 px icon grid, title underneath (platform limit, §4) |
+| D-W6 | F | [07], [08] | Flat title colour, generic window-menu glyph instead of the app icon | platform limit on labwc 0.7 (§4) |
+| D-W7 | P | [07] | RiceHub-Luna folder icons sit inside blue rounded tiles in Thunar | plain yellow folders |
+| D-W8 | F | [18] | Lock screen is a blue field with a swaylock ring: no user tile, name, clock or hint | XP "Welcome" style user tile |
+
+### 2.7 Control Panel (GTK) versus shell
+
+| ID | Sev | Frame | Defect |
+| --- | --- | --- | --- |
+| D-C1 | P | [15] | Developer subtitle "Real Linux settings · changes are applied only when confirmed"; title "Control Panel · RiceBowl Luna" (task button truncates at "·") |
+| D-C2 | P | [15]–[17] | Left task pane repeats every category as a flat list and is clipped at the bottom; XP uses a blue gradient pane with "Switch to Classic View" and "See Also" boxes |
+| D-C3 | P | [16], [17] | Pages are long settings forms with full-width combo boxes ("Pointer speed 0.0", "Keyboard repeats per second 25"), not XP property sheets with tabs |
+| D-C4 | P | [17] | Mouse/keyboard, appearance and power say "applies at next login" |
+| D-C5 | F | [15] | "Display" in the task pane uses the printer icon |
+
+## 3. Workflow matrix (daily use)
+
+Legend: **W** works (software path exists, headless test where noted) ·
+**F** works with friction · **M** missing · **U** unverified on hardware
+(applies to every row; marked only where hardware is the main unknown).
+
+| Workflow | State | Evidence | What is missing / friction |
+| --- | --- | --- | --- |
+| Log in (SDDM) | F/U | `packaging/wayland/ricebowl-native.desktop`; first-login Luna (`session.py` `FIRST_LOGIN_RECIPE`) | Entry is still "RiceBowl (Native Wayland Preview)"; SDDM listing untested; scale 1 at login (D-H1); setup balloon every login (D-S5) |
+| Start apps | F | Start MFU, All Programs, pins, search | generic icons (D-M1); no launch feedback |
+| Files, trash | F | Recycle Bin → `gio open trash:///` (`luna_places.rs:58-64`); desktop Delete → Gio trash | "My Computer" opens `/` (`luna_places.rs:66-69`), no drive view; depends on an installed GVfs file manager |
+| Wi-Fi with password | F/U | tray list (`luna_popups.rs`), Control Panel join with password (`settings.py:1473`) | tray says "a password may be needed: use Network Connections" (`luna_popups.rs:324`); re-auth relies on nm-applet's secret agent; nm-applet `--indicator` adds a second network icon next to the native one (`session_services.py:24-26`) |
+| Bluetooth pairing | F/U | blueman-applet started when installed (`session_services.py:27-28`) | no native pairing UI or tray icon; blueman look is not Luna |
+| Audio devices | F/U | volume card, Control Panel sound (`audio_devices.py`) | no output switch in the tray card; mic-mute key unbound |
+| Brightness | F/U | keys → `brightnessctl` (`resources/labwc/rc.xml:31-36`); OSD polls sysfs every 800 ms (`main.rs:1665-1670`) | no slider anywhere |
+| Display / scaling | M (B) | D-H1…D-H5 | persistent scale and sharp rendering missing |
+| Keyboard, layout | F | `keyboard_layout.py` follows system layout | no indicator/switcher; region page changes the **system** layout via `localectl set-x11-keymap` (`daily_settings.py:239-256`), which also affects XFCE and the login screen |
+| Touchpad / TrackPoint | F/U | `preferences.py:176-194` | next login only; one speed for both; no disable-while-typing |
+| Touchscreen | F/U | labwc emulates pointer for non-touch surfaces (`/opt/labwc-sg5-src/src/input/touch.c:72-149`, 0.7.2 source; 0.7.1 to verify) | RicePlate has no touch handling (no `wl_touch` use): no long-press menu, small targets |
+| Pen | U | labwc tablet support (`src/input/tablet.c`) | no RicePlate handling; untested |
+| Rotation / tablet mode (Yoga) | M | no `iio-sensor-proxy` use in `macrice/de` or RicePlate | no auto-rotate, no on-screen keyboard |
+| USB drive | M | no udisks code anywhere | no automount notification, no "Open" balloon |
+| Printing | F/U | Printers page (`lpstat`), Start row enabled only with CUPS | adding printers needs `system-config-printer` |
+| Screenshots | F | Print → `de shot --clipboard` (`rc.xml:16-21`, `capture.py:11-33`) | clipboard only, no file, no feedback |
+| Clipboard | W | labwc + native `wl_data_device` | no history by default |
+| Notifications | F | Mako Luna balloons (`notification_prefs.py:107-116`) | D-T2, D-T3, D-S5 |
+| Suspend / resume / lid | W/U | Turn Off dialog via logind; swayidle `before-sleep` lock; lid via logind or inhibitor (`energy_policy.py:102-118`) | idle suspend 30 min on AC and battery alike; untested on hardware |
+| Battery | W/U | sysfs + UPower `WarningLevel` watcher (`battery_watch.py`) | needs `gdbus`/`notify-send`; untested |
+| Lock | F/U | Ctrl+Alt+L / Start Lock; Luna swaylock colours | idle lock fixed at 600 s (`session.py:1220`); D-S6; D-W8 |
+| Log off / shut down | R | dialogs + `app_close` | D-S1 data-loss risk |
+| Updates | F/U | `mintupdate-launcher` / `update-notifier` started when installed | tray visibility on Wayland unverified |
+| Default apps | M | Start reads `mimeapps.list` | no page to change browser/mail/terminal; Terminal fixed to `foot` in base binds |
+| App theming | F | GTK3 Luna via session-only env (LX2) | GTK4/libadwaita default look; Firefox draws CSD tabs; Ubuntu's snap Firefox cannot see the session-private theme dir (unverified) |
+| Multi-monitor | F/U | mirror panels, hotplug | layout not persisted (same as D-H1) |
+| Autostart | M | no XDG autostart runner; `ricebowl-session.target` only `PartOf=graphical-session.target` | user autostarts (cloud sync, chat) never start |
+| Crash recovery | F | Waybar rescue on panel crash; logout/login fix `b492e8c2` | locker crash dead end (D-S6) |
+| Performance / RAM | W | settled PSS 25 s after login, no apps, headless 1280×720: labwc 27.4 MB, Python supervisor 29.7 MB, riceplate-native 22.5 MB, mako 6.6 MB, swaybg 3.4 MB, total 92.6 MB | Python supervisor is the largest shell process; no audio server here, so `pactl` is respawned every 5 s (`main.rs:1671-1691`) |
+
+## 4. Platform limits (labwc 0.7.x) and what would solve them
+
+| Limit | Seen in | labwc 0.7.1 | Newer labwc | Small helper possible? | Recommendation |
+| --- | --- | --- | --- | --- | --- |
+| Release-only Super (tap Super = Start, Super+key = shortcut) | [26] | no `onRelease`; binds fire on press | release binds exist in newer upstream labwc (verify the first version before relying on it) | No: a global key-release watcher needs evdev access (`input` group), a security regression | keep Ctrl+Esc; mask conflicting defaults now (P0-3); decide the labwc path (O-2) |
+| Title gradient, button size/spacing | [08] | one flat colour, fixed 26 px slots | newer upstream labwc added Openbox-style gradients and button geometry keys (verify version) | No (labwc draws SSD) | accept flat title until a newer labwc is available |
+| App icon in the titlebar | [08] | not available | newer upstream has a window-icon button (verify) | No | accept |
+| Alt+Tab icon grid | [10] | text list only | newer upstream adds icon/thumbnail styles (verify) | **Yes**: bind A-Tab to a RicePlate switcher (layer surface with exclusive keyboard, foreign-toplevel list, activate on Alt release from `wl_keyboard.modifiers`) | P2-9 |
+| Window move/size from the task menu | [09] | no foreign-toplevel move/size | — | No | keep omitted |
+| Taskbar flash (urgency) | — | no urgency in `zwlr_foreign_toplevel` | — | No | document |
+| Output scale at login | [20] | no output config in rc.xml | newer labwc reads no output config either; kanshi/wlr-randr is the usual tool | **Yes**: apply the saved exact-match layout with `wlr-randr` before the panel starts | P0-2 |
+| Screen dim behind Turn Off | [12] | — | — | **Yes**: an overlay layer surface | P2-3 |
+| XP lock screen | [18] | swaylock options only | — | Yes, but a new ext-session-lock client is security-critical | O-10 |
+| Switch User | [13] | — | — | needs a display-manager API; SDDM offers none we can rely on | keep omitted |
+| CSD apps (GTK4, libadwaita, browsers) | [07] | cannot be styled | same | No | document; Firefox "title bar" option gives SSD |
+
+Ubuntu 24.04 ships labwc 0.7.1 on wlroots 0.17. Newer labwc releases need a
+newer wlroots, so an upgrade means packaging labwc **and** wlroots for 24.04.
+That is a packaging lane, not a fork, and must stay optional (O-2).
+
+## 5. Roadmap
+
+Rules for every package: opt-in Luna/native session only; XFCE untouched; no
+global defaults changed; `[skip ci]` commits; local CI receipt per
+`docs/de-integration-governance.md`; labwc smokes on 0.7.1 (and 0.7.2 where the
+compositor matters); a capture at 1280×800 and at 2560×1440 scale 2 and 1.5 for
+every visible change; no hardware claims. "Glue" in a hotspot file
+(`main.rs`, `session.py`, `settings.py`, `recipes.py`) is a handoff to the
+integration lane, as the governance contract requires.
+
+**Lanes** (chosen so lanes in the same phase do not edit the same files):
+
+* **R** Rust render core: `main.rs` surface/buffer code, `raster.rs`,
+  `text_render.rs`, `panel_chrome.rs`, `luna_chrome.rs`.
+* **U** Rust Luna UI modules: `luna_start.rs`, `native_menu.rs`,
+  `luna_dialog.rs`, `luna_popups.rs`, `task_menu.rs`, `desktop_context.rs`,
+  `panel_tooltip.rs`, `calendar.rs`, `ui_language.rs`.
+* **S** Python session: `session.py`, `lock.py`, `app_close.py`,
+  `energy_policy.py`, `luna_hotkeys.py`, `notification_prefs.py`,
+  `session_services.py`.
+* **C** Control Panel: `settings.py`, `daily_settings.py`, `display_presets.py`,
+  `display_restore.py`, `wayland_displays.py`.
+* **A** Assets and recipe: `examples/wayland/xp-luna-columns.json`,
+  `assets/icons/RiceHub-Luna-Icons`, `assets/themes`, artwork scripts,
+  packaging.
+
+### Phase 0: must-fix blockers for daily use
+
+| WP | Lane | Size | Depends | Scope and files | Linux backend | Tests | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **P0-1 Sharp shell at any scale** | R | L | — | Render panel, desktop, tray popups, task menu, tooltips, OSD, dialogs and RicePop at the preferred buffer scale: integer via `wl_surface.set_buffer_scale`, fractional via `wp_fractional_scale_v1` + `wp_viewporter` (already used for Start). Hit geometry stays logical. Files: `main.rs` (surface creation, `scale_factor_changed`, buffer sizing), `raster.rs`, `text_render.rs`, painters' scale parameter | wl_output scale, fractional-scale-v1 (labwc 0.7.1) | Unit: buffer size = ceil(logical × scale) for 1, 1.25, 1.5, 2; hit tests unchanged. Smoke `luna-hidpi`: 2560×1440 at 2 and 1.5, click Start/task/tray/desktop at logical coordinates. Capture: edge-sharpness metric on taskbar text (fail if below the 1× reference) | [21]–[24] re-captured with no soft shell text; same pointer coordinates work at every scale; PSS increase measured and recorded |
+| **P0-2 Scale and layout survive login** | C (+S glue) | M | — | When the connected outputs match a saved layout exactly (names, modes available), apply it with `wlr-randr` before the panel starts, without the 18 s prompt; keep the prompt for first apply and changed hardware. First-login hint for panels ≥ 180 ppi suggesting 1.5× or 2×. Files: `display_presets.py`, `display_restore.py`, `wayland_displays.py`; hook in `session.py:85-115` (handoff) | `wlr-randr`, EDID physical size from `wlr-randr --json` | Unit: exact match / mismatch / missing tool; ppi calculation. Smoke: saved 2560×1440@1.5 applied at full-login start; mismatched output untouched | Owner's panel logs in at the saved scale with no dialog; a new monitor still gets the guarded trial |
+| **P0-3 Keyboard collisions** | S | S | — | In the Luna rc mask labwc defaults that steal app keys or conflict with the press-fired Super: `A-Left/Right/Up/Down` (MoveToEdge), `W-a`, `W-Left/Right/Up/Down`, `W-Return` (or re-key to Ctrl+Alt like the other Super binds). Verify that Start takes keyboard focus on Super so the next key goes to Start search, not to the app. Files: `luna_hotkeys.py`, tests | labwc `None` action | Unit: every default key masked/re-keyed, restore on disable. Smoke (extend `smoke_luna_hotkeys.sh`): Alt+Left reaches a foot client unchanged; `wtype -P Super_L -k l` puts "l" in Start search, not in the app | [25]/[26] scenarios pass; other rices keep labwc defaults |
+| **P0-4 Real "close windows" before Log Off / Turn Off** | U (+R glue) | M | — | Replace SIGTERM with a foreign-toplevel `close` request per window (the same as clicking ✕), wait (bounded), then show "Waiting for: Text Editor" with Cancel / End now; SIGTERM only after "End now". Files: new `window_close.rs`, `luna_dialog.rs`, small IPC verb in `luna_desktop_ipc.rs`; `app_close.py` calls it | `zwlr_foreign_toplevel_handle_v1.close` | Unit: state machine (all closed / one refuses / timeout / cancel). Smoke: a GTK3 test app with unsaved state shows its own save prompt and blocks log off; "End now" proceeds | No app loses unsaved work silently; `app_close.py:4-5` comment corrected |
+| **P0-5 Truthful Appearance and Power pages** | C | S | — | Offer shipped presets (`xp-luna-columns`) in Appearance; show the *running* rice (`RICEBOWL_DE_RECIPE`) separately from the next-login choice. Power: disable the screen-off choice with the reason when `wlopm` is missing; add "Lock after" (replaces the fixed 600 s). Files: `settings.py:2629-2660, 1877-1906`, `energy_policy.py` (new `lock_s` field, migration) | `shutil.which("wlopm")`, energy.json | Unit: first-login Luna shows "XP Luna (running)"; selection round-trip; energy schema migration. GTK labwc page test | [17]/[16] re-captured truthful |
+| **P0-6 Balloons that behave** | S | S | — | Luna Mako style gets `default-timeout=10000` (critical: none), a Mako `layer` below the layer RicePlate uses for tray popups (choose the pair that works on 0.7.1 and verify with a capture); setup notice only when the missing-tool set changes (owner-private state file); full text in the Control Panel instead of a truncated balloon. Files: `notification_prefs.py`, `session.py:1360-1375` (handoff) | Mako 1.8/1.11 keys | Unit: config keys parse on 1.8 and 1.11; notice once. Smoke: balloon gone after timeout; volume card above balloon | [06] without overlap; no balloon at the second login |
+| **P0-7 Wi-Fi password from the tray** | U | M | P0-1 (rendering API) | Selecting a secured network in the tray card opens a Luna password field (existing text-input path from Run), connects through NetworkManager with the secret passed on stdin, shows connecting/failed/connected. Hide nm-applet's duplicate SNI icon only if the owner decides so (O-8). Files: `luna_popups.rs`, `system_status.rs` | `nmcli --ask` / `passwd-file` on a private fd; never argv | Unit: secret never in argv; states. Smoke with a fake `nmcli` recording stdin | joining WPA2 needs no Control Panel |
+| **P0-8 Locker relaunch** | S | S | — | If swaylock exits non-zero while the session is locked, relaunch it (bounded), so the user sees a password field instead of black. Files: `lock.py`, supervisor block in `session.py` (handoff, after P0-6) | ext-session-lock: a new client may lock an abandoned locked session | Smoke: kill swaylock → new swaylock maps within 2 s; unlock never bypassed | [19] scenario recovers |
+
+Order: P0-3, P0-5, P0-6 first (small, independent lanes S/C), P0-1 and P0-2
+in parallel (R and C), then P0-4 and P0-8 (session.py handoff after P0-6),
+then P0-7 (needs P0-1's rendering changes merged).
+
+### Phase 1: core comfort
+
+| WP | Lane | Size | Depends | Scope and files | Backend | Tests | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **P1-1 German everywhere** | U + C (+A) | L | P0 merged | One catalog per runtime: Rust `ui_language.rs` for every shell string (D-L1…D-L6), Python catalog for the Control Panel, recipe labels resolved by key, dates via a fixed German month/day table. XP-era terms per O-3 | `LANG`/`LC_MESSAGES` | Unit: no English literal in Luna UI paths under `de` (string-table test); widths fit (truncation test at 1024×768) | every frame of §2 re-captured German, no truncation |
+| **P1-2 Start correctness** | U | M | P0-1 | App icons in MFU/All Programs (reuse `app_icons.rs`, add 32 px), no pre-highlight on pointer open, no auto-opened category, XP structure (My Documents opens the folder; only Recent Documents is a flyout; Control Panel a link), distinct Search icon, bold first group, rounded header, wider right column. Files: `luna_start.rs`, `native_menu.rs` | XDG desktop entries, icon themes (PNG) | Unit per item; `smoke_luna_start_menu.sh`/`smoke_luna_start_flyouts.sh` updated | [02]–[05] re-captured; keyboard walk unchanged |
+| **P1-3 Desktop correctness** | A + U | M | P1-1 | Default icons per O-7; `.desktop` shows `Name=`/`Icon=`; desktop menu without title, XP rows/separators, "Neu ▸" submenu, "Symbole anordnen nach ▸". Files: `xp-luna-columns.json`, `desktop_context.rs`, `desktop_layout/*` | XDG desktop entries | Unit + `smoke_luna_desktop_pointer.sh` | [01]/[09] match XP structure |
+| **P1-4 Live settings** | C (+S) | M | P0-5 | Input, repeat, taskbar, clock apply now: private rc.xml + `labwc --reconfigure`; RicePlate re-reads its private JSON. Separate TrackPoint/touchpad speed, disable-while-typing. Files: `settings.py`, `preferences.py`, `session.py` (handoff) | libinput via labwc rc | Unit; smoke: changed repeat rate measurable without re-login | no "next login" text except where unavoidable |
+| **P1-5 Keyboard layout, session-only** | C + U | M | P1-4 | Layout list and switch key that apply to *this session only* (private rc `XKB_*` + reconfigure); taskbar "DE" indicator with menu; the system-wide `localectl` change only behind an explicit option (O-4) | XKB, labwc reconfigure | Unit; smoke: indicator toggles de↔us, `wtype` output changes | XFCE layout untouched by default |
+| **P1-6 USB drives** | S (new module) | M | — | Watch udisks2 over D-Bus (event-driven), balloon "Wechseldatenträger erkannt" with Open/Eject; My Computer opens a drive view (`computer:///` when GVfs provides it) | udisks2, GIO | Unit with a fake bus; no polling | plug → balloon within 2 s (hardware check in P3-5) |
+| **P1-7 Screenshots** | S | S | P0-6 | Print saves to `XDG_PICTURES_DIR/Bildschirmfotos/` and copies; balloon with Open; Alt+Print active window. Files: `capture.py`, Luna rc binds | grim, slurp | Unit; smoke file exists | visible confirmation |
+| **P1-8 Touch, pen, rotation** | U + S | L | P0-1 | Long-press (500 ms) = right-click and larger hit slop on touch in RicePlate; auto-rotate from `iio-sensor-proxy` via `wlr-randr --transform` (opt-in, O-9); optional on-screen keyboard launch when installed | `wl_touch`, iio-sensor-proxy D-Bus | Unit: gesture state machine; smoke with a virtual touch device where available | usable Start/taskbar by finger (hardware P3-3) |
+| **P1-9 Tray completeness** | U | M | P0-7 | Output device rows in the volume card, brightness slider, Bluetooth icon/card (BlueZ), mic-mute and media keys, event-driven backlight (udev) | wpctl/pactl, sysfs+udev, BlueZ D-Bus | Unit; tray smoke extended | all ThinkPad Fn keys do something visible |
+| **P1-10 Defaults and autostart** | C + S | M | O-1 | Default-apps page (browser, mail, file manager, terminal via `mimeapps.list` and `x-terminal-emulator`); XDG autostart for `OnlyShowIn`/`NotShowIn`-filtered entries if O-1 says yes | XDG specs | Unit: filter matrix | user's own autostarts run (or a documented "no") |
+| **P1-11 Single-instance Control Panel** | C | S | — | A second `--page` request re-points the open window | private socket | Unit + GTK test | one window |
+
+Parallel set after Phase 0: P1-2 (U), P1-4 (C), P1-6 (S), P1-7 (S, different
+files from P1-6), then P1-1 (touches U and C files, so it runs alone or is
+split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
+
+### Phase 2: XP fidelity polish
+
+| WP | Lane | Size | Depends | Scope | Tests / acceptance |
+| --- | --- | --- | --- | --- | --- |
+| **P2-1 One typeface** | A + R | M | O-5 | Same family for RicePlate, GTK, labwc and Mako (Tahoma from `fonts-wine` when installed, else one fallback everywhere); bold titles verified; measured PSS (LX4 measured +6.9 MB) | capture: bold title pixel probe; `fc-match` inside session |
+| **P2-2 Original Start seal, Quick Launch, clock** | A + R | S | O-6 | New original seal not resembling the Windows flag; flat Quick Launch icons with grip; XP clock padding | provenance in `docs/evidence/sg4/asset-inventory.json`; capture |
+| **P2-3 XP dialogs** | U | M | P1-1 | Grey fade overlay behind Turn Off/Log Off; coloured buttons; Run with XP wording, history and Browse…; visible disabled reasons | dialog smokes + captures |
+| **P2-4 XP menus** | U | M | P1-3 | Shared menu painter: 18–22 px rows at 96 dpi, separators, drop shadow, no titles, mnemonic underline, icons in the task menu | unit geometry; captures |
+| **P2-5 Tray popups and clock** | U | M | P1-9 | XP volume (vertical slider, "Ton aus"), "Drahtlose Netzwerkverbindung" list look, clock: tooltip + double-click "Datum und Uhrzeit" instead of the flat month panel | tray smoke + captures |
+| **P2-6 Control Panel look** | C + A | L | P1-1 | Blue gradient task pane with collapsible boxes, property sheets with tabs for Display/Sound/Mouse/Power (Power: "Netzbetrieb"/"Akku" columns), correct icons, plain-language subtitles | GTK page tests on labwc; captures at 1024×768 and 2560×1440@1.5 |
+| **P2-7 Icon theme cleanup** | A | M | — | Plain XP-style folder icons (no blue tile), PNG renditions 16/24/32/48 for task and Start icons | asset inventory; Thunar capture |
+| **P2-8 Balloon look** | S + A | S | P0-6 | icon, close button, critical style; tail only if Mako supports it (else documented) | Mako 1.8/1.11 smoke |
+| **P2-9 Alt+Tab grid** | U (+R glue) | M | P0-1 | RicePlate switcher bound to Alt+Tab (helper path in §4) | smoke: Alt held, Tab cycles, release activates; labwc OSD remains the fallback |
+| **P2-10 Lock screen look** | S | M/L | O-10 | Either richer swaylock args (user name, clock via a wrapper) or a reviewed native locker | lock smoke; security review |
+
+### Phase 3: hardware sign-off (owner time, ThinkPad X1 Yoga Gen 2)
+
+Each item records PASS/FAIL/NOT RUN in `docs/xp-luna-first-acceptance.md`
+with the commit, `ricebowl-wayland-app de check --json` and photos or `grim`
+frames. Nothing here may be inferred from CI.
+
+| WP | Covers | Needs |
+| --- | --- | --- |
+| P3-1 Login | SDDM lists the session, first login reaches Luna, log off → log in again keeps Luna, way back to XFCE | Phase 0 |
+| P3-2 HiDPI | 2560×1440 at the chosen scale is sharp in shell and apps; external monitor at a different scale | P0-1, P0-2 |
+| P3-3 Input | German layout incl. AltGr (€, @, \|), TrackPoint and its middle-button scroll, touchpad, touchscreen taps/long-press, pen | P0-3, P1-4, P1-8 |
+| P3-4 Power | suspend/resume, lid, power key dialog, low battery warning, idle lock/screen off, locker relaunch | P0-5, P0-8 |
+| P3-5 Connectivity | Wi-Fi join with password and re-auth, Bluetooth pairing and audio, output switching, USB stick, printer | P0-7, P1-6, P1-9 |
+| P3-6 Apps | Firefox (Mint deb and Ubuntu snap), LibreOffice, Thunar, a GTK4 app, a Qt app: theming and save prompt on log off | P0-4 |
+| P3-7 Soak | 8 h use: PSS/CPU at idle, battery drain versus XFCE, no stuck popups | all P0 |
+
+## 6. Owner decisions needed
+
+| ID | Question | Options | Recommendation |
+| --- | --- | --- | --- |
+| O-1 | Run XDG autostart entries in the Luna session? | yes (filtered by `OnlyShowIn`/`NotShowIn`) / no | **Yes**, filtered, with a list in the Control Panel; without it cloud-sync and chat apps never start |
+| O-2 | Super key model on labwc 0.7 | (a) keep press-fired Start + Ctrl+Alt shortcuts and mask conflicts (P0-3); (b) Super only as modifier, Start on Ctrl+Esc; (c) optional newer labwc + wlroots packages for release binds | **(a) now**, evaluate (c) as a separate optional packaging lane; never a fork |
+| O-3 | German wording | XP-era ("Arbeitsplatz", "Eigene Dateien", "Netzwerkumgebung", "Papierkorb") / modern ("Computer", "Dokumente") | **XP-era**, already used by the Start menu |
+| O-4 | Keyboard layout changes | session-only / system-wide `localectl` | **session-only by default**; system-wide only behind an explicit "also for login screen and other desktops" choice (today's page changes XFCE too) |
+| O-5 | Shell font | Tahoma when `fonts-wine` is installed (≈ +6.9 MB PSS) / one bundled fallback everywhere | **Tahoma when installed, everywhere**, and make `fonts-wine` a Recommends that the trial plan installs (it already is) |
+| O-6 | Start button seal | keep / replace | **Replace** with an original mark that does not read as the Windows flag |
+| O-7 | Default desktop icons | XP default (Recycle Bin only) / classic set (My Computer, My Documents, My Network Places, Recycle Bin) / today's set incl. Programs, Terminal, Lock | **Classic set**, drop Programs/Terminal/Lock |
+| O-8 | nm-applet next to the native network icon | show both / hide nm-applet's SNI item and keep it only as secret agent | **Hide the duplicate icon** once P0-7 works |
+| O-9 | Yoga tablet features | auto-rotate, on-screen keyboard, both, none | **Auto-rotate opt-in first**, on-screen keyboard later |
+| O-10 | Lock screen | richer swaylock / native ext-session-lock client | **Keep swaylock** until a security review approves a native locker |
+| O-11 | Default scale for ≥ 180 ppi panels | suggest only / apply 1.5× at first login | **Suggest** at first login (no silent change), remember the answer |
+| O-12 | Idle defaults | today: lock 10 min, screen off 15 min, standby 30 min on AC and battery | XP-like laptop defaults: battery screen off 5 min / standby 15 min, AC screen off 15 min / standby never |
+
+## 7. How the frames were captured (reproducible)
+
+1. `RUSTUP_TOOLCHAIN=1.88.0 cargo build --release --bins --examples` in
+   `components/riceplate-wayland` (separate target dir, not committed).
+2. As an unprivileged user with an empty temporary `HOME`/`XDG_CONFIG_HOME`/
+   `XDG_RUNTIME_DIR`: `WLR_BACKENDS=headless WLR_RENDERER=pixman
+   RICEBOWL_DM_SESSION=1 LANG=de_DE.UTF-8 XKB_DEFAULT_LAYOUT=de timeout 2400
+   dbus-run-session -- python3 launcher.py de start --panel native` with the
+   built binaries first on `PATH`.
+3. Clients get the environment of the running `riceplate-native`
+   (`/proc/<pid>/environ`), as `scripts/smoke_luna_appearance.py` does; input
+   via `wayland_pointer_click` (move before click; a long-lived `wtype` keeps a
+   seat keyboard, as `smoke_luna_desktop_pointer.sh` does) and `wtype`; mode and
+   scale via `wlr-randr`; frames via `grim`. Sessions were ended with
+   `labwc --exit` from inside the session.
+4. Frames: 1280×800 scale 1; 2560×1440 at scale 1, 2 and 1.5 (live change, the
+   same path the Display page uses). PSS from `/proc/<pid>/smaps_rollup` 25 s
+   after login.
+
+Only processes started for this review were stopped. No host configuration was
+changed.
