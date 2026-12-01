@@ -1,0 +1,203 @@
+#!/bin/sh
+# P0-1: real labwc + virtual pointer gate for a sharp XP Luna shell at any
+# scale. On a 2560x1440 headless output at scale 2 and 1.5 it checks that
+#  * every shell surface (taskbar, desktop icons, tooltip, tray card, task
+#    menu, desktop menu, Turn Off dialog) gets its own preferred scale from
+#    wp_fractional_scale_v1 and paints a buffer at that scale;
+#  * Start, a task button, the tray volume icon and the desktop answer at the
+#    SAME logical pointer coordinates as at scale 1 (hit geometry is logical);
+#  * taskbar clock and desktop label edges are at least as sharp as the 1x
+#    reference (scripts/luna_hidpi_check.py), i.e. not an upscaled buffer.
+# Captures go to OUTDIR. Only processes started here are stopped; HOME/XDG
+# are a temp dir, no host config is touched.
+# Usage: smoke_luna_hidpi.sh [OUTDIR]   (labwc from PATH or LABWC_BIN)
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
+native="$root/components/riceplate-wayland/target/release/riceplate-native"
+clicker="$root/components/riceplate-wayland/target/release/examples/wayland_pointer_click"
+test -x "$native" && test -x "$clicker" || { echo 'Build native RicePlate first' >&2; exit 1; }
+labwc_bin=${LABWC_BIN:-$(command -v labwc)} || { echo 'labwc is required' >&2; exit 1; }
+for tool in grim wlr-randr wtype foot; do
+    command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 1; }
+done
+out=${1:-"$root/dist/riceplate-native-preview"}
+mkdir -p "$out"
+runtime=$(mktemp -d -t ricebowl-luna-hidpi-XXXXXXXX)
+chmod 0700 "$runtime"
+mkdir -m 0700 "$runtime/config" "$runtime/home"
+export XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config" HOME="$runtime/home"
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
+export RICEBOWL_DE_NESTED=0 RICEBOWL_DE_TRACE_TRAY=1 RICEBOWL_DE_TRACE_WINDOWS=1
+export RICEBOWL_DE_TRACE_MENU=1 RICEBOWL_DE_TRACE_DESKTOP=1 RICEBOWL_DE_TRACE_SCALE=1
+export RICEBOWL_DE_TRACE_ICONS=1
+cp "$root/examples/wayland/xp-luna-columns.json" "$runtime/luna.json"
+chmod 0600 "$runtime/luna.json"
+python3 - "$root" "$runtime" <<'PY'
+import sys
+from pathlib import Path
+root, runtime = map(Path, sys.argv[1:])
+sys.path.insert(0, str(root))
+from macrice.de import recipes, session
+rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
+config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
+(runtime / "config-path").write_text(str(config))
+PY
+config=$(cat "$runtime/config-path")
+
+dbus-run-session -- sh -eu -c '
+    config=$1; runtime=$2; native=$3; out=$4; clicker=$5; labwc_bin=$6; root=$7
+    compositor=; plate=; window=; keeper=
+    cleanup() {
+        for pid in "$window" "$keeper" "$plate" "$compositor"; do
+            if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; fi
+        done
+        for pid in "$window" "$keeper" "$plate" "$compositor"; do
+            if [ -n "$pid" ]; then wait "$pid" 2>/dev/null || :; fi
+        done
+        rm -r -- "$runtime"
+    }
+    trap cleanup EXIT
+    fail() {
+        echo "P0-1 luna-hidpi: $1" >&2
+        sed -n "1,80p" "$runtime/native.log" >&2 || :
+        cp "$runtime/native.log" "$out/xp-luna-hidpi-failure.log" 2>/dev/null || :
+        grim "$out/xp-luna-hidpi-failure.png" 2>/dev/null || :
+        exit 1
+    }
+    count_log() { grep -c -- "$1" "$runtime/native.log" 2>/dev/null || :; }
+    wait_log() { # pattern minimum-count message
+        n=0
+        while [ "$(count_log "$1")" -lt "$2" ] && [ "$n" -lt 60 ]; do
+            n=$((n + 1)); sleep 0.1
+        done
+        [ "$(count_log "$1")" -ge "$2" ] || fail "$3"
+    }
+    check() { python3 "$root/scripts/luna_hidpi_check.py" "$@" || fail "pixel check $* failed"; }
+    "$labwc_bin" --config-dir "$config" >"$runtime/labwc.log" 2>&1 &
+    compositor=$!
+    n=0
+    while [ "$n" -lt 40 ] && [ ! -S "$runtime/wayland-0" ]; do
+        kill -0 "$compositor" 2>/dev/null || { sed -n "1,40p" "$runtime/labwc.log" >&2; exit 1; }
+        sleep 0.25; n=$((n + 1))
+    done
+    test -S "$runtime/wayland-0" || { echo "No labwc socket" >&2; exit 1; }
+    export WAYLAND_DISPLAY=wayland-0
+    output=$(wlr-randr | sed -n "1s/[[:space:]].*//p")
+    version=$("$labwc_bin" --version | sed -n 1p)
+    tag=$(printf "%s" "$version" | sed "s/[^0-9.]//g")
+    # A seat only has a keyboard once a (virtual) one exists.
+    wtype -k F13 -s 200000 -k F13 >"$runtime/keeper.log" 2>&1 &
+    keeper=$!
+
+    start_plate() {
+        : > "$runtime/native.log"
+        "$native" --recipe "$runtime/luna.json" >>"$runtime/native.log" 2>&1 &
+        plate=$!
+        n=0
+        until [ -S "$runtime/riceplate-luna-desktop.sock" ] && [ "$(count_log "desktop layout icons=")" -ge 1 ]; do
+            kill -0 "$plate" 2>/dev/null || fail "RicePlate exited before binding IPC"
+            n=$((n + 1)); [ "$n" -lt 60 ] || fail "Luna IPC never started"
+            sleep 0.2
+        done
+        sleep 1.5
+    }
+    stop_plate() {
+        kill "$plate" 2>/dev/null || :; wait "$plate" 2>/dev/null || :; plate=
+        rm -f "$runtime/riceplate-luna-desktop.sock"
+    }
+
+    # ---- 1x reference on the same panel (2560x1440, scale 1).
+    wlr-randr --output "$output" --custom-mode 2560x1440@60Hz --scale 1
+    sleep 0.5
+    start_plate
+    grim "$runtime/ref-1x.png"
+    cp "$runtime/ref-1x.png" "$out/xp-luna-hidpi-2560x1440-scale1-$tag.png"
+    icon=$(sed -n "s/.*desktop layout icons=\[(0, Some((\([0-9]*\), \([0-9]*\))).*/\1 \2/p" "$runtime/native.log" | tail -n 1)
+    [ -n "$icon" ] || fail "no desktop icon layout"
+    set -- $icon; ix=$1; iy=$2
+    stop_plate
+
+    for scale in 2 1.5; do
+        wlr-randr --output "$output" --custom-mode 2560x1440@60Hz --scale "$scale"
+        sleep 0.5
+        lw=$(printf "%s %s\n" 2560 "$scale" | awk "{printf \"%d\", \$1/\$2}")
+        lh=$(printf "%s %s\n" 1440 "$scale" | awk "{printf \"%d\", \$1/\$2}")
+        s120=$(printf "%s\n" "$scale" | awk "{printf \"%d\", \$1*120}")
+        name="xp-luna-hidpi-2560x1440-scale$scale-$tag"
+        start_plate
+        # Taskbar and desktop icons received the preferred scale.
+        wait_log "surface preferred scale $s120/120" 2 "shell surfaces did not get preferred scale $s120/120"
+        click() { "$clicker" --move-only "$1" "$2" "$lw" "$lh" >/dev/null; sleep 0.15; "$clicker" "$1" "$2" "$lw" "$lh" >/dev/null; }
+        rclick() { "$clicker" --move-only "$1" "$2" "$lw" "$lh" >/dev/null; sleep 0.15; "$clicker" --right-click "$1" "$2" "$lw" "$lh" >/dev/null; }
+        away() { "$clicker" --move-only $((lw / 2)) $((lh / 3)) "$lw" "$lh" >/dev/null; sleep 0.2; }
+        away
+        grim "$runtime/idle.png"; cp "$runtime/idle.png" "$out/$name-desktop.png"
+        check sharp "$runtime/ref-1x.png" "$runtime/idle.png" "$scale" "$lw" "$lh" "$ix" "$iy"
+
+        # ---- Desktop: a left click on the first icon selects it, at logical coordinates.
+        click $((ix + 52)) $((iy + 44))
+        sleep 0.5
+        grim "$runtime/icon.png"
+        check changed "$runtime/idle.png" "$runtime/icon.png" "$scale" "$ix" "$iy" 104 88
+        # ---- Desktop: right click on empty desktop opens the desktop menu at the SAME logical point.
+        dx=$((lw / 2)); dy=$((lh / 3))
+        rclick "$dx" "$dy"
+        wait_log "desktop context menu opened at ($dx, $dy)" 1 "desktop menu did not open at logical ($dx, $dy)"
+        sleep 0.6
+        grim "$out/$name-desktop-menu.png"
+        key_escape() { wtype -k Escape; sleep 0.4; }
+        key_escape
+        click $((lw / 2)) $((lh / 2))
+        sleep 0.4
+
+        # ---- Start: the Start button at logical (30, lh - 12).
+        away
+        click 30 $((lh - 12))
+        wait_log "menu trace show Some" 1 "Start did not open at logical (30, $((lh - 12)))"
+        sleep 0.8
+        grim "$out/$name-start.png"
+        click 30 $((lh - 12))
+        sleep 0.6
+
+        # ---- Tooltip: hover Start.
+        away
+        "$clicker" --move-only 30 $((lh - 12)) "$lw" "$lh" >/dev/null; sleep 1.3
+        wait_log "tooltip shown text=" 1 "Start tooltip did not appear"
+        grim "$out/$name-tooltip.png"
+        away
+
+        # ---- Tray: the volume icon, right-anchored like at 1024 px (x = width - 210).
+        click $((lw - 210)) $((lh - 15))
+        wait_log "Luna status card Some(Volume)" 1 "tray volume icon did not open its card at logical $((lw - 210))"
+        sleep 0.8
+        grim "$out/$name-tray-volume.png"
+        click $((lw / 2)) $((lh / 2))
+        sleep 0.6
+
+        # ---- Task button: a real foot window, right click opens the task menu, Minimize acts.
+        foot --app-id foot -o colors.background=203040 sh -c "sleep 120" >"$runtime/foot.log" 2>&1 &
+        window=$!
+        wait_log "task icon app_id=foot" 1 "foot window never appeared as a task"
+        sleep 1.5
+        away
+        bx=282; by=$((lh - 15))
+        rclick "$bx" "$by"
+        sleep 0.8
+        grim "$out/$name-task-menu.png"
+        rowy=$((lh - 30 - 102 + 3 + 1 * 24 + 12))
+        click $((bx + 40)) "$rowy"
+        wait_log "task menu action=Minimize" 1 "task menu Minimize was not invoked at logical ($((bx + 40)), $rowy)"
+        kill "$window" 2>/dev/null || :; wait "$window" 2>/dev/null || :; window=
+        sleep 0.5
+
+        # ---- Dialog: Turn Off Computer, through the desktop command path.
+        "$native" --desktop-command turn-off >/dev/null 2>&1 || fail "turn-off command failed"
+        sleep 1
+        grim "$out/$name-turn-off.png"
+        key_escape
+        wait_log "surface preferred scale $s120/120" 6 "popups did not get preferred scale $s120/120"
+        echo "P0-1 luna-hidpi scale $scale: logical ${lw}x${lh}, Start/desktop/tray/task at logical coordinates, sharp ($version)"
+        stop_plate
+    done
+    echo "P0-1 luna-hidpi PASS ($version)"
+' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$root"
