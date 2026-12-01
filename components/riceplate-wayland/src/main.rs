@@ -71,6 +71,7 @@ mod task_navigation;
 mod text_render;
 mod tray;
 mod ui_language;
+mod window_close;
 mod window_lifecycle;
 use control_feedback::ControlFeedback;
 use frame_scheduler::FrameGate;
@@ -1125,6 +1126,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         context_focused: false,
         luna_dialog: None,
         luna_dialog_focused: false,
+        window_close: None,
         focused_widget: None,
         keyboard_widget_surface: None,
         pressed_widget: None,
@@ -1194,8 +1196,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             Generic::new(registered, Interest::READ, Mode::Level),
             move |_, _, app: &mut RicePlate| {
                 loop {
-                    match luna_desktop_ipc::receive(&reader) {
-                        Ok(Some(request)) => app.handle_luna_desktop_request(request, &desktop_qh),
+                    match luna_desktop_ipc::receive_message(&reader) {
+                        Ok(Some(luna_desktop_ipc::Message::Request(request))) => {
+                            app.handle_luna_desktop_request(request, &desktop_qh)
+                        }
+                        Ok(Some(luna_desktop_ipc::Message::CloseWindows(reply))) => {
+                            app.start_window_close(reply, &desktop_qh)
+                        }
                         Ok(None) => break,
                         Err(error) => {
                             eprintln!("RicePlate: desktop context IPC closed: {error}");
@@ -1882,6 +1889,14 @@ struct FileIconDrag {
     original_positions: desktop_layout::file_state::FilePositions,
 }
 
+/// P0-4: one close-all-windows request from `ricebowl de power`; the helper
+/// waits on `reply` for the outcome.
+struct WindowCloseJob {
+    session: window_close::Session<ZwlrForeignToplevelHandleV1>,
+    reply: std::path::PathBuf,
+    timer: Option<RegistrationToken>,
+}
+
 struct LunaDialogLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
@@ -2178,6 +2193,8 @@ struct RicePlate {
     context_focused: bool,
     luna_dialog: Option<LunaDialogLayer>,
     luna_dialog_focused: bool,
+    /// P0-4: the running close-all-windows request, if any.
+    window_close: Option<WindowCloseJob>,
     focused_widget: Option<usize>,
     keyboard_widget_surface: Option<wl_surface::WlSurface>,
     pressed_widget: Option<usize>,
@@ -4304,6 +4321,149 @@ impl RicePlate {
         self.request_redraw(qh);
     }
 
+    /// P0-4: ask every window to close like its X button does. Nothing is
+    /// signalled here; the helper is told the outcome on its reply socket.
+    fn start_window_close(&mut self, reply: std::path::PathBuf, qh: &QueueHandle<Self>) {
+        let answer = |reply: &std::path::Path, word: window_close::Reply| {
+            if let Err(error) = luna_desktop_ipc::reply(reply, word.wire()) {
+                eprintln!("RicePlate: close-windows reply failed: {error}");
+            }
+        };
+        if self.recipe.id != "xp-luna-columns" || self.toplevel_manager.is_none() {
+            answer(&reply, window_close::Reply::Unavailable);
+            return;
+        }
+        if self.window_close.is_some() {
+            // One request at a time: a second one is aborted, never merged.
+            answer(&reply, window_close::Reply::Cancelled);
+            return;
+        }
+        let windows = self
+            .tasks
+            .iter()
+            .map(|task| {
+                (
+                    task.handle.clone(),
+                    window_close::display_name(&task.title, &task.app_id),
+                )
+            })
+            .collect();
+        let session = window_close::Session::start(windows, Instant::now());
+        for handle in session.targets() {
+            handle.close();
+        }
+        if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+            eprintln!(
+                "RicePlate: close-windows asked {} windows",
+                session.targets().len()
+            );
+        }
+        if let window_close::Phase::Finished(word) = session.phase() {
+            answer(&reply, word);
+            return;
+        }
+        let timer_qh = qh.clone();
+        let timer = Timer::from_duration(window_close::GRACE);
+        let token = self
+            .loop_handle
+            .insert_source(timer, move |_, _, app: &mut RicePlate| {
+                if let Some(job) = app.window_close.as_mut() {
+                    job.timer = None;
+                }
+                let update = app
+                    .window_close
+                    .as_mut()
+                    .map(|job| job.session.tick(Instant::now()));
+                if let Some(update) = update {
+                    app.apply_window_close(update, &timer_qh);
+                }
+                TimeoutAction::Drop
+            })
+            .ok();
+        self.window_close = Some(WindowCloseJob {
+            session,
+            reply,
+            timer: token,
+        });
+    }
+
+    /// Act on one state-machine update: show/repaint the waiting dialog or
+    /// answer the helper.
+    fn apply_window_close(&mut self, update: window_close::Update, qh: &QueueHandle<Self>) {
+        match update {
+            window_close::Update::Unchanged => {}
+            window_close::Update::Ask => {
+                let Some(names) = self
+                    .window_close
+                    .as_ref()
+                    .map(|job| job.session.waiting_names())
+                else {
+                    return;
+                };
+                self.open_luna_dialog(luna_dialog::Kind::CloseApps, qh);
+                match self.luna_dialog.as_mut() {
+                    Some(dialog) if dialog.state.kind == luna_dialog::Kind::CloseApps => {
+                        dialog.state.waiting = names;
+                        self.redraw_luna_dialog();
+                    }
+                    // The dialog could not be shown (no output): never leave
+                    // the helper hanging or end programs unasked.
+                    _ => self.finish_window_close(window_close::Reply::Cancelled),
+                }
+            }
+            window_close::Update::Redraw => {
+                let names = self
+                    .window_close
+                    .as_ref()
+                    .map(|job| job.session.waiting_names())
+                    .unwrap_or_default();
+                if let Some(dialog) = self
+                    .luna_dialog
+                    .as_mut()
+                    .filter(|dialog| dialog.state.kind == luna_dialog::Kind::CloseApps)
+                {
+                    dialog.state.waiting = names;
+                    self.redraw_luna_dialog();
+                }
+            }
+            window_close::Update::Finished(reply) => self.finish_window_close(reply),
+        }
+    }
+
+    /// End the job exactly once: answer the helper, drop the timer and the
+    /// waiting dialog.
+    fn finish_window_close(&mut self, word: window_close::Reply) {
+        let Some(job) = self.window_close.take() else {
+            return;
+        };
+        if let Some(token) = job.timer {
+            self.loop_handle.remove(token);
+        }
+        if let Err(error) = luna_desktop_ipc::reply(&job.reply, word.wire()) {
+            eprintln!("RicePlate: close-windows reply failed: {error}");
+        }
+        if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+            eprintln!("RicePlate: close-windows finished {word:?}");
+        }
+        if self
+            .luna_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.state.kind == luna_dialog::Kind::CloseApps)
+        {
+            self.close_luna_dialog();
+        }
+    }
+
+    fn window_close_gone(&mut self, handle: &ZwlrForeignToplevelHandleV1, qh: &QueueHandle<Self>) {
+        let update = self
+            .window_close
+            .as_mut()
+            .map(|job| job.session.window_gone(handle));
+        if let Some(update) = update {
+            self.apply_window_close(update, qh);
+        }
+    }
+
     fn handle_luna_desktop_request(
         &mut self,
         request: luna_desktop_ipc::Request,
@@ -4745,6 +4905,16 @@ impl RicePlate {
     }
 
     fn close_luna_dialog(&mut self) {
+        // Cancel, Escape or the X of the waiting dialog abort the log off.
+        // End Now has already finished the job, so this finds none.
+        if self
+            .luna_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.state.kind == luna_dialog::Kind::CloseApps)
+        {
+            self.luna_dialog = None;
+            self.finish_window_close(window_close::Reply::Cancelled);
+        }
         self.deactivate_ime();
         self.clipboard.cancel_paste();
         // Drop the real overlay surface on dismissal; no transparent
@@ -4777,7 +4947,12 @@ impl RicePlate {
             self.redraw_menu(qh);
             return;
         };
-        let Some((x, y)) = luna_dialog::position(size, self.recipe.height, self.recipe.top) else {
+        let placed = if kind == luna_dialog::Kind::CloseApps {
+            luna_dialog::position_top(size, self.recipe.height, self.recipe.top)
+        } else {
+            luna_dialog::position(size, self.recipe.height, self.recipe.top)
+        };
+        let Some((x, y)) = placed else {
             self.menu_state.notice = Some("Screen too small");
             self.redraw_menu(qh);
             return;
@@ -4799,7 +4974,13 @@ impl RicePlate {
         surface.set_exclusive_zone(-1);
         // This is an explicit modal dialog; only while open may it own
         // keystrokes. The normal desktop and other rices remain untouched.
-        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        // The waiting dialog must not lock the keyboard away from the
+        // program's own "Save changes?" prompt: only on demand.
+        surface.set_keyboard_interactivity(if kind == luna_dialog::Kind::CloseApps {
+            KeyboardInteractivity::OnDemand
+        } else {
+            KeyboardInteractivity::Exclusive
+        });
         surface.commit();
         let mut state = luna_dialog::State::new(kind);
         state.logoff_enabled = logout_available();
@@ -4897,6 +5078,9 @@ impl RicePlate {
                         // The dialog was cancelled while the request ran: a
                         // failure must still be visible, never silent.
                         if let Err(reason) = result {
+                            if reason == luna_dialog::CANCELLED_NOTICE {
+                                return;
+                            }
                             eprintln!("RicePlate: power request failed: {reason}");
                             self.show_failure(osd::Failure::Command);
                         }
@@ -4912,6 +5096,14 @@ impl RicePlate {
             luna_dialog::Outcome::Ignored => {}
             luna_dialog::Outcome::Repaint => self.redraw_luna_dialog(),
             luna_dialog::Outcome::Close => self.close_luna_dialog(),
+            luna_dialog::Outcome::Run(luna_dialog::Request::EndNow) => {
+                // The only way programs are ended: an explicit End Now.
+                let update = self.window_close.as_mut().map(|job| job.session.end_now());
+                if let Some(window_close::Update::Finished(reply)) = update {
+                    self.finish_window_close(reply);
+                }
+                self.close_luna_dialog();
+            }
             luna_dialog::Outcome::Run(luna_dialog::Request::LogOff) => {
                 self.close_luna_dialog();
                 if !logout_available() {
@@ -4943,7 +5135,10 @@ impl RicePlate {
         let Some(kind) = self.luna_dialog.as_ref().map(|dialog| dialog.state.kind) else {
             return;
         };
-        if matches!(kind, luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff) {
+        if matches!(
+            kind,
+            luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff | luna_dialog::Kind::CloseApps
+        ) {
             // Session dialogs have no generic Accept: only a specific button.
             return;
         }
@@ -6851,6 +7046,7 @@ impl RicePlate {
                 luna_dialog::Kind::Help => ("Help and Support", None),
                 luna_dialog::Kind::TurnOff => ("Turn Off Computer", None),
                 luna_dialog::Kind::LogOff => ("Log Off", None),
+                luna_dialog::Kind::CloseApps => ("Waiting for programs", None),
             };
             model.add(60_000, ROOT, AccessibleRole::Dialog, title, None);
             if dialog.state.is_session() {
@@ -13770,7 +13966,9 @@ fn luna_dialog_primary_label(kind: luna_dialog::Kind) -> &'static str {
         luna_dialog::Kind::Help => "Close",
         luna_dialog::Kind::FileRename => "Rename",
         luna_dialog::Kind::FileTrash => "Trash",
-        luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff => "Cancel",
+        luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff | luna_dialog::Kind::CloseApps => {
+            "Cancel"
+        }
     }
 }
 
@@ -13791,10 +13989,10 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
         h,
         18,
         15,
-        if state.kind == luna_dialog::Kind::TurnOff {
-            "Turn off computer"
-        } else {
-            "Log Off RiceBowl"
+        match state.kind {
+            luna_dialog::Kind::TurnOff => "Turn off computer",
+            luna_dialog::Kind::CloseApps => "Waiting for programs",
+            _ => "Log Off RiceBowl",
         },
         0xffff_ffff,
         style,
@@ -13802,8 +14000,37 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
     fill_rounded_rect(canvas, w, h, 414, 9, 24, 23, 3, 0xffd8_4039);
     draw_rice_text(canvas, w, h, 422, 16, "x", 0xffff_ffff, style);
     let choices = state.choices();
+    if state.kind == luna_dialog::Kind::CloseApps {
+        // P0-4: the programs that did not close when asked, as a plain list.
+        draw_rice_text(canvas, w, h, 18, 56, "Waiting for:", 0xffff_ffff, style);
+        let lines = window_close::dialog_lines(&state.waiting);
+        for (row, line) in lines.iter().enumerate() {
+            draw_rice_text(
+                canvas,
+                w,
+                h,
+                34,
+                76 + 20 * row as u32,
+                line,
+                0xffe8_eefc,
+                style,
+            );
+        }
+        let shade = if state.hover == Some(Hit::Choice(0)) {
+            0xffff_fdf2
+        } else {
+            0xfff1_eee2
+        };
+        let end_x = luna_dialog::END_NOW_X as u32;
+        if state.focus == 0 {
+            fill_rounded_rect(canvas, w, h, end_x - 3, 185, 88, 36, 4, 0xffff_ffff);
+        }
+        fill_rounded_rect(canvas, w, h, end_x, 188, 82, 30, 3, 0xff00_3c74);
+        fill_rounded_rect(canvas, w, h, end_x + 1, 189, 80, 28, 3, shade);
+        draw_rice_text(canvas, w, h, end_x + 12, 198, "End Now", 0xff10_2849, style);
+    }
     for (index, &choice) in choices.iter().enumerate() {
-        if choice == Choice::Cancel {
+        if choice == Choice::Cancel || state.kind == luna_dialog::Kind::CloseApps {
             continue;
         }
         let avail = state.availability(choice);
@@ -13940,7 +14167,9 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
             luna_dialog::Kind::Help => "Help and Support",
             luna_dialog::Kind::FileRename => "Rename File",
             luna_dialog::Kind::FileTrash => "Move to Recycle Bin",
-            luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff => "",
+            luna_dialog::Kind::TurnOff
+            | luna_dialog::Kind::LogOff
+            | luna_dialog::Kind::CloseApps => "",
         },
         0xffff_ffff,
         style,
@@ -14090,7 +14319,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 style,
             );
         }
-        luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff => {}
+        luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff | luna_dialog::Kind::CloseApps => {}
         luna_dialog::Kind::Help => {
             for (line, text) in [
                 "Start menu: All Programs lists installed apps.",
@@ -18868,6 +19097,7 @@ impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for RicePlate {
                     eprintln!("RicePlate window event=manager-finished");
                 }
                 state.toplevel_manager = None;
+                state.finish_window_close(window_close::Reply::Unavailable);
                 state.tasks.clear();
                 state.show_desktop.reset();
                 state.taskbar_actions.reset();
@@ -18918,6 +19148,7 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                     );
                 }
                 state.tasks.remove(index).handle.destroy();
+                state.window_close_gone(proxy, qh);
                 // The restore transaction must never retain a destroyed
                 // compositor proxy after a client exits.
                 state.show_desktop.closed(proxy);

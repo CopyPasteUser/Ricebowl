@@ -215,6 +215,86 @@ pub fn send(request: Request) -> io::Result<()> {
     Ok(())
 }
 
+/// One datagram for the resident panel: either an allowlisted desktop command
+/// or the P0-4 "close all windows" request, which carries the validated path
+/// of the requester's private reply socket (the helper waits for the answer).
+#[derive(Debug, Eq, PartialEq)]
+pub enum Message {
+    Request(Request),
+    CloseWindows(PathBuf),
+}
+
+pub const CLOSE_WINDOWS_WIRE: &[u8] = b"close-windows";
+const REPLY_PREFIX: &str = "ricebowl-close-";
+
+/// A reply socket must be a plain `ricebowl-close-*` file directly inside the
+/// directory of the panel socket (the owner-private runtime or nested session
+/// directory), so a datagram can never make the panel write elsewhere.
+fn reply_path_ok(path: &Path, directory: &Path) -> bool {
+    path.is_absolute()
+        && path.parent() == Some(directory)
+        && path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| {
+                name.starts_with(REPLY_PREFIX)
+                    && name.len() <= 64
+                    && name
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+            })
+}
+
+pub fn receive_message(socket: &UnixDatagram) -> io::Result<Option<Message>> {
+    let mut message = [0_u8; 64];
+    match socket.recv_from(&mut message) {
+        Ok((count, from)) => {
+            let raw = &message[..count.min(message.len())];
+            if raw == CLOSE_WINDOWS_WIRE {
+                let directory = socket_path()?;
+                return Ok(from
+                    .as_pathname()
+                    .filter(|path| {
+                        directory
+                            .parent()
+                            .is_some_and(|dir| reply_path_ok(path, dir))
+                    })
+                    .map(|path| Message::CloseWindows(path.to_path_buf())));
+            }
+            Ok(Request::decode(raw).map(Message::Request))
+        }
+        Err(err) if err.kind() == io::ErrorKind::WouldBlock => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+/// Answer one close-windows request. Re-validates the path and that it is a
+/// socket owned by this user; a requester that already left is not an error
+/// the panel can act on.
+pub fn reply(path: &Path, answer: &[u8]) -> io::Result<()> {
+    let own = socket_path()?;
+    let directory = own
+        .parent()
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
+    if !reply_path_ok(path, directory) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Unsafe close reply path",
+        ));
+    }
+    let meta = fs::symlink_metadata(path)?;
+    if !meta.file_type().is_socket() || meta.uid() != unsafe { libc::geteuid() } {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Unsafe close reply socket",
+        ));
+    }
+    let socket = UnixDatagram::unbound()?;
+    socket.set_write_timeout(Some(std::time::Duration::from_secs(1)))?;
+    socket.send_to(answer, path)?;
+    Ok(())
+}
+
 pub fn receive(socket: &UnixDatagram) -> io::Result<Option<Request>> {
     let mut message = [0_u8; 64];
     match socket.recv(&mut message) {
@@ -367,6 +447,53 @@ fn new_text_document_in(dir: &Path) -> io::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn close_reply_paths_are_confined_to_the_panel_directory() {
+        let dir = Path::new("/run/user/1000");
+        assert!(reply_path_ok(
+            Path::new("/run/user/1000/ricebowl-close-4242.sock"),
+            dir
+        ));
+        for bad in [
+            "/run/user/1000/other.sock",
+            "/run/user/1000/sub/ricebowl-close-1.sock",
+            "/tmp/ricebowl-close-1.sock",
+            "/run/user/1000/ricebowl-close-../x",
+            "/run/user/1000/ricebowl-close-1 ;sh",
+            "ricebowl-close-1.sock",
+        ] {
+            assert!(!reply_path_ok(Path::new(bad), dir), "{bad}");
+        }
+        // The verb is not a plain desktop command: it never parses as one.
+        assert_eq!(Request::parse("close-windows"), None);
+    }
+
+    #[test]
+    fn close_windows_carries_the_reply_socket_and_answers_reach_it() {
+        let runtime = std::env::temp_dir().join(format!("rb-close-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&runtime);
+        fs::create_dir(&runtime).unwrap();
+        let panel_path = runtime.join("riceplate-luna-desktop.sock");
+        let panel = UnixDatagram::bind(&panel_path).unwrap();
+        let reply_path = runtime.join("ricebowl-close-1.sock");
+        let helper = UnixDatagram::bind(&reply_path).unwrap();
+        helper
+            .set_read_timeout(Some(std::time::Duration::from_secs(2)))
+            .unwrap();
+        helper.send_to(CLOSE_WINDOWS_WIRE, &panel_path).unwrap();
+        let mut raw = [0_u8; 64];
+        let (count, from) = panel.recv_from(&mut raw).unwrap();
+        assert_eq!(&raw[..count], CLOSE_WINDOWS_WIRE);
+        assert_eq!(from.as_pathname(), Some(reply_path.as_path()));
+        assert!(reply_path_ok(&reply_path, &runtime));
+        let sender = UnixDatagram::unbound().unwrap();
+        sender.send_to(b"closed", &reply_path).unwrap();
+        let mut answer = [0_u8; 16];
+        let count = helper.recv(&mut answer).unwrap();
+        assert_eq!(&answer[..count], b"closed");
+        fs::remove_dir_all(&runtime).unwrap();
+    }
+
     #[test]
     fn requests_are_allowlisted_and_exact() {
         for (command, request) in [

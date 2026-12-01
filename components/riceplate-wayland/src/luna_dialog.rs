@@ -22,6 +22,10 @@ pub enum Kind {
     /// XP "Log Off": Log Off / Cancel. No Switch User: there is no real
     /// display-manager backend for it, so it is omitted rather than faked.
     LogOff,
+    /// P0-4: windows were asked to close (like clicking their X) before a
+    /// Log Off / Turn Off and some are still open, usually on their own
+    /// "Save changes?" prompt. Choices: End Now / Cancel.
+    CloseApps,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,6 +67,8 @@ pub struct State {
     pub logoff_enabled: bool,
     /// A confirmed request is running; no second request is started.
     pub busy: bool,
+    /// `CloseApps`: names of the programs still open ("Waiting for: ...").
+    pub waiting: Vec<String>,
 }
 
 /// One painted line of the Run/Rename editor. Every x is relative to the
@@ -136,6 +142,7 @@ impl State {
             power: Power::default(),
             logoff_enabled: false,
             busy: false,
+            waiting: Vec::new(),
         }
     }
 
@@ -708,6 +715,9 @@ impl State {
     }
 }
 
+/// Left edge of the End Now button of the `CloseApps` dialog.
+pub const END_NOW_X: f64 = 256.0;
+
 pub fn hit(x: f64, y: f64, kind: Kind) -> Option<Hit> {
     if !x.is_finite()
         || !y.is_finite()
@@ -718,6 +728,13 @@ pub fn hit(x: f64, y: f64, kind: Kind) -> Option<Hit> {
     }
     if (414.0..438.0).contains(&x) && (9.0..32.0).contains(&y) {
         return Some(Hit::Cancel);
+    }
+    if kind == Kind::CloseApps {
+        if (346.0..424.0).contains(&x) && (188.0..218.0).contains(&y) {
+            return Some(Hit::Cancel);
+        }
+        return ((END_NOW_X..END_NOW_X + 82.0).contains(&x) && (188.0..218.0).contains(&y))
+            .then_some(Hit::Choice(0));
     }
     if matches!(kind, Kind::TurnOff | Kind::LogOff) {
         if (346.0..424.0).contains(&x) && (188.0..218.0).contains(&y) {
@@ -752,6 +769,8 @@ pub enum Choice {
     TurnOff,
     Restart,
     LogOff,
+    /// `CloseApps`: stop waiting and end the remaining programs.
+    EndNow,
     Cancel,
 }
 
@@ -762,6 +781,7 @@ impl Choice {
             Choice::TurnOff => "Turn Off",
             Choice::Restart => "Restart",
             Choice::LogOff => "Log Off",
+            Choice::EndNow => "End Now",
             Choice::Cancel => "Cancel",
         }
     }
@@ -827,6 +847,8 @@ impl Power {
 pub enum Request {
     Power(PowerVerb),
     LogOff,
+    /// `CloseApps` only: the owner chose to end what is still open.
+    EndNow,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -856,6 +878,7 @@ pub fn session_choices(kind: Kind) -> &'static [Choice] {
             Choice::Cancel,
         ],
         Kind::LogOff => &[Choice::LogOff, Choice::Cancel],
+        Kind::CloseApps => &[Choice::EndNow, Choice::Cancel],
         _ => &[],
     }
 }
@@ -873,7 +896,7 @@ pub const BUSY_NOTICE: &str = "Waiting for the system...";
 
 impl State {
     pub fn is_session(&self) -> bool {
-        matches!(self.kind, Kind::TurnOff | Kind::LogOff)
+        matches!(self.kind, Kind::TurnOff | Kind::LogOff | Kind::CloseApps)
     }
 
     pub fn choices(&self) -> &'static [Choice] {
@@ -887,6 +910,7 @@ impl State {
             Choice::Restart => self.power.reboot,
             Choice::LogOff if self.logoff_enabled => Avail::Enabled,
             Choice::LogOff => Avail::Disabled("Unavailable in preview sessions"),
+            Choice::EndNow => Avail::Enabled,
             Choice::Cancel => Avail::Enabled,
         }
     }
@@ -913,6 +937,7 @@ impl State {
             Some(Avail::Disabled(reason)) => reason,
             Some(Avail::Loading) => LOADING_NOTICE,
             Some(Avail::NeedsAuth) => "The system will ask for authorization.",
+            _ if self.kind == Kind::CloseApps => "End Now closes them without saving.",
             _ if self.kind == Kind::LogOff => "Close your programs and end this session.",
             _ if self.power == Power::default() => LOADING_NOTICE,
             _ if self.hibernate_available() => "Hold Shift with Stand By to hibernate.",
@@ -999,6 +1024,7 @@ impl State {
             Choice::TurnOff => Request::Power(PowerVerb::PowerOff),
             Choice::Restart => Request::Power(PowerVerb::Reboot),
             Choice::LogOff => Request::LogOff,
+            Choice::EndNow => Request::EndNow,
             Choice::Cancel => return Outcome::Close,
         };
         self.busy = true;
@@ -1070,6 +1096,10 @@ pub fn parse_power_report(raw: &[u8]) -> Result<Power, &'static str> {
     })
 }
 
+/// The owner pressed Cancel in the waiting dialog: not an error, no failure
+/// banner is raised for it.
+pub const CANCELLED_NOTICE: &str = "Cancelled; nothing was changed";
+
 /// Parse `ricebowl de power --action` JSON into success or a fixed notice.
 pub fn parse_action_result(raw: &[u8], verb: &str) -> Result<(), &'static str> {
     let value: serde_json::Value = serde_json::from_slice(&raw[..raw.len().min(4096)])
@@ -1087,9 +1117,18 @@ pub fn parse_action_result(raw: &[u8], verb: &str) -> Result<(), &'static str> {
             Some("denied") => "Permission denied; nothing was changed",
             Some("timeout") => "The system did not answer in time",
             Some("nested") => "Unavailable in preview sessions",
+            Some("cancelled") => CANCELLED_NOTICE,
             _ => "Request refused; nothing was changed",
         },
     )
+}
+
+/// The waiting dialog sits near the top so it does not hide the program's
+/// own "Save changes?" prompt, which is usually centred on the screen.
+pub fn position_top(output: (u32, u32), panel: u32, top: bool) -> Option<(u32, u32)> {
+    let (x, y) = position(output, panel, top)?;
+    let high = if top { panel + 12 } else { 12 };
+    Some((x, y.min(high)))
 }
 
 pub fn position(output: (u32, u32), panel: u32, top: bool) -> Option<(u32, u32)> {
@@ -2096,6 +2135,43 @@ mod file_dialog_tests {
         assert_eq!(hit(224.0, 100.0, Kind::LogOff), Some(Hit::Choice(0)));
         assert_eq!(hit(112.0, 100.0, Kind::LogOff), None);
         assert_eq!(hit(f64::NAN, 100.0, Kind::LogOff), None);
+    }
+
+    #[test]
+    fn close_apps_dialog_offers_end_now_and_cancel_and_defaults_to_cancel() {
+        let mut state = State::new(Kind::CloseApps);
+        state.waiting = vec!["Text Editor".to_owned()];
+        assert!(state.is_session());
+        assert_eq!(state.choices(), [Choice::EndNow, Choice::Cancel]);
+        // Enter right after it appears must only cancel, never end programs.
+        assert_eq!(
+            state.session_key(SessionKey::Activate, false),
+            Outcome::Close
+        );
+        assert_eq!(state.activate(0, false), Outcome::Run(Request::EndNow));
+        assert_eq!(state.session_status(), BUSY_NOTICE);
+        assert_eq!(
+            State::new(Kind::CloseApps).session_status(),
+            "End Now closes them without saving."
+        );
+        assert_eq!(hit(290.0, 200.0, Kind::CloseApps), Some(Hit::Choice(0)));
+        assert_eq!(hit(380.0, 200.0, Kind::CloseApps), Some(Hit::Cancel));
+        assert_eq!(hit(420.0, 18.0, Kind::CloseApps), Some(Hit::Cancel));
+        assert_eq!(hit(100.0, 200.0, Kind::CloseApps), None);
+        assert_eq!(
+            parse_action_result(br#"{"ok":false,"error":{"code":"cancelled"}}"#, "reboot"),
+            Err(CANCELLED_NOTICE)
+        );
+    }
+
+    #[test]
+    fn waiting_dialog_sits_high_enough_to_leave_the_app_prompt_visible() {
+        let (_, centred) = position((1024, 768), 30, false).unwrap();
+        let (x, high) = position_top((1024, 768), 30, false).unwrap();
+        assert_eq!(x, (1024 - WIDTH) / 2);
+        assert!(high < centred && high == 12);
+        assert_eq!(position_top((1024, 768), 30, true).unwrap().1, 42);
+        assert_eq!(position_top((300, 768), 30, false), None);
     }
 
     #[test]
