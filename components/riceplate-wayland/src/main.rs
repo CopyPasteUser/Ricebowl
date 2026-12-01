@@ -32,6 +32,7 @@ mod input_core;
 mod installed_apps;
 mod luna_chrome;
 mod luna_clock;
+mod luna_live_prefs;
 mod luna_desktop_ipc;
 mod luna_dialog;
 mod luna_places;
@@ -528,7 +529,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     // Reading the owner-private setting is optional and confined to Luna.
     // Other rices always retain the exact existing 24-hour clock behavior.
-    let clock_format = if recipe.id == "xp-luna-columns" {
+    let mut clock_format = if recipe.id == "xp-luna-columns" {
         luna_clock::load()
     } else {
         luna_clock::ClockFormat::Hour24
@@ -538,26 +539,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     } else {
         luna_taskbar::Options::default()
     };
+    // The unfiltered layout, so a live Quick Launch change can restore it.
+    let full_layout = (recipe.sections.clone(), recipe.compact.clone());
     if recipe.id == "xp-luna-columns" && !luna_options.quick_launch {
-        // A hidden Quick Launch reserves no space or hit targets. Action
-        // indices remain stable for existing menu and Creator contracts.
-        let actions = &recipe.actions;
-        for section in &mut recipe.sections {
-            section.retain(|widget| {
-                !matches!(widget, Widget::Action(index)
-                if actions.get(*index as usize)
-                    .is_some_and(|action| luna_taskbar::is_quick_launch(&action.id)))
-            });
-        }
-        if let Some((_, sections)) = recipe.compact.as_mut() {
-            for section in sections {
-                section.retain(|widget| {
-                    !matches!(widget, Widget::Action(index)
-                    if actions.get(*index as usize)
-                        .is_some_and(|action| luna_taskbar::is_quick_launch(&action.id)))
-                });
-            }
-        }
+        luna_taskbar::hide_quick_launch(&mut recipe);
     }
     if let Some(selection) = recipe.artwork.as_ref() {
         recipe.native_art = Some(style_art::load(selection, recipe.font_scale)?);
@@ -1168,6 +1153,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         show_desktop: window_lifecycle::ShowDesktop::default(),
         taskbar_actions: window_lifecycle::TaskbarWindowActions::default(),
         luna_options,
+        luna_full_layout: full_layout,
+        live_prefs: None,
+        live_prefs_dirty: false,
         panel_collapsed: initial_panel_collapsed,
         panel_pointer_inside: false,
         task_offset: 0,
@@ -1181,6 +1169,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         frame: FrameGate::default(),
         accessibility: None,
     };
+    if app.recipe.id == "xp-luna-columns" {
+        app.arm_live_prefs(&event_loop.handle());
+    }
     if let Some(watcher) = app.file_watcher.as_ref() {
         if let Err(error) = register_file_watch(&event_loop.handle(), watcher) {
             eprintln!("RicePlate: could not register XDG inotify fd: {error}");
@@ -1600,6 +1591,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         .min()
         .unwrap_or_else(next_clock_timeout);
         event_loop.dispatch(Some(timeout), &mut app)?;
+        if app.live_prefs_dirty {
+            app.live_prefs_dirty = false;
+            clock_format = luna_clock::load();
+            app.apply_luna_options(luna_taskbar::load(), clock_format, &qh);
+        }
         app.process_clipboard_paste(&qh);
         app.process_menu_hover(&qh);
         // Only a genuinely unbound primary needs a mirror after the bounded
@@ -1734,6 +1730,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             let model = app.accessibility_model();
             if let Some(bridge) = app.accessibility.as_mut() {
                 bridge.sync(model);
+            }
+        }
+        if app.live_prefs.is_none() && app.recipe.id == "xp-luna-columns" {
+            // The private settings directory may be created after login.
+            app.arm_live_prefs(&event_loop.handle());
+            if app.live_prefs.is_some() {
+                app.live_prefs_dirty = true;
             }
         }
         let current = clock_now(clock_format);
@@ -2247,6 +2250,11 @@ struct RicePlate {
     show_desktop: window_lifecycle::ShowDesktop<ZwlrForeignToplevelHandleV1>,
     taskbar_actions: window_lifecycle::TaskbarWindowActions<ZwlrForeignToplevelHandleV1>,
     luna_options: luna_taskbar::Options,
+    /// P1-4: the loaded (unfiltered) layout, an inotify watch on the private
+    /// settings directory and whether a watched file changed since last handled.
+    luna_full_layout: luna_taskbar::FullLayout,
+    live_prefs: Option<luna_live_prefs::Watch>,
+    live_prefs_dirty: bool,
     panel_collapsed: bool,
     // Actual compositor pointer focus, not a timer or guessed screen coordinates.
     panel_pointer_inside: bool,
@@ -4348,6 +4356,69 @@ impl RicePlate {
         }
     }
 
+    /// Start watching the private Luna settings (idempotent; silent when the
+    /// directory does not exist yet).
+    fn arm_live_prefs(&mut self, handle: &LoopHandle<'_, RicePlate>) {
+        if self.live_prefs.is_some() {
+            return;
+        }
+        let Some(directory) = luna_live_prefs::directory() else {
+            return;
+        };
+        let Ok(watch) = luna_live_prefs::Watch::new(&directory) else {
+            return;
+        };
+        let Ok(fd) = watch.duplicate_fd() else {
+            return;
+        };
+        let registered = handle.insert_source(
+            Generic::new(fd, Interest::READ, Mode::Level),
+            |_, _, app: &mut RicePlate| {
+                let Some(watch) = app.live_prefs.as_mut() else {
+                    return Ok(PostAction::Remove);
+                };
+                if watch.drain() {
+                    app.live_prefs_dirty = true;
+                }
+                Ok(PostAction::Continue)
+            },
+        );
+        match registered {
+            Ok(_) => self.live_prefs = Some(watch),
+            Err(error) => eprintln!("RicePlate: live settings watch unavailable: {error}"),
+        }
+    }
+
+    /// Apply re-read Luna clock and taskbar preferences to the running panel.
+    fn apply_luna_options(
+        &mut self,
+        options: luna_taskbar::Options,
+        clock_format: luna_clock::ClockFormat,
+        qh: &QueueHandle<Self>,
+    ) {
+        let old = self.luna_options;
+        self.luna_options = options;
+        if old.quick_launch != options.quick_launch {
+            luna_taskbar::set_quick_launch(
+                &mut self.recipe,
+                &self.luna_full_layout,
+                options.quick_launch,
+            );
+        }
+        if self.panel_collapsed && !options.auto_hide {
+            // Auto-hide was switched off while hidden: bring the panel back.
+            self.panel_collapsed = false;
+            self.apply_panel_height(qh);
+        }
+        self.clock = clock_now(clock_format);
+        if options.auto_hide && !old.auto_hide {
+            // Collapses now unless the pointer is on the panel or a popup is open.
+            self.maybe_collapse_luna_panel(qh);
+        }
+        self.request_redraw(qh);
+        self.redraw_widgets();
+    }
+
     /// Set the same panel geometry across all active outputs. The compositor
     /// owns window work-area reflow; only the 3px reveal handle remains when
     /// Luna auto-hide is enabled. Hidden canvases never paint interactive rows.
@@ -4356,7 +4427,12 @@ impl RicePlate {
             return;
         }
         self.panel_collapsed = collapsed;
-        let height = luna_taskbar::panel_height(self.luna_options, collapsed, self.recipe.height);
+        self.apply_panel_height(qh);
+    }
+
+    fn apply_panel_height(&mut self, qh: &QueueHandle<Self>) {
+        let height =
+            luna_taskbar::panel_height(self.luna_options, self.panel_collapsed, self.recipe.height);
         self.configured = false;
         self.layer.set_size(0, height);
         self.layer.set_exclusive_zone(height as i32);
@@ -11117,16 +11193,20 @@ impl RicePlate {
     fn try_launch_luna_settings(&mut self, page: &str) -> bool {
         // Only hard-coded menu actions reach this path. The overview has no
         // --page argument; notification-area shortcuts keep their deep links.
-        // One settings window at a time: a tray/Start click while it is still
-        // open must not stack another Control Panel process.
+        // One settings window at a time (P1-11): when it is still open the
+        // new `ricebowl de settings` process hands its page to that window over
+        // the private socket and exits, so a tray/Start click re-points the
+        // open Control Panel instead of stacking another one.
+        let mut already_open = false;
         if let Some(pid) = self.settings_pid {
             if luna_taskbar::pid_is_settings_window(pid) {
                 if self.trace_window_events {
-                    eprintln!("RicePlate: Luna settings already open; not starting another");
+                    eprintln!("RicePlate: Luna settings already open; re-pointing it");
                 }
-                return true;
+                already_open = true;
+            } else {
+                self.settings_pid = None;
             }
-            self.settings_pid = None;
         }
         let mut command = Command::new("ricebowl");
         command.args(["de", "settings", "--luna"]);
@@ -11134,7 +11214,9 @@ impl RicePlate {
             command.args(["--page", page]);
         }
         if let Ok(spawned) = command.spawn() {
-            self.settings_pid = Some(spawned.id());
+            if !already_open {
+                self.settings_pid = Some(spawned.id());
+            }
             self.watch_helper(
                 osd::Failure::Settings,
                 Some(HELPER_START_WINDOW),

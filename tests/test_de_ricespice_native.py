@@ -76,7 +76,9 @@ class RiceSpicePreferenceTests(unittest.TestCase):
         path = Path(self.tmp.name) / "ricebowl/ricespice.json"
         path.parent.mkdir(mode=0o700)
         legacy = {key: value for key, value in preferences.DEFAULTS.items()
-                  if key not in ("screen_reader_enabled", "high_contrast")}
+                  if key not in ("screen_reader_enabled", "high_contrast",
+                                 "touchpad_speed", "trackpoint_speed",
+                                 "disable_while_typing")}
         path.write_text(json.dumps({"version": 1, **legacy}))
         path.chmod(0o600)
         current = preferences.load()
@@ -84,7 +86,7 @@ class RiceSpicePreferenceTests(unittest.TestCase):
         self.assertFalse(current["high_contrast"])
         preferences.save({**current, "accessibility_enabled": True,
                           "high_contrast": True}, expected=current)
-        self.assertEqual(json.loads(path.read_text())["version"], 2)
+        self.assertEqual(json.loads(path.read_text())["version"], 3)
         env = {}
         preferences.apply_session_environment(env, preferences.load())
         self.assertEqual(env["GTK_THEME"], "HighContrast")

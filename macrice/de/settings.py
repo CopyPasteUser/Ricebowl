@@ -18,6 +18,7 @@ from typing import Callable
 from macrice import display_guard
 from macrice.riceware import media
 
+from . import settings_instance
 from . import audio_devices, daily_settings, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays
@@ -48,7 +49,7 @@ LUNA_SECTIONS = (
     ("network", "Network and Internet Connections", "Real Wi-Fi radio and saved connections"),
     ("audio", "Sounds and Audio Devices", "Real output, input and player controls"),
     ("displays", "Display", "Wayland displays, scaling and safe rollback"),
-    ("input", "Mouse and Keyboard", "Input settings for the next RiceBowl login"),
+    ("input", "Mouse and Keyboard", "Pointer, touchpad, TrackPoint and keyboard repeat"),
     ("bluetooth", "Bluetooth Devices", "Real adapter and paired devices"),
     ("power", "Performance and Maintenance", "Power profiles and session controls"),
     ("timezone", "Date, Time and Regional Options", "Time zone and time synchronization"),
@@ -644,6 +645,24 @@ class RiceSpiceWindow:
         else:
             self.show_page(page)
         self.window.show_all()
+
+    def open_page(self, name: str) -> bool:
+        """Re-point the open window at ``name`` (single-instance request).
+
+        Only allowlisted page IDs of this window's own flavour are shown. The
+        window is raised either way so the caller always sees the one panel.
+        """
+        valid = {section[0] for section in self.sections} | ({"home"} if self.luna else set())
+        shown = False
+        if not self.closed and name in valid:
+            if name == "home":
+                self.show_home()
+            else:
+                self.show_page(name)
+            shown = True
+        if not self.closed:
+            self.window.present()
+        return shown
 
     def _close(self, _window):
         self.closed = True
@@ -2174,19 +2193,35 @@ class RiceSpiceWindow:
                 lambda: backend.open_external(page),
                 lambda _result: self._state("System settings launch requested")), primary=True)
 
+    def _live_input(self) -> bool:
+        """True inside a running RiceBowl labwc session, where input applies now."""
+        return preferences.live_session_directory() is not None
+
     def _preferences(self, page: str):
-        self._text("These preferences affect only the next RiceBowl Wayland login. "
-                   "Your XFCE desktop and other desktop sessions are not modified.",
-                   css="ricespice-note")
+        live = page == "input" and self._live_input()
+        if live:
+            self._text("Input changes apply to this RiceBowl session as soon as you "
+                       "press Apply and are kept for future logins. Your XFCE desktop "
+                       "and other desktop sessions are not modified.",
+                       css="ricespice-note")
+        else:
+            self._text("These preferences affect only the next RiceBowl Wayland login. "
+                       "Your XFCE desktop and other desktop sessions are not modified.",
+                       css="ricespice-note")
         try:
             current = preferences.load()
         except (OSError, preferences.PreferenceError) as error:
             self._state(f"Private RiceSpice preferences unavailable: {error}")
             return
+        devices = preferences.input_devices() if page == "input" else {}
+        speeds = (-1.0, -0.5, 0.0, 0.5, 1.0)
         options = (
-            (("pointer_speed", "Pointer speed", (-1.0, -0.5, 0.0, 0.5, 1.0)),
+            (("pointer_speed", "Mouse pointer speed", speeds),
+             ("touchpad_speed", "Touchpad pointer speed", speeds),
+             ("trackpoint_speed", "TrackPoint pointer speed", speeds),
              ("natural_scroll", "Natural scrolling", (False, True)),
              ("tap_to_click", "Touchpad tap to click", (False, True)),
+             ("disable_while_typing", "Disable touchpad while typing", (False, True)),
              ("repeat_rate", "Keyboard repeats per second", (15, 25, 35, 50)),
              ("repeat_delay", "Keyboard repeat delay (ms)", (300, 450, 600, 800, 1000)))
             if page == "input" else
@@ -2216,6 +2251,12 @@ class RiceSpiceWindow:
                 combo.set_active_id(str(current[key]))
                 combos[key] = (combo, choices)
                 self.content.pack_start(combo, False, False, 0)
+                if key == "trackpoint_speed" and not devices.get("trackpoints"):
+                    # labwc addresses a TrackPoint by its exact device name, so
+                    # without a detected one there is nothing real to configure.
+                    combo.set_sensitive(False)
+                    self._text("No TrackPoint is connected right now; this speed "
+                               "cannot be applied.", css="ricespice-note")
         if page == "accessibility":
             self._text("Cursor themes can ignore requested sizes. Text scaling uses "
                        "GDK_DPI_SCALE and does not scale Qt, Electron or the native "
@@ -2226,9 +2267,10 @@ class RiceSpiceWindow:
                        "login session. Native RicePlate still needs an accessibility "
                        "bridge and physical AT testing.", css="ricespice-note")
         else:
-            self._text("Pointer settings depend on connected device support. "
-                       "Keyboard repeat uses labwc's compositor settings.",
-                       css="ricespice-note")
+            found = ", ".join(devices.get("touchpads", ())) or "none detected"
+            self._text("Pointer settings depend on connected device support "
+                       f"(touchpad: {found}). Keyboard repeat uses labwc's "
+                       "compositor settings.", css="ricespice-note")
 
         def apply():
             requested = dict(current)
@@ -2242,16 +2284,36 @@ class RiceSpiceWindow:
                 if requested[key] is None:
                     self._state("Choose a supported value for each option")
                     return
-            self._background(lambda: preferences.save(requested, expected=current),
-                             lambda _result: self.show_page(page))
+            self._save_preferences(page, requested, current)
 
-        self._button("Save for next RiceBowl login", apply, primary=True)
+        self._button("Apply" if live else "Save for next RiceBowl login", apply, primary=True)
         if current[section_flag]:
-            self._button("Restore inherited settings for next login", lambda: self._background(
-                lambda: preferences.save({**current, section_flag: False}, expected=current),
-                lambda _result: self.show_page(page)))
-        self._state("RiceBowl overrides enabled" if current[section_flag]
-                    else "Currently using inherited settings")
+            self._button("Restore inherited settings" if live
+                         else "Restore inherited settings for next login",
+                         lambda: self._save_preferences(
+                             page, {**current, section_flag: False}, current))
+        notice, self._input_notice = getattr(self, "_input_notice", None), None
+        self._state(notice or ("RiceBowl overrides enabled" if current[section_flag]
+                               else "Currently using inherited settings"))
+
+    def _save_preferences(self, page: str, requested: dict, current: dict) -> None:
+        """Save, then (input page, inside a session) apply to the running labwc."""
+        def work():
+            saved = preferences.save(requested, expected=current)
+            if page != "input":
+                return None
+            try:
+                applied = preferences.apply_live(saved)
+            except preferences.PreferenceError as error:
+                return f"Saved, but not applied to this session: {error}"
+            # Outside a session nothing is running to change; the page's usual
+            # "next login" status already says so.
+            return "Applied to this session" if applied else None
+
+        def done(message):
+            self._input_notice = message
+            self.show_page(page)
+        self._background(work, done)
 
     def _displays(self):
         self._text("Active monitors only. A trial resolution or scale is automatically "
@@ -2632,9 +2694,12 @@ class RiceSpiceWindow:
             self._button("Retry clock preferences", lambda: self.show_page("taskbar"))
         else:
             current_format = current["clock_format"]
+            live = self._live_input()
             self._text("Choose the time format shown in the native Luna taskbar. "
-                       "This applies when Luna is next started; the current "
-                       "desktop and other rices are not changed.",
+                       + ("It changes in the running taskbar as soon as you apply it; "
+                          "other rices are not changed." if live else
+                          "This applies when Luna is next started; the current "
+                          "desktop and other rices are not changed."),
                        css="ricespice-note")
             formats = self.Gtk.ComboBoxText()
             formats.get_accessible().set_name("Luna clock format")
@@ -2655,7 +2720,8 @@ class RiceSpiceWindow:
                                                      expected=current),
                     lambda _saved: self.show_page("taskbar"))
 
-            save = self._button("Save clock format for next Luna login",
+            save = self._button("Apply clock format" if live else
+                                "Save clock format for next Luna login",
                                 apply, primary=True)
 
             def update(_widget=None):
@@ -2667,7 +2733,8 @@ class RiceSpiceWindow:
 
             formats.connect("changed", update)
             update()
-            self._state(f"Current saved clock format: {current_format} · next Luna login")
+            self._state(f"Current saved clock format: {current_format}"
+                        + ("" if live else " · next Luna login"))
 
         self._text("Taskbar behavior", css="ricespice-section")
         try:
@@ -2676,10 +2743,14 @@ class RiceSpiceWindow:
             self._text(f"Taskbar preferences unavailable: {exc}", css="ricespice-note")
             self._button("Retry taskbar preferences", lambda: self.show_page("taskbar"))
         else:
+            behavior_live = self._live_input()
             self._text("Quick Launch exposes Apps, Terminal and Show Desktop. "
                        "Auto-hide reduces the panel to a 3-pixel edge handle; "
-                       "enter the edge to reveal it. Both apply at the next "
-                       "Luna session, without changing XFCE or other rices.",
+                       "enter the edge to reveal it. "
+                       + ("Both change in the running taskbar as soon as you apply them, "
+                          "without changing XFCE or other rices." if behavior_live else
+                          "Both apply at the next Luna session, without changing "
+                          "XFCE or other rices."),
                        css="ricespice-note")
             auto_hide = self.Gtk.CheckButton(label="Automatically hide the taskbar")
             quick_launch = self.Gtk.CheckButton(label="Show Quick Launch buttons")
@@ -2695,7 +2766,8 @@ class RiceSpiceWindow:
                     lambda: luna_taskbar_settings.save(desired, expected=saved),
                     lambda _value: self.show_page("taskbar"))
 
-            save_button = self._button("Save taskbar options for next Luna login",
+            save_button = self._button("Apply taskbar options" if behavior_live else
+                                       "Save taskbar options for next Luna login",
                                        save_behavior, primary=True)
 
             def sync_button(_widget=None):
@@ -2780,15 +2852,36 @@ def launch(*, page: str = "network", luna: bool = False) -> None:
         valid_pages.add("home")
     if page not in valid_pages:
         raise backend.SettingsError("This settings page is unavailable")
+    # One Control Panel per session: a second request re-points the open window.
+    guard = settings_instance.acquire()
+    if guard is not None:
+        try:
+            if not guard.try_own():
+                if guard.forward(page) is not None:
+                    return
+                guard = None  # owner never answered; open a window as before
+        except OSError:
+            guard = None
     try:
         Gtk, Gdk, GLib = _gtk_modules()
     except (ImportError, ValueError) as exc:
+        if guard is not None:
+            guard.release()
         raise backend.SettingsError("RiceSpice requires GTK3 introspection support") from exc
     ok, _arguments = Gtk.init_check([])
     if not ok:
+        if guard is not None:
+            guard.release()
         raise backend.SettingsError("A working graphical display is required for RiceSpice")
-    RiceSpiceWindow(Gtk, Gdk, GLib, page=page, luna=luna)
-    Gtk.main()
+    try:
+        window = RiceSpiceWindow(Gtk, Gdk, GLib, page=page, luna=luna)
+        if guard is not None and guard.server is not None:
+            GLib.io_add_watch(guard.server.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN,
+                              lambda _fd, _cond: (guard.handle_ready(window.open_page), True)[1])
+        Gtk.main()
+    finally:
+        if guard is not None:
+            guard.release()
 
 
 def launch_display_confirmation(token: str) -> None:

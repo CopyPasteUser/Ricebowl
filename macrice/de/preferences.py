@@ -1,6 +1,9 @@
-"""Owner-private, next-login RiceSpice preferences for the opt-in labwc session.
+"""Owner-private RiceSpice preferences for the opt-in labwc session.
 
-No setting here writes to XFCE, ~/.config/labwc, GSettings or system services.
+Input settings are saved here and applied to the *running* session by
+rewriting the session's private rc.xml and asking labwc to reload it
+(``apply_live``); they are also compiled into the next login's rc.xml. No
+setting here writes to XFCE, ~/.config/labwc, GSettings or system services.
 """
 
 from __future__ import annotations
@@ -8,7 +11,10 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
+import shutil
 import stat
+import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -21,6 +27,9 @@ DEFAULTS = {
     "screen_reader_enabled": False,
     "high_contrast": False,
     "pointer_speed": 0.0,
+    "touchpad_speed": 0.0,
+    "trackpoint_speed": 0.0,
+    "disable_while_typing": True,
     "natural_scroll": False,
     "tap_to_click": True,
     "repeat_rate": 25,
@@ -34,7 +43,9 @@ _DELAYS = (300, 450, 600, 800, 1000)
 _CURSORS = (24, 32, 48, 64)
 _TEXT_SCALES = (1.0, 1.25, 1.5)
 _MAX_BYTES = 2048
-_LEGACY_KEYS = set(DEFAULTS) - {"screen_reader_enabled", "high_contrast"}
+_V3_KEYS = {"touchpad_speed", "trackpoint_speed", "disable_while_typing"}
+_V2_KEYS = set(DEFAULTS) - _V3_KEYS
+_LEGACY_KEYS = _V2_KEYS - {"screen_reader_enabled", "high_contrast"}
 
 
 class PreferenceError(ValueError):
@@ -70,6 +81,11 @@ def _validate(values: object) -> dict:
             or type(result["high_contrast"]) is not bool
             or type(result["pointer_speed"]) not in (int, float)
             or result["pointer_speed"] not in _SPEEDS
+            or type(result["touchpad_speed"]) not in (int, float)
+            or result["touchpad_speed"] not in _SPEEDS
+            or type(result["trackpoint_speed"]) not in (int, float)
+            or result["trackpoint_speed"] not in _SPEEDS
+            or type(result["disable_while_typing"]) is not bool
             or type(result["natural_scroll"]) is not bool
             or type(result["tap_to_click"]) is not bool
             or type(result["repeat_rate"]) is not int or result["repeat_rate"] not in _RATES
@@ -78,7 +94,8 @@ def _validate(values: object) -> dict:
             or type(result["gtk_text_scale"]) not in (int, float)
             or result["gtk_text_scale"] not in _TEXT_SCALES):
         raise PreferenceError("Unsupported RiceSpice preference value")
-    result["pointer_speed"] = float(result["pointer_speed"])
+    for key in ("pointer_speed", "touchpad_speed", "trackpoint_speed"):
+        result[key] = float(result[key])
     result["gtk_text_scale"] = float(result["gtk_text_scale"])
     return result
 
@@ -123,13 +140,19 @@ def _decode(raw: bytes | None) -> dict:
     except (ValueError, UnicodeDecodeError, RecursionError) as exc:
         raise PreferenceError("Invalid RiceSpice preference JSON") from exc
     if (not isinstance(obj, dict) or type(obj.get("version")) is not int
-            or obj["version"] not in (1, 2)):
+            or obj["version"] not in (1, 2, 3)):
         raise PreferenceError("Unsupported RiceSpice preference version")
     data = {key: value for key, value in obj.items() if key != "version"}
     if obj["version"] == 1:
         if set(data) != _LEGACY_KEYS:
             raise PreferenceError("Invalid legacy RiceSpice preference fields")
         data.update(screen_reader_enabled=False, high_contrast=False)
+    if obj["version"] in (1, 2):
+        # Before separate devices existed one speed covered all of them.
+        if set(data) != _V2_KEYS:
+            raise PreferenceError("Invalid RiceSpice preference fields")
+        speed = data["pointer_speed"]
+        data.update(touchpad_speed=speed, trackpoint_speed=speed, disable_while_typing=True)
     return _validate(data)
 
 
@@ -156,7 +179,7 @@ def save(values: Mapping, *, expected: Mapping) -> dict:
         fd, name = tempfile.mkstemp(prefix=".ricespice-", dir=directory)
         try:
             with os.fdopen(fd, "wb") as stream:
-                stream.write(json.dumps({"version": 2, **new}, sort_keys=True).encode("utf-8"))
+                stream.write(json.dumps({"version": 3, **new}, sort_keys=True).encode("utf-8"))
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(name, directory / "ricespice.json")
@@ -173,25 +196,185 @@ def save(values: Mapping, *, expected: Mapping) -> dict:
     return new
 
 
-def configure_labwc(path: Path, values: Mapping) -> None:
+_DEVICES = Path("/proc/bus/input/devices")
+_NAME_LINE = re.compile(r'N: Name="(.*)"\Z')
+_STICK = re.compile(r"track\s?point|pointing\s?stick", re.I)
+_PAD = re.compile(r"touch\s?pad|track\s?pad|clickpad", re.I)
+_MAX_RC = 65_536
+_BASE_RC = ".ricebowl-base-rc.xml"
+
+
+def input_devices(source: Path = _DEVICES) -> dict[str, list[str]]:
+    """Real TrackPoint and touchpad device names from the kernel, or empty lists.
+
+    labwc selects touchpads by type but a TrackPoint only by its exact device
+    name, so the name must come from the machine and is never invented.
+    """
+    found: dict[str, list[str]] = {"touchpads": [], "trackpoints": []}
+    try:
+        text = source.read_text(encoding="utf-8", errors="replace")[:262_144]
+    except OSError:
+        return found
+    for line in text.splitlines():
+        match = _NAME_LINE.match(line)
+        if not match or not match[1] or len(match[1]) > 128:
+            continue
+        name = match[1]
+        kind = ("trackpoints" if _STICK.search(name) else
+                "touchpads" if _PAD.search(name) else None)
+        if kind and name not in found[kind]:
+            found[kind].append(name)
+    return found
+
+
+def render_input(source: str, values: Mapping, devices: Mapping | None = None) -> str:
+    """Return rc.xml text with exactly our input section for ``values``.
+
+    Idempotent: keyboard repeat and every ``<libinput>`` block is removed first,
+    so applying twice (or after "restore inherited settings") never stacks
+    duplicates, and unrelated keybinds and theme sections are untouched.
+    """
+    values = _validate(dict(values))
+    if len(source) > _MAX_RC:
+        raise PreferenceError("Private labwc rc.xml exceeds maximum size")
+    try:
+        root = ET.fromstring(source)
+    except ET.ParseError as exc:
+        raise PreferenceError("Private labwc rc.xml is not valid XML") from exc
+    if root.tag != "labwc_config":
+        raise PreferenceError("Unexpected labwc XML document")
+    for keyboard in root.findall("keyboard"):
+        for name in ("repeatRate", "repeatDelay"):
+            for node in keyboard.findall(name):
+                keyboard.remove(node)
+    for node in root.findall("libinput"):
+        root.remove(node)
+    if values["input_enabled"]:
+        keyboard = root.find("keyboard")
+        if keyboard is None:
+            keyboard = ET.SubElement(root, "keyboard")
+        for key, name in (("repeat_rate", "repeatRate"), ("repeat_delay", "repeatDelay")):
+            ET.SubElement(keyboard, name).text = str(values[key])
+        libinput = ET.SubElement(root, "libinput")
+        natural = "yes" if values["natural_scroll"] else "no"
+
+        def device(category: str, speed: float, *extra: tuple[str, str]) -> None:
+            node = ET.SubElement(libinput, "device", category=category)
+            ET.SubElement(node, "pointerSpeed").text = str(speed)
+            for tag, text in extra:
+                ET.SubElement(node, tag).text = text
+        device("default", values["pointer_speed"], ("naturalScroll", natural))
+        device("touchpad", values["touchpad_speed"], ("naturalScroll", natural),
+               ("tap", "yes" if values["tap_to_click"] else "no"),
+               ("disableWhileTyping", "yes" if values["disable_while_typing"] else "no"))
+        for name in (devices or {}).get("trackpoints", ()):
+            device(name, values["trackpoint_speed"])
+    ET.indent(root)
+    return ("<?xml version='1.0' encoding='UTF-8'?>\n"
+            + ET.tostring(root, encoding="unicode") + "\n")
+
+
+def configure_labwc(path: Path, values: Mapping, devices: Mapping | None = None) -> None:
     """Modify only the copied, per-session compositor XML."""
     values = _validate(dict(values))
     if not values["input_enabled"]:
         return
-    root = ET.parse(path)
-    keyboard = root.getroot().find("keyboard")
-    if keyboard is None:
-        keyboard = ET.SubElement(root.getroot(), "keyboard")
-    for key, name in (("repeat_rate", "repeatRate"), ("repeat_delay", "repeatDelay")):
-        ET.SubElement(keyboard, name).text = str(values[key])
-    libinput = ET.SubElement(root.getroot(), "libinput")
-    for category in ("default", "touchpad"):
-        device = ET.SubElement(libinput, "device", category=category)
-        ET.SubElement(device, "pointerSpeed").text = str(values["pointer_speed"])
-        ET.SubElement(device, "naturalScroll").text = "yes" if values["natural_scroll"] else "no"
-        if category == "touchpad":
-            ET.SubElement(device, "tap").text = "yes" if values["tap_to_click"] else "no"
-    root.write(path, encoding="utf-8", xml_declaration=True)
+    text = render_input(path.read_text(encoding="utf-8"), values,
+                        input_devices() if devices is None else devices)
+    _atomic_text(path, text)
+
+
+def _atomic_text(path: Path, content: str) -> None:
+    descriptor, temporary = tempfile.mkstemp(prefix=".ricebowl-labwc-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+            os.fchmod(output.fileno(), 0o600)
+            output.write(content)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def live_session_directory(env: Mapping[str, str] | None = None) -> Path | None:
+    """The running session's private labwc config dir, or None outside one."""
+    env = os.environ if env is None else env
+    raw = env.get("RICEBOWL_DE_SESSION_CONFIG", "")
+    if not raw or not os.path.isabs(raw) or not env.get("LABWC_PID", "").isdigit():
+        return None
+    directory = Path(raw)
+    try:
+        info = directory.lstat()
+        marker = (directory / ".ricebowl-managed").lstat()
+        rc = (directory / "rc.xml").lstat()
+    except OSError:
+        return None
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077
+            or not stat.S_ISREG(marker.st_mode) or not stat.S_ISREG(rc.st_mode)
+            or rc.st_uid != os.geteuid()):
+        return None
+    return directory
+
+
+def _reconfigure(env: Mapping[str, str]) -> None:
+    binary = shutil.which("labwc")
+    if binary is None:
+        raise PreferenceError("labwc is not installed")
+    try:
+        subprocess.run([binary, "--reconfigure"], env=dict(env), check=True, timeout=4,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise PreferenceError("labwc did not accept the reload") from exc
+
+
+def apply_live(values: Mapping, *, devices: Mapping | None = None,
+               env: Mapping[str, str] | None = None, reconfigure=None) -> bool:
+    """Apply input settings to the running session now.
+
+    Rewrites the private rc.xml (and the pre-rice baseline, so a later live rice
+    switch keeps them) then reloads labwc. Returns False when there is no
+    RiceBowl session to apply to; raises ``PreferenceError`` (files restored)
+    when labwc refuses the reload.
+    """
+    env = os.environ if env is None else env
+    directory = live_session_directory(env)
+    if directory is None:
+        return False
+    values = _validate(dict(values))
+    names = input_devices() if devices is None else devices
+    targets = [directory / "rc.xml"]
+    base = directory / _BASE_RC
+    if base.is_file() and not base.is_symlink():
+        targets.append(base)
+    old: dict[Path, str] = {}
+    new: dict[Path, str] = {}
+    for path in targets:
+        try:
+            old[path] = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise PreferenceError("Cannot read the session compositor settings") from exc
+        new[path] = render_input(old[path], values, names)
+    changed = [path for path in targets if new[path] != old[path]]
+    reload = reconfigure or _reconfigure
+    try:
+        for path in changed:
+            _atomic_text(path, new[path])
+        reload(env)
+    except (OSError, PreferenceError) as exc:
+        for path in changed:
+            try:
+                _atomic_text(path, old[path])
+            except OSError:
+                pass
+        try:
+            reload(env)
+        except (OSError, PreferenceError):
+            pass
+        raise PreferenceError(str(exc) or "Could not apply the input settings") from exc
+    return True
 
 
 def apply_session_environment(env: dict[str, str], values: Mapping) -> None:

@@ -99,11 +99,12 @@ displays, input, accessibility, timezone, power, appearance and taskbar.
 and other rices are untouched. The XP Luna Taskbar and Start Menu page now offers an actual **12/24-hour
 clock-format setting** saved atomically in owner-private
 `~/.config/ricebowl/luna-panel.json` (or the user's absolute
-`XDG_CONFIG_HOME`). RicePlate reads this preference **once at Luna startup**:
-the change takes effect at the next Luna session, never restarts the current
-panel, and does not affect the non-Luna clock. The existing system control
-links remain working. An independent owner-private `luna-taskbar.json`
-stores real Quick Launch and Auto-hide options, applied at next Luna startup.
+`XDG_CONFIG_HOME`). RicePlate watches the private settings directory with one
+inotify descriptor (no polling) and re-reads the clock format **while it runs**
+(P1-4); it does not restart the panel and does not affect the non-Luna clock.
+The existing system control links remain working. An independent owner-private
+`luna-taskbar.json` stores real Quick Launch and Auto-hide options, which apply
+to the running taskbar the same way.
 Taskbar locking, drag-to-reposition and per-provider icon hiding remain
 unimplemented and are never shown as fake switches.
 

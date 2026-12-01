@@ -94,6 +94,48 @@ pub fn load() -> Options {
     }
 }
 
+/// The widget layout a recipe was loaded with, kept so Quick Launch can be
+/// shown again without a restart.
+pub type FullLayout = (
+    [Vec<crate::recipe::Widget>; 3],
+    Option<(u32, [Vec<crate::recipe::Widget>; 3])>,
+);
+
+/// Remove the Quick Launch buttons from the layout. A hidden Quick Launch
+/// reserves no space or hit targets; action indices stay stable for existing
+/// menu and Creator contracts.
+pub fn hide_quick_launch(recipe: &mut crate::recipe::PanelStyle) {
+    use crate::recipe::Widget;
+    let actions = &recipe.actions;
+    let hidden = |widget: &Widget| {
+        matches!(widget, Widget::Action(index)
+            if actions.get(*index as usize)
+                .is_some_and(|action| is_quick_launch(&action.id)))
+    };
+    for section in &mut recipe.sections {
+        section.retain(|widget| !hidden(widget));
+    }
+    if let Some((_, sections)) = recipe.compact.as_mut() {
+        for section in sections {
+            section.retain(|widget| !hidden(widget));
+        }
+    }
+}
+
+/// Show or hide Quick Launch starting from the original layout, so toggling
+/// repeatedly always lands on exactly the loaded or exactly the filtered one.
+pub fn set_quick_launch(
+    recipe: &mut crate::recipe::PanelStyle,
+    full: &FullLayout,
+    visible: bool,
+) {
+    recipe.sections = full.0.clone();
+    recipe.compact = full.1.clone();
+    if !visible {
+        hide_quick_launch(recipe);
+    }
+}
+
 pub fn is_quick_launch(id: &str) -> bool {
     matches!(
         id,

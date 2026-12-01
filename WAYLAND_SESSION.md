@@ -389,11 +389,14 @@ new guarded trial. It is not auto-applied at login to avoid lockout when docks
 and displays change. Enabling/disabling outputs is intentionally unsupported;
 running from XFCE shows an optional installed external editor instead.
 
-**Input** stores bounded pointer speed, natural scrolling, touchpad tap-to-click
-and keyboard-repeat choices in a private `~/.config/ricebowl/ricespice.json`
-(`XDG_CONFIG_HOME` respected). The next opt-in labwc session copies its XML
-into a private temporary session directory and applies these values; it does
-not edit `~/.config/labwc` or XFCE. **Accessibility** offers cursor size and
+**Input** stores bounded mouse, touchpad and TrackPoint pointer speeds,
+natural scrolling, touchpad tap-to-click, disable-while-typing and
+keyboard-repeat choices in a private `~/.config/ricebowl/ricespice.json`
+(`XDG_CONFIG_HOME` respected). Inside a running session, Apply rewrites that
+session's private rc.xml and runs `labwc --reconfigure`, so the change is live
+and also used at the next login; the session's private XML is the only file
+touched, never `~/.config/labwc` or XFCE. A TrackPoint is addressed by its real
+device name from the kernel and its control is disabled when none is connected. **Accessibility** offers cursor size and
 GTK text scaling or a high-contrast GTK theme at the next RiceBowl login.
 Cursor-theme support varies; Qt/Electron applications and RicePlate are not
 scaled by GTK settings. You can also request startup of installed **Orca**;

@@ -36,7 +36,7 @@ class PrivateSettingsJSONTests(unittest.TestCase):
         return target
 
     def test_ricespice_duplicate_field_rejected_without_overwriting(self):
-        payload = json.dumps({"version": 2, **preferences.DEFAULTS}, sort_keys=True)
+        payload = json.dumps({"version": 3, **preferences.DEFAULTS}, sort_keys=True)
         self.assertEqual(preferences._decode(payload.encode()), preferences.DEFAULTS)
         duplicate = payload[:-1] + ', "high_contrast": true}'
         target = self.write("ricespice.json", duplicate)

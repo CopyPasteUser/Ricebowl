@@ -807,6 +807,16 @@ class _LiveSwitch:
                 "applications": self.profile.status() if self.profile else {
                     "taskotto": "not_managed", "ricefield": "not_managed"}}
 
+    def _refresh_base_rc(self) -> None:
+        """Re-read the baseline: Control Panel input changes rewrite it live (P1-4),
+        so a later rice switch must compile from the file, not a start-up copy."""
+        base = self.menu.with_name(_BASE_RC)
+        if self._base_rc is not None and base.is_file() and not base.is_symlink():
+            try:
+                self._base_rc = base.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                pass
+
     def _reconfigure(self) -> None:
         binary = self.which("labwc")
         if not binary:
@@ -934,6 +944,7 @@ class _LiveSwitch:
         # crashed, a rescue bar must not inherit dead Ctrl+Alt Luna bindings
         # (labwc 0.7.x has no show-desktop action; C-A-d is then unbound).
         # The Luna window chrome itself stays: it does not depend on RicePlate.
+        self._refresh_base_rc()
         old_rc = self.rc.read_text(encoding="utf-8") if self._base_rc is not None else None
         rescue_rc = (luna_hotkeys.render(window_chrome.labwc_rc(self._base_rc, recipe), False)
                      if self._base_rc is not None else None)
@@ -1021,6 +1032,7 @@ class _LiveSwitch:
             old_menu = self.menu.read_text(encoding="utf-8")
             new_chrome = window_chrome.labwc_chrome(recipe)
             old_chrome = self.chrome.read_text(encoding="utf-8") if self.chrome.exists() else None
+            self._refresh_base_rc()
             old_rc = (self.rc.read_text(encoding="utf-8")
                       if self._base_rc is not None else None)
             new_rc = (luna_hotkeys.render(window_chrome.labwc_rc(self._base_rc, recipe),
