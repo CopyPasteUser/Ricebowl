@@ -14,6 +14,7 @@ use crate::{
     text_render::rice_text_width,
     tray::{self, MenuKind, MenuRow},
 };
+use smithay_client_toolkit::shell::wlr_layer::Layer;
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -339,6 +340,194 @@ pub fn change_connection(ssid: &str, connect: bool) -> Result<(), String> {
     }
 }
 
+/// Layer-shell layer of every tray popup (volume, power, network). Mako's
+/// balloons are on `top` (notification_prefs); on labwc 0.7.1 the newer of two
+/// same-layer surfaces wins, so an XP card must live on a strictly higher
+/// layer to stay above a balloon that arrives while it is open.
+pub const TRAY_POPUP_LAYER: Layer = Layer::Overlay;
+
+/// Layer for the tray popup surfaces of `recipe_id`. Only the Luna cards move
+/// up; other rices keep their existing Top-layer overflow popups.
+pub fn tray_popup_layer(recipe_id: &str) -> Layer {
+    if recipe_id == LUNA_RECIPE_ID {
+        TRAY_POPUP_LAYER
+    } else {
+        Layer::Top
+    }
+}
+
+pub const LUNA_RECIPE_ID: &str = "xp-luna-columns";
+
+const NMCLI: &str = "nmcli";
+/// WPA passphrases are 8..=63 characters (or 64 hex); nothing longer is valid.
+pub const MAX_PASSWORD_CHARS: usize = 64;
+
+/// What selecting a Wi-Fi row does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectPlan {
+    Disconnect,
+    /// Open network, or a secured one NetworkManager already has secrets for.
+    Direct,
+    /// Secured and no saved profile: ask for the key first.
+    AskPassword,
+}
+
+pub fn connect_plan(net: &WifiNetwork, has_saved_profile: bool) -> ConnectPlan {
+    if net.active {
+        ConnectPlan::Disconnect
+    } else if net.secured && !has_saved_profile {
+        ConnectPlan::AskPassword
+    } else {
+        ConnectPlan::Direct
+    }
+}
+
+/// Whether `nmcli -t -f NAME,TYPE connection show` lists a saved Wi-Fi profile
+/// for `ssid`. NetworkManager names Wi-Fi profiles after the SSID by default.
+pub fn has_saved_profile(output: &str, ssid: &str) -> bool {
+    output.lines().any(|line| {
+        let fields = split_terse(line);
+        fields.len() >= 2 && fields[0] == ssid && fields[1] == "802-11-wireless"
+    })
+}
+
+/// Blocking: is there a saved profile? A failed query counts as "no".
+pub fn saved_profile_exists(ssid: &str) -> bool {
+    run(
+        NMCLI,
+        &["-t", "-f", "NAME,TYPE", "connection", "show"],
+        6000,
+    )
+    .filter(|(ok, _)| *ok)
+    .is_some_and(|(_, out)| has_saved_profile(&out, ssid))
+}
+
+/// argv for a password join. The key is deliberately NOT here: `--ask` makes
+/// nmcli read it from stdin.
+pub fn secured_connect_args(ssid: &str) -> Vec<String> {
+    ["--ask", "--wait", "25", "dev", "wifi", "connect", ssid]
+        .map(str::to_owned)
+        .to_vec()
+}
+
+/// Join a secured network, feeding `password` to nmcli on stdin (one line).
+pub fn connect_secured(ssid: &str, password: &str) -> Result<(), String> {
+    connect_secured_with(NMCLI, ssid, password)
+}
+
+pub fn connect_secured_with(program: &str, ssid: &str, password: &str) -> Result<(), String> {
+    if ssid.starts_with('-') {
+        return Err("Use Network Connections for this network".into());
+    }
+    let args = secured_connect_args(ssid);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let mut line = Vec::with_capacity(password.len() + 1);
+    line.extend_from_slice(password.as_bytes());
+    line.push(b'\n');
+    let result =
+        system_status::spawn_bounded_input(program, &args, Some(&line), true, 16 * 1024, 30_000);
+    line.iter_mut().for_each(|byte| *byte = 0);
+    match result {
+        Some((true, _)) => Ok(()),
+        Some((false, _)) => Err(format!(
+            "Could not connect to {ssid}: check the password and try again"
+        )),
+        None => Err("NetworkManager did not respond".into()),
+    }
+}
+
+/// Key press routed to the password field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PromptKey<'a> {
+    Text(&'a str),
+    Backspace,
+    Enter,
+    Escape,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PromptEffect {
+    None,
+    Edited,
+    Submit,
+    Cancel,
+}
+
+/// Masked network-key field. The secret never prints through `Debug`.
+#[derive(Clone)]
+pub struct PasswordPrompt {
+    pub ssid: String,
+    secret: String,
+}
+
+impl std::fmt::Debug for PasswordPrompt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PasswordPrompt")
+            .field("ssid", &self.ssid)
+            .field("chars", &self.secret.chars().count())
+            .finish()
+    }
+}
+
+impl PasswordPrompt {
+    pub fn new(ssid: &str) -> Self {
+        Self {
+            ssid: ssid.to_owned(),
+            secret: String::new(),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.secret.chars().count()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.secret.is_empty()
+    }
+
+    pub fn key(&mut self, key: PromptKey) -> PromptEffect {
+        match key {
+            PromptKey::Text(text) => {
+                let mut edited = false;
+                for c in text.chars().filter(|c| !c.is_control()) {
+                    if self.len() < MAX_PASSWORD_CHARS {
+                        self.secret.push(c);
+                        edited = true;
+                    }
+                }
+                if edited {
+                    PromptEffect::Edited
+                } else {
+                    PromptEffect::None
+                }
+            }
+            PromptKey::Backspace => {
+                if self.secret.pop().is_some() {
+                    PromptEffect::Edited
+                } else {
+                    PromptEffect::None
+                }
+            }
+            PromptKey::Enter if self.is_empty() => PromptEffect::None,
+            PromptKey::Enter => PromptEffect::Submit,
+            PromptKey::Escape => PromptEffect::Cancel,
+        }
+    }
+
+    /// Hand the secret to the connect worker; this prompt keeps nothing.
+    pub fn take_secret(&mut self) -> String {
+        std::mem::take(&mut self.secret)
+    }
+}
+
+impl Drop for PasswordPrompt {
+    fn drop(&mut self) {
+        let mut bytes = std::mem::take(&mut self.secret).into_bytes();
+        bytes.iter_mut().for_each(|byte| *byte = 0);
+        std::hint::black_box(&bytes);
+    }
+}
+
 // ---- state and rows --------------------------------------------------------
 
 #[derive(Debug, Clone)]
@@ -346,6 +535,8 @@ pub struct CardState {
     pub kind: Kind,
     pub wifi: WifiList,
     pub busy: Busy,
+    /// Open network-key field (Network card only).
+    pub prompt: Option<PasswordPrompt>,
     pub power: Option<Detail>,
     pub dragging: bool,
     /// Level the user just set; shown until WirePlumber reads back.
@@ -358,6 +549,7 @@ impl CardState {
             kind,
             wifi: WifiList::Loading,
             busy: Busy::Idle,
+            prompt: None,
             power: None,
             dragging: false,
             volume_override: None,
@@ -371,6 +563,9 @@ impl CardState {
 
 /// One line explaining the list (or why there is none).
 pub fn network_status_text(status: &SystemStatus, card: &CardState) -> String {
+    if let Some(prompt) = &card.prompt {
+        return format!("{} requires a network key", prompt.ssid);
+    }
     match (&status.wifi, &card.busy) {
         (WifiRadio::Unavailable, _) => {
             return "No Wi-Fi adapter or NetworkManager not running".into()
@@ -916,6 +1111,11 @@ fn paint_network(pen: &mut Pen, view: &View) {
         (NET_WINDOW as u32 * NET_ROW_H) as i32,
     );
     pen.bevel(list, false);
+    if let Some(prompt) = &view.state.prompt {
+        paint_password(pen, list, prompt);
+        paint_network_footer(pen, view);
+        return;
+    }
     let show = view
         .rows
         .iter()
@@ -991,6 +1191,32 @@ fn paint_network(pen: &mut Pen, view: &View) {
             DARK,
         );
     }
+    paint_network_footer(pen, view);
+}
+
+fn paint_password(pen: &mut Pen, list: Rect, prompt: &PasswordPrompt) {
+    pen.rect(list.x + 2, list.y + 2, list.w - 4, list.h - 4, WHITE);
+    let ssid = pen.fit(&prompt.ssid, W - 40);
+    pen.text(list.x + 8, list.y + 10, &ssid, INK);
+    pen.text(list.x + 8, list.y + 26, "Type the network key:", INK);
+    let field = Rect::new(list.x + 8, list.y + 46, list.w - 16, 22);
+    pen.bevel(field, false);
+    // One bullet per typed character; nothing of the secret is drawn or kept.
+    let dots = prompt.len().min(((field.w - 12) / 8) as usize);
+    for i in 0..dots as i32 {
+        pen.rect(field.x + 6 + i * 8, field.y + 9, 5, 5, INK);
+    }
+    pen.rect(field.x + 6 + dots as i32 * 8, field.y + 4, 1, 14, INK);
+    pen.text(
+        list.x + 8,
+        list.y + 78,
+        "Enter: Connect   Esc: Cancel",
+        GRAY,
+    );
+}
+
+fn paint_network_footer(pen: &mut Pen, view: &View) {
+    let networks = view.rows.len().saturating_sub(2);
     for (slot, label) in [
         (
             0_u32,
@@ -1433,5 +1659,129 @@ mod tests {
         let power = card_rect(Kind::Power);
         assert_eq!(at(&canvas, 5, 5), 0);
         assert_eq!(at(&canvas, power.x as u32 + 14, power.y as u32 + 45), GREEN);
+    }
+
+    // ---- P0-7: password join, layer, states ------------------------------
+
+    fn net(ssid: &str, secured: bool, active: bool) -> WifiNetwork {
+        WifiNetwork {
+            ssid: ssid.into(),
+            signal: 60,
+            secured,
+            active,
+        }
+    }
+
+    #[test]
+    fn tray_popups_of_luna_are_above_mako_balloons_others_unchanged() {
+        // Mako balloons are `top`; the Luna cards must be strictly higher.
+        assert_eq!(tray_popup_layer(LUNA_RECIPE_ID), Layer::Overlay);
+        assert_eq!(TRAY_POPUP_LAYER, Layer::Overlay);
+        assert_eq!(tray_popup_layer("some-other-rice"), Layer::Top);
+    }
+
+    #[test]
+    fn secured_networks_without_a_profile_ask_for_the_key_first() {
+        assert_eq!(
+            connect_plan(&net("a", true, false), false),
+            ConnectPlan::AskPassword
+        );
+        assert_eq!(
+            connect_plan(&net("a", true, false), true),
+            ConnectPlan::Direct
+        );
+        assert_eq!(
+            connect_plan(&net("a", false, false), false),
+            ConnectPlan::Direct
+        );
+        assert_eq!(
+            connect_plan(&net("a", true, true), false),
+            ConnectPlan::Disconnect
+        );
+        let listing = "Home\\:2G:802-11-wireless\nWired:802-3-ethernet\n";
+        assert!(has_saved_profile(listing, "Home:2G"));
+        assert!(!has_saved_profile(listing, "Wired"));
+        assert!(!has_saved_profile(listing, "Other"));
+    }
+
+    #[test]
+    fn password_field_masks_bounds_and_never_debug_prints_the_secret() {
+        let mut prompt = PasswordPrompt::new("Cafe");
+        assert_eq!(prompt.key(PromptKey::Enter), PromptEffect::None);
+        assert_eq!(
+            prompt.key(PromptKey::Text("hunter2\n\t")),
+            PromptEffect::Edited
+        );
+        assert_eq!(prompt.len(), 7, "control characters are dropped");
+        assert_eq!(prompt.key(PromptKey::Backspace), PromptEffect::Edited);
+        let shown = format!("{prompt:?}");
+        assert!(!shown.contains("hunter"), "{shown}");
+        assert_eq!(
+            prompt.key(PromptKey::Text(&"x".repeat(200))),
+            PromptEffect::Edited
+        );
+        assert_eq!(prompt.len(), MAX_PASSWORD_CHARS);
+        assert_eq!(prompt.key(PromptKey::Enter), PromptEffect::Submit);
+        let secret = prompt.take_secret();
+        assert!(secret.starts_with("hunter"));
+        assert!(prompt.is_empty());
+        assert_eq!(prompt.key(PromptKey::Escape), PromptEffect::Cancel);
+    }
+
+    #[test]
+    fn secret_never_appears_in_argv_and_reaches_the_child_on_stdin_only() {
+        const SECRET: &str = "S3cr3t-Passw0rd!";
+        let args = secured_connect_args("Cafe");
+        assert!(args.iter().all(|arg| !arg.contains(SECRET)));
+        assert!(args.iter().any(|arg| arg == "--ask"));
+        assert!(!args.iter().any(|arg| arg == "password"));
+
+        // A real child process that records what it was given, so the claim
+        // is checked against the OS, not against our own argv builder.
+        let dir = std::env::temp_dir().join(format!("ricebowl-fake-nmcli-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("nmcli");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.argv\"\nenv > \"$0.env\"\nIFS= read -r line\nprintf '%s' \"$line\" > \"$0.stdin\"\n[ \"$line\" = \"S3cr3t-Passw0rd!\" ]\n",
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let program = script.to_str().unwrap();
+
+        assert_eq!(connect_secured_with(program, "Cafe", SECRET), Ok(()));
+        let argv = std::fs::read_to_string(dir.join("nmcli.argv")).unwrap();
+        let env = std::fs::read_to_string(dir.join("nmcli.env")).unwrap();
+        let stdin = std::fs::read_to_string(dir.join("nmcli.stdin")).unwrap();
+        assert!(!argv.contains(SECRET), "secret leaked into argv: {argv}");
+        assert!(!env.contains(SECRET), "secret leaked into environment");
+        assert_eq!(stdin, SECRET);
+
+        // Wrong password: the child exits non-zero and the popup says so,
+        // without echoing the key.
+        let err = connect_secured_with(program, "Cafe", "wrong-one").unwrap_err();
+        assert!(err.contains("check the password"), "{err}");
+        assert!(!err.contains("wrong-one"));
+        // An option-looking SSID is refused before any process starts.
+        assert!(connect_secured_with(program, "-x", SECRET).is_err());
+        // A missing nmcli is reported as unavailable, not as a wrong password.
+        let missing = connect_secured_with("/nonexistent/nmcli", "Cafe", SECRET).unwrap_err();
+        assert!(!missing.contains("password"), "{missing}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn network_card_reports_the_key_prompt() {
+        let mut card = CardState::new(Kind::Network);
+        card.prompt = Some(PasswordPrompt::new("Cafe"));
+        let status = SystemStatus {
+            wifi: WifiRadio::Enabled,
+            ..SystemStatus::default()
+        };
+        assert_eq!(
+            network_status_text(&status, &card),
+            "Cafe requires a network key"
+        );
     }
 }

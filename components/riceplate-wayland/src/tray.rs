@@ -687,7 +687,23 @@ pub struct State {
     pub entries: Vec<Entry>,
 }
 
+/// O-8: nm-applet's StatusNotifierItem duplicates Luna's own network icon.
+/// Only the *item* is hidden from RicePlate's tray; the process keeps running
+/// as NetworkManager's secret agent. nm-applet registers the SNI id "nm-applet".
+pub fn is_nm_applet(item: &Item) -> bool {
+    item.id == "nm-applet"
+}
+
 impl State {
+    /// [`State::from_items`] minus nm-applet when the rice draws its own
+    /// network icon (`hide_nm_applet`).
+    pub fn from_items_filtered<'a>(
+        items: impl Iterator<Item = (&'a String, &'a Item)>,
+        hide_nm_applet: bool,
+    ) -> Self {
+        Self::from_items(items.filter(|(_, item)| !(hide_nm_applet && is_nm_applet(item))))
+    }
+
     pub fn from_items<'a>(items: impl Iterator<Item = (&'a String, &'a Item)>) -> Self {
         // Select the highest-priority items before applying the memory cap.
         // Truncating the incoming D-Bus iteration first would silently hide
@@ -835,6 +851,29 @@ pub fn paint_icon(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nm_applet_item_is_hidden_only_when_luna_draws_the_network_icon() {
+        let nm = Item {
+            id: "nm-applet".into(),
+            ..item("Active", "Network")
+        };
+        let other = Item {
+            id: "dropbox".into(),
+            ..item("Active", "Dropbox")
+        };
+        let items = vec![
+            (":1.5".to_string(), nm.clone()),
+            (":1.6".to_string(), other.clone()),
+        ];
+        let all = State::from_items_filtered(items.iter().map(|(n, i)| (n, i)), false);
+        assert_eq!(all.entries.len(), 2);
+        let hidden = State::from_items_filtered(items.iter().map(|(n, i)| (n, i)), true);
+        assert_eq!(hidden.entries.len(), 1);
+        assert_eq!(hidden.entries[0].bus_name, ":1.6");
+        // Filtering is a view over the SNI inventory: the item itself stays.
+        assert!(is_nm_applet(&nm) && !is_nm_applet(&other));
+    }
 
     fn item(status: &str, title: &str) -> Item {
         Item {

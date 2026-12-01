@@ -108,12 +108,11 @@ _DND = "[mode=ricebowl-do-not-disturb]\ninvisible=1\n"
 # border, rounded corners, bold title, bottom-right above the taskbar (Mako
 # is a non-exclusive layer surface, so labwc keeps it out of the panel's
 # exclusive zone). Only keys Mako 1.8 (Ubuntu 24.04) and 1.11 both parse.
-# P0-6: balloons expire after 10 s. ``layer=top`` is deliberate: RicePlate's
-# tray popups are Top-layer surfaces too and labwc 0.7.1 stacks the newer
-# surface higher, so a balloon sits above an open volume card (the XP card
-# should be above it; that needs RicePlate to move them to overlay, lane U).
-# ``bottom`` would put the balloon under the card but also behind every app
-# window, which hides notifications, so it is not used.
+# P0-6: balloons expire after 10 s. ``layer=top`` is deliberate: P0-7 put
+# RicePlate's Luna tray popups (volume, power, network) on the overlay layer,
+# above Mako, so an open XP card stays above a balloon (smoke_luna_balloon.sh
+# checks it). ``bottom`` would put the balloon behind every app window, which
+# hides notifications, so it is not used.
 LUNA_BALLOON = (
     ("background-color", "#ffffe1"), ("text-color", "#000000"),
     ("border-size", "1"), ("border-color", "#000000"), ("border-radius", "6"),

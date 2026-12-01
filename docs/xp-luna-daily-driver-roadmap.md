@@ -356,6 +356,22 @@ Status (lane U):
   Python GUI clients are not recognised by `app_close.open_apps` so End Now
   does not SIGTERM them (the session exit still ends them); no capture at
   scale 2/1.5 and no physical-device check.
+* 2026-12-01 **P0-7**: selecting a secured Wi-Fi network with no saved NM
+  profile opens a Luna network-key field (masked, Enter/Esc); the key goes to
+  `nmcli --ask dev wifi connect` on stdin only (never argv/env/logs, stderr
+  discarded, buffers zeroed); states connecting / "check the password" / connected
+  come from the real result. Tray popups of the Luna rice are on the layer-shell
+  OVERLAY layer, so `BALLOON_REQUIRE_CARD_ABOVE` now passes (default-on;
+  negative control with Mako on overlay fails as it should; the check box was
+  narrowed to the painted card). O-8: nm-applet's SNI item (`Id=nm-applet`) is
+  filtered from RicePlate's tray when Luna's network icon is present; the
+  process is untouched. Tested: unit (secret absent from argv/env of a real
+  child recording stdin, layer, connect plan, SNI filter), `smoke_luna_balloon.sh`
+  and `smoke_luna_tray_popups.sh` on labwc 0.7.1. Open: real `nmcli` is not
+  installed here, so `--ask` on piped stdin and a real WPA join are untested
+  (physical/NM check); a saved profile with a wrong key reports failure but
+  does not re-prompt; no capture of the key field; `cargo clippy -D warnings` is
+  red on the base (66 pre-existing errors, none in these files).
 
 Order: P0-3, P0-5, P0-6 first (small, independent lanes S/C), P0-1 and P0-2
 in parallel (R and C), then P0-4 and P0-8 (session.py handoff after P0-6),

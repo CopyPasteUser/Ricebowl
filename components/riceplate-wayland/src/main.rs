@@ -103,6 +103,8 @@ enum StatusEvent {
         result: Result<(), String>,
         list: luna_popups::WifiList,
     },
+    /// A secured network without a saved profile was selected: ask for the key.
+    WifiNeedsPassword(String),
     Control {
         action: ControlAction,
         success: bool,
@@ -600,6 +602,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .as_ref()
                 .is_some_and(|(_, sections)| sections.iter().flatten().any(|&item| item == widget))
     };
+    // O-8: Luna's own network icon replaces nm-applet's duplicate SNI item.
+    let hide_nm_applet =
+        recipe.id == luna_popups::LUNA_RECIPE_ID && status_present(Widget::Network);
     let menu_controls: Vec<_> = recipe
         .menu
         .as_ref()
@@ -975,7 +980,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let surface = layer_shell.create_layer_surface(
             &qh,
             compositor.create_surface(&qh),
-            Layer::Top,
+            luna_popups::tray_popup_layer(&recipe.id),
             Some("riceplate-native-tray-overflow"),
             None,
         );
@@ -1111,6 +1116,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         tray_popup_state: tray::Popup::default(),
         tray_menu_state: tray::MenuPopup::default(),
         luna_status_widget: None,
+        hide_nm_applet,
         luna_card: None,
         volume_writer: None,
         status_sender: None,
@@ -1371,6 +1377,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                             list,
                         } => {
                             app.apply_wifi_list(list, Some((connecting, result)));
+                            return;
+                        }
+                        StatusEvent::WifiNeedsPassword(ssid) => {
+                            app.open_wifi_password_prompt(ssid);
                             return;
                         }
                         StatusEvent::State(status) => {
@@ -2183,6 +2193,8 @@ struct RicePlate {
     tray_popup_state: tray::Popup,
     tray_menu_state: tray::MenuPopup,
     luna_status_widget: Option<Widget>,
+    /// O-8: Luna's own network icon is present, so nm-applet's SNI is hidden.
+    hide_nm_applet: bool,
     luna_card: Option<luna_popups::CardState>,
     volume_writer: Option<luna_popups::VolumeWriter>,
     status_sender: Option<channel::Sender<StatusEvent>>,
@@ -8251,7 +8263,7 @@ impl RicePlate {
                 let surface = self.layer_shell.create_layer_surface(
                     qh,
                     self.compositor.create_surface(qh),
-                    Layer::Top,
+                    luna_popups::tray_popup_layer(&self.recipe.id),
                     Some("riceplate-output-tray-overflow"),
                     Some(output),
                 );
@@ -10439,7 +10451,7 @@ impl RicePlate {
             self.request_redraw(qh);
             return false;
         }
-        let updated = tray::State::from_items(host.get_all_items());
+        let updated = tray::State::from_items_filtered(host.get_all_items(), self.hide_nm_applet);
         if menu_refreshed
             && std::env::var("RICEBOWL_DE_TRACE_TRAY").as_deref() == Ok("1")
             && updated.entries.iter().any(|entry| {
@@ -10658,6 +10670,73 @@ impl RicePlate {
         self.refresh_luna_status_menu();
     }
 
+    /// Show the Luna network-key field for `ssid` (worker found no saved profile).
+    fn open_wifi_password_prompt(&mut self, ssid: String) {
+        let Some(card) = self
+            .luna_card
+            .as_mut()
+            .filter(|c| c.kind == luna_popups::Kind::Network)
+        else {
+            return;
+        };
+        card.busy = luna_popups::Busy::Idle;
+        card.prompt = Some(luna_popups::PasswordPrompt::new(&ssid));
+        self.refresh_luna_status_menu();
+    }
+
+    /// Keyboard input for the open network-key field. The secret goes only
+    /// into the prompt, then to nmcli's stdin; it is never logged or traced.
+    fn handle_wifi_prompt_key(&mut self, key: luna_popups::PromptKey) -> bool {
+        use luna_popups::PromptEffect;
+        let Some(prompt) = self
+            .luna_card
+            .as_mut()
+            .and_then(|card| card.prompt.as_mut())
+        else {
+            return false;
+        };
+        let effect = prompt.key(key);
+        match effect {
+            PromptEffect::None => {}
+            PromptEffect::Edited => self.redraw_tray_popup(),
+            PromptEffect::Cancel => {
+                if let Some(card) = self.luna_card.as_mut() {
+                    card.prompt = None;
+                }
+                self.refresh_luna_status_menu();
+            }
+            PromptEffect::Submit => {
+                let Some(card) = self.luna_card.as_mut() else {
+                    return true;
+                };
+                let Some(mut prompt) = card.prompt.take() else {
+                    return true;
+                };
+                let ssid = prompt.ssid.clone();
+                let mut secret = prompt.take_secret();
+                let Some(sender) = self.status_sender.clone() else {
+                    return true;
+                };
+                card.busy = luna_popups::Busy::Working {
+                    ssid: ssid.clone(),
+                    connecting: true,
+                };
+                self.refresh_luna_status_menu();
+                std::thread::spawn(move || {
+                    let result = luna_popups::connect_secured(&ssid, &secret);
+                    secret.clear();
+                    let list = luna_popups::scan_wifi();
+                    let _ = sender.send(StatusEvent::WifiChanged {
+                        connecting: true,
+                        result,
+                        list,
+                    });
+                });
+            }
+        }
+        true
+    }
+
     fn rescan_wifi_after_radio_change(&mut self) {
         if self
             .luna_card
@@ -10687,12 +10766,20 @@ impl RicePlate {
             return;
         };
         let connecting = !net.active;
+        card.prompt = None;
         card.busy = luna_popups::Busy::Working {
             ssid: net.ssid.clone(),
             connecting,
         };
         self.refresh_luna_status_menu();
         std::thread::spawn(move || {
+            if connecting
+                && luna_popups::connect_plan(&net, luna_popups::saved_profile_exists(&net.ssid))
+                    == luna_popups::ConnectPlan::AskPassword
+            {
+                let _ = sender.send(StatusEvent::WifiNeedsPassword(net.ssid));
+                return;
+            }
             let result = luna_popups::change_connection(&net.ssid, connecting);
             let list = luna_popups::scan_wifi();
             let _ = sender.send(StatusEvent::WifiChanged {
@@ -16946,6 +17033,26 @@ impl KeyboardHandler for RicePlate {
         }
         if self.tray_menu_state.visible && self.tray_popup_focused {
             if let Some(kind) = self.luna_card_kind() {
+                if self
+                    .luna_card
+                    .as_ref()
+                    .is_some_and(|card| card.prompt.is_some())
+                {
+                    let text = event.utf8.clone().unwrap_or_default();
+                    let key = match event.keysym {
+                        Keysym::Return | Keysym::KP_Enter => Some(luna_popups::PromptKey::Enter),
+                        Keysym::Escape => Some(luna_popups::PromptKey::Escape),
+                        Keysym::BackSpace => Some(luna_popups::PromptKey::Backspace),
+                        _ if !self.selection_modifiers.ctrl && !self.selection_modifiers.alt => {
+                            Some(luna_popups::PromptKey::Text(&text))
+                        }
+                        _ => None,
+                    };
+                    if let Some(key) = key {
+                        self.handle_wifi_prompt_key(key);
+                    }
+                    return;
+                }
                 if self.handle_luna_card_key(kind, event.keysym, qh) {
                     return;
                 }

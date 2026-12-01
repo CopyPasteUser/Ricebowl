@@ -8,7 +8,7 @@ from PIL import Image
 out = Path(sys.argv[1])
 BALLOON = (0xFF, 0xFF, 0xE1)
 REGION = (600, 300, 1024, 735)  # above the taskbar, right half
-CARD = (728, 490, 1016, 730)  # tray popup surface (see luna_tray_popups_check.py)
+CARD = (889, 553, 1016, 730)  # painted volume card (luna_popups volume_layout), inside the 288x240 popup surface
 
 
 def count(name, color, box=REGION):
@@ -26,7 +26,8 @@ print(f"balloon px shown={shown} over-volume-card={over_card} "
 assert shown > 8000, "no balloon painted"
 assert expired < 50, f"balloon did not expire ({expired} px)"
 assert critical > 8000, f"critical balloon was dismissed ({critical} px)"
-# The XP volume card belongs above a balloon. On labwc 0.7.1 this needs the tray
-# popups on a higher layer than Mako's (lane U); enforced once that has landed.
-if os.environ.get("BALLOON_REQUIRE_CARD_ABOVE") == "1":
+# The XP volume card belongs above a balloon: P0-7 put the Luna tray popups on
+# the overlay layer (Mako stays on top). Enforced by default;
+# BALLOON_REQUIRE_CARD_ABOVE=0 skips it for diagnosis only.
+if os.environ.get("BALLOON_REQUIRE_CARD_ABOVE") != "0":
     assert over_card < 3000, f"balloon paints over the volume card ({over_card} px)"

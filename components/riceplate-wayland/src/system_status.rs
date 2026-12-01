@@ -3,7 +3,7 @@
 //! Missing services report unavailable; a recipe never controls arguments.
 
 use std::{
-    io::{BufRead, BufReader, ErrorKind, Read},
+    io::{BufRead, BufReader, ErrorKind, Read, Write},
     os::fd::AsRawFd,
     process::{Child, Command, Stdio},
     sync::mpsc::{self, TrySendError},
@@ -454,10 +454,33 @@ pub(crate) fn spawn_bounded_with(
     max_bytes: usize,
     timeout_ms: u64,
 ) -> Option<(bool, String)> {
+    spawn_bounded_input(program, args, None, output, max_bytes, timeout_ms)
+}
+
+/// Like [`spawn_bounded_with`], but feeds `input` to the child's stdin and
+/// then closes it. This is the only way secrets reach a child: never argv,
+/// never the environment. stderr is discarded so a child can not echo them to
+/// a log, and the bytes are not kept past the write (the caller owns them).
+/// `input` must fit a pipe buffer (<= 4 KiB) so the write cannot block.
+pub(crate) fn spawn_bounded_input(
+    program: &str,
+    args: &[&str],
+    input: Option<&[u8]>,
+    output: bool,
+    max_bytes: usize,
+    timeout_ms: u64,
+) -> Option<(bool, String)> {
+    if input.is_some_and(|bytes| bytes.len() > 4096) {
+        return None;
+    }
     let mut child = Command::new(program)
         .args(args)
         .env("LC_ALL", "C")
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(if output {
             Stdio::piped()
         } else {
@@ -466,6 +489,13 @@ pub(crate) fn spawn_bounded_with(
         .stderr(Stdio::null())
         .spawn()
         .ok()?;
+    if let Some(bytes) = input {
+        // A child that exits early closes the pipe: EPIPE is ignored here and
+        // the exit status reports the failure. Dropping stdin sends EOF.
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(bytes);
+        }
+    }
     // Use an O_NONBLOCK pipe rather than a joined reader thread. A command
     // may exit while a descendant still holds its stdout FD; waiting for
     // EOF in a reader.join() can then hang forever despite killing/reaping
