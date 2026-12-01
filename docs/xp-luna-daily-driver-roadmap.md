@@ -306,6 +306,34 @@ Status (lane C):
   owner's physical panel (P3-2); a new monitor is only offered the guarded
   trial from the Display page, not at login.
 
+Status (lane R):
+
+* 2026-12-01 **P0-1**: every XP Luna shell surface (taskbar and output
+  mirrors, desktop icons/files/widgets, tooltip, task menu, desktop and file
+  menus, tray cards/menus, calendar, OSD, Luna dialogs, RicePop in the menu
+  surface) now binds `wp_fractional_scale_v1` + `wp_viewporter` and attaches
+  a `ceil(logical × scale)` buffer (integer `set_buffer_scale` fallback,
+  new `surface_scale.rs`). Painters keep logical coordinates; `raster`,
+  `luna_chrome`, `style_art` (fonts re-rasterized at the scaled size) and the
+  icon blits map them onto the buffer, so hit geometry is unchanged. Other
+  rices stay 1:1 byte-for-byte; the empty-desktop rubber-band canvas stays a
+  1x buffer (no resident cost). Tested: Rust unit tests (buffer sizes at 1,
+  1.25, 1.5, 2; seamless tiling; scaled glyphs/capsule/task menu are
+  re-rasterized; panel hit lists identical at every scale), new local CI step
+  `luna-hidpi` (`scripts/smoke_luna_hidpi.sh`, labwc 0.7.1, 2560×1440 at 2 and
+  1.5: Start, task-menu Minimize, tray volume, desktop icon and desktop menu at
+  logical coordinates; clock edge metric 106/95 vs 111 at 1x and 41/54 for
+  the old upscaled buffer; desktop label 198/206 vs 194), and luna-start-menu,
+  -flyouts, -taskbar-menu, -tray-popups, -desktop-pointer still pass on 0.7.1.
+  Settled PSS (25 s, 2560×1440): 1x unchanged (≈19.1–20.0 MB both), 2x
+  19.6–20.0 → 24.7 MB (+≈5 MB, larger SHM buffers), 1.5x 19.1–19.7 → 21.7–22.2
+  MB. Re-captured frames [21]–[24] (headless smoke, not a full login):
+  `docs/evidence/luna-p01-hidpi-20261201/`. Open: theme/Luna icon art is
+  48 px or 16 px and is resampled at 2x (sharp edges, soft detail) until larger
+  art ships (P1-2); 0.7.2 not run for this step; no physical-device check
+  (P3-2).
+
+Status (lane U):
 Status (lane U):
 
 * 2026-12-01 **P0-4**: Log Off / Turn Off / Restart no longer SIGTERM first.
