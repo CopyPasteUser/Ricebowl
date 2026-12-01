@@ -306,6 +306,29 @@ Status (lane C):
   owner's physical panel (P3-2); a new monitor is only offered the guarded
   trial from the Display page, not at login.
 
+Status (lane U):
+
+* 2026-12-01 **P0-4**: Log Off / Turn Off / Restart no longer SIGTERM first.
+  `app_close.py` sends the new `close-windows` verb (private reply socket next
+  to the panel socket) to RicePlate, which sends `zwlr_foreign_toplevel_handle_v1.close`
+  to every window (new `window_close.rs`, a pure state machine), waits 6 s,
+  then shows "Waiting for: <program>" with Cancel / End Now (`luna_dialog.rs`
+  `CloseApps`, placed high, keyboard on demand so the program's own save prompt
+  stays usable). Cancel aborts the request (no failure banner); SIGTERM is sent
+  only after End Now; with no panel or window list nothing is signalled and the
+  open programs block the request unless `--force`. The `app_close.py` header no
+  longer claims SIGTERM makes editors ask to save. Tested: Rust unit tests (all
+  closed / one refuses / timeout / cancel, IPC path confinement, dialog),
+  `tests/test_app_close_windows.py`, and the local CI step `luna-close-windows`
+  (`scripts/smoke_luna_close_windows.sh`, labwc 0.7.1 and 0.7.2: GTK3 app with
+  unsaved state shows its own prompt and blocks Log Off; Cancel keeps it
+  running; saving closes it without a signal; End Now alone ends it); the
+  `luna-power-dialog` smoke still passes on 0.7.1. Open: windowless background
+  processes are not waited on (they cannot show a prompt; logind ends them);
+  Python GUI clients are not recognised by `app_close.open_apps` so End Now
+  does not SIGTERM them (the session exit still ends them); no capture at
+  scale 2/1.5 and no physical-device check.
+
 Order: P0-3, P0-5, P0-6 first (small, independent lanes S/C), P0-1 and P0-2
 in parallel (R and C), then P0-4 and P0-8 (session.py handoff after P0-6),
 then P0-7 (needs P0-1's rendering changes merged).
