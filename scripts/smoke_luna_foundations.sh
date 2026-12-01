@@ -88,7 +88,8 @@ dbus-run-session -- sh -eu -c '
     wtype -k XF86PowerOff
     expect_calls "riceplate-native --desktop-command turn-off" "Power button must ask, not power off"
 
-    # Safe close: a real client of this compositor receives SIGTERM, others do not.
+    # End Now path: a real client of this compositor receives SIGTERM, others do not
+    # (the polite close-windows request is gated by smoke_luna_close_windows.sh).
     foot --app-id ricebowl-close-test sh -c "sleep 60" >"$runtime/foot.log" 2>&1 &
     app=$!
     sleep 1.5
@@ -99,7 +100,7 @@ from macrice.de import app_close
 apps = app_close.open_apps()
 assert any(pid == $app for pid, _name in apps), apps
 assert all(pid != $bystander for pid, _name in apps), apps
-print(",".join(app_close.close_apps(wait=5.0)))
+print(",".join(app_close.terminate_apps(wait=5.0)))
 PY
     )
     kill -0 "$bystander" 2>/dev/null || { echo "bystander process was killed" >&2; exit 1; }

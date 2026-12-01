@@ -180,7 +180,7 @@ class SafeLogOffTests(unittest.TestCase):
     def test_closers_ask_wait_and_never_kill_silently(self):
         killed = []
         now = [0.0]
-        left = app_close.close_apps(
+        left = app_close.terminate_apps(
             listing=lambda: [(11, "gedit"), (12, "gedit"), (13, "foot")],
             kill=lambda p, s: killed.append((p, s)),
             sleep=lambda d: now.__setitem__(0, now[0] + d),
@@ -196,7 +196,7 @@ class SafeLogOffTests(unittest.TestCase):
             result = state[0]
             state[0] = []
             return result
-        self.assertEqual(app_close.close_apps(listing=listing, kill=lambda *_: None,
+        self.assertEqual(app_close.terminate_apps(listing=listing, kill=lambda *_: None,
                                               sleep=lambda _d: None, wait=5), [])
 
     def test_open_apps_scans_only_own_display_and_skips_infrastructure(self):

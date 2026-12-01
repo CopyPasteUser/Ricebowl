@@ -974,13 +974,15 @@ def main(argv: list[str] | None = None) -> int:
                                                force=args.force)
                         report = {"power_version": 1, "ok": True, "action": args.power_action}
                 except power.SettingsError as exc:
-                    code = ("apps-open" if isinstance(exc, power.AppsOpen)
+                    code = ("cancelled" if isinstance(exc, power.AppsCancelled)
+                            else "apps-open" if isinstance(exc, power.AppsOpen)
                             else "denied" if isinstance(exc, power.SettingsDenied)
                             else "timeout" if isinstance(exc, power.PowerTimeout)
                             else "nested" if "nested" in str(exc) else "failed")
                     print(json.dumps({"power_version": 1, "ok": False,
                                       "error": {"code": code, "message": str(exc)}}))
-                    return 2
+                    # Cancel in the waiting dialog is the owner's decision, not a failure.
+                    return 0 if code == "cancelled" else 2
                 print(json.dumps(report))
                 return 0
             if args.action == "battery-watch":

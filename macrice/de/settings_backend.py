@@ -641,11 +641,21 @@ class AppsOpen(SettingsError):
         super().__init__(str(AppsStillOpen(names)))
 
 
+class AppsCancelled(SettingsError):
+    """The owner pressed Cancel in the "Waiting for" dialog: nothing was changed."""
+
+
 def _close_open_apps(force: bool, closer: Any) -> None:
-    """Ask GUI apps to quit (SIGTERM) before the session ends; never kill."""
+    """Ask GUI windows to close like their X button (RicePlate's close-windows
+    verb) before the session ends. SIGTERM is sent only after the owner chose
+    End Now in the waiting dialog; Cancel aborts the whole request."""
+    from .app_close import CloseCancelled
     if closer is None:
         from .app_close import close_apps as closer
-    left = closer()
+    try:
+        left = closer()
+    except CloseCancelled as exc:
+        raise AppsCancelled(str(exc)) from exc
     if left and not force:
         raise AppsOpen(left)
 
