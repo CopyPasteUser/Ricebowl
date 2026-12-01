@@ -50,6 +50,66 @@ def plan(saved: list[dict], outputs: tuple[wayland_displays.Output, ...]
     return baseline, target
 
 
+class LoginResult:
+    """Outcome of the login-time re-apply: status plus one honest line."""
+    __slots__ = ("status", "detail")
+
+    def __init__(self, status: str, detail: str = ""):
+        self.status, self.detail = status, detail
+
+    def __repr__(self) -> str:
+        return f"LoginResult({self.status!r}, {self.detail!r})"
+
+
+def apply_at_login(environ=None) -> LoginResult:
+    """Re-apply the owner's saved layout at session start, without a prompt.
+
+    Only when the connected enabled outputs match the saved ones *exactly*
+    (same names, every saved mode still advertised); otherwise nothing is
+    touched and a guarded trial stays the way to try a layout on new hardware.
+    Statuses: ``none`` (nothing saved), ``unavailable`` (no wlr-randr/session),
+    ``already``, ``mismatch``, ``applied``, ``failed`` (rolled back).
+    """
+    try:
+        saved = display_presets.load()
+    except (OSError, ValueError) as exc:
+        return LoginResult("unavailable", f"saved monitor layout unreadable: {exc}")
+    if not saved:
+        return LoginResult("none")
+    try:
+        outputs = wayland_displays.inventory(environ)
+    except (OSError, RuntimeError, ValueError) as exc:
+        return LoginResult("unavailable", str(exc))
+    baseline = display_presets.from_outputs(outputs)
+    if _by_name(saved) == _by_name(baseline):
+        return LoginResult("already")
+    try:
+        plan(saved, outputs)
+    except ValueError as exc:
+        return LoginResult("mismatch", str(exc))
+    old, target = _by_name(baseline), _by_name(saved)
+    touched: list[str] = []
+    try:
+        for name, wanted in target.items():
+            if old[name] == wanted:
+                continue
+            touched.append(name)
+            wayland_displays._set(name, wanted["mode"], wanted["scale"],
+                                  (wanted["x"], wanted["y"]), environ)
+        if _by_name(display_presets.from_outputs(wayland_displays.inventory(environ))) != target:
+            raise RuntimeError("the compositor did not report the saved layout")
+    except (OSError, RuntimeError, ValueError) as exc:
+        for name in reversed(touched):
+            previous = old[name]
+            try:
+                wayland_displays._set(name, previous["mode"], previous["scale"],
+                                      (previous["x"], previous["y"]), environ)
+            except (OSError, RuntimeError, ValueError):
+                pass
+        return LoginResult("failed", f"saved layout not applied, original restored: {exc}")
+    return LoginResult("applied")
+
+
 def begin(saved: list[dict]) -> guard.DisplayChange:
     """Start one bounded trial of the full reviewed layout; never commit automatically."""
     if not wayland_displays._in_session():

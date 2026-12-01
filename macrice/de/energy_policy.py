@@ -20,8 +20,21 @@ from pathlib import Path
 
 from . import preferences
 
-DEFAULTS = {"screen_off_s": 900, "suspend_idle_s": 1800, "lid": "suspend",
-            "power_button": "ask"}
+# XP-like laptop defaults (owner decision O-12): on AC the screen turns off
+# after 15 minutes and the computer never stands by; on battery after 5 and
+# 15 minutes. ``screen_off_s``/``suspend_idle_s`` keep their schema-1 names and
+# are the plugged-in values; ``battery_*`` apply when the session starts while
+# running on battery (swayidle timers are fixed per login, nothing polls).
+VERSION = 2
+DEFAULTS = {"lock_s": 600, "screen_off_s": 900, "suspend_idle_s": 0,
+            "battery_screen_off_s": 300, "battery_suspend_idle_s": 900,
+            "lid": "suspend", "power_button": "ask"}
+_SECONDS_KEYS = ("lock_s", "screen_off_s", "suspend_idle_s",
+                 "battery_screen_off_s", "battery_suspend_idle_s")
+# Schema 1 had no lock field (fixed 600 s), no battery split and the same
+# 900/1800 s defaults on AC and battery.
+_LEGACY_KEYS = {"screen_off_s", "suspend_idle_s", "lid", "power_button"}
+_LEGACY_DEFAULTS = {"screen_off_s": 900, "suspend_idle_s": 1800}
 LID_CHOICES = ("suspend", "nothing")
 POWER_BUTTON_CHOICES = ("ask", "suspend", "nothing")
 _MAX_SECONDS = 86_400
@@ -36,7 +49,7 @@ def validate(values: object) -> dict:
     if type(values) is not dict or not set(values) <= set(DEFAULTS):
         raise EnergyError("Unexpected energy policy fields")
     result = {**DEFAULTS, **values}
-    for key in ("screen_off_s", "suspend_idle_s"):
+    for key in _SECONDS_KEYS:
         value = result[key]
         if type(value) is not int or not 0 <= value <= _MAX_SECONDS or 0 < value < 30:
             raise EnergyError(f"{key} must be 0 (never) or 30..{_MAX_SECONDS} seconds")
@@ -45,6 +58,29 @@ def validate(values: object) -> dict:
     if result["power_button"] not in POWER_BUTTON_CHOICES:
         raise EnergyError("power_button must be one of " + ", ".join(POWER_BUTTON_CHOICES))
     return result
+
+
+def migrate(stored: object) -> dict:
+    """Validate a stored file of any schema version and return a version-2 policy.
+
+    A schema-1 file (no ``version``) keeps every value the owner changed and
+    mirrors it to the battery set; fields still at the old 15/30 minute
+    defaults move to the new defaults. The fixed 600 s lock becomes ``lock_s``.
+    """
+    if type(stored) is dict and "version" in stored:
+        if stored["version"] != VERSION:
+            raise EnergyError("Unsupported energy policy version")
+        return validate({key: value for key, value in stored.items() if key != "version"})
+    if type(stored) is not dict or not set(stored) <= _LEGACY_KEYS:
+        raise EnergyError("Unexpected energy policy fields")
+    legacy = validate({**DEFAULTS, **stored})  # type checks of the old fields
+    result = dict(DEFAULTS)
+    result["lid"], result["power_button"] = legacy["lid"], legacy["power_button"]
+    for key, old_default in _LEGACY_DEFAULTS.items():
+        if key in stored and stored[key] != old_default:
+            result[key] = stored[key]
+            result["battery_" + key] = stored[key]
+    return validate(result)
 
 
 def load() -> tuple[dict, str | None]:
@@ -56,7 +92,7 @@ def load() -> tuple[dict, str | None]:
     if raw is None:
         return dict(DEFAULTS), None
     try:
-        return validate(json.loads(raw)), None
+        return migrate(json.loads(raw)), None
     except (UnicodeError, ValueError, RecursionError) as exc:
         return dict(DEFAULTS), f"energy policy ignored: {exc}"
 
@@ -74,7 +110,7 @@ def save(changes: dict) -> dict:
     fd, temporary = tempfile.mkstemp(prefix=".energy-", dir=directory)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as output:
-            json.dump(merged, output, sort_keys=True)
+            json.dump({"version": VERSION, **merged}, output, sort_keys=True)
             output.flush()
             os.fsync(output.fileno())
         os.replace(temporary, directory / _FILE)
@@ -83,23 +119,52 @@ def save(changes: dict) -> dict:
     return merged
 
 
-def idle_arguments(policy: dict, *, wlopm: str | None,
-                   suspend_command: str) -> tuple[list[str], list[str]]:
+def on_battery(root: str | Path = "/sys/class/power_supply") -> bool:
+    """True when a battery exists and no mains supply is online (read once)."""
+    battery = mains = False
+    try:
+        supplies = sorted(Path(root).iterdir())
+    except OSError:
+        return False
+    for supply in supplies:
+        try:
+            kind = (supply / "type").read_text(encoding="ascii").strip()
+            if kind == "Battery":
+                scope = supply / "scope"  # peripheral batteries (mice) say "Device"
+                if not scope.exists() or scope.read_text(encoding="ascii").strip() != "Device":
+                    battery = True
+            elif (supply / "online").read_text(encoding="ascii").strip() == "1":
+                mains = True
+        except (OSError, UnicodeError):
+            continue
+    return battery and not mains
+
+
+def idle_arguments(policy: dict, *, wlopm: str | None, suspend_command: str,
+                   lock_command: str | None = None,
+                   battery: bool = False) -> tuple[list[str], list[str]]:
     """Extra swayidle arguments and honest notices for the policy.
+
+    ``battery`` selects the on-battery timeouts. With ``lock_command`` the
+    idle lock timer (``lock_s``, 0 = never) is the first timer.
 
     Screen off needs ``wlopm`` (wlr output-power-management); without it the
     timeout is skipped and a notice is returned, never silently ignored.
     """
     args: list[str] = []
     notices: list[str] = []
-    if policy["screen_off_s"]:
+    prefix = "battery_" if battery else ""
+    screen_off, suspend_idle = policy[prefix + "screen_off_s"], policy[prefix + "suspend_idle_s"]
+    if lock_command and policy["lock_s"]:
+        args += ["timeout", str(policy["lock_s"]), lock_command]
+    if screen_off:
         if wlopm:
-            args += ["timeout", str(policy["screen_off_s"]), shlex.join([wlopm, "--off", "*"]),
+            args += ["timeout", str(screen_off), shlex.join([wlopm, "--off", "*"]),
                      "resume", shlex.join([wlopm, "--on", "*"])]
         else:
             notices.append("Screen-off timeout is unavailable: wlopm is not installed.")
-    if policy["suspend_idle_s"]:
-        args += ["timeout", str(policy["suspend_idle_s"]), suspend_command]
+    if suspend_idle:
+        args += ["timeout", str(suspend_idle), suspend_command]
     return args, notices
 
 

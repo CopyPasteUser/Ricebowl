@@ -567,7 +567,8 @@ class WaylandSessionTests(unittest.TestCase):
             return _FakeProcess()
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                "WAYLAND_DISPLAY": "wayland-0"}
-        with mock.patch("macrice.de.session.signal.signal"):
+        with mock.patch("macrice.de.session.signal.signal"), \
+             mock.patch("macrice.de.energy_policy.on_battery", return_value=False):
             self.assertEqual(session.shell(environment=env, which=self.which,
                                            spawn=spawn), 0)
         idle = next(command for command in commands if command[0] == "/usr/bin/swayidle")
@@ -576,10 +577,11 @@ class WaylandSessionTests(unittest.TestCase):
         suspend = shlex.join([session.sys.executable,
                               str(session.project_root() / "launcher.py"),
                               "de", "power", "--action", "suspend"])
-        # Default energy policy; the fixture has no wlopm, so no screen-off timer.
-        self.assertEqual(idle, ["/usr/bin/swayidle", "-w", "timeout", "600",
-                                lock, "timeout", "1800", suspend,
+        # Default energy policy on AC (O-12: standby never); the fixture has no
+        # wlopm, so no screen-off timer.
+        self.assertEqual(idle, ["/usr/bin/swayidle", "-w", "timeout", "600", lock,
                                 "before-sleep", lock, "lock", lock])
+        self.assertNotIn(suspend, idle)
 
     def test_idle_lock_watcher_crash_stops_live_session_instead_of_rescuing(self):
         commands = []

@@ -115,6 +115,54 @@ def _start_auto_monitor_trial(env: Mapping[str, str],
         return None
 
 
+def _apply_saved_displays(env: Mapping[str, str]) -> bool:
+    """Full-login start, before the panel: re-apply the saved layout without a prompt.
+
+    Returns True when the layout is in place (applied or already active), so the
+    18-second guarded trial is not offered on top. A changed monitor set, a
+    failed apply (rolled back) or a missing tool leaves the outputs untouched
+    and the guarded trial (if the owner enabled it) as before.
+    """
+    if (env.get("RICEBOWL_DE_NESTED") != "0"
+            or env.get("RICEBOWL_DE_SHELL_CHILD") != "1"):
+        return False
+    try:
+        from . import display_restore
+        result = display_restore.apply_at_login(env)
+    except Exception as exc:  # never block the login on an optional display step
+        print(f"RiceBowl: saved monitor layout not applied: {exc}", file=sys.stderr)
+        return False
+    if result.status in ("applied", "already"):
+        return True
+    if result.detail:
+        print(f"RiceBowl: saved monitor layout {result.status}: {result.detail}",
+              file=sys.stderr)
+    return False
+
+
+def _login_scale_hint(env: Mapping[str, str], which: Callable[[str], str | None],
+                      spawn: Callable[..., subprocess.Popen[bytes]]) -> None:
+    """One-time suggestion (never applied) for a >= 180 ppi panel left at scale < 1.5."""
+    if (env.get("RICEBOWL_DE_NESTED") != "0"
+            or env.get("RICEBOWL_DE_SHELL_CHILD") != "1" or not which("notify-send")):
+        return
+    try:
+        from . import display_presets, wayland_displays
+        if display_presets.hint_state() is not None:
+            return
+        hint = display_presets.scale_hint(wayland_displays.inventory(env))
+        if hint is None:
+            return
+        display_presets.set_hint_state("suggested")  # first login only
+        name, scale = hint
+        spawn([which("notify-send"), "--app-name=RiceBowl", "Small text on this screen?",
+               f"{name} is a high-density panel. Try a {scale:g}x scale in "
+               "Control Panel > Display; it is reverted unless you confirm."],
+              env=dict(env), stdin=subprocess.DEVNULL)
+    except Exception as exc:  # a hint must never affect the session
+        print(f"RiceBowl: display scale hint skipped: {exc}", file=sys.stderr)
+
+
 def _check_runtime_dir(environment: Mapping[str, str]) -> None:
     directory = environment.get("XDG_RUNTIME_DIR")
     if not directory or not os.path.isabs(directory):
@@ -1214,10 +1262,11 @@ def shell(
                 energy_args, more = energy_policy.idle_arguments(
                     policy, wlopm=which("wlopm"), suspend_command=shlex.join(
                         [sys.executable, str(project_root() / "launcher.py"),
-                         "de", "power", "--action", "suspend"]))
+                         "de", "power", "--action", "suspend"]),
+                    lock_command=lock_command, battery=energy_policy.on_battery())
                 energy_notices += more
                 idle_process = spawn(
-                    [idle, "-w", "timeout", "600", lock_command,
+                    [idle, "-w",
                      *energy_args,
                      "before-sleep", lock_command, "lock", lock_command],
                     env=env, stdin=subprocess.DEVNULL,
@@ -1544,10 +1593,12 @@ def shell(
 
             signal.signal(signal.SIGTERM, terminate)
             signal.signal(signal.SIGINT, terminate)
-            automatic_trial_attempted = False
+            # Before any panel exists: output scale must be final when it maps.
+            automatic_trial_attempted = _apply_saved_displays(env)
 
             def start_auto_trial_once():
                 nonlocal automatic_trial_attempted
+                _login_scale_hint(env, which, spawn)
                 if automatic_trial_attempted:
                     return
                 automatic_trial_attempted = True

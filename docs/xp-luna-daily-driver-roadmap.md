@@ -278,6 +278,34 @@ integration lane, as the governance contract requires.
 | **P0-7 Wi-Fi password from the tray** | U | M | P0-1 (rendering API) | Selecting a secured network in the tray card opens a Luna password field (existing text-input path from Run), connects through NetworkManager with the secret passed on stdin, shows connecting/failed/connected. Hide nm-applet's duplicate SNI icon only if the owner decides so (O-8). Files: `luna_popups.rs`, `system_status.rs` | `nmcli --ask` / `passwd-file` on a private fd; never argv | Unit: secret never in argv; states. Smoke with a fake `nmcli` recording stdin | joining WPA2 needs no Control Panel |
 | **P0-8 Locker relaunch** | S | S | — | If swaylock exits non-zero while the session is locked, relaunch it (bounded), so the user sees a password field instead of black. Files: `lock.py`, supervisor block in `session.py` (handoff, after P0-6) | ext-session-lock: a new client may lock an abandoned locked session | Smoke: kill swaylock → new swaylock maps within 2 s; unlock never bypassed | [19] scenario recovers |
 
+Status (lane C):
+
+* 2026-12-01 **P0-5**: Appearance shows "Running now: XP Luna (running)"
+  (from `RICEBOWL_DE_RECIPE`) separately from the next-login choice (default
+  XP Luna when nothing is saved), offers `xp-luna-columns`, and can save an
+  explicit Classic over the Luna default. Power adds "Lock the computer after"
+  (`lock_s`, replaces the fixed 600 s in `session.py`), separate plugged-in and
+  on-battery timers (O-12 defaults: battery 5 min screen off / 15 min standby,
+  AC 15 min / never; chosen by power source at login) and disables the
+  screen-off choices with the reason when `wlopm` is missing. `energy.json`
+  is now versioned (schema 2); a schema-1 file keeps custom values and moves
+  untouched 15/30 minute defaults to the new ones. Tested: unit tests
+  (`tests/test_p0_lane_c_truthful_pages.py`) and the GTK page test under real
+  labwc 0.7.1 (`tests/test_lane_c_pages_labwc.py`). Open: captures [16]/[17]
+  re-taken truthful; no hardware claim.
+* 2026-12-01 **P0-2**: `session._apply_saved_displays` re-applies the saved
+  layout with `wlr-randr` before the panel starts when the connected enabled
+  outputs match the saved ones exactly (names, saved modes advertised), with no
+  18 s prompt; changed hardware, no tool or a failed apply (rolled back) leaves
+  outputs untouched, the optional guarded trial remains the fallback. Panels
+  >= 180 ppi (EDID size from `wlr-randr`) still at scale < 1.5 get a one-time
+  notification and a Display-page hint suggesting 1.5x or 2x (never applied;
+  the answer is remembered, O-11). Tested: unit tests as above and the smoke
+  `tests/test_p0_2_login_display_smoke.py` (labwc 0.7.1 headless, saved
+  2560x1440@1.5 applied at login start, mismatch and empty untouched). Open:
+  owner's physical panel (P3-2); a new monitor is only offered the guarded
+  trial from the Display page, not at login.
+
 Order: P0-3, P0-5, P0-6 first (small, independent lanes S/C), P0-1 and P0-2
 in parallel (R and C), then P0-4 and P0-8 (session.py handoff after P0-6),
 then P0-7 (needs P0-1's rendering changes merged).

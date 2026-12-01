@@ -143,3 +143,48 @@ def set_auto_trial(enabled: bool, *, expected: bool) -> bool:
             raise ValueError("Automatic monitor trial setting changed; refresh first")
         _write(directory, entries, enabled)
     return enabled
+
+
+_HINT_FILE = "ricespice-scale-hint.json"
+_HINT_STATES = ("suggested", "declined")
+
+
+def hint_state() -> str | None:
+    """None (never suggested), "suggested" (shown once) or "declined" (owner said no)."""
+    try:
+        raw = preferences._checked_file(preferences._directory() / _HINT_FILE)
+        if raw is None:
+            return None
+        data = json.loads(raw)
+    except (OSError, ValueError, UnicodeError, preferences.PreferenceError):
+        return "declined"  # damaged state must never nag
+    state = data.get("state") if type(data) is dict else None
+    return state if state in _HINT_STATES else "declined"
+
+
+def set_hint_state(state: str) -> None:
+    """Remember the scale suggestion answer (owner-private; never changes a display)."""
+    if state not in _HINT_STATES:
+        raise ValueError("Invalid scale hint state")
+    directory, lock_fd = _directory_lock()
+    os.close(lock_fd)
+    fd, temporary = tempfile.mkstemp(prefix=".ricespice-hint-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"version": 1, "state": state}, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, directory / _HINT_FILE)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def scale_hint(outputs: Iterable[wayland_displays.Output]) -> tuple[str, float] | None:
+    """(output name, suggested scale) for the first dense panel, unless declined."""
+    if hint_state() == "declined":
+        return None
+    for output in outputs:
+        scale = wayland_displays.suggested_scale(output)
+        if scale is not None:
+            return output.name, scale
+    return None

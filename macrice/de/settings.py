@@ -393,6 +393,68 @@ LUNA_CSS = b"""
 """
 
 
+RICE_NAMES = {"classic": "Classic", "chrome": "Chrome", "xp-luna-columns": "XP Luna"}
+
+
+def _rice_label(token: str) -> str:
+    return RICE_NAMES.get(token, token)
+
+
+def appearance_model(environ=None) -> dict:
+    """Running rice, saved next-login choice and selectable rices, all from real state.
+
+    The running rice is ``RICEBOWL_DE_RECIPE`` of this session (an imported rice
+    arrives as a private file path, reduced to its id). With no saved selection
+    a native full login starts XP Luna, so that is the truthful next-login rice
+    and not "classic".
+    """
+    environ = os.environ if environ is None else environ
+    state = recipes._read_selection(recipes._private_recipe_dir(create=False)) \
+        if recipes._private_recipe_dir(create=False).exists() else None
+    saved = state["active"] if state else None
+    running = environ.get("RICEBOWL_DE_RECIPE")
+    if running:
+        running = Path(running).stem if running.startswith("/") else running
+    default = (recipes_default_luna(environ) if saved is None else None)
+    next_login = saved or default or "classic"
+    tokens = list(recipes.BUILTINS) + list(recipes.SHIPPED_PRESETS)
+    tokens += [recipe.recipe_id for recipe, _path in recipes.imported_recipes()]
+    tokens = list(dict.fromkeys(tokens))
+    if next_login not in tokens:
+        tokens.append(next_login)
+    return {
+        "running": running,
+        "running_text": (f"{_rice_label(running)} (running)" if running
+                         else "no RiceBowl rice (not in a RiceBowl Wayland session)"),
+        "saved": saved, "saved_or_classic": saved or "classic",
+        "previous": state["previous"] if state else None,
+        "next_login": next_login,
+        "next_login_text": _rice_label(next_login) + ("" if saved else " (default, nothing saved yet)"),
+        "choices": [(token, _rice_label(token)) for token in tokens],
+    }
+
+
+def save_next_login(selected: str, saved: str | None) -> None:
+    """Persist the next-login rice, including an explicit "classic" over the Luna default.
+
+    With nothing saved, ``recipes.change_selection("classic")`` is a no-op (the
+    state-less value already reads as classic), yet the first-login default is
+    Luna. Going through Luna first writes the selection file.
+    """
+    if saved is None and selected == "classic":
+        recipes.change_selection("xp-luna-columns", expected_active="classic")
+        recipes.change_selection("classic", expected_active="xp-luna-columns")
+    else:
+        recipes.change_selection(selected, expected_active=saved or "classic")
+
+
+def recipes_default_luna(environ) -> str | None:
+    """First-login default (see session.default_luna_applies): native, not nested."""
+    if environ.get("RICEBOWL_DE_PANEL") == "native" and environ.get("RICEBOWL_DE_NESTED") == "0":
+        return "xp-luna-columns"
+    return None
+
+
 class RiceSpiceWindow:
     def __init__(self, Gtk, Gdk, GLib, *, page: str = "network",
                  luna: bool = False):
@@ -1876,34 +1938,50 @@ class RiceSpiceWindow:
         self._background(backend.bluetooth_snapshot, present)
 
     def _energy_policy(self):
-        """Screen off, idle suspend, lid and power button (owner-private file)."""
+        """Lock, screen off, idle suspend, lid and power button (owner-private file)."""
         policy, problem = energy_policy.load()
+        wlopm = shutil.which("wlopm")
         self._text("When the computer is idle", css="ricespice-section")
         if problem:
             self._text(problem + ". Showing defaults.", css="ricespice-note")
+        minutes = ((0, "Never"), (300, "5 minutes"), (600, "10 minutes"), (900, "15 minutes"),
+                   (1800, "30 minutes"))
+        standby = ((0, "Never"), (900, "15 minutes"), (1800, "30 minutes"), (3600, "1 hour"))
         choices = (
-            ("screen_off_s", "Turn off the screen after",
-             ((0, "Never"), (300, "5 minutes"), (600, "10 minutes"), (900, "15 minutes"),
-              (1800, "30 minutes"))),
-            ("suspend_idle_s", "Stand by after",
-             ((0, "Never"), (900, "15 minutes"), (1800, "30 minutes"), (3600, "1 hour"))),
-            ("lid", "When the lid is closed", (("suspend", "Stand by"), ("nothing", "Do nothing"))),
-            ("power_button", "When the power button is pressed",
+            (None, "Lock the computer after", "lock_s", minutes),
+            ("Plugged in", "Turn off the screen after", "screen_off_s", minutes),
+            (None, "Stand by after", "suspend_idle_s", standby),
+            ("On battery", "Turn off the screen after", "battery_screen_off_s", minutes),
+            (None, "Stand by after", "battery_suspend_idle_s", standby),
+            ("When the lid or power button is used", "When the lid is closed", "lid",
+             (("suspend", "Stand by"), ("nothing", "Do nothing"))),
+            (None, "When the power button is pressed", "power_button",
              (("ask", "Ask what to do"), ("suspend", "Stand by"), ("nothing", "Do nothing"))))
         combos = {}
-        for key, title, options in choices:
-            self._text(title, css="ricespice-section")
+        for heading, title, key, options in choices:
+            if heading:
+                self._text(heading, css="ricespice-section")
+            label = (("Plugged in: " if key == "suspend_idle_s" else
+                      "On battery: " if key.startswith("battery_") else "") + title)
+            self._text(title, css="ricespice-section" if not heading else "ricespice-note")
             combo = self.Gtk.ComboBoxText()
-            combo.get_accessible().set_name(title)
-            for value, label in options:
-                combo.append(str(value), label)
+            combo.get_accessible().set_name(label)
+            for value, text in options:
+                combo.append(str(value), text)
             if str(policy[key]) not in {str(v) for v, _l in options}:
                 combo.append(str(policy[key]), f"{policy[key]} (custom)")
             combo.set_active_id(str(policy[key]))
-            combos[key] = (combo, options)
+            if "screen_off" in key and not wlopm:
+                # Never offer a setting the session cannot honor.
+                combo.set_sensitive(False)
+                self._text("Unavailable: wlopm (screen power control) is not installed, "
+                           "so the screen is never turned off.", css="ricespice-note")
+            else:
+                combos[key] = (combo, options)
             self.content.pack_start(combo, False, False, 0)
-        self._text("Applies from the next RiceBowl login. Screen off needs wlopm; the "
-                   "session reports when it is missing.", css="ricespice-note")
+        self._text("Applies from the next RiceBowl login. Timeouts for plugged in or on "
+                   "battery are chosen by the power source when you log in. Locking is "
+                   "also done before every stand by.", css="ricespice-note")
 
         def apply():
             changes = {}
@@ -2196,10 +2274,23 @@ class RiceSpiceWindow:
             except (OSError, ValueError) as exc:
                 self._text(f"Saved monitor layout unavailable: {exc}", css="ricespice-note")
                 saved = None
+            hint = display_presets.scale_hint(outputs)
+            if hint is not None:
+                name, factor = hint
+                density = wayland_displays.ppi(next(o for o in outputs if o.name == name))
+                self._text(f"{name} is a dense panel (about {density:.0f} pixels per inch) "
+                           f"at scale 1. Text and the taskbar will look small. Try "
+                           f"{factor:g}× below; it is reverted unless you confirm.",
+                           css="ricespice-note")
+                self._button("Keep scale 1 and do not suggest again", lambda: self._background(
+                    lambda: display_presets.set_hint_state("declined"),
+                    lambda _result: self.show_page("displays")))
             for output in outputs:
                 self._text(output.name, css="ricespice-section")
+                density = wayland_displays.ppi(output)
                 self._text(f"Current: {output.current_mode}, scale {output.scale:g}, "
-                           f"position {output.position[0]},{output.position[1]}",
+                           f"position {output.position[0]},{output.position[1]}"
+                           + (f", about {density:.0f} ppi" if density else ""),
                            css="ricespice-note")
                 mode = self.Gtk.ComboBoxText()
                 mode.get_accessible().set_name(output.name + " resolution and refresh rate")
@@ -2247,9 +2338,11 @@ class RiceSpiceWindow:
 
                 self._button("Try settings on " + output.name, try_change, primary=True)
             self._text("Saved monitor layout", css="ricespice-section")
-            self._text("Save the current arrangement as a private preset. "
-                       "Restoring all monitors requires one guarded trial and confirmation. "
-                       "Automatic next-login trials are optional and off by default.",
+            self._text("Save the current arrangement as a private preset. At every "
+                       "RiceBowl login it is re-applied before the panel starts when "
+                       "exactly the same monitors are connected; a different set of "
+                       "monitors is left untouched. Trying a layout yourself always "
+                       "needs a guarded trial and confirmation.",
                        css="ricespice-note")
             if saved is not None:
                 self._button("Save current layout as preset", lambda: self._background(
@@ -2258,8 +2351,8 @@ class RiceSpiceWindow:
                     lambda _result: self.show_page("displays")))
                 if saved:
                     auto_trial = display_presets.auto_trial_enabled()
-                    self._text("Optional next login: try this exact monitor layout "
-                               "automatically, then confirm it within 18 seconds. "
+                    self._text("Optional fallback: if the saved layout cannot be re-applied "
+                               "at login, offer it as a trial to confirm within 18 seconds. "
                                "Otherwise the original arrangement returns.",
                                css="ricespice-note")
                     self._button("Disable next-login monitor trial" if auto_trial else
@@ -2627,34 +2720,33 @@ class RiceSpiceWindow:
                    "are shown.", css="ricespice-note")
 
     def _appearance(self):
-        self._text("Changes here apply at the next RiceBowl Wayland login, not immediately.",
-                   css="ricespice-note")
+        self._text("Changes here apply at the next RiceBowl Wayland login, not immediately. "
+                   "The running desktop is shown separately.", css="ricespice-note")
 
         def present():
-            current, previous = recipes.current_selection()
-            choices = [name for name in recipes.BUILTINS]
-            choices.extend(recipe.recipe_id for recipe, _path in recipes.imported_recipes())
+            model = appearance_model()
+            current, previous = model["saved_or_classic"], model["previous"]
             self._text("Desktop theme", css="ricespice-section")
             combo = self.Gtk.ComboBoxText()
             combo.get_accessible().set_name("Rice recipe for the next Wayland login")
-            for name in choices:
-                combo.append(name, name)
-            combo.set_active_id(current)
+            for token, label in model["choices"]:
+                combo.append(token, label)
+            combo.set_active_id(model["next_login"])
             self.content.pack_start(combo, False, False, 0)
-            self._state("Next-login rice: " + current)
+            self._text("Running now: " + model["running_text"], css="ricespice-note")
+            self._state("Next login: " + model["next_login_text"])
 
             def apply():
                 selected = combo.get_active_id()
-                if selected is None or selected == current:
+                if selected is None or selected == model["next_login"]:
                     return
-                self._background(lambda: recipes.change_selection(
-                    selected, expected_active=current),
-                    lambda _result: self.show_page("appearance"))
+                self._background(lambda: save_next_login(selected, model["saved"]),
+                                 lambda _result: self.show_page("appearance"))
 
             save = self._button("Use at next login", apply, primary=True)
             combo.connect("changed", lambda widget: save.set_sensitive(
                 widget.get_active_id() is not None
-                and widget.get_active_id() != current))
+                and widget.get_active_id() != model["next_login"]))
             save.set_sensitive(False)
             if previous is not None:
                 self._button("Restore previous next-login rice", lambda: self._background(

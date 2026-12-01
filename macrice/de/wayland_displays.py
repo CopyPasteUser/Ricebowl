@@ -28,6 +28,7 @@ _HEADER = re.compile(r'^([^\s]{1,80}) "[^\n]{0,240}"$')
 _MODE = re.compile(r'^\s+(\d{2,5})x(\d{2,5}) px, (\d+(?:\.\d+)?) Hz(?: \(([^)]+)\))?$')
 _SCALE = re.compile(r'^\s*Scale: (\d+(?:\.\d+)?)$')
 _POSITION = re.compile(r'^\s*Position: (-?\d+),(-?\d+)$')
+_PHYSICAL = re.compile(r'^\s*Physical size: (\d{1,5})x(\d{1,5}) mm$')
 _SAFE_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,80}\Z")
 SCALES = (1.0, 1.25, 1.5, 2.0)
 
@@ -39,12 +40,36 @@ class Output:
     modes: tuple[str, ...]
     scale: float
     position: tuple[int, int] = (0, 0)
+    physical_mm: tuple[int, int] | None = None  # EDID size; None when unreported
 
 
-def _in_session() -> bool:
-    return (os.environ.get("RICEBOWL_DE_SHELL_CHILD") == "1"
-            and os.environ.get("XDG_CURRENT_DESKTOP") == "RiceBowl:labwc:wlroots"
-            and bool(os.environ.get("WAYLAND_DISPLAY")))
+def ppi(output: Output) -> float | None:
+    """Pixels per inch of the current mode on the panel's real width, or None."""
+    if not output.physical_mm or output.physical_mm[0] < 20:
+        return None  # virtual/headless outputs report 0 or implausible sizes
+    try:
+        width = int(output.current_mode.split("x", 1)[0])
+    except ValueError:
+        return None
+    return round(width / (output.physical_mm[0] / 25.4), 1)
+
+
+def suggested_scale(output: Output) -> float | None:
+    """1.5 or 2 for dense panels still at a scale below 1.5, else None (never applied)."""
+    density = ppi(output)
+    if density is None or density < 180 or output.scale >= 1.5:
+        return None
+    return 2.0 if density >= 270 else 1.5
+
+
+def _in_session_env(environ) -> bool:
+    return (environ.get("RICEBOWL_DE_SHELL_CHILD") == "1"
+            and environ.get("XDG_CURRENT_DESKTOP") == "RiceBowl:labwc:wlroots"
+            and bool(environ.get("WAYLAND_DISPLAY")))
+
+
+def _in_session(environ=None) -> bool:
+    return _in_session_env(os.environ if environ is None else environ)
 
 
 def parse(text: str) -> tuple[Output, ...]:
@@ -58,7 +83,8 @@ def parse(text: str) -> tuple[Output, ...]:
             if len(entries) >= 16 or not _SAFE_NAME.fullmatch(match[1]):
                 raise ValueError("Invalid monitor identity or count")
             current = {"name": match[1], "enabled": False, "scale": None,
-                       "modes": [], "current_mode": None, "position": None}
+                       "modes": [], "current_mode": None, "position": None,
+                       "physical": None}
             entries.append(current)
             continue
         if current is None:
@@ -79,6 +105,8 @@ def parse(text: str) -> tuple[Output, ...]:
                 current["current_mode"] = mode
         elif match := _SCALE.fullmatch(line):
             current["scale"] = float(match[1])
+        elif match := _PHYSICAL.fullmatch(line):
+            current["physical"] = (int(match[1]), int(match[2]))
         elif match := _POSITION.fullmatch(line):
             current["position"] = (int(match[1]), int(match[2]))
     outputs = []
@@ -90,19 +118,21 @@ def parse(text: str) -> tuple[Output, ...]:
                 or any(abs(number) > 16384 for number in entry["position"])):
             raise ValueError("Incomplete active monitor inventory")
         outputs.append(Output(entry["name"], entry["current_mode"],
-                              tuple(entry["modes"]), entry["scale"], entry["position"]))
+                              tuple(entry["modes"]), entry["scale"], entry["position"],
+                              entry["physical"]))
     if not outputs or len({out.name for out in outputs}) != len(outputs):
         raise ValueError("No valid enabled monitors returned")
     return tuple(outputs)
 
 
-def _run(args: tuple[str, ...]) -> str:
+def _run(args: tuple[str, ...], environ=None) -> str:
     binary = shutil.which("wlr-randr")
     if not binary:
         raise RuntimeError("wlr-randr is not installed")
     try:
         completed = subprocess.run((binary, *args), stdin=subprocess.DEVNULL,
-                                   capture_output=True, timeout=6, check=False)
+                                   capture_output=True, timeout=6, check=False,
+                                   env=None if environ is None else dict(environ))
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError("wlroots display service unavailable or timed out") from exc
     if completed.returncode or len(completed.stdout) > 64 * 1024:
@@ -113,10 +143,10 @@ def _run(args: tuple[str, ...]) -> str:
         raise RuntimeError("Invalid monitor inventory encoding") from exc
 
 
-def inventory() -> tuple[Output, ...]:
-    if not _in_session():
+def inventory(environ=None) -> tuple[Output, ...]:
+    if not _in_session(environ):
         raise RuntimeError("Display editor is restricted to an active RiceBowl labwc session")
-    return parse(_run(()))
+    return parse(_run((), environ))
 
 
 def _validated(name: str, mode: str, scale: float, outputs: tuple[Output, ...]) -> Output:
@@ -181,11 +211,12 @@ def begin_change(name: str, mode: str, scale: float, *,
     return change
 
 
-def _set(name: str, mode: str, scale: float, position: tuple[int, int] | None = None) -> None:
+def _set(name: str, mode: str, scale: float, position: tuple[int, int] | None = None,
+         environ=None) -> None:
     args = ("--output", name, "--mode", mode, "--scale", str(scale))
     if position is not None:
         args += ("--pos", f"{position[0]},{position[1]}")
-    _run(args)
+    _run(args, environ)
 
 
 def _matches(name: str, mode: str, scale: float,
