@@ -1415,11 +1415,15 @@ def shell(
                 notices = energy_notices + notices
                 for line in notices:
                     print(f"RiceBowl: {line}", file=sys.stderr)
-                if notices and which("notify-send"):
+                # stderr always lists the full set; the balloon only for a
+                # changed missing-tool set (not at every login).
+                balloon_notices = session_services.unseen_notices(notices)
+                if balloon_notices and which("notify-send"):
                     _spawn_optional_process(
                         "setup notice",
                         [which("notify-send"), "--app-name=RiceBowl", "RiceBowl setup",
-                         "\n".join(notices)], env=env, spawn=spawn, background=background)
+                         "\n".join(balloon_notices)], env=env, spawn=spawn,
+                        background=background)
 
             shutting_down = False
             shutdown_signal = signal.SIGTERM

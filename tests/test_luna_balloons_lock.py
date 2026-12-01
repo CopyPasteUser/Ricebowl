@@ -27,7 +27,11 @@ LUNA_MAKO = (
     "width=320\n"
     "anchor=bottom-right\n"
     "format=<b>%s</b>\\n%b\n"
+    "layer=top\n"
+    "default-timeout=10000\n"
     "font=Tahoma 9\n"
+    "[urgency=critical]\n"
+    "default-timeout=0\n"
     "[mode=ricebowl-do-not-disturb]\n"
     "invisible=1\n"
 )
@@ -67,17 +71,42 @@ class LunaMakoBalloonTests(unittest.TestCase):
 
     def test_saved_user_choices_override_luna_and_dnd_stays_last(self):
         text = notification_prefs.render_session(self.PREFS, luna=True)
-        expected = LUNA_MAKO.replace(
+        expected = LUNA_MAKO.replace("default-timeout=10000\n", "").replace(
             "font=Tahoma 9\n",
             "font=DejaVu Sans 14\ndefault-timeout=7000\nmax-visible=3\n")
         self.assertEqual(text, expected)
         # One value per key: no reliance on Mako's last-assignment-wins.
-        keys = [line.split("=", 1)[0] for line in text.splitlines()
+        global_part = text.split("[urgency=critical]")[0]
+        keys = [line.split("=", 1)[0] for line in global_part.splitlines()
                 if "=" in line and not line.startswith("#")]
         self.assertEqual(len(keys), len(set(keys)))
+        # Critical balloons never time out, even with a saved timeout.
+        self.assertIn("[urgency=critical]\ndefault-timeout=0\n[mode=", text)
         self.assertTrue(text.endswith("[mode=ricebowl-do-not-disturb]\ninvisible=1\n"))
         with self.assertRaises(ValueError):
             notification_prefs.render_session({**self.PREFS, "font_size": 11}, luna=True)
+
+    def test_p06_timeout_layer_and_critical_keys_parse_on_mako_1_8_and_1_11(self):
+        """Every key is in the subset both Mako 1.8 and 1.11 know (see mako(5))."""
+        text = notification_prefs.render_session(None, luna=True)
+        keys = {line.split("=", 1)[0] for line in text.splitlines()
+                if "=" in line and not line.startswith(("#", "["))}
+        self.assertLessEqual(keys, {
+            "background-color", "text-color", "border-size", "border-color", "border-radius",
+            "padding", "margin", "width", "anchor", "format", "layer", "default-timeout",
+            "font", "invisible"})
+        self.assertIn("default-timeout=10000\n", text)
+        self.assertIn("layer=top\n", text)
+        self.assertEqual(text.count("[urgency=critical]\ndefault-timeout=0\n"), 1)
+        if shutil.which("mako"):  # the real parser, whichever version is installed
+            with tempfile.TemporaryDirectory() as directory:
+                config = Path(directory) / "mako.conf"
+                config.write_text(text)
+                result = subprocess.run(["mako", "--config", str(config)], capture_output=True,
+                                        text=True, timeout=3, env={"PATH": os.environ["PATH"]},
+                                        check=False)
+            self.assertNotIn("Failed to parse", result.stderr)
+            self.assertNotIn("Unknown option", result.stderr)
 
     def test_other_rices_are_byte_identical(self):
         self.assertIsNone(notification_prefs.render_session(None, luna=False))

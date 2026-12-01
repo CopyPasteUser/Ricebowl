@@ -317,6 +317,17 @@ Status (lane S):
   stay re-keyed to Ctrl+Alt; disable removes every mask. Unit tests plus
   `smoke_luna_hotkeys.sh` on labwc 0.7.1: Alt+Left/Right reach a foot client
   as `ESC[1;3D/C`; Super then `l` goes to Start (Find view), not the app.
+* P0-6, 2026-12-01: done except the balloon/volume-card order. Luna Mako gets
+  `default-timeout=10000` (a saved RicePop timeout replaces it) and
+  `[urgency=critical] default-timeout=0`; keys parse with real Mako (unit,
+  also in the 1.8/1.11 subset). The setup balloon shows once per missing-tool
+  set (`$XDG_STATE_HOME/ricebowl/setup-notice.json`, 0600; stderr still lists
+  all). New `smoke_luna_balloon.sh` on labwc 0.7.1: balloon gone after the
+  timeout, critical stays. **Open:** a Mako layer below the tray popups does
+  not exist: popups are `Top`, Mako `top` and `overlay` both paint over the
+  volume card, `bottom` is under the card but behind every app window. Needs
+  lane U to move tray popups to `Overlay`; then run the smoke with
+  `BALLOON_REQUIRE_CARD_ABOVE=1` (capture `xp-luna-balloon-under-volume.png`).
 
 ### Phase 1: core comfort
 

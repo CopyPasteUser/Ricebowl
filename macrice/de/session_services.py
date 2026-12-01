@@ -7,7 +7,9 @@ spawning and its one bounded retry (``_OptionalService``).
 """
 from __future__ import annotations
 
+import json
 import os
+import stat
 from collections.abc import Callable
 from pathlib import Path
 
@@ -75,3 +77,72 @@ def plan(which: Callable[[str], str | None], *, bluetooth: bool | None = None,
         elif notice is True or (notice is None and bluetooth):
             notices.append(f"The {label} is not installed: {hint}.")
     return services, notices
+
+
+_NOTICE_STATE = "setup-notice.json"
+
+
+def _state_file(*, create: bool) -> Path | None:
+    configured = os.environ.get("XDG_STATE_HOME")
+    root = Path(configured) if configured else Path.home() / ".local" / "state"
+    if not root.is_absolute():
+        return None
+    directory = root / "ricebowl"
+    try:
+        if create:
+            root.mkdir(mode=0o700, parents=True, exist_ok=True)
+            directory.mkdir(mode=0o700, exist_ok=True)
+        info = directory.lstat()
+    except OSError:
+        return None
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid()
+            or info.st_mode & 0o022):
+        return None
+    return directory / _NOTICE_STATE
+
+
+def _read_seen(path: Path) -> set[str]:
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return set()
+    try:
+        info = os.fstat(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_mode & 0o077 or info.st_size > 65_536):
+            return set()
+        data = json.loads(os.read(descriptor, 65_536).decode("utf-8"))
+    except (OSError, ValueError):
+        return set()
+    finally:
+        os.close(descriptor)
+    if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
+        return set()
+    return set(data)
+
+
+def unseen_notices(notices: list[str]) -> list[str]:
+    """The notices not yet shown in a balloon for the same missing-tool set.
+
+    The first login shows everything; later logins show only entries that
+    were not already shown (a newly missing tool). The owner-private state
+    (``$XDG_STATE_HOME/ricebowl/setup-notice.json``, mode 0600) always records
+    the current set, so a tool that was installed and later removed again
+    notifies once more. Any state error fails open: the notice is shown.
+    """
+    path = _state_file(create=True)
+    if path is None:
+        return list(notices)
+    seen = _read_seen(path)
+    fresh = [line for line in notices if line not in seen]
+    if set(notices) != seen:
+        temporary = path.with_name(f".{path.name}.{os.getpid()}")
+        try:
+            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                                 | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                json.dump(sorted(set(notices)), handle)
+            os.replace(temporary, path)
+        except OSError:
+            Path(temporary).unlink(missing_ok=True)
+    return fresh

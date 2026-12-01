@@ -108,12 +108,22 @@ _DND = "[mode=ricebowl-do-not-disturb]\ninvisible=1\n"
 # border, rounded corners, bold title, bottom-right above the taskbar (Mako
 # is a non-exclusive layer surface, so labwc keeps it out of the panel's
 # exclusive zone). Only keys Mako 1.8 (Ubuntu 24.04) and 1.11 both parse.
+# P0-6: balloons expire after 10 s. ``layer=top`` is deliberate: RicePlate's
+# tray popups are Top-layer surfaces too and labwc 0.7.1 stacks the newer
+# surface higher, so a balloon sits above an open volume card (the XP card
+# should be above it; that needs RicePlate to move them to overlay, lane U).
+# ``bottom`` would put the balloon under the card but also behind every app
+# window, which hides notifications, so it is not used.
 LUNA_BALLOON = (
     ("background-color", "#ffffe1"), ("text-color", "#000000"),
     ("border-size", "1"), ("border-color", "#000000"), ("border-radius", "6"),
     ("padding", "8,10"), ("margin", "6,10"), ("width", "320"),
     ("anchor", "bottom-right"), ("format", r"<b>%s</b>\n%b"),
+    ("layer", "top"), ("default-timeout", "10000"),
 )
+# Critical balloons never time out (P0-6; a saved RicePop timeout must not
+# turn them into disappearing ones either, so this stays after those keys).
+LUNA_CRITICAL = "[urgency=critical]\ndefault-timeout=0\n"
 LUNA_FONT = "Tahoma 9"
 
 
@@ -139,7 +149,9 @@ def render_session(values: Mapping | None, *, luna: bool,
     if not luna:
         return None if values is None else render(values)
     lines = [_HEADER, "# XP Luna balloon style (session-only)\n"]
-    lines += [f"{key}={value}\n" for key, value in LUNA_BALLOON]
+    # A saved RicePop timeout replaces Luna's 10 s (one value per key).
+    lines += [f"{key}={value}\n" for key, value in LUNA_BALLOON
+              if not (values is not None and key == "default-timeout")]
     if on_notify is not None:
         # LX9 optional chime: a fixed player + asset argv (luna_sounds).
         if not re.fullmatch(r"exec /[A-Za-z0-9._/+-]+ /[A-Za-z0-9._/+-]+\.wav", on_notify):
@@ -152,5 +164,6 @@ def render_session(values: Mapping | None, *, luna: bool,
         lines += [f"font={value['font_family']} {value['font_size']}\n",
                   f"default-timeout={value['default_timeout']}\n",
                   f"max-visible={value['max_visible']}\n"]
+    lines.append(LUNA_CRITICAL)
     lines.append(_DND)
     return "".join(lines)
