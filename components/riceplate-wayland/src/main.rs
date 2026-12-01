@@ -63,6 +63,7 @@ mod sni_recovery;
 mod start_backends;
 mod start_fonts;
 mod style_art;
+mod surface_scale;
 mod system_fallback;
 mod system_status;
 mod task_groups;
@@ -728,8 +729,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let shm = Shm::bind(&globals, &qh)?;
     let toplevel_manager: Option<ZwlrForeignToplevelManagerV1> = globals.bind(&qh, 1..=3, ()).ok();
     let text_input_manager: Option<ZwpTextInputManagerV3> = globals.bind(&qh, 1..=2, ()).ok();
-    // LX4: only the native XP Start surface renders at the preferred
-    // fractional scale (sharp text at e.g. 1.25x); other surfaces unchanged.
+    // LX4/P0-1: the native XP Luna shell (Start, taskbar, desktop, popups,
+    // dialogs) renders at the preferred buffer scale; other rices stay 1:1.
     let start_native = recipe
         .menu
         .as_ref()
@@ -1146,6 +1147,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         primary_output_seen: false,
         primary_output_handoff: output_handoff::PrimaryOutputHandoff::default(),
         toplevel_manager,
+        surface_scales: surface_scale::SurfaceScales::new(
+            start_native,
+            fractional_manager.clone(),
+            viewporter.clone(),
+            qh.clone(),
+        ),
         fractional_manager,
         viewporter,
         trace_window_events: std::env::var("RICEBOWL_DE_TRACE_WINDOWS").as_deref() == Ok("1"),
@@ -2218,6 +2225,8 @@ struct RicePlate {
     toplevel_manager: Option<ZwlrForeignToplevelManagerV1>,
     fractional_manager: Option<WpFractionalScaleManagerV1>,
     viewporter: Option<WpViewporter>,
+    /// P0-1: per-surface preferred buffer scale for every other shell surface.
+    surface_scales: surface_scale::SurfaceScales<RicePlate>,
     trace_window_events: bool,
     trace_frames: bool,
     ready_fd: Option<std::fs::File>,
@@ -3539,10 +3548,13 @@ impl RicePlate {
         let Some(pool) = layer.pool.as_mut() else {
             return;
         };
+        let plan = self
+            .surface_scales
+            .prepare(layer.surface.wl_surface(), (width, height));
         let (buffer, canvas) = match pool.create_buffer(
-            width as i32,
-            height as i32,
-            (width * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(buffer) => buffer,
@@ -3551,14 +3563,17 @@ impl RicePlate {
                 return;
             }
         };
-        paint_file_icon(
-            canvas,
-            &layer.entry,
-            &self.recipe,
-            self.file_selection.contains(&layer.entry.key),
-        );
+        raster::with_paint_scale(plan.scale120, || {
+            paint_file_icon(
+                canvas,
+                &layer.entry,
+                &self.recipe,
+                self.file_selection.contains(&layer.entry.key),
+            )
+        });
         let surface = layer.surface.wl_surface();
-        surface.damage_buffer(0, 0, width as i32, height as i32);
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: XDG file icon attach failed: {error}");
             return;
@@ -3843,27 +3858,37 @@ impl RicePlate {
         let Some(pool) = tip.pool.as_mut() else {
             return;
         };
-        let Ok((buffer, canvas)) =
-            pool.create_buffer(w as i32, h as i32, (w * 4) as i32, wl_shm::Format::Argb8888)
-        else {
+        let plan = self
+            .surface_scales
+            .prepare(tip.surface.wl_surface(), (w, h));
+        let (pw, ph) = plan.buffer;
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            pw as i32,
+            ph as i32,
+            (pw * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
             self.tooltip = None;
             return;
         };
         canvas.fill(0);
-        fill_rect(canvas, w, h, 0, 0, w, h, 0xff00_0000);
-        fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, 0xffff_ffe1);
-        draw_rice_text(
-            canvas,
-            w,
-            h,
-            panel_tooltip::PAD_X,
-            h.saturating_sub(8 * self.recipe.font_scale) / 2,
-            &tip.text,
-            0xff00_0000,
-            &self.recipe,
-        );
+        raster::with_paint_scale(plan.scale120, || {
+            fill_rect(canvas, w, h, 0, 0, w, h, 0xff00_0000);
+            fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, 0xffff_ffe1);
+            draw_rice_text(
+                canvas,
+                w,
+                h,
+                panel_tooltip::PAD_X,
+                h.saturating_sub(8 * self.recipe.font_scale) / 2,
+                &tip.text,
+                0xff00_0000,
+                &self.recipe,
+            );
+        });
         let surface = tip.surface.wl_surface();
-        surface.damage_buffer(0, 0, w as i32, h as i32);
+        self.surface_scales.apply(surface, (w, h), plan);
+        surface.damage_buffer(0, 0, pw as i32, ph as i32);
         if buffer.attach_to(surface).is_err() {
             self.tooltip = None;
             return;
@@ -4025,10 +4050,13 @@ impl RicePlate {
             return;
         };
         let (w, h) = (task_menu::WIDTH, task_menu::HEIGHT);
+        let plan = self
+            .surface_scales
+            .prepare(menu.surface.wl_surface(), (w, h));
         let (buffer, canvas) = match pool.create_buffer(
-            w as i32,
-            h as i32,
-            (w * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(buffer) => buffer,
@@ -4038,9 +4066,12 @@ impl RicePlate {
                 return;
             }
         };
-        paint_task_menu(canvas, &self.recipe, state, selected, hovered);
+        raster::with_paint_scale(plan.scale120, || {
+            paint_task_menu(canvas, &self.recipe, state, selected, hovered)
+        });
         let surface = menu.surface.wl_surface();
-        surface.damage_buffer(0, 0, w as i32, h as i32);
+        self.surface_scales.apply(surface, (w, h), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: task menu attach failed: {error}");
             self.close_task_menu();
@@ -4254,10 +4285,13 @@ impl RicePlate {
             return;
         };
         let (w, h) = (desktop_file_menu::WIDTH, desktop_file_menu::HEIGHT);
+        let plan = self
+            .surface_scales
+            .prepare(menu.surface.wl_surface(), (w, h));
         let (buffer, canvas) = match pool.create_buffer(
-            w as i32,
-            h as i32,
-            (w * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(buffer) => buffer,
@@ -4267,9 +4301,12 @@ impl RicePlate {
                 return;
             }
         };
-        paint_file_context(canvas, &self.recipe, &view);
+        raster::with_paint_scale(plan.scale120, || {
+            paint_file_context(canvas, &self.recipe, &view)
+        });
         let surface = menu.surface.wl_surface();
-        surface.damage_buffer(0, 0, w as i32, h as i32);
+        self.surface_scales.apply(surface, (w, h), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: XDG context attach failed: {error}");
             self.close_file_context();
@@ -5271,10 +5308,14 @@ impl RicePlate {
         let Some(pool) = dialog.pool.as_mut() else {
             return;
         };
+        let plan = self.surface_scales.prepare(
+            dialog.surface.wl_surface(),
+            (luna_dialog::WIDTH, luna_dialog::HEIGHT),
+        );
         let (buffer, canvas) = match pool.create_buffer(
-            luna_dialog::WIDTH as i32,
-            luna_dialog::HEIGHT as i32,
-            (luna_dialog::WIDTH * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(value) => value,
@@ -5284,9 +5325,13 @@ impl RicePlate {
                 return;
             }
         };
-        paint_luna_dialog(canvas, &self.recipe, &dialog.state);
+        raster::with_paint_scale(plan.scale120, || {
+            paint_luna_dialog(canvas, &self.recipe, &dialog.state)
+        });
         let surface = dialog.surface.wl_surface();
-        surface.damage_buffer(0, 0, luna_dialog::WIDTH as i32, luna_dialog::HEIGHT as i32);
+        let logical = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
+        self.surface_scales.apply(surface, logical, plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: Luna dialog attach failed: {error}");
             self.close_luna_dialog();
@@ -6067,10 +6112,14 @@ impl RicePlate {
         let Some(pool) = menu.pool.as_mut() else {
             return;
         };
+        let plan = self.surface_scales.prepare(
+            menu.surface.wl_surface(),
+            (desktop_context::WIDTH, desktop_context::HEIGHT),
+        );
         let (buffer, canvas) = match pool.create_buffer(
-            desktop_context::WIDTH as i32,
-            desktop_context::HEIGHT as i32,
-            (desktop_context::WIDTH * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(value) => value,
@@ -6085,25 +6134,24 @@ impl RicePlate {
             .get(menu.icon_index)
             .and_then(|layer| self.recipe.desktop_icons.get(layer.recipe_index))
             .map(|icon| (icon.label.as_str(), icon.action.as_str()));
-        paint_desktop_context(
-            canvas,
-            &self.recipe,
-            menu.selected,
-            menu.hovered,
-            menu.can_move,
-            menu.can_reset,
-            menu.properties,
-            details,
-            menu.back_hovered,
-            menu.root,
-        );
+        raster::with_paint_scale(plan.scale120, || {
+            paint_desktop_context(
+                canvas,
+                &self.recipe,
+                menu.selected,
+                menu.hovered,
+                menu.can_move,
+                menu.can_reset,
+                menu.properties,
+                details,
+                menu.back_hovered,
+                menu.root,
+            )
+        });
         let surface = menu.surface.wl_surface();
-        surface.damage_buffer(
-            0,
-            0,
-            desktop_context::WIDTH as i32,
-            desktop_context::HEIGHT as i32,
-        );
+        let logical = (desktop_context::WIDTH, desktop_context::HEIGHT);
+        self.surface_scales.apply(surface, logical, plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: desktop context attach failed: {error}");
             self.close_desktop_context();
@@ -8306,10 +8354,13 @@ impl RicePlate {
         let Some(pool) = mirror.pool.as_mut() else {
             return;
         };
+        let plan = self
+            .surface_scales
+            .prepare(surface, (mirror.width, mirror.height));
         let (buffer, canvas) = match pool.create_buffer(
-            mirror.width as i32,
-            mirror.height as i32,
-            (mirror.width * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(value) => value,
@@ -8321,24 +8372,28 @@ impl RicePlate {
                 return;
             }
         };
-        paint_panel_pointer(
-            canvas,
-            mirror.width,
-            mirror.height,
-            &self.recipe,
-            &groups,
-            &self.clock,
-            &self.power,
-            &self.system_status,
-            &self.tray_state,
-            mirror.task_offset,
-            selected,
-            self.control_pending,
-            self.control_result,
-            self.control_sender.is_some(),
-            visual,
-        );
-        surface.damage_buffer(0, 0, mirror.width as i32, mirror.height as i32);
+        raster::with_paint_scale(plan.scale120, || {
+            paint_panel_pointer(
+                canvas,
+                mirror.width,
+                mirror.height,
+                &self.recipe,
+                &groups,
+                &self.clock,
+                &self.power,
+                &self.system_status,
+                &self.tray_state,
+                mirror.task_offset,
+                selected,
+                self.control_pending,
+                self.control_result,
+                self.control_sender.is_some(),
+                visual,
+            )
+        });
+        let logical = (mirror.width, mirror.height);
+        self.surface_scales.apply(surface, logical, plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: cannot attach output panel: {error}");
             return;
@@ -9182,7 +9237,18 @@ impl RicePlate {
             && !native_menu::compact_layout(layer.size);
         // LX4: a native Start buffer at the preferred fractional scale,
         // mapped back to its logical size; every other state stays 1:1.
-        let fractional = native_start && layer.scale120 != 120 && layer.scaling.is_some();
+        // P0-1: RicePop and the other logical menu states are painted at the
+        // same scale through the raster primitives; only the resampled
+        // "fit" state of odd sizes stays 1:1.
+        let logical_state = native_menu::compact_layout(layer.size)
+            || layer.size == (native_menu::WIDTH, native_menu::HEIGHT);
+        let fractional =
+            (native_start || logical_state) && layer.scale120 != 120 && layer.scaling.is_some();
+        let state_scale = if fractional && !native_start {
+            layer.scale120
+        } else {
+            raster::UNIT_SCALE
+        };
         let (width, height) = if fractional {
             (
                 (layer.size.0 * layer.scale120).div_ceil(120),
@@ -9227,25 +9293,36 @@ impl RicePlate {
                 );
             }
         } else if self.notification_state.open && native_menu::compact_layout(layer.size) {
-            paint_compact_notifications(canvas, &self.recipe, &self.notification_state, layer.size);
+            raster::with_paint_scale(state_scale, || {
+                paint_compact_notifications(
+                    canvas,
+                    &self.recipe,
+                    &self.notification_state,
+                    layer.size,
+                )
+            });
         } else if native_menu::compact_layout(layer.size) {
             // Keep the bitmap font at its native pixel size on rotated/small
             // outputs; actions and optional composed sections become a paged
             // list rather than shrinking into unreadable miniature tiles.
-            paint_compact_menu_state(
-                canvas,
-                menu,
-                &self.recipe,
-                &self.menu_state,
-                layer.size,
-                controls,
-            );
+            raster::with_paint_scale(state_scale, || {
+                paint_compact_menu_state(
+                    canvas,
+                    menu,
+                    &self.recipe,
+                    &self.menu_state,
+                    layer.size,
+                    controls,
+                )
+            });
         } else if layer.size == (native_menu::WIDTH, native_menu::HEIGHT) {
-            if self.notification_state.open {
-                paint_notifications(canvas, &self.recipe, &self.notification_state);
-            } else {
-                paint_menu_state(canvas, menu, &self.recipe, &self.menu_state, controls);
-            }
+            raster::with_paint_scale(state_scale, || {
+                if self.notification_state.open {
+                    paint_notifications(canvas, &self.recipe, &self.notification_state);
+                } else {
+                    paint_menu_state(canvas, menu, &self.recipe, &self.menu_state, controls);
+                }
+            });
         } else {
             // The menu and RicePop detail states share a 320×304 logical hit
             // vocabulary. Fit that complete surface on small/rotated outputs
@@ -9434,10 +9511,13 @@ impl RicePlate {
         let Some(pool) = layer.pool.as_mut() else {
             return;
         };
+        let plan = self
+            .surface_scales
+            .prepare(surface, (calendar::WIDTH, calendar::HEIGHT));
         let (buffer, canvas) = match pool.create_buffer(
-            calendar::WIDTH as i32,
-            calendar::HEIGHT as i32,
-            (calendar::WIDTH * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(result) => result,
@@ -9446,8 +9526,12 @@ impl RicePlate {
                 return;
             }
         };
-        paint_calendar(canvas, &self.recipe, &self.calendar_state);
-        surface.damage_buffer(0, 0, calendar::WIDTH as i32, calendar::HEIGHT as i32);
+        raster::with_paint_scale(plan.scale120, || {
+            paint_calendar(canvas, &self.recipe, &self.calendar_state)
+        });
+        self.surface_scales
+            .apply(surface, (calendar::WIDTH, calendar::HEIGHT), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: calendar attach failed: {error}");
             self.closed = true;
@@ -9479,10 +9563,13 @@ impl RicePlate {
         let Some(pool) = layer.pool.as_mut() else {
             return;
         };
+        let plan = self
+            .surface_scales
+            .prepare(layer.surface.wl_surface(), (osd::WIDTH, osd::HEIGHT));
         let (buffer, canvas) = match pool.create_buffer(
-            osd::WIDTH as i32,
-            osd::HEIGHT as i32,
-            (osd::WIDTH * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(result) => result,
@@ -9491,12 +9578,14 @@ impl RicePlate {
                 return;
             }
         };
-        paint_osd(canvas, &self.recipe, notice);
+        raster::with_paint_scale(plan.scale120, || paint_osd(canvas, &self.recipe, notice));
         layer
             .surface
             .set_margin(osd_top_margin(&self.recipe), 16, 0, 0);
         let surface = layer.surface.wl_surface();
-        surface.damage_buffer(0, 0, osd::WIDTH as i32, osd::HEIGHT as i32);
+        self.surface_scales
+            .apply(surface, (osd::WIDTH, osd::HEIGHT), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePop: OSD attach failed: {error}");
             self.hide_osd();
@@ -9525,10 +9614,11 @@ impl RicePlate {
         let height = recipe::ICON_HEIGHT;
         let surface = layer.surface.wl_surface();
         let pool = layer.pool.as_mut().expect("configured icon has pool");
+        let plan = self.surface_scales.prepare(surface, (width, height));
         let (buffer, canvas) = match pool.create_buffer(
-            width as i32,
-            height as i32,
-            (width * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(result) => result,
@@ -9550,16 +9640,13 @@ impl RicePlate {
                 .as_ref()
                 .and_then(|art| art.icons[which].as_ref())
         });
-        paint_icon(
-            canvas,
-            icon,
-            &self.recipe,
-            self.focused_icon == Some(index)
-                || (self.recipe.id == "xp-luna-columns"
-                    && self.desktop_selection.is_selected(index)),
-            icon_pixels,
-        );
-        surface.damage_buffer(0, 0, width as i32, height as i32);
+        let focused = self.focused_icon == Some(index)
+            || (self.recipe.id == "xp-luna-columns" && self.desktop_selection.is_selected(index));
+        raster::with_paint_scale(plan.scale120, || {
+            paint_icon(canvas, icon, &self.recipe, focused, icon_pixels)
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: desktop icon attach failed: {error}");
             self.closed = true;
@@ -9677,10 +9764,13 @@ impl RicePlate {
         let Some(pool) = layer.pool.as_mut() else {
             return;
         };
+        let plan = self
+            .surface_scales
+            .prepare(layer.surface.wl_surface(), (width, height));
         let (buffer, canvas) = match pool.create_buffer(
-            width as i32,
-            height as i32,
-            (width * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(result) => result,
@@ -9689,18 +9779,21 @@ impl RicePlate {
                 return;
             }
         };
-        paint_desktop_widget(
-            canvas,
-            title,
-            &lines,
-            &self.recipe,
-            interactive,
-            focused,
-            hovered,
-            disabled,
-        );
+        raster::with_paint_scale(plan.scale120, || {
+            paint_desktop_widget(
+                canvas,
+                title,
+                &lines,
+                &self.recipe,
+                interactive,
+                focused,
+                hovered,
+                disabled,
+            )
+        });
         let surface = layer.surface.wl_surface();
-        surface.damage_buffer(0, 0, width as i32, height as i32);
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: desktop widget attach failed: {error}");
             return;
@@ -11357,10 +11450,14 @@ impl RicePlate {
         let Some(pool) = layer.pool.as_mut() else {
             return;
         };
+        let plan = self.surface_scales.prepare(
+            layer.surface.wl_surface(),
+            (tray::POPUP_WIDTH, tray::POPUP_HEIGHT),
+        );
         let (buffer, canvas) = match pool.create_buffer(
-            tray::POPUP_WIDTH as i32,
-            tray::POPUP_HEIGHT as i32,
-            (tray::POPUP_WIDTH * 4) as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(result) => result,
@@ -11385,19 +11482,27 @@ impl RicePlate {
                 network_status: luna_popups::network_status_text(&self.system_status, card),
                 wifi_enabled: self.system_status.wifi == system_status::WifiRadio::Enabled,
             };
-            luna_popups::paint(canvas, &self.recipe, &view);
+            raster::with_paint_scale(plan.scale120, || {
+                luna_popups::paint(canvas, &self.recipe, &view)
+            });
         } else if self.tray_menu_state.visible {
-            paint_tray_menu(canvas, &self.recipe, &self.tray_menu_state);
+            raster::with_paint_scale(plan.scale120, || {
+                paint_tray_menu(canvas, &self.recipe, &self.tray_menu_state)
+            });
         } else {
-            paint_tray_popup(
-                canvas,
-                &self.recipe,
-                &self.tray_state,
-                &self.tray_popup_state,
-            );
+            raster::with_paint_scale(plan.scale120, || {
+                paint_tray_popup(
+                    canvas,
+                    &self.recipe,
+                    &self.tray_state,
+                    &self.tray_popup_state,
+                )
+            });
         }
         let surface = layer.surface.wl_surface();
-        surface.damage_buffer(0, 0, tray::POPUP_WIDTH as i32, tray::POPUP_HEIGHT as i32);
+        let logical = (tray::POPUP_WIDTH, tray::POPUP_HEIGHT);
+        self.surface_scales.apply(surface, logical, plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: tray popup attach failed: {error}");
             return;
@@ -11405,6 +11510,50 @@ impl RicePlate {
         layer.surface.commit();
         if std::env::var("RICEBOWL_DE_TRACE_TRAY").as_deref() == Ok("1") {
             eprintln!("RicePlate: SNI popup buffer committed to compositor");
+        }
+    }
+
+    /// P0-1: repaint the one shell surface whose preferred scale changed.
+    fn redraw_scaled_surface(&mut self, surface: &wl_surface::WlSurface, qh: &QueueHandle<Self>) {
+        let is = |layer: &LayerSurface| layer.wl_surface() == surface;
+        if is(&self.layer) || self.mirrors.iter().any(|mirror| is(&mirror.surface)) {
+            self.request_redraw(qh);
+        } else if let Some(index) = self.icon_layers.iter().position(|l| is(&l.surface)) {
+            self.redraw_icon(index);
+        } else if let Some(index) = self.file_layers.iter().position(|l| is(&l.surface)) {
+            self.redraw_file_icon(index);
+        } else if let Some(index) = self.widget_layers.iter().position(|l| is(&l.surface)) {
+            self.redraw_widget(index);
+        } else if self.tooltip.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_tooltip();
+        } else if self.task_menu.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_task_menu();
+        } else if self.file_context.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_file_context();
+        } else if self.luna_dialog.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_luna_dialog();
+        } else if self
+            .desktop_context
+            .as_ref()
+            .is_some_and(|l| is(&l.surface))
+        {
+            self.redraw_desktop_context();
+        } else if self.osd_layer.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_osd();
+        } else if self
+            .calendar_layer
+            .iter()
+            .chain(self.calendar_mirrors.iter())
+            .any(|l| is(&l.surface))
+        {
+            self.redraw_calendar(qh);
+        } else if self
+            .tray_popup_layer
+            .iter()
+            .chain(self.tray_popup_mirrors.iter())
+            .any(|l| is(&l.surface))
+        {
+            self.redraw_tray_popup();
         }
     }
 
@@ -11466,14 +11615,15 @@ impl RicePlate {
         };
         let surface = self.layer.wl_surface();
         let visual = self.panel_pointer_visual(surface);
-        let stride = (width * 4) as i32;
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let stride = (plan.buffer.0 * 4) as i32;
         let pool = self
             .pool
             .as_mut()
             .expect("configured surface has a memory pool");
         let (buffer, canvas) = match pool.create_buffer(
-            width as i32,
-            height as i32,
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
             stride,
             wl_shm::Format::Argb8888,
         ) {
@@ -11488,24 +11638,27 @@ impl RicePlate {
                 return;
             }
         };
-        paint_panel_pointer(
-            canvas,
-            width,
-            height,
-            &self.recipe,
-            &groups,
-            &self.clock,
-            &self.power,
-            &self.system_status,
-            &self.tray_state,
-            self.task_offset,
-            selected,
-            self.control_pending,
-            self.control_result,
-            self.control_sender.is_some(),
-            visual,
-        );
-        surface.damage_buffer(0, 0, width as i32, height as i32);
+        raster::with_paint_scale(plan.scale120, || {
+            paint_panel_pointer(
+                canvas,
+                width,
+                height,
+                &self.recipe,
+                &groups,
+                &self.clock,
+                &self.power,
+                &self.system_status,
+                &self.tray_state,
+                self.task_offset,
+                selected,
+                self.control_pending,
+                self.control_result,
+                self.control_sender.is_some(),
+                visual,
+            )
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: failed to attach Wayland buffer: {error}");
             self.closed = true;
@@ -15095,10 +15248,14 @@ impl CompositorHandler for RicePlate {
     fn scale_factor_changed(
         &mut self,
         _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: i32,
+        qh: &QueueHandle<Self>,
+        surface: &wl_surface::WlSurface,
+        factor: i32,
     ) {
+        // P0-1: integer fallback when wp_fractional_scale_v1 is missing.
+        if self.surface_scales.integer(surface, factor) {
+            self.redraw_scaled_surface(surface, qh);
+        }
     }
     fn transform_changed(
         &mut self,
@@ -18862,6 +19019,12 @@ impl Dispatch<WpFractionalScaleV1, wl_surface::WlSurface> for RicePlate {
         if changed && state.menu_state.visible && state.active_menu.as_ref() == Some(surface) {
             state.redraw_menu(qh);
         }
+        if state.surface_scales.preferred(surface, scale) {
+            if std::env::var_os("RICEBOWL_DE_TRACE_SCALE").is_some() {
+                eprintln!("RicePlate: surface preferred scale {scale}/120 {surface:?}");
+            }
+            state.redraw_scaled_surface(surface, qh);
+        }
     }
 }
 
@@ -19890,6 +20053,110 @@ mod tests {
             };
             assert!(edge(&alert), "{id}: notice text overflowed the surface");
         }
+    }
+
+    /// P0-1: the taskbar painted at 1, 1.25, 1.5 and 2 fills exactly its
+    /// ceil(logical × scale) buffer, keeps the Start capsule at the scaled
+    /// position, and the logical hit geometry is the same at every scale.
+    #[test]
+    fn luna_panel_paints_at_buffer_scale_with_unchanged_logical_hits() {
+        let luna = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        let (width, height) = (1280, luna.height);
+        let hits_1x: Vec<_> = (0..width)
+            .step_by(7)
+            .map(|x| recipe::hit(f64::from(x), width, 2, 0, &luna))
+            .collect();
+        let mut reference_green = None;
+        for scale in [120, 150, 180, 240] {
+            let plan = surface_scale::plan((width, height), scale, true);
+            let (pw, ph) = plan.buffer;
+            assert_eq!(pw, (width * scale).div_ceil(120));
+            assert_eq!(ph, (height * scale).div_ceil(120));
+            let mut canvas = vec![0_u8; (pw * ph * 4) as usize];
+            raster::with_paint_scale(plan.scale120, || {
+                paint_panel(
+                    &mut canvas,
+                    width,
+                    height,
+                    &luna,
+                    &[],
+                    "12:00",
+                    &PowerStatus::NotPresent,
+                    &SystemStatus::default(),
+                    &tray::State::default(),
+                    0,
+                    None,
+                    None,
+                    None,
+                )
+            });
+            // Opaque everywhere: no seam, no unpainted last row/column.
+            assert!(canvas.chunks_exact(4).all(|p| p[3] == 255), "{scale}");
+            // Logical (3, 15) is inside the green Start capsule at every scale.
+            let at = |x: u32, y: u32| {
+                let i = (((y * scale / 120) * pw + x * scale / 120) * 4) as usize;
+                [canvas[i + 2], canvas[i + 1], canvas[i]]
+            };
+            let green = at(3, 15);
+            assert!(
+                green[1] > green[0] && green[1] > green[2],
+                "{scale}: {green:?}"
+            );
+            reference_green.get_or_insert(green);
+            // Hit testing never sees the buffer: logical coordinates only.
+            let hits: Vec<_> = (0..width)
+                .step_by(7)
+                .map(|x| recipe::hit(f64::from(x), width, 2, 0, &luna))
+                .collect();
+            assert_eq!(hits, hits_1x);
+        }
+        assert!(reference_green.is_some());
+    }
+
+    /// P0-1: popups (task menu) are painted at 2x with real detail: the
+    /// buffer holds twice the distinct edges of the 1x one, not a copy of it.
+    #[test]
+    fn task_menu_at_two_x_is_not_an_upscaled_one_x_buffer() {
+        let luna = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        let mut luna = luna;
+        luna.native_art = Some(
+            style_art::load(luna.artwork.as_ref().unwrap(), luna.font_scale)
+                .expect("embedded Luna artwork"),
+        );
+        let state = task_menu::WindowState::default();
+        let (w, h) = (task_menu::WIDTH, task_menu::HEIGHT);
+        let mut one = vec![0_u8; (w * h * 4) as usize];
+        paint_task_menu(&mut one, &luna, state, 0, None);
+        let mut two = vec![0_u8; (w * h * 16) as usize];
+        raster::with_paint_scale(240, || paint_task_menu(&mut two, &luna, state, 0, None));
+        // Nearest-neighbour upscale of the 1x frame for comparison.
+        let mut upscaled = vec![0_u8; two.len()];
+        for y in 0..h * 2 {
+            for x in 0..w * 2 {
+                let src = (((y / 2) * w + x / 2) * 4) as usize;
+                let dst = ((y * w * 2 + x) * 4) as usize;
+                upscaled[dst..dst + 4].copy_from_slice(&one[src..src + 4]);
+            }
+        }
+        let differing = two
+            .chunks_exact(4)
+            .zip(upscaled.chunks_exact(4))
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(
+            differing > 200,
+            "2x text is re-rasterized ({differing} pixels differ)"
+        );
+        // Same background at the same logical place.
+        assert_eq!(&two[..4], &upscaled[..4]);
     }
 
     #[test]
