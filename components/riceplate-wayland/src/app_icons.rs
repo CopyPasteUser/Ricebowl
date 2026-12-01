@@ -26,9 +26,11 @@ const CACHE_LIMIT: usize = 64;
 const THEMES: [&str; 3] = ["RiceHub-Luna-Icons", "hicolor", "Adwaita"];
 const SIZES: [u32; 6] = [16, 22, 24, 32, 48, 64];
 
-/// Straight-alpha 16 x 16 RGBA pixels.
+/// Straight-alpha 16 x 16 RGBA pixels, plus a 32 x 32 copy from the same
+/// source for task buttons painted at a buffer scale above 1 (P0-1).
 pub struct Icon {
     pub rgba: Vec<u8>,
+    pub rgba_2x: Vec<u8>,
     pub generic: bool,
 }
 
@@ -62,7 +64,26 @@ pub fn task_icon(app_id: &str) -> Rc<Icon> {
 }
 
 /// Blend into a Wayland ARGB8888 (little-endian B,G,R,A) canvas.
+/// `canvas_width`, `x` and `y` are logical; at a non-1 paint scale the
+/// 32 px copy is resampled onto the physical 16 x 16 logical tile.
 pub fn blit(canvas: &mut [u8], canvas_width: u32, x: u32, y: u32, icon: &Icon) {
+    let scale = crate::raster::paint_scale();
+    if scale != crate::raster::UNIT_SCALE {
+        let width = crate::raster::scale_len(canvas_width, scale);
+        let rows = if width == 0 {
+            0
+        } else {
+            (canvas.len() / 4 / width as usize) as u32
+        };
+        let n = SIZE * 2;
+        let rect = crate::raster::scaled_rect(x, y, SIZE, SIZE);
+        crate::raster::blit_rgba_px(canvas, (width, rows), rect, (n, n), |sx, sy| {
+            let at = ((sy * n + sx) * 4) as usize;
+            let p = &icon.rgba_2x[at..at + 4];
+            [p[0], p[1], p[2], p[3]]
+        });
+        return;
+    }
     for row in 0..SIZE {
         for col in 0..SIZE {
             let src = ((row * SIZE + col) * 4) as usize;
@@ -262,14 +283,14 @@ pub fn load_png(path: &Path) -> Option<Icon> {
         png::ColorType::Indexed => return None,
     };
     Some(Icon {
-        rgba: downscale(&rgba, n),
+        rgba: downscale(&rgba, n, SIZE as usize),
+        rgba_2x: downscale(&rgba, n, SIZE as usize * 2),
         generic: false,
     })
 }
 
-/// Alpha-weighted area average to 16 x 16 (nearest when upscaling).
-fn downscale(rgba: &[u8], n: usize) -> Vec<u8> {
-    let s = SIZE as usize;
+/// Alpha-weighted area average to `s` x `s` (nearest when upscaling).
+fn downscale(rgba: &[u8], n: usize, s: usize) -> Vec<u8> {
     let mut out = vec![0_u8; s * s * 4];
     for oy in 0..s {
         for ox in 0..s {
@@ -301,14 +322,23 @@ fn downscale(rgba: &[u8], n: usize) -> Vec<u8> {
 
 /// Original generic application glyph: a small window frame.
 pub fn generic() -> Icon {
-    let s = SIZE as usize;
+    Icon {
+        rgba: generic_pixels(1),
+        rgba_2x: generic_pixels(2),
+        generic: true,
+    }
+}
+
+/// The generic glyph drawn natively at `k` times 16 px (not resampled).
+fn generic_pixels(k: usize) -> Vec<u8> {
+    let s = SIZE as usize * k;
     let mut rgba = vec![0_u8; s * s * 4];
-    for y in 1..s - 1 {
-        for x in 1..s - 1 {
-            let edge = x == 1 || y == 1 || x == s - 2 || y == s - 2;
+    for y in k..s - k {
+        for x in k..s - k {
+            let edge = x < 2 * k || y < 2 * k || x >= s - 2 * k || y >= s - 2 * k;
             let color: [u8; 4] = if edge {
                 [0x1c, 0x3f, 0x95, 255]
-            } else if y < 5 {
+            } else if y < 5 * k {
                 [0x3a, 0x6e, 0xe0, 255]
             } else {
                 [0xf4, 0xf4, 0xee, 255]
@@ -316,10 +346,7 @@ pub fn generic() -> Icon {
             rgba[(y * s + x) * 4..][..4].copy_from_slice(&color);
         }
     }
-    Icon {
-        rgba,
-        generic: true,
-    }
+    rgba
 }
 
 #[cfg(test)]
@@ -430,6 +457,7 @@ mod tests {
         assert!(load_png(&junk).is_none());
         assert!(generic().generic);
         assert_eq!(generic().rgba.len(), 16 * 16 * 4);
+        assert_eq!(generic().rgba_2x.len(), 32 * 32 * 4);
         fs::remove_dir_all(root).unwrap();
     }
 

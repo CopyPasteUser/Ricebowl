@@ -22,6 +22,8 @@ const FONT_MAX: usize = 1024 * 1024;
 // A glyph occupies no more than 32x32 bytes at the two supported scales.
 const DYNAMIC_GLYPH_LIMIT: usize = 512;
 const SHAPED_LAYOUT_LIMIT: usize = 96;
+/// Largest face: a 15 px label at 4x buffer scale still fits.
+const MAX_FACE_PX: f32 = 64.0;
 
 pub struct IconPixels(pub Vec<u8>);
 
@@ -68,6 +70,9 @@ pub struct FontSprites {
     proportional: bool,
     /// Consult trusted system fonts for clusters neither bundled face covers.
     system_fallback: bool,
+    /// P0-1: the same face rasterized for the current non-1 buffer scale,
+    /// created on first use and replaced when the scale changes.
+    scaled: Mutex<Option<(u32, Arc<FontSprites>)>>,
 }
 
 /// One face's logical run: text plus `(byte offset, grapheme index)` pairs.
@@ -277,6 +282,7 @@ fn font_glyphs(
         // Only the shaped, proportional face may use system fonts; private
         // recipe faces keep their cell metrics and visible replacement.
         system_fallback: proportional,
+        scaled: Mutex::new(None),
     })
 }
 
@@ -438,8 +444,33 @@ pub fn paint_icon(canvas: &mut [u8], canvas_width: u32, asset: &IconPixels, at_x
     // texture must clip to the *actual* buffer, not panic the whole shell.
     // The canvas height is derived from the byte slice; callers cannot
     // accidentally pass an untrusted larger geometry here.
+    if asset.0.len() != 48 * 48 * 4 {
+        return;
+    }
+    let scale = crate::raster::paint_scale();
+    if scale != crate::raster::UNIT_SCALE {
+        // P0-1: the logical 48 px tile at the buffer scale. The canvas
+        // height is still derived from the byte slice.
+        let width = crate::raster::scale_len(canvas_width, scale);
+        let rows = if width == 0 {
+            0
+        } else {
+            (canvas.len() / 4 / width as usize) as u32
+        };
+        let rect = crate::raster::scaled_rect(at_x, at_y, 48, 48);
+        crate::raster::blit_rgba_px(canvas, (width, rows), rect, (48, 48), |x, y| {
+            let at = ((y * 48 + x) * 4) as usize;
+            [
+                asset.0[at],
+                asset.0[at + 1],
+                asset.0[at + 2],
+                asset.0[at + 3],
+            ]
+        });
+        return;
+    }
     let stride = canvas_width as usize;
-    if stride == 0 || asset.0.len() != 48 * 48 * 4 {
+    if stride == 0 {
         return;
     }
     let rows = canvas.len() / 4 / stride;
@@ -500,7 +531,7 @@ impl FontSprites {
     }
 
     fn with_parts(font: Arc<fontdue::Font>, source: Arc<Vec<u8>>, px: f32) -> FontSprites {
-        let px = px.clamp(6.0, 28.0);
+        let px = px.clamp(6.0, MAX_FACE_PX);
         // Only the visible '?' replacement is warmed up front.
         let mut glyphs = HashMap::new();
         if font.lookup_glyph_index('?') != 0 {
@@ -533,7 +564,68 @@ impl FontSprites {
             size: px,
             proportional: true,
             system_fallback: true,
+            scaled: Mutex::new(None),
         }
+    }
+
+    /// Bounded glyph mask size: `base` px at the historical sizes, growing
+    /// with a face rasterized for a larger buffer scale.
+    fn glyph_limit(&self, base: usize) -> usize {
+        if self.size <= 28.0 {
+            return base;
+        }
+        (base as f32 * self.size / 28.0).ceil() as usize
+    }
+
+    /// This face for a surface painted at `scale120` (P0-1). The parsed font
+    /// is shared; only a second, bounded glyph cache is created.
+    pub(crate) fn at_scale(&self, scale120: u32) -> Arc<FontSprites> {
+        let mut slot = self.scaled.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((cached, face)) = slot.as_ref() {
+            if *cached == scale120 {
+                return Arc::clone(face);
+            }
+        }
+        let factor = scale120 as f32 / crate::raster::UNIT_SCALE as f32;
+        let size = (self.size * factor).clamp(1.0, MAX_FACE_PX * 2.0);
+        let mut glyphs = HashMap::new();
+        for face in [FontFace::Primary, FontFace::Fallback] {
+            let font = self.font_for(face);
+            if font.lookup_glyph_index('?') != 0 {
+                let (metrics, pixels) = font.rasterize('?', size);
+                glyphs.insert(
+                    (face, '?'),
+                    Glyph {
+                        width: metrics.width as u32,
+                        height: metrics.height as u32,
+                        xmin: metrics.xmin,
+                        ymin: metrics.ymin,
+                        advance: metrics.advance_width,
+                        pixels,
+                    },
+                );
+            }
+        }
+        let face = Arc::new(FontSprites {
+            font: Arc::clone(&self.font),
+            source: Arc::clone(&self.source),
+            fallback: self.fallback,
+            cache: Mutex::new(GlyphCache {
+                glyphs,
+                dynamic: VecDeque::new(),
+                shaped: HashMap::new(),
+                shaped_dynamic: VecDeque::new(),
+                layouts: HashMap::new(),
+                layout_order: VecDeque::new(),
+            }),
+            cell: crate::raster::scale_len(self.cell, scale120),
+            size,
+            proportional: self.proportional,
+            system_fallback: self.system_fallback,
+            scaled: Mutex::new(None),
+        });
+        *slot = Some((scale120, Arc::clone(&face)));
+        face
     }
 
     fn font_for(&self, face: FontFace) -> &fontdue::Font {
@@ -842,7 +934,8 @@ impl FontSprites {
                 } else {
                     let font = self.font_for(item.face);
                     let bounds = font.metrics_indexed(item.index, self.size);
-                    if bounds.width <= 48 && bounds.height <= 48 {
+                    let limit = self.glyph_limit(48);
+                    if bounds.width <= limit && bounds.height <= limit {
                         let (metrics, pixels) = font.rasterize_indexed(item.index, self.size);
                         cache.insert_shaped(
                             key,
@@ -1129,6 +1222,22 @@ impl FontSprites {
         color: u32,
         bold: bool,
     ) {
+        let scale = crate::raster::paint_scale();
+        if scale != crate::raster::UNIT_SCALE {
+            // P0-1: logical position, glyphs rasterized at the buffer scale.
+            let face = self.at_scale(scale);
+            let s = |v: u32| crate::raster::scale_len(v, scale);
+            let (width, height, x, y) = (s(width), s(height), s(x), s(y));
+            crate::raster::with_paint_scale(crate::raster::UNIT_SCALE, || {
+                face.draw_dir(canvas, width, height, x, y, text, base, color, bold);
+                // Synthetic bold widens by one LOGICAL pixel at >= 1.5x.
+                if bold && scale >= 180 {
+                    let x = x.saturating_add(1);
+                    face.draw_dir(canvas, width, height, x, y, text, base, color, bold);
+                }
+            });
+            return;
+        }
         if let Some(layout) = self.shape_layout_dir(text, base) {
             self.paint_shaped(canvas, width, height, x, y, color, bold, &layout);
             return;
@@ -1160,7 +1269,8 @@ impl FontSprites {
             let key = (face, letter);
             if !cache.glyphs.contains_key(&key) && font.lookup_glyph_index(letter) != 0 {
                 let bounds = font.metrics(letter, self.size);
-                if bounds.width <= 32 && bounds.height <= 32 {
+                let limit = self.glyph_limit(32);
+                if bounds.width <= limit && bounds.height <= limit {
                     let (metrics, pixels) = font.rasterize(letter, self.size);
                     cache.insert_dynamic(
                         key,
@@ -1707,6 +1817,48 @@ mod tests {
             assert_eq!(&pixels[..4], &[0, 0, 0, 0]);
             assert!(pixels.chunks_exact(4).any(|rgba| rgba[3] == 255));
         }
+    }
+
+    /// P0-1: at a paint scale the face is re-rasterized (not stretched):
+    /// logical position and measure, ink spanning ~scale x the 1x ink.
+    #[test]
+    fn luna_face_paints_at_the_buffer_scale_from_logical_coordinates() {
+        let selection = ArtworkSelection {
+            font: Some("builtin-luna-ui".into()),
+            icons: [None, None, None],
+        };
+        let font = load(&selection, 1).unwrap().font.unwrap();
+        let ink = |canvas: &[u8], width: u32, height: u32| {
+            let columns: Vec<u32> = (0..width)
+                .filter(|&x| (0..height).any(|y| canvas[((y * width + x) * 4 + 3) as usize] != 0))
+                .collect();
+            (columns[0], *columns.last().unwrap())
+        };
+        let mut one = vec![0_u8; 120 * 24 * 4];
+        font.draw(&mut one, 120, 24, 10, 2, "Minimize", 0xffff_ffff, false);
+        let (l1, r1) = ink(&one, 120, 24);
+        for scale in [150_u32, 180, 240] {
+            let (w, h) = crate::raster::buffer_size((120, 24), scale);
+            let mut canvas = vec![0_u8; (w * h * 4) as usize];
+            crate::raster::with_paint_scale(scale, || {
+                font.draw(&mut canvas, 120, 24, 10, 2, "Minimize", 0xffff_ffff, false)
+            });
+            let (l, r) = ink(&canvas, w, h);
+            let f = scale as f32 / 120.0;
+            assert!(
+                (l as f32 - l1 as f32 * f).abs() <= 2.0 * f,
+                "{scale}: left {l}"
+            );
+            let span = (r - l) as f32 / (r1 - l1) as f32;
+            assert!(
+                (span - f).abs() < 0.12 * f,
+                "{scale}: ink span ratio {span}"
+            );
+            assert_eq!(font.at_scale(scale).size, font.size * f);
+        }
+        // The scaled face is cached once per scale and shares the outlines.
+        assert!(Arc::ptr_eq(&font.at_scale(240), &font.at_scale(240)));
+        assert!(font.at_scale(240).shares_source(&font));
     }
 
     #[test]

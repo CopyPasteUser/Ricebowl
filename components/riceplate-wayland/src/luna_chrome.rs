@@ -7,7 +7,11 @@
 //! or font from any operating system is used or imitated pixel for pixel.
 //! The shared hit rectangles are untouched: this module only paints.
 
-use crate::{panel_chrome::ButtonVisual, style_art::FontSprites};
+use crate::{
+    panel_chrome::ButtonVisual,
+    raster::{paint_factor, paint_scale, scale_len},
+    style_art::FontSprites,
+};
 
 /// Logical geometry of the Start capsule, exposed for tests and docs.
 pub const START_LEFT_RADIUS: f32 = 3.0;
@@ -117,6 +121,17 @@ pub fn shape(
     if w <= 0.0 || h <= 0.0 {
         return;
     }
+    // P0-1: logical geometry, rasterized at the surface's buffer scale.
+    let f = paint_factor();
+    let scale = paint_scale();
+    let (width, height) = (scale_len(width, scale), scale_len(height, scale));
+    let (x, y, w, h) = (x * f, y * f, w * f, h * f);
+    let corners = Corners {
+        tl: corners.tl * f,
+        tr: corners.tr * f,
+        br: corners.br * f,
+        bl: corners.bl * f,
+    };
     let x0 = x.floor().max(0.0) as u32;
     let y0 = y.floor().max(0.0) as u32;
     let x1 = ((x + w).ceil() as u32).min(width);
@@ -159,6 +174,10 @@ fn darken(color: u32, weight: f32) -> u32 {
 fn pane(canvas: &mut [u8], width: u32, height: u32, centre: (f32, f32), size: f32, color: u32) {
     let angle = -9.0_f32.to_radians();
     let (sin, cos) = angle.sin_cos();
+    let f = paint_factor();
+    let scale = paint_scale();
+    let (width, height) = (scale_len(width, scale), scale_len(height, scale));
+    let (centre, size) = ((centre.0 * f, centre.1 * f), size * f);
     let reach = size;
     let x0 = (centre.0 - reach).floor().max(0.0) as u32;
     let y0 = (centre.1 - reach).floor().max(0.0) as u32;
@@ -175,7 +194,7 @@ fn pane(canvas: &mut [u8], width: u32, height: u32, centre: (f32, f32), size: f3
                 0.0,
                 size,
                 size,
-                Corners::uniform(1.6),
+                Corners::uniform(1.6 * f),
             );
             let cover = (0.5 - d).clamp(0.0, 1.0);
             if cover > 0.0 {
@@ -244,16 +263,43 @@ fn italic_label(
     font: &FontSprites,
     pressed: bool,
 ) -> u32 {
-    let sized = font.resized(START_LABEL_PX);
-    let text_w = sized.measure_text(text) + 2;
-    let (sw, sh) = (text_w + 8, 22_u32);
+    // The returned width is logical; everything below is painted in
+    // physical buffer pixels with a face rasterized at the buffer scale.
+    let text_w = font.resized(START_LABEL_PX).measure_text(text) + 2;
+    let f = paint_factor();
+    let scale = paint_scale();
+    let px = |v: f32| (v * f).round() as u32;
+    let sized = font.resized(START_LABEL_PX * f);
+    let (sw, sh) = (sized.measure_text(text) + 2 + px(8.0), px(22.0));
     let mut scratch = vec![0_u8; (sw * sh * 4) as usize];
     for pixel in scratch.chunks_exact_mut(4) {
         pixel.copy_from_slice(&0xff00_0000_u32.to_le_bytes());
     }
-    sized.draw(&mut scratch, sw, sh, 2, 1, text, 0xffff_ffff, true);
-    // Second pass thickens the synthetic bold so the label reads as heavy.
-    sized.draw(&mut scratch, sw, sh, 3, 1, text, 0xffff_ffff, true);
+    crate::raster::with_paint_scale(crate::raster::UNIT_SCALE, || {
+        sized.draw(
+            &mut scratch,
+            sw,
+            sh,
+            px(2.0),
+            px(1.0),
+            text,
+            0xffff_ffff,
+            true,
+        );
+        // Second pass thickens the synthetic bold so the label reads as heavy.
+        sized.draw(
+            &mut scratch,
+            sw,
+            sh,
+            px(3.0),
+            px(1.0),
+            text,
+            0xffff_ffff,
+            true,
+        );
+    });
+    let (width, height) = (scale_len(width, scale), scale_len(height, scale));
+    let (x, baseline_top) = (x * f, px(baseline_top as f32));
     let coverage = |sx: f32, sy: u32| -> f32 {
         if sx < 0.0 || sy >= sh {
             return 0.0;
@@ -266,15 +312,16 @@ fn italic_label(
         let at = |xx: u32| f32::from(scratch[((sy * sw + xx) * 4 + 2) as usize]) / 255.0;
         at(i) * (1.0 - k) + at(i + 1) * k
     };
-    let shift = u32::from(pressed);
+    let shift = if pressed { px(1.0) } else { 0 };
+    let one = px(1.0) as i32;
     for (dx, dy, rgb, strength) in [
-        (1_i32, 1_i32, [10.0_f32, 52.0, 14.0], 0.85_f32),
+        (one, one, [10.0_f32, 52.0, 14.0], 0.85_f32),
         (0, 0, [255.0, 255.0, 255.0], 1.0),
     ] {
         for row in 0..sh {
             // Shear of 0.22 px per row about the lower third of the line.
-            let skew = (15.0 - row as f32) * 0.22;
-            for col in 0..sw + 4 {
+            let skew = (15.0 * f - row as f32) * 0.22;
+            for col in 0..sw + px(4.0) {
                 let c = coverage(col as f32 - skew, row);
                 if c > 0.01 {
                     let px = x as i32 + col as i32 + dx + shift as i32;
@@ -544,6 +591,37 @@ mod tests {
             pixel.copy_from_slice(&TASKBAR_BODY.to_le_bytes());
         }
         canvas
+    }
+
+    #[test]
+    fn start_capsule_is_rasterized_at_the_paint_scale() {
+        let (w, h) = (120_u32, 30_u32);
+        let mut one = blank(w, h);
+        start_button(&mut one, w, h, 0, 100, ButtonVisual::Normal, "start", None);
+        let mut two = blank(w * 2, h * 2);
+        crate::raster::with_paint_scale(240, || {
+            start_button(&mut two, w, h, 0, 100, ButtonVisual::Normal, "start", None)
+        });
+        // Same art at the same logical place: body green at logical (3, 15).
+        let (a, b) = (px(&one, w, 3, 15), px(&two, w * 2, 6, 30));
+        assert!(b[1] > b[0] && b[1] > b[2], "{b:?}");
+        assert!(
+            a.iter().zip(b).all(|(x, y)| x.abs_diff(y) < 24),
+            "{a:?} {b:?}"
+        );
+        // The right-hand curve has 2x as many anti-aliased edge pixels, so it
+        // is a finer curve and not a stretched 1x one.
+        let edge = |c: &[u8], width: u32, height: u32| {
+            (0..height)
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let p = px(c, width, x, y);
+                    let q = px(&blank(1, 1), 1, 0, 0);
+                    p != q && p[1] < 150 && p[1] > 70 && x > width / 2
+                })
+                .count()
+        };
+        assert!(edge(&two, w * 2, h * 2) > edge(&one, w, h));
     }
 
     #[test]

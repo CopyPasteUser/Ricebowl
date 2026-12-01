@@ -785,6 +785,29 @@ pub fn paint_icon(
     y: u32,
     icon: &Icon,
 ) {
+    let scale = crate::raster::paint_scale();
+    if scale != crate::raster::UNIT_SCALE {
+        // P0-1: sample the item's own (often larger) pixmap straight onto
+        // the physical 20 x 20 logical tile, as an opaque tile like below.
+        let s = |v: u32| crate::raster::scale_len(v, scale);
+        let (width, height) = (s(canvas_width), s(canvas_height));
+        let rect = crate::raster::scaled_rect(x, y, 20, 20);
+        if icon.argb.len() < (icon.width * icon.height * 4) as usize {
+            return;
+        }
+        crate::raster::blit_rgba_px(
+            canvas,
+            (width, height),
+            rect,
+            (icon.width, icon.height),
+            |sx, sy| {
+                let at = ((sy * icon.width + sx) * 4) as usize;
+                let p = &icon.argb[at..at + 4];
+                [p[1], p[2], p[3], p[0]]
+            },
+        );
+        return;
+    }
     for dy in 0..20 {
         for dx in 0..20 {
             let tx = x + dx;
