@@ -405,6 +405,37 @@ Status (lane S):
 | **P1-10 Defaults and autostart** | C + S | M | O-1 | Default-apps page (browser, mail, file manager, terminal via `mimeapps.list` and `x-terminal-emulator`); XDG autostart for `OnlyShowIn`/`NotShowIn`-filtered entries if O-1 says yes | XDG specs | Unit: filter matrix | user's own autostarts run (or a documented "no") |
 | **P1-11 Single-instance Control Panel** | C | S | — | A second `--page` request re-points the open window | private socket | Unit + GTK test | one window |
 
+Status (lane S, Phase 1):
+
+* P1-7, 2026-12-01: done. Luna rc binds `Print` -> `ricebowl de screenshot` (the
+  base-rc `Print` clipboard bind is replaced and restored on disable) and
+  `A-Print` -> `--window`. The shot is saved to
+  `XDG_PICTURES_DIR/Bildschirmfotos/Bildschirmfoto <date> <time>.png` (from
+  `user-dirs.dirs`, else `~/Pictures`), copied to the clipboard (a missing
+  `wl-copy` is stated in the balloon) and announced by a "Bildschirmfoto
+  gespeichert" balloon whose Open action opens the picture. Unit tests plus
+  `smoke_luna_screenshot.sh` on labwc 0.7.1 (temp HOME, headless): Print via
+  `wtype` produces a PNG, the same bytes on the clipboard, the balloon request.
+  **Platform difference:** labwc 0.7.1 exposes no active-window geometry, so
+  Alt+Print is a `slurp` rectangle the user drags over the window (silent on
+  cancel, a critical balloon when `slurp` is missing; `slurp` is not installed
+  on the CI host, so that path is unit-tested only). Open action on a real
+  Mako click is not captured in the smoke (notify-send is a recording shim).
+* P1-6, 2026-12-01: done in software, hardware check open (P3-5).
+  `ricebowl de drive-watch` (`udisks_watch.py`, started by `session.py` when
+  `session_services.drive_watch` finds udisks2, gdbus, busctl, notify-send;
+  otherwise a setup notice) blocks on `gdbus monitor` for udisks2
+  `InterfacesAdded/Removed`: no timer. A removable filesystem (not system or
+  hidden) gets "Wechseldatenträger erkannt" with Open (udisks Mount, then
+  `gio open`) and Eject (Unmount, then Eject/PowerOff; a refusal such as busy is
+  shown). `ricebowl de computer` and RicePlate's My Computer open
+  `computer:///` when GVfs ships its computer backend, else `/` with an honest
+  "not available" balloon on the CLI path. Unit tests use a fake bus; **open:**
+  no real udisksd or stick here, so the 2 s plug-to-balloon acceptance, the real
+  `busctl --json` reply shapes and the Mako Open/Eject click are unverified;
+  the Rust `luna_places.rs` tweak was only compiled/tested where noted in the
+  commit message.
+
 Parallel set after Phase 0: P1-2 (U), P1-4 (C), P1-6 (S), P1-7 (S, different
 files from P1-6), then P1-1 (touches U and C files, so it runs alone or is
 split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.

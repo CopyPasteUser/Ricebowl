@@ -47,7 +47,18 @@ fn choose_media(home: &Path, preferred: Option<PathBuf>, name: &str) -> Option<P
     conventional.is_dir().then_some(conventional)
 }
 
+/// GVfs' `computer` backend (drives, USB sticks and mounts as one view).
+/// Present only when the gvfs package ships it; probed on click, never resident.
+const GVFS_COMPUTER_MOUNT: &str = "/usr/share/gvfs/mounts/computer.mount";
+
 fn location_command(action: &str) -> Option<Command> {
+    if action == "computer" && Path::new(GVFS_COMPUTER_MOUNT).is_file() {
+        // P1-6: the real drive view. RiceField only takes local folders, so
+        // the user's default GVfs-aware handler opens this one.
+        let mut command = Command::new("gio");
+        command.arg("open").arg("computer:///");
+        return Some(command);
+    }
     if action == "network" {
         // GVfs owns network discovery, SMB/SFTP mounts and authentication.
         // Never enumerate, mount, or synthesize remote hosts in RicePlate.
@@ -64,8 +75,8 @@ fn location_command(action: &str) -> Option<Command> {
         return Some(command);
     }
     let directory = match action {
-        // Root is always browsable even when a GVfs 'computer:///' backend is
-        // absent. This intentionally does not pretend to provide an XP drive UI.
+        // Without GVfs' computer backend the root stays browsable; this
+        // intentionally does not pretend to provide an XP drive UI.
         "computer" => PathBuf::from("/"),
         "documents" => {
             let home = env::var_os("HOME").map(PathBuf::from)?;
@@ -200,6 +211,11 @@ mod tests {
     fn xp_ricefield_uses_real_theme_and_separate_window_for_local_places_only() {
         for action in ["computer", "documents", "pictures", "music"] {
             if let Some(gio) = location_command(action) {
+                if gio.get_args().any(|arg| arg == "computer:///") {
+                    // GVfs drive view: not a local folder, RiceField declines it.
+                    assert!(ricefield_command(action, &gio).is_none());
+                    continue;
+                }
                 let cmd = ricefield_command(action, &gio)
                     .expect("existing local location accepted by RiceField");
                 assert_eq!(cmd.get_program(), "ricefield");
@@ -280,12 +296,17 @@ mod tests {
     fn computer_is_a_fixed_gio_location_without_shell() {
         let command = location_command("computer").expect("fixed computer launcher");
         assert_eq!(command.get_program(), "gio");
+        let target = if Path::new(GVFS_COMPUTER_MOUNT).is_file() {
+            "computer:///" // P1-6: GVfs drive view when its backend is installed
+        } else {
+            "/"
+        };
         assert_eq!(
             command
                 .get_args()
                 .map(|s| s.to_string_lossy().into_owned())
                 .collect::<Vec<_>>(),
-            vec!["open".to_owned(), "/".to_owned()]
+            vec!["open".to_owned(), target.to_owned()]
         );
         assert!(location_command("logout").is_none());
         assert!(location_command("desktop:untrusted.desktop").is_none());

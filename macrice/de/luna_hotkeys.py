@@ -27,6 +27,7 @@ LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
 * XF86PowerOff: the energy policy's power-button choice (default: the Turn Off
   dialog; never an immediate power off). logind's own handling is inhibited
   by the session, see ``energy_policy``.
+* P1-7: Print / A-Print run ``ricebowl de screenshot`` (``--window``).
 * A-F3: labwc's default ``bemenu-run`` is masked with ``None`` (dead without
   bemenu; XP has no Alt+F3 binding).
 * P0-3: labwc defaults that steal application keys (Alt+Arrows is browser
@@ -60,7 +61,13 @@ LOCK_COMMAND = "ricebowl de lock"
 # Base-rc Super binds re-keyed for Luna: {base key: (Luna key, command)}.
 _MOVED = {"W-l": ("C-A-l", LOCK_COMMAND), "W-Return": ("C-A-Return", "foot"),
           "W-space": ("C-A-space", "fuzzel")}
+# Base-rc bind Luna replaces on the same key (restored on disable).
+_REPLACED = {"Print": "ricebowl de shot --clipboard"}
 CONTROL_PANEL = "ricebowl de settings --luna"
+# P1-7: Print saves the screen to Bildschirmfotos and copies it; Alt+Print
+# is the window shot (a slurp-picked rectangle on labwc 0.7, see capture.py).
+SCREENSHOT = "ricebowl de screenshot"
+SCREENSHOT_WINDOW = "ricebowl de screenshot --window"
 # Installed task managers, in order of preference (fixed executable names).
 TASK_MANAGERS = ("gnome-system-monitor", "xfce4-taskmanager", "mate-system-monitor", "lxtask")
 
@@ -101,7 +108,8 @@ def bindings(which: Callable[[str], str | None] = shutil.which,
     result = [_execute(key, _COMMAND_PREFIX + request) for key, request in _SHORTCUTS]
     result += [_execute(new, command) for new, command in _MOVED.values()]
     result += [_for_each("C-A-m", "Iconify"), _for_each("C-A-S-m", "Focus"),
-               _execute("C-A-Pause", CONTROL_PANEL)]
+               _execute("C-A-Pause", CONTROL_PANEL),
+               _execute("Print", SCREENSHOT), _execute("A-Print", SCREENSHOT_WINDOW)]
     result += [_none(key) for key in MASKED_DEFAULTS]
     manager = task_manager(which)
     if manager is not None:
@@ -164,6 +172,9 @@ def _remove_owned(root: ET.Element) -> bool:
         for old, (new, command) in _MOVED.items():
             if not any(b.get("key") == old for b in keyboard.findall("keybind")):
                 keyboard.append(_execute(old, command))
+        for key, command in _REPLACED.items():
+            if not any(b.get("key") == key for b in keyboard.findall("keybind")):
+                keyboard.append(_execute(key, command))
     return removed
 
 

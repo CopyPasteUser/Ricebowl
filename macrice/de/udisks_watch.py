@@ -1,0 +1,256 @@
+"""Event-driven removable-drive balloons from udisks2 (P1-6, no polling).
+
+One resident process blocks on ``gdbus monitor`` for the udisks2
+``InterfacesAdded`` / ``InterfacesRemoved`` signals. A newly plugged USB stick
+or card (a filesystem on a removable drive; never a system or hidden volume)
+gets one balloon "Wechseldatenträger erkannt" with Open and Eject. Open mounts
+through udisks when needed and then opens the folder; Eject unmounts and asks
+the drive to eject or power off, and reports a refusal (busy, denied) as is.
+
+Everything real goes through the small ``Bus`` interface so tests can supply a
+fake. The real bus uses ``gdbus`` (signals) and ``busctl --json`` (property
+reads and method calls); each is one short-lived child per event, never a
+timer. Without them the watcher says so once and exits.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+import threading
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+SERVICE = "org.freedesktop.UDisks2"
+ROOT = "/org/freedesktop/UDisks2"
+_SIGNAL = re.compile(r"ObjectManager\.(InterfacesAdded|InterfacesRemoved) \(objectpath "
+                     r"'(/org/freedesktop/UDisks2/block_devices/[A-Za-z0-9_]+)'")
+_INTERFACE = re.compile(r"org\.freedesktop\.UDisks2\.[A-Za-z]+")
+TITLE = "Wechseldatenträger erkannt"
+
+
+class BusError(RuntimeError):
+    """A udisks call failed; the message is shown to the user as is."""
+
+
+class Bus(Protocol):
+    def signals(self) -> Iterator[tuple[str, str, list[str]]]: ...
+    def get_all(self, path: str, interface: str) -> dict[str, Any]: ...
+    def call(self, path: str, interface: str, method: str) -> Any: ...
+
+
+def parse_signals(lines: Iterable[str]) -> Iterator[tuple[str, str, list[str]]]:
+    """``gdbus monitor`` lines to (``added``/``removed``, block object path, interfaces)."""
+    for line in lines:
+        match = _SIGNAL.search(line)
+        if match:
+            kind = "added" if match.group(1) == "InterfacesAdded" else "removed"
+            yield kind, match.group(2), sorted(set(_INTERFACE.findall(line)))
+
+
+def _plain(value: Any) -> Any:
+    """busctl ``--json`` ``{"type", "data"}`` values to plain Python."""
+    if isinstance(value, dict) and set(value) == {"type", "data"}:
+        data = _plain(value["data"])
+        if value["type"] == "ay" and isinstance(data, list):
+            return bytes(data).rstrip(b"\0").decode("utf-8", "replace")
+        if value["type"] == "aay" and isinstance(data, list):
+            return [bytes(item).rstrip(b"\0").decode("utf-8", "replace") if isinstance(item, list)
+                    else item for item in data]
+        return data
+    if isinstance(value, dict):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_plain(item) for item in value]
+    return value
+
+
+class GdbusBus:
+    """The real system bus through gdbus and busctl; no Python D-Bus binding needed."""
+
+    def __init__(self, gdbus: str, busctl: str,
+                 popen: Callable[..., subprocess.Popen] = subprocess.Popen,
+                 run: Callable[..., subprocess.CompletedProcess] = subprocess.run):
+        self._gdbus, self._busctl, self._popen, self._run = gdbus, busctl, popen, run
+        self._monitor: subprocess.Popen | None = None
+
+    def signals(self) -> Iterator[tuple[str, str, list[str]]]:
+        self._monitor = self._popen(
+            [self._gdbus, "monitor", "--system", "--dest", SERVICE, "--object-path", ROOT],
+            stdout=subprocess.PIPE, text=True, stdin=subprocess.DEVNULL)
+        try:
+            yield from parse_signals(self._monitor.stdout)
+        finally:
+            self._monitor.terminate()
+
+    def _busctl_call(self, *args: str) -> Any:
+        try:
+            done = self._run([self._busctl, "--system", "--json=short", "call", SERVICE, *args],
+                             capture_output=True, text=True, timeout=30, check=False)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise BusError(str(exc)) from exc
+        if done.returncode != 0:
+            raise BusError((done.stderr.strip().splitlines() or ["udisks call failed"])[-1])
+        try:
+            data = json.loads(done.stdout)["data"]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise BusError("unreadable udisks reply") from exc
+        return _plain(data)
+
+    def get_all(self, path: str, interface: str) -> dict[str, Any]:
+        data = self._busctl_call(path, "org.freedesktop.DBus.Properties", "GetAll", "s", interface)
+        return data[0] if data and isinstance(data[0], dict) else {}
+
+    def call(self, path: str, interface: str, method: str) -> Any:
+        return self._busctl_call(path, interface, method, "a{sv}", "0")
+
+
+@dataclass(frozen=True)
+class Volume:
+    path: str
+    label: str
+    size: int
+    drive: str
+    mountpoints: tuple[str, ...]
+
+
+def describe(bus: Bus, path: str) -> Volume | None:
+    """The volume at a block device path when it is a removable filesystem, else None."""
+    try:
+        block = bus.get_all(path, SERVICE + ".Block")
+        if (block.get("IdUsage") != "filesystem" or block.get("HintSystem")
+                or block.get("HintIgnore")):
+            return None
+        drive_path = str(block.get("Drive", "/"))
+        drive = bus.get_all(drive_path, SERVICE + ".Drive") if drive_path != "/" else {}
+        if not (drive.get("Removable") or drive.get("ConnectionBus") == "usb"):
+            return None
+        filesystem = bus.get_all(path, SERVICE + ".Filesystem")
+    except BusError:
+        return None
+    label = str(block.get("IdLabel") or "") or str(drive.get("Model") or "") or "Wechseldatenträger"
+    return Volume(path, label, int(block.get("Size") or 0), drive_path,
+                  tuple(str(item) for item in filesystem.get("MountPoints", []) if item))
+
+
+def size_text(size: int) -> str:
+    if size <= 0:
+        return ""
+    value = float(size)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if value < 1000 or unit == "TB":
+            text = f"{value:.1f}".replace(".", ",").removesuffix(",0") \
+                if unit != "B" and value < 100 else f"{value:.0f}"
+            return f"{text} {unit}"
+        value /= 1000
+    return ""
+
+
+def open_volume(bus: Bus, volume: Volume, opener: Callable[[str], object]) -> str:
+    """Mount through udisks when needed, then open the folder. Returns the mount point."""
+    current = describe(bus, volume.path)
+    mountpoints = current.mountpoints if current else volume.mountpoints
+    if mountpoints:
+        point = mountpoints[0]
+    else:
+        point = str(bus.call(volume.path, SERVICE + ".Filesystem", "Mount")[0])
+    opener(point)
+    return point
+
+
+def eject_volume(bus: Bus, volume: Volume) -> str:
+    """Unmount, then eject or power off the drive. Returns what happened, in German."""
+    current = describe(bus, volume.path)
+    if current is not None and current.mountpoints:
+        bus.call(volume.path, SERVICE + ".Filesystem", "Unmount")
+    if volume.drive != "/":
+        drive = bus.get_all(volume.drive, SERVICE + ".Drive")
+        if drive.get("Ejectable"):
+            bus.call(volume.drive, SERVICE + ".Drive", "Eject")
+        elif drive.get("CanPowerOff"):
+            bus.call(volume.drive, SERVICE + ".Drive", "PowerOff")
+    return f"{volume.label} kann jetzt entfernt werden."
+
+
+def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
+          opener: Callable[[str], object], *,
+          spawn: Callable[[Callable[[], None]], object] | None = None,
+          say: Callable[[str, str], object] | None = None) -> None:
+    """Balloon once per plugged removable volume until the signal stream ends.
+
+    ``notify(title, body, actions)`` blocks until the balloon closes and
+    returns the chosen action key (or None); each runs on its own daemon
+    thread so a lingering balloon never delays the next plug event.
+    """
+    if spawn is None:
+        def spawn(target: Callable[[], None]) -> object:
+            thread = threading.Thread(target=target, daemon=True)
+            thread.start()
+            return thread
+    if say is None:
+        def say(title: str, body: str) -> None:
+            notify(title, body, [])
+
+    def balloon(volume: Volume) -> None:
+        body = volume.label + (f" ({size_text(volume.size)})" if volume.size else "")
+        choice = notify(TITLE, body, ["open=Öffnen", "eject=Auswerfen"])
+        try:
+            if choice == "open":
+                open_volume(bus, volume, opener)
+            elif choice == "eject":
+                say("Wechseldatenträger", eject_volume(bus, volume))
+        except (BusError, OSError, IndexError, TypeError) as exc:
+            action = "Öffnen" if choice == "open" else "Auswerfen"
+            say("Wechseldatenträger", f"{action} fehlgeschlagen: {exc}")
+
+    seen: set[str] = set()
+    for kind, path, interfaces in bus.signals():
+        if kind == "removed":
+            seen.discard(path)
+        elif SERVICE + ".Filesystem" in interfaces and path not in seen:
+            volume = describe(bus, path)
+            if volume is not None:
+                seen.add(path)
+                spawn(lambda volume=volume: balloon(volume))
+
+
+def run(which: Callable[[str], str | None] = shutil.which,
+        popen: Callable[..., subprocess.Popen] = subprocess.Popen) -> int:
+    gdbus, busctl, send = which("gdbus"), which("busctl"), which("notify-send")
+    missing = [name for name, found in (("libglib2.0-bin (gdbus)", gdbus),
+                                        ("systemd (busctl)", busctl),
+                                        ("libnotify-bin (notify-send)", send)) if not found]
+    if missing:
+        print("RiceBowl: removable-drive balloons unavailable: install " + ", ".join(missing),
+              file=sys.stderr)
+        return 3
+
+    def notify(title: str, body: str, actions: list[str]) -> str | None:
+        argv = [send, "--app-name=RiceBowl", "--icon=drive-removable-media"]
+        if actions:
+            argv.append("--wait")
+            argv += [f"--action={item}" for item in actions]
+        try:
+            done = subprocess.run([*argv, title, body], stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, timeout=3600, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return done.stdout.strip() or None if actions else None
+
+    def opener(point: str) -> None:
+        if which("gio"):
+            subprocess.Popen([which("gio"), "open", point], stdin=subprocess.DEVNULL,
+                             start_new_session=True)
+        elif which("xdg-open"):
+            subprocess.Popen([which("xdg-open"), point], stdin=subprocess.DEVNULL,
+                             start_new_session=True)
+        else:
+            raise OSError("weder gio noch xdg-open ist installiert")
+
+    watch(GdbusBus(gdbus, busctl, popen), notify, opener)
+    print("RiceBowl: udisks2 monitor ended (udisks2 not running or unreachable); "
+          "removable-drive balloons stopped", file=sys.stderr)
+    return 1

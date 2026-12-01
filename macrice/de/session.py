@@ -1412,6 +1412,15 @@ def shell(
                 else:
                     notices.append("Low-battery warnings are unavailable: install "
                                    "libglib2.0-bin (gdbus) and libnotify-bin (notify-send).")
+                start_drives, drive_notice = session_services.drive_watch(which)
+                if start_drives:
+                    _spawn_optional_process(
+                        "removable-drive watcher",
+                        [sys.executable, str(project_root() / "launcher.py"),
+                         "de", "drive-watch"],
+                        env=env, spawn=spawn, background=background)
+                elif drive_notice:
+                    notices.append(drive_notice)
                 notices = energy_notices + notices
                 for line in notices:
                     print(f"RiceBowl: {line}", file=sys.stderr)

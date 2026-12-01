@@ -56,10 +56,10 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertNotIn("W-l", commands)
         self.assertEqual(commands["C-A-Return"], "foot")
         self.assertNotIn("W-Return", commands)
-        self.assertEqual(commands["Print"], "ricebowl de shot --clipboard")
+        self.assertEqual(commands["Print"], "ricebowl de screenshot")  # P1-7 replaces the base bind
         self.assertEqual(set(commands) - set(luna_hotkeys.commands(raw)),
                          {"C-A-d", "C-A-e", "C-A-r", "C-A-l", "C-A-f", "Super_L", "C-Escape", "C-A-Pause",
-                          "C-A-Return", "C-A-space", "XF86PowerOff"}
+                          "C-A-Return", "C-A-space", "XF86PowerOff", "A-Print"}
                          | ({"C-S-Escape"} if luna_hotkeys.task_manager() else set()))
         self.assertEqual(luna_hotkeys.render(result, True), result)
         # XML serialization deliberately discards the original declaration

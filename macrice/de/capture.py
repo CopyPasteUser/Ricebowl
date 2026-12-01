@@ -12,7 +12,9 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
+import time
 import zlib
 from pathlib import Path
 
@@ -156,3 +158,131 @@ def copy_to_clipboard(*, mode: str = "full", monitor: str | None = None) -> dict
     report["destination"] = "clipboard"
     report["clipboard_updated"] = True
     return report
+
+
+# ---------------------------------------------------------------------------
+# P1-7: the Print / Alt+Print screenshot keys (Luna session)
+# ---------------------------------------------------------------------------
+
+FOLDER_NAME = "Bildschirmfotos"
+_USER_DIRS = re.compile(r'^XDG_PICTURES_DIR=(?:"([^"\n]*)"|(\S+))\s*$', re.MULTILINE)
+# Opens the picture only after the balloon's Open action was chosen.
+_BALLOON_SCRIPT = (
+    'file=$1; shift; answer=$("$@" </dev/null) || exit 0; [ "$answer" = open ] || exit 0; '
+    'if command -v xdg-open >/dev/null 2>&1; then exec xdg-open "$file"; fi; '
+    'exec gio open "$file"')
+
+
+def pictures_dir(environ: dict[str, str] | None = None) -> Path | None:
+    """``$XDG_PICTURES_DIR`` from the user's ``user-dirs.dirs``; ``~/Pictures`` otherwise."""
+    env = os.environ if environ is None else environ
+    home = env.get("HOME")
+    if not home or not os.path.isabs(home):
+        return None
+    configured = env.get("XDG_CONFIG_HOME")
+    config = Path(configured) if configured and os.path.isabs(configured) else Path(home) / ".config"
+    try:
+        text = (config / "user-dirs.dirs").read_text(encoding="utf-8")[:65_536]
+    except (OSError, UnicodeDecodeError):
+        text = ""
+    match = _USER_DIRS.search(text)
+    if match:
+        value = (match.group(1) or match.group(2) or "").replace("$HOME", home)
+        if os.path.isabs(value) and value.rstrip("/") != home.rstrip("/"):
+            return Path(value)
+    return Path(home) / "Pictures"
+
+
+def screenshot_path(now: time.struct_time | None = None,
+                    environ: dict[str, str] | None = None) -> Path:
+    """A fresh ``Bildschirmfoto <date> <time>[ (n)].png`` in the screenshot folder."""
+    base = pictures_dir(environ)
+    if base is None:
+        raise CaptureError("invalid_capture_request")
+    folder = base / FOLDER_NAME
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise CaptureError("invalid_capture_request") from exc
+    stamp = time.strftime("%Y-%m-%d %H.%M.%S", now or time.localtime())
+    candidate = folder / f"Bildschirmfoto {stamp}.png"
+    number = 1
+    while os.path.lexists(candidate):
+        number += 1
+        candidate = folder / f"Bildschirmfoto {stamp} ({number}).png"
+    return candidate
+
+
+def balloon(title: str, body: str, *, open_file: Path | None = None, icon: str = "camera-photo",
+            urgency: str = "normal", popen=subprocess.Popen) -> bool:
+    """One Mako balloon; with ``open_file`` an Open action that opens the picture.
+
+    The waiting ``notify-send --wait`` lives in a detached ``sh`` so the key
+    handler returns at once. False when notify-send is missing.
+    """
+    send = shutil.which("notify-send")
+    if not send:
+        return False
+    argv = [send, "--app-name=RiceBowl", f"--urgency={urgency}", f"--icon={icon}"]
+    if open_file is None:
+        argv += [title, body]
+    else:
+        argv += ["--wait", "--action=open=Öffnen", title, body]
+        argv = ["sh", "-c", _BALLOON_SCRIPT, "sh", str(open_file), *argv]
+    try:
+        popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return False
+    return True
+
+
+def _copy_file(path: Path) -> bool:
+    wl_copy = shutil.which("wl-copy")
+    if not wl_copy:
+        return False
+    try:
+        with path.open("rb") as pixels:
+            subprocess.run([wl_copy, "--type", "image/png"], stdin=pixels,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=30, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
+
+
+_GERMAN_ERRORS = {
+    "capture_unavailable": "Es wird eine Wayland-Sitzung und grim benötigt.",
+    "capture_failed": "Der Bildschirm konnte nicht aufgenommen werden.",
+    "selection_unavailable": "Die Fensterauswahl benötigt slurp (nicht installiert).",
+    "invalid_selection": "Die Auswahl war ungültig.",
+    "invalid_capture_request": "Der Ordner Bildschirmfotos kann nicht angelegt werden.",
+}
+
+
+def take_screenshot(*, window: bool = False, environ: dict[str, str] | None = None) -> int:
+    """Print: whole screen; Alt+Print: one window. Saves, copies, then says so.
+
+    labwc 0.7 exposes no active-window geometry, so the window shot is a
+    slurp rectangle the user drags over the window (never a guess). A
+    cancelled selection is silent. Exit 0 saved, 2 failed, 3 cancelled.
+    """
+    try:
+        target = screenshot_path(environ=environ)
+        report = capture(target, mode="region" if window else "full")
+    except CaptureError as exc:
+        if exc.code == "selection_cancelled":
+            return 3
+        print(f"RiceBowl: screenshot failed: {exc}", file=sys.stderr)
+        balloon("Bildschirmfoto nicht gespeichert",
+                _GERMAN_ERRORS.get(exc.code, "Die Aufnahme ist fehlgeschlagen."),
+                icon="dialog-error", urgency="critical")
+        return 2
+    copied = _copy_file(target)
+    body = f"{target.name}\nOrdner: {target.parent}"
+    body += ("\nAuch in der Zwischenablage." if copied else
+             "\nNicht in die Zwischenablage kopiert (wl-clipboard fehlt oder Fehler).")
+    balloon("Bildschirmfoto gespeichert", body, open_file=target)
+    print(f"RiceBowl: screenshot {report['path']} ({report['width']}x{report['height']})",
+          file=sys.stderr)
+    return 0

@@ -85,7 +85,7 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "power",
-        "energy", "battery-watch"))
+        "energy", "battery-watch", "screenshot", "drive-watch", "computer"))
     de.add_argument("--query", action="store_true",
                     help="de power: read-only logind Turn Off options as JSON")
     de.add_argument("--action", dest="power_action",
@@ -157,6 +157,8 @@ def parser() -> argparse.ArgumentParser:
     de.add_argument("--shot-mode", choices=("full", "output", "region"),
                     help="RiceShot capture: full desktop, named output or interactive region")
     de.add_argument("--monitor", help="Wayland output name for de shot --shot-mode output")
+    de.add_argument("--window", action="store_true",
+                    help="de screenshot: Alt+Print window shot (drag a slurp rectangle over the window)")
     de.add_argument("--clipboard", action="store_true",
                     help="RiceShot: copy the PNG selection to Wayland clipboard instead of saving")
     de.add_argument("--clip-op", choices=("watch", "status", "list", "copy", "clear",
@@ -283,6 +285,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.action != "shot" and (args.shot_mode is not None or args.monitor is not None
                                           or args.clipboard):
                 raise ValueError("--shot-mode, --monitor and --clipboard only apply to de shot")
+            if args.action != "screenshot" and args.window:
+                raise ValueError("--window only applies to de screenshot")
             if args.action != "clip" and (args.clip_op is not None or args.clip_index is not None):
                 raise ValueError("--clip-op/--clip-index only apply to de clip")
             if (args.action not in ("recipe-init", "recipe-export", "taskotto-export",
@@ -985,6 +989,19 @@ def main(argv: list[str] | None = None) -> int:
                     return 0 if code == "cancelled" else 2
                 print(json.dumps(report))
                 return 0
+            if args.action in ("screenshot", "drive-watch", "computer"):
+                if args.nested or args.recipe or args.panel != "waybar" or args.json or args.output:
+                    raise ValueError(f"de {args.action} takes no other options")
+                if args.action == "screenshot":
+                    from .de.capture import take_screenshot
+                    return take_screenshot(window=args.window)
+                if args.action == "drive-watch":
+                    from .de import udisks_watch
+                    return udisks_watch.run()
+                from .de import drive_view
+                from .de.capture import balloon
+                return drive_view.open_computer(notify=lambda title, body: balloon(
+                    title, body, icon="computer"))
             if args.action == "battery-watch":
                 from .de import battery_watch
                 return battery_watch.run()

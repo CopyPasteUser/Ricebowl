@@ -79,6 +79,28 @@ def plan(which: Callable[[str], str | None], *, bluetooth: bool | None = None,
     return services, notices
 
 
+UDISKS_DAEMONS = ("/usr/libexec/udisks2/udisksd", "/usr/lib/udisks2/udisksd",
+                  "/usr/lib/x86_64-linux-gnu/udisks2/udisksd")
+
+
+def drive_watch(which: Callable[[str], str | None],
+                is_exec: Callable[[str], bool] = _is_exec) -> tuple[bool, str | None]:
+    """(start the udisks2 drive watcher?, honest notice when it cannot run).
+
+    The watcher needs udisks2 itself plus gdbus, busctl and notify-send; the
+    session starts it as ``ricebowl de drive-watch`` (event-driven, no polling).
+    """
+    missing = [label for label, present in (
+        ("udisks2", bool(which("udisksctl")) or any(is_exec(path) for path in UDISKS_DAEMONS)),
+        ("libglib2.0-bin (gdbus)", bool(which("gdbus"))),
+        ("systemd (busctl)", bool(which("busctl"))),
+        ("libnotify-bin (notify-send)", bool(which("notify-send")))) if not present]
+    if missing:
+        return False, ("Removable-drive balloons are unavailable: install "
+                       + ", ".join(missing) + ".")
+    return True, None
+
+
 _NOTICE_STATE = "setup-notice.json"
 
 
