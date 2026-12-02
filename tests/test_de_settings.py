@@ -21,7 +21,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         self.assertEqual(set(keys), {
             "network", "audio", "notifications", "bluetooth", "displays", "input",
             "accessibility", "timezone", "power", "appearance",
-            "region", "users", "updates", "printers",
+            "region", "users", "updates", "printers", "defaults",
         })
         self.assertEqual(set(backend.EXTERNAL_PAGES), {
             "connections", "displays", "input", "accessibility", "timezone",

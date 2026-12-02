@@ -71,6 +71,10 @@ class WaylandSessionTests(unittest.TestCase):
         self.runtime = tempfile.TemporaryDirectory()
         os.chmod(self.runtime.name, 0o700)
         self.addCleanup(self.runtime.cleanup)
+        # Never start the host's real XDG autostart entries from a unit test.
+        patcher = mock.patch("macrice.de.autostart.plan", return_value=([], []))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.env = {"XDG_RUNTIME_DIR": self.runtime.name, "DBUS_SESSION_BUS_ADDRESS": "unix:path=test"}
         self.tools = {name: f"/usr/bin/{name}" for name in
                       (*session.REQUIRED_TOOLS, "dbus-run-session", "swayidle")}

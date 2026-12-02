@@ -19,7 +19,7 @@ from macrice import display_guard
 from macrice.riceware import media
 
 from . import settings_instance
-from . import audio_devices, daily_settings, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
+from . import audio_devices, daily_settings, default_apps, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays
 
@@ -39,6 +39,7 @@ SECTIONS = (
     ("users", "User accounts", "Current user and password"),
     ("updates", "Updates", "Pending package updates"),
     ("printers", "Printers", "CUPS print queues and default printer"),
+    ("defaults", "Default programs", "Browser, mail, file manager and terminal"),
 )
 
 
@@ -60,6 +61,7 @@ LUNA_SECTIONS = (
     ("users", "User Accounts", "Current user and password change"),
     ("updates", "Automatic Updates", "Pending package updates and the update tool"),
     ("printers", "Printers and Faxes", "CUPS print queues and default printer"),
+    ("defaults", "Standardprogramme", "Default browser, mail, file manager and terminal"),
     ("help", "Help and Support", "How this desktop works and where each setting lives"),
 )
 
@@ -79,6 +81,7 @@ LUNA_ICONS = {
     "users": "system-users",
     "updates": "system-software-update",
     "printers": "printer",
+    "defaults": "preferences-desktop-default-applications",
     "help": "help-browser",
 }
 
@@ -102,6 +105,7 @@ LUNA_ICON_FILES = {
     "users": "ricehub-luna-cp-accounts.svg",
     "updates": "ricehub-luna-cp-programs.svg",
     "printers": "ricehub-luna-cp-hardware.svg",
+    "defaults": "ricehub-luna-cp-programs.svg",
     "help": "ricehub-luna-cp-programs.svg",
 }
 LUNA_ICON_DIR = (Path(__file__).resolve().parents[2] /
@@ -114,7 +118,7 @@ LUNA_GROUPS = (
     ("Appearance & desktop", ("appearance", "displays", "taskbar")),
     ("Hardware & connectivity", ("network", "audio", "bluetooth", "input", "printers")),
     ("System & accessibility", ("power", "timezone", "region", "updates", "users",
-                                "notifications", "accessibility", "help")),
+                                "notifications", "accessibility", "defaults", "help")),
 )
 
 # Explorer-style XP overview. Every item is a real native settings page;
@@ -131,7 +135,7 @@ LUNA_CONTROL_CATEGORIES = (
      "Pointer, keyboard, touchpad and printers", ("input", "printers")),
     ("maintenance", "Performance and Maintenance", "power",
      "Power, date and time, language and updates",
-     ("power", "timezone", "region", "updates", "help")),
+     ("power", "timezone", "region", "updates", "defaults", "help")),
     ("accounts", "User Accounts", "users",
      "Current user and password", ("users",)),
     ("accessibility", "Accessibility Options", "accessibility",
@@ -172,6 +176,7 @@ LUNA_SEARCH_HINTS = {
     "users": "account password user name login",
     "updates": "apt upgrade software packages",
     "printers": "printer print cups fax default",
+    "defaults": "default programs standardprogramme browser mail e-mail file manager terminal mimeapps",
     "help": "support start menu search keyboard shortcuts how do i about",
 }
 
@@ -1275,6 +1280,8 @@ class RiceSpiceWindow:
             self._updates()
         elif name == "printers":
             self._printers()
+        elif name == "defaults":
+            self._defaults()
         elif name == "help":
             self._help()
         elif name == "appearance":
@@ -2068,6 +2075,44 @@ class RiceSpiceWindow:
             return info, layouts
 
         self._background(collect, present)
+
+    def _defaults(self):
+        self._button("Refresh", lambda: self.show_page("defaults"))
+        self._text("Choose which installed program opens web links, e-mail, folders and "
+                   "the terminal. Saved to ~/.config/mimeapps.list; other entries stay.",
+                   css="ricespice-note")
+
+        def present(info):
+            for row in info["roles"]:
+                self._text(row["label"], css="ricespice-section")
+                if not row["candidates"]:
+                    self._state(f"No {row['label'].lower()} is installed.")
+                    continue
+                self._text("Current: " + (row["current_name"] or "not set"),
+                           css="ricespice-note")
+                combo = self.Gtk.ComboBoxText()
+                combo.get_accessible().set_name(row["label"])
+                for candidate in row["candidates"]:
+                    combo.append(candidate["id"], candidate["name"])
+                if row["current"]:
+                    combo.set_active_id(row["current"])
+                self.content.pack_start(combo, False, False, 0)
+
+                def apply(row=row, combo=combo):
+                    chosen = combo.get_active_id()
+                    if chosen is None:
+                        self._state("Select a program first")
+                        return
+                    self._background(
+                        lambda: default_apps.set_default(
+                            row["role"], chosen, expected=row["current"]),
+                        lambda name: (self._state(f"{row['label']} set to {name}"),
+                                      self.show_page("defaults")))
+
+                self._button("Set " + row["label"].lower(), apply, primary=True)
+            self._show_content()
+
+        self._background(default_apps.snapshot, present)
 
     def _users(self):
         self._button("Refresh", lambda: self.show_page("users"))

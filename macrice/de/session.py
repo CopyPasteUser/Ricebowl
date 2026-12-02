@@ -545,6 +545,34 @@ def _spawn_optional_process(
     return process
 
 
+def _start_xdg_autostart(env: Mapping[str, str], *, which, spawn,
+                         background: list[subprocess.Popen[bytes]]) -> int:
+    """Start the user's XDG autostart entries (P1-10); unsupervised, never fatal."""
+    from . import autostart
+    try:
+        entries, skipped = autostart.plan(env, which)
+    except Exception as exc:  # a malformed user file must not stop the login
+        print(f"RiceBowl: XDG autostart unavailable: {exc}", file=sys.stderr)
+        return 0
+    started = 0
+    for entry in entries:
+        try:
+            kwargs = {"cwd": entry.cwd} if entry.cwd else {}
+            process = spawn(list(entry.argv), env=dict(env), stdin=subprocess.DEVNULL,
+                            **kwargs)
+        except OSError as exc:
+            print(f"RiceBowl: autostart {entry.name} failed to start: {exc}",
+                  file=sys.stderr)
+            continue
+        background.append(process)
+        started += 1
+    for name, reason in skipped:
+        print(f"RiceBowl: autostart skipped {name}: {reason}", file=sys.stderr)
+    print(f"RiceBowl: autostart started {started} entr{'y' if started == 1 else 'ies'}",
+          file=sys.stderr)
+    return started
+
+
 class _OptionalService:
     """One bounded crash recovery, with optional alternate installed provider.
 
@@ -1433,6 +1461,9 @@ def shell(
                         env=env, spawn=spawn, background=background)
                 elif drive_notice:
                     notices.append(drive_notice)
+                if env.get("RICEBOWL_DE_AUTOSTART") != "0":
+                    _start_xdg_autostart(env, which=which, spawn=spawn,
+                                         background=background)
                 notices = energy_notices + notices
                 for line in notices:
                     print(f"RiceBowl: {line}", file=sys.stderr)

@@ -423,6 +423,7 @@ Status (lane S):
 
 Status (lane C, Phase 1):
 
+* P1-10, 2026-12-01: done in software, O-1 = yes. Control Panel "Standardprogramme" (`default_apps.py`) sets browser, mail, file manager and terminal in `~/.config/mimeapps.list` (other entries kept, atomic) and `xdg-terminals.list`; candidates are installed `.desktop` files, "none installed" is shown honestly. The native session runs `~/.config/autostart` and `/etc/xdg/autostart` entries (`autostart.py`: user overrides system, Hidden, OnlyShowIn/NotShowIn against `XDG_CURRENT_DESKTOP`, TryExec; RiceBowl-owned services such as nm-applet, polkit agents and xfce4-* are skipped; `RICEBOWL_DE_AUTOSTART=0` opts out). XFCE session untouched. Tested: filter matrix, mimeapps round-trip, dedupe; GTK page test skipped here (no typelib). Open: terminal choice is not yet read by the Rust launcher; Terminal=true entries skipped.
 * P1-11, 2026-12-01: done. The first `ricebowl de settings` takes a lock and
   listens on a 0600 socket in `XDG_RUNTIME_DIR` (`settings_instance.py`); a
   later request sends one validated page ID (peer uid checked, nothing
