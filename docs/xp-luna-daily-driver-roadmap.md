@@ -466,6 +466,26 @@ Status (lane C, Phase 1):
   "sessions must run as an unprivileged user"); not compared with a clean
   baseline.
 
+Status (lane U, Phase 1):
+
+* P1-2, 2026-12-01: done (software). Start paints each installed program with
+  its real PNG icon from the XDG theme at exactly the output pixel size
+  (`app_icons::start_icon`, 32 px+ sources, crisp at scale 1/1.5/2; SVG-only
+  icons fall back to the original glyph). Pointer-opened Start has no
+  pre-highlight (`selection_hidden`); All Programs opens the category column
+  only and a category on hover/click/key (keyboard walk unchanged). XP
+  structure: Eigene Dateien/Bilder/Musik/Arbeitsplatz open the folder, only
+  Zuletzt verwendete Dokumente is a flyout, Systemsteuerung is a link (the
+  Documents/Settings flyouts and their Network/Taskbar rows are removed; a
+  missing Pictures/Music folder is stated, not opened). Distinct Search
+  magnifier, bold first right-hand group, rounded top corners, right column
+  140 -> 160 logical px. Evidence: `docs/evidence/luna-p12-start-20261201/`;
+  `smoke_luna_start_menu.sh`, `smoke_luna_start_flyouts.sh`, `smoke_luna_hidpi.sh`
+  pass on labwc 0.7.1. **Open:** "Zuletzt verwendete Dokumente" still truncates
+  at 10 px in German (needs ~139 px, has ~124; WIDTH is shared); the first
+  Down after a pointer open moves 0->1 (kept for an unchanged walk); clippy
+  `-D warnings` already fails on baseline files outside this WP.
+
 Status (lane S, Phase 1):
 
 * P1-7, 2026-12-01: done. Luna rc binds `Print` -> `ricebowl de screenshot` (the

@@ -7024,8 +7024,6 @@ impl RicePlate {
                         native_menu::FlyoutKind::Categories => "All Programs",
                         native_menu::FlyoutKind::Programs => "Programs",
                         native_menu::FlyoutKind::Recent => "My Recent Documents",
-                        native_menu::FlyoutKind::Documents => "Documents",
-                        native_menu::FlyoutKind::Settings => "Settings",
                     };
                     let column_id = 21_000 + column_index as u64 * 100;
                     model.add(
@@ -7048,21 +7046,6 @@ impl RicePlate {
                             ),
                             native_menu::FlyoutRow::Document(document) => (
                                 format!("{}, recent document", document.name),
-                                Some(Target::StartFlyout(column_index as u8, index)),
-                            ),
-                            native_menu::FlyoutRow::Item(item, reason) => (
-                                match reason {
-                                    Some(reason) => {
-                                        format!(
-                                            "{}, unavailable: {reason}",
-                                            self.menu_state.item_label(item)
-                                        )
-                                    }
-                                    None if item.submenu => {
-                                        format!("{} submenu", self.menu_state.item_label(item))
-                                    }
-                                    None => self.menu_state.item_label(item).to_owned(),
-                                },
                                 Some(Target::StartFlyout(column_index as u8, index)),
                             ),
                             native_menu::FlyoutRow::Note(note) => ((*note).to_owned(), None),
@@ -8707,23 +8690,15 @@ impl RicePlate {
             }
             return;
         }
-        // Start menu: Documents and Settings are flyouts (XP submenus); with
-        // the menu closed (desktop icon, panel action) they act directly.
-        if matches!(action, "documents" | "settings")
-            && self.menu_state.visible
-            && self
-                .recipe
-                .menu
-                .as_ref()
-                .is_some_and(|menu| menu.start.is_some())
-        {
-            if action == "documents" {
-                self.menu_state.show_documents();
-            } else {
-                self.menu_state.show_settings();
+        // XP structure (P1-2): My Pictures / My Music are folder links. An
+        // absent folder says so in the menu instead of opening something else.
+        if matches!(action, "pictures" | "music") && self.menu_state.visible {
+            if let Some(reason) = self.menu_state.unavailable_reason(action) {
+                eprintln!("RicePlate: Start entry unavailable: {reason}");
+                self.menu_state.notice = Some(reason);
+                self.redraw_menu(qh);
+                return;
             }
-            self.redraw_menu(qh);
-            return;
         }
         if let Some(command) = action.strip_prefix("start:") {
             self.activate_start_command(command, qh);
@@ -8919,9 +8894,11 @@ impl RicePlate {
                 .as_ref()
                 .is_some_and(|menu| menu.start.is_some())
             {
-                // LX4: All Programs ▸ cascade (typing still filters).
+                // LX4: All Programs ▸ cascade (typing still filters). The
+                // keyboard opens it from `start_key`; a click or AT-SPI
+                // activation gets the category column with nothing opened.
                 if !self.menu_state.flyout().programs {
-                    self.menu_state.show_programs_cascade();
+                    self.menu_state.show_programs_cascade_pointer();
                 }
             } else {
                 self.menu_state.show_programs();
@@ -9112,12 +9089,12 @@ impl RicePlate {
         };
         match cascade {
             native_menu::Cascade::Programs => {
-                self.menu_state.show_programs_cascade();
+                // Hover opens the category column only; a category opens
+                // when the pointer reaches it.
+                self.menu_state.show_programs_cascade_pointer();
                 self.menu_state.selected = 0;
             }
             native_menu::Cascade::Recent => self.menu_state.show_recent(),
-            native_menu::Cascade::Documents => self.menu_state.show_documents(),
-            native_menu::Cascade::Settings => self.menu_state.show_settings(),
         }
         self.redraw_menu(qh);
     }
@@ -9162,8 +9139,9 @@ impl RicePlate {
                         changed |= self.menu_state.hover_flyout(menu, column, row);
                     }
                     Some(MenuHit::Action(index)) => {
-                        if self.menu_state.selected != index {
+                        if self.menu_state.selected != index || self.menu_state.selection_hidden {
                             self.menu_state.selected = index;
+                            self.menu_state.reveal_selection();
                             changed = true;
                         }
                         let tiles = self.menu_state.start_tiles(menu);
@@ -9173,15 +9151,12 @@ impl RicePlate {
                         let anchor = match action {
                             Some("applications") => Some(native_menu::Cascade::Programs),
                             Some("recent-documents") => Some(native_menu::Cascade::Recent),
-                            Some("documents") => Some(native_menu::Cascade::Documents),
-                            Some("settings") => Some(native_menu::Cascade::Settings),
                             _ => None,
                         };
                         // XP opens a submenu only after the pointer rests on
                         // its anchor; leaving cancels the pending open.
                         changed |= self.menu_state.hover_cascade_anchor(anchor, Instant::now());
-                        let flyout = self.menu_state.flyout();
-                        let item_flyout = flyout.recent || flyout.documents || flyout.settings;
+                        let item_flyout = self.menu_state.flyout().recent;
                         if anchor.is_none() && item_flyout && right {
                             self.menu_state.close_flyouts();
                             changed = true;
@@ -9250,9 +9225,7 @@ impl RicePlate {
                         .map(|tile| tile.action);
                     let flyout = self.menu_state.flyout();
                     let open = match action {
-                        Some("recent-documents") => flyout.recent && !flyout.documents,
-                        Some("documents") => flyout.documents,
-                        Some("settings") => flyout.settings,
+                        Some("recent-documents") => flyout.recent,
                         _ => false,
                     };
                     if open {
@@ -9271,11 +9244,6 @@ impl RicePlate {
             native_menu::StartOutcome::Redraw => self.redraw_menu(qh),
             native_menu::StartOutcome::Launch(action) => self.activate_menu_action(&action, qh),
             native_menu::StartOutcome::Open(uri) => self.open_recent_document(&uri, qh),
-            native_menu::StartOutcome::Unavailable(reason) => {
-                eprintln!("RicePlate: Start entry unavailable: {reason}");
-                self.menu_state.notice = Some(reason);
-                self.redraw_menu(qh);
-            }
         }
     }
 
@@ -19050,6 +19018,11 @@ impl PointerHandler for RicePlate {
                                 self.request_redraw(qh);
                             }
                             self.activate_launcher(mirror_index, qh);
+                            if self.menu_state.visible {
+                                // Opened by the pointer: no pre-highlight.
+                                self.menu_state.hide_selection();
+                                self.redraw_menu(qh);
+                            }
                         }
                         Some(Hit::Action(index)) => {
                             if self.focused_panel.as_ref() == Some(&event.surface) {

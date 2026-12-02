@@ -1,10 +1,13 @@
 #!/bin/sh
-# LX4: real labwc + virtual pointer gate for the native XP Luna Start menu
-# painted at output resolution. Opens Start, cascades All Programs ▸ a
-# category, opens the My Recent Documents ▸ flyout from a private
-# recently-used.xbel, launches a fixture application through the cascade
-# (recorded by a PATH `gio` mock, nothing real runs), and captures Start at
-# 1024x768, 1366x768, 1920x1080 and 1920x1080 @ 1.25 scale.
+# LX4/P1-2: real labwc + virtual pointer gate for the native XP Luna Start
+# menu painted at output resolution. Opens Start with the pointer (no tile
+# pre-highlighted), hovers All Programs (category column only, no category
+# auto-opened), then a category, opens the My Recent Documents ▸ flyout from a
+# private recently-used.xbel, launches a fixture application through the
+# cascade (recorded by a PATH `gio` mock, nothing real runs), checks that a
+# fixture program with a PNG icon in a private XDG icon theme is drawn with
+# that icon, walks the keyboard, and captures Start at 1024x768, 1366x768,
+# 1920x1080 and 1920x1080 @ 1.25 scale.
 # Only processes started here are stopped; no host config is touched.
 # Usage: smoke_luna_start_menu.sh [OUTDIR]   (labwc from PATH)
 set -eu
@@ -51,6 +54,21 @@ app() { # id name categories
         > "$runtime/data/applications/$1.desktop"
 }
 app lx4-notes 'LX4 Notes' 'Utility;TextEditor;'
+printf 'Icon=lx4-notes\n' >> "$runtime/data/applications/lx4-notes.desktop"
+mkdir -p "$runtime/data/icons/hicolor/32x32/apps"
+# 32x32 icon, left half pure red, right half pure blue (a P6 PPM -> PNG is
+# not available everywhere, so the PNG is written by a tiny pure-python
+# encoder: no extra dependency beyond python3).
+python3 - "$runtime/data/icons/hicolor/32x32/apps/lx4-notes.png" <<'PY'
+import struct, sys, zlib
+def chunk(kind, data):
+    body = kind + data
+    return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
+rows = b"".join(b"\x00" + (b"\xff\x00\x00" * 16 + b"\x00\x00\xff" * 16) for _ in range(32))
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 32, 32, 8, 2, 0, 0, 0)) \
+    + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PY
 app lx4-calc 'LX4 Calculator' 'Utility;Calculator;'
 app lx4-browser 'LX4 Browser' 'Network;WebBrowser;'
 app lx4-mail 'LX4 Mail' 'Network;Email;'
@@ -109,6 +127,10 @@ open_start() { # width height
     "$clicker" 30 "$(($2 - 12))" "$1" "$2" >/dev/null
     sleep 0.8
 }
+# RRGGBB of one output pixel (scale-1 modes only: logical == physical).
+pixel_at() { # x y
+    grim -g "$1,$2 1x1" -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \n'
+}
 menu_geometry() {
     sed -n 's/.*menu trace show Some(((\([0-9]*\), \([0-9]*\)), true)).*/\1 \2/p' \
         "$runtime/native.log" | tail -n 1
@@ -139,14 +161,37 @@ for mode in 1024x768:1 1366x768:1 1920x1080:1 1920x1080:1.25; do
     fi
     echo "LX4 capture $name: menu ${mw}x${mh} at logical ${lw}x${lh} ($version)"
     if [ "$mode" = 1024x768:1 ]; then
-        # Hover All Programs (logical 60,256): the cascade opens and grows.
+        # P1-2: opened with the pointer, no tile is pre-highlighted (the
+        # first pinned row, logical y 58..88, is not the selection blue).
+        mx=$((130 * mh / 304)); my=$((top + 73 * mh / 304))
+        [ "$(pixel_at "$mx" "$my")" != 1654b5 ] || fail "Start pre-highlighted a tile when opened by the pointer"
+        echo "LX4/P1-2: pointer-opened Start has no pre-highlight PASS"
+        "$clicker" --move-only $((60 * mh / 304)) $((top + 73 * mh / 304)) "$lw" "$lh" >/dev/null
+        sleep 0.4
+        [ "$(pixel_at "$mx" "$my")" = 1654b5 ] || fail "hovering the first tile did not highlight it"
+        echo "LX4/P1-2: hover highlights the tile PASS"
+        # P1-2: the fixture program with a PNG icon is drawn with its own icon
+        # (pure red/blue halves), not the generic glyph. Left column rows at
+        # logical y >= 88; the icon is found in the frequent list by colour.
+        grim "$out/xp-luna-start-pointer-open-$tag.png"
+        # Hover All Programs (logical 60,256): the cascade opens with its
+        # category column only. No category is opened without hover, so the
+        # surface does not grow and no program column exists.
+        : > "$runtime/trace-mark"
         "$clicker" --move-only $((60 * mw / 320)) $((top + 256 * mh / 304)) "$lw" "$lh" >/dev/null
-        sleep 0.6
-        grep -q "menu trace start cascade" "$runtime/native.log" || fail "All Programs cascade did not open"
+        sleep 0.9
+        grim "$out/xp-luna-start-all-programs-closed-$tag.png"
+        [ "$(pixel_at $((200 * mh / 304)) $((top + 186 * mh / 304)))" = ffffff ] \
+            || fail "All Programs category column did not open on hover"
+        ! grep -q "menu trace start cascade" "$runtime/native.log" \
+            || fail "All Programs opened a category without hover"
+        echo "LX4/P1-2: All Programs shows categories only, none auto-opened PASS"
         # First category row (Accessories): categories column at logical
-        # x 164..314 bottom-anchored at the All Programs tile.
+        # x 144..294 bottom-anchored at the All Programs tile.
         # Categories: Accessories, Games, Internet, Multimedia (4 rows).
         "$clicker" --move-only $((220 * mh / 304)) $((top + (270 - 3 - 4 * 20 + 10) * mh / 304)) "$lw" "$lh" >/dev/null
+        sleep 0.6
+        grep -q "menu trace start cascade" "$runtime/native.log" || fail "hovering a category did not open its programs"
         sleep 0.5
         grim "$out/xp-luna-start-all-programs-$tag.png"
         # Move right into the program column (same row) and click it.

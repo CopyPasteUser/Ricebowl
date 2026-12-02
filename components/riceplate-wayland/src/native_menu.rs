@@ -93,9 +93,11 @@ pub fn input_coords(position: (f64, f64), size: (u32, u32)) -> (f64, f64) {
 pub const TAB_TOP: u32 = 46;
 pub const TAB_HEIGHT: u32 = 40;
 pub const SIDEBAR_WIDTH: u32 = 112;
-pub const COLUMNS_SPLIT: u32 = 164;
+/// Left (programs) column edge. P1-2: 16 logical px narrower than before so the
+/// right column (places, links) fits XP's longer German labels.
+pub const COLUMNS_SPLIT: u32 = 144;
 const COLUMNS_LEFT: u32 = 8;
-const COLUMNS_RIGHT: u32 = 172;
+const COLUMNS_RIGHT: u32 = 152;
 const COLUMNS_TOP: u32 = 92;
 // Luna's right-hand places/session links use a tighter XP-like vertical rhythm;
 // keep every real hit target above the 28px footer even with six actions.
@@ -359,8 +361,6 @@ pub const CASCADE_OPEN_DELAY: Duration = Duration::from_millis(400);
 pub enum Cascade {
     Programs,
     Recent,
-    Documents,
-    Settings,
 }
 
 #[derive(Debug, Default)]
@@ -375,6 +375,12 @@ pub struct MenuState {
     pub notice: Option<&'static str>,
     /// Transient pointer affordance; never changes keyboard action selection.
     pub footer_hover: Option<Hit>,
+    /// P1-2: the Start menu was opened with the pointer, so no tile shows
+    /// the selection highlight until the pointer hovers one or a key is
+    /// pressed. `selected` itself is untouched (the keyboard walk is the same).
+    pub selection_hidden: bool,
+    /// Why My Pictures / My Music cannot open (checked when Start opens).
+    places: [Option<&'static str>; 2],
     pub view: View,
     pub search: String,
     pub(crate) preedit: Option<Preedit>,
@@ -689,6 +695,8 @@ impl MenuState {
             "internet" | "email" => self.default_app(action).is_some(),
             "log-off" => logout_enabled,
             "printers" => self.printers == Printers::Available,
+            "pictures" => self.places[0].is_none(),
+            "music" => self.places[1].is_none(),
             _ => !START_PENDING_ACTIONS.contains(&action),
         }
     }
@@ -905,11 +913,22 @@ impl MenuState {
         self.selected = 0;
         self.notice = None;
         self.footer_hover = None;
+        self.selection_hidden = false;
         self.hover_pending = None;
         self.view = View::Groups;
         self.search.clear();
         self.preedit = None;
         self.wheel_remainder = 0.0;
+    }
+
+    /// Opened by the pointer: show no highlight until hover or a key.
+    pub fn hide_selection(&mut self) {
+        self.selection_hidden = true;
+    }
+
+    /// Hover or any key: the selection becomes visible (and usable).
+    pub fn reveal_selection(&mut self) {
+        self.selection_hidden = false;
     }
 
     pub fn close(&mut self) {
@@ -1696,6 +1715,7 @@ impl MenuState {
     }
 
     pub fn select_by(&mut self, menu: &NativeMenu, delta: isize) {
+        self.reveal_selection();
         if delta == 0 {
             return;
         }
@@ -1726,6 +1746,7 @@ impl MenuState {
     /// Home/End jump to the real first/last action in the current group,
     /// saved view or search results; no invisible recipe actions are invented.
     pub fn select_edge(&mut self, menu: &NativeMenu, last: bool) {
+        self.reveal_selection();
         let count = self.actions(menu).len();
         self.selected = if last { count.saturating_sub(1) } else { 0 };
         if count > 0 {
@@ -1914,121 +1935,30 @@ pub const FLYOUT_PAD: u32 = 3;
 pub const FLYOUT_MAX_ROWS: usize = 14;
 const BACKEND_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 
-/// Cascade state for the schema-v13 Start menu.
+/// Cascade state for the schema-v13 Start menu. XP structure (P1-2): only
+/// All Programs and My Recent Documents cascade; every other entry is a
+/// direct action or link.
 #[derive(Debug, Clone, Default)]
 pub struct StartFlyout {
     /// All Programs is open (only together with `View::Programs`).
     pub programs: bool,
-    /// Row in the category column; the matching category is always open.
+    /// Row in the category column. It is highlighted, and its programs are
+    /// shown, only while `category_active` (hover, click or key): All
+    /// Programs never opens a category by itself when the pointer opens it.
     pub category_row: usize,
+    pub category_active: bool,
     /// Keyboard focus is in the program column (else the category column).
     pub apps_focused: bool,
-    /// My Recent Documents is open (Groups view); nested beside the
-    /// Documents flyout when that is open too.
+    /// My Recent Documents is open (Groups view).
     pub recent: bool,
     pub recent_row: usize,
-    /// Documents flyout (My Documents, My Recent Documents, Pictures, Music).
-    pub documents: bool,
-    pub documents_row: usize,
-    /// Settings flyout (Control Panel, Network, Printers, Taskbar).
-    pub settings: bool,
-    pub settings_row: usize,
-    /// Reasons My Pictures / My Music cannot open, checked once on opening.
-    pub media_unavailable: [Option<&'static str>; 2],
 }
-
-/// One row of a Start flyout. `command` is an internal RicePlate identifier
-/// (never user data, never a shell string); it is not a recipe action.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct StartItem {
-    pub command: &'static str,
-    /// Existing painted action icon.
-    pub icon: &'static str,
-    pub english: &'static str,
-    pub german: &'static str,
-    /// Opens a nested flyout instead of acting.
-    pub submenu: bool,
-}
-
-const fn item(
-    command: &'static str,
-    icon: &'static str,
-    english: &'static str,
-    german: &'static str,
-    submenu: bool,
-) -> StartItem {
-    StartItem {
-        command,
-        icon,
-        english,
-        german,
-        submenu,
-    }
-}
-
-pub const CMD_RECENT: &str = "start:recent";
-pub const DOCUMENTS_ITEMS: [StartItem; 4] = [
-    item(
-        "start:documents",
-        "documents",
-        "My Documents",
-        "Eigene Dateien",
-        false,
-    ),
-    item(
-        CMD_RECENT,
-        "documents",
-        "My Recent Documents",
-        "Zuletzt verwendete Dokumente",
-        true,
-    ),
-    item(
-        "start:pictures",
-        "pictures",
-        "My Pictures",
-        "Eigene Bilder",
-        false,
-    ),
-    item("start:music", "music", "My Music", "Eigene Musik", false),
-];
-pub const SETTINGS_ITEMS: [StartItem; 4] = [
-    item(
-        "start:control-panel",
-        "settings",
-        "Control Panel",
-        "Systemsteuerung",
-        false,
-    ),
-    item(
-        "start:network",
-        "computer",
-        "Network Connections",
-        "Netzwerkverbindungen",
-        false,
-    ),
-    item(
-        "start:printers",
-        "printers",
-        "Printers and Faxes",
-        "Drucker und Faxger\u{e4}te",
-        false,
-    ),
-    item(
-        "start:taskbar",
-        "settings",
-        "Taskbar and Start Menu",
-        "Taskleiste und Startmen\u{fc}",
-        false,
-    ),
-];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FlyoutRow<'a> {
     Category(Category, usize),
     App(&'a str),
     Document(&'a Document),
-    /// A Documents/Settings flyout entry; `Some(reason)` = disabled.
-    Item(StartItem, Option<&'static str>),
     /// Honest empty/unavailable state; never a hit target.
     Note(&'static str),
 }
@@ -2038,8 +1968,6 @@ pub enum FlyoutKind {
     Categories,
     Programs,
     Recent,
-    Documents,
-    Settings,
 }
 
 #[derive(Debug, Clone)]
@@ -2091,8 +2019,6 @@ pub enum StartOutcome {
     Launch(String),
     /// `gio open` this recent document URI.
     Open(String),
-    /// A disabled flyout entry was activated: say why, keep the menu open.
-    Unavailable(&'static str),
 }
 
 /// Keep `selected` visible in a column of `total` rows.
@@ -2153,6 +2079,21 @@ impl MenuState {
             .iter()
             .any(|id| self.apps.iter().any(|app| app.action == *id));
         self.printers = start_backends::probe_printers(tool);
+        // My Pictures / My Music are real folder links now (no flyout): an
+        // absent folder is stated, never silently replaced by $HOME.
+        self.places = [
+            (!crate::luna_places::available("pictures")).then_some("No Pictures folder"),
+            (!crate::luna_places::available("music")).then_some("No Music folder"),
+        ];
+    }
+
+    /// Test seam: which media folders exist.
+    #[cfg(test)]
+    pub fn set_places(&mut self, present: [bool; 2]) {
+        self.places = [
+            (!present[0]).then_some("No Pictures folder"),
+            (!present[1]).then_some("No Music folder"),
+        ];
     }
 
     /// Test/injection seam for the resolved default handlers and printers.
@@ -2185,6 +2126,8 @@ impl MenuState {
             "internet" if self.default_app(action).is_none() => Some("No web browser installed"),
             "email" if self.default_app(action).is_none() => Some("No e-mail app installed"),
             "printers" if self.printers != Printers::Available => Some(self.printers.reason()),
+            "pictures" => self.places[0],
+            "music" => self.places[1],
             _ => None,
         }
     }
@@ -2213,6 +2156,9 @@ impl MenuState {
     }
 
     fn open_category(&self) -> Option<Category> {
+        if !self.start.category_active {
+            return None;
+        }
         self.program_categories()
             .get(self.start.category_row)
             .map(|(category, _)| *category)
@@ -2231,6 +2177,13 @@ impl MenuState {
     /// All Programs ▸ for the v13 Start menu: a real cascade; typing still
     /// filters (same editable `View::Programs`, IME and AT-SPI text input).
     pub fn show_programs_cascade(&mut self) {
+        self.show_programs_cascade_pointer();
+        self.start.category_active = true;
+    }
+
+    /// Pointer opening of All Programs: the category column only; no row is
+    /// highlighted and no category is open until the pointer reaches one.
+    pub fn show_programs_cascade_pointer(&mut self) {
         self.show_programs();
         self.start = StartFlyout {
             programs: true,
@@ -2249,74 +2202,6 @@ impl MenuState {
             recent: true,
             ..StartFlyout::default()
         };
-    }
-
-    /// Documents flyout: My Documents, My Recent Documents ▸, My Pictures,
-    /// My Music. Missing media folders are checked once, here, never per frame.
-    pub fn show_documents(&mut self) {
-        self.show_documents_with([
-            crate::luna_places::available("pictures"),
-            crate::luna_places::available("music"),
-        ]);
-    }
-
-    pub fn show_documents_with(&mut self, media_present: [bool; 2]) {
-        self.start = StartFlyout {
-            documents: true,
-            media_unavailable: [
-                (!media_present[0]).then_some("No Pictures folder"),
-                (!media_present[1]).then_some("No Music folder"),
-            ],
-            ..StartFlyout::default()
-        };
-    }
-
-    /// Settings flyout: Control Panel, Network Connections, Printers and
-    /// Faxes (only with CUPS), Taskbar and Start Menu.
-    pub fn show_settings(&mut self) {
-        self.start = StartFlyout {
-            settings: true,
-            ..StartFlyout::default()
-        };
-    }
-
-    /// My Recent Documents nested beside the open Documents flyout.
-    fn open_nested_recent(&mut self) {
-        if !self.start.recent {
-            self.open_nested_recent_from(recent_documents::load());
-        }
-    }
-
-    fn open_nested_recent_from(&mut self, recent: Recent) {
-        self.recent = recent;
-        self.start.recent = true;
-        self.start.recent_row = 0;
-    }
-
-    /// Why a flyout entry cannot act right now (`None` = enabled).
-    pub fn item_reason(&self, item: &StartItem) -> Option<&'static str> {
-        match item.command {
-            "start:pictures" => self.start.media_unavailable[0],
-            "start:music" => self.start.media_unavailable[1],
-            "start:printers" => match self.printers {
-                Printers::NoCups | Printers::Unknown => Some(self.printers.reason()),
-                _ => None,
-            },
-            _ => None,
-        }
-    }
-
-    /// Flyout entry label in the session language.
-    pub fn item_label(&self, item: &StartItem) -> &'static str {
-        self.language.label(item.english, item.german)
-    }
-
-    fn flyout_items(&self, kind: FlyoutKind) -> &'static [StartItem] {
-        match kind {
-            FlyoutKind::Documents => &DOCUMENTS_ITEMS,
-            FlyoutKind::Settings => &SETTINGS_ITEMS,
-            _ => &[],
-        }
     }
 
     /// Reload the bounded XDG recent list used by Search (and nothing else).
@@ -2352,9 +2237,7 @@ impl MenuState {
     pub fn hover_cascade_anchor(&mut self, anchor: Option<Cascade>, now: Instant) -> bool {
         let open = |state: &Self, cascade| match cascade {
             Cascade::Programs => state.start.programs && state.view == View::Programs,
-            Cascade::Recent => state.start.recent && !state.start.documents,
-            Cascade::Documents => state.start.documents,
-            Cascade::Settings => state.start.settings,
+            Cascade::Recent => state.start.recent,
         };
         let target = anchor.filter(|cascade| !open(self, *cascade));
         match (target, self.hover_pending) {
@@ -2392,10 +2275,7 @@ impl MenuState {
     }
 
     pub fn cascade_open(&self) -> bool {
-        self.start.programs && self.view == View::Programs
-            || self.start.recent
-            || self.start.documents
-            || self.start.settings
+        self.start.programs && self.view == View::Programs || self.start.recent
     }
 
     /// The base tiles of the v13 Start menu, whatever the current view.
@@ -2441,9 +2321,12 @@ impl MenuState {
             let (_, anchor_bottom) = tile_y("applications").unwrap_or((0, START_ALL_PROGRAMS_Y));
             if self.search.trim().is_empty() {
                 let categories = self.program_categories();
-                let selected = (!categories.is_empty())
+                let selected = (!categories.is_empty() && self.start.category_active)
                     .then_some(self.start.category_row.min(categories.len() - 1));
-                let (first, rows) = window(categories.len(), selected);
+                let (first, rows) = window(
+                    categories.len(),
+                    selected.or(self.start.category_active.then_some(0)),
+                );
                 let mut column = FlyoutColumn {
                     kind: FlyoutKind::Categories,
                     x: COLUMNS_SPLIT,
@@ -2513,35 +2396,6 @@ impl MenuState {
                 };
                 column.y = anchor_bottom.saturating_sub(column.height());
                 columns.push(column);
-            }
-        } else if self.view == View::Groups && (self.start.documents || self.start.settings) {
-            let (kind, anchor, row) = if self.start.documents {
-                (FlyoutKind::Documents, "documents", self.start.documents_row)
-            } else {
-                (FlyoutKind::Settings, "settings", self.start.settings_row)
-            };
-            let (top, _) = tile_y(anchor).unwrap_or((START_RIGHT_TOP, 0));
-            let items = self.flyout_items(kind);
-            let mut column = FlyoutColumn {
-                kind,
-                x: WIDTH,
-                y: top.saturating_sub(FLYOUT_PAD),
-                width: FLYOUT_WIDTH,
-                rows: items
-                    .iter()
-                    .map(|item| FlyoutRow::Item(*item, self.item_reason(item)))
-                    .collect(),
-                first: 0,
-                total: items.len(),
-                selected: Some(row.min(items.len() - 1)),
-                focused: !self.start.recent,
-            };
-            column.y = column.y.min(HEIGHT.saturating_sub(column.height()));
-            let nested_y = column.y + FLYOUT_ROW;
-            let right = column.x + column.width;
-            columns.push(column);
-            if self.start.documents && self.start.recent {
-                columns.push(self.recent_column(right, nested_y));
             }
         } else if self.start.recent && self.view == View::Groups {
             let (top, _) = tile_y("recent-documents").unwrap_or((START_RIGHT_TOP, 0));
@@ -2681,8 +2535,12 @@ impl MenuState {
         let before = (self.start.clone(), self.selected);
         match kind {
             FlyoutKind::Categories => {
-                if self.start.category_row != row || self.start.apps_focused {
+                if self.start.category_row != row
+                    || self.start.apps_focused
+                    || !self.start.category_active
+                {
                     self.start.category_row = row;
+                    self.start.category_active = true;
                     self.start.apps_focused = false;
                     self.selected = 0;
                 }
@@ -2694,47 +2552,22 @@ impl MenuState {
                 self.selected = row;
             }
             FlyoutKind::Recent => self.start.recent_row = row,
-            FlyoutKind::Documents => {
-                self.start.documents_row = row;
-                match DOCUMENTS_ITEMS.get(row) {
-                    Some(item) if item.command == CMD_RECENT => {
-                        self.open_nested_recent();
-                    }
-                    _ => self.start.recent = false,
-                }
-            }
-            FlyoutKind::Settings => self.start.settings_row = row,
         }
         (
             self.start.category_row,
+            self.start.category_active,
             self.start.apps_focused,
             self.start.recent_row,
-            self.start.documents_row,
-            self.start.settings_row,
             self.start.recent,
             self.selected,
         ) != (
             before.0.category_row,
+            before.0.category_active,
             before.0.apps_focused,
             before.0.recent_row,
-            before.0.documents_row,
-            before.0.settings_row,
             before.0.recent,
             before.1,
         )
-    }
-
-    /// What activating a Documents/Settings flyout row does.
-    fn item_outcome(&mut self, kind: FlyoutKind, row: usize) -> Option<StartOutcome> {
-        let item = *self.flyout_items(kind).get(row)?;
-        if let Some(reason) = self.item_reason(&item) {
-            return Some(StartOutcome::Unavailable(reason));
-        }
-        if item.submenu {
-            self.open_nested_recent();
-            return Some(StartOutcome::Redraw);
-        }
-        Some(StartOutcome::Launch(item.command.to_owned()))
     }
 
     /// What a click (or Enter) on a cascade row does.
@@ -2761,7 +2594,6 @@ impl MenuState {
                     .map(|item| StartOutcome::Open(item.uri.clone())),
                 _ => None,
             },
-            FlyoutKind::Documents | FlyoutKind::Settings => self.item_outcome(kind, row),
         }
     }
 
@@ -2786,86 +2618,8 @@ impl MenuState {
             }
             FlyoutKind::Programs => self.selected = target,
             FlyoutKind::Recent => self.start.recent_row = target,
-            FlyoutKind::Documents => self.start.documents_row = target,
-            FlyoutKind::Settings => self.start.settings_row = target,
         }
         Some(target) != selected
-    }
-
-    /// Keys inside the Documents / Settings flyout (and the Recent column
-    /// nested beside Documents).
-    fn item_flyout_key(&mut self, menu: &NativeMenu, key: StartKey) -> Option<StartOutcome> {
-        let documents = self.start.documents;
-        let kind = if documents {
-            FlyoutKind::Documents
-        } else {
-            FlyoutKind::Settings
-        };
-        if documents && self.start.recent {
-            let count = match &self.recent {
-                Recent::Items(items) => items.len(),
-                _ => 0,
-            };
-            return match key {
-                StartKey::Up | StartKey::Down if count > 0 => {
-                    let step = if key == StartKey::Up { count - 1 } else { 1 };
-                    self.start.recent_row = (self.start.recent_row + step) % count;
-                    Some(StartOutcome::Redraw)
-                }
-                StartKey::Activate => match &self.recent {
-                    Recent::Items(items) => items
-                        .get(self.start.recent_row)
-                        .map(|item| StartOutcome::Open(item.uri.clone())),
-                    _ => Some(StartOutcome::Redraw),
-                },
-                StartKey::Left | StartKey::Escape => {
-                    self.start.recent = false;
-                    Some(StartOutcome::Redraw)
-                }
-                StartKey::Tab => {
-                    self.close_flyouts();
-                    self.start_key(menu, key)
-                }
-                _ => Some(StartOutcome::Redraw),
-            };
-        }
-        let count = self.flyout_items(kind).len();
-        let row = if documents {
-            self.start.documents_row
-        } else {
-            self.start.settings_row
-        };
-        let moved = match key {
-            StartKey::Up => Some((row + count - 1) % count),
-            StartKey::Down => Some((row + 1) % count),
-            _ => None,
-        };
-        if let Some(target) = moved {
-            if documents {
-                self.start.documents_row = target;
-            } else {
-                self.start.settings_row = target;
-            }
-            return Some(StartOutcome::Redraw);
-        }
-        match key {
-            StartKey::Activate => self.item_outcome(kind, row),
-            StartKey::Right => {
-                if self.flyout_items(kind).get(row).is_some_and(|i| i.submenu) {
-                    self.open_nested_recent();
-                }
-                Some(StartOutcome::Redraw)
-            }
-            StartKey::Left | StartKey::Escape => {
-                self.close_flyouts();
-                Some(StartOutcome::Redraw)
-            }
-            StartKey::Tab => {
-                self.close_flyouts();
-                self.start_key(menu, key)
-            }
-            _ => Some(StartOutcome::Redraw),
-        }
     }
 
     /// XP Start keyboard: Right/Enter open a cascade, Left/Esc close one
@@ -2873,6 +2627,7 @@ impl MenuState {
     /// "not consumed": generic menu navigation (and type-to-search) applies.
     pub fn start_key(&mut self, menu: &NativeMenu, key: StartKey) -> Option<StartOutcome> {
         menu.start.as_ref()?;
+        self.reveal_selection();
         if self.start.programs && self.view == View::Programs {
             if !self.search.trim().is_empty() {
                 return match key {
@@ -2884,6 +2639,17 @@ impl MenuState {
                 };
             }
             let categories = self.program_categories().len();
+            if !self.start.category_active && categories > 0 {
+                // A pointer-opened cascade has no row yet: the first Up,
+                // Down, Right, Enter or Tab lands on the first category.
+                if matches!(key, StartKey::Up | StartKey::Down) {
+                    self.start.category_active = true;
+                    return Some(StartOutcome::Redraw);
+                }
+                if matches!(key, StartKey::Right | StartKey::Activate | StartKey::Tab) {
+                    self.start.category_active = true;
+                }
+            }
             if key == StartKey::Tab && categories > 0 {
                 self.start.apps_focused = !self.start.apps_focused;
                 self.selected = 0;
@@ -2922,9 +2688,6 @@ impl MenuState {
                 }
                 _ => Some(StartOutcome::Redraw),
             };
-        }
-        if self.view == View::Groups && (self.start.documents || self.start.settings) {
-            return self.item_flyout_key(menu, key);
         }
         if self.start.recent && self.view == View::Groups {
             let count = match &self.recent {
@@ -2971,22 +2734,14 @@ impl MenuState {
             self.close_flyouts();
             return Some(StartOutcome::Redraw);
         }
-        if self.view == View::Groups && key == StartKey::Right {
-            match self.current_action(menu) {
-                Some("applications") => {
+        if self.view == View::Groups && matches!(key, StartKey::Right | StartKey::Activate) {
+            match (self.current_action(menu), key) {
+                (Some("applications"), _) => {
                     self.show_programs_cascade();
                     return Some(StartOutcome::Redraw);
                 }
-                Some("recent-documents") => {
+                (Some("recent-documents"), _) => {
                     self.show_recent();
-                    return Some(StartOutcome::Redraw);
-                }
-                Some("documents") => {
-                    self.show_documents();
-                    return Some(StartOutcome::Redraw);
-                }
-                Some("settings") => {
-                    self.show_settings();
                     return Some(StartOutcome::Redraw);
                 }
                 _ => {}
@@ -3839,7 +3594,7 @@ mod tests {
         assert_eq!(state.hit(menu, 200.0, 207.0), Some(Hit::Action(9))); // Run
         assert_eq!(state.hit(menu, 200.0, 230.0), Some(Hit::Action(10))); // Lock
         assert_eq!(state.hit(menu, 200.0, 248.0), Some(Hit::Action(11))); // Logout
-        assert_eq!(state.hit(menu, 164.0, 120.0), None);
+        assert_eq!(state.hit(menu, 146.0, 120.0), None);
         assert_eq!(state.hit(menu, 200.0, 290.0), None); // inert footer gap
         assert_eq!(state.hit(menu, 275.0, 290.0), Some(Hit::Close));
 
@@ -5446,145 +5201,70 @@ mod tests {
         Recent::Items(recent_documents::parse(xbel).unwrap())
     }
 
-    fn commands(column: &FlyoutColumn<'_>) -> Vec<&'static str> {
-        column
-            .rows
-            .iter()
-            .map(|row| match row {
-                FlyoutRow::Item(item, _) => item.command,
-                other => panic!("not an item row: {other:?}"),
-            })
-            .collect()
+    fn tile_index(state: &MenuState, menu: &NativeMenu, action: &str) -> usize {
+        state
+            .start_tiles(menu)
+            .into_iter()
+            .find(|tile| tile.action == action)
+            .map(|tile| tile.index)
+            .unwrap_or_else(|| panic!("{action} tile"))
     }
 
     #[test]
-    fn documents_flyout_lists_places_and_acts_on_each() {
+    fn xp_structure_only_recent_documents_cascades_and_places_are_direct_links() {
         let style = v13_luna();
         let menu = style.menu.as_ref().unwrap();
         let mut state = lx4_state();
-        state.show_documents_with([true, true]);
-        assert!(state.cascade_open());
+        // My Documents / Pictures / Music / Computer and Control Panel have no
+        // submenu: Right is not consumed and nothing cascades.
+        for action in ["documents", "pictures", "music", "computer", "settings"] {
+            state.close_flyouts();
+            state.selected = tile_index(&state, menu, action);
+            assert_eq!(state.start_key(menu, StartKey::Right), None, "{action}");
+            assert!(!state.cascade_open(), "{action}");
+            assert!(state.flyout_columns(menu).is_empty(), "{action}");
+        }
+        // Enter on a link is not consumed either: the generic path launches it.
+        state.selected = tile_index(&state, menu, "documents");
+        assert_eq!(state.start_key(menu, StartKey::Activate), None);
+        // Only My Recent Documents is a flyout, opened beside its own tile.
+        state.selected = tile_index(&state, menu, "recent-documents");
+        state.set_search_documents(two_documents());
+        assert_eq!(
+            state.start_key(menu, StartKey::Right),
+            Some(StartOutcome::Redraw)
+        );
         let columns = state.flyout_columns(menu);
         assert_eq!(columns.len(), 1);
-        assert_eq!(columns[0].kind, FlyoutKind::Documents);
+        assert_eq!(columns[0].kind, FlyoutKind::Recent);
         assert_eq!(columns[0].x, WIDTH);
+        // Hover cascades exist only for All Programs and Recent Documents.
+        let now = Instant::now();
+        let mut hovered = lx4_state();
+        assert!(hovered.hover_cascade_anchor(Some(Cascade::Recent), now));
         assert_eq!(
-            commands(&columns[0]),
-            [
-                "start:documents",
-                "start:recent",
-                "start:pictures",
-                "start:music"
-            ]
+            hovered.take_hover_due(now + CASCADE_OPEN_DELAY),
+            Some(Cascade::Recent)
         );
-        // Row 0: My Documents.
-        assert_eq!(
-            state.start_key(menu, StartKey::Activate),
-            Some(StartOutcome::Launch("start:documents".into()))
-        );
-        // Row 1 is a submenu: its nested list sits beside it.
-        state.start_key(menu, StartKey::Down);
-        state.open_nested_recent_from(two_documents());
-        let columns = state.flyout_columns(menu);
-        assert_eq!(columns.len(), 2);
-        assert_eq!(columns[1].kind, FlyoutKind::Recent);
-        assert_eq!(columns[1].x, WIDTH + FLYOUT_WIDTH);
-        assert_eq!(columns[1].y, columns[0].y + FLYOUT_ROW);
-        assert_eq!(
-            state.start_key(menu, StartKey::Activate),
-            Some(StartOutcome::Open("file:///d/new%20notes.txt".into()))
-        );
-        // Left closes only the nested list; the Documents flyout stays.
-        assert_eq!(
-            state.start_key(menu, StartKey::Left),
-            Some(StartOutcome::Redraw)
-        );
-        assert_eq!(state.flyout_columns(menu).len(), 1);
-        state.start_key(menu, StartKey::Down);
-        assert_eq!(
-            state.start_key(menu, StartKey::Activate),
-            Some(StartOutcome::Launch("start:pictures".into()))
-        );
-        state.start_key(menu, StartKey::Down);
-        assert_eq!(
-            state.start_key(menu, StartKey::Activate),
-            Some(StartOutcome::Launch("start:music".into()))
-        );
-        assert_eq!(
-            state.start_key(menu, StartKey::Escape),
-            Some(StartOutcome::Redraw)
-        );
-        assert!(!state.cascade_open());
+        // Pointer hover over a plain link starts no cascade at all.
+        assert!(!hovered.hover_cascade_anchor(None, now));
     }
 
     #[test]
-    fn documents_flyout_pointer_hit_hover_and_missing_folders() {
+    fn recent_documents_flyout_opens_the_chosen_document() {
         let style = v13_luna();
         let menu = style.menu.as_ref().unwrap();
         let mut state = lx4_state();
-        state.show_documents_with([false, true]);
+        state.show_recent_from(two_documents());
         let columns = state.flyout_columns(menu);
-        let (rx, ry, _, _) = columns[0].row_rect(2);
+        let (rx, ry, _, _) = columns[0].row_rect(1);
         assert_eq!(
             state.start_hit(menu, f64::from(rx + 4), f64::from(ry + 4)),
-            Some(Hit::Flyout(0, 2))
-        );
-        assert!(matches!(
-            columns[0].rows[2],
-            FlyoutRow::Item(_, Some("No Pictures folder"))
-        ));
-        // A missing Pictures folder is disabled with a reason, never a no-op.
-        assert_eq!(
-            state.flyout_activation(menu, 0, 2),
-            Some(StartOutcome::Unavailable("No Pictures folder"))
+            Some(Hit::Flyout(0, 1))
         );
         assert_eq!(
-            state.flyout_activation(menu, 0, 3),
-            Some(StartOutcome::Launch("start:music".into()))
-        );
-        // Hovering My Recent Documents opens the nested list, leaving it closes.
-        state.open_nested_recent_from(Recent::Unavailable("No recent documents"));
-        state.hover_flyout(menu, 0, 3);
-        assert!(!state.flyout().recent);
-        state.open_nested_recent_from(Recent::Unavailable("No recent documents"));
-        assert_eq!(state.start_logical_width(menu), WIDTH + 2 * FLYOUT_WIDTH);
-        assert_eq!(
-            state.flyout_columns(menu)[1].rows,
-            [FlyoutRow::Note("No recent documents")]
-        );
-    }
-
-    #[test]
-    fn settings_flyout_lists_control_panel_network_printers_taskbar() {
-        let style = v13_luna();
-        let menu = style.menu.as_ref().unwrap();
-        let mut state = lx4_state();
-        state.show_settings();
-        state.set_start_backends([None, None], Printers::Available);
-        let columns = state.flyout_columns(menu);
-        assert_eq!(columns[0].kind, FlyoutKind::Settings);
-        let all = [
-            "start:control-panel",
-            "start:network",
-            "start:printers",
-            "start:taskbar",
-        ];
-        assert_eq!(commands(&columns[0]), all);
-        for (row, command) in all.into_iter().enumerate() {
-            assert_eq!(
-                state.flyout_activation(menu, 0, row),
-                Some(StartOutcome::Launch(command.into())),
-                "{command}"
-            );
-        }
-        // Keyboard: Enter on row 0, then Down x3 + Enter reaches Taskbar.
-        state.hover_flyout(menu, 0, 0);
-        for _ in 0..3 {
-            state.start_key(menu, StartKey::Down);
-        }
-        assert_eq!(
-            state.start_key(menu, StartKey::Activate),
-            Some(StartOutcome::Launch("start:taskbar".into()))
+            state.flyout_activation(menu, 0, 1),
+            Some(StartOutcome::Open("file:///d/old.txt".into()))
         );
         assert_eq!(
             state.start_key(menu, StartKey::Escape),
@@ -5594,99 +5274,154 @@ mod tests {
     }
 
     #[test]
-    fn settings_printers_row_is_disabled_without_cups_and_enabled_otherwise() {
-        let style = v13_luna();
-        let menu = style.menu.as_ref().unwrap();
-        for (printers, disabled) in [
-            (Printers::NoCups, Some("No printing service (CUPS) found")),
-            (Printers::Unknown, Some("Checking printers")),
-            (Printers::NoPrinters, None),
-            (Printers::NoSettingsTool, None),
-            (Printers::Available, None),
-        ] {
-            let mut state = lx4_state();
-            state.show_settings();
-            state.set_start_backends([None, None], printers);
-            assert!(matches!(
-                state.flyout_columns(menu)[0].rows[2],
-                FlyoutRow::Item(_, reason) if reason == disabled
-            ));
-            let expected = disabled.map_or_else(
-                || StartOutcome::Launch("start:printers".into()),
-                StartOutcome::Unavailable,
-            );
-            assert_eq!(state.flyout_activation(menu, 0, 2), Some(expected));
-        }
-    }
-
-    #[test]
-    fn documents_and_settings_open_from_their_start_tiles_by_hover_and_key() {
+    fn pictures_and_music_say_why_when_their_folder_is_missing() {
         let style = v13_luna();
         let menu = style.menu.as_ref().unwrap();
         let mut state = lx4_state();
-        let now = Instant::now();
-        assert!(state.hover_cascade_anchor(Some(Cascade::Documents), now));
+        assert_eq!(state.unavailable_reason("pictures"), None);
+        assert!(state.action_available("pictures", true));
+        state.set_places([false, true]);
         assert_eq!(
-            state.take_hover_due(now + CASCADE_OPEN_DELAY),
-            Some(Cascade::Documents)
+            state.unavailable_reason("pictures"),
+            Some("No Pictures folder")
         );
-        state.show_documents_with([true, true]);
-        // Hovering the open anchor again does not restart anything.
-        assert!(!state.hover_cascade_anchor(Some(Cascade::Documents), now));
-        // Right on the tile opens the matching flyout, aligned with it.
-        for (action, kind) in [
-            ("documents", FlyoutKind::Documents),
-            ("settings", FlyoutKind::Settings),
-        ] {
-            state.close_flyouts();
-            let (index, top) = state
-                .start_tiles(menu)
-                .into_iter()
-                .find(|tile| tile.action == action)
-                .map(|tile| (tile.index, tile.y))
-                .unwrap_or_else(|| panic!("{action} tile"));
-            state.selected = index;
-            assert_eq!(
-                state.start_key(menu, StartKey::Right),
-                Some(StartOutcome::Redraw)
-            );
-            assert_eq!(state.flyout_columns(menu)[0].kind, kind, "{action}");
-            assert!(state.flyout_columns(menu)[0].y <= top);
-        }
-        // Tab leaves the flyout for the other column.
+        assert!(!state.action_available("pictures", true));
+        assert!(state.action_available("music", true));
+        state.set_places([true, false]);
+        assert_eq!(state.unavailable_reason("music"), Some("No Music folder"));
+        assert!(!state.action_available("music", true));
+        // The tiles stay where they are (no reflow, no hidden entry).
+        assert!(state.start_tiles(menu).iter().any(|t| t.action == "music"));
+    }
+
+    #[test]
+    fn pointer_open_hides_the_selection_until_hover_or_a_key() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        // Keyboard / default opening keeps the selection (unchanged walk).
+        assert!(!state.selection_hidden);
+        state.hide_selection();
+        assert!(state.selection_hidden);
+        // The walk itself is identical: index 0 is still current, so one Down
+        // lands on index 1 exactly as before.
+        assert_eq!(state.selected, 0);
+        state.select_by(menu, 1);
+        assert!(!state.selection_hidden);
+        assert_eq!(state.selected, 1);
+        // Start keys, Home/End and re-opening each reset it correctly.
+        state.hide_selection();
+        state.start_key(menu, StartKey::Tab);
+        assert!(!state.selection_hidden);
+        state.hide_selection();
+        state.select_edge(menu, true);
+        assert!(!state.selection_hidden);
+        state.hide_selection();
+        state.reveal_selection();
+        assert!(!state.selection_hidden);
+        state.hide_selection();
+        state.open();
+        assert!(!state.selection_hidden);
+    }
+
+    #[test]
+    fn all_programs_opens_no_category_until_hover_click_or_key() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        state.show_programs_cascade_pointer();
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns.len(), 1, "only the category column");
+        assert_eq!(columns[0].kind, FlyoutKind::Categories);
+        assert_eq!(columns[0].selected, None, "no highlighted row");
+        // Hover opens that category and highlights it.
+        assert!(state.hover_flyout(menu, 0, 1));
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns.len(), 2);
+        assert_eq!(columns[0].selected, Some(1));
+        assert_eq!(columns[1].kind, FlyoutKind::Programs);
+        // Hovering the same row again is not a change.
+        assert!(!state.hover_flyout(menu, 0, 1));
+        // A click on a category row also opens it.
+        let mut clicked = lx4_state();
+        clicked.show_programs_cascade_pointer();
         assert_eq!(
-            state.start_key(menu, StartKey::Tab),
+            clicked.flyout_activation(menu, 0, 0),
             Some(StartOutcome::Redraw)
         );
-        assert!(!state.cascade_open());
+        assert_eq!(clicked.flyout_columns(menu).len(), 2);
+        assert!(clicked.flyout().apps_focused);
+        // The first Up/Down only lands on the first category.
+        let mut keyed = lx4_state();
+        keyed.show_programs_cascade_pointer();
+        assert_eq!(
+            keyed.start_key(menu, StartKey::Down),
+            Some(StartOutcome::Redraw)
+        );
+        assert_eq!(keyed.flyout_columns(menu)[0].selected, Some(0));
+        keyed.start_key(menu, StartKey::Down);
+        assert_eq!(keyed.flyout_columns(menu)[0].selected, Some(1));
+        // Right from a rowless cascade enters the first category's programs.
+        let mut right = lx4_state();
+        right.show_programs_cascade_pointer();
+        right.start_key(menu, StartKey::Right);
+        assert!(right.flyout().apps_focused);
+        assert_eq!(right.flyout_columns(menu).len(), 2);
+        // Leaving the anchor never leaves a stray open category behind.
+        let mut left = lx4_state();
+        left.show_programs_cascade_pointer();
+        assert!(!left.flyout().category_active);
     }
 
     #[test]
-    fn flyout_item_labels_follow_the_session_language() {
-        let mut state = lx4_state();
-        let labels = |state: &MenuState| -> Vec<&'static str> {
-            DOCUMENTS_ITEMS
-                .iter()
-                .chain(SETTINGS_ITEMS.iter())
-                .map(|item| state.item_label(item))
-                .collect()
-        };
-        assert_eq!(labels(&state)[0], "My Documents");
-        assert_eq!(labels(&state)[5], "Network Connections");
-        state.language = Language::German;
-        assert_eq!(
-            labels(&state),
-            [
-                "Eigene Dateien",
-                "Zuletzt verwendete Dokumente",
-                "Eigene Bilder",
-                "Eigene Musik",
-                "Systemsteuerung",
-                "Netzwerkverbindungen",
-                "Drucker und Faxger\u{e4}te",
-                "Taskleiste und Startmen\u{fc}"
-            ]
-        );
+    fn keyboard_all_programs_walk_is_unchanged() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        for key in [StartKey::Right, StartKey::Activate] {
+            let mut state = lx4_state();
+            state.selected = tile_index(&state, menu, "applications");
+            assert_eq!(
+                state.start_key(menu, key),
+                Some(StartOutcome::Redraw),
+                "{key:?}"
+            );
+            // As before: first category highlighted and its programs shown.
+            let columns = state.flyout_columns(menu);
+            assert_eq!(columns.len(), 2, "{key:?}");
+            assert_eq!(columns[0].selected, Some(0));
+            assert!(!state.flyout().apps_focused);
+            // Down moves the category (programs follow), Right focuses them,
+            // Left returns to the categories, Escape closes the cascade.
+            state.start_key(menu, StartKey::Down);
+            assert_eq!(state.flyout_columns(menu)[0].selected, Some(1));
+            state.start_key(menu, StartKey::Right);
+            assert!(state.flyout().apps_focused);
+            state.start_key(menu, StartKey::Left);
+            assert!(!state.flyout().apps_focused);
+            state.start_key(menu, StartKey::Escape);
+            assert!(!state.cascade_open());
+        }
+    }
+
+    #[test]
+    fn right_column_is_wider_and_the_left_column_keeps_its_rows() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let state = lx4_state();
+        assert_eq!(COLUMNS_SPLIT, 144);
+        let tiles = state.start_tiles(menu);
+        let right: Vec<_> = tiles.iter().filter(|t| t.x >= COLUMNS_SPLIT).collect();
+        let left: Vec<_> = tiles.iter().filter(|t| t.x < COLUMNS_SPLIT).collect();
+        assert!(right.len() >= 8 && left.len() >= 4);
+        for tile in &right {
+            // 160 px (was 140): a wider column for XP's longer labels.
+            assert_eq!(tile.width, 160, "{}", tile.action);
+            assert!(tile.x + tile.width <= WIDTH - 8);
+        }
+        for tile in &left {
+            assert!(tile.x + tile.width <= COLUMNS_SPLIT - 8, "{}", tile.action);
+            assert!(tile.width >= 120, "{}", tile.action);
+        }
     }
 
     #[test]

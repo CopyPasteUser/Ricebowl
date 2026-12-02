@@ -105,6 +105,154 @@ pub fn blit(canvas: &mut [u8], canvas_width: u32, x: u32, y: u32, icon: &Icon) {
     }
 }
 
+/// Straight-alpha RGBA bitmap of exactly `size` x `size` physical pixels.
+pub struct Bitmap {
+    pub size: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// Smallest and largest physical edge the Start painter may request.
+const START_MIN: u32 = 8;
+const START_MAX: u32 = 128;
+const START_CACHE_LIMIT: usize = 96;
+
+type StartKey = (PathBuf, u32);
+
+thread_local! {
+    static START_CACHE: RefCell<HashMap<StartKey, Option<Rc<Bitmap>>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// The `Icon=` of a `.desktop` file rendered at exactly `size` physical
+/// pixels from the best PNG in the XDG icon themes (P1-2): the smallest
+/// theme size that is at least `size` (so it is only ever scaled down), else
+/// the largest smaller one. `None` when the entry has no PNG icon (SVG-only
+/// themes included); the caller then draws its own original glyph. Lookups
+/// are cached, negative results too, so repainting never touches the disk.
+pub fn start_icon(desktop_file: &Path, size: u32) -> Option<Rc<Bitmap>> {
+    if !(START_MIN..=START_MAX).contains(&size) {
+        return None;
+    }
+    let key = (desktop_file.to_path_buf(), size);
+    if let Some(hit) = START_CACHE.with(|cache| cache.borrow().get(&key).cloned()) {
+        return hit;
+    }
+    let found = start_icon_in(desktop_file, size, &data_dirs(), &icon_dirs()).map(Rc::new);
+    START_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= START_CACHE_LIMIT {
+            cache.clear();
+        }
+        cache.insert(key, found.clone());
+    });
+    found
+}
+
+/// Pure variant of [`start_icon`] over explicit roots (unit-testable).
+pub fn start_icon_in(
+    desktop_file: &Path,
+    size: u32,
+    data_dirs: &[PathBuf],
+    icon_dirs: &[PathBuf],
+) -> Option<Bitmap> {
+    let name = read_icon(desktop_file, None)?;
+    let path = if name.starts_with('/') {
+        let path = PathBuf::from(&name);
+        (path.extension().is_some_and(|e| e == "png") && path.is_file()).then_some(path)
+    } else if name.contains('/') || name.contains("..") {
+        None
+    } else {
+        let lower = name.to_lowercase();
+        let candidates = [name.as_str(), lower.as_str()];
+        candidates
+            .iter()
+            .find_map(|candidate| theme_png_for(candidate, icon_dirs, size))
+            .or_else(|| {
+                data_dirs
+                    .iter()
+                    .map(|dir| dir.join("pixmaps").join(format!("{name}.png")))
+                    .find(|path| path.is_file())
+            })
+    }?;
+    let (rgba, n) = decode_png(&path)?;
+    Some(Bitmap {
+        size,
+        rgba: resample(&rgba, n, size as usize),
+    })
+}
+
+/// Theme PNG whose edge is closest to `size` without upscaling when possible.
+fn theme_png_for(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<PathBuf> {
+    let mut order: Vec<u32> = SIZES.iter().copied().filter(|s| *s >= size).collect();
+    order.extend(SIZES.iter().rev().copied().filter(|s| *s < size));
+    for theme in THEMES {
+        for edge in &order {
+            for root in icon_dirs {
+                let path = root
+                    .join(theme)
+                    .join(format!("{edge}x{edge}"))
+                    .join("apps")
+                    .join(format!("{name}.png"));
+                if path.is_file() {
+                    return Some(path);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Resample to `s` x `s`: alpha-weighted area average when shrinking (no
+/// aliasing), bilinear when enlarging (no blocky pixels), copy when equal.
+fn resample(rgba: &[u8], n: usize, s: usize) -> Vec<u8> {
+    if s == n {
+        return rgba.to_vec();
+    }
+    if s < n {
+        return downscale(rgba, n, s);
+    }
+    let mut out = vec![0_u8; s * s * 4];
+    let ratio = n as f64 / s as f64;
+    let at = |x: usize, y: usize| -> [f64; 4] {
+        let p = &rgba[(y.min(n - 1) * n + x.min(n - 1)) * 4..][..4];
+        let a = f64::from(p[3]);
+        // Premultiplied so transparent texels never bleed their colour.
+        [
+            f64::from(p[0]) * a / 255.0,
+            f64::from(p[1]) * a / 255.0,
+            f64::from(p[2]) * a / 255.0,
+            a,
+        ]
+    };
+    for oy in 0..s {
+        let fy = ((oy as f64 + 0.5) * ratio - 0.5).max(0.0);
+        let (y0, ty) = (fy.floor() as usize, fy - fy.floor());
+        for ox in 0..s {
+            let fx = ((ox as f64 + 0.5) * ratio - 0.5).max(0.0);
+            let (x0, tx) = (fx.floor() as usize, fx - fx.floor());
+            let (a, b, c, d) = (
+                at(x0, y0),
+                at(x0 + 1, y0),
+                at(x0, y0 + 1),
+                at(x0 + 1, y0 + 1),
+            );
+            let mut mix = [0.0_f64; 4];
+            for k in 0..4 {
+                mix[k] = (a[k] * (1.0 - tx) + b[k] * tx) * (1.0 - ty)
+                    + (c[k] * (1.0 - tx) + d[k] * tx) * ty;
+            }
+            let dst = (oy * s + ox) * 4;
+            if mix[3] > 0.0 {
+                for k in 0..3 {
+                    out[dst + k] = (mix[k] * 255.0 / mix[3]).round().clamp(0.0, 255.0) as u8;
+                }
+                out[dst + 3] = mix[3].round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    out
+}
+
 fn home() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from)
 }
@@ -244,6 +392,16 @@ fn read_icon(path: &Path, wm_class: Option<&str>) -> Option<String> {
 }
 
 pub fn load_png(path: &Path) -> Option<Icon> {
+    let (rgba, n) = decode_png(path)?;
+    Some(Icon {
+        rgba: downscale(&rgba, n, SIZE as usize),
+        rgba_2x: downscale(&rgba, n, SIZE as usize * 2),
+        generic: false,
+    })
+}
+
+/// Bounded PNG decode to straight-alpha RGBA; `(pixels, side)`.
+fn decode_png(path: &Path) -> Option<(Vec<u8>, usize)> {
     let meta = fs::metadata(path).ok()?;
     if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
         return None;
@@ -282,11 +440,7 @@ pub fn load_png(path: &Path) -> Option<Icon> {
             .collect(),
         png::ColorType::Indexed => return None,
     };
-    Some(Icon {
-        rgba: downscale(&rgba, n, SIZE as usize),
-        rgba_2x: downscale(&rgba, n, SIZE as usize * 2),
-        generic: false,
-    })
+    Some((rgba, n))
 }
 
 /// Alpha-weighted area average to `s` x `s` (nearest when upscaling).
@@ -475,5 +629,129 @@ mod tests {
         blit(&mut canvas, 40, 4, 2, &generic());
         let at = ((2 + 1) * 40 + 4 + 1) * 4;
         assert_eq!(&canvas[at..at + 4], &[0x95, 0x3f, 0x1c, 255]);
+    }
+
+    fn entry(root: &Path, icon: &str) -> PathBuf {
+        let path = root.join("share/applications/demo.desktop");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, format!("[Desktop Entry]\nName=Demo\nIcon={icon}\n")).unwrap();
+        path
+    }
+
+    #[test]
+    fn start_icon_renders_exactly_the_requested_size_from_the_best_theme_png() {
+        let root = temp();
+        let data = vec![root.join("share")];
+        let icons = vec![root.join("share/icons")];
+        let desktop = entry(&root, "demo");
+        for (edge, shade) in [(16_u8, 16_u8), (32, 32), (48, 48)] {
+            write_png(
+                &root.join(format!("share/icons/hicolor/{edge}x{edge}/apps/demo.png")),
+                u32::from(edge),
+                [shade, 0, 0, 255],
+            );
+        }
+        // 32 px wanted: the 32 px file, not the blurry 16 or the oversized 48.
+        let bitmap = start_icon_in(&desktop, 32, &data, &icons).unwrap();
+        assert_eq!((bitmap.size, bitmap.rgba.len()), (32, 32 * 32 * 4));
+        assert_eq!(&bitmap.rgba[..4], &[32, 0, 0, 255]);
+        // 20 px (scale 1.25 of a 16 logical icon): shrunk from 32, never
+        // upscaled from the 16 px file.
+        let bitmap = start_icon_in(&desktop, 20, &data, &icons).unwrap();
+        assert_eq!((bitmap.size, bitmap.rgba.len()), (20, 20 * 20 * 4));
+        assert_eq!(&bitmap.rgba[..4], &[32, 0, 0, 255]);
+        // 40 px (scale 1.5 of ~26 logical): from the 48 px file.
+        let bitmap = start_icon_in(&desktop, 40, &data, &icons).unwrap();
+        assert_eq!(&bitmap.rgba[..4], &[48, 0, 0, 255]);
+        // Larger than any file: the biggest available, enlarged smoothly.
+        let bitmap = start_icon_in(&desktop, 64, &data, &icons).unwrap();
+        assert_eq!((bitmap.size, bitmap.rgba.len()), (64, 64 * 64 * 4));
+        assert_eq!(&bitmap.rgba[..4], &[48, 0, 0, 255]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn start_icon_falls_back_to_the_largest_smaller_file_and_pixmaps() {
+        let root = temp();
+        let data = vec![root.join("share")];
+        let icons = vec![root.join("share/icons")];
+        let desktop = entry(&root, "demo");
+        assert!(start_icon_in(&desktop, 32, &data, &icons).is_none());
+        write_png(
+            &root.join("share/icons/hicolor/16x16/apps/demo.png"),
+            16,
+            [7, 8, 9, 255],
+        );
+        let bitmap = start_icon_in(&desktop, 32, &data, &icons).unwrap();
+        assert_eq!((bitmap.size, &bitmap.rgba[..4]), (32, &[7, 8, 9, 255][..]));
+        // The Luna theme still wins at equal distance.
+        write_png(
+            &root.join("share/icons/RiceHub-Luna-Icons/32x32/apps/demo.png"),
+            32,
+            [1, 2, 3, 255],
+        );
+        let bitmap = start_icon_in(&desktop, 32, &data, &icons).unwrap();
+        assert_eq!(&bitmap.rgba[..4], &[1, 2, 3, 255]);
+        // Absolute Icon= paths and pixmaps resolve; hostile names do not.
+        let absolute = root.join("abs.png");
+        write_png(&absolute, 24, [4, 4, 4, 255]);
+        let desktop = entry(&root, absolute.to_str().unwrap());
+        assert_eq!(
+            &start_icon_in(&desktop, 24, &data, &icons).unwrap().rgba[..4],
+            &[4, 4, 4, 255]
+        );
+        write_png(&root.join("share/pixmaps/pix.png"), 32, [6, 6, 6, 255]);
+        let desktop = entry(&root, "pix");
+        assert_eq!(
+            &start_icon_in(&desktop, 32, &data, &icons).unwrap().rgba[..4],
+            &[6, 6, 6, 255]
+        );
+        for hostile in ["../../etc/passwd", "a/b", ""] {
+            let desktop = entry(&root, hostile);
+            assert!(
+                start_icon_in(&desktop, 32, &data, &icons).is_none(),
+                "{hostile}"
+            );
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn enlarging_is_smooth_and_keeps_transparency_clean() {
+        // 2 x 2: opaque red | transparent over opaque red | transparent.
+        let mut rgba = vec![0_u8; 2 * 2 * 4];
+        rgba[..4].copy_from_slice(&[200, 0, 0, 255]);
+        rgba[8..12].copy_from_slice(&[200, 0, 0, 255]);
+        let big = resample(&rgba, 2, 8);
+        assert_eq!(big.len(), 8 * 8 * 4);
+        // Transparent texels never darken or tint the opaque edge.
+        for pixel in big.chunks_exact(4).filter(|p| p[3] > 0) {
+            assert_eq!(&pixel[..3], &[200, 0, 0]);
+        }
+        // Left edge opaque, right edge fully transparent, a ramp between.
+        assert_eq!(big[3], 255);
+        assert_eq!(big[7 * 4 + 3], 0);
+        let ramp: Vec<u8> = (0..8).map(|x| big[x * 4 + 3]).collect();
+        assert!(ramp.windows(2).all(|w| w[0] >= w[1]), "{ramp:?}");
+        assert_eq!(resample(&rgba, 2, 2), rgba);
+    }
+
+    #[test]
+    fn start_cache_is_bounded_and_remembers_misses() {
+        let missing = Path::new("/nonexistent/riceplate/none.desktop");
+        assert!(start_icon(missing, 32).is_none());
+        START_CACHE.with(|cache| {
+            assert!(cache.borrow().contains_key(&(missing.to_path_buf(), 32)));
+        });
+        for index in 0..(START_CACHE_LIMIT * 2 + 3) {
+            let _ = start_icon(
+                Path::new(&format!("/nonexistent/riceplate/{index}.desktop")),
+                16,
+            );
+        }
+        START_CACHE.with(|cache| assert!(cache.borrow().len() <= START_CACHE_LIMIT));
+        // Out-of-range sizes are refused before any disk access.
+        assert!(start_icon(missing, 0).is_none());
+        assert!(start_icon(missing, START_MAX + 1).is_none());
     }
 }

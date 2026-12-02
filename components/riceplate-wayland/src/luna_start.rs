@@ -7,9 +7,13 @@
 //! `fonts-wine` is installed, else the embedded Liberation Sans). Panels,
 //! rules, highlights and the footer are drawn natively; only the small
 //! original pixel-art pictograms (12–34 logical px) are resampled.
-//! No Microsoft artwork is used.
+//! Installed programs show their real PNG icon from the XDG icon theme
+//! (`app_icons::start_icon`, rendered at exactly the output pixel size so it
+//! stays sharp at scale 1, 1.5 and 2); anything without one keeps an
+//! original glyph. No Microsoft artwork is used.
 
 use crate::{
+    app_icons,
     menu_chrome::{self, blend},
     native_menu::{self, FlyoutRow, Hit, MenuState, View},
     recent_documents::Document,
@@ -221,11 +225,116 @@ impl Canvas<'_> {
     }
 
     fn action_icon(&mut self, action: &str, selected: bool, x: f64, y: f64, size: f64) {
+        if action == "search" {
+            return self.art(
+                |scratch| search_icon(scratch, 2, 2, selected),
+                (2, 2, 13, 13),
+                (x, y, size, size),
+            );
+        }
         self.art(
             |scratch| menu_chrome::action_icon(scratch, 2, 2, action, selected),
             (2, 2, 13, 13),
             (x, y, size, size),
         );
+    }
+
+    /// Blend a straight-alpha RGBA bitmap at its own pixel size (no
+    /// resampling here: `app_icons::start_icon` already rendered it for this
+    /// scale), with its top-left snapped to the logical `(x, y)`.
+    fn bitmap(&mut self, bitmap: &app_icons::Bitmap, x: f64, y: f64) {
+        let (x0, y0) = ((x * self.s).round() as u32, (y * self.s).round() as u32);
+        let n = bitmap.size;
+        for row in 0..n {
+            for col in 0..n {
+                let (px, py) = (x0 + col, y0 + row);
+                if px >= self.w || py >= self.h {
+                    continue;
+                }
+                let src = ((row * n + col) * 4) as usize;
+                let a = u32::from(bitmap.rgba[src + 3]);
+                if a == 0 {
+                    continue;
+                }
+                let dst = ((py * self.w + px) * 4) as usize;
+                if dst + 4 > self.pixels.len() {
+                    continue;
+                }
+                for (channel, source) in [(0, 2), (1, 1), (2, 0)] {
+                    let old = u32::from(self.pixels[dst + channel]);
+                    let new = u32::from(bitmap.rgba[src + source]);
+                    self.pixels[dst + channel] = ((new * a + old * (255 - a) + 127) / 255) as u8;
+                }
+                self.pixels[dst + 3] = 255;
+            }
+        }
+    }
+
+    /// One Start picture for `action` in a `size` logical box: the real PNG
+    /// icon of an installed program when the theme has one, else the
+    /// original glyph (Search has its own magnifier).
+    fn glyph(
+        &mut self,
+        state: &MenuState,
+        action: &str,
+        selected: bool,
+        x: f64,
+        y: f64,
+        size: f64,
+    ) {
+        let resolved = icon_action(state, action);
+        if resolved.starts_with("desktop:") {
+            let edge = (size * self.s).round() as u32;
+            if let Some(bitmap) = state
+                .app_path(resolved)
+                .and_then(|path| app_icons::start_icon(path, edge))
+            {
+                return self.bitmap(&bitmap, x, y);
+            }
+        }
+        self.action_icon(resolved, selected, x, y, size);
+    }
+}
+
+/// Original 13 px magnifying glass (lens, gloss, handle) for Search, so it
+/// no longer shares Help's question-mark tile.
+pub(crate) fn search_icon(canvas: &mut [u8], x: u32, y: u32, selected: bool) {
+    let (w, h) = (native_menu::WIDTH, ICON_SCRATCH_ROWS);
+    let ring = if selected { 0xffff_ffff } else { 0xff1e_4e8f };
+    let glass = if selected { 0xffd8_ebff } else { 0xffbf_e1fb };
+    for step in 0..5_u32 {
+        crate::raster::fill_rect(canvas, w, h, x + 7 + step, y + 7 + step, 3, 3, 0xffb2_7418);
+    }
+    crate::raster::fill_rounded_rect(canvas, w, h, x, y, 10, 10, 5, ring);
+    crate::raster::fill_rounded_rect(canvas, w, h, x + 2, y + 2, 6, 6, 3, glass);
+    crate::raster::fill_rect(canvas, w, h, x + 3, y + 3, 2, 1, 0xffff_ffff);
+}
+
+/// XP's Start menu has rounded top corners: clear them with an anti-aliased
+/// quarter circle (premultiplied alpha, so the desktop shows through).
+fn round_top_corners(c: &mut Canvas<'_>, radius: f64) {
+    let r = (radius * c.s).round().max(2.0);
+    let base_w = c.px(native_menu::WIDTH);
+    for dy in 0..r as u32 {
+        for dx in 0..r as u32 {
+            let (fx, fy) = (r - f64::from(dx) - 0.5, r - f64::from(dy) - 0.5);
+            let coverage = (r - (fx * fx + fy * fy).sqrt() + 0.5).clamp(0.0, 1.0);
+            if coverage >= 1.0 {
+                continue;
+            }
+            for x in [dx, base_w.saturating_sub(1 + dx)] {
+                if x >= c.w || dy >= c.h {
+                    continue;
+                }
+                let at = ((dy * c.w + x) * 4) as usize;
+                if at + 4 > c.pixels.len() {
+                    continue;
+                }
+                for k in 0..4 {
+                    c.pixels[at + k] = (f64::from(c.pixels[at + k]) * coverage).round() as u8;
+                }
+            }
+        }
     }
 }
 
@@ -245,7 +354,6 @@ fn icon_action<'a>(state: &'a MenuState, action: &'a str) -> &'a str {
         "recent-documents" => "documents",
         file if file.starts_with("file:///") => "documents",
         "network" => "computer",
-        "search" => "help",
         "log-off" => "logout",
         _ => action,
     }
@@ -519,6 +627,8 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
     left_rule(c, native_menu::START_ALL_PROGRAMS_Y - 4);
     for section in &sections {
         let right = section.x >= native_menu::COLUMNS_SPLIT;
+        // XP: the first right-hand group (My Documents ... My Computer) is bold.
+        let first_right_group = right && !right_seen;
         if right {
             if right_seen {
                 right_rule(c, section.top);
@@ -556,9 +666,10 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
             let (th, ty) = (f64::from(tile.height), f64::from(tile.y));
             match section.kind {
                 MenuContentKind::Pinned => {
-                    let icon = (th - 6.0).min(24.0);
-                    c.action_icon(
-                        icon_action(state, tile.action),
+                    let icon = (th - 4.0).min(26.0);
+                    c.glyph(
+                        state,
+                        tile.action,
                         selected,
                         f64::from(tile.x) + 3.0,
                         ty + (th - icon) / 2.0,
@@ -617,15 +728,16 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
                 }
                 _ => {
                     let icon = (th - 4.0).clamp(10.0, 18.0);
-                    c.action_icon(
-                        icon_action(state, tile.action),
+                    c.glyph(
+                        state,
+                        tile.action,
                         selected,
                         f64::from(tile.x) + 4.0,
                         ty + (th - icon) / 2.0,
                         icon,
                     );
-                    let arrow =
-                        matches!(tile.action, "recent-documents" | "documents" | "settings");
+                    // Only My Recent Documents cascades; the rest act.
+                    let arrow = tile.action == "recent-documents";
                     let text_x = tile.x + 7 + icon as u32;
                     let width = tile
                         .width
@@ -637,7 +749,7 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
                         width,
                         label,
                         TEXT_PX,
-                        false,
+                        first_right_group,
                         fg,
                     );
                     if arrow {
@@ -695,17 +807,17 @@ fn flyouts(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
                 palette.foreground
             };
             let center = f64::from(ry) + f64::from(rh) / 2.0;
-            let icon_y = f64::from(ry) + (f64::from(rh) - 14.0) / 2.0;
+            let icon_y = f64::from(ry) + (f64::from(rh) - 16.0) / 2.0;
             match row {
                 FlyoutRow::Category(category, count) => {
-                    c.action_icon("applications", selected, f64::from(rx) + 3.0, icon_y, 14.0);
+                    c.action_icon("applications", selected, f64::from(rx) + 3.0, icon_y, 16.0);
                     let label = state.category_label(*category);
                     let _ = count;
                     c.text(fonts, rx + 22, center, rw - 36, label, TEXT_PX, false, fg);
                     submenu_arrow(c, rx + rw - 9, ry + rh / 2, fg);
                 }
                 FlyoutRow::App(action) => {
-                    c.action_icon(action, selected, f64::from(rx) + 3.0, icon_y, 14.0);
+                    c.glyph(state, action, selected, f64::from(rx) + 3.0, icon_y, 16.0);
                     c.text(
                         fonts,
                         rx + 22,
@@ -718,34 +830,8 @@ fn flyouts(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
                     );
                 }
                 FlyoutRow::Document(Document { name, .. }) => {
-                    c.action_icon("documents", selected, f64::from(rx) + 3.0, icon_y, 14.0);
+                    c.action_icon("documents", selected, f64::from(rx) + 3.0, icon_y, 16.0);
                     c.text(fonts, rx + 22, center, rw - 26, name, TEXT_PX, false, fg);
-                }
-                FlyoutRow::Item(item, reason) => {
-                    let fg = if reason.is_some() {
-                        if selected && column.focused {
-                            0xffc8_d4ea
-                        } else {
-                            0xff80_8080
-                        }
-                    } else {
-                        fg
-                    };
-                    c.action_icon(item.icon, selected, f64::from(rx) + 3.0, icon_y, 14.0);
-                    let width = rw - if item.submenu { 36 } else { 26 };
-                    c.text(
-                        fonts,
-                        rx + 22,
-                        center,
-                        width,
-                        state.item_label(item),
-                        TEXT_PX,
-                        false,
-                        fg,
-                    );
-                    if item.submenu {
-                        submenu_arrow(c, rx + rw - 9, ry + rh / 2, fg);
-                    }
                 }
                 FlyoutRow::Note(note) => {
                     c.text(
@@ -862,13 +948,7 @@ fn list_view(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
         } else {
             palette.foreground
         };
-        c.action_icon(
-            icon_action(state, action),
-            selected,
-            14.0,
-            f64::from(top) + 12.0,
-            18.0,
-        );
+        c.glyph(state, action, selected, 14.0, f64::from(top) + 12.0, 18.0);
         let label = state.visible_label(menu, action, input.logout_enabled);
         c.text(
             fonts,
@@ -911,6 +991,7 @@ pub fn paint(pixels: &mut [u8], size: (u32, u32), input: &Inputs<'_>) {
     let base_w = c.px(native_menu::WIDTH);
     crate::raster::fill_rect(c.pixels, c.w, c.h, 0, 0, base_w, c.h, palette.background);
     header(&mut c, input.fonts, palette, input.user);
+    round_top_corners(&mut c, 7.0);
     let state = input.state;
     if matches!(state.view, View::Search | View::Saved)
         || (state.view == View::Programs && !state.flyout().programs)
@@ -922,7 +1003,7 @@ pub fn paint(pixels: &mut [u8], size: (u32, u32), input: &Inputs<'_>) {
             &mut c,
             input,
             palette,
-            state.view == View::Groups && !state.flyout().recent,
+            state.view == View::Groups && !state.flyout().recent && !state.selection_hidden,
         );
         if state.view == View::Programs {
             let query = state.displayed_query();
@@ -1057,7 +1138,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_and_documents_flyouts_and_search_scope_are_painted() {
+    fn recent_documents_flyout_and_search_scope_are_painted() {
         let style = luna();
         let menu = style.menu.as_ref().unwrap();
         let size = (400, 380);
@@ -1069,27 +1150,20 @@ mod tests {
             )
         };
         let wide = (native_menu::start_surface_size(size, 620, 2000).0, size.1);
-        for (documents, y_in, y_out) in [(false, 136, 230), (true, 42, 140)] {
-            let mut state = MenuState::default();
-            state.open();
-            state.set_start_viewport(620);
-            if documents {
-                state.show_documents_with([true, true]);
-            } else {
-                state.show_settings();
-            }
-            assert!(state.flyout_columns(menu).len() == 1);
-            let pixels = render(&state, wide);
-            let (x, y) = at(322, y_in);
-            // White flyout body inside the blue frame.
-            assert_eq!(pixel(&pixels, wide.0, x, y), 0xffff_ffff, "{documents}");
-            let (x, y) = at(322, y_out);
-            assert_eq!(
-                pixel(&pixels, wide.0, x, y),
-                0,
-                "{documents}: transparent below"
-            );
-        }
+        let mut state = MenuState::default();
+        state.open();
+        state.set_start_viewport(620);
+        state.show_recent_from(crate::recent_documents::Recent::Unavailable(
+            "No recent documents",
+        ));
+        assert!(state.flyout_columns(menu).len() == 1);
+        let column_y = state.flyout_columns(menu)[0].y;
+        let pixels = render(&state, wide);
+        // White flyout body inside the blue frame, transparent below it.
+        let (x, y) = at(322, column_y + 4);
+        assert_eq!(pixel(&pixels, wide.0, x, y), 0xffff_ffff);
+        let (x, y) = at(322, 290);
+        assert_eq!(pixel(&pixels, wide.0, x, y), 0);
         // Search states what it covers.
         let background = menu.palette.unwrap().background;
         let mut state = MenuState::default();
@@ -1103,5 +1177,433 @@ mod tests {
             .filter(|&(x, y)| pixel(&pixels, size.0, x, y) != background)
             .count();
         assert!(ink > 30, "scope text ink: {ink}");
+    }
+
+    // ----- P1-2 Start correctness -----
+
+    use std::path::{Path, PathBuf};
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "riceplate-start-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A 32 px icon: left half `a`, right half `b`, fully opaque.
+    fn write_icon(path: &Path, a: [u8; 3], b: [u8; 3]) {
+        let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), 32, 32);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        let data: Vec<u8> = (0..32 * 32)
+            .flat_map(|i| {
+                let c = if i % 32 < 16 { a } else { b };
+                [c[0], c[1], c[2], 255]
+            })
+            .collect();
+        writer.write_image_data(&data).unwrap();
+    }
+
+    fn app_with_icon(dir: &Path, id: &str, icon: Option<&Path>) -> crate::installed_apps::App {
+        let desktop = dir.join(id);
+        let mut text = String::from("[Desktop Entry]\nType=Application\nName=Demo\n");
+        if let Some(icon) = icon {
+            text.push_str(&format!("Icon={}\n", icon.display()));
+        }
+        std::fs::write(&desktop, text).unwrap();
+        crate::installed_apps::App {
+            action: format!("desktop:{id}"),
+            name: id.trim_end_matches(".desktop").to_owned(),
+            search_text: id.to_owned(),
+            path: desktop,
+            category: crate::installed_apps::Category::Other,
+        }
+    }
+
+    fn state_with(apps: Vec<crate::installed_apps::App>) -> MenuState {
+        let mut state = MenuState::default();
+        state.apps = apps;
+        state.open();
+        state
+    }
+
+    fn tile_of<'a>(
+        state: &'a MenuState,
+        menu: &'a crate::recipe::NativeMenu,
+        action: &str,
+    ) -> native_menu::MenuTile<'a> {
+        state
+            .start_tiles(menu)
+            .into_iter()
+            .find(|tile| tile.action == action)
+            .unwrap_or_else(|| panic!("{action} tile"))
+    }
+
+    fn rgb(p: u32) -> [u8; 3] {
+        [(p >> 16) as u8, (p >> 8) as u8, p as u8]
+    }
+
+    /// Every pixel of the physical `edge` square at logical `(x, y)`.
+    fn square(pixels: &[u8], width: u32, s: f64, x: f64, y: f64, edge: u32) -> Vec<u32> {
+        let (x0, y0) = ((x * s).round() as u32, (y * s).round() as u32);
+        (y0..y0 + edge)
+            .flat_map(|py| (x0..x0 + edge).map(move |px| pixel(pixels, width, px, py)))
+            .collect()
+    }
+
+    #[test]
+    fn installed_programs_show_their_own_png_icon_crisp_at_scale_1_1_5_and_2() {
+        let dir = temp_dir("icons");
+        let (left, right) = ([210, 30, 40], [30, 120, 220]);
+        let icon = dir.join("demo.png");
+        write_icon(&icon, left, right);
+        // firefox.desktop makes the pinned Internet tile resolve to this app;
+        // the others fill the MFU list.
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let state = state_with(vec![
+            app_with_icon(&dir, "firefox.desktop", Some(&icon)),
+            app_with_icon(&dir, "plain.desktop", Some(&icon)),
+        ]);
+        let frequent = tile_of(&state, menu, "desktop:plain.desktop");
+        let pinned = tile_of(&state, menu, "internet");
+        for size in [(320, 304), (480, 456), (640, 608)] {
+            let pixels = render(&state, size);
+            let s = scale(size);
+            for (tile, logical, dx) in [
+                (
+                    &frequent,
+                    (f64::from(frequent.height) - 4.0).clamp(10.0, 18.0),
+                    4.0,
+                ),
+                (&pinned, (f64::from(pinned.height) - 4.0).min(26.0), 3.0),
+            ] {
+                let edge = (logical * s).round() as u32;
+                let y = f64::from(tile.y) + (f64::from(tile.height) - logical) / 2.0;
+                let colors = square(&pixels, size.0, s, f64::from(tile.x) + dx, y, edge);
+                let (mut a, mut b, mut blended) = (0, 0, 0);
+                for color in &colors {
+                    match rgb(*color) {
+                        c if c == left => a += 1,
+                        c if c == right => b += 1,
+                        _ => blended += 1,
+                    }
+                }
+                // Shrinking (or copying) a 32 px icon never blends: every
+                // pixel is exactly one of the two source colours. Only an
+                // enlargement beyond the file may smooth the single edge.
+                let allowed = if edge > 32 { 2 * edge as usize } else { 0 };
+                assert!(
+                    blended <= allowed,
+                    "{size:?} edge {edge}: {blended} blended pixels (not crisp)"
+                );
+                // Both halves are present and the icon fills its square.
+                assert!(a > colors.len() / 3 && b > colors.len() / 3, "{size:?}");
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn all_programs_rows_show_the_program_icon_at_16_logical_px() {
+        let dir = temp_dir("flyout-icons");
+        let (left, right) = ([200, 60, 20], [20, 160, 60]);
+        let icon = dir.join("demo.png");
+        write_icon(&icon, left, right);
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = state_with(vec![app_with_icon(&dir, "plain.desktop", Some(&icon))]);
+        state.set_start_viewport(620);
+        state.show_programs_cascade();
+        let columns = state.flyout_columns(menu);
+        assert_eq!(columns.len(), 2, "{columns:?}");
+        let wide =
+            |s: f64| (native_menu::start_surface_size((320, 304), 620, 4000).0 as f64 * s) as u32;
+        for size in [(320_u32, 304_u32), (480, 456), (640, 608)] {
+            let s = scale(size);
+            let surface = (wide(s).max(size.0), size.1);
+            let pixels = render(&state, surface);
+            let programs = &columns[1];
+            let (rx, ry, _, rh) = programs.row_rect(0);
+            let y = f64::from(ry) + (f64::from(rh) - 16.0) / 2.0;
+            let edge = (16.0 * s).round() as u32;
+            let colors = square(&pixels, surface.0, s, f64::from(rx) + 3.0, y, edge);
+            assert!(
+                colors.iter().all(|c| {
+                    let c = rgb(*c);
+                    c == left || c == right
+                }),
+                "{size:?}: icon not crisp"
+            );
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn programs_without_a_png_keep_the_original_glyph_and_never_panic() {
+        let dir = temp_dir("fallback");
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let state = state_with(vec![
+            app_with_icon(&dir, "noicon.desktop", None),
+            app_with_icon(
+                &dir,
+                "svg.desktop",
+                Some(Path::new("/nonexistent/icon.svg")),
+            ),
+        ]);
+        let background = menu.palette.unwrap().background;
+        for id in ["desktop:noicon.desktop", "desktop:svg.desktop"] {
+            let tile = tile_of(&state, menu, id);
+            let pixels = render(&state, (400, 380));
+            let s = scale((400, 380));
+            let edge = (14.0 * s).round() as u32;
+            let y = f64::from(tile.y) + (f64::from(tile.height) - 14.0) / 2.0;
+            let colors = square(&pixels, 400, s, f64::from(tile.x) + 4.0, y, edge);
+            // The original generic glyph drew something over the shelf.
+            let distinct: std::collections::HashSet<_> = colors.iter().collect();
+            assert!(
+                distinct.len() > 2 && !colors.iter().all(|c| *c == background),
+                "{id}"
+            );
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn pointer_open_paints_no_highlight_until_hover_or_key() {
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let palette = menu.palette.unwrap();
+        let mut state = state_with(Vec::new());
+        let tile = tile_of(&state, menu, "internet");
+        let size = (400, 380);
+        let s = scale(size);
+        // Inside the row, right of the text: only the highlight paints there.
+        let (x, y) = (
+            ((f64::from(tile.x + tile.width) - 6.0) * s).round() as u32,
+            ((f64::from(tile.y) + f64::from(tile.height) / 2.0) * s).round() as u32,
+        );
+        assert_eq!(pixel(&render(&state, size), size.0, x, y), palette.header);
+        state.hide_selection();
+        let hidden = pixel(&render(&state, size), size.0, x, y);
+        assert_ne!(hidden, palette.header, "pre-highlight painted");
+        // Hover (or any key) brings it back.
+        state.reveal_selection();
+        assert_eq!(pixel(&render(&state, size), size.0, x, y), palette.header);
+    }
+
+    /// Dark/ink pixels of the label row, relative to that row's background
+    /// (sampled at the empty right edge of the tile).
+    fn ink(pixels: &[u8], width: u32, s: f64, tile: &native_menu::MenuTile<'_>, from: u32) -> u32 {
+        let x0 = (f64::from(from) * s).round() as u32;
+        let x1 = (f64::from(tile.x + tile.width - 14) * s).round() as u32;
+        let (y0, y1) = (
+            ((f64::from(tile.y) + 2.0) * s).round() as u32,
+            ((f64::from(tile.y + tile.height) - 2.0) * s).round() as u32,
+        );
+        let mut count = 0;
+        for y in y0..y1 {
+            let bg = rgb(pixel(pixels, width, x1 + 2, y));
+            for x in x0..x1 {
+                let p = rgb(pixel(pixels, width, x, y));
+                let diff: i32 = (0..3)
+                    .map(|k| (i32::from(p[k]) - i32::from(bg[k])).abs())
+                    .sum();
+                if diff > 90 {
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+
+    #[test]
+    fn first_right_hand_group_is_bold_and_the_rest_regular() {
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let palette = menu.palette.unwrap();
+        let state = state_with(Vec::new());
+        let size = (480, 456);
+        let s = scale(size);
+        let pixels = render(&state, size);
+        let mut fonts = StartFonts::from_sources(None);
+        prepare_fonts(&mut fonts, size);
+        // The very same label drawn bold and regular over the same shelf
+        // background (its text area wiped first), measured with the same
+        // ink counter as the painted menu.
+        let reference = |tile: &native_menu::MenuTile<'_>, from: u32, label: &str, bold: bool| {
+            let mut canvas = pixels.clone();
+            let x1 = (f64::from(tile.x + tile.width - 14) * s).round() as u32;
+            let x0 = (f64::from(from) * s).round() as u32;
+            for y in ((f64::from(tile.y) * s) as u32)..(f64::from(tile.y + tile.height) * s) as u32
+            {
+                let bg = pixel(&canvas, size.0, x1 + 2, y).to_le_bytes();
+                for x in x0..x1 {
+                    let at = ((y * size.0 + x) * 4) as usize;
+                    canvas[at..at + 4].copy_from_slice(&bg);
+                }
+            }
+            let mut c = Canvas {
+                pixels: &mut canvas,
+                w: size.0,
+                h: size.1,
+                s,
+            };
+            c.text(
+                &fonts,
+                from,
+                f64::from(tile.y) + f64::from(tile.height) / 2.0,
+                tile.width - (from - tile.x) - 4,
+                label,
+                TEXT_PX,
+                bold,
+                palette.foreground,
+            );
+            ink(&canvas, size.0, s, tile, from)
+        };
+        for (action, bold) in [
+            ("documents", true),
+            ("pictures", true),
+            ("computer", true),
+            ("settings", false),
+            ("run", false),
+        ] {
+            let label = state.visible_label(menu, action, true);
+            let tile = tile_of(&state, menu, action);
+            let from = tile.x + 7 + (f64::from(tile.height) - 4.0).clamp(10.0, 18.0) as u32;
+            let painted = ink(&pixels, size.0, s, &tile, from);
+            let (b, r) = (
+                reference(&tile, from, label, true),
+                reference(&tile, from, label, false),
+            );
+            assert!(b > r, "{label}: bold {b} must out-ink regular {r}");
+            // The painted label is exactly the bold or the regular render.
+            let expected = if bold { b } else { r };
+            assert_eq!(
+                painted, expected,
+                "{action}: painted {painted}, bold {b}, regular {r}"
+            );
+        }
+    }
+
+    #[test]
+    fn search_has_its_own_magnifier_icon_distinct_from_help() {
+        let state = MenuState::default();
+        assert_eq!(icon_action(&state, "search"), "search");
+        assert_eq!(icon_action(&state, "help"), "help");
+        let draw = |paint: &dyn Fn(&mut [u8])| {
+            let mut scratch = vec![0_u8; (native_menu::WIDTH * ICON_SCRATCH_ROWS * 4) as usize];
+            paint(&mut scratch);
+            scratch
+        };
+        let search = draw(&|c| search_icon(c, 2, 2, false));
+        let help = draw(&|c| menu_chrome::action_icon(c, 2, 2, "help", false));
+        let selected = draw(&|c| search_icon(c, 2, 2, true));
+        assert_ne!(search, help);
+        assert_ne!(search, selected, "selected state recolours the lens ring");
+        let drawn = |buf: &[u8]| buf.chunks_exact(4).filter(|p| p[3] != 0).count();
+        // A lens plus a handle: more ink than a bare ring, inside the 13 px box.
+        assert!(drawn(&search) > 40 && drawn(&search) < 13 * 13);
+        // And in the painted menu the Search and Help rows differ.
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let state = state_with(Vec::new());
+        let size = (480, 456);
+        let s = scale(size);
+        let pixels = render(&state, size);
+        let icon = |action: &str| {
+            let tile = tile_of(&state, menu, action);
+            let logical = (f64::from(tile.height) - 4.0).clamp(10.0, 18.0);
+            let y = f64::from(tile.y) + (f64::from(tile.height) - logical) / 2.0;
+            square(
+                &pixels,
+                size.0,
+                s,
+                f64::from(tile.x) + 4.0,
+                y,
+                (logical * s).round() as u32,
+            )
+        };
+        let (a, b) = (icon("search"), icon("help"));
+        // Shelf gradient rows differ, so compare the ink shapes.
+        let shape = |v: &[u32]| {
+            v.iter()
+                .zip(v.iter().skip(1))
+                .filter(|(p, q)| p != q)
+                .count()
+        };
+        assert_ne!(a, b);
+        assert!(shape(&a) > 10 && shape(&b) > 10);
+    }
+
+    #[test]
+    fn the_header_has_rounded_top_corners_and_the_footer_stays_square() {
+        let style = luna();
+        let state = state_with(Vec::new());
+        for size in [(320, 304), (400, 380), (480, 456), (640, 608)] {
+            let pixels = render(&state, size);
+            let s = scale(size);
+            let r = (7.0 * s).round() as u32;
+            let right = (f64::from(native_menu::WIDTH) * s).round() as u32 - 1;
+            let alpha = |x: u32, y: u32| pixel(&pixels, size.0, x, y) >> 24;
+            // The extreme corner pixels are transparent, the edges opaque.
+            assert_eq!(alpha(0, 0), 0, "{size:?}");
+            assert_eq!(alpha(right, 0), 0, "{size:?}");
+            assert_eq!(alpha(r + 1, 0), 0xff, "{size:?} top edge");
+            assert_eq!(alpha(0, r + 1), 0xff, "{size:?} left edge");
+            assert_eq!(alpha(right, r + 1), 0xff, "{size:?} right edge");
+            assert_eq!(alpha(r, r), 0xff, "{size:?} inside the arc");
+            // The edge pixels of the arc are anti-aliased (partial alpha).
+            let partial = (0..r)
+                .flat_map(|y| (0..r).map(move |x| (x, y)))
+                .filter(|&(x, y)| (1..0xff).contains(&alpha(x, y)))
+                .count();
+            assert!(partial >= 2, "{size:?}: {partial}");
+            // Square bottom corners: the footer fills them.
+            assert_eq!(alpha(0, size.1 - 1), 0xff, "{size:?}");
+            assert_eq!(alpha(right, size.1 - 1), 0xff, "{size:?}");
+            // Premultiplied: a partly transparent pixel never exceeds its alpha.
+            for (x, y) in [(1, 1), (2, 1), (1, 2)] {
+                let p = pixel(&pixels, size.0, x, y);
+                let a = p >> 24;
+                assert!(
+                    (0..3).all(|k| (p >> (8 * k)) & 0xff <= a),
+                    "{size:?} {x},{y}"
+                );
+            }
+        }
+        let _ = style;
+    }
+
+    #[test]
+    fn right_column_labels_get_more_room_than_before() {
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = state_with(Vec::new());
+        state.language = crate::ui_language::Language::German;
+        let size = (480, 456);
+        let s = scale(size);
+        let mut fonts = StartFonts::from_sources(None);
+        prepare_fonts(&mut fonts, size);
+        let (face, _) = fonts.face(false, TEXT_PX * s as f32);
+        let tile = tile_of(&state, menu, "recent-documents");
+        // Text box = tile minus icon (7 + 18) and the submenu arrow (11).
+        let room = f64::from(tile.width.saturating_sub(7 + 18 + 11)) * s;
+        let wanted = f64::from(face.measure_text("Zuletzt verwendete Dokumente")) / s;
+        let before = 140.0 - 7.0 - 18.0 - 11.0;
+        assert!(room / s > before, "wider than the old 140 px column");
+        eprintln!(
+            "recent-documents label needs {wanted:.0} px, has {:.0} px",
+            room / s
+        );
+        assert!(wanted - room / s < wanted - before, "room grew");
     }
 }

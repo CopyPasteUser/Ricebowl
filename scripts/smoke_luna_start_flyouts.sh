@@ -1,10 +1,10 @@
 #!/bin/sh
-# LX7: real labwc + virtual pointer gate for the XP Luna Start submenus.
-# Opens Start, the Settings flyout (Control Panel, Network Connections,
-# Printers and Faxes, Taskbar and Start Menu) and the Documents flyout with
-# the nested My Recent Documents list, launches items, checks the honest
-# disabled Printers row, Help and Support (Control Panel Help page) and Start
-# Search over programs and recent documents. `gio` and `ricebowl` are PATH
+# LX7/P1-2: real labwc + virtual pointer gate for the XP Luna Start structure.
+# Only My Recent Documents is a flyout; My Documents / My Pictures open their
+# folder and Control Panel opens the Control Panel (no Eigene Dateien or
+# Systemsteuerung submenu appears on hover). Also checks the honest disabled
+# Printers row, Help and Support (Control Panel Help page) and Start Search
+# over programs and recent documents. `gio` and `ricebowl` are PATH
 # mocks that record argv; nothing real runs and no host config is touched.
 # Usage: smoke_luna_start_flyouts.sh [OUTDIR]   (labwc from PATH)
 set -eu
@@ -140,51 +140,45 @@ click() { "$clicker" "$(px "$1")" "$(py "$2")" "$lw" "$lh" >/dev/null; }
 tag=$(printf '%s' "$version" | sed 's/[^0-9.]//g')
 called() { grep -q "$1" "$runtime/calls" || { cat "$runtime/calls" >&2; fail "$2"; }; }
 
-# Settings flyout (anchor y 147): hover opens it after the XP delay.
+pixel_at() { # x y (output pixels; this script runs at scale 1)
+    grim -g "$1,$2 1x1" -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \n'
+}
+# My Documents (y 53) is a link, not a flyout: hovering it opens nothing.
+move 230 53; sleep 0.9
+grim "$out/xp-luna-start-no-documents-flyout-$tag.png"
+[ "$(pixel_at "$(px 390)" "$(py 53)")" != ffffff ] || fail "hovering My Documents opened a flyout"
+! grep -q "menu trace start cascade" "$runtime/native.log" || fail "hovering My Documents grew the Start surface"
+click 230 53; sleep 0.8
+called "gio open $runtime/home/Documents" "My Documents did not open the Documents folder"
+echo "P1-2: My Documents opens the folder, no flyout PASS"
+# Control Panel (y 147) is a link to the Control Panel.
+open_start "$lw" "$lh"
 move 230 147; sleep 0.9
-grim "$out/xp-luna-start-settings-$tag.png"
-# Printers and Faxes: no CUPS in this fixture, so the row is disabled and a
-# click says why instead of launching anything.
-move 390 188; sleep 0.3
-click 390 188; sleep 0.6
-grim "$out/xp-luna-start-settings-printers-unavailable-$tag.png"
+[ "$(pixel_at "$(px 390)" "$(py 147)")" != ffffff ] || fail "hovering Control Panel opened a flyout"
+click 230 147; sleep 0.8
+called 'ricebowl de settings --luna$' "Control Panel did not open"
+echo "P1-2: Control Panel is a link PASS"
+# My Pictures (y 89) opens its folder.
+open_start "$lw" "$lh"
+click 230 89; sleep 0.8
+called "gio open $runtime/home/Pictures" "My Pictures did not open the Pictures folder"
+echo "P1-2: My Pictures launched PASS"
+# Printers and Faxes (y 165): no CUPS in this fixture, so the row is disabled
+# and a click says why instead of launching anything.
+open_start "$lw" "$lh"
+click 230 165; sleep 0.6
+grim "$out/xp-luna-start-printers-unavailable-$tag.png"
 ! grep -q 'page printers' "$runtime/calls" || fail "disabled Printers row launched"
-echo "LX7: Settings > Printers and Faxes shows its unavailable reason PASS"
-# Network Connections.
-move 390 168; sleep 0.3
-click 390 168; sleep 0.8
-called 'ricebowl de settings --luna --page network' "Settings > Network Connections did not open its page"
-echo "LX7: Settings > Network Connections launched PASS"
-# Taskbar and Start Menu, then Control Panel.
-open_start "$lw" "$lh"
-move 230 147; sleep 0.9
-move 390 208; sleep 0.3
-click 390 208; sleep 0.8
-called 'ricebowl de settings --luna --page taskbar' "Settings > Taskbar and Start Menu did not open its page"
-echo "LX7: Settings > Taskbar and Start Menu launched PASS"
-open_start "$lw" "$lh"
-move 230 147; sleep 0.9
-move 390 148; sleep 0.3
-click 390 148; sleep 0.8
-called 'ricebowl de settings --luna$' "Settings > Control Panel did not open"
-echo "LX7: Settings > Control Panel launched PASS"
-
-# Documents flyout (anchor y 53) with the nested My Recent Documents list.
-open_start "$lw" "$lh"
-move 230 53; sleep 0.9
-move 390 74; sleep 0.9
+echo "LX7: Printers and Faxes shows its unavailable reason PASS"
+# My Recent Documents (y 71) is the only flyout; its first row is the newest.
+# (The disabled Printers click above kept Start open.)
+move 230 71; sleep 0.9
 grim "$out/xp-luna-start-documents-$tag.png"
-move 540 74; sleep 0.3
-click 540 74; sleep 0.8
-called 'gio open file:///tmp/lx4/holiday.png' "Documents > My Recent Documents did not open the newest document"
+move 390 72; sleep 0.3
+click 390 72; sleep 0.8
+called 'gio open file:///tmp/lx4/holiday.png' "My Recent Documents did not open the newest document"
 ! grep -q 'example.invalid' "$runtime/calls" || fail "a non-file recent URI was offered"
-echo "LX7: Documents > My Recent Documents > newest document PASS"
-open_start "$lw" "$lh"
-move 230 53; sleep 0.9
-move 390 94; sleep 0.3
-click 390 94; sleep 0.8
-called "gio open $runtime/home/Pictures" "Documents > My Pictures did not open the Pictures folder"
-echo "LX7: Documents > My Pictures launched PASS"
+echo "LX7: My Recent Documents > newest document PASS"
 
 # Help and Support opens the Help page of the Luna Control Panel.
 open_start "$lw" "$lh"
