@@ -29,9 +29,15 @@ LUNA_MAKO = (
     "format=<b>%s</b>\\n%b\n"
     "layer=top\n"
     "default-timeout=10000\n"
+    "icons=1\n"
+    "icon-location=left\n"
+    "max-icon-size=32\n"
+    "on-button-left=dismiss\n"
     "font=Tahoma 9\n"
     "[urgency=critical]\n"
     "default-timeout=0\n"
+    "border-color=#cc0000\n"
+    "border-size=2\n"
     "[mode=ricebowl-do-not-disturb]\n"
     "invisible=1\n"
 )
@@ -81,7 +87,7 @@ class LunaMakoBalloonTests(unittest.TestCase):
                 if "=" in line and not line.startswith("#")]
         self.assertEqual(len(keys), len(set(keys)))
         # Critical balloons never time out, even with a saved timeout.
-        self.assertIn("[urgency=critical]\ndefault-timeout=0\n[mode=", text)
+        self.assertIn("[urgency=critical]\ndefault-timeout=0\nborder-color=#cc0000\nborder-size=2\n[mode=", text)
         self.assertTrue(text.endswith("[mode=ricebowl-do-not-disturb]\ninvisible=1\n"))
         with self.assertRaises(ValueError):
             notification_prefs.render_session({**self.PREFS, "font_size": 11}, luna=True)
@@ -94,10 +100,11 @@ class LunaMakoBalloonTests(unittest.TestCase):
         self.assertLessEqual(keys, {
             "background-color", "text-color", "border-size", "border-color", "border-radius",
             "padding", "margin", "width", "anchor", "format", "layer", "default-timeout",
-            "font", "invisible"})
+            "font", "invisible", "icons", "icon-location", "max-icon-size", "on-button-left"})
         self.assertIn("default-timeout=10000\n", text)
         self.assertIn("layer=top\n", text)
         self.assertEqual(text.count("[urgency=critical]\ndefault-timeout=0\n"), 1)
+        self.assertIn("icons=1\n", text)
         if shutil.which("mako"):  # the real parser, whichever version is installed
             with tempfile.TemporaryDirectory() as directory:
                 config = Path(directory) / "mako.conf"

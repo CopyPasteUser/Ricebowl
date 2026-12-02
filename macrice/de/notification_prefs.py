@@ -119,10 +119,18 @@ LUNA_BALLOON = (
     ("padding", "8,10"), ("margin", "6,10"), ("width", "320"),
     ("anchor", "bottom-right"), ("format", r"<b>%s</b>\n%b"),
     ("layer", "top"), ("default-timeout", "10000"),
+    # P2-8: the app's own icon at the left, as XP shows it (no Microsoft art);
+    # a click anywhere dismisses (Mako's default, stated so it is explicit).
+    ("icons", "1"), ("icon-location", "left"), ("max-icon-size", "32"),
+    ("on-button-left", "dismiss"),
 )
 # Critical balloons never time out (P0-6; a saved RicePop timeout must not
 # turn them into disappearing ones either, so this stays after those keys).
-LUNA_CRITICAL = "[urgency=critical]\ndefault-timeout=0\n"
+# P2-8: critical balloons also get a red 2 px border. Mako draws no separate
+# close button and no speech-bubble tail, so neither is faked: the balloon
+# closes on click, and a tail is a documented platform limit.
+LUNA_CRITICAL = ("[urgency=critical]\ndefault-timeout=0\n"
+                 "border-color=#cc0000\nborder-size=2\n")
 LUNA_FONT = "Tahoma 9"
 
 
