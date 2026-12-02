@@ -124,11 +124,7 @@ pub fn hide_quick_launch(recipe: &mut crate::recipe::PanelStyle) {
 
 /// Show or hide Quick Launch starting from the original layout, so toggling
 /// repeatedly always lands on exactly the loaded or exactly the filtered one.
-pub fn set_quick_launch(
-    recipe: &mut crate::recipe::PanelStyle,
-    full: &FullLayout,
-    visible: bool,
-) {
+pub fn set_quick_launch(recipe: &mut crate::recipe::PanelStyle, full: &FullLayout, visible: bool) {
     recipe.sections = full.0.clone();
     recipe.compact = full.1.clone();
     if !visible {

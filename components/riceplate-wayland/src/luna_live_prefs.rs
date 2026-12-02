@@ -91,7 +91,9 @@ fn scan(bytes: &[u8]) -> bool {
         let event: libc::inotify_event =
             unsafe { std::ptr::read_unaligned(bytes[offset..].as_ptr().cast()) };
         let name_start = offset + header;
-        let name_end = name_start.saturating_add(event.len as usize).min(bytes.len());
+        let name_end = name_start
+            .saturating_add(event.len as usize)
+            .min(bytes.len());
         if event.mask & libc::IN_Q_OVERFLOW != 0 {
             return true;
         }
@@ -128,7 +130,10 @@ mod tests {
         let dir = temp();
         let mut watch = Watch::new(&dir).unwrap();
         fs::write(dir.join("other.json"), b"{}").unwrap();
-        assert!(!watch.drain(), "an unrelated file must not trigger a reload");
+        assert!(
+            !watch.drain(),
+            "an unrelated file must not trigger a reload"
+        );
         fs::write(dir.join(".tmp-x"), b"{}").unwrap();
         fs::rename(dir.join(".tmp-x"), dir.join("luna-panel.json")).unwrap();
         std::thread::sleep(Duration::from_millis(20));
