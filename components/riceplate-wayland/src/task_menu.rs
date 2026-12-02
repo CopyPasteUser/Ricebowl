@@ -7,11 +7,18 @@
 //! minimized, Maximize one that is not maximized. Move/Size have no protocol
 //! request and are omitted.
 
-pub const WIDTH: u32 = 168;
-pub const ROW_HEIGHT: u32 = 24;
-const PAD: u32 = 3;
+use crate::xp_menu;
+
+/// P2-4: the visible menu body; the surface adds the shared drop shadow.
+pub const BODY_WIDTH: u32 = 168;
+pub const ROW_HEIGHT: u32 = xp_menu::ROW;
+const PAD: u32 = xp_menu::PAD;
 pub const ROWS: usize = 4;
-pub const HEIGHT: u32 = ROW_HEIGHT * ROWS as u32 + PAD * 2;
+/// XP puts a separator above Close, the default (bold) command.
+pub const SEPARATOR_BEFORE: usize = 3;
+pub const BODY_HEIGHT: u32 = ROW_HEIGHT * ROWS as u32 + xp_menu::SEPARATOR + PAD * 2;
+pub const WIDTH: u32 = BODY_WIDTH + xp_menu::SHADOW;
+pub const HEIGHT: u32 = BODY_HEIGHT + xp_menu::SHADOW;
 
 /// Evdev codes, kept here so the policy below is testable without Wayland.
 pub const BTN_LEFT: u32 = 0x110;
@@ -33,6 +40,25 @@ impl Item {
             Self::Minimize => crate::ui_language::t("Minimize"),
             Self::Maximize => crate::ui_language::t("Maximize"),
             Self::Close => crate::ui_language::t("Close"),
+        }
+    }
+
+    /// Label with its XP mnemonic as `&` markup (P2-4).
+    pub fn marked_label(self) -> &'static str {
+        match self {
+            Self::Restore => crate::ui_language::t("&Restore"),
+            Self::Minimize => crate::ui_language::t("Mi&nimize"),
+            Self::Maximize => crate::ui_language::t("Ma&ximize"),
+            Self::Close => crate::ui_language::t("&Close"),
+        }
+    }
+
+    pub fn glyph(self) -> xp_menu::Glyph {
+        match self {
+            Self::Restore => xp_menu::Glyph::Restore,
+            Self::Minimize => xp_menu::Glyph::Minimize,
+            Self::Maximize => xp_menu::Glyph::Maximize,
+            Self::Close => xp_menu::Glyph::Close,
         }
     }
 }
@@ -66,7 +92,18 @@ pub fn first_enabled(state: WindowState) -> usize {
 }
 
 pub fn row_y(index: usize) -> u32 {
-    PAD + index as u32 * ROW_HEIGHT
+    let separator = if index >= SEPARATOR_BEFORE {
+        xp_menu::SEPARATOR
+    } else {
+        0
+    };
+    PAD + index as u32 * ROW_HEIGHT + separator
+}
+
+/// Enabled row whose mnemonic letter is `key` (disabled rows never react).
+pub fn mnemonic_row(key: char, state: WindowState) -> Option<usize> {
+    xp_menu::find_mnemonic(items().map(Item::marked_label), key)
+        .filter(|&row| enabled(items()[row], state))
 }
 
 /// Row under the pointer; disabled rows do not react.
@@ -74,13 +111,16 @@ pub fn hit(x: f64, y: f64, state: WindowState) -> Option<usize> {
     if !x.is_finite()
         || !y.is_finite()
         || x < 2.0
-        || x >= f64::from(WIDTH - 2)
+        || x >= f64::from(BODY_WIDTH - 2)
         || y < f64::from(PAD)
     {
         return None;
     }
-    let row = ((y - f64::from(PAD)) / f64::from(ROW_HEIGHT)) as usize;
-    (row < ROWS && enabled(items()[row], state)).then_some(row)
+    let row = (0..ROWS).find(|&row| {
+        let top = f64::from(row_y(row));
+        (top..top + f64::from(ROW_HEIGHT)).contains(&y)
+    })?;
+    enabled(items()[row], state).then_some(row)
 }
 
 /// Move the selection by `delta`, wrapping and skipping disabled rows.
@@ -177,6 +217,30 @@ mod tests {
         assert_eq!(hit(10.0, f64::from(HEIGHT), NORMAL), None);
         assert_eq!(hit(f64::from(WIDTH), 10.0, NORMAL), None);
         assert_eq!(hit(f64::NAN, 10.0, NORMAL), None);
+        // The separator gap and the drop shadow are not rows.
+        assert_eq!(hit(10.0, f64::from(row_y(3)) - 2.0, NORMAL), None);
+        assert_eq!(hit(f64::from(BODY_WIDTH), 10.0, MIN), None);
+        assert_eq!(hit(10.0, f64::from(BODY_HEIGHT), NORMAL), None);
+    }
+
+    #[test]
+    fn xp_menu_geometry_mnemonics_and_icons() {
+        assert!(crate::xp_menu::row_height_is_xp(ROW_HEIGHT));
+        assert_eq!(row_y(3), row_y(2) + ROW_HEIGHT + crate::xp_menu::SEPARATOR);
+        assert_eq!(row_y(3) + ROW_HEIGHT + PAD, BODY_HEIGHT);
+        assert_eq!(HEIGHT - BODY_HEIGHT, crate::xp_menu::SHADOW);
+        assert_eq!(mnemonic_row('n', NORMAL), Some(1));
+        assert_eq!(mnemonic_row('X', NORMAL), Some(2));
+        assert_eq!(mnemonic_row('c', MAX), Some(3));
+        // Disabled rows ignore their letter; unknown letters do nothing.
+        assert_eq!(mnemonic_row('r', NORMAL), None);
+        assert_eq!(mnemonic_row('z', NORMAL), None);
+        for item in items() {
+            let (plain, index) = crate::xp_menu::split_mnemonic(item.marked_label());
+            assert_eq!(plain, item.label());
+            assert!(index.is_some());
+        }
+        assert_eq!(Item::Close.glyph(), crate::xp_menu::Glyph::Close);
     }
 
     #[test]

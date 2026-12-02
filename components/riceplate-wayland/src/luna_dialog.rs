@@ -35,6 +35,8 @@ pub enum Hit {
     Cancel,
     /// One large session-dialog choice (index into `State::choices`).
     Choice(u8),
+    /// P2-3: Run's "Browse..." button (a real external file chooser).
+    Browse,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +71,20 @@ pub struct State {
     pub busy: bool,
     /// `CloseApps`: names of the programs still open ("Waiting for: ...").
     pub waiting: Vec<String>,
+    /// P2-3 Run: earlier successful entries, newest first.
+    pub history: Vec<String>,
+    /// Index into `history` while recalling with Up/Down.
+    pub history_pos: Option<usize>,
+    /// P2-3 Run: whether a real file chooser can back "Browse...".
+    pub browse: Browse,
+}
+
+/// State of Run's "Browse..." button; never enabled without a chooser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Browse {
+    Unavailable,
+    Ready,
+    Running,
 }
 
 /// One painted line of the Run/Rename editor. Every x is relative to the
@@ -143,6 +159,57 @@ impl State {
             logoff_enabled: false,
             busy: false,
             waiting: Vec::new(),
+            history: Vec::new(),
+            history_pos: None,
+            browse: Browse::Unavailable,
+        }
+    }
+
+    /// Up (`older`) / Down through Run history, replacing the field like
+    /// XP's drop-down. Down past the newest entry clears the field.
+    pub fn history_step(&mut self, older: bool) -> bool {
+        if self.kind != Kind::Run || self.history.is_empty() || self.preedit.is_some() {
+            return false;
+        }
+        let next = match (self.history_pos, older) {
+            (None, true) => Some(0),
+            (None, false) => return false,
+            (Some(at), true) => Some((at + 1).min(self.history.len() - 1)),
+            (Some(0), false) => None,
+            (Some(at), false) => Some(at - 1),
+        };
+        if next == self.history_pos {
+            return false;
+        }
+        self.history_pos = next;
+        self.input = next.map(|at| self.history[at].clone()).unwrap_or_default();
+        self.cursor = self.input.graphemes(true).count();
+        self.selection_anchor = None;
+        self.notice = None;
+        true
+    }
+
+    /// Put a chooser-selected path into the field as one escaped argument.
+    pub fn insert_browsed(&mut self, path: &str) -> bool {
+        let Some(escaped) = escape_argument(path) else {
+            self.notice = Some("That path cannot be used here");
+            return false;
+        };
+        self.input = escaped;
+        self.preedit = None;
+        self.cursor = self.input.graphemes(true).count();
+        self.selection_anchor = None;
+        self.history_pos = None;
+        self.notice = None;
+        true
+    }
+
+    /// The reason shown for Browse when it cannot act (None when usable).
+    pub fn browse_reason(&self) -> Option<&'static str> {
+        match self.browse {
+            Browse::Ready => None,
+            Browse::Running => Some(BROWSE_RUNNING_NOTICE),
+            Browse::Unavailable => Some(BROWSE_MISSING_NOTICE),
         }
     }
 
@@ -717,6 +784,8 @@ impl State {
 
 /// Left edge of the End Now button of the `CloseApps` dialog.
 pub const END_NOW_X: f64 = 256.0;
+/// P2-3: Run's "Browse..." button, left of OK.
+pub const BROWSE_X: f64 = 174.0;
 
 pub fn hit(x: f64, y: f64, kind: Kind) -> Option<Hit> {
     if !x.is_finite()
@@ -755,6 +824,10 @@ pub fn hit(x: f64, y: f64, kind: Kind) -> Option<Hit> {
     }
     if (260.0..338.0).contains(&x) && (188.0..218.0).contains(&y) {
         return Some(Hit::Accept);
+    }
+    if kind == Kind::Run && (BROWSE_X..BROWSE_X + 78.0).contains(&x) && (188.0..218.0).contains(&y)
+    {
+        return Some(Hit::Browse);
     }
     if kind != Kind::Help && (346.0..424.0).contains(&x) && (188.0..218.0).contains(&y) {
         return Some(Hit::Cancel);
@@ -937,6 +1010,16 @@ impl State {
     fn session_status_msgid(&self) -> &'static str {
         if let Some(notice) = self.notice {
             return notice;
+        }
+        // P2-3: a hovered disabled button explains itself, like a tooltip.
+        if let Some(Hit::Choice(index)) = self.hover {
+            if let Some(Avail::Disabled(reason)) = self
+                .choices()
+                .get(usize::from(index))
+                .map(|choice| self.availability(*choice))
+            {
+                return reason;
+            }
         }
         let focused = self.choices().get(self.focus).copied();
         match focused.map(|choice| self.availability(choice)) {
@@ -1210,6 +1293,325 @@ pub fn parse_argv(raw: &str) -> Result<Vec<String>, &'static str> {
         return Err("Use an executable name or absolute path");
     }
     Ok(result)
+}
+
+// ---------------------------------------------------------------------------
+// P2-3: Run history, Browse... and opening folders/documents.
+// ---------------------------------------------------------------------------
+
+/// XP keeps 26 entries (a-z) in its Run MRU list.
+pub const MAX_HISTORY: usize = 26;
+pub const BROWSE_MISSING_NOTICE: &str = "Browse needs zenity or kdialog installed";
+pub const BROWSE_RUNNING_NOTICE: &str = "Waiting for the file chooser...";
+
+/// Parse the newline-separated history file; bounded, deduplicated and
+/// stripped of anything the editor could not have produced.
+pub fn parse_history(raw: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in raw.lines() {
+        if out.len() >= MAX_HISTORY {
+            break;
+        }
+        let entry = line.trim();
+        if entry.is_empty()
+            || entry.chars().count() > MAX_INPUT
+            || entry.chars().any(char::is_control)
+            || out.iter().any(|seen| seen == entry)
+        {
+            continue;
+        }
+        out.push(entry.to_owned());
+    }
+    out
+}
+
+/// Most-recent-first insertion without duplicates, capped at `MAX_HISTORY`.
+pub fn push_history(history: &mut Vec<String>, entry: &str) -> bool {
+    let entry = entry.trim();
+    if entry.is_empty() || entry.chars().count() > MAX_INPUT || entry.chars().any(char::is_control)
+    {
+        return false;
+    }
+    history.retain(|seen| seen != entry);
+    history.insert(0, entry.to_owned());
+    history.truncate(MAX_HISTORY);
+    true
+}
+
+/// `$XDG_STATE_HOME/ricebowl/run-history` (state, never `~/.config`).
+pub fn history_path(
+    state_home: Option<&std::ffi::OsStr>,
+    home: Option<&std::ffi::OsStr>,
+) -> Option<std::path::PathBuf> {
+    let base = state_home
+        .map(std::path::PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| {
+            home.map(std::path::PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .map(|home| home.join(".local/state"))
+        })?;
+    Some(base.join("ricebowl").join("run-history"))
+}
+
+pub fn load_history(path: &Path) -> Vec<String> {
+    std::fs::read(path)
+        .ok()
+        .filter(|raw| raw.len() <= 64 * 1024)
+        .map(|raw| parse_history(&String::from_utf8_lossy(&raw)))
+        .unwrap_or_default()
+}
+
+/// Atomically replace the history file (temp file + rename).
+pub fn save_history(path: &Path, history: &[String]) -> std::io::Result<()> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| std::io::Error::other("history path has no parent"))?;
+    std::fs::create_dir_all(dir)?;
+    let temp = dir.join(".run-history.tmp");
+    let mut body = history.join("\n");
+    body.push('\n');
+    std::fs::write(&temp, body)?;
+    std::fs::rename(&temp, path)
+}
+
+/// Backslash-escape one path so `parse_argv` reads it back as one argument.
+/// None for paths the field cannot hold.
+pub fn escape_argument(path: &str) -> Option<String> {
+    if path.is_empty() || path.chars().any(char::is_control) {
+        return None;
+    }
+    let mut out = String::with_capacity(path.len() + 8);
+    for c in path.chars() {
+        if c.is_whitespace()
+            || matches!(
+                c,
+                '\\' | '\'' | '"' | '|' | '&' | ';' | '<' | '>' | '`' | '$'
+            )
+        {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    (out.chars().count() <= MAX_INPUT).then_some(out)
+}
+
+/// What Run does with a parsed argv.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RunTarget {
+    /// Execute the program directly (no shell).
+    Exec,
+    /// A single absolute folder or non-executable file: open it with the
+    /// user's default handler (`gio open`), as XP's Run does.
+    Open(std::path::PathBuf),
+}
+
+pub fn run_target(argv: &[String]) -> RunTarget {
+    use std::os::unix::fs::PermissionsExt;
+    let [only] = argv else {
+        return RunTarget::Exec;
+    };
+    let path = Path::new(only);
+    if !path.is_absolute() {
+        return RunTarget::Exec;
+    }
+    match std::fs::metadata(path) {
+        Ok(meta) if meta.is_dir() => RunTarget::Open(path.to_path_buf()),
+        Ok(meta) if meta.is_file() && meta.permissions().mode() & 0o111 == 0 => {
+            RunTarget::Open(path.to_path_buf())
+        }
+        _ => RunTarget::Exec,
+    }
+}
+
+/// External file choosers Browse may use, in preference order.
+pub const CHOOSERS: [&str; 2] = ["zenity", "kdialog"];
+
+/// Fixed argv for a chooser (no shell, no user data except the start folder).
+pub fn chooser_argv(tool: &Path, start: &str) -> Vec<String> {
+    if tool.file_name().is_some_and(|name| name == "kdialog") {
+        vec!["--getopenfilename".into(), start.into()]
+    } else {
+        vec!["--file-selection".into(), format!("--filename={start}/")]
+    }
+}
+
+/// First chooser found as an executable file on `path_var`.
+pub fn find_chooser(path_var: Option<&std::ffi::OsStr>) -> Option<std::path::PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    let path_var = path_var?;
+    CHOOSERS.iter().find_map(|tool| {
+        std::env::split_paths(path_var)
+            .filter(|dir| dir.is_absolute())
+            .map(|dir| dir.join(tool))
+            .find(|candidate| {
+                std::fs::metadata(candidate)
+                    .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+            })
+    })
+}
+
+/// Chooser result: `Ok(None)` when the user cancelled (exit 1, no output).
+pub fn parse_chooser_output(success: bool, stdout: &[u8]) -> Result<Option<String>, &'static str> {
+    let text = std::str::from_utf8(stdout).map_err(|_| "The chosen path is not valid text")?;
+    let path = text.strip_suffix('\n').unwrap_or(text);
+    if !success {
+        return if path.is_empty() {
+            Ok(None)
+        } else {
+            Err("The file chooser failed")
+        };
+    }
+    if path.is_empty() {
+        return Ok(None);
+    }
+    if !path.starts_with('/') || path.contains('\n') {
+        return Err("The file chooser returned an unusable path");
+    }
+    Ok(Some(path.to_owned()))
+}
+
+#[cfg(test)]
+mod p2_3_tests {
+    use super::*;
+
+    fn scratch(tag: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("riceplate-{tag}-{}", std::process::id()))
+    }
+
+    #[test]
+    fn history_is_bounded_deduplicated_and_most_recent_first() {
+        let mut history = parse_history("gedit\n\nxterm\ngedit\nbad\u{7}\n");
+        assert_eq!(history, ["gedit", "xterm"]);
+        assert!(push_history(&mut history, " xterm "));
+        assert_eq!(history, ["xterm", "gedit"]);
+        assert!(!push_history(&mut history, "   "));
+        for n in 0..40 {
+            push_history(&mut history, &format!("app{n}"));
+        }
+        assert_eq!(history.len(), MAX_HISTORY);
+        assert_eq!(history[0], "app39");
+        let many: String = (0..100).map(|n| format!("x{n}\n")).collect();
+        assert_eq!(parse_history(&many).len(), MAX_HISTORY);
+    }
+
+    #[test]
+    fn history_round_trips_through_an_isolated_state_file() {
+        let dir = scratch("run-history");
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = history_path(Some(dir.as_os_str()), None).unwrap();
+        assert!(path.starts_with(&dir) && path.ends_with("ricebowl/run-history"));
+        assert!(load_history(&path).is_empty());
+        save_history(&path, &["gedit".into(), "xterm -e top".into()]).unwrap();
+        assert_eq!(load_history(&path), ["gedit", "xterm -e top"]);
+        let _ = std::fs::remove_dir_all(&dir);
+        // Relative bases are refused; HOME falls back to ~/.local/state.
+        assert_eq!(history_path(Some("rel".as_ref()), None), None);
+        assert_eq!(
+            history_path(None, Some("/home/u".as_ref())).unwrap(),
+            Path::new("/home/u/.local/state/ricebowl/run-history")
+        );
+    }
+
+    #[test]
+    fn up_down_recall_history_and_down_past_newest_clears() {
+        let mut state = State::new(Kind::Run);
+        assert!(!state.history_step(true), "no history yet");
+        state.history = vec!["new".into(), "old".into()];
+        assert!(!state.history_step(false));
+        assert!(state.history_step(true));
+        assert_eq!((state.input.as_str(), state.cursor), ("new", 3));
+        assert!(state.history_step(true));
+        assert_eq!(state.input, "old");
+        assert!(!state.history_step(true), "stops at the oldest");
+        assert!(state.history_step(false));
+        assert!(state.history_step(false));
+        assert_eq!(state.input, "");
+        let mut rename = State::new(Kind::FileRename);
+        rename.history = vec!["x".into()];
+        assert!(!rename.history_step(true), "history is Run only");
+    }
+
+    #[test]
+    fn browsed_paths_become_one_safe_argument() {
+        let mut state = State::new(Kind::Run);
+        assert!(state.insert_browsed("/home/u/a'b$c.txt"));
+        assert_eq!(parse_argv(&state.input).unwrap(), ["/home/u/a'b$c.txt"]);
+        let spaced = escape_argument("/home/u/My Files/x.txt").unwrap();
+        assert_eq!(
+            parse_argv(&format!("gedit {spaced}")).unwrap(),
+            ["gedit", "/home/u/My Files/x.txt"]
+        );
+        assert!(!state.insert_browsed("/bad\npath"));
+        assert_eq!(state.notice, Some("That path cannot be used here"));
+        assert_eq!(escape_argument(&"/x".repeat(200)), None);
+    }
+
+    #[test]
+    fn browse_is_never_enabled_without_a_real_chooser() {
+        let mut state = State::new(Kind::Run);
+        assert_eq!(state.browse, Browse::Unavailable);
+        assert_eq!(state.browse_reason(), Some(BROWSE_MISSING_NOTICE));
+        state.browse = Browse::Ready;
+        assert_eq!(state.browse_reason(), None);
+        state.browse = Browse::Running;
+        assert_eq!(state.browse_reason(), Some(BROWSE_RUNNING_NOTICE));
+        assert_eq!(find_chooser(None), None);
+        let empty = scratch("no-chooser");
+        std::fs::create_dir_all(&empty).unwrap();
+        assert_eq!(find_chooser(Some(empty.as_os_str())), None);
+        let _ = std::fs::remove_dir_all(&empty);
+        assert_eq!(hit(BROWSE_X + 5.0, 200.0, Kind::Run), Some(Hit::Browse));
+        assert_eq!(hit(BROWSE_X + 5.0, 200.0, Kind::FileRename), None);
+        assert_eq!(
+            chooser_argv(Path::new("/usr/bin/kdialog"), "/h")[0],
+            "--getopenfilename"
+        );
+        assert_eq!(
+            chooser_argv(Path::new("/usr/bin/zenity"), "/h")[1],
+            "--filename=/h/"
+        );
+    }
+
+    #[test]
+    fn chooser_output_distinguishes_cancel_failure_and_paths() {
+        assert_eq!(parse_chooser_output(false, b""), Ok(None));
+        assert_eq!(
+            parse_chooser_output(true, b"/a b/c.txt\n"),
+            Ok(Some("/a b/c.txt".into()))
+        );
+        assert!(parse_chooser_output(true, b"relative\n").is_err());
+        assert!(parse_chooser_output(false, b"oops\n").is_err());
+        assert!(parse_chooser_output(true, &[0xff, 0xfe]).is_err());
+    }
+
+    #[test]
+    fn single_folders_and_documents_open_and_programs_execute() {
+        let dir = scratch("run-target");
+        std::fs::create_dir_all(&dir).unwrap();
+        let doc = dir.join("note.txt");
+        std::fs::write(&doc, "x").unwrap();
+        let d = dir.to_string_lossy().into_owned();
+        assert_eq!(run_target(&[d.clone()]), RunTarget::Open(dir.clone()));
+        assert_eq!(
+            run_target(&[doc.to_string_lossy().into_owned()]),
+            RunTarget::Open(doc.clone())
+        );
+        assert_eq!(run_target(&[d, "--flag".into()]), RunTarget::Exec);
+        assert_eq!(run_target(&["xterm".into()]), RunTarget::Exec);
+        assert_eq!(run_target(&["/bin/sh".into()]), RunTarget::Exec);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn hovering_a_disabled_session_button_shows_its_reason() {
+        let mut state = State::new(Kind::TurnOff);
+        state.set_power(Power::all(Avail::Disabled("Not allowed by policy")));
+        state.hover = Some(Hit::Choice(1));
+        assert_eq!(state.session_status(), "Not allowed by policy");
+        state.notice = Some(BUSY_NOTICE);
+        assert_eq!(state.session_status(), BUSY_NOTICE);
+    }
 }
 
 #[cfg(test)]

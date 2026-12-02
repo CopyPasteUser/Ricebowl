@@ -173,11 +173,14 @@ pub const ROOT_FLY_W: u32 = 152;
 const ROOT_FLY_OVERLAP: u32 = 2;
 /// The surface holds the menu and (when open) its flyout; input is clipped to
 /// the visible rectangles with a wl_region, never the whole surface.
-pub const ROOT_WIDTH: u32 = ROOT_MENU_W + ROOT_FLY_W - ROOT_FLY_OVERLAP;
-pub const ROOT_ROW_H: u32 = 22;
-pub const ROOT_SEP_H: u32 = 9;
-const ROOT_PAD: u32 = 3;
-pub const ROOT_HEIGHT: u32 = ROOT_PAD * 2 + ROOT_ROW_H * 4 + ROOT_SEP_H * 2;
+/// P2-4: both include the shared `xp_menu` drop shadow.
+pub const ROOT_WIDTH: u32 = ROOT_MENU_W + ROOT_FLY_W - ROOT_FLY_OVERLAP + crate::xp_menu::SHADOW;
+pub const ROOT_ROW_H: u32 = crate::xp_menu::ROW;
+pub const ROOT_SEP_H: u32 = crate::xp_menu::SEPARATOR;
+const ROOT_PAD: u32 = crate::xp_menu::PAD;
+/// Height of the visible main column (the surface adds the shadow).
+pub const ROOT_MENU_H: u32 = ROOT_PAD * 2 + ROOT_ROW_H * 4 + ROOT_SEP_H * 2;
+pub const ROOT_HEIGHT: u32 = ROOT_MENU_H + crate::xp_menu::SHADOW;
 
 /// A top-level row that opens a flyout instead of acting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -232,6 +235,29 @@ pub fn flyout_label(action: Action) -> &'static str {
     }
 }
 
+/// Flyout label with its XP mnemonic as `&` markup (P2-4).
+pub fn marked_flyout_label(action: Action) -> &'static str {
+    match action {
+        Action::Open => crate::ui_language::t("&Name"),
+        Action::AllDisplays => crate::ui_language::t("&Folder"),
+        Action::ResetPosition => crate::ui_language::t("&Text Document"),
+        _ => marked_top_label(Focus::Leaf(action)),
+    }
+}
+
+/// Top-level label with its XP mnemonic as `&` markup (P2-4).
+pub fn marked_top_label(focus: Focus) -> &'static str {
+    match focus {
+        Focus::Parent(Parent::Arrange) => crate::ui_language::t("Arrange &Icons By"),
+        Focus::Parent(Parent::New) => crate::ui_language::t("Ne&w"),
+        Focus::Leaf(action) => match root_command(action) {
+            RootCommand::Refresh => crate::ui_language::t("Refres&h"),
+            RootCommand::Properties => crate::ui_language::t("P&roperties"),
+            _ => top_label(focus),
+        },
+    }
+}
+
 /// Label of a top-level row.
 pub fn top_label(focus: Focus) -> &'static str {
     match focus {
@@ -274,7 +300,7 @@ pub fn flyout_row_y(parent: Parent, index: usize) -> u32 {
 
 /// Rectangles that accept pointer input: the column, plus the open flyout.
 pub fn root_input_rects(open: Option<Parent>) -> Vec<(u32, u32, u32, u32)> {
-    let mut rects = vec![(0, 0, ROOT_MENU_W, ROOT_HEIGHT)];
+    let mut rects = vec![(0, 0, ROOT_MENU_W, ROOT_MENU_H)];
     if let Some(parent) = open {
         rects.push(flyout_rect(parent));
     }
@@ -398,6 +424,22 @@ impl RootMenu {
         }
     }
 
+    /// A mnemonic letter in the visible level (flyout first): a leaf runs,
+    /// a parent opens its flyout like Enter. Unknown letters do nothing.
+    pub fn mnemonic(&mut self, key: char) -> Option<Action> {
+        if let Some(parent) = self.open {
+            let items = parent.items();
+            let index =
+                crate::xp_menu::find_mnemonic(items.iter().map(|a| marked_flyout_label(*a)), key)?;
+            self.focus = Focus::Leaf(items[index]);
+            return Some(items[index]);
+        }
+        let index =
+            crate::xp_menu::find_mnemonic(ROOT_TOP.iter().map(|f| marked_top_label(*f)), key)?;
+        self.focus = ROOT_TOP[index];
+        self.activate()
+    }
+
     /// Escape closes an open flyout first (true), the whole menu second.
     pub fn escape(&mut self) -> bool {
         match self.open.take() {
@@ -476,8 +518,8 @@ mod root_menu_tests {
         assert_eq!(top_row_y(2), 3 + 2 * ROOT_ROW_H + ROOT_SEP_H);
         assert_eq!(
             top_row_y(3) + ROOT_ROW_H + 3,
-            ROOT_HEIGHT,
-            "layout fills the surface exactly"
+            ROOT_MENU_H,
+            "layout fills the menu body exactly"
         );
         // Every one of the five bounded slots is reachable exactly once.
         let mut slots: Vec<_> = ROOT_TOP
@@ -493,6 +535,31 @@ mod root_menu_tests {
             let (x, y, w, h) = flyout_rect(parent);
             assert!(x + w <= ROOT_WIDTH && y + h <= ROOT_HEIGHT);
         }
+    }
+
+    #[test]
+    fn xp_menu_shadow_and_mnemonics_open_flyouts_or_run_leaves() {
+        assert_eq!(ROOT_HEIGHT - ROOT_MENU_H, crate::xp_menu::SHADOW);
+        for parent in [Parent::Arrange, Parent::New] {
+            let (x, y, w, h) = flyout_rect(parent);
+            assert!(x + w + crate::xp_menu::SHADOW <= ROOT_WIDTH);
+            assert!(y + h + crate::xp_menu::SHADOW <= ROOT_HEIGHT);
+        }
+        // Plain labels are the markup without '&'.
+        for focus in ROOT_TOP {
+            let (plain, index) = crate::xp_menu::split_mnemonic(marked_top_label(focus));
+            assert_eq!(plain, top_label(focus));
+            assert!(index.is_some());
+        }
+        let mut menu = RootMenu::default();
+        assert_eq!(menu.mnemonic('h'), Some(Action::NextDisplay));
+        let mut menu = RootMenu::default();
+        assert_eq!(menu.mnemonic('W'), None);
+        assert_eq!(menu.open, Some(Parent::New));
+        assert_eq!(menu.mnemonic('t'), Some(Action::ResetPosition));
+        let mut menu = RootMenu::default();
+        assert_eq!(menu.mnemonic('q'), None);
+        assert_eq!(menu, RootMenu::default());
     }
 
     #[test]

@@ -279,6 +279,7 @@ fn german_table() -> &'static HashMap<&'static str, &'static str> {
 pub const SAME_IN_GERMAN: &[&str] = &[
     "Bluetooth",
     "Name",
+    "&Name",
     "Internet",
     "Terminal",
     "Status",
@@ -482,6 +483,30 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("No shell expansion.", "Keine Shell-Erweiterung."),
     ("Existing files are protected.", "Vorhandene Dateien bleiben geschützt."),
     ("Open:", "Öffnen:"),
+    // P2-3 Run dialog.
+    (
+        "Type a program name, or a folder or document path,",
+        "Programmname oder Pfad eines Ordners/Dokuments,",
+    ),
+    ("and RiceBowl will open it for you.", "RiceBowl öffnet ihn für Sie."),
+    (
+        "Up/Down recalls earlier entries; no shell is used.",
+        "Pfeil auf/ab: frühere Eingaben; keine Shell.",
+    ),
+    ("Browse...", "Durchsuchen..."),
+    (
+        "Browse needs zenity or kdialog installed",
+        "Durchsuchen braucht zenity oder kdialog",
+    ),
+    ("Waiting for the file chooser...", "Warte auf die Dateiauswahl..."),
+    ("That path cannot be used here", "Dieser Pfad ist hier nicht verwendbar"),
+    ("The chosen path is not valid text", "Der gewählte Pfad ist kein gültiger Text"),
+    ("The file chooser failed", "Die Dateiauswahl ist fehlgeschlagen"),
+    (
+        "The file chooser returned an unusable path",
+        "Die Dateiauswahl lieferte einen unbrauchbaren Pfad",
+    ),
+    ("The file chooser could not start", "Die Dateiauswahl konnte nicht starten"),
     ("Name:", "Name:"),
     ("Type:", "Typ:"),
     (
@@ -620,6 +645,18 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Name", "Name"),
     ("Text Document", "Textdokument"),
     ("Refresh", "Aktualisieren"),
+    // P2-4 menu mnemonics (`&` marks the underlined letter).
+    ("&Restore", "&Wiederherstellen"),
+    ("Mi&nimize", "Mi&nimieren"),
+    ("Ma&ximize", "Ma&ximieren"),
+    ("&Close", "&Schließen"),
+    ("Arrange &Icons By", "&Symbole anordnen nach"),
+    ("Refres&h", "A&ktualisieren"),
+    ("Ne&w", "&Neu"),
+    ("P&roperties", "&Eigenschaften"),
+    ("&Name", "&Name"),
+    ("&Folder", "&Ordner"),
+    ("&Text Document", "&Textdokument"),
     ("New Folder", "Neuer Ordner"),
     ("New Text Document", "Neues Textdokument"),
     ("Open in RiceField", "In RiceField öffnen"),

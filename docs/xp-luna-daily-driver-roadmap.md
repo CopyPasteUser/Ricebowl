@@ -621,6 +621,25 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
 | **P2-10 Lock screen look** | S | M/L | O-10 | Either richer swaylock args (user name, clock via a wrapper) or a reviewed native locker | lock smoke; security review |
 
 * P2-6, 2026-12-02: done in software. Luna-only Control Panel look (`macrice/de/luna_control_panel.py`, CSS loaded into the app's own provider only when the Luna rice is active): blue gradient task pane with collapsible boxes (toggle-button headers with chevron; "Systemsteuerung", the three page groups, "Siehe auch"), category view with "oder wählen Sie ein Systemsteuerungssymbol", property sheets with tabs for Anzeige (Einstellungen/Gespeicherte Anordnung), Sounds (Lautstärke/Audio/Medien), Maus (Zeigeroptionen/Geräteeinstellungen/Tastatur) and Energieoptionen (Energieschemas/Erweitert) that regroup the same service-backed controls; Energieschemas shows a "Netzbetrieb"/"Akku" grid on the real `energy_policy` AC/battery fields; plain-language subtitles for every page; page icons re-mapped to bundled original RiceBowl SVGs (provenance: `docs/evidence/luna-p26-cpl-20261202/icon-provenance.json`). P1-1 open drop-down values (idle times, custom, power profiles, clock formats, Keep current, On/Off) and "◀ Back"/breadcrumbs now German. Tests: `tests/test_luna_p26_control_panel.py` (tab assignment, CSS scoping, catalog, power fields, GTK power sheet on headless labwc). Captures (real GTK on headless labwc 0.7.1, German) at 1024x768 and 2560x1440@1.5: `docs/evidence/luna-p26-cpl-20261202/`. Open: sandbox has no audio/power-profile service or wlopm (tabs show honest unavailable states); `ricehub-luna-task-video-display.svg` depicts a printer (Display uses the monitor icon); 18 px nav icons are blurry at scale 1.5 (pixbuf not scale-aware); backend-only English errors remain; physical-device check not done.
+* P2-3, 2026-12-02: done in software, captures open. Turn Off/Log Off map a
+  `riceplate-luna-dim` overlay first (`luna_dim.rs`): a translucent neutral-grey
+  scrim fading in over 4 steps, no keyboard, empty input region, destroyed with
+  the dialog (a client cannot read screen pixels, so XP's desaturation is
+  approximated, not copied). Coloured session buttons were already in place;
+  hovering a disabled one now shows its reason. Run uses XP-style wording, keeps
+  a 26-entry history in `$XDG_STATE_HOME/ricebowl/run-history` (Up/Down), opens a
+  single absolute folder/document with `gio open`, and has Browse... (Alt+B)
+  backed by a real zenity/kdialog chooser; without one the button is grey with
+  its reason. German strings via `ui_language.rs`. **Open:** dialog smokes and
+  real captures; a chosen path containing spaces is accepted only as an
+  argument, not as the program word (existing `parse_argv` rule).
+* P2-4, 2026-12-02: done in software, captures open. `xp_menu.rs` is the shared
+  painter: 22 px rows (18–22 px range, unit-tested), 9 px separators, 1 px
+  frame, 3 px drop shadow, no title, `&` mnemonics underlined and active as
+  plain letter keys (German letters in the catalog). The taskbar window menu
+  (original Restore/Minimize/Maximize/Close glyphs, separator above Close) and
+  the empty-desktop menu with its flyouts use it. **Open:** the desktop
+  file/Properties menu still has its titled 29 px layout; captures.
 
 ### Phase 3: hardware sign-off (owner time, ThinkPad X1 Yoga Gen 2)
 

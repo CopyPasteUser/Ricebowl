@@ -36,6 +36,7 @@ mod luna_chrome;
 mod luna_clock;
 mod luna_desktop_ipc;
 mod luna_dialog;
+mod luna_dim;
 mod luna_keyboard;
 mod luna_live_prefs;
 mod luna_places;
@@ -80,6 +81,7 @@ mod tray;
 mod ui_language;
 mod window_close;
 mod window_lifecycle;
+mod xp_menu;
 use control_feedback::ControlFeedback;
 use frame_scheduler::FrameGate;
 use input_core::{PanelKey, PanelPointerVisual, PointerSignal};
@@ -1181,6 +1183,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         context_focused: false,
         luna_dialog: None,
         luna_dialog_focused: false,
+        luna_dim: None,
         window_close: None,
         focused_widget: None,
         keyboard_widget_surface: None,
@@ -2036,6 +2039,243 @@ struct LunaDialogLayer {
     state: luna_dialog::State,
 }
 
+/// P2-3: the grey scrim under the Turn Off / Log Off dialog (`luna_dim`).
+struct LunaDimLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    size: Option<(u32, u32)>,
+    step: u8,
+    timer: Option<RegistrationToken>,
+}
+
+/// P2-3 Run history file, under the XDG state directory.
+fn run_history_path() -> Option<std::path::PathBuf> {
+    luna_dialog::history_path(
+        std::env::var_os("XDG_STATE_HOME").as_deref(),
+        std::env::var_os("HOME").as_deref(),
+    )
+}
+
+/// Remember one successfully started Run entry (most recent first).
+fn remember_run_entry(entry: &str) {
+    let Some(path) = run_history_path() else {
+        return;
+    };
+    let mut history = luna_dialog::load_history(&path);
+    if luna_dialog::push_history(&mut history, entry) {
+        if let Err(error) = luna_dialog::save_history(&path, &history) {
+            eprintln!("RicePlate: Run history not saved: {error}");
+        }
+    }
+}
+
+/// While the external chooser is open the Run dialog steps aside (bottom
+/// layer, on-demand keyboard) so the chooser window is visible and typable;
+/// it returns to the modal overlay afterwards.
+fn set_run_dialog_browsing(surface: &LayerSurface, browsing: bool) {
+    if let smithay_client_toolkit::shell::wlr_layer::SurfaceKind::Wlr(wlr) = surface.kind() {
+        if wayland_client::Proxy::version(wlr) >= 2 {
+            surface.set_layer(if browsing {
+                Layer::Bottom
+            } else {
+                Layer::Overlay
+            });
+        }
+    }
+    surface.set_keyboard_interactivity(if browsing {
+        KeyboardInteractivity::OnDemand
+    } else {
+        KeyboardInteractivity::Exclusive
+    });
+    surface.commit();
+}
+
+impl RicePlate {
+    fn open_luna_dim(&mut self, output: &wl_output::WlOutput, qh: &QueueHandle<Self>) {
+        self.close_luna_dim();
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-luna-dim"),
+            Some(output),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+        surface.set_size(0, 0);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::None);
+        // Never an input grab: the pointer passes through the scrim.
+        if let Ok(region) = Region::new(&self.compositor) {
+            surface
+                .wl_surface()
+                .set_input_region(Some(region.wl_region()));
+        }
+        surface.commit();
+        self.luna_dim = Some(LunaDimLayer {
+            surface,
+            pool: None,
+            size: None,
+            step: 0,
+            timer: None,
+        });
+    }
+
+    fn close_luna_dim(&mut self) {
+        if let Some(dim) = self.luna_dim.take() {
+            if let Some(token) = dim.timer {
+                self.loop_handle.remove(token);
+            }
+        }
+    }
+
+    fn configure_luna_dim(&mut self, size: (u32, u32)) {
+        if size.0 == 0 || size.1 == 0 || size.0 > 16_384 || size.1 > 16_384 {
+            self.close_luna_dim();
+            return;
+        }
+        let Some(dim) = self.luna_dim.as_mut() else {
+            return;
+        };
+        if dim.size != Some(size) || dim.pool.is_none() {
+            match SlotPool::new((size.0 * size.1 * 4 * 2) as usize, &self.shm) {
+                Ok(pool) => dim.pool = Some(pool),
+                Err(error) => {
+                    eprintln!("RicePlate: screen fade unavailable: {error}");
+                    self.close_luna_dim();
+                    return;
+                }
+            }
+            dim.size = Some(size);
+        }
+        let first = dim.timer.is_none() && dim.step == 0;
+        self.redraw_luna_dim();
+        if first {
+            let timer = Timer::from_duration(luna_dim::STEP_DELAY);
+            let token = self
+                .loop_handle
+                .insert_source(timer, |_, _, app: &mut RicePlate| {
+                    let Some(dim) = app.luna_dim.as_mut() else {
+                        return TimeoutAction::Drop;
+                    };
+                    let Some(step) = luna_dim::next_step(dim.step) else {
+                        dim.timer = None;
+                        return TimeoutAction::Drop;
+                    };
+                    dim.step = step;
+                    let more = luna_dim::next_step(step).is_some();
+                    if !more {
+                        dim.timer = None;
+                    }
+                    app.redraw_luna_dim();
+                    if more {
+                        TimeoutAction::ToDuration(luna_dim::STEP_DELAY)
+                    } else {
+                        TimeoutAction::Drop
+                    }
+                })
+                .ok();
+            if let Some(dim) = self.luna_dim.as_mut() {
+                dim.timer = token;
+            }
+        }
+    }
+
+    fn redraw_luna_dim(&mut self) {
+        let Some(dim) = self.luna_dim.as_mut() else {
+            return;
+        };
+        let (Some((w, h)), Some(pool)) = (dim.size, dim.pool.as_mut()) else {
+            return;
+        };
+        let Ok((buffer, canvas)) =
+            pool.create_buffer(w as i32, h as i32, (w * 4) as i32, wl_shm::Format::Argb8888)
+        else {
+            return;
+        };
+        raster::fill_rect_px(canvas, w, h, 0, 0, w, h, luna_dim::pixel(dim.step));
+        let surface = dim.surface.wl_surface();
+        surface.damage_buffer(0, 0, w as i32, h as i32);
+        if buffer.attach_to(surface).is_ok() {
+            dim.surface.commit();
+        }
+    }
+
+    /// P2-3: Run's "Browse..." runs a real external chooser off-thread.
+    fn browse_run(&mut self) {
+        let generation = self.power_generation;
+        let sender = self.power_sender.clone();
+        let Some(dialog) = self
+            .luna_dialog
+            .as_mut()
+            .filter(|dialog| dialog.state.kind == luna_dialog::Kind::Run)
+        else {
+            return;
+        };
+        if dialog.state.browse == luna_dialog::Browse::Running {
+            return;
+        }
+        let tool = luna_dialog::find_chooser(std::env::var_os("PATH").as_deref());
+        let (Some(tool), Some(sender)) = (tool, sender) else {
+            dialog.state.browse = luna_dialog::Browse::Unavailable;
+            dialog.state.notice = Some(luna_dialog::BROWSE_MISSING_NOTICE);
+            self.redraw_luna_dialog();
+            return;
+        };
+        let start = std::env::var("HOME")
+            .ok()
+            .filter(|home| home.starts_with('/'))
+            .unwrap_or_else(|| "/".into());
+        let argv = luna_dialog::chooser_argv(&tool, &start);
+        let spawned = std::thread::Builder::new()
+            .name("riceplate-browse".into())
+            .spawn(move || {
+                let output = Command::new(&tool)
+                    .args(argv)
+                    .stdin(Stdio::null())
+                    .stderr(Stdio::null())
+                    .output();
+                let result = match output {
+                    Ok(output) => {
+                        luna_dialog::parse_chooser_output(output.status.success(), &output.stdout)
+                    }
+                    Err(_) => Err("The file chooser could not start"),
+                };
+                let _ = sender.send(PowerEvent::Browse(generation, result));
+            });
+        if spawned.is_err() {
+            dialog.state.notice = Some("The file chooser could not start");
+        } else {
+            dialog.state.browse = luna_dialog::Browse::Running;
+            dialog.state.notice = None;
+            set_run_dialog_browsing(&dialog.surface, true);
+        }
+        self.redraw_luna_dialog();
+    }
+
+    fn finish_browse(&mut self, generation: u64, result: Result<Option<String>, &'static str>) {
+        if generation != self.power_generation {
+            return;
+        }
+        let Some(dialog) = self
+            .luna_dialog
+            .as_mut()
+            .filter(|dialog| dialog.state.kind == luna_dialog::Kind::Run)
+        else {
+            return;
+        };
+        dialog.state.browse = luna_dialog::Browse::Ready;
+        set_run_dialog_browsing(&dialog.surface, false);
+        match result {
+            Ok(Some(path)) => {
+                dialog.state.insert_browsed(&path);
+            }
+            Ok(None) => {}
+            Err(reason) => dialog.state.notice = Some(reason),
+        }
+        self.redraw_luna_dialog();
+    }
+}
+
 /// The keyboard seat owns one text-input-v3 proxy for the exact focused
 /// editable dialog or menu surface. Its associated text stays in memory.
 struct NativeIme {
@@ -2339,6 +2579,8 @@ struct RicePlate {
     context_focused: bool,
     luna_dialog: Option<LunaDialogLayer>,
     luna_dialog_focused: bool,
+    /// P2-3: grey scrim under the Turn Off / Log Off dialog.
+    luna_dim: Option<LunaDimLayer>,
     /// P0-4: the running close-all-windows request, if any.
     window_close: Option<WindowCloseJob>,
     focused_widget: Option<usize>,
@@ -2470,6 +2712,8 @@ fn reap_finished_app_launches(
 enum PowerEvent {
     Query(u64, Result<luna_dialog::Power, &'static str>),
     Action(u64, Result<(), &'static str>),
+    /// P2-3: the Run dialog's external file chooser finished.
+    Browse(u64, Result<Option<String>, &'static str>),
 }
 
 struct WatchedLaunch {
@@ -5196,6 +5440,7 @@ impl RicePlate {
         self.luna_dialog = None;
         self.luna_dialog_focused = false;
         self.file_dialog_target = None;
+        self.close_luna_dim();
     }
 
     fn open_luna_dialog(&mut self, kind: luna_dialog::Kind, qh: &QueueHandle<Self>) {
@@ -5235,6 +5480,10 @@ impl RicePlate {
         self.close_desktop_context();
         self.close_file_context();
         self.close_luna_dialog();
+        if luna_dim::wanted(kind) {
+            // Created first, so the dialog maps above it on the same layer.
+            self.open_luna_dim(&output, qh);
+        }
         let surface = self.layer_shell.create_layer_surface(
             qh,
             self.compositor.create_surface(qh),
@@ -5258,6 +5507,14 @@ impl RicePlate {
         surface.commit();
         let mut state = luna_dialog::State::new(kind);
         state.logoff_enabled = logout_available();
+        if kind == luna_dialog::Kind::Run {
+            state.history = run_history_path()
+                .map(|path| luna_dialog::load_history(&path))
+                .unwrap_or_default();
+            if luna_dialog::find_chooser(std::env::var_os("PATH").as_deref()).is_some() {
+                state.browse = luna_dialog::Browse::Ready;
+            }
+        }
         self.luna_dialog = Some(LunaDialogLayer {
             surface,
             pool: None,
@@ -5318,6 +5575,10 @@ impl RicePlate {
     }
 
     fn handle_power_event(&mut self, event: PowerEvent) {
+        if let PowerEvent::Browse(generation, result) = event {
+            self.finish_browse(generation, result);
+            return;
+        }
         let current = self.power_generation;
         let dialog = self
             .luna_dialog
@@ -5361,6 +5622,7 @@ impl RicePlate {
                     }
                 }
             }
+            PowerEvent::Browse(..) => {}
         }
     }
 
@@ -5519,10 +5781,35 @@ impl RicePlate {
         // An explicit local user action, never recipe data. Pass literal argv
         // directly to execve via std::process::Command: no /bin/sh, pipes,
         // wildcard expansion, or potentially injected shell fragments.
-        let program = &argv[0];
-        match Command::new(program).args(argv.iter().skip(1)).spawn() {
+        let entry = dialog.state.input.clone();
+        let target = luna_dialog::run_target(&argv);
+        let mut command = match &target {
+            // P2-3: a folder or document opens with its default handler.
+            luna_dialog::RunTarget::Open(path) => {
+                let mut command = Command::new("gio");
+                command.arg("open").arg(path);
+                command
+            }
+            luna_dialog::RunTarget::Exec => {
+                let mut command = Command::new(&argv[0]);
+                command.args(argv.iter().skip(1));
+                command
+            }
+        };
+        match command.spawn() {
             Ok(child) => {
-                self.file_launches.push(child);
+                if target == luna_dialog::RunTarget::Exec {
+                    self.file_launches.push(child);
+                } else {
+                    // `gio open` exits at once; a missing handler is shown.
+                    self.helper_launches.push(WatchedLaunch {
+                        failure: osd::Failure::OpenFile,
+                        started: Instant::now(),
+                        window: None,
+                        child,
+                    });
+                }
+                remember_run_entry(&entry);
                 self.close_luna_dialog();
             }
             Err(error) => {
@@ -15130,7 +15417,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 118,
                 68,
                 if state.kind == luna_dialog::Kind::Run {
-                    ui_language::t("Type a program name.")
+                    ui_language::t("Type a program name, or a folder or document path,")
                 } else {
                     ui_language::t("Edit the file name below.")
                 },
@@ -15144,7 +15431,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 118,
                 87,
                 if state.kind == luna_dialog::Kind::Run {
-                    ui_language::t("No shell expansion.")
+                    ui_language::t("and RiceBowl will open it for you.")
                 } else {
                     ui_language::t("Existing files are protected.")
                 },
@@ -15205,9 +15492,13 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 fill_rect(canvas, w, h, 128 + a, 138, (b - a).max(1), 1, 0xff19_61bb);
             }
             fill_rect(canvas, w, h, 128 + view.caret_x, 120, 2, 16, 0xff10_2849);
-            let notice = ui_language::t(state.notice.unwrap_or(
+            // P2-3: a hovered, disabled Browse... explains itself.
+            let browse_reason = (state.hover == Some(luna_dialog::Hit::Browse))
+                .then(|| state.browse_reason())
+                .flatten();
+            let notice = ui_language::t(state.notice.or(browse_reason).unwrap_or(
                 if state.kind == luna_dialog::Kind::Run {
-                    ui_language::t("Executes a command directly as your user.")
+                    ui_language::t("Up/Down recalls earlier entries; no shell is used.")
                 } else {
                     ui_language::t("Rename stays within the Desktop; no overwrite.")
                 },
@@ -15219,7 +15510,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 22,
                 163,
                 &notice.chars().take(50).collect::<String>(),
-                if state.notice.is_some() {
+                if state.notice.is_some() || browse_reason.is_some() {
                     0xffb2_302e
                 } else {
                     0xff4d_6284
@@ -15285,6 +15576,33 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
             }
         }
     }
+    if state.kind == luna_dialog::Kind::Run {
+        // P2-3: Browse... is drawn greyed (never fake) without a chooser.
+        let x = luna_dialog::BROWSE_X as u32;
+        let label = ui_language::t("Browse...");
+        let usable = state.browse_reason().is_none();
+        let shade = if !usable {
+            0xff8d_9bb5
+        } else if state.pressed == Some(luna_dialog::Hit::Browse) {
+            0xff1e_4d9a
+        } else if state.hover == Some(luna_dialog::Hit::Browse) {
+            0xff4e_8ddd
+        } else {
+            0xff37_6bbd
+        };
+        fill_rounded_rect(canvas, w, h, x, 188, 78, 30, 3, shade);
+        fill_rect(canvas, w, h, x + 3, 190, 72, 1, 0xffc3_dffb);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            x + 78_u32.saturating_sub(luna_dialog_text_width(style, label)) / 2,
+            198,
+            label,
+            if usable { 0xffff_ffff } else { 0xffe8_eefc },
+            style,
+        );
+    }
     let primary = luna_dialog_primary_label(state.kind);
     for (x, label, hit) in [
         (260, primary, luna_dialog::Hit::Accept),
@@ -15322,41 +15640,76 @@ fn paint_task_menu(
     selected: usize,
     hovered: Option<usize>,
 ) {
+    // P2-4: the shared XP menu painter (frame, shadow, icons, mnemonics).
     let (w, h) = (task_menu::WIDTH, task_menu::HEIGHT);
     canvas.fill(0);
-    fill_rect(canvas, w, h, 0, 0, w, h, 0xff20_3f7e);
-    fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, 0xfffc_faf2);
+    xp_menu::frame(
+        canvas,
+        w,
+        h,
+        0,
+        0,
+        task_menu::BODY_WIDTH,
+        task_menu::BODY_HEIGHT,
+    );
+    xp_menu::separator(
+        canvas,
+        w,
+        h,
+        0,
+        task_menu::row_y(task_menu::SEPARATOR_BEFORE) - xp_menu::SEPARATOR,
+        task_menu::BODY_WIDTH,
+    );
     for (row, item) in task_menu::items().into_iter().enumerate() {
         let y = task_menu::row_y(row);
         let usable = task_menu::enabled(item, state);
         let active = usable && (selected == row || hovered == Some(row));
         if active {
-            fill_rect(
-                canvas,
-                w,
-                h,
-                2,
-                y,
-                w - 4,
-                task_menu::ROW_HEIGHT,
-                0xff36_6ac9,
-            );
+            xp_menu::highlight(canvas, w, h, 0, y, task_menu::BODY_WIDTH);
         }
-        draw_rice_text(
+        let ink = xp_menu::ink(active, usable);
+        xp_menu::glyph(
             canvas,
             w,
             h,
-            14,
-            y + task_menu::ROW_HEIGHT.saturating_sub(8 * style.font_scale) / 2,
-            item.label(),
-            if active {
-                0xffff_ffff
-            } else if usable {
-                0xff1d_273d
-            } else {
-                0xff9a_a3b5
-            },
-            style,
+            xp_menu::ICON_X + 2,
+            y + (xp_menu::ROW - 9) / 2,
+            item.glyph(),
+            ink,
+        );
+        paint_xp_menu_label(canvas, w, h, 0, y, item.marked_label(), ink, style);
+    }
+}
+
+/// One XP menu label at row top `y`: plain text plus the mnemonic underline.
+#[allow(clippy::too_many_arguments)]
+fn paint_xp_menu_label(
+    canvas: &mut [u8],
+    w: u32,
+    h: u32,
+    x: u32,
+    y: u32,
+    marked: &str,
+    color: u32,
+    style: &PanelStyle,
+) {
+    let (plain, mnemonic) = xp_menu::split_mnemonic(marked);
+    let glyph_h = 8 * style.font_scale;
+    let text_y = y + xp_menu::ROW.saturating_sub(glyph_h) / 2;
+    let text_x = x + xp_menu::TEXT_X;
+    draw_rice_text(canvas, w, h, text_x, text_y, &plain, color, style);
+    if let Some(index) = mnemonic {
+        let prefix: String = plain.chars().take(index).collect();
+        let letter: String = plain.chars().skip(index).take(1).collect();
+        xp_menu::underline(
+            canvas,
+            w,
+            h,
+            text_x,
+            text_y + glyph_h,
+            luna_dialog_text_width(style, &prefix),
+            luna_dialog_text_width(style, &letter),
+            color,
         );
     }
 }
@@ -15555,23 +15908,17 @@ fn paint_rubber_band(canvas: &mut [u8], width: u32, height: u32, band: &desktop_
 /// separators, a cobalt highlight and a flyout for the two submenus.
 fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_context::RootMenu) {
     use desktop_context as dc;
+    // P2-4: the shared XP menu painter; no title, mnemonic underlines and a
+    // drop shadow on the column and its flyout.
     let (w, h) = (dc::ROOT_WIDTH, dc::ROOT_HEIGHT);
-    const BORDER: u32 = 0xffac_a899;
-    const BODY: u32 = 0xffff_ffff;
-    const HIGHLIGHT: u32 = 0xff31_6ac5;
-    const INK: u32 = 0xff00_0000;
     canvas.fill(0);
-    let panel = |canvas: &mut [u8], x: u32, y: u32, pw: u32, ph: u32| {
-        fill_rect(canvas, w, h, x, y, pw, ph, BORDER);
-        fill_rect(canvas, w, h, x + 1, y + 1, pw - 2, ph - 2, BODY);
-    };
     let row =
         |canvas: &mut [u8], x: u32, y: u32, rw: u32, text: &str, active: bool, arrow: bool| {
             if active {
-                fill_rect(canvas, w, h, x + 2, y, rw - 4, dc::ROOT_ROW_H, HIGHLIGHT);
+                xp_menu::highlight(canvas, w, h, x, y, rw);
             }
-            let color = if active { 0xffff_ffff } else { INK };
-            draw_rice_text(canvas, w, h, x + 24, y + 6, text, color, style);
+            let color = xp_menu::ink(active, true);
+            paint_xp_menu_label(canvas, w, h, x, y, text, color, style);
             if arrow {
                 let (ax, ay) = (x + rw - 14, y + 7);
                 for step in 0..4 {
@@ -15579,7 +15926,7 @@ fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_cont
                 }
             }
         };
-    panel(canvas, 0, 0, dc::ROOT_MENU_W, h);
+    xp_menu::frame(canvas, w, h, 0, 0, dc::ROOT_MENU_W, dc::ROOT_MENU_H);
     for (index, focus) in dc::ROOT_TOP.iter().enumerate() {
         let y = dc::top_row_y(index);
         let parent = match focus {
@@ -15593,33 +15940,24 @@ fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_cont
             0,
             y,
             dc::ROOT_MENU_W,
-            dc::top_label(*focus),
+            dc::marked_top_label(*focus),
             active,
             parent.is_some(),
         );
     }
     for after in dc::ROOT_SEPARATORS_AFTER {
-        fill_rect(
-            canvas,
-            w,
-            h,
-            24,
-            dc::separator_y(after) + 4,
-            dc::ROOT_MENU_W - 28,
-            1,
-            BORDER,
-        );
+        xp_menu::separator(canvas, w, h, 0, dc::separator_y(after), dc::ROOT_MENU_W);
     }
     if let Some(parent) = menu.open {
         let (fx, fy, fw, fh) = dc::flyout_rect(parent);
-        panel(canvas, fx, fy, fw, fh);
+        xp_menu::frame(canvas, w, h, fx, fy, fw, fh);
         for (index, action) in parent.items().iter().enumerate() {
             row(
                 canvas,
                 fx,
                 dc::flyout_row_y(parent, index),
                 fw,
-                dc::flyout_label(*action),
+                dc::marked_flyout_label(*action),
                 menu.focus == dc::Focus::Leaf(*action),
                 false,
             );
@@ -16281,6 +16619,14 @@ impl CompositorHandler for RicePlate {
 impl LayerShellHandler for RicePlate {
     fn closed(&mut self, _: &Connection, qh: &QueueHandle<Self>, layer: &LayerSurface) {
         if self
+            .luna_dim
+            .as_ref()
+            .is_some_and(|dim| dim.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_luna_dim();
+            return;
+        }
+        if self
             .desktop_keyboard_focus_layer
             .as_ref()
             .is_some_and(|focus| focus.surface.wl_surface() == layer.wl_surface())
@@ -16428,6 +16774,14 @@ impl LayerShellHandler for RicePlate {
         config: LayerSurfaceConfigure,
         _: u32,
     ) {
+        if self
+            .luna_dim
+            .as_ref()
+            .is_some_and(|dim| dim.surface.wl_surface() == layer.wl_surface())
+        {
+            self.configure_luna_dim(config.new_size);
+            return;
+        }
         if self
             .desktop_keyboard_focus_layer
             .as_ref()
@@ -17635,6 +17989,17 @@ impl KeyboardHandler for RicePlate {
                     }
                 }
                 Keysym::Return | Keysym::KP_Enter => execute = true,
+                // P2-3: Up/Down recall Run history; Alt+B is Browse...
+                Keysym::Up | Keysym::Down => {
+                    if let Some(dialog) = self.luna_dialog.as_mut() {
+                        repaint = dialog.state.history_step(event.keysym == Keysym::Up);
+                    }
+                }
+                Keysym::b | Keysym::B
+                    if self.selection_modifiers.alt && !self.selection_modifiers.ctrl =>
+                {
+                    self.browse_run();
+                }
                 Keysym::BackSpace => {
                     if let Some(dialog) = self.luna_dialog.as_mut() {
                         repaint = dialog.state.erase();
@@ -17716,7 +18081,16 @@ impl KeyboardHandler for RicePlate {
                     Keysym::Return | Keysym::KP_Enter | Keysym::space => {
                         invoke = Some(menu.selected)
                     }
-                    _ => {}
+                    other => {
+                        // P2-4: the underlined letter runs its enabled row.
+                        if let Some(row) = other
+                            .key_char()
+                            .and_then(|key| task_menu::mnemonic_row(key, menu.state))
+                        {
+                            menu.selected = row;
+                            invoke = Some(row);
+                        }
+                    }
                 }
             }
             if let Some(row) = invoke {
@@ -17834,7 +18208,14 @@ impl KeyboardHandler for RicePlate {
                             chosen = rm.activate();
                             changed = chosen.is_none();
                         }
-                        _ => {}
+                        other => {
+                            // P2-4: mnemonic letters at the visible level.
+                            if let Some(key) = other.key_char() {
+                                let before = *rm;
+                                chosen = rm.mnemonic(key);
+                                changed = chosen.is_none() && *rm != before;
+                            }
+                        }
                     }
                 }
                 if close {
@@ -18549,6 +18930,7 @@ impl RicePlate {
                     }
                     Some(luna_dialog::Hit::Accept) => self.execute_luna_dialog(qh),
                     Some(luna_dialog::Hit::Cancel) => self.close_luna_dialog(),
+                    Some(luna_dialog::Hit::Browse) => self.browse_run(),
                     Some(luna_dialog::Hit::Input) => {
                         // The cursor follows the real painted glyph advances.
                         // Only a completed click in the text field moves it;
