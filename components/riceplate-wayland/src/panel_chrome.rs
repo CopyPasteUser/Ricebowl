@@ -90,6 +90,20 @@ pub fn background(
         if let Some(start) = shelf_start {
             crate::luna_chrome::tray_shelf(canvas, width, height, start.saturating_sub(4));
         }
+        // P2-2: XP toolbar grips in the 4 px gaps before the Quick Launch
+        // band and before the task band (paint only; no new hit target).
+        let first_action = layout
+            .iter()
+            .find(|item| matches!(item.widget, Widget::Action(_)))
+            .map(|item| item.x);
+        let last_action = layout
+            .iter()
+            .rev()
+            .find(|item| matches!(item.widget, Widget::Action(_)));
+        if let (Some(x), Some(last)) = (first_action, last_action) {
+            crate::luna_chrome::toolbar_grip(canvas, width, height, x.saturating_sub(3));
+            crate::luna_chrome::toolbar_grip(canvas, width, height, last.x + last.width + 1);
+        }
         return;
     }
 

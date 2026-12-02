@@ -188,8 +188,24 @@ def _link(target: Path, source: Path) -> None:
     os.replace(temporary, target)
 
 
-def fonts_conf(cache: Path) -> str:
-    """Private fontconfig: system config + Wine's two Tahoma files only."""
+def fonts_conf(cache: Path, *, tahoma: bool = True) -> str:
+    """Private fontconfig: one Luna face for GTK, labwc and Mako (P2-1, O-5).
+
+    With ``fonts-wine``: system config + Wine's two Tahoma files only, Tahoma
+    preferred for ``sans-serif``. Without it: Tahoma and ``sans-serif`` both
+    resolve to Liberation Sans, the same single fallback RicePlate embeds.
+    """
+    if not tahoma:
+        return f"""<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<!-- RiceBowl XP Luna: session-only; removed with the private session directory. -->
+<fontconfig>
+  <cachedir>{escape(str(cache))}</cachedir>
+  <include ignore_missing="no">/etc/fonts/fonts.conf</include>
+  <alias binding="strong"><family>Tahoma</family><prefer><family>Liberation Sans</family></prefer></alias>
+  <alias binding="strong"><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias>
+</fontconfig>
+"""
     files = "".join(f"<glob>{escape(str(TAHOMA_DIR / name))}</glob>" for name in TAHOMA_FILES)
     return f"""<?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
@@ -203,7 +219,7 @@ def fonts_conf(cache: Path) -> str:
     <rejectfont><glob>{escape(str(TAHOMA_DIR))}/*</glob></rejectfont>
     <acceptfont>{files}</acceptfont>
   </selectfont>
-  <alias><family>sans-serif</family><prefer><family>Tahoma</family></prefer></alias>
+  <alias binding="strong"><family>sans-serif</family><prefer><family>Tahoma</family></prefer></alias>
   <alias binding="same"><family>Tahoma</family>
     <accept><family>Liberation Sans</family><family>DejaVu Sans</family></accept></alias>
 </fontconfig>
@@ -343,6 +359,13 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
         except OSError as error:
             _warn(f"Tahoma font configuration unavailable: {error}")
     if font is None and host.liberation:
+        try:
+            fonts = _private_dir(config / "fontconfig")
+            cache = _private_dir(fonts / "cache")
+            _write(fonts / "fonts.conf", fonts_conf(cache, tahoma=False))
+            values["FONTCONFIG_FILE"] = str(fonts / "fonts.conf")
+        except OSError as error:
+            _warn(f"Liberation Sans font configuration unavailable: {error}")
         font = f"Liberation Sans {FONT_SIZE}"
     if host.qt:
         values["QT_QPA_PLATFORMTHEME"] = "gtk3"

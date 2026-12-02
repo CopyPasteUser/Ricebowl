@@ -517,6 +517,19 @@ EXTERNAL_REFERENCES = [
      "licence": "distribution-provided (Bitstream Vera/DejaVu, Apache-2.0/GPLv3, OFL-1.1)",
      "source": "components/riceplate-wayland/src/style_art.rs, native_shaping.rs",
      "shipped_as_file": False, "note": "Loaded from /usr/share/fonts only when present; not redistributed."},
+    {"name": "Tahoma / Tahoma Bold from Wine (Debian/Ubuntu fonts-wine)", "kind": "system fonts read at runtime",
+     "licence": "LGPL-2.1-or-later (Wine project's own Tahoma-metric font, not Microsoft's)",
+     "source": "components/riceplate-wayland/src/start_fonts.rs, style_art.rs; macrice/de/luna_appearance.py",
+     "shipped_as_file": False,
+     "note": "P2-1/O-5: the one XP Luna UI face when installed (Recommends); read from /usr/share/wine/fonts "
+             "only, never embedded or redistributed; Liberation Sans is the single fallback."},
+    {"name": "XP Luna Start seal and Quick Launch glyphs", "kind": "original vector art drawn in code",
+     "licence": "same as RiceBowl", "source": "components/riceplate-wayland/src/luna_chrome.rs",
+     "shipped_as_file": False,
+     "note": "P2-2/O-6, 2026-12-02: original round badge with a blue bowl and three golden rice mounds "
+             "(circles and half-planes only; replaces the four-pane seal that read as the Windows flag) and "
+             "flat folder/terminal/desktop glyphs. Authored for RiceBowl; no OS logo, icon or bitmap used or "
+             "traced; no AI-generated input."},
     {"name": "status-notifier 0.1.1 (vendored patch)", "kind": "code only",
      "licence": "MIT", "source": "components/riceplate-wayland/vendor/status-notifier/",
      "shipped_as_file": True, "note": "No artwork."},

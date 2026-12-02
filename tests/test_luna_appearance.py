@@ -144,7 +144,9 @@ class EnvironmentTests(unittest.TestCase):
 
     def test_each_missing_piece_drops_only_its_own_variable(self):
         cases = {
-            "tahoma": ({"FONTCONFIG_FILE"}, "font-name='Liberation Sans 9'"),
+            # P2-1: without fonts-wine a private fontconfig still maps Tahoma
+            # to Liberation Sans, so no variable is dropped.
+            "tahoma": (set(), "font-name='Liberation Sans 9'"),
             "cursor": ({"XCURSOR_THEME", "XCURSOR_SIZE"}, None),
             "qt": ({"QT_QPA_PLATFORMTHEME"}, None),
             "dconf": ({"DCONF_PROFILE"}, None),
@@ -162,6 +164,16 @@ class EnvironmentTests(unittest.TestCase):
                     self.assertIn(dconf_line, (self.config / "dconf/ricebowl-luna").read_text())
                 rows = {key: status for key, status, *_ in luna_appearance.checks({}, host)}
                 self.assertIn("unstyled", rows.values())
+
+    def test_missing_tahoma_maps_every_luna_font_request_to_liberation(self):
+        values = self.prepare(luna(), host=dataclasses.replace(FULL, tahoma=False))
+        conf = Path(values["FONTCONFIG_FILE"]).read_text()
+        self.assertNotIn("/usr/share/wine/fonts", conf)
+        for family in ("Tahoma", "sans-serif"):
+            self.assertIn(f'<alias binding="strong"><family>{family}</family>'
+                          "<prefer><family>Liberation Sans</family></prefer></alias>", conf)
+        self.assertNotIn("FONTCONFIG_FILE", self.prepare(
+            luna(), host=dataclasses.replace(FULL, tahoma=False, liberation=False)))
 
     def test_failed_dconf_compile_keeps_session_without_profile(self):
         def broken(argv, **kwargs):

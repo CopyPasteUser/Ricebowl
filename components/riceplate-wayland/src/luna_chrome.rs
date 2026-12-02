@@ -1,8 +1,8 @@
 //! Original anti-aliased XP Luna taskbar art (Lane V).
 //!
 //! Everything here is drawn from fixed geometry and colour constants: a green
-//! Start capsule with a flat-left / round-right silhouette, a tilted
-//! four-colour RiceBowl seal, a bold-italic `start` label, XP-style raised and
+//! Start capsule with a flat-left / round-right silhouette, the original
+//! round RiceBowl bowl seal (P2-2), a bold-italic session-language label, XP-style raised and
 //! pressed task buttons and the blue notification area. No bitmap, logo, icon
 //! or font from any operating system is used or imitated pixel for pixel.
 //! The shared hit rectangles are untouched: this module only paints.
@@ -170,83 +170,414 @@ fn darken(color: u32, weight: f32) -> u32 {
     0xff00_0000 | (mix(c[0]) << 16) | (mix(c[1]) << 8) | mix(c[2])
 }
 
-/// One tilted, rounded pane of the RiceBowl seal.
-fn pane(canvas: &mut [u8], width: u32, height: u32, centre: (f32, f32), size: f32, color: u32) {
-    let angle = -9.0_f32.to_radians();
-    let (sin, cos) = angle.sin_cos();
+/// Fill an anti-aliased signed-distance shape. `sdf` and `rgb` take LOGICAL
+/// coordinates; coverage is computed per PHYSICAL pixel at the paint scale,
+/// so the art stays sharp at 1x, 1.5x and 2x (P0-1).
+#[allow(clippy::too_many_arguments)]
+fn sdf_fill(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    (lx0, ly0, lx1, ly1): (f32, f32, f32, f32),
+    sdf: impl Fn(f32, f32) -> f32,
+    rgb: impl Fn(f32, f32) -> [f32; 3],
+    opacity: f32,
+) {
     let f = paint_factor();
     let scale = paint_scale();
     let (width, height) = (scale_len(width, scale), scale_len(height, scale));
-    let (centre, size) = ((centre.0 * f, centre.1 * f), size * f);
-    let reach = size;
-    let x0 = (centre.0 - reach).floor().max(0.0) as u32;
-    let y0 = (centre.1 - reach).floor().max(0.0) as u32;
-    let x1 = ((centre.0 + reach).ceil() as u32).min(width);
-    let y1 = ((centre.1 + reach).ceil() as u32).min(height);
+    let x0 = (lx0 * f).floor().max(0.0) as u32;
+    let y0 = (ly0 * f).floor().max(0.0) as u32;
+    let x1 = ((lx1 * f).ceil().max(0.0) as u32).min(width);
+    let y1 = ((ly1 * f).ceil().max(0.0) as u32).min(height);
     for py in y0..y1 {
         for px in x0..x1 {
-            let (dx, dy) = (px as f32 + 0.5 - centre.0, py as f32 + 0.5 - centre.1);
-            let (rx, ry) = (dx * cos + dy * sin, -dx * sin + dy * cos);
-            let d = distance(
-                rx + size / 2.0,
-                ry + size / 2.0,
-                0.0,
-                0.0,
-                size,
-                size,
-                Corners::uniform(1.6 * f),
-            );
-            let cover = (0.5 - d).clamp(0.0, 1.0);
+            let (x, y) = ((px as f32 + 0.5) / f, (py as f32 + 0.5) / f);
+            let cover = (0.5 - sdf(x, y) * f).clamp(0.0, 1.0) * opacity;
             if cover > 0.0 {
-                let t = (ry / size + 0.5).clamp(0.0, 1.0);
-                let rgb = gradient(
-                    &[
-                        (0.0, lighten(color, 0.38)),
-                        (0.5, color),
-                        (1.0, darken(color, 0.2)),
-                    ],
-                    t,
-                );
-                blend(canvas, width, height, px, py, rgb, cover);
+                blend(canvas, width, height, px, py, rgb(x, y), cover);
             }
         }
     }
 }
 
-/// Four original panes in a gently waving 2x2 grid with a soft shadow.
-fn seal(canvas: &mut [u8], width: u32, height: u32, origin: (f32, f32), pressed: bool) {
-    let (ox, oy) = (origin.0, origin.1 + if pressed { 1.0 } else { 0.0 });
-    let size = 8.6;
-    let gap = 1.6;
-    let panes = [
-        ((0.0, 0.0), 0xffee_5a3c_u32),
-        ((size + gap, -1.2), 0xff7a_c943),
-        ((0.0, size + gap), 0xff36_a9e8),
-        ((size + gap, size + gap - 1.2), 0xfff9_c21a),
+fn circle(x: f32, y: f32, (cx, cy): (f32, f32), r: f32) -> f32 {
+    ((x - cx).powi(2) + (y - cy).powi(2)).sqrt() - r
+}
+
+/// Logical diameter of the Start seal badge (tests and docs).
+pub const SEAL_DIAMETER: f32 = 17.0;
+
+/// The original RiceBowl seal (P2-2, decision O-6): a round glossy badge
+/// holding a blue bowl heaped with three golden rice mounds. It is drawn from
+/// circles and half-planes only, has no quadrants, panes or wave, and does
+/// not resemble any operating-system logo or flag. Provenance:
+/// `docs/evidence/sg4/asset-inventory.json` (`luna-start-seal`).
+fn seal(canvas: &mut [u8], width: u32, height: u32, centre: (f32, f32), pressed: bool) {
+    let c = (centre.0, centre.1 + if pressed { 1.0 } else { 0.0 });
+    let r = SEAL_DIAMETER / 2.0;
+    let area = (c.0 - r - 2.0, c.1 - r - 2.0, c.0 + r + 3.0, c.1 + r + 3.0);
+    let rgb = |color: u32| move |_: f32, _: f32| gradient(&flat(color), 0.0);
+    let vertical = |stops: &'static [(f32, u32)], top: f32, span: f32| {
+        move |_: f32, y: f32| gradient(stops, (y - top) / span)
+    };
+    // Soft drop shadow, dark rim, then the lit badge face.
+    sdf_fill(
+        canvas,
+        width,
+        height,
+        area,
+        |x, y| circle(x, y, (c.0 + 0.7, c.1 + 0.9), r),
+        rgb(0xff0c_3d12),
+        0.45,
+    );
+    sdf_fill(
+        canvas,
+        width,
+        height,
+        area,
+        |x, y| circle(x, y, c, r),
+        rgb(0xff17_5214),
+        1.0,
+    );
+    const FACE: &[(f32, u32)] = &[(0.0, 0xffff_ffff), (0.5, 0xffee_f7e6), (1.0, 0xffbf_ddaa)];
+    sdf_fill(
+        canvas,
+        width,
+        height,
+        area,
+        |x, y| circle(x, y, c, r - 0.9),
+        vertical(FACE, c.1 - r, 2.0 * r),
+        1.0,
+    );
+    // Rice: three heaped mounds with a darker golden edge.
+    let mounds = [
+        ((c.0 - 2.5, c.1 - 0.1), 2.0),
+        ((c.0 + 2.5, c.1 - 0.1), 2.0),
+        ((c.0, c.1 - 1.3), 2.5),
     ];
-    for &(offset, _) in &panes {
-        pane(
+    let heap = move |x: f32, y: f32, grow: f32| {
+        mounds
+            .iter()
+            .map(|&(m, mr)| circle(x, y, m, mr + grow))
+            .fold(f32::MAX, f32::min)
+    };
+    sdf_fill(
+        canvas,
+        width,
+        height,
+        area,
+        |x, y| heap(x, y, 0.6),
+        rgb(0xffb7_7c1c),
+        1.0,
+    );
+    const RICE: &[(f32, u32)] = &[(0.0, 0xffff_f3c4), (1.0, 0xfff2_c14e)];
+    sdf_fill(
+        canvas,
+        width,
+        height,
+        area,
+        |x, y| heap(x, y, 0.0),
+        vertical(RICE, c.1 - 4.0, 5.0),
+        1.0,
+    );
+    // Bowl: the lower half of a disc under a light rim band.
+    let lip = c.1 + 0.9;
+    let bowl = move |x: f32, y: f32| circle(x, y, (c.0, lip - 0.6), 5.9).max(lip - y);
+    const BOWL: &[(f32, u32)] = &[(0.0, 0xff3d_8ef0), (1.0, 0xff14_3f9c)];
+    sdf_fill(
+        canvas,
+        width,
+        height,
+        area,
+        bowl,
+        vertical(BOWL, lip, 5.5),
+        1.0,
+    );
+    let rim = move |x: f32, y: f32| {
+        let dx = (x - c.0).abs() - 5.9;
+        let dy = (y - lip).abs() - 0.55;
+        dx.max(dy)
+    };
+    sdf_fill(canvas, width, height, area, rim, rgb(0xff9f_d0ff), 1.0);
+}
+
+fn rounded(x: f32, y: f32, (rx, ry, rw, rh): (f32, f32, f32, f32), r: f32) -> f32 {
+    distance(x, y, rx, ry, rw, rh, Corners::uniform(r))
+}
+
+fn segment(x: f32, y: f32, a: (f32, f32), b: (f32, f32), half: f32) -> f32 {
+    let (vx, vy) = (b.0 - a.0, b.1 - a.1);
+    let t = (((x - a.0) * vx + (y - a.1) * vy) / (vx * vx + vy * vy)).clamp(0.0, 1.0);
+    ((x - a.0 - vx * t).powi(2) + (y - a.1 - vy * t).powi(2)).sqrt() - half
+}
+
+/// Logical size of a flat Quick Launch glyph (XP: 16 px small icons).
+pub const QUICK_LAUNCH_ICON: f32 = 16.0;
+
+/// One flat XP Quick Launch button (P2-2): no face at rest, a thin raised
+/// bevel on hover and a sunken one when pressed, and an original 16 px glyph
+/// centred in the unchanged hit slot. Unknown ids paint nothing.
+pub fn quick_launch(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    x: u32,
+    span: u32,
+    id: &str,
+    visual: ButtonVisual,
+) {
+    if span < 18 || height < 20 {
+        return;
+    }
+    let (fx, fh) = (x as f32, height as f32);
+    let size = QUICK_LAUNCH_ICON + 6.0;
+    let (bx, by) = (
+        fx + ((span as f32 - size) / 2.0).floor(),
+        ((fh - size) / 2.0).floor(),
+    );
+    if visual != ButtonVisual::Normal {
+        let (top, bottom, fill) = match visual {
+            ButtonVisual::Pressed => (0xff0a_2a6e, 0xff8c_c0ff, 0.22),
+            _ => (0xffc8_e2ff, 0xff0b_2f78, 0.12),
+        };
+        shape(
             canvas,
             width,
             height,
-            (
-                ox + offset.0 + size / 2.0 + 1.0,
-                oy + offset.1 + size / 2.0 + 1.2,
-            ),
-            size,
-            0xff0c_3d12,
+            (bx, by, size, size),
+            Corners::uniform(2.0),
+            &flat(0xffff_ffff),
+            fill,
+        );
+        shape(
+            canvas,
+            width,
+            height,
+            (bx, by, size, 1.0),
+            Corners::uniform(0.0),
+            &flat(top),
+            0.9,
+        );
+        shape(
+            canvas,
+            width,
+            height,
+            (bx, by, 1.0, size),
+            Corners::uniform(0.0),
+            &flat(top),
+            0.9,
+        );
+        shape(
+            canvas,
+            width,
+            height,
+            (bx, by + size - 1.0, size, 1.0),
+            Corners::uniform(0.0),
+            &flat(bottom),
+            0.9,
+        );
+        shape(
+            canvas,
+            width,
+            height,
+            (bx + size - 1.0, by, 1.0, size),
+            Corners::uniform(0.0),
+            &flat(bottom),
+            0.9,
         );
     }
-    // A translucent shadow, not an opaque halo: re-blend at low strength.
-    for &(offset, color) in &panes {
-        pane(
+    let shift = if visual == ButtonVisual::Pressed {
+        1.0
+    } else {
+        0.0
+    };
+    let (ix, iy) = (bx + 3.0 + shift, by + 3.0 + shift);
+    let area = (ix - 1.0, iy - 1.0, ix + 18.0, iy + 18.0);
+    let solid = |color: u32| move |_: f32, _: f32| gradient(&flat(color), 0.0);
+    let vertical = |stops: &'static [(f32, u32)], top: f32, span: f32| {
+        move |_: f32, y: f32| gradient(stops, (y - top) / span)
+    };
+    match id {
+        "applications" => {
+            // Manila folder: tab, back, front flap.
+            let tab = (ix + 1.0, iy + 2.0, 6.0, 4.0);
+            let body = (ix + 0.5, iy + 4.0, 15.0, 10.5);
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, tab, 1.2).min(rounded(x, y, body, 1.2)) - 0.7,
+                solid(0xff9a_6b12),
+                1.0,
+            );
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, tab, 1.2),
+                solid(0xffe3_b54a),
+                1.0,
+            );
+            const BACK: &[(f32, u32)] = &[(0.0, 0xfff0_c860), (1.0, 0xffd9_a232)];
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, body, 1.2),
+                vertical(BACK, iy + 4.0, 10.5),
+                1.0,
+            );
+            const FRONT: &[(f32, u32)] = &[(0.0, 0xffff_eaa6), (1.0, 0xfff2_c556)];
+            let flap = (ix + 0.5, iy + 6.5, 15.0, 8.0);
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, flap, 1.0),
+                vertical(FRONT, iy + 6.5, 8.0),
+                1.0,
+            );
+        }
+        "terminal" => {
+            let frame = (ix + 0.5, iy + 1.5, 15.0, 13.0);
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, frame, 1.5) - 0.6,
+                solid(0xff23_3a5e),
+                1.0,
+            );
+            const TITLE: &[(f32, u32)] = &[(0.0, 0xffb8_dcff), (1.0, 0xff4f_93e6)];
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, frame, 1.5),
+                vertical(TITLE, iy + 1.5, 3.0),
+                1.0,
+            );
+            let screen = (ix + 1.5, iy + 4.5, 13.0, 9.0);
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, screen, 0.5),
+                solid(0xff0d_1b30),
+                1.0,
+            );
+            let prompt = |x: f32, y: f32| {
+                segment(x, y, (ix + 3.5, iy + 6.5), (ix + 6.0, iy + 9.0), 0.6)
+                    .min(segment(
+                        x,
+                        y,
+                        (ix + 6.0, iy + 9.0),
+                        (ix + 3.5, iy + 11.5),
+                        0.6,
+                    ))
+                    .min(segment(
+                        x,
+                        y,
+                        (ix + 7.5, iy + 11.5),
+                        (ix + 11.5, iy + 11.5),
+                        0.55,
+                    ))
+            };
+            sdf_fill(canvas, width, height, area, prompt, solid(0xffd8_f4ff), 1.0);
+        }
+        "show-desktop" => {
+            // Monitor showing a small desktop with a task strip.
+            let frame = (ix + 0.5, iy + 1.0, 15.0, 11.0);
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, frame, 1.5) - 0.6,
+                solid(0xff3a_4a66),
+                1.0,
+            );
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, frame, 1.5),
+                solid(0xffe9_eff7),
+                1.0,
+            );
+            const SKY: &[(f32, u32)] =
+                &[(0.0, 0xff7c_c4ff), (0.7, 0xff3a_86dc), (1.0, 0xff3f_9a3a)];
+            let screen = (ix + 2.0, iy + 2.5, 12.0, 8.0);
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, screen, 0.4),
+                vertical(SKY, iy + 2.5, 8.0),
+                1.0,
+            );
+            let strip = (ix + 2.0, iy + 9.4, 12.0, 1.1);
+            sdf_fill(
+                canvas,
+                width,
+                height,
+                area,
+                |x, y| rounded(x, y, strip, 0.0),
+                solid(0xff24_5edc),
+                1.0,
+            );
+            let stand = |x: f32, y: f32| {
+                rounded(x, y, (ix + 6.5, iy + 12.0, 3.0, 2.0), 0.3).min(rounded(
+                    x,
+                    y,
+                    (ix + 4.0, iy + 13.6, 8.0, 1.6),
+                    0.7,
+                ))
+            };
+            sdf_fill(canvas, width, height, area, stand, solid(0xff8e_9bb0), 1.0);
+        }
+        _ => {}
+    }
+}
+
+/// XP toolbar grip: a column of light-over-dark dots at logical `x`, used
+/// before the Quick Launch band and before the task band (P2-2).
+pub fn toolbar_grip(canvas: &mut [u8], width: u32, height: u32, x: u32) {
+    if height < 12 {
+        return;
+    }
+    let fx = x as f32;
+    let mut y = 5.0;
+    while y + 2.0 <= height as f32 - 4.0 {
+        shape(
             canvas,
             width,
             height,
-            (ox + offset.0 + size / 2.0, oy + offset.1 + size / 2.0),
-            size,
-            color,
+            (fx + 1.0, y + 1.0, 1.0, 1.0),
+            Corners::uniform(0.0),
+            &flat(0xff9c_c6ff),
+            0.85,
         );
+        shape(
+            canvas,
+            width,
+            height,
+            (fx, y, 1.0, 1.0),
+            Corners::uniform(0.0),
+            &flat(0xff0d_2c6c),
+            0.9,
+        );
+        y += 3.0;
     }
 }
 
@@ -452,7 +783,9 @@ pub fn start_button(
             0.12,
         );
     }
-    seal(canvas, width, height, (fx + 9.0, fh / 2.0 - 9.5), pressed);
+    seal(canvas, width, height, (fx + 18.4, fh / 2.0 - 0.5), pressed);
+    // The recipe's stock "start" is a catalog msgid: German shows "Start".
+    let label = crate::ui_language::t(label);
     if let Some(font) = font {
         if span >= 70 {
             let text_w = font.resized(START_LABEL_PX).measure_text(label) + 2;
@@ -733,5 +1066,95 @@ mod tests {
         assert_eq!(px(&canvas, w, 60, 15), [0x0b, 0x3f, 0x9f]);
         assert_ne!(px(&canvas, w, 61, 15), px(&canvas, w, 0, 15));
         assert_eq!(px(&canvas, w, 59, 15), channel_triplet(TASKBAR_BODY));
+    }
+
+    #[test]
+    fn start_seal_is_an_original_round_bowl_not_a_four_pane_flag() {
+        let (w, h) = (120_u32, 30_u32);
+        let mut c = blank(w, h);
+        start_button(&mut c, w, h, 0, 100, ButtonVisual::Normal, "start", None);
+        let (cx, cy) = (18, 14);
+        // Centre band: golden rice above, blue bowl below, light badge face.
+        let rice = px(&c, w, cx, cy - 2);
+        assert!(rice[0] > 200 && rice[1] > 150 && rice[2] < 160, "{rice:?}");
+        let bowl = px(&c, w, cx, cy + 4);
+        assert!(bowl[2] > bowl[0] + 60 && bowl[2] > bowl[1], "{bowl:?}");
+        let face = px(&c, w, cx - 6, cy - 3);
+        assert!(face.iter().all(|&v| v > 190), "{face:?}");
+        // No red pane: the old flag's red/green/blue/yellow quadrants are gone.
+        let red = (4..34)
+            .flat_map(|x| (3..27).map(move |y| (x, y)))
+            .filter(|&(x, y)| {
+                let p = px(&c, w, x, y);
+                p[0] > 180 && p[1] < 110 && p[2] < 110
+            })
+            .count();
+        assert_eq!(red, 0);
+        // Round badge: the corners of its bounding square stay capsule green.
+        let corner = px(&c, w, cx - 8, cy - 8);
+        assert!(corner[1] > corner[0] && corner[1] > corner[2], "{corner:?}");
+    }
+
+    #[test]
+    fn start_seal_stays_sharp_at_fractional_and_double_scale() {
+        let (w, h) = (120_u32, 30_u32);
+        for scale in [180_u32, 240] {
+            let f = scale as f32 / 120.0;
+            let (pw, ph) = ((w as f32 * f) as u32, (h as f32 * f) as u32);
+            let mut c = blank(pw, ph);
+            crate::raster::with_paint_scale(scale, || {
+                start_button(&mut c, w, h, 0, 100, ButtonVisual::Normal, "start", None)
+            });
+            let rice = px(&c, pw, (18.0 * f) as u32, ((14.0 - 2.0) * f) as u32);
+            assert!(rice[0] > 200 && rice[2] < 160, "{scale}: {rice:?}");
+            let bowl = px(&c, pw, (18.0 * f) as u32, (18.0 * f) as u32);
+            assert!(bowl[2] > bowl[0] + 60, "{scale}: {bowl:?}");
+        }
+    }
+
+    #[test]
+    fn quick_launch_is_flat_at_rest_and_beveled_on_hover_or_press() {
+        let (w, h) = (40_u32, 30_u32);
+        let mut rest = blank(w, h);
+        quick_launch(&mut rest, w, h, 4, 32, "terminal", ButtonVisual::Normal);
+        // Outside the 16 px glyph nothing is painted: no raised button face.
+        let body = px(&blank(1, 1), 1, 0, 0);
+        assert_eq!(px(&rest, w, 9, 5), body);
+        assert_eq!(px(&rest, w, 31, 25), body);
+        let mut hover = blank(w, h);
+        quick_launch(&mut hover, w, h, 4, 32, "terminal", ButtonVisual::Hovered);
+        let mut press = blank(w, h);
+        quick_launch(&mut press, w, h, 4, 32, "terminal", ButtonVisual::Pressed);
+        // Raised: light top edge; sunken: dark top edge.
+        assert!(px(&hover, w, 15, 4)[2] > px(&press, w, 15, 4)[2] + 60);
+        // Each known id paints a distinct glyph; unknown ids paint nothing.
+        let glyph = |id: &str| {
+            let mut c = blank(w, h);
+            quick_launch(&mut c, w, h, 4, 32, id, ButtonVisual::Normal);
+            c
+        };
+        let ids = ["applications", "terminal", "show-desktop"].map(glyph);
+        assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
+        assert_eq!(glyph("unknown"), blank(w, h));
+    }
+
+    #[test]
+    fn toolbar_grip_is_a_dotted_column_with_highlights() {
+        let (w, h) = (8_u32, 30_u32);
+        let mut c = blank(w, h);
+        toolbar_grip(&mut c, w, h, 2);
+        let dark = (0..h).filter(|&y| px(&c, w, 2, y)[2] < 150).count();
+        let light = (0..h).filter(|&y| px(&c, w, 3, y)[0] > 100).count();
+        assert!(dark >= 5 && light >= 5, "{dark} {light}");
+        // Dotted, not a solid rule: some rows of the column are untouched.
+        assert!(dark < (h as usize) / 2);
+    }
+
+    #[test]
+    fn start_label_comes_from_the_session_catalog() {
+        crate::ui_language::set_test_session(crate::ui_language::Language::German);
+        assert_eq!(crate::ui_language::t("start"), "Start");
+        crate::ui_language::set_test_session(crate::ui_language::Language::English);
+        assert_eq!(crate::ui_language::t("start"), "start");
     }
 }

@@ -12849,49 +12849,17 @@ fn paint_panel_pointer(
                             "applications" | "terminal" | "show-desktop"
                         )
                     {
-                        // Actual 32px input targets with original lightweight
-                        // quick-launch glyphs; no vendor artwork or dummy icon.
-                        let state = visual.button(Hit::Action(index));
-                        let (edge, rim) = match state {
-                            panel_chrome::ButtonVisual::Normal => (0xff1b_4a9f, 0xffa4_d7ff),
-                            panel_chrome::ButtonVisual::Hovered => (0xff54_9ef0, 0xfff2_faff),
-                            panel_chrome::ButtonVisual::Pressed => (0xff0b_327f, 0xff10_2765),
-                        };
-                        // Native XP quick-launch buttons have a 32px hitbox,
-                        // but a compact raised/pressed face. Pointer feedback
-                        // must be visible without inventing a second action.
-                        let left =
-                            placed.x + 2 + u32::from(state == panel_chrome::ButtonVisual::Pressed);
-                        fill_rounded_rect(
+                        // Actual 32px input targets; flat original 16 px
+                        // glyphs with an XP hover/pressed bevel (P2-2).
+                        luna_chrome::quick_launch(
                             canvas,
                             width,
                             height,
-                            left,
-                            5,
-                            28,
-                            height.saturating_sub(10),
-                            3,
-                            edge,
+                            placed.x,
+                            placed.width,
+                            &action.id,
+                            visual.button(Hit::Action(index)),
                         );
-                        fill_rect(canvas, width, height, left + 2, 7, 24, 1, rim);
-                        match action.id.as_str() {
-                            "applications" => {
-                                fill_rect(canvas, width, height, left + 7, 12, 14, 12, 0xfff2_e0a3);
-                                fill_rect(canvas, width, height, left + 8, 10, 6, 4, 0xffff_f0bd);
-                                fill_rect(canvas, width, height, left + 9, 17, 11, 1, 0xffc7_913a);
-                            }
-                            "terminal" => {
-                                fill_rect(canvas, width, height, left + 6, 11, 17, 15, 0xffd3_e8fa);
-                                fill_rect(canvas, width, height, left + 8, 13, 13, 11, 0xff1e_3250);
-                                draw_text(canvas, width, height, left + 9, 15, ">", 0xffe5_faff);
-                            }
-                            _ => {
-                                fill_rect(canvas, width, height, left + 6, 12, 17, 12, 0xfff3_faff);
-                                fill_rect(canvas, width, height, left + 7, 13, 15, 8, 0xff59_a6e2);
-                                fill_rect(canvas, width, height, left + 12, 25, 6, 2, 0xffd6_e7fc);
-                                fill_rect(canvas, width, height, left + 9, 27, 12, 1, 0xffb9_cedf);
-                            }
-                        }
                         if selected == Some(KeyboardTarget::Action(index)) {
                             paint_focus_border(
                                 canvas,
@@ -13070,11 +13038,17 @@ fn paint_panel_pointer(
                 } else {
                     40 * style.font_scale
                 };
+                // P2-2: XP keeps the time right-aligned with ~11 px of padding.
+                let left = if style.id == "xp-luna-columns" {
+                    placed.x + placed.width.saturating_sub(label_width + 11)
+                } else {
+                    placed.x + placed.width.saturating_sub(label_width) / 2
+                };
                 draw_rice_text(
                     canvas,
                     width,
                     height,
-                    placed.x + placed.width.saturating_sub(label_width) / 2,
+                    left,
                     height.saturating_sub(8 * style.font_scale) / 2,
                     clock,
                     style.foreground,

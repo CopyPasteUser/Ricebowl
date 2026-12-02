@@ -298,6 +298,7 @@ pub const SAME_IN_GERMAN: &[&str] = &[
 /// English msgid → XP-era German. Sorted by area, not alphabetically.
 pub const CATALOG: &[(&str, &str)] = &[
     // Start menu, footer and search.
+    ("start", "Start"),
     ("All Programs", "Alle Programme"),
     ("All Programs: {}", "Alle Programme: {}"),
     ("All Programs ({})", "Alle Programme ({})"),

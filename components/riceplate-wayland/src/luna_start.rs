@@ -33,15 +33,25 @@ pub fn scale(size: (u32, u32)) -> f64 {
     f64::from(size.1.max(1)) / f64::from(native_menu::HEIGHT)
 }
 
+/// P2-1: the face for a Start label. Titles (`px >= NAME_PX`, the user
+/// name) use the real bold face; bold list rows use the regular face with
+/// the 1 px synthetic emboldening, because unhinted Tahoma Bold is ~12%
+/// wider than XP's hinted 8 pt Tahoma Bold and would truncate German rows.
+pub(crate) fn text_face(
+    fonts: &StartFonts,
+    bold: bool,
+    px: f32,
+    size: f32,
+) -> (&crate::style_art::FontSprites, bool) {
+    let real = bold && px >= NAME_PX;
+    let (face, synthetic) = fonts.face(real, size);
+    (face, synthetic || (bold && !real))
+}
+
 /// Faces the painter will ask for at `size`; call before `paint`.
 pub fn prepare_fonts(fonts: &mut StartFonts, size: (u32, u32)) {
     let s = scale(size) as f32;
-    for (bold, px) in [
-        (false, TEXT_PX),
-        (true, TEXT_PX),
-        (true, NAME_PX),
-        (false, SMALL_PX),
-    ] {
+    for (bold, px) in [(false, TEXT_PX), (true, NAME_PX), (false, SMALL_PX)] {
         fonts.prepare(bold, px * s);
     }
 }
@@ -133,7 +143,7 @@ impl Canvas<'_> {
         color: u32,
     ) -> u32 {
         let size = px * self.s as f32;
-        let (face, synthetic) = fonts.face(bold, size);
+        let (face, synthetic) = text_face(fonts, bold, px, size);
         let available = self.px(max_width);
         let fitted = fit(face, label, available);
         let top = (center_y * self.s - f64::from(size) * 0.66)
@@ -1652,6 +1662,23 @@ mod tests {
     /// 1024x768 (and the larger Luna sizes): no ellipsis anywhere.
     #[test]
     fn german_start_labels_fit_without_truncation_at_1024x768() {
+        german_start_labels_fit(|| StartFonts::from_sources(None));
+    }
+
+    /// P2-1: the same no-truncation gate with the installed Tahoma pair
+    /// (real bold), which is the production face when `fonts-wine` exists.
+    #[test]
+    fn german_start_labels_fit_with_installed_tahoma() {
+        let (Some(regular), Some(bold)) = (
+            crate::start_fonts::read_face(std::path::Path::new(crate::start_fonts::TAHOMA_REGULAR)),
+            crate::start_fonts::read_face(std::path::Path::new(crate::start_fonts::TAHOMA_BOLD)),
+        ) else {
+            return; // fonts-wine not installed on this host
+        };
+        german_start_labels_fit(|| StartFonts::from_sources(Some((regular.clone(), bold.clone()))));
+    }
+
+    fn german_start_labels_fit(make: impl Fn() -> StartFonts) {
         let style = luna();
         let menu = style.menu.as_ref().unwrap();
         let mut state = state_with(Vec::new());
@@ -1661,10 +1688,10 @@ mod tests {
         let mut cut = Vec::new();
         for size in [base, (480, 456), (560, 532)] {
             let s = scale(size);
-            let mut fonts = StartFonts::from_sources(None);
+            let mut fonts = make();
             prepare_fonts(&mut fonts, size);
             let fits = |label: &str, room: u32, bold: bool| {
-                let (face, synthetic) = fonts.face(bold, TEXT_PX * s as f32);
+                let (face, synthetic) = text_face(&fonts, bold, TEXT_PX, TEXT_PX * s as f32);
                 let wanted = face.measure_text(label) + u32::from(synthetic);
                 let room_px = (f64::from(room) * s).round() as u32;
                 (wanted <= room_px, wanted, room_px)

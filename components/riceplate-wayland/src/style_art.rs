@@ -73,6 +73,8 @@ pub struct FontSprites {
     /// P0-1: the same face rasterized for the current non-1 buffer scale,
     /// created on first use and replaced when the scale changes.
     scaled: Mutex<Option<(u32, Arc<FontSprites>)>>,
+    /// P2-1: this is Wine's installed Tahoma (O-5), not the bundled face.
+    tahoma: bool,
 }
 
 /// One face's logical run: text plus `(byte offset, grapheme index)` pairs.
@@ -283,6 +285,7 @@ fn font_glyphs(
         // recipe faces keep their cell metrics and visible replacement.
         system_fallback: proportional,
         scaled: Mutex::new(None),
+        tahoma: false,
     })
 }
 
@@ -296,6 +299,31 @@ pub fn private_face_for_test() -> FontSprites {
 pub fn fixture_font(scale: u32) -> Option<FontSprites> {
     let data = fs::read("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf").ok()?;
     font_glyphs(data, scale, false).ok()
+}
+
+/// P2-1 (O-5): Wine's LGPL Tahoma (`fonts-wine`) from its compile-time
+/// trusted path when installed and not opted out with
+/// `RICEBOWL_START_FONT=liberation`; never embedded. Unit tests stay on the
+/// bundled face so layout tests do not depend on the host.
+fn installed_tahoma() -> Option<Vec<u8>> {
+    if cfg!(test) || env::var("RICEBOWL_START_FONT").is_ok_and(|v| v == "liberation") {
+        return None;
+    }
+    crate::start_fonts::read_face(std::path::Path::new(crate::start_fonts::TAHOMA_REGULAR))
+}
+
+/// The one Luna UI face: installed Tahoma, else the embedded Liberation Sans
+/// (unmodified, SIL OFL 1.1). Same family on every RicePlate surface.
+fn luna_ui_face(tahoma: Option<Vec<u8>>, scale: u32) -> Result<FontSprites, Box<dyn Error>> {
+    if let Some(Ok(mut face)) = tahoma.map(|bytes| font_glyphs(bytes, scale, true)) {
+        face.tahoma = true;
+        return Ok(face);
+    }
+    font_glyphs(
+        include_bytes!("../../../assets/fonts/LiberationSans-Regular.ttf").to_vec(),
+        scale,
+        true,
+    )
 }
 
 pub fn load(selection: &ArtworkSelection, scale: u32) -> Result<LoadedArtwork, Box<dyn Error>> {
@@ -323,14 +351,7 @@ pub fn load(selection: &ArtworkSelection, scale: u32) -> Result<LoadedArtwork, B
         .as_ref()
         .map(|id| {
             if id == "builtin-luna-ui" {
-                // Unmodified Liberation Sans, distributed under SIL OFL 1.1.
-                // The font is embedded at compile time; no host font discovery,
-                // shared mutable state or private asset directory is required.
-                font_glyphs(
-                    include_bytes!("../../../assets/fonts/LiberationSans-Regular.ttf").to_vec(),
-                    scale,
-                    true,
-                )
+                luna_ui_face(installed_tahoma(), scale)
             } else {
                 let data = read_asset(
                     folder.as_ref().ok_or("Missing private font directory")?,
@@ -513,7 +534,14 @@ impl FontSprites {
 
     /// The same parsed face (shared, not re-parsed) at another pixel size.
     pub fn resized(&self, px: f32) -> FontSprites {
-        Self::with_parts(Arc::clone(&self.font), Arc::clone(&self.source), px)
+        let mut face = Self::with_parts(Arc::clone(&self.font), Arc::clone(&self.source), px);
+        face.tahoma = self.tahoma;
+        face
+    }
+
+    /// P2-1 (O-5): true when this face is the installed Wine Tahoma.
+    pub fn is_tahoma(&self) -> bool {
+        self.tahoma
     }
 
     pub fn is_proportional(&self) -> bool {
@@ -565,6 +593,7 @@ impl FontSprites {
             proportional: true,
             system_fallback: true,
             scaled: Mutex::new(None),
+            tahoma: false,
         }
     }
 
@@ -623,6 +652,7 @@ impl FontSprites {
             proportional: self.proportional,
             system_fallback: self.system_fallback,
             scaled: Mutex::new(None),
+            tahoma: self.tahoma,
         });
         *slot = Some((scale120, Arc::clone(&face)));
         face
@@ -2127,5 +2157,24 @@ mod tests {
         assert_eq!(&canvas[pixel..pixel + 4], &0xffc86432_u32.to_le_bytes());
         let clear = ((5 * 104 + 29) * 4) as usize;
         assert_eq!(&canvas[clear..clear + 4], &[0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn luna_ui_face_prefers_installed_tahoma_and_falls_back_to_liberation() {
+        let fallback = luna_ui_face(None, 1).unwrap();
+        assert!(!fallback.is_tahoma() && fallback.is_proportional());
+        assert!(!luna_ui_face(Some(b"not a font".to_vec()), 1)
+            .unwrap()
+            .is_tahoma());
+        let Some(bytes) =
+            crate::start_fonts::read_face(std::path::Path::new(crate::start_fonts::TAHOMA_REGULAR))
+        else {
+            return; // fonts-wine not installed on this host
+        };
+        let face = luna_ui_face(Some(bytes), 1).unwrap();
+        assert!(face.is_tahoma() && face.is_proportional());
+        assert!(face.resized(14.0).is_tahoma());
+        // Tahoma is narrower than Liberation Sans for the same label.
+        assert!(face.measure_text("Papierkorb") < fallback.measure_text("Papierkorb"));
     }
 }

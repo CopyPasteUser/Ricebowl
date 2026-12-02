@@ -1,14 +1,16 @@
 //! Faces for the LX4 XP Start menu painted at output resolution.
 //!
-//! Default: the already-parsed embedded Liberation Sans (OFL) at the needed
-//! pixel sizes, with the existing synthetic bold (no extra parse, ~0 MB).
-//! Wine's LGPL Tahoma pair (`fonts-wine`, decision D5) is opt-in with
-//! `RICEBOWL_START_FONT=tahoma`: measured on labwc 0.7.1 at 1024x768 it
-//! adds ~6.9 MB PSS (fontdue builds geometry for every glyph of both faces),
-//! more than the LX4 budget of a few MB. It is never embedded; it is read
-//! only from its two compile-time trusted paths with the `system_fallback`
-//! rules (`O_NOFOLLOW`, regular file, size cap, must parse), lazily on the
-//! first Start paint. Any failure falls back to Liberation.
+//! P2-1 (decision O-5): one typeface everywhere. When Wine's LGPL Tahoma pair
+//! (`fonts-wine`, decision D5) is installed it is the default for the whole
+//! shell: the rice face (`style_art`, regular) is reused here unparsed and
+//! only the bold face is added for real bold titles. Without it the embedded
+//! Liberation Sans (OFL) and synthetic bold are used, matching the session's
+//! private fontconfig, which then maps Tahoma to Liberation Sans for GTK,
+//! labwc and Mako. `RICEBOWL_START_FONT=liberation` opts out (memory
+//! comparison: LX4 measured ~6.9 MB PSS for both Tahoma faces). The faces are
+//! never embedded; they are read only from their two compile-time trusted
+//! paths with the `system_fallback` rules (`O_NOFOLLOW`, regular file, size
+//! cap, must parse). Any failure falls back to Liberation.
 
 use std::{
     fs::OpenOptions,
@@ -66,8 +68,23 @@ impl StartFonts {
     /// `shared` is the rice's already-parsed embedded Liberation face, reused
     /// (not parsed again) when Tahoma is unavailable.
     pub fn load(shared: Option<&FontSprites>) -> Self {
-        let opted_in = std::env::var("RICEBOWL_START_FONT").is_ok_and(|v| v == "tahoma");
-        let pair = opted_in
+        let opted_out = std::env::var("RICEBOWL_START_FONT").is_ok_and(|v| v == "liberation");
+        if let Some(base) = shared.filter(|base| base.is_tahoma()) {
+            // The rice face already is Tahoma: add only the bold face.
+            let bold = (!opted_out)
+                .then(|| read_face(Path::new(TAHOMA_BOLD)))
+                .flatten()
+                .and_then(|bytes| FontSprites::proportional(bytes, 11.0).ok());
+            return Self {
+                family: Family::Tahoma,
+                regular: base.resized(11.0),
+                bold,
+                sized: Vec::new(),
+            };
+        }
+        // No rice face at all: load the pair directly (never in unit tests,
+        // which stay deterministic on any host).
+        let pair = (!opted_out && shared.is_none() && !cfg!(test))
             .then(|| {
                 Some((
                     read_face(Path::new(TAHOMA_REGULAR))?,
