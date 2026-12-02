@@ -1,0 +1,706 @@
+"""The ONE Control Panel (RiceSpice) UI catalog for German (WP P1-1).
+
+English source strings are the message ids (gettext-style). German is used
+when LC_ALL > LC_MESSAGES > LANGUAGE > LANG selects ``de``; every other
+locale falls back to English. No system locale is changed and no gettext
+daemon or compiled .mo file is needed.
+
+Wording follows the XP-era German Control Panel (roadmap decision O-3):
+"Systemsteuerung", "Darstellung und Designs", "Eigene Dateien",
+"Arbeitsplatz", "Ausschalten", "Abmelden", "Drucker und Faxgeräte".
+
+``translate`` resolves, in order: an exact msgid, an f-string template such
+as ``"Connect to {}"`` (holes are filled with the original values, each
+translated if it is itself a msgid), and a prefix such as ``"Battery: "``
+followed by a value. Anything else (an SSID, a device or printer name) is
+returned unchanged, so user data is never rewritten.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import Mapping
+
+_SAME = frozenset({
+    "Bluetooth", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
+    "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
+    "Input", "Audio", "Display", "Updates", "E-Mail", "Sound", "Pause",
+})
+
+GERMAN: dict[str, str] = {
+    # Window, navigation and categories.
+    "Control Panel": "Systemsteuerung",
+    "Control Panel · RiceBowl Luna": "Systemsteuerung · RiceBowl Luna",
+    "RiceSpice · System settings": "RiceSpice · Systemeinstellungen",
+    "RiceSpice {} settings": "RiceSpice – {}",
+    "Choose a Control Panel task": "Wählen Sie eine Aufgabe der Systemsteuerung",
+    "Real Linux settings · changes are applied only when confirmed":
+        "Echte Linux-Einstellungen · Änderungen gelten erst nach Bestätigung",
+    "Back to previous Control Panel view": "Zurück zur vorherigen Ansicht",
+    "Forward ▶": "Weiter ▶",
+    "Forward to next Control Panel view": "Weiter zur nächsten Ansicht",
+    "Home": "Startseite",
+    "Show all Control Panel settings": "Alle Einstellungen der Systemsteuerung anzeigen",
+    "All settings": "Alle Einstellungen",
+    "Find a setting…": "Einstellung suchen…",
+    "Search available Control Panel pages": "Seiten der Systemsteuerung durchsuchen",
+    "Control Panel Tasks": "Aufgaben der Systemsteuerung",
+    "Switch to Classic View": "Zur klassischen Ansicht wechseln",
+    "Switch to Category View": "Zur Kategorieansicht wechseln",
+    "Switch Control Panel category or classic view":
+        "Zwischen Kategorieansicht und klassischer Ansicht wechseln",
+    "Classic View": "Klassische Ansicht",
+    "Pick a category": "Wählen Sie eine Kategorie",
+    "Open an individual settings applet.": "Öffnen Sie ein einzelnes Systemsteuerungssymbol.",
+    "Pick a category to configure your computer.":
+        "Wählen Sie eine Kategorie, um den Computer zu konfigurieren.",
+    "Search settings": "Einstellungen suchen",
+    "Search results": "Suchergebnisse",
+    "No matching settings. Try Network, Sound, Display or Power.":
+        "Keine passenden Einstellungen. Versuchen Sie Netzwerk, Sound, Anzeige oder Energie.",
+    "Related controls": "Siehe auch",
+    "Open a settings page": "Eine Einstellungsseite öffnen",
+    "This settings page is unavailable": "Diese Einstellungsseite ist nicht verfügbar",
+    "Unknown Control Panel category": "Unbekannte Kategorie der Systemsteuerung",
+    "Unknown RiceSpice settings page": "Unbekannte RiceSpice-Einstellungsseite",
+    "RiceSpice requires GTK3 introspection support": "RiceSpice benötigt GTK3-Introspection",
+    "Working with system services…": "Systemdienste werden angesprochen…",
+    "System request in progress; retry this action when it finishes.":
+        "Eine Systemanfrage läuft; wiederholen Sie die Aktion danach.",
+    "Another system request is still finishing…": "Eine andere Systemanfrage wird noch beendet…",
+    "System request unavailable: settings window is closing":
+        "Systemanfrage nicht möglich: Das Fenster wird geschlossen",
+    "Unavailable or denied: {}": "Nicht verfügbar oder verweigert: {}",
+    "Unavailable or denied": "Nicht verfügbar oder verweigert",
+    "Unavailable": "Nicht verfügbar",
+    "Appearance & desktop": "Darstellung und Desktop",
+    "Hardware & connectivity": "Hardware und Verbindungen",
+    "System & accessibility": "System und Eingabehilfen",
+    # Classic RiceSpice sections.
+    "Network": "Netzwerk",
+    "NetworkManager connectivity and Wi-Fi radio": "NetworkManager-Verbindungen und WLAN-Funk",
+    "Sound": "Sound",
+    "Audio devices and media playback": "Audiogeräte und Medienwiedergabe",
+    "Notifications": "Benachrichtigungen",
+    "RicePop alerts and Do Not Disturb": "RicePop-Meldungen und „Nicht stören“",
+    "Bluetooth": "Bluetooth",
+    "Adapter and paired devices": "Adapter und gekoppelte Geräte",
+    "Displays": "Bildschirme",
+    "Monitors, scaling and arrangement": "Bildschirme, Skalierung und Anordnung",
+    "Input": "Eingabe",
+    "Pointer and keyboard preferences": "Zeiger- und Tastatureinstellungen",
+    "Accessibility": "Eingabehilfen",
+    "Assistive preferences": "Einstellungen für Eingabehilfen",
+    "Date & time": "Datum und Uhrzeit",
+    "System clock and timezone preferences": "Systemuhr und Zeitzone",
+    "Power & security": "Energie und Sicherheit",
+    "Lock and suspend via system services": "Sperren und Standby über Systemdienste",
+    "Rice & appearance": "Rice und Darstellung",
+    "Next-login shell recipe selection": "Shell-Rezept für die nächste Anmeldung",
+    "Language & region": "Sprache und Region",
+    "System locale and keyboard layout": "Systemgebietsschema und Tastaturlayout",
+    "User accounts": "Benutzerkonten",
+    "Current user and password": "Aktueller Benutzer und Kennwort",
+    "Updates": "Updates",
+    "Pending package updates": "Ausstehende Paketupdates",
+    "Printers": "Drucker",
+    "CUPS print queues and default printer": "CUPS-Druckerwarteschlangen und Standarddrucker",
+    "Default programs": "Standardprogramme",
+    "Browser, mail, file manager and terminal": "Browser, E-Mail, Dateimanager und Terminal",
+    # Luna (XP) categories.
+    "Appearance and Themes": "Darstellung und Designs",
+    "Choose the RiceBowl appearance for next login":
+        "RiceBowl-Darstellung für die nächste Anmeldung wählen",
+    "Network and Internet Connections": "Netzwerk- und Internetverbindungen",
+    "Real Wi-Fi radio and saved connections": "Echter WLAN-Funk und gespeicherte Verbindungen",
+    "Sounds and Audio Devices": "Sounds und Audiogeräte",
+    "Real output, input and player controls": "Echte Aus- und Eingabe sowie Wiedergabesteuerung",
+    "Display": "Anzeige",
+    "Wayland displays, scaling and safe rollback":
+        "Wayland-Bildschirme, Skalierung und sichere Rücknahme",
+    "Mouse and Keyboard": "Maus und Tastatur",
+    "Pointer, touchpad, TrackPoint and keyboard repeat":
+        "Zeiger, Touchpad, TrackPoint und Tastaturwiederholung",
+    "Bluetooth Devices": "Bluetooth-Geräte",
+    "Real adapter and paired devices": "Echter Adapter und gekoppelte Geräte",
+    "Performance and Maintenance": "Leistung und Wartung",
+    "Power profiles and session controls": "Energieprofile und Sitzungssteuerung",
+    "Date, Time and Regional Options": "Datum, Uhrzeit und Regionaleinstellungen",
+    "Time zone and time synchronization": "Zeitzone und Zeitsynchronisierung",
+    "Accessibility Options": "Eingabehilfen",
+    "Assistive preferences for next login": "Eingabehilfen für die nächste Anmeldung",
+    "RicePop history and banner preferences": "RicePop-Verlauf und Bannereinstellungen",
+    "Taskbar and Start Menu": "Taskleiste und Startmenü",
+    "XP panel actions and notification area": "XP-Taskleistenaktionen und Infobereich",
+    "Language and Regional Settings": "Regions- und Sprachoptionen",
+    "User Accounts": "Benutzerkonten",
+    "Current user and password change": "Aktueller Benutzer und Kennwortänderung",
+    "Automatic Updates": "Automatische Updates",
+    "Pending package updates and the update tool": "Ausstehende Paketupdates und Updateprogramm",
+    "Printers and Faxes": "Drucker und Faxgeräte",
+    "Default browser, mail, file manager and terminal":
+        "Standardbrowser, E-Mail, Dateimanager und Terminal",
+    "Help and Support": "Hilfe und Support",
+    "How this desktop works and where each setting lives":
+        "Wie dieser Desktop funktioniert und wo welche Einstellung ist",
+    "Desktop style, monitors and taskbar": "Desktopstil, Bildschirme und Taskleiste",
+    "Wi-Fi, saved connections and Bluetooth": "WLAN, gespeicherte Verbindungen und Bluetooth",
+    "Sounds, Speech, and Audio Devices": "Sounds, Sprachein-/ausgabe und Audiogeräte",
+    "Playback, recording and notifications": "Wiedergabe, Aufnahme und Benachrichtigungen",
+    "Mouse, Keyboard and Other Hardware": "Maus, Tastatur und andere Hardware",
+    "Pointer, keyboard, touchpad and printers": "Zeiger, Tastatur, Touchpad und Drucker",
+    "Power, date and time, language and updates": "Energie, Datum und Uhrzeit, Sprache und Updates",
+    "Make the desktop easier to use": "Den Desktop leichter bedienbar machen",
+    # Common controls.
+    "Apply": "Übernehmen",
+    "Apply ": "Übernehmen: ",
+    "Cancel": "Abbrechen",
+    "Connect": "Verbinden",
+    "Connect ": "Verbinden: ",
+    "Disconnect": "Trennen",
+    "Disconnect ": "Trennen: ",
+    "Connected": "Verbunden",
+    "Disconnected": "Getrennt",
+    "Open": "Öffnen",
+    "Open ": "Öffnen: ",
+    "Opens ": "Öffnet ",
+    "Browse ": "Durchsuchen: ",
+    "Refresh": "Aktualisieren",
+    "Check again": "Erneut prüfen",
+    "Never": "Nie",
+    "Off": "Aus",
+    "On": "Ein",
+    "Next": "Weiter",
+    "Previous": "Zurück",
+    "Current": "Aktuell",
+    "Current: ": "Aktuell: ",
+    "Current: {}, scale {}, position {},{}": "Aktuell: {}, Skalierung {}, Position {},{}",
+    "Selected: ": "Ausgewählt: ",
+    "Preview: ": "Vorschau: ",
+    "Running now: ": "Jetzt aktiv: ",
+    "Next login: ": "Nächste Anmeldung: ",
+    "This session: ": "Diese Sitzung: ",
+    "Current state: ": "Aktueller Zustand: ",
+    "Groups: ": "Gruppen: ",
+    "Use at next login": "Bei der nächsten Anmeldung verwenden",
+    "Applied to this session": "Auf diese Sitzung angewendet",
+    "Saved, but not applied to this session: {}": "Gespeichert, aber nicht auf diese Sitzung angewendet: {}",
+    "This setting is not yet implemented directly by RiceSpice.":
+        "Diese Einstellung wird von RiceSpice noch nicht direkt umgesetzt.",
+    "No compatible settings application installed": "Kein passendes Einstellungsprogramm installiert",
+    "Open system settings…": "Systemeinstellungen öffnen…",
+    "System settings launch requested": "Systemeinstellungen werden gestartet",
+    "Available system editor: ": "Verfügbarer Systemeditor: ",
+    "External editor launched": "Externer Editor gestartet",
+    "No {} is installed.": "Kein {} installiert.",
+    # Network.
+    "Turning Wi-Fi off can disconnect an active network session.":
+        "Ausschalten des WLANs kann eine aktive Netzwerkverbindung trennen.",
+    "Refresh visible networks": "Sichtbare Netzwerke aktualisieren",
+    "Wi-Fi radio: enabled": "WLAN-Funk: eingeschaltet",
+    "Wi-Fi radio: disabled": "WLAN-Funk: ausgeschaltet",
+    "Enable Wi-Fi": "WLAN einschalten",
+    "Disable Wi-Fi": "WLAN ausschalten",
+    "Visible networks": "Sichtbare Netzwerke",
+    "Enable Wi-Fi to look for networks.": "Schalten Sie das WLAN ein, um Netzwerke zu suchen.",
+    "No networks reported. Try Refresh; scanning may be unavailable.":
+        "Keine Netzwerke gemeldet. „Aktualisieren“ versuchen; die Suche ist evtl. nicht verfügbar.",
+    "Switch Wi-Fi from {} to {}?": "WLAN von {} zu {} wechseln?",
+    "Connect to {}": "Verbinden mit {}",
+    "Wi-Fi password": "WLAN-Kennwort",
+    "Password for {}": "Kennwort für {}",
+    "Password for ": "Kennwort für ",
+    "Enter password for {}": "Kennwort für {} eingeben",
+    "Enterprise Wi-Fi and VPN enrollment": "Unternehmens-WLAN und VPN einrichten",
+    "Add enterprise Wi-Fi profile…": "Unternehmens-WLAN-Profil hinzufügen…",
+    "Saved Ethernet, Wi-Fi and VPN profiles": "Gespeicherte Ethernet-, WLAN- und VPN-Profile",
+    "Connecting may interrupt an active network or tunnel. An imported profile is not activated automatically.":
+        "Das Verbinden kann ein aktives Netzwerk oder einen Tunnel unterbrechen. Ein importiertes Profil wird nicht automatisch aktiviert.",
+    "Network profiles unavailable: {}": "Netzwerkprofile nicht verfügbar: {}",
+    "No supported saved profiles were reported.": "Keine unterstützten gespeicherten Profile gemeldet.",
+    "Connect with 802.1X password: ": "Mit 802.1X-Kennwort verbinden: ",
+    "NetworkManager editor launched": "NetworkManager-Editor gestartet",
+    "Add enterprise Wi-Fi": "Unternehmens-WLAN hinzufügen",
+    "Save profile": "Profil speichern",
+    "Wi-Fi SSID": "WLAN-SSID",
+    "Network username": "Netzwerk-Benutzername",
+    "Absolute path, otherwise system CAs": "Absoluter Pfad, sonst System-Zertifizierungsstellen",
+    "Authentication": "Authentifizierung",
+    "Enterprise EAP authentication method": "EAP-Authentifizierungsmethode (Unternehmen)",
+    "Choose an enterprise authentication method": "Wählen Sie eine Authentifizierungsmethode",
+    "Enterprise Wi-Fi password": "Unternehmens-WLAN-Kennwort",
+    "Enterprise network password": "Kennwort für das Unternehmensnetzwerk",
+    "Import VPN configuration": "VPN-Konfiguration importieren",
+    "Import profile": "Profil importieren",
+    # Sound.
+    "Refresh devices and players": "Geräte und Player aktualisieren",
+    "Current audio and media state": "Aktueller Audio- und Medienstatus",
+    "Playback and recording devices": "Wiedergabe- und Aufnahmegeräte",
+    "Audio devices unavailable: {}": "Audiogeräte nicht verfügbar: {}",
+    "Output": "Ausgabe",
+    "Microphone": "Mikrofon",
+    "No devices available": "Keine Geräte verfügbar",
+    "Select an available device first": "Wählen Sie zuerst ein verfügbares Gerät",
+    "Set default {}": "Standard festlegen: {}",
+    "Master volume": "Gesamtlautstärke",
+    "Volume unavailable: {}": "Lautstärke nicht verfügbar: {}",
+    "Output volume": "Ausgabelautstärke",
+    "Microphone volume": "Mikrofonlautstärke",
+    "Mute ": "Ton aus: ",
+    "Unmute ": "Ton ein: ",
+    "Volume and output per application": "Lautstärke und Ausgabe je Programm",
+    "Application playback controls unavailable: {}": "Wiedergabesteuerung je Programm nicht verfügbar: {}",
+    "No active playback streams. Start audio in an application and refresh this page.":
+        "Keine aktive Wiedergabe. Starten Sie Audio in einem Programm und aktualisieren Sie die Seite.",
+    "This stream has no verifiable audio client. Controls are unavailable; refresh after reconnecting.":
+        "Dieser Datenstrom hat keinen überprüfbaren Audioclient. Keine Steuerung möglich; nach erneuter Verbindung aktualisieren.",
+    "Choose an output device for ": "Ausgabegerät wählen für ",
+    "Move ": "Verschieben: ",
+    "Set ": "Festlegen: ",
+    "Now playing": "Aktuelle Wiedergabe",
+    "Media session unavailable: ": "Mediensitzung nicht verfügbar: ",
+    "No MPRIS-compatible media player is running.": "Kein MPRIS-kompatibler Mediaplayer läuft.",
+    "Pause": "Pause",
+    "Play": "Wiedergabe",
+    "Playing": "Wird wiedergegeben",
+    "PlayPause": "Wiedergabe/Pause",
+    # Bluetooth.
+    "Refresh Bluetooth devices": "Bluetooth-Geräte aktualisieren",
+    "Bluetooth adapter: on": "Bluetooth-Adapter: ein",
+    "Bluetooth adapter: off": "Bluetooth-Adapter: aus",
+    "Turn Bluetooth off": "Bluetooth ausschalten",
+    "Turn Bluetooth on": "Bluetooth einschalten",
+    "Known devices": "Bekannte Geräte",
+    "No known devices. Pairing is handled by a Bluetooth agent.":
+        "Keine bekannten Geräte. Das Koppeln übernimmt ein Bluetooth-Agent.",
+    # Power options.
+    "When the computer is idle": "Wenn der Computer inaktiv ist",
+    "Lock the computer after": "Computer sperren nach",
+    "Plugged in": "Netzbetrieb",
+    "On battery": "Akkubetrieb",
+    "Plugged in: ": "Netzbetrieb: ",
+    "On battery: ": "Akkubetrieb: ",
+    "Turn off the screen after": "Bildschirm ausschalten nach",
+    "Stand by after": "Standby nach",
+    "Stand by": "Standby",
+    "When the lid is closed": "Beim Schließen des Deckels",
+    "When the lid or power button is used": "Bei Deckel oder Netzschalter",
+    "When the power button is pressed": "Beim Drücken des Netzschalters",
+    "Ask what to do": "Nachfragen",
+    "Do nothing": "Nichts unternehmen",
+    "Applies from the next RiceBowl login. Timeouts for plugged in or on battery are chosen by the power source when you log in. Locking is also done before every stand by.":
+        "Gilt ab der nächsten RiceBowl-Anmeldung. Die Zeiten für Netz- oder Akkubetrieb richten sich nach der Stromquelle beim Anmelden. Vor jedem Standby wird außerdem gesperrt.",
+    "Save power options for next login": "Energieoptionen für die nächste Anmeldung speichern",
+    "Unavailable: wlopm (screen power control) is not installed, so the screen is never turned off.":
+        "Nicht verfügbar: wlopm (Bildschirmenergie) ist nicht installiert, der Bildschirm wird daher nie ausgeschaltet.",
+    "Energy profile": "Energieprofil",
+    "Apply energy profile": "Energieprofil übernehmen",
+    "Select a power profile first": "Wählen Sie zuerst ein Energieprofil",
+    "No supported power-profile service or active profile available.":
+        "Kein unterstützter Energieprofildienst oder aktives Profil verfügbar.",
+    "Refresh power state": "Energiestatus aktualisieren",
+    "Battery: ": "Akku: ",
+    "Battery": "Akku",
+    "No battery detected": "Kein Akku erkannt",
+    "Lock screen": "Computer sperren",
+    "Lock screen launched": "Bildschirmsperre gestartet",
+    "Lock the current desktop or request a system suspend.":
+        "Den Desktop sperren oder den Standbymodus anfordern.",
+    "Suspend computer…": "Standby…",
+    "Suspend this computer now?": "Computer jetzt in den Standbymodus versetzen?",
+    "Suspend requested": "Standby angefordert",
+    "Suspend is disabled in nested preview": "Standby ist in der Vorschau deaktiviert",
+    # Region, users, updates, printers, defaults.
+    "Language and locale": "Sprache und Gebietsschema",
+    "System locale: ": "Systemgebietsschema: ",
+    "The locale is shown from systemd-localed. Changing the interface language needs installed language packs and is not done here.":
+        "Das Gebietsschema stammt von systemd-localed. Zum Ändern der Oberflächensprache sind Sprachpakete nötig; das geschieht nicht hier.",
+    "Keyboard layout": "Tastaturlayout",
+    "Apply keyboard layout": "Tastaturlayout übernehmen",
+    "Select a keyboard layout first": "Wählen Sie zuerst ein Tastaturlayout",
+    "No layout list is available from this system.": "Dieses System liefert keine Layoutliste.",
+    "Keyboard layout set to {}; applies at next login": "Tastaturlayout {} festgelegt; gilt ab der nächsten Anmeldung",
+    "Changing this affects the whole system and may require polkit authorization.":
+        "Diese Änderung betrifft das ganze System und kann eine polkit-Berechtigung erfordern.",
+    "User ID {} · home {} · shell {}": "Benutzer-ID {} · Basisordner {} · Shell {}",
+    "Change my password…": "Eigenes Kennwort ändern…",
+    "Password change unavailable: no terminal with passwd is installed. Run passwd in a terminal.":
+        "Kennwortänderung nicht verfügbar: kein Terminal mit passwd installiert. Führen Sie passwd in einem Terminal aus.",
+    "Password prompt opened in {}": "Kennwortabfrage in {} geöffnet",
+    "Pending updates come from the package lists already on this computer; nothing is downloaded or installed here.":
+        "Ausstehende Updates stammen aus den Paketlisten auf diesem Computer; hier wird nichts heruntergeladen oder installiert.",
+    "No pending updates in the current package lists": "Keine ausstehenden Updates in den aktuellen Paketlisten",
+    "No update tool is installed; run apt in a terminal to install updates.":
+        "Kein Updateprogramm installiert; installieren Sie Updates mit apt in einem Terminal.",
+    "Installed printers": "Installierte Drucker",
+    "No printers are installed.": "Es sind keine Drucker installiert.",
+    "Default printer": "Standarddrucker",
+    "Set as default printer": "Als Standarddrucker festlegen",
+    "Select a printer first": "Wählen Sie zuerst einen Drucker",
+    "Refresh printers": "Drucker aktualisieren",
+    "Add or change printers…": "Drucker hinzufügen oder ändern…",
+    "Adding a printer needs system-config-printer, which is not installed.":
+        "Zum Hinzufügen eines Druckers wird system-config-printer benötigt; es ist nicht installiert.",
+    "Select a program first": "Wählen Sie zuerst ein Programm",
+    "Web browser": "Webbrowser",
+    "E-mail": "E-Mail",
+    "E-Mail": "E-Mail",
+    "File manager": "Dateimanager",
+    "Terminal": "Terminal",
+    "Default Applications": "Standardprogramme",
+    "The {} default changed; refresh and retry": "Der Standard für {} wurde geändert; aktualisieren und erneut versuchen",
+    "Unknown default-program role": "Unbekannte Standardprogrammrolle",
+    # Help page.
+    "This is the help that ships with RiceBowl. It is read from this computer; no online account or service is needed.":
+        "Dies ist die Hilfe, die mit RiceBowl geliefert wird. Sie wird von diesem Computer gelesen; kein Onlinekonto oder -dienst ist nötig.",
+    "Start menu": "Startmenü",
+    "Programs: All Programs lists the installed applications, grouped by category.":
+        "Programme: „Alle Programme“ zeigt die installierten Programme nach Kategorien.",
+    "Documents: My Documents, My Recent Documents (from your recently-used list), My Pictures and My Music open real folders; a missing folder is greyed out.":
+        "Dokumente: „Eigene Dateien“, „Zuletzt verwendete Dokumente“ (aus Ihrer Verlaufsliste), „Eigene Bilder“ und „Eigene Musik“ öffnen echte Ordner; ein fehlender Ordner ist abgeblendet.",
+    "Settings: Control Panel, Network Connections, Printers and Faxes (only with a print service) and Taskbar and Start Menu.":
+        "Einstellungen: Systemsteuerung, Netzwerkverbindungen, Drucker und Faxgeräte (nur mit Druckdienst) sowie Taskleiste und Startmenü.",
+    "Search covers programs, menu actions and recent documents. It does not index file contents or the whole disk.":
+        "„Suchen“ durchsucht Programme, Menüeinträge und zuletzt verwendete Dokumente, keine Dateiinhalte und nicht die ganze Festplatte.",
+    "Run starts a typed command without a shell. Log Off and Turn Off Computer (Stand By, Restart, Turn Off) ask first and use the system's own permissions; an option that is not allowed here is shown as unavailable.":
+        "„Ausführen“ startet einen eingegebenen Befehl ohne Shell. „Abmelden“ und „Ausschalten“ (Standby, Neu starten, Ausschalten) fragen zuerst nach und nutzen die Berechtigungen des Systems; was hier nicht erlaubt ist, wird als nicht verfügbar angezeigt.",
+    "Time zone and clock are on the Date and Time page.": "Zeitzone und Uhr finden Sie unter „Datum und Uhrzeit“.",
+    # Taskbar and clock.
+    "The native XP taskbar shows your running windows, application tray and live system indicators.":
+        "Die XP-Taskleiste zeigt laufende Fenster, den Infobereich und aktuelle Systemanzeigen.",
+    "Taskbar behavior": "Taskleistenverhalten",
+    "Automatically hide the taskbar": "Taskleiste automatisch ausblenden",
+    "Show Quick Launch buttons": "Schnellstartleiste anzeigen",
+    "Apply taskbar options": "Taskleistenoptionen übernehmen",
+    "Save taskbar options for next Luna login": "Taskleistenoptionen für die nächste Luna-Anmeldung speichern",
+    "Retry taskbar preferences": "Taskleisteneinstellungen erneut laden",
+    "Taskbar preferences unavailable: {}": "Taskleisteneinstellungen nicht verfügbar: {}",
+    "Quick Launch exposes Apps, Terminal and Show Desktop. Auto-hide reduces the panel to a 3-pixel edge handle; enter the edge to reveal it. ":
+        "Die Schnellstartleiste zeigt Programme, Terminal und „Desktop anzeigen“. Automatisches Ausblenden verkleinert die Leiste auf einen 3 Pixel breiten Rand; zum Einblenden an den Rand zeigen. ",
+    "Both change in the running taskbar as soon as you apply them, without changing XFCE or other rices.":
+        "Beides ändert sich in der laufenden Taskleiste sofort beim Übernehmen, ohne XFCE oder andere Rices zu ändern.",
+    "Both apply at the next Luna session, without changing XFCE or other rices.":
+        "Beides gilt ab der nächsten Luna-Sitzung, ohne XFCE oder andere Rices zu ändern.",
+    "Taskbar position is specified by the selected Rice recipe; drag-to-reposition and a separate Lock taskbar switch are not supported.":
+        "Die Position der Taskleiste legt das gewählte Rice-Rezept fest; Verschieben per Ziehen und ein eigener Schalter „Taskleiste fixieren“ werden nicht unterstützt.",
+    "Start favorites and recent programs are managed in the Start menu. Per-app icon visibility is provider-owned; no false toggles are shown.":
+        "Favoriten und zuletzt verwendete Programme werden im Startmenü verwaltet. Die Sichtbarkeit einzelner Infobereichsymbole bestimmt das jeweilige Programm; es werden keine Scheinschalter gezeigt.",
+    "Luna clock format": "Uhrzeitformat (Luna)",
+    "Clock": "Uhr",
+    "Choose the time format shown in the native Luna taskbar. ":
+        "Wählen Sie das Uhrzeitformat der Luna-Taskleiste. ",
+    "It changes in the running taskbar as soon as you apply it; other rices are not changed.":
+        "Es ändert sich in der laufenden Taskleiste sofort beim Übernehmen; andere Rices bleiben unverändert.",
+    "This applies when Luna is next started; the current desktop and other rices are not changed.":
+        "Dies gilt beim nächsten Start von Luna; der aktuelle Desktop und andere Rices bleiben unverändert.",
+    "Apply clock format": "Uhrzeitformat übernehmen",
+    "Save clock format for next Luna login": "Uhrzeitformat für die nächste Luna-Anmeldung speichern",
+    "Choose a valid clock format": "Wählen Sie ein gültiges Uhrzeitformat",
+    "Current saved clock format: {}": "Gespeichertes Uhrzeitformat: {}",
+    "Clock preferences unavailable: {}": "Uhrzeiteinstellungen nicht verfügbar: {}",
+    "Retry clock preferences": "Uhrzeiteinstellungen erneut laden",
+    # Date and time.
+    "System timezone: ": "Systemzeitzone: ",
+    "System timezone is already ": "Die Systemzeitzone ist bereits ",
+    "Search for a timezone": "Zeitzone suchen",
+    "Search system timezones": "Systemzeitzonen durchsuchen",
+    "Type to find a timezone; current selection is unchanged.":
+        "Tippen Sie, um eine Zeitzone zu finden; die aktuelle Auswahl bleibt.",
+    "No matching system timezones.": "Keine passenden Systemzeitzonen.",
+    "More matches exist; refine the search.": "Es gibt weitere Treffer; verfeinern Sie die Suche.",
+    "Apply system timezone": "Systemzeitzone übernehmen",
+    "Refresh timezone": "Zeitzone aktualisieren",
+    "Changes to the system timezone require authorization from the OS.":
+        "Änderungen der Systemzeitzone erfordern eine Berechtigung des Betriebssystems.",
+    "Automatic clock synchronization": "Automatische Uhrzeitsynchronisierung",
+    "Enable automatic time": "Automatische Uhrzeit einschalten",
+    "Disable automatic time": "Automatische Uhrzeit ausschalten",
+    "Disable system-wide automatic time synchronization?":
+        "Systemweite automatische Zeitsynchronisierung ausschalten?",
+    "System time synchronization state is unavailable.": "Status der Zeitsynchronisierung ist nicht verfügbar.",
+    "This system does not offer an automatic time service.": "Dieses System bietet keinen automatischen Zeitdienst.",
+    "Local system date and time": "Lokales Systemdatum und -uhrzeit",
+    "Set local system date and time": "Lokales Systemdatum und -uhrzeit festlegen",
+    "Only when automatic time is disabled. This changes the whole computer clock and can affect TLS, logs and running services.":
+        "Nur bei ausgeschalteter automatischer Uhrzeit. Dies ändert die Uhr des ganzen Computers und kann TLS, Protokolle und laufende Dienste beeinflussen.",
+    "Set the entire computer's local clock to {}?": "Die Uhr des ganzen Computers auf {} stellen?",
+    "System clock set and verified: {}": "Systemuhr gestellt und geprüft: {}",
+    "Open alternate system date settings…": "Andere Datumseinstellungen öffnen…",
+    # Appearance and accessibility.
+    "Rice recipe for the next Wayland login": "Rice-Rezept für die nächste Wayland-Anmeldung",
+    "Rice selection unavailable: {}": "Rice-Auswahl nicht verfügbar: {}",
+    "Restore previous next-login rice": "Vorheriges Rice für die nächste Anmeldung wiederherstellen",
+    "Changes here apply at the next RiceBowl Wayland login, not immediately. The running desktop is shown separately.":
+        "Änderungen gelten ab der nächsten RiceBowl-Wayland-Anmeldung, nicht sofort. Der laufende Desktop wird getrennt angezeigt.",
+    "Desktop theme": "Desktopdesign",
+    "Desktop background": "Desktophintergrund",
+    "Open Rice Creator for wallpaper and themes…": "Rice Creator für Hintergründe und Designs öffnen…",
+    "Rice Creator launch requested": "Rice Creator wird gestartet",
+    "Rice Creator is not installed. Wallpaper editing is unavailable in this session.":
+        "Rice Creator ist nicht installiert. Hintergründe können in dieser Sitzung nicht bearbeitet werden.",
+    "Wallpapers belong to Rice recipes. The installed Rice Creator can select bundled backgrounds or import verified private PNGs. Save and activate that recipe to use its wallpaper; this Control Panel does not silently overwrite the running desktop.":
+        "Hintergründe gehören zu Rice-Rezepten. Der installierte Rice Creator kann mitgelieferte Hintergründe wählen oder geprüfte private PNGs importieren. Speichern und aktivieren Sie das Rezept, um seinen Hintergrund zu nutzen; diese Systemsteuerung überschreibt den laufenden Desktop nicht stillschweigend.",
+    "These preferences affect only the next RiceBowl Wayland login. Your XFCE desktop and other desktop sessions are not modified.":
+        "Diese Einstellungen gelten nur für die nächste RiceBowl-Wayland-Anmeldung. Ihr XFCE-Desktop und andere Sitzungen bleiben unverändert.",
+    "Input changes apply to this RiceBowl session as soon as you press Apply and are kept for future logins. Your XFCE desktop and other desktop sessions are not modified.":
+        "Eingabeänderungen gelten in dieser RiceBowl-Sitzung sofort nach „Übernehmen“ und bleiben für spätere Anmeldungen erhalten. Ihr XFCE-Desktop und andere Sitzungen bleiben unverändert.",
+    "Pointer settings depend on connected device support (touchpad: {}). Keyboard repeat uses labwc's compositor settings.":
+        "Zeigereinstellungen hängen von den angeschlossenen Geräten ab (Touchpad: {}). Die Tastaturwiederholung nutzt die Einstellungen von labwc.",
+    "Private RiceSpice preferences unavailable: {}": "Private RiceSpice-Einstellungen nicht verfügbar: {}",
+    "Currently using inherited settings": "Derzeit werden geerbte Einstellungen verwendet",
+    "RiceBowl overrides enabled": "RiceBowl-Einstellungen aktiv",
+    "Restore inherited settings": "Geerbte Einstellungen wiederherstellen",
+    "Restore inherited settings for next login": "Geerbte Einstellungen für die nächste Anmeldung wiederherstellen",
+    "Save for next RiceBowl login": "Für die nächste RiceBowl-Anmeldung speichern",
+    "Choose a supported value for each option": "Wählen Sie für jede Option einen unterstützten Wert",
+    "Mouse pointer speed": "Zeigergeschwindigkeit (Maus)",
+    "Touchpad pointer speed": "Zeigergeschwindigkeit (Touchpad)",
+    "TrackPoint pointer speed": "Zeigergeschwindigkeit (TrackPoint)",
+    "No TrackPoint is connected right now; this speed cannot be applied.":
+        "Derzeit ist kein TrackPoint angeschlossen; diese Geschwindigkeit kann nicht angewendet werden.",
+    "Touchpad tap to click": "Touchpad: Tippen zum Klicken",
+    "Disable touchpad while typing": "Touchpad beim Tippen deaktivieren",
+    "Natural scrolling": "Natürliches Scrollen",
+    "Keyboard repeat delay (ms)": "Verzögerung der Tastaturwiederholung (ms)",
+    "Keyboard repeats per second": "Tastaturwiederholungen pro Sekunde",
+    "Cursor size (theme dependent)": "Zeigergröße (abhängig vom Design)",
+    "Request high-contrast GTK theme": "GTK-Design mit hohem Kontrast anfordern",
+    "Start Orca on full RiceBowl login": "Orca bei vollständiger RiceBowl-Anmeldung starten",
+    "Orca is ": "Orca ist ",
+    "Restore RicePop appearance defaults": "RicePop-Standarddarstellung wiederherstellen",
+    # Displays.
+    "Active monitors only. A trial resolution or scale is automatically reverted after 18 seconds unless you confirm it. Changes apply only to the current RiceBowl session.":
+        "Nur aktive Bildschirme. Eine Probeauflösung oder -skalierung wird nach 18 Sekunden automatisch zurückgenommen, wenn Sie sie nicht bestätigen. Änderungen gelten nur für die aktuelle RiceBowl-Sitzung.",
+    "Refresh monitors": "Bildschirme aktualisieren",
+    "Open RiceSpice inside the opt-in RiceBowl labwc session to inspect or edit monitors.":
+        "Öffnen Sie RiceSpice in der RiceBowl-labwc-Sitzung, um Bildschirme anzuzeigen oder zu ändern.",
+    "Open external display editor…": "Externen Anzeigeeditor öffnen…",
+    "Choose a supported mode and scale": "Wählen Sie einen unterstützten Modus und eine Skalierung",
+    "Try settings on ": "Einstellungen testen auf ",
+    "Keep current ({}×)": "Aktuelle beibehalten ({}×)",
+    "Keep scale 1 and do not suggest again": "Skalierung 1 behalten und nicht mehr vorschlagen",
+    "Keep these display settings": "Diese Anzeigeeinstellungen beibehalten",
+    "Keep this monitor layout": "Diese Bildschirmanordnung beibehalten",
+    "Display trial: {}. {}": "Anzeigetest: {}. {}",
+    "Monitor trial started. Confirm before the 18-second timeout.":
+        "Bildschirmtest gestartet. Bestätigen Sie vor Ablauf von 18 Sekunden.",
+    "Monitor guard unavailable. Await its automatic rollback.":
+        "Bildschirmschutz nicht verfügbar. Warten Sie auf die automatische Rücknahme.",
+    "Display guard unavailable; wait for its automatic rollback: {}":
+        "Anzeigeschutz nicht verfügbar; warten Sie auf die automatische Rücknahme: {}",
+    "Confirmation sent. Verifying the display layout…": "Bestätigung gesendet. Bildschirmanordnung wird geprüft…",
+    "Confirmation sent; checking the display guard…": "Bestätigung gesendet; Anzeigeschutz wird geprüft…",
+    "Could not confirm; automatic rollback remains active: {}":
+        "Bestätigung fehlgeschlagen; automatische Rücknahme bleibt aktiv: {}",
+    "Cannot confirm: ": "Bestätigung nicht möglich: ",
+    "Cannot show the monitor confirmation window": "Bestätigungsfenster kann nicht angezeigt werden",
+    "Display confirmation requires a full RiceBowl login":
+        "Die Anzeigebestätigung erfordert eine vollständige RiceBowl-Anmeldung",
+    "RiceBowl · Confirm monitor layout": "RiceBowl · Bildschirmanordnung bestätigen",
+    "Confirm and keep the complete monitor layout": "Gesamte Bildschirmanordnung bestätigen und behalten",
+    "Confirm the saved layout within 18 seconds, or it will roll back.":
+        "Bestätigen Sie die gespeicherte Anordnung innerhalb von 18 Sekunden, sonst wird sie zurückgenommen.",
+    "The saved monitor layout was tried automatically. Keep it within 18 seconds or it will be restored.":
+        "Die gespeicherte Bildschirmanordnung wurde automatisch getestet. Behalten Sie sie innerhalb von 18 Sekunden, sonst wird die vorherige wiederhergestellt.",
+    "Saved monitor layout": "Gespeicherte Bildschirmanordnung",
+    "Saved monitor layout unavailable: {}": "Gespeicherte Bildschirmanordnung nicht verfügbar: {}",
+    "No monitor layout has been saved.": "Es wurde keine Bildschirmanordnung gespeichert.",
+    "Monitor layout: ": "Bildschirmanordnung: ",
+    "Current layout: {}": "Aktuelle Anordnung: {}",
+    "Save current layout as preset": "Aktuelle Anordnung als Vorgabe speichern",
+    "Forget saved monitor layout": "Gespeicherte Bildschirmanordnung vergessen",
+    "Try entire saved monitor layout": "Gesamte gespeicherte Anordnung testen",
+    "Try saved layout on ": "Gespeicherte Anordnung testen auf ",
+    "Full restore unavailable: ": "Vollständige Wiederherstellung nicht verfügbar: ",
+    "Enable next-login monitor trial": "Bildschirmtest bei der nächsten Anmeldung einschalten",
+    "Disable next-login monitor trial": "Bildschirmtest bei der nächsten Anmeldung ausschalten",
+    "Needs administrator authorization. The running session keeps its layout until you log in again.":
+        "Erfordert Administratorrechte. Die laufende Sitzung behält ihre Anordnung bis zur nächsten Anmeldung.",
+    "Save the current arrangement as a private preset. At every RiceBowl login it is re-applied before the panel starts when exactly the same monitors are connected; a different set of monitors is left untouched. Trying a layout yourself always needs a guarded trial and confirmation.":
+        "Speichert die aktuelle Anordnung als private Vorgabe. Bei jeder RiceBowl-Anmeldung wird sie vor dem Start der Taskleiste angewendet, wenn genau dieselben Bildschirme angeschlossen sind; andere Bildschirme bleiben unberührt. Eigene Tests brauchen immer einen geschützten Probelauf mit Bestätigung.",
+    "Optional fallback: if the saved layout cannot be re-applied at login, offer it as a trial to confirm within 18 seconds. Otherwise the original arrangement returns.":
+        "Optionaler Ausweg: Wenn die gespeicherte Anordnung beim Anmelden nicht angewendet werden kann, wird sie als Test angeboten, der innerhalb von 18 Sekunden zu bestätigen ist. Sonst kehrt die ursprüngliche Anordnung zurück.",
+    # Messages from the shared Control Panel backends.
+    "The current user is not in the account database": "Der aktuelle Benutzer steht nicht in der Kontendatenbank",
+    "No terminal with passwd is available; run passwd in a terminal":
+        "Kein Terminal mit passwd verfügbar; führen Sie passwd in einem Terminal aus",
+    "Could not start the terminal": "Das Terminal konnte nicht gestartet werden",
+    "No update tool (Update Manager, Software) is installed":
+        "Kein Updateprogramm (Aktualisierungsverwaltung, Software) installiert",
+    "Could not start the update tool": "Das Updateprogramm konnte nicht gestartet werden",
+    "The CUPS print service is not running": "Der CUPS-Druckdienst läuft nicht",
+    "Choose a listed printer": "Wählen Sie einen aufgeführten Drucker",
+    "That printer is no longer available; refresh": "Dieser Drucker ist nicht mehr verfügbar; aktualisieren",
+    "The default printer changed; refresh before applying":
+        "Der Standarddrucker wurde geändert; vor dem Übernehmen aktualisieren",
+    "Default printer may have changed; verification failed":
+        "Der Standarddrucker wurde evtl. geändert; Prüfung fehlgeschlagen",
+    "No printer setup tool (system-config-printer) is installed":
+        "Kein Druckereinrichtungsprogramm (system-config-printer) installiert",
+    "Could not start the printer setup tool": "Das Druckereinrichtungsprogramm konnte nicht gestartet werden",
+    "System Locale": "Systemgebietsschema",
+    "No keyboard layouts are available": "Keine Tastaturlayouts verfügbar",
+    "Choose a listed keyboard layout": "Wählen Sie ein aufgeführtes Tastaturlayout",
+    "That keyboard layout is not offered by this system": "Dieses Tastaturlayout wird vom System nicht angeboten",
+    "Keyboard layout changed; refresh before applying": "Tastaturlayout geändert; vor dem Übernehmen aktualisieren",
+    "Keyboard layout may have changed; verification failed": "Tastaturlayout evtl. geändert; Prüfung fehlgeschlagen",
+    "Saved monitor layout changed; refresh before replacing":
+        "Gespeicherte Bildschirmanordnung geändert; vor dem Ersetzen aktualisieren",
+    "Save a monitor layout before enabling login restoration":
+        "Speichern Sie zuerst eine Bildschirmanordnung",
+    "Automatic monitor trial setting changed; refresh first":
+        "Einstellung des automatischen Bildschirmtests geändert; zuerst aktualisieren",
+    "Saved layout does not match the connected enabled monitors":
+        "Die gespeicherte Anordnung passt nicht zu den angeschlossenen Bildschirmen",
+    "Saved monitor mode is no longer available": "Der gespeicherte Bildschirmmodus ist nicht mehr verfügbar",
+    "Saved monitor layout is already active": "Die gespeicherte Bildschirmanordnung ist bereits aktiv",
+    "Monitor restore is restricted to the active RiceBowl session":
+        "Bildschirmwiederherstellung ist nur in der aktiven RiceBowl-Sitzung möglich",
+    "Saved monitor layout changed; refresh before restoring":
+        "Gespeicherte Bildschirmanordnung geändert; vor dem Wiederherstellen aktualisieren",
+    "Could not start the independent monitor restore guard":
+        "Der unabhängige Wiederherstellungsschutz konnte nicht gestartet werden",
+    "Another monitor change is pending": "Eine andere Bildschirmänderung steht aus",
+    "Monitor topology changed; nothing applied": "Bildschirmkonfiguration geändert; nichts angewendet",
+    "Trying all saved monitor settings": "Alle gespeicherten Bildschirmeinstellungen werden getestet",
+    "Monitor restore was interrupted": "Die Bildschirmwiederherstellung wurde unterbrochen",
+    "Monitor restore could not be verified": "Die Bildschirmwiederherstellung konnte nicht geprüft werden",
+    "Full monitor layout does not match the preset": "Die Bildschirmanordnung entspricht nicht der Vorgabe",
+    "Confirm the entire layout within 18 seconds": "Bestätigen Sie die gesamte Anordnung innerhalb von 18 Sekunden",
+    "Full monitor layout confirmed": "Gesamte Bildschirmanordnung bestätigt",
+    "Output refresh rejected": "Aktualisierung der Ausgabe abgelehnt",
+    "Layout kept; restart RiceBowl to refresh the panel":
+        "Anordnung behalten; RiceBowl neu starten, um die Taskleiste zu aktualisieren",
+    "Original full monitor layout could not be verified":
+        "Die ursprüngliche Bildschirmanordnung konnte nicht geprüft werden",
+    "Cannot verify full rollback: {}": "Vollständige Rücknahme nicht prüfbar: {}",
+    "Full original layout restored": "Ursprüngliche Anordnung vollständig wiederhergestellt",
+    "Luna settings changed elsewhere; refresh before saving":
+        "Luna-Einstellungen wurden anderswo geändert; vor dem Speichern aktualisieren",
+    "Taskbar settings changed elsewhere; reload": "Taskleisteneinstellungen wurden anderswo geändert; neu laden",
+    "Unsupported Luna clock format": "Nicht unterstütztes Luna-Uhrzeitformat",
+}
+
+# Reviewed literals in Control Panel sources that are never shown as UI text:
+# desktop-entry keys, toolkit names and internal integrity errors.
+NOT_UI = frozenset({
+    "Gtk", "Gdk", "Chrome", "Classic", "Monospace", "Sans", "Serif", "Campus-WiFi",
+    "TryExec", "Type", "Exec", "Hidden", "MimeType", "Categories", "TerminalEmulator",
+    "Name", "Application", "LoginResult({}, {})", "RiceSpice",
+    "Invalid saved monitor count", "Invalid saved monitor entry", "Invalid saved monitor JSON",
+    "Unsupported saved monitor format", "Unsafe RiceBowl configuration directory",
+    "Unsafe monitor preset lock", "Invalid automatic monitor trial state", "Invalid scale hint state",
+    "Unsafe monitor restore request", "Invalid monitor restore request",
+    "Unsupported monitor restore request", "Unsafe display guard lock",
+    "Unsafe RiceBowl settings directory", "Cannot read private Luna settings",
+    "Unsafe Luna settings file", "Luna settings exceed size limit", "Invalid Luna settings JSON",
+    "Unsupported Luna settings version", "Cannot open Luna preference lock",
+    "Unsafe Luna preference lock", "Expected exactly two boolean taskbar settings",
+    "Unsafe taskbar preference directory", "Cannot open Luna taskbar preferences",
+    "Unsafe Luna taskbar settings file", "Taskbar settings exceed size limit",
+    "Invalid taskbar settings JSON", "Unsupported taskbar settings version",
+    "Cannot acquire Luna taskbar lock", "Unsafe taskbar settings lock",
+})
+
+_HOLE = re.compile(r"\{[A-Za-z0-9_]*\}")
+
+
+def language(environ: Mapping[str, str] | None = None) -> str:
+    """``"de"`` or ``"en"`` from LC_ALL > LC_MESSAGES > LANGUAGE > LANG."""
+    env = os.environ if environ is None else environ
+    for key in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
+        value = env.get(key, "")
+        if value:
+            primary = value.split(":", 1)[0]
+            code = re.split(r"[_.@-]", primary, maxsplit=1)[0].lower()
+            return "de" if code == "de" else "en"
+    return "en"
+
+
+def _templates() -> list[tuple[re.Pattern[str], str]]:
+    global _TEMPLATE_CACHE
+    if _TEMPLATE_CACHE is None:
+        built = []
+        for english, german in GERMAN.items():
+            if _HOLE.search(english):
+                parts = _HOLE.split(english)
+                pattern = "(.+?)".join(re.escape(part) for part in parts)
+                built.append((re.compile(f"^{pattern}$", re.S), german))
+        _TEMPLATE_CACHE = built
+    return _TEMPLATE_CACHE
+
+
+_TEMPLATE_CACHE: list[tuple[re.Pattern[str], str]] | None = None
+_PREFIXES = sorted((key for key in GERMAN if key.endswith((" ", ": "))), key=len, reverse=True)
+
+
+def translate(text: str, lang: str | None = None) -> str:
+    """German text for an English msgid, template or prefix; else unchanged."""
+    if not isinstance(text, str) or not text:
+        return text
+    if (lang or language()) != "de":
+        return text
+    exact = GERMAN.get(text)
+    if exact is not None:
+        return exact
+    for pattern, german in _templates():
+        match = pattern.match(text)
+        if match:
+            values = iter(GERMAN.get(value, value) for value in match.groups())
+            return _HOLE.sub(lambda _hole: next(values, ""), german)
+    for prefix in _PREFIXES:
+        if text.startswith(prefix) and len(text) > len(prefix):
+            rest = text[len(prefix):]
+            return GERMAN[prefix] + GERMAN.get(rest, rest)
+    return text
+
+
+_ = translate
+
+
+def translate_widget_tree(widget, Gtk, lang: str | None = None) -> None:
+    """Translate every text a built GTK view shows, at the one UI boundary.
+
+    Labels with Pango markup, entries' typed text and combo values are left
+    untouched (they can be user data or ids read back by the page code).
+    """
+    if (lang or language()) != "de" or widget is None:
+        return
+    stack = [widget]
+    while stack:
+        item = stack.pop()
+        try:
+            if isinstance(item, Gtk.Window):
+                title = item.get_title()
+                if title:
+                    item.set_title(translate(title, "de"))
+            if isinstance(item, Gtk.Label) and not item.get_use_markup():
+                text = item.get_label()
+                translated = translate(text, "de")
+                if translated != text:
+                    item.set_label(translated)
+            elif isinstance(item, Gtk.Button) and not isinstance(item, Gtk.ComboBox):
+                text = item.get_label()
+                if text:
+                    translated = translate(text, "de")
+                    if translated != text:
+                        item.set_label(translated)
+                        item.get_accessible().set_name(translated)
+            elif isinstance(item, Gtk.Entry):
+                hint = item.get_placeholder_text()
+                if hint:
+                    item.set_placeholder_text(translate(hint, "de"))
+            elif isinstance(item, Gtk.Frame):
+                text = item.get_label()
+                if text:
+                    item.set_label(translate(text, "de"))
+            tip = item.get_tooltip_text()
+            if tip:
+                translated = translate(tip, "de")
+                if translated != tip:
+                    item.set_tooltip_text(translated)
+        except (AttributeError, TypeError):
+            pass
+        if isinstance(item, Gtk.Container):
+            stack.extend(item.get_children())

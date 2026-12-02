@@ -103,10 +103,11 @@ dbus-run-session -- sh -eu -c '
     # P1-9 Fn keys reach RicePlate through its private socket (the labwc binds
     # run exactly this command); each must produce a visible, honest notice.
     "$native" --desktop-command mic-mute
-    wait_log "key notice Microphone: " 1 "mic-mute key produced no notice"
+    # P1-1: the notice is in the session language (English or German).
+    wait_log "key notice \\(Microphone\\|Mikrofon\\): " 1 "mic-mute key produced no notice"
     sleep 0.4; grim "$out/xp-luna-mic-mute-osd.png"
     "$native" --desktop-command media-play-pause
-    wait_log "key notice Media: " 1 "media key produced no notice"
+    wait_log "key notice \\(Media\\|Medien\\): " 1 "media key produced no notice"
     "$native" --desktop-command bluetooth-toggle
     wait_log "key notice Bluetooth: " 1 "bluetooth key produced no notice"
     "$clicker" --move-only 740 520 1024 768 >/dev/null; sleep 0.2

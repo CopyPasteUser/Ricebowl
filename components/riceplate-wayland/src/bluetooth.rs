@@ -67,14 +67,18 @@ fn clean(text: &str) -> String {
 /// `busctl --json=short call ... GetManagedObjects` output -> state.
 pub fn parse_managed_objects(json: &str) -> State {
     let Ok(root) = serde_json::from_str::<Value>(json) else {
-        return State::Unavailable("Bluetooth service answered unreadably".into());
+        return State::Unavailable(
+            crate::ui_language::t("Bluetooth service answered unreadably").into(),
+        );
     };
     let Some(objects) = root
         .get("data")
         .and_then(|data| data.get(0))
         .and_then(Value::as_object)
     else {
-        return State::Unavailable("Bluetooth service answered unreadably".into());
+        return State::Unavailable(
+            crate::ui_language::t("Bluetooth service answered unreadably").into(),
+        );
     };
     let mut paths: Vec<&String> = objects.keys().collect();
     paths.sort();
@@ -82,7 +86,7 @@ pub fn parse_managed_objects(json: &str) -> State {
         .iter()
         .find(|path| objects[**path].get("org.bluez.Adapter1").is_some())
     else {
-        return State::Unavailable("No Bluetooth adapter found".into());
+        return State::Unavailable(crate::ui_language::t("No Bluetooth adapter found").into());
     };
     let adapter_object = &objects[*path];
     let powered = property(adapter_object, "org.bluez.Adapter1", "Powered")
@@ -142,7 +146,9 @@ pub fn read() -> State {
     );
     match output {
         None => State::Unavailable("busctl (systemd) is not installed".into()),
-        Some((false, _)) => State::Unavailable("Bluetooth service (bluetoothd) not running".into()),
+        Some((false, _)) => State::Unavailable(
+            crate::ui_language::t("Bluetooth service (bluetoothd) not running").into(),
+        ),
         Some((true, json)) => parse_managed_objects(&json),
     }
 }
@@ -252,7 +258,7 @@ mod tests {
         let none = r#"{"type":"x","data":[{"/org/bluez":{"org.bluez.AgentManager1":{}}}]}"#;
         assert_eq!(
             parse_managed_objects(none),
-            State::Unavailable("No Bluetooth adapter found".into())
+            State::Unavailable(crate::ui_language::t("No Bluetooth adapter found").into())
         );
         assert!(matches!(
             parse_managed_objects("not json"),

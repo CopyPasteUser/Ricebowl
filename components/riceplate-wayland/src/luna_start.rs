@@ -675,12 +675,15 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
                         ty + (th - icon) / 2.0,
                         icon,
                     );
-                    let text_x = tile.x + 6 + icon as u32;
-                    let width = tile.width.saturating_sub(text_x - tile.x + 4);
+                    let (text_x, width, _) = label_box(tile, section.kind, first_right_group);
                     let sub = state
                         .default_app(tile.action)
                         .map(|app| app.name.as_str())
-                        .or_else(|| state.unavailable_reason(tile.action))
+                        .or_else(|| {
+                            state
+                                .unavailable_reason(tile.action)
+                                .map(|reason| state.language.tr(reason))
+                        })
                         .unwrap_or("");
                     c.text(
                         fonts,
@@ -709,17 +712,18 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
                     );
                 }
                 _ if tile.action == "applications" => {
+                    let (text_x, width, _) = label_box(tile, section.kind, first_right_group);
                     let w = c.text(
                         fonts,
-                        tile.x + 30,
+                        text_x,
                         ty + th / 2.0,
-                        tile.width.saturating_sub(56),
+                        width,
                         state.ui("All Programs", "Alle Programme"),
                         TEXT_PX,
                         true,
                         fg,
                     );
-                    let chevron_x = f64::from(tile.x + 34) + f64::from(w) / c.s;
+                    let chevron_x = f64::from(text_x + 4) + f64::from(w) / c.s;
                     c.art(
                         |scratch| menu_chrome::all_programs_chevron(scratch, 2, 2, selected),
                         (2, 2, 17, 17),
@@ -738,10 +742,7 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
                     );
                     // Only My Recent Documents cascades; the rest act.
                     let arrow = tile.action == "recent-documents";
-                    let text_x = tile.x + 7 + icon as u32;
-                    let width = tile
-                        .width
-                        .saturating_sub(text_x - tile.x + if arrow { 11 } else { 4 });
+                    let (text_x, width, _) = label_box(tile, section.kind, first_right_group);
                     c.text(
                         fonts,
                         text_x,
@@ -759,6 +760,62 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
             }
         }
     }
+}
+
+/// Where a Start tile's label starts, how much room it has and whether it
+/// is bold: the ONE geometry the painter and the truncation test share.
+pub(crate) fn label_box(
+    tile: &native_menu::MenuTile<'_>,
+    kind: MenuContentKind,
+    first_right_group: bool,
+) -> (u32, u32, bool) {
+    let th = f64::from(tile.height);
+    match kind {
+        MenuContentKind::Pinned => {
+            let icon = (th - 4.0).min(26.0);
+            let text_x = tile.x + 6 + icon as u32;
+            (text_x, tile.width.saturating_sub(text_x - tile.x + 4), true)
+        }
+        _ if tile.action == "applications" => (tile.x + 24, tile.width.saturating_sub(46), true),
+        _ => {
+            let icon = (th - 4.0).clamp(10.0, 18.0);
+            let arrow = tile.action == "recent-documents";
+            let text_x = tile.x + 7 + icon as u32;
+            let width = tile
+                .width
+                .saturating_sub(text_x - tile.x + if arrow { 11 } else { 4 });
+            (text_x, width, first_right_group)
+        }
+    }
+}
+
+/// Every painted Start label with its room: `(action, label, room, bold)`.
+#[cfg(test)]
+pub(crate) fn start_label_boxes<'a>(
+    state: &'a MenuState,
+    menu: &'a crate::recipe::NativeMenu,
+) -> Vec<(&'a str, &'a str, u32, bool)> {
+    let Some(start) = menu.start.as_ref() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut right_seen = false;
+    for section in state.start_sections_for_paint(menu, start) {
+        let right = section.x >= native_menu::COLUMNS_SPLIT;
+        let first_right_group = right && !right_seen;
+        right_seen |= right;
+        for tile in &section.items {
+            let (_, room, bold) = label_box(tile, section.kind, first_right_group);
+            let label = if section.kind != MenuContentKind::Pinned && tile.action == "applications"
+            {
+                state.ui("All Programs", "Alle Programme")
+            } else {
+                state.visible_label(menu, tile.action, true)
+            };
+            out.push((tile.action, label, room, bold));
+        }
+    }
+    out
 }
 
 fn submenu_arrow(c: &mut Canvas<'_>, x: u32, center_y: u32, color: u32) {
@@ -839,7 +896,7 @@ fn flyouts(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
                         rx + 8,
                         center,
                         rw - 12,
-                        note,
+                        state.language.tr(note),
                         TEXT_PX,
                         false,
                         0xff80_8080,
@@ -849,11 +906,13 @@ fn flyouts(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
         }
         if column.total > column.rows.len() {
             // Bounded list: a scroll position hint, not a fake control.
-            let more = format!(
+            let more = state.language.trf(
                 "{}–{} of {}",
-                column.first + 1,
-                column.first + column.rows.len(),
-                column.total
+                &[
+                    &(column.first + 1),
+                    &(column.first + column.rows.len()),
+                    &column.total,
+                ],
             );
             c.text(
                 fonts,
@@ -877,8 +936,12 @@ fn list_view(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
         crate::raster::fill_rect(c.pixels, c.w, c.h, 0, py, base_w, 1, palette.background);
     }
     let title = match state.view {
-        View::Saved => format!("Saved actions: {}", state.actions(menu).len()),
-        _ => format!("Search: {}", state.displayed_query()),
+        View::Saved => state
+            .language
+            .trf("Saved actions: {}", &[&state.actions(menu).len()]),
+        _ => state
+            .language
+            .trf("Search: {}", &[&state.displayed_query()]),
     };
     c.text(
         fonts,
@@ -907,11 +970,11 @@ fn list_view(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
     }
     let actions = state.actions(menu);
     if actions.is_empty() {
-        let empty = if state.view == View::Saved {
+        let empty = state.language.tr(if state.view == View::Saved {
             "No saved actions"
         } else {
             "No matching actions"
-        };
+        });
         c.text(
             fonts,
             17,
@@ -967,7 +1030,9 @@ fn list_view(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
             200,
             100.0,
             110,
-            &format!("{first}–{last} of {total}"),
+            &state
+                .language
+                .trf("{first}–{last} of {total}", &[&first, &last, &total]),
             SMALL_PX,
             false,
             0xff6d_6d6d,
@@ -1013,7 +1078,7 @@ pub fn paint(pixels: &mut [u8], size: (u32, u32), input: &Inputs<'_>) {
                     10,
                     48.0,
                     150,
-                    &format!("Find: {query}"),
+                    &state.language.trf("Find: {query}", &[&query]),
                     SMALL_PX,
                     true,
                     palette.foreground,
@@ -1028,7 +1093,7 @@ pub fn paint(pixels: &mut [u8], size: (u32, u32), input: &Inputs<'_>) {
             12,
             47.5,
             native_menu::COLUMNS_SPLIT - 20,
-            notice,
+            state.language.tr(notice),
             SMALL_PX,
             false,
             0xff40_3000,
@@ -1583,27 +1648,60 @@ mod tests {
         let _ = style;
     }
 
+    /// P1-1 / D-L7: every German Start label fits its painted box at
+    /// 1024x768 (and the larger Luna sizes): no ellipsis anywhere.
     #[test]
-    fn right_column_labels_get_more_room_than_before() {
+    fn german_start_labels_fit_without_truncation_at_1024x768() {
         let style = luna();
         let menu = style.menu.as_ref().unwrap();
         let mut state = state_with(Vec::new());
         state.language = crate::ui_language::Language::German;
-        let size = (480, 456);
-        let s = scale(size);
-        let mut fonts = StartFonts::from_sources(None);
-        prepare_fonts(&mut fonts, size);
-        let (face, _) = fonts.face(false, TEXT_PX * s as f32);
-        let tile = tile_of(&state, menu, "recent-documents");
-        // Text box = tile minus icon (7 + 18) and the submenu arrow (11).
-        let room = f64::from(tile.width.saturating_sub(7 + 18 + 11)) * s;
-        let wanted = f64::from(face.measure_text("Zuletzt verwendete Dokumente")) / s;
-        let before = 140.0 - 7.0 - 18.0 - 11.0;
-        assert!(room / s > before, "wider than the old 140 px column");
-        eprintln!(
-            "recent-documents label needs {wanted:.0} px, has {:.0} px",
-            room / s
+        let base = native_menu::fitted_luna_size(1024, 768, style.height);
+        assert_eq!(base, (400, 380), "1024x768 Luna Start surface");
+        let mut cut = Vec::new();
+        for size in [base, (480, 456), (560, 532)] {
+            let s = scale(size);
+            let mut fonts = StartFonts::from_sources(None);
+            prepare_fonts(&mut fonts, size);
+            let fits = |label: &str, room: u32, bold: bool| {
+                let (face, synthetic) = fonts.face(bold, TEXT_PX * s as f32);
+                let wanted = face.measure_text(label) + u32::from(synthetic);
+                let room_px = (f64::from(room) * s).round() as u32;
+                (wanted <= room_px, wanted, room_px)
+            };
+            let boxes = start_label_boxes(&state, menu);
+            assert!(boxes.len() >= 12, "{boxes:?}");
+            for (action, label, room, bold) in boxes {
+                let (ok, wanted, room_px) = fits(label, room, bold);
+                if !ok {
+                    cut.push(format!(
+                        "{size:?} {action}: {label:?} needs {wanted} px, has {room_px} px"
+                    ));
+                }
+            }
+            for (rect, label) in [
+                (native_menu::LUNA_LOCK_RECT, "Sperren"),
+                (native_menu::LUNA_START_LOGOFF_RECT, "Abmelden"),
+                (native_menu::LUNA_START_TURNOFF_RECT, "Ausschalten"),
+            ] {
+                let (ok, wanted, room_px) =
+                    fits(label, (rect.1 - rect.0).saturating_sub(26), false);
+                if !ok {
+                    cut.push(format!(
+                        "{size:?} footer {label:?} needs {wanted} px, has {room_px} px"
+                    ));
+                }
+            }
+        }
+        assert!(
+            cut.is_empty(),
+            "truncated German labels:\n{}",
+            cut.join("\n")
         );
-        assert!(wanted - room / s < wanted - before, "room grew");
+        let recent = start_label_boxes(&state, menu)
+            .into_iter()
+            .find(|entry| entry.0 == "recent-documents")
+            .unwrap();
+        assert_eq!(recent.1, "Zuletzt verwendete Dokumente");
     }
 }

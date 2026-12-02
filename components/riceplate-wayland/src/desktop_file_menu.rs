@@ -37,11 +37,11 @@ impl Item {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Self::Open => "Open",
-            Self::Explorer => "Open in RiceField",
-            Self::Rename => "Rename  (F2)",
-            Self::Trash => "Move to Trash  (Del)",
-            Self::Properties => "Properties",
+            Self::Open => crate::ui_language::t("Open"),
+            Self::Explorer => crate::ui_language::t("Open in RiceField"),
+            Self::Rename => crate::ui_language::t("Rename  (F2)"),
+            Self::Trash => crate::ui_language::t("Move to Trash  (Del)"),
+            Self::Properties => crate::ui_language::t("Properties"),
         }
     }
     pub fn permission(self, kind: Kind) -> FilePermission {

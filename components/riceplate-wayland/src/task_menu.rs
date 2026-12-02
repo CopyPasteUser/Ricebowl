@@ -29,10 +29,10 @@ pub enum Item {
 impl Item {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Restore => "Restore",
-            Self::Minimize => "Minimize",
-            Self::Maximize => "Maximize",
-            Self::Close => "Close",
+            Self::Restore => crate::ui_language::t("Restore"),
+            Self::Minimize => crate::ui_language::t("Minimize"),
+            Self::Maximize => crate::ui_language::t("Maximize"),
+            Self::Close => crate::ui_language::t("Close"),
         }
     }
 }

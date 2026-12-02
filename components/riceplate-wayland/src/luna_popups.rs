@@ -6,6 +6,7 @@
 //! The pure parts (slider math, Wi-Fi ordering, row building, hit testing)
 //! live here and are unit tested; the Wayland plumbing stays in `main.rs`.
 
+use crate::ui_language::{t, tf};
 use crate::{
     bluetooth, brightness,
     power::{ChargeState, Detail},
@@ -348,8 +349,10 @@ pub fn scan_wifi() -> WifiList {
         ],
         6000,
     ) {
-        None => WifiList::Unavailable("NetworkManager (nmcli) is not available".into()),
-        Some((false, _)) => WifiList::Unavailable("NetworkManager could not list networks".into()),
+        None => WifiList::Unavailable(t("NetworkManager (nmcli) is not available").into()),
+        Some((false, _)) => {
+            WifiList::Unavailable(t("NetworkManager could not list networks").into())
+        }
         Some((true, output)) => WifiList::Ready(parse_wifi_list(&output)),
     }
 }
@@ -359,7 +362,7 @@ pub fn scan_wifi() -> WifiList {
 pub fn change_connection(ssid: &str, connect: bool) -> Result<(), String> {
     if connect {
         if ssid.starts_with('-') {
-            return Err("Use Network Connections for this network".into());
+            return Err(t("Use Network Connections for this network").into());
         }
         return match run(
             "nmcli",
@@ -367,22 +370,22 @@ pub fn change_connection(ssid: &str, connect: bool) -> Result<(), String> {
             30_000,
         ) {
             Some((true, _)) => Ok(()),
-            _ => {
-                Err("Could not connect (a password may be needed: use Network Connections)".into())
-            }
+            _ => Err(
+                t("Could not connect (a password may be needed: use Network Connections)").into(),
+            ),
         };
     }
     let device = run("nmcli", &["-t", "-f", "DEVICE,TYPE,STATE", "device"], 6000)
         .filter(|(ok, _)| *ok)
         .and_then(|(_, out)| connected_wifi_device(&out))
-        .ok_or_else(|| "No connected Wi-Fi device found".to_owned())?;
+        .ok_or_else(|| t("No connected Wi-Fi device found").to_owned())?;
     match run(
         "nmcli",
         &["--wait", "10", "device", "disconnect", &device],
         12_000,
     ) {
         Some((true, _)) => Ok(()),
-        _ => Err("NetworkManager refused to disconnect".into()),
+        _ => Err(t("NetworkManager refused to disconnect").into()),
     }
 }
 
@@ -463,7 +466,7 @@ pub fn connect_secured(ssid: &str, password: &str) -> Result<(), String> {
 
 pub fn connect_secured_with(program: &str, ssid: &str, password: &str) -> Result<(), String> {
     if ssid.starts_with('-') {
-        return Err("Use Network Connections for this network".into());
+        return Err(t("Use Network Connections for this network").into());
     }
     let args = secured_connect_args(ssid);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -475,10 +478,11 @@ pub fn connect_secured_with(program: &str, ssid: &str, password: &str) -> Result
     line.iter_mut().for_each(|byte| *byte = 0);
     match result {
         Some((true, _)) => Ok(()),
-        Some((false, _)) => Err(format!(
-            "Could not connect to {ssid}: check the password and try again"
+        Some((false, _)) => Err(tf(
+            "Could not connect to {ssid}: check the password and try again",
+            &[&ssid],
         )),
-        None => Err("NetworkManager did not respond".into()),
+        None => Err(t("NetworkManager did not respond").into()),
     }
 }
 
@@ -638,35 +642,32 @@ impl CardState {
 /// One line explaining the list (or why there is none).
 pub fn network_status_text(status: &SystemStatus, card: &CardState) -> String {
     if let Some(prompt) = &card.prompt {
-        return format!("{} requires a network key", prompt.ssid);
+        return tf("{} requires a network key", &[&prompt.ssid]);
     }
     match (&status.wifi, &card.busy) {
         (WifiRadio::Unavailable, _) => {
-            return "No Wi-Fi adapter or NetworkManager not running".into()
+            return t("No Wi-Fi adapter or NetworkManager not running").into()
         }
-        (WifiRadio::Disabled, _) => return "Wi-Fi is turned off".into(),
+        (WifiRadio::Disabled, _) => return t("Wi-Fi is turned off").into(),
         (_, Busy::Working { ssid, connecting }) => {
-            return format!(
-                "{} {ssid}...",
+            return tf(
                 if *connecting {
-                    "Connecting to"
+                    "Connecting to {}..."
                 } else {
-                    "Disconnecting from"
-                }
+                    "Disconnecting from {}..."
+                },
+                &[ssid],
             )
         }
         (_, Busy::Failed(reason)) => return reason.clone(),
         _ => {}
     }
     match &card.wifi {
-        WifiList::Loading => "Scanning for wireless networks...".into(),
+        WifiList::Loading => t("Scanning for wireless networks...").into(),
         WifiList::Unavailable(reason) => reason.clone(),
-        WifiList::Ready(list) if list.is_empty() => "No wireless networks in range".into(),
-        WifiList::Ready(list) => format!(
-            "{} wireless network{} available",
-            list.len(),
-            if list.len() == 1 { "" } else { "s" }
-        ),
+        WifiList::Ready(list) if list.is_empty() => t("No wireless networks in range").into(),
+        WifiList::Ready(list) if list.len() == 1 => t("1 wireless network available").into(),
+        WifiList::Ready(list) => tf("{} wireless networks available", &[&list.len()]),
     }
 }
 
@@ -686,13 +687,9 @@ fn action(id: i32, label: String, enabled: bool, checked: bool) -> MenuRow {
 pub fn network_row(index: usize, net: &WifiNetwork, busy: bool) -> MenuRow {
     action(
         ID_WIFI_BASE + index as i32,
-        format!(
-            "{}, signal {}%{}{}",
-            net.ssid,
-            net.signal,
-            if net.secured { ", secured" } else { ", open" },
-            if net.active { ", connected" } else { "" }
-        ),
+        tf("{}, signal {}%", &[&net.ssid, &net.signal])
+            + t(if net.secured { ", secured" } else { ", open" })
+            + if net.active { t(", connected") } else { "" },
         !busy,
         net.active,
     )
@@ -746,14 +743,14 @@ pub fn volume_rows(
     let level = card.shown_volume(status);
     let slider = match (&status.audio, level) {
         (Audio::Unavailable, _) | (_, None) => {
-            "Volume unavailable: audio service (wpctl) not responding".to_owned()
+            t("Volume unavailable: audio service (wpctl) not responding").to_owned()
         }
-        (_, Some(level)) => format!("Volume {level}%"),
+        (_, Some(level)) => tf("Volume {}%", &[&level]),
     };
     let bright_level = card.shown_brightness();
     let bright = match bright_level {
-        Some(level) => format!("Brightness {level}%"),
-        None => "Brightness unavailable: no backlight device".to_owned(),
+        Some(level) => tf("Brightness {}%", &[&level]),
+        None => t("Brightness unavailable: no backlight device").to_owned(),
     };
     let mut rows = vec![
         action(ID_SLIDER, slider, level.is_some(), false),
@@ -762,10 +759,9 @@ pub fn volume_rows(
     for (index, sink) in visible_sinks(card).into_iter().enumerate() {
         rows.push(radio(
             ID_SINK_BASE + index as i32,
-            format!(
+            tf(
                 "Output device {}{}",
-                sink.label,
-                if sink.default { ", default" } else { "" }
+                &[&sink.label, &if sink.default { t(", default") } else { "" }],
             ),
             card.sink_pending.is_none(),
             sink.default,
@@ -779,7 +775,7 @@ pub fn volume_rows(
     ));
     rows.push(action(
         ID_SOUND_LINK,
-        "Sound settings...".into(),
+        t("Sound settings...").into(),
         true,
         false,
     ));
@@ -798,12 +794,12 @@ pub fn sink_status_text(card: &CardState) -> Option<String> {
         return Some(error.clone());
     }
     if card.sink_pending.is_some() {
-        return Some("Switching output device...".into());
+        return Some(t("Switching output device...").into());
     }
     match &card.sinks {
-        SinkList::Loading => Some("Reading output devices...".into()),
+        SinkList::Loading => Some(t("Reading output devices...").into()),
         SinkList::Unavailable(reason) => Some(reason.clone()),
-        SinkList::Ready(_, list) if list.is_empty() => Some("No output devices found".into()),
+        SinkList::Ready(_, list) if list.is_empty() => Some(t("No output devices found").into()),
         SinkList::Ready(..) => None,
     }
 }
@@ -816,23 +812,21 @@ pub fn bluetooth_status_text(card: &CardState) -> String {
         return error.clone();
     }
     if card.bt_busy {
-        return "Changing Bluetooth state...".into();
+        return t("Changing Bluetooth state...").into();
     }
     match &card.bluetooth {
-        bluetooth::State::Loading => "Reading Bluetooth adapter...".into(),
+        bluetooth::State::Loading => t("Reading Bluetooth adapter...").into(),
         bluetooth::State::Unavailable(reason) => reason.clone(),
-        bluetooth::State::Ready(adapter) if !adapter.powered => "Bluetooth is turned off".into(),
+        bluetooth::State::Ready(adapter) if !adapter.powered => t("Bluetooth is turned off").into(),
         bluetooth::State::Ready(adapter) if adapter.devices.is_empty() => {
-            "No devices connected".into()
+            t("No devices connected").into()
         }
-        bluetooth::State::Ready(adapter) => format!(
-            "{} device{} connected",
-            adapter.devices.len() + adapter.more,
-            if adapter.devices.len() + adapter.more == 1 {
-                ""
-            } else {
-                "s"
-            }
+        bluetooth::State::Ready(adapter) if adapter.devices.len() + adapter.more == 1 => {
+            t("1 device connected").into()
+        }
+        bluetooth::State::Ready(adapter) => tf(
+            "{} devices connected",
+            &[&(adapter.devices.len() + adapter.more)],
         ),
     }
 }
@@ -843,13 +837,13 @@ pub fn bluetooth_rows(card: &CardState) -> Vec<MenuRow> {
     let (toggle, ready) = match &card.bluetooth {
         bluetooth::State::Ready(adapter) => (
             if adapter.powered {
-                "Turn Bluetooth off"
+                t("Turn Bluetooth off")
             } else {
-                "Turn Bluetooth on"
+                t("Turn Bluetooth on")
             },
             true,
         ),
-        _ => ("Bluetooth unavailable", false),
+        _ => (t("Bluetooth unavailable"), false),
     };
     let mut rows = vec![action(
         ID_BT_TOGGLE,
@@ -861,7 +855,7 @@ pub fn bluetooth_rows(card: &CardState) -> Vec<MenuRow> {
         for (index, device) in adapter.devices.iter().enumerate() {
             rows.push(action(
                 ID_BT_DEVICE_BASE + index as i32,
-                format!("{}, connected", device.name),
+                tf("{}, connected", &[&device.name]),
                 false,
                 true,
             ));
@@ -869,7 +863,7 @@ pub fn bluetooth_rows(card: &CardState) -> Vec<MenuRow> {
     }
     rows.push(action(
         ID_BT_LINK,
-        "Bluetooth Settings...".into(),
+        t("Bluetooth Settings...").into(),
         true,
         false,
     ));
@@ -879,28 +873,29 @@ pub fn bluetooth_rows(card: &CardState) -> Vec<MenuRow> {
 /// "2 hr 14 min" / "45 min".
 pub fn format_minutes(minutes: u32) -> String {
     if minutes >= 60 {
-        format!("{} hr {:02} min", minutes / 60, minutes % 60)
+        tf(
+            "{} hr {} min",
+            &[&(minutes / 60), &format!("{:02}", minutes % 60)],
+        )
     } else {
-        format!("{minutes} min")
+        tf("{} min", &[&minutes])
     }
 }
 
 pub fn power_lines(detail: Option<&Detail>) -> Vec<String> {
     let Some(detail) = detail else {
-        return vec!["Battery status unavailable: kernel supply not readable".into()];
+        return vec![t("Battery status unavailable: kernel supply not readable").into()];
     };
     vec![
-        format!("Charge: {}%", detail.percent),
-        format!("State: {}", detail.state.label()),
+        tf("Charge: {}%", &[&detail.percent]),
+        tf("State: {}", &[&detail.state.label()]),
         match (detail.state, detail.minutes) {
-            (ChargeState::Discharging, Some(m)) => {
-                format!("Time left: {}", format_minutes(m))
-            }
-            (ChargeState::Charging, Some(m)) => format!("Full in: {}", format_minutes(m)),
+            (ChargeState::Discharging, Some(m)) => tf("Time left: {}", &[&format_minutes(m)]),
+            (ChargeState::Charging, Some(m)) => tf("Full in: {}", &[&format_minutes(m)]),
             (ChargeState::Discharging | ChargeState::Charging, None) => {
-                "Time left: not reported".into()
+                t("Time left: not reported").into()
             }
-            _ => "Time left: not applicable".into(),
+            _ => t("Time left: not applicable").into(),
         },
     ]
 }
@@ -912,7 +907,7 @@ pub fn power_rows(detail: Option<&Detail>) -> Vec<MenuRow> {
         .collect();
     rows.push(action(
         ID_POWER_LINK,
-        "Power Options...".into(),
+        t("Power Options...").into(),
         true,
         false,
     ));
@@ -1312,16 +1307,16 @@ fn paint_volume(pen: &mut Pen, view: &View) {
     let layout = volume_layout();
     frame(pen, layout.card);
     let card = layout.card;
-    center_text(pen, layout.track_x, card.y + 9, "Volume", INK);
-    center_text(pen, layout.bright_x, card.y + 9, "Brightness", INK);
+    center_text(pen, layout.track_x, card.y + 9, t("Volume"), INK);
+    center_text(pen, layout.bright_x, card.y + 9, t("Brightness"), INK);
     pen.rect(card.x + 8, card.y + 26, card.w - 16, 1, SHADOW);
     pen.rect(card.x + 8, card.y + 27, card.w - 16, 1, WHITE);
     pen.rect(card.x + 116, card.y + 32, 1, 102, SHADOW);
     pen.rect(card.x + 117, card.y + 32, 1, 102, WHITE);
 
     let readout = match (view.volume, view.muted) {
-        (None, _) => "N/A".to_owned(),
-        (Some(_), true) => "Muted".to_owned(),
+        (None, _) => t("N/A").to_owned(),
+        (Some(_), true) => t("Muted").to_owned(),
         (Some(level), false) => format!("{level}%"),
     };
     let readout_y = layout.track_bottom + 4;
@@ -1335,15 +1330,15 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         row_selected(view, ID_SLIDER),
     );
     if view.volume.is_none() {
-        pen.text(card.x + 20, card.y + 62, "Audio service", GRAY);
-        pen.text(card.x + 20, card.y + 76, "unavailable", GRAY);
+        pen.text(card.x + 20, card.y + 62, t("Audio service"), GRAY);
+        pen.text(card.x + 20, card.y + 76, t("unavailable"), GRAY);
     }
 
     let bright = view.state.shown_brightness();
     let bright_readout = if view.state.brightness_error {
-        "Change failed".to_owned()
+        t("Change failed").to_owned()
     } else {
-        bright.map_or_else(|| "N/A".to_owned(), |level| format!("{level}%"))
+        bright.map_or_else(|| t("N/A").to_owned(), |level| format!("{level}%"))
     };
     center_text(
         pen,
@@ -1365,14 +1360,14 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         row_selected(view, ID_BRIGHT),
     );
     if bright.is_none() {
-        center_text(pen, layout.bright_x, card.y + 62, "No backlight", GRAY);
-        center_text(pen, layout.bright_x, card.y + 76, "device found", GRAY);
+        center_text(pen, layout.bright_x, card.y + 62, t("No backlight"), GRAY);
+        center_text(pen, layout.bright_x, card.y + 76, t("device found"), GRAY);
     }
 
     // Output devices.
     pen.rect(card.x + 8, card.y + 142, card.w - 16, 1, SHADOW);
     pen.rect(card.x + 8, card.y + 143, card.w - 16, 1, WHITE);
-    pen.text(card.x + 10, card.y + 146, "Output device", INK);
+    pen.text(card.x + 10, card.y + 146, t("Output device"), INK);
     let sinks = visible_sinks(view.state);
     for (index, sink) in sinks.iter().enumerate() {
         let rect = sink_rect(index);
@@ -1430,14 +1425,14 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         view.muted,
         view.rows.get(mute_index).is_some_and(|row| row.enabled),
     );
-    pen.text(layout.mute.x + 26, layout.mute.y + 5, "Mute", INK);
+    pen.text(layout.mute.x + 26, layout.mute.y + 5, t("Mute"), INK);
     if view.selected == mute_index {
         pen.focus_ring(layout.mute);
     }
     pen.link(
         layout.link.x + 6,
         layout.link.y + 4,
-        "Sound settings",
+        t("Sound settings"),
         view.selected == mute_index + 1,
     );
 }
@@ -1447,7 +1442,7 @@ fn paint_bluetooth(pen: &mut Pen, view: &View) {
     frame(pen, card);
     pen.title_bar(
         Rect::new(card.x + 2, card.y + 2, card.w - 4, 26),
-        "Bluetooth",
+        t("Bluetooth"),
     );
     pen.rect(card.x + card.w - 26, card.y + 7, 16, 16, 0xffc8_4a2a);
     pen.text(card.x + card.w - 22, card.y + 10, "x", WHITE);
@@ -1479,7 +1474,7 @@ fn paint_bluetooth(pen: &mut Pen, view: &View) {
     let label = view
         .rows
         .first()
-        .map_or("Bluetooth unavailable", |r| r.label.as_str());
+        .map_or(t("Bluetooth unavailable"), |r| r.label.as_str());
     pen.text(
         toggle.x + 10,
         toggle.y + 7,
@@ -1498,7 +1493,7 @@ fn paint_bluetooth(pen: &mut Pen, view: &View) {
     pen.link(
         link.x + 2,
         link.y + 5,
-        "Bluetooth Settings",
+        t("Bluetooth Settings"),
         view.selected + 1 == view.rows.len(),
     );
 }
@@ -1520,7 +1515,7 @@ fn bars(pen: &mut Pen, x: i32, y: i32, filled: u8, color: u32) {
 fn paint_network(pen: &mut Pen, view: &View) {
     let card = card_rect(Kind::Network);
     frame(pen, card);
-    pen.title_bar(Rect::new(2, 2, W as i32 - 4, 26), "Wireless Networks");
+    pen.title_bar(Rect::new(2, 2, W as i32 - 4, 26), t("Wireless Networks"));
     pen.rect(W as i32 - 26, 7, 16, 16, 0xffc8_4a2a);
     pen.text(W as i32 - 22, 10, "x", WHITE);
     let status = pen.fit(&view.network_status, W - 24);
@@ -1573,14 +1568,14 @@ fn paint_network(pen: &mut Pen, view: &View) {
                 pen.rect(40, top + 9, 7, 6, ink);
             }
             let right = if net.active {
-                "Connected"
+                t("Connected")
             } else if selected {
-                "Connect"
+                t("Connect")
             } else {
                 ""
             };
             let right = if net.active && selected {
-                "Disconnect"
+                t("Disconnect")
             } else {
                 right
             };
@@ -1621,7 +1616,7 @@ fn paint_password(pen: &mut Pen, list: Rect, prompt: &PasswordPrompt) {
     pen.rect(list.x + 2, list.y + 2, list.w - 4, list.h - 4, WHITE);
     let ssid = pen.fit(&prompt.ssid, W - 40);
     pen.text(list.x + 8, list.y + 10, &ssid, INK);
-    pen.text(list.x + 8, list.y + 26, "Type the network key:", INK);
+    pen.text(list.x + 8, list.y + 26, t("Type the network key:"), INK);
     let field = Rect::new(list.x + 8, list.y + 46, list.w - 16, 22);
     pen.bevel(field, false);
     // One bullet per typed character; nothing of the secret is drawn or kept.
@@ -1633,7 +1628,7 @@ fn paint_password(pen: &mut Pen, list: Rect, prompt: &PasswordPrompt) {
     pen.text(
         list.x + 8,
         list.y + 78,
-        "Enter: Connect   Esc: Cancel",
+        t("Enter: Connect   Esc: Cancel"),
         GRAY,
     );
 }
@@ -1644,12 +1639,12 @@ fn paint_network_footer(pen: &mut Pen, view: &View) {
         (
             0_u32,
             if view.wifi_enabled {
-                "Turn Wi-Fi off"
+                t("Turn Wi-Fi off")
             } else {
-                "Turn Wi-Fi on"
+                t("Turn Wi-Fi on")
             },
         ),
-        (1, "Network Connections..."),
+        (1, t("Network Connections...")),
     ] {
         let rect = net_footer(slot);
         let row = view.rows.get(networks + slot as usize);
@@ -1670,7 +1665,7 @@ fn paint_network_footer(pen: &mut Pen, view: &View) {
 fn paint_power(pen: &mut Pen, view: &View) {
     let card = card_rect(Kind::Power);
     frame(pen, card);
-    pen.text(card.x + 10, card.y + 9, "Power Meter", INK);
+    pen.text(card.x + 10, card.y + 9, t("Power Meter"), INK);
     pen.rect(card.x + 8, card.y + 26, card.w - 16, 1, SHADOW);
     pen.rect(card.x + 8, card.y + 27, card.w - 16, 1, WHITE);
     let lines = power_lines(view.state.power.as_ref());
@@ -1707,7 +1702,7 @@ fn paint_power(pen: &mut Pen, view: &View) {
     pen.link(
         link.x + 2,
         link.y + 5,
-        "Power Options",
+        t("Power Options"),
         view.selected + 1 == view.rows.len(),
     );
 }

@@ -22,6 +22,8 @@ from . import settings_instance
 from . import audio_devices, daily_settings, default_apps, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays
+from . import ui_catalog
+from .ui_catalog import translate as _
 
 
 SECTIONS = (
@@ -186,9 +188,10 @@ def luna_search_matches(query: str) -> tuple[str, ...]:
     terms = query.strip().casefold().split()
     if not terms:
         return tuple(key for key, _title, _description in LUNA_SECTIONS)
+    # German sessions search the German titles too (P1-1), English still works.
     return tuple(
         key for key, title, description in LUNA_SECTIONS
-        if all(term in " ".join((key, title, description,
+        if all(term in " ".join((key, title, description, _(title), _(description),
                                 LUNA_SEARCH_HINTS.get(key, ""))).casefold()
                for term in terms)
     )
@@ -650,6 +653,7 @@ class RiceSpiceWindow:
         else:
             self.show_page(page)
         self.window.show_all()
+        ui_catalog.translate_widget_tree(self.window, Gtk)
 
     def open_page(self, name: str) -> bool:
         """Re-point the open window at ``name`` (single-instance request).
@@ -762,7 +766,7 @@ class RiceSpiceWindow:
             self._ricepop_dirty = True
 
     def _label(self, message: str, *, css: str = ""):
-        label = self.Gtk.Label(label=message)
+        label = self.Gtk.Label(label=_(message))
         label.set_xalign(0)
         label.set_line_wrap(True)
         label.set_selectable(True)
@@ -779,6 +783,7 @@ class RiceSpiceWindow:
 
     def _button(self, label: str, callback: Callable[[], None], *, primary: bool = False,
                 parent=None):
+        label = _(label)
         button = self.Gtk.Button(label=label)
         button.get_accessible().set_name(label)
         if primary:
@@ -794,7 +799,7 @@ class RiceSpiceWindow:
         return button
 
     def _state(self, message: str):
-        self.status.set_text(message)
+        self.status.set_text(_(message))
         self.status.set_visible(bool(message))
 
     def _show_content(self):
@@ -806,6 +811,8 @@ class RiceSpiceWindow:
         adding children, rather than painting a blank but mapped page.
         """
         self.content.show_all()
+        # P1-1: one translation pass over everything the view shows.
+        ui_catalog.translate_widget_tree(self.window, self.Gtk)
         self.content.queue_resize()
         parent = self.content.get_parent()
         if parent is not None:
@@ -855,7 +862,7 @@ class RiceSpiceWindow:
                 # A read whose page states its own outcome in the body (for example
                 # "Wi-Fi radio/scan unavailable") must not keep claiming that the
                 # request is still running.
-                if not self.busy and self.status.get_text() == WORKING_TEXT:
+                if not self.busy and self.status.get_text() == _(WORKING_TEXT):
                     self._state("")
                 if self._ricepop_open_pending:
                     self._open_ricepop_inbox()

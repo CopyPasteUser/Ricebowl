@@ -163,7 +163,8 @@ for mode in 1024x768:1 1366x768:1 1920x1080:1 1920x1080:1.25; do
     if [ "$mode" = 1024x768:1 ]; then
         # P1-2: opened with the pointer, no tile is pre-highlighted (the
         # first pinned row, logical y 58..88, is not the selection blue).
-        mx=$((130 * mh / 304)); my=$((top + 73 * mh / 304))
+        # P1-1: the left column ends at logical x 128 (split 136).
+        mx=$((120 * mh / 304)); my=$((top + 73 * mh / 304))
         [ "$(pixel_at "$mx" "$my")" != 1654b5 ] || fail "Start pre-highlighted a tile when opened by the pointer"
         echo "LX4/P1-2: pointer-opened Start has no pre-highlight PASS"
         "$clicker" --move-only $((60 * mh / 304)) $((top + 73 * mh / 304)) "$lw" "$lh" >/dev/null

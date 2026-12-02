@@ -706,7 +706,9 @@ pub fn read_sinks() -> SinkList {
         let default = command_output("pactl", &["get-default-sink"]).unwrap_or_default();
         return SinkList::Ready(SinkBackend::Pactl, parse_pactl_sinks(&json, &default));
     }
-    SinkList::Unavailable("Audio service (wpctl/pactl) not responding".into())
+    SinkList::Unavailable(
+        crate::ui_language::t("Audio service (wpctl/pactl) not responding").into(),
+    )
 }
 
 /// Argv for making `sink` the default output; `None` for an unsafe target.
@@ -739,7 +741,7 @@ pub fn set_default_sink(backend: SinkBackend, sink: &Sink) -> Result<(), String>
     match spawn_bounded_with(program, &args, false, 256, 3000) {
         Some((true, _)) => Ok(()),
         Some((false, _)) => Err("Audio service refused the change".into()),
-        None => Err("Audio service not responding".into()),
+        None => Err(crate::ui_language::t("Audio service not responding").into()),
     }
 }
 

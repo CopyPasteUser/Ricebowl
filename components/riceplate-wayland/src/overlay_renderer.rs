@@ -739,10 +739,9 @@ pub(crate) fn paint_calendar(canvas: &mut [u8], style: &PanelStyle, state: &Cale
         pixel.copy_from_slice(&style.background.to_le_bytes());
     }
     fill_rect(canvas, width, height, 0, 0, width, 56, style.active);
-    let month_label = state
-        .month
-        .format(if large_custom_font { "%b %Y" } else { "%B %Y" })
-        .to_string();
+    let language = crate::ui_language::session();
+    // Fixed German month table (P1-1), never the C library locale.
+    let month_label = language.month_year(state.month, large_custom_font);
     draw_auxiliary_text(
         canvas,
         width,
@@ -755,10 +754,7 @@ pub(crate) fn paint_calendar(canvas: &mut [u8], style: &PanelStyle, state: &Cale
     );
     draw_auxiliary_text(canvas, width, height, 262, 22, "<", style.foreground, style);
     draw_auxiliary_text(canvas, width, height, 306, 22, ">", style.foreground, style);
-    for (index, weekday) in ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
-        .iter()
-        .enumerate()
-    {
+    for (index, weekday) in language.weekday_heads().iter().enumerate() {
         draw_auxiliary_text(
             canvas,
             width,
@@ -837,7 +833,7 @@ pub(crate) fn paint_calendar(canvas: &mut [u8], style: &PanelStyle, state: &Cale
         height,
         if large_custom_font { 14 } else { 31 },
         332,
-        "Today",
+        language.tr("Today"),
         style.foreground,
         style,
     );
@@ -847,11 +843,11 @@ pub(crate) fn paint_calendar(canvas: &mut [u8], style: &PanelStyle, state: &Cale
         height,
         183,
         332,
-        if large_custom_font {
+        language.tr(if large_custom_font {
             "Esc"
         } else {
             "Esc to close"
-        },
+        }),
         style.foreground,
         style,
     );

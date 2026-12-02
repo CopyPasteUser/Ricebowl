@@ -152,11 +152,26 @@ dbus-run-session -- sh -eu -c '
     # Hover tooltips: Start button and clock (full date), after the delay.
     "$clicker" --move-only 600 400 1024 768 >/dev/null; sleep 0.2
     "$clicker" --move-only 30 753 1024 768 >/dev/null; sleep 1.2
-    wait_log "tooltip shown text=\"Click here to begin\"" 1 "Start tooltip did not appear"
+    # P1-1: tooltips follow the shell language (ui_language precedence).
+    case "${LC_ALL:-${LANGUAGE:-${LC_MESSAGES:-${LANG:-}}}}" in
+        de|de[_.@:-]*) german=1 ;;
+        *) german=0 ;;
+    esac
+    if [ "$german" = 1 ]; then
+        wait_log "tooltip shown text=\"Klicken Sie hier, um zu beginnen\"" 1 "Start tooltip did not appear"
+    else
+        wait_log "tooltip shown text=\"Click here to begin\"" 1 "Start tooltip did not appear"
+    fi
     grim "$out/xp-luna-tooltip-start.png"
     "$clicker" --move-only 600 400 1024 768 >/dev/null; sleep 0.2
     "$clicker" --move-only 985 753 1024 768 >/dev/null; sleep 1.2
-    wait_log "tooltip shown text=\"$(date "+%A, %B %-d, %Y")\"" 1 "clock tooltip with full date did not appear"
+    if [ "$german" = 1 ]; then
+        # Fixed German table, e.g. "Mittwoch, 2. Dezember 2026".
+        wait_log "tooltip shown text=\"[A-Z][a-z]*, $(date +%-d)\. [A-Z][a-zä]* $(date +%Y)\"" 1 \
+            "clock tooltip with full German date did not appear"
+    else
+        wait_log "tooltip shown text=\"$(date "+%A, %B %-d, %Y")\"" 1 "clock tooltip with full date did not appear"
+    fi
     grim "$out/xp-luna-tooltip-clock.png"
     "$clicker" --move-only 600 400 1024 768 >/dev/null; sleep 0.2
     task_menu 3 Close

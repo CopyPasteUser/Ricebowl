@@ -777,12 +777,12 @@ pub enum Choice {
 impl Choice {
     pub fn label(self) -> &'static str {
         match self {
-            Choice::StandBy => "Stand By",
-            Choice::TurnOff => "Turn Off",
-            Choice::Restart => "Restart",
-            Choice::LogOff => "Log Off",
-            Choice::EndNow => "End Now",
-            Choice::Cancel => "Cancel",
+            Choice::StandBy => crate::ui_language::t("Stand By"),
+            Choice::TurnOff => crate::ui_language::t("Turn Off"),
+            Choice::Restart => crate::ui_language::t("Restart"),
+            Choice::LogOff => crate::ui_language::t("Log Off"),
+            Choice::EndNow => crate::ui_language::t("End Now"),
+            Choice::Cancel => crate::ui_language::t("Cancel"),
         }
     }
 }
@@ -929,6 +929,12 @@ impl State {
     /// Status line: a live notice, else the focused button's honest reason,
     /// else a neutral hint.
     pub fn session_status(&self) -> &'static str {
+        // Translated once at this boundary: notices and availability reasons
+        // stay English msgids in state (P1-1).
+        crate::ui_language::t(self.session_status_msgid())
+    }
+
+    fn session_status_msgid(&self) -> &'static str {
         if let Some(notice) = self.notice {
             return notice;
         }

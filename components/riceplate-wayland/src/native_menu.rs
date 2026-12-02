@@ -93,9 +93,14 @@ pub fn input_coords(position: (f64, f64), size: (u32, u32)) -> (f64, f64) {
 pub const TAB_TOP: u32 = 46;
 pub const TAB_HEIGHT: u32 = 40;
 pub const SIDEBAR_WIDTH: u32 = 112;
-/// Left (programs) column edge. P1-2: 16 logical px narrower than before so the
-/// right column (places, links) fits XP's longer German labels.
-pub const COLUMNS_SPLIT: u32 = 144;
+/// Left (programs) column edge. P1-2 moved it 16 logical px left; P1-1 moves
+/// it 8 px more so XP's longest German right-column label, "Zuletzt
+/// verwendete Dokumente" (bold, ~140 px), fits without an ellipsis.
+pub const COLUMNS_SPLIT: u32 = 136;
+/// v13 Start right column: tiles start 6 px into the blue pane and end 4 px
+/// before the frame (XP's places list runs almost edge to edge).
+pub const START_RIGHT_X: u32 = COLUMNS_SPLIT + 6;
+pub const START_RIGHT_WIDTH: u32 = WIDTH - START_RIGHT_X - 4;
 const COLUMNS_LEFT: u32 = 8;
 const COLUMNS_RIGHT: u32 = 152;
 const COLUMNS_TOP: u32 = 92;
@@ -325,32 +330,8 @@ fn header_hit(x: f64, y: f64, size: (u32, u32)) -> Option<Hit> {
     })
 }
 
-/// XP-era German wording for the Luna Start menu (decision D8: the audit's
-/// proposal). `None` means the English label is also used in German.
-fn german_start_label(action: &str) -> Option<&'static str> {
-    Some(match action {
-        "internet" => "Internet",
-        "email" => "E-Mail",
-        "applications" => "Alle Programme",
-        "settings" => "Systemsteuerung",
-        "help" => "Hilfe und Support",
-        "run" => "Ausf\u{fc}hren...",
-        "documents" => "Eigene Dateien",
-        "computer" => "Arbeitsplatz",
-        "pictures" => "Eigene Bilder",
-        "music" => "Eigene Musik",
-        "recent-documents" => "Zuletzt verwendete Dokumente",
-        "printers" => "Drucker und Faxger\u{e4}te",
-        "search" => "Suchen",
-        "network" => "Netzwerkumgebung",
-        "notifications" => "Benachrichtigungen",
-        "turn-off" => "Ausschalten",
-        "log-off" => "Abmelden",
-        "lock" => "Sperren",
-        "terminal" => "Terminal",
-        _ => return None,
-    })
-}
+/// XP-era German Start wording now lives in the one `ui_language` catalog.
+use crate::ui_language::german_start_label;
 
 /// XP's `MenuShowDelay` default: a submenu opens after the pointer rests
 /// on its anchor this long, so a diagonal move to another row is not hijacked.
@@ -580,19 +561,7 @@ impl MenuState {
 
     /// All Programs group name in the session language.
     pub fn category_label(&self, category: Category) -> &'static str {
-        match (self.language, category) {
-            (Language::English, _) => category.label(),
-            (Language::German, Category::Accessories) => "Zubeh\u{f6}r",
-            (Language::German, Category::Education) => "Bildung",
-            (Language::German, Category::Games) => "Spiele",
-            (Language::German, Category::Graphics) => "Grafik",
-            (Language::German, Category::Internet) => "Internet",
-            (Language::German, Category::Multimedia) => "Multimedia",
-            (Language::German, Category::Office) => "B\u{fc}ro",
-            (Language::German, Category::Programming) => "Entwicklung",
-            (Language::German, Category::SystemTools) => "Systemwerkzeuge",
-            (Language::German, Category::Other) => "Sonstige",
-        }
+        self.language.tr(category.label())
     }
 
     pub fn app_path(&self, action: &str) -> Option<&std::path::Path> {
@@ -862,7 +831,7 @@ impl MenuState {
                 total * row + separators * gap <= START_RIGHT_BOTTOM - START_RIGHT_TOP
             })
             .unwrap_or((18, START_SEPARATOR));
-        let right_width = WIDTH - COLUMNS_RIGHT - 8;
+        let right_width = START_RIGHT_WIDTH;
         let mut y = START_RIGHT_TOP;
         for (block, (group, actions)) in menu.groups[1..].iter().zip(&start.right).enumerate() {
             let top = if block > 0 {
@@ -877,7 +846,7 @@ impl MenuState {
                 .map(|(row, action)| MenuTile {
                     action,
                     index: index + row,
-                    x: COLUMNS_RIGHT,
+                    x: START_RIGHT_X,
                     y: y + row as u32 * row_height,
                     width: right_width,
                     height: row_height,
@@ -888,7 +857,7 @@ impl MenuState {
             y += actions.len() as u32 * row_height;
             result.push(MenuSection {
                 title: &group.title,
-                x: COLUMNS_RIGHT,
+                x: START_RIGHT_X,
                 kind: MenuContentKind::Actions,
                 top,
                 items,
@@ -1419,53 +1388,63 @@ impl MenuState {
     /// receive a changed label when the user pages with wheel or keyboard;
     /// empty Search/Saved views are explicit instead of silent blank menus.
     pub fn accessible_summary(&self, menu: &NativeMenu, rows: usize) -> String {
+        let lang = self.language;
         let intro = match self.view {
-            View::Groups => "Menu".to_owned(),
-            View::Programs if !self.search.is_empty() => format!("All Programs: {}", self.search),
-            View::Programs => "All Programs".to_owned(),
-            View::Search if self.search.is_empty() => "Find".to_owned(),
-            View::Search => format!("Find: {}", self.search),
-            View::Saved => "Saved actions".to_owned(),
+            View::Groups => lang.tr("Menu").to_owned(),
+            View::Programs if !self.search.is_empty() => {
+                lang.trf("All Programs: {}", &[&self.search])
+            }
+            View::Programs => lang.tr("All Programs").to_owned(),
+            View::Search if self.search.is_empty() => lang.tr("Find").to_owned(),
+            View::Search => lang.trf("Find: {}", &[&self.search]),
+            View::Saved => lang.tr("Saved actions").to_owned(),
         };
         let count = self.actions(menu).len();
-        let noun = if self.view == View::Programs {
+        let noun = lang.tr(if self.view == View::Programs {
             "apps"
         } else {
             "actions"
-        };
+        });
         let detail = if count == 0 {
-            match self.view {
-                View::Programs if !self.search.is_empty() => "No matching apps".to_owned(),
-                View::Programs => "No installed apps".to_owned(),
-                View::Search => "No matching actions".to_owned(),
-                View::Saved => "No saved actions".to_owned(),
-                View::Groups => "No available actions".to_owned(),
-            }
+            lang.tr(match self.view {
+                View::Programs if !self.search.is_empty() => "No matching apps",
+                View::Programs => "No installed apps",
+                View::Search => "No matching actions",
+                View::Saved => "No saved actions",
+                View::Groups => "No available actions",
+            })
+            .to_owned()
         } else if let Some((first, last, total)) = self.page_status(menu, rows) {
-            format!("Showing {noun} {first} through {last} of {total}")
+            lang.trf(
+                "Showing {noun} {first} through {last} of {total}",
+                &[&noun, &first, &last, &total],
+            )
         } else {
-            format!(
+            lang.trf(
                 "{count} available {}",
-                if count == 1 {
-                    if self.view == View::Programs {
-                        "app"
+                &[
+                    &count,
+                    &if count == 1 {
+                        lang.tr(if self.view == View::Programs {
+                            "app"
+                        } else {
+                            "action"
+                        })
                     } else {
-                        "action"
-                    }
-                } else {
-                    noun
-                }
+                        noun
+                    },
+                ],
             )
         };
-        let help = match self.view {
+        let help = lang.tr(match self.view {
             View::Programs => "Type to filter installed apps; Backspace edits; Enter opens the selected application; Escape returns to the menu",
             View::Search => "Searches programs, menu actions and recent documents, not file contents or the whole disk. Type to refine, Backspace deletes; F2 or right click saves an action",
             View::Groups => "Type to search; F2 or right click pins actions; F3 opens Saved",
             View::Saved => "F2 or right click removes saved actions; F3 returns to menu",
-        };
-        let status = self
-            .notice
-            .map_or_else(String::new, |notice| format!(" Status: {notice}."));
+        });
+        let status = self.notice.map_or_else(String::new, |notice| {
+            lang.trf(" Status: {}.", &[&lang.tr(notice)])
+        });
         format!("{intro}. {detail}. {help}{status}")
     }
 
@@ -5408,15 +5387,15 @@ mod tests {
         let style = v13_luna();
         let menu = style.menu.as_ref().unwrap();
         let state = lx4_state();
-        assert_eq!(COLUMNS_SPLIT, 144);
+        assert_eq!(COLUMNS_SPLIT, 136);
         let tiles = state.start_tiles(menu);
         let right: Vec<_> = tiles.iter().filter(|t| t.x >= COLUMNS_SPLIT).collect();
         let left: Vec<_> = tiles.iter().filter(|t| t.x < COLUMNS_SPLIT).collect();
         assert!(right.len() >= 8 && left.len() >= 4);
         for tile in &right {
-            // 160 px (was 140): a wider column for XP's longer labels.
-            assert_eq!(tile.width, 160, "{}", tile.action);
-            assert!(tile.x + tile.width <= WIDTH - 8);
+            // 174 px (was 140, then 160): XP's longest German label fits.
+            assert_eq!(tile.width, 174, "{}", tile.action);
+            assert!(tile.x + tile.width <= WIDTH - 4);
         }
         for tile in &left {
             assert!(tile.x + tile.width <= COLUMNS_SPLIT - 8, "{}", tile.action);

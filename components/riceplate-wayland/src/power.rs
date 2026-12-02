@@ -88,11 +88,11 @@ pub enum ChargeState {
 impl ChargeState {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Charging => "Charging",
-            Self::Discharging => "Discharging",
-            Self::Full => "Fully charged",
-            Self::NotCharging => "Not charging",
-            Self::Unknown => "Unknown",
+            Self::Charging => crate::ui_language::t("Charging"),
+            Self::Discharging => crate::ui_language::t("Discharging"),
+            Self::Full => crate::ui_language::t("Fully charged"),
+            Self::NotCharging => crate::ui_language::t("Not charging"),
+            Self::Unknown => crate::ui_language::t("Unknown"),
         }
     }
 }

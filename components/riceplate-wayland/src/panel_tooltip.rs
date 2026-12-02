@@ -3,6 +3,7 @@
 //! on a one-shot calloop timer (no polling) and drops it on leave or click.
 
 use crate::recipe::Hit;
+use crate::ui_language::Language;
 use chrono::NaiveDate;
 use std::time::Duration;
 
@@ -26,15 +27,20 @@ pub fn target(hit: Option<Hit>) -> Option<Target> {
     }
 }
 
-/// "Monday, November 30, 2026" (English, matching the shell's UI language).
-pub fn clock_text(date: NaiveDate) -> String {
-    date.format("%A, %B %-d, %Y").to_string()
+/// "Monday, November 30, 2026" / "Montag, 30. November 2026": the shell's
+/// UI language, from the fixed `ui_language` month/day table.
+pub fn clock_text(language: Language, date: NaiveDate) -> String {
+    language.long_date(date)
 }
 
 pub fn text(target: Target, today: NaiveDate) -> String {
+    text_in(crate::ui_language::session(), target, today)
+}
+
+pub fn text_in(language: Language, target: Target, today: NaiveDate) -> String {
     match target {
-        Target::Start => "Click here to begin".to_owned(),
-        Target::Clock => clock_text(today),
+        Target::Start => language.tr("Click here to begin").to_owned(),
+        Target::Clock => clock_text(language, today),
     }
     .chars()
     .take(MAX_TEXT)

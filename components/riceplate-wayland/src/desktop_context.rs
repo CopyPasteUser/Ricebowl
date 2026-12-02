@@ -25,11 +25,11 @@ impl Action {
     ];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Open => "Open",
-            Self::NextDisplay => "Next display",
-            Self::AllDisplays => "All displays",
-            Self::ResetPosition => "Reset position",
-            Self::Properties => "Properties",
+            Self::Open => crate::ui_language::t("Open"),
+            Self::NextDisplay => crate::ui_language::t("Next display"),
+            Self::AllDisplays => crate::ui_language::t("All displays"),
+            Self::ResetPosition => crate::ui_language::t("Reset position"),
+            Self::Properties => crate::ui_language::t("Properties"),
         }
     }
     pub fn enabled(self, multi_output: bool, can_reset: bool) -> bool {
@@ -95,14 +95,38 @@ pub fn navigate(current: Action, delta: i32, multi_output: bool, can_reset: bool
 /// NOT a filesystem stat and must not imply the target exists or is mounted.
 pub fn details(action: &str) -> (&'static str, &'static str) {
     match action {
-        "applications" => ("Application", "App launcher"),
-        "terminal" => ("Application", "Terminal launcher"),
-        "lock" => ("System action", "Lock screen"),
-        "trash" => ("Virtual folder", "Trash via Gio"),
-        "documents" => ("User folder", "Documents via Gio"),
-        "computer" => ("Virtual folder", "Computer via Gio"),
-        "network" => ("Virtual folder", "Network via Gio"),
-        _ => ("Shortcut", "Supported action"),
+        "applications" => (
+            crate::ui_language::t("Application"),
+            crate::ui_language::t("App launcher"),
+        ),
+        "terminal" => (
+            crate::ui_language::t("Application"),
+            crate::ui_language::t("Terminal launcher"),
+        ),
+        "lock" => (
+            crate::ui_language::t("System action"),
+            crate::ui_language::t("Lock screen"),
+        ),
+        "trash" => (
+            crate::ui_language::t("Virtual folder"),
+            crate::ui_language::t("Trash via Gio"),
+        ),
+        "documents" => (
+            crate::ui_language::t("User folder"),
+            crate::ui_language::t("Documents via Gio"),
+        ),
+        "computer" => (
+            crate::ui_language::t("Virtual folder"),
+            crate::ui_language::t("Computer via Gio"),
+        ),
+        "network" => (
+            crate::ui_language::t("Virtual folder"),
+            crate::ui_language::t("Network via Gio"),
+        ),
+        _ => (
+            crate::ui_language::t("Shortcut"),
+            crate::ui_language::t("Supported action"),
+        ),
     }
 }
 
@@ -129,11 +153,11 @@ pub fn root_command(action: Action) -> RootCommand {
 
 pub fn root_label(action: Action) -> &'static str {
     match root_command(action) {
-        RootCommand::ArrangeByName => "Arrange Icons By Name",
-        RootCommand::Refresh => "Refresh",
-        RootCommand::NewFolder => "New Folder",
-        RootCommand::NewTextDocument => "New Text Document",
-        RootCommand::Properties => "Properties",
+        RootCommand::ArrangeByName => crate::ui_language::t("Arrange Icons By Name"),
+        RootCommand::Refresh => crate::ui_language::t("Refresh"),
+        RootCommand::NewFolder => crate::ui_language::t("New Folder"),
+        RootCommand::NewTextDocument => crate::ui_language::t("New Text Document"),
+        RootCommand::Properties => crate::ui_language::t("Properties"),
     }
 }
 

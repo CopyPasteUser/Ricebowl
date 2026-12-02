@@ -949,7 +949,9 @@ fn validate_icons(icons: Vec<DesktopIconInput>) -> Result<Vec<DesktopIcon>, Box<
             return Err("Unsafe, unbounded or overlapping desktop icon".into());
         }
         result.push(DesktopIcon {
-            label: icon.label,
+            // P1-1: a stock label ("My Computer") is resolved by its catalog
+            // key in the session language; a custom rice label is kept.
+            label: crate::ui_language::recipe_label(crate::ui_language::session(), &icon.label),
             action: icon.action,
             x: icon.x,
             y: icon.y,

@@ -4107,7 +4107,7 @@ impl RicePlate {
         let handle = menu.handle.clone();
         self.close_task_menu();
         if self.trace_window_events {
-            eprintln!("RicePlate task menu action={}", item.label());
+            eprintln!("RicePlate task menu action={item:?}");
         }
         // Only act on a window that is still live and ready.
         let Some(task) = self
@@ -6399,7 +6399,7 @@ impl RicePlate {
                         base + 1,
                         base,
                         AccessibleRole::Button,
-                        "Open applications",
+                        ui_language::t("Open applications"),
                         Some(Target::Launcher(panel_index)),
                     ),
                     Widget::Action(index) => {
@@ -6442,7 +6442,7 @@ impl RicePlate {
                         base + 2,
                         base,
                         AccessibleRole::Button,
-                        format!("Clock {}, open calendar", self.clock),
+                        ui_language::tf("Clock {}, open calendar", &[&self.clock]),
                         Some(Target::Clock),
                     ),
                     Widget::Tasks => {
@@ -6470,7 +6470,7 @@ impl RicePlate {
                             let (label, action) = if let Some(item) = self.tray_state.item_at(slot)
                             {
                                 (
-                                    format!("System tray: {}", item.title),
+                                    ui_language::tf("System tray: {}", &[&item.title]),
                                     Some(Target::Tray(slot)),
                                 )
                             } else if self.tray_state.overflow_count() > 0 {
@@ -6495,12 +6495,14 @@ impl RicePlate {
                         let (number, label) = match placed.widget {
                             Widget::Network => (
                                 5,
-                                format!("Network: {}", self.system_status.network.label())
-                                    + &self.failed_control_note(&[ControlAction::WifiToggle]),
+                                ui_language::tf(
+                                    "Network: {}",
+                                    &[&self.system_status.network.label()],
+                                ) + &self.failed_control_note(&[ControlAction::WifiToggle]),
                             ),
                             Widget::Audio => (
                                 6,
-                                format!("Audio: {}", self.system_status.audio.label())
+                                ui_language::tf("Audio: {}", &[&self.system_status.audio.label()])
                                     + &self.failed_control_note(&[
                                         ControlAction::AudioMute,
                                         ControlAction::AudioDown,
@@ -6509,9 +6511,12 @@ impl RicePlate {
                             ),
                             Widget::Bluetooth => (
                                 8,
-                                format!("Bluetooth: {}", self.system_status.bluetooth.label()),
+                                ui_language::tf(
+                                    "Bluetooth: {}",
+                                    &[&self.system_status.bluetooth.label()],
+                                ),
                             ),
-                            _ => (7, format!("Battery: {}", self.power.label())),
+                            _ => (7, ui_language::tf("Battery: {}", &[&self.power.label()])),
                         };
                         let opens_menu = luna;
                         model.add(
@@ -6570,7 +6575,7 @@ impl RicePlate {
                 30_000,
                 ROOT,
                 AccessibleRole::Group,
-                "Desktop shortcuts",
+                ui_language::t("Desktop shortcuts"),
                 None,
             );
             for (index, icon) in self.icon_layers.iter().enumerate() {
@@ -6611,7 +6616,13 @@ impl RicePlate {
         {
             // Same enabled set and effect as the painted XDG file menu. The
             // entry key binds each action to the exact file.
-            model.add(33_000, ROOT, AccessibleRole::Menu, "File actions", None);
+            model.add(
+                33_000,
+                ROOT,
+                AccessibleRole::Menu,
+                ui_language::t("File actions"),
+                None,
+            );
             for item in desktop_file_menu::Item::ALL {
                 model.add(
                     33_100 + item.index() as u64,
@@ -6634,7 +6645,7 @@ impl RicePlate {
                     32_000,
                     ROOT,
                     AccessibleRole::Dialog,
-                    "Shortcut properties",
+                    ui_language::t("Shortcut properties"),
                     None,
                 );
                 if let Some(item) = self
@@ -6647,7 +6658,10 @@ impl RicePlate {
                         32_001,
                         32_000,
                         AccessibleRole::Label,
-                        format!("Name: {}; Type: {}; {}", item.label, kind, destination),
+                        ui_language::tf(
+                            "Name: {}; Type: {}; {}",
+                            &[&item.label, &kind, &destination],
+                        ),
                         None,
                     );
                 }
@@ -6655,7 +6669,7 @@ impl RicePlate {
                     32_900,
                     32_000,
                     AccessibleRole::Button,
-                    "Back to shortcut actions",
+                    ui_language::t("Back to shortcut actions"),
                     Some(Target::DesktopContextBack {
                         icon: menu.icon_index,
                         generation: self.context_generation,
@@ -6670,9 +6684,9 @@ impl RicePlate {
                     ROOT,
                     AccessibleRole::Menu,
                     if menu.root {
-                        "Desktop actions"
+                        ui_language::t("Desktop actions")
                     } else {
-                        "Shortcut actions"
+                        ui_language::t("Shortcut actions")
                     },
                     None,
                 );
@@ -6705,7 +6719,13 @@ impl RicePlate {
             .iter()
             .any(|layer| layer.placed.is_some())
         {
-            model.add(31_000, ROOT, AccessibleRole::Group, "Desktop widgets", None);
+            model.add(
+                31_000,
+                ROOT,
+                AccessibleRole::Group,
+                ui_language::t("Desktop widgets"),
+                None,
+            );
             for (index, layer) in self.widget_layers.iter().enumerate() {
                 if layer.placed.is_none() {
                     continue;
@@ -6717,32 +6737,38 @@ impl RicePlate {
                     .and_then(|composition| composition.widgets.get(layer.recipe_index))
                 {
                     let description = match &widget.kind {
-                        recipe::DesktopWidgetKind::Clock => format!("Time: {}", self.clock),
-                        recipe::DesktopWidgetKind::Date => {
-                            format!("Date: {}", Local::now().format("%a %d %b %Y"))
+                        recipe::DesktopWidgetKind::Clock => {
+                            ui_language::tf("Time: {}", &[&self.clock])
                         }
-                        recipe::DesktopWidgetKind::System => format!(
+                        recipe::DesktopWidgetKind::Date => ui_language::tf(
+                            "Date: {}",
+                            &[&ui_language::session().short_date(Local::now().date_naive())],
+                        ),
+                        recipe::DesktopWidgetKind::System => ui_language::tf(
                             "Network: {}, Audio: {}",
-                            self.system_status.network.label(),
-                            self.system_status.audio.label()
+                            &[
+                                &self.system_status.network.label(),
+                                &self.system_status.audio.label(),
+                            ],
                         ),
                         recipe::DesktopWidgetKind::Network => {
-                            format!("Network: {}", self.system_status.network.label())
+                            ui_language::tf("Network: {}", &[&self.system_status.network.label()])
                         }
                         recipe::DesktopWidgetKind::Audio => {
-                            format!("Audio: {}", self.system_status.audio.label())
+                            ui_language::tf("Audio: {}", &[&self.system_status.audio.label()])
                         }
                         recipe::DesktopWidgetKind::Battery => {
-                            format!("Battery: {}", self.power.label())
+                            ui_language::tf("Battery: {}", &[&self.power.label()])
                         }
-                        recipe::DesktopWidgetKind::Bluetooth => {
-                            format!("Bluetooth: {}", self.system_status.bluetooth.label())
-                        }
+                        recipe::DesktopWidgetKind::Bluetooth => ui_language::tf(
+                            "Bluetooth: {}",
+                            &[&self.system_status.bluetooth.label()],
+                        ),
                         recipe::DesktopWidgetKind::Text(value) => value.clone(),
                         recipe::DesktopWidgetKind::Action(action) => {
                             format!(
                                 "{}, {}",
-                                widget.title.as_deref().unwrap_or("Action"),
+                                widget.title.as_deref().unwrap_or(ui_language::t("Action")),
                                 self.desktop_action_state(action)
                             )
                         }
@@ -7088,9 +7114,9 @@ impl RicePlate {
                     native_menu::View::Search | native_menu::View::Programs
                 ) {
                     let label = if self.menu_state.view == native_menu::View::Programs {
-                        "Filter installed apps"
+                        ui_language::t("Filter installed apps")
                     } else {
-                        "Search applications and actions"
+                        ui_language::t("Search applications and actions")
                     };
                     model.add_text_input(
                         20_950,
@@ -7114,9 +7140,9 @@ impl RicePlate {
                     self.menu_state.flyout_columns(menu).iter().enumerate()
                 {
                     let kind = match column.kind {
-                        native_menu::FlyoutKind::Categories => "All Programs",
-                        native_menu::FlyoutKind::Programs => "Programs",
-                        native_menu::FlyoutKind::Recent => "My Recent Documents",
+                        native_menu::FlyoutKind::Categories => ui_language::t("All Programs"),
+                        native_menu::FlyoutKind::Programs => ui_language::t("Programs"),
+                        native_menu::FlyoutKind::Recent => ui_language::t("My Recent Documents"),
                     };
                     let column_id = 21_000 + column_index as u64 * 100;
                     model.add(
@@ -7130,7 +7156,10 @@ impl RicePlate {
                         let index = column.first + visible;
                         let (label, target) = match row {
                             native_menu::FlyoutRow::Category(category, count) => (
-                                format!("{} submenu, {count} programs", category.label()),
+                                ui_language::tf(
+                                    "{} submenu, {} programs",
+                                    &[&self.menu_state.category_label(*category), &count],
+                                ),
                                 Some(Target::StartFlyout(column_index as u8, index)),
                             ),
                             native_menu::FlyoutRow::App(action) => (
@@ -7172,9 +7201,9 @@ impl RicePlate {
                         20_000,
                         AccessibleRole::Button,
                         match self.menu_state.search_button_label() {
-                            "Find" => "Find applications and actions",
-                            "Clear" => "Clear search query",
-                            _ => "Back to menu groups",
+                            "Find" => ui_language::t("Find applications and actions"),
+                            "Clear" => ui_language::t("Clear search query"),
+                            _ => ui_language::t("Back to menu groups"),
                         },
                         Some(Target::MenuSearch),
                     );
@@ -7183,9 +7212,9 @@ impl RicePlate {
                         20_000,
                         AccessibleRole::Button,
                         if self.menu_state.view == native_menu::View::Saved {
-                            "Back to menu groups"
+                            ui_language::t("Back to menu groups")
                         } else {
-                            "Show saved actions"
+                            ui_language::t("Show saved actions")
                         },
                         Some(Target::MenuSaved),
                     );
@@ -7201,7 +7230,7 @@ impl RicePlate {
                         20_993,
                         20_000,
                         AccessibleRole::Button,
-                        "Lock screen (Start footer)",
+                        ui_language::t("Lock screen (Start footer)"),
                         Some(Target::MenuAction("lock".to_string())),
                     );
                     let can_logout = logout_available();
@@ -7210,9 +7239,9 @@ impl RicePlate {
                         20_000,
                         AccessibleRole::Button,
                         if can_logout {
-                            "Log off (Start footer)"
+                            ui_language::t("Log off (Start footer)")
                         } else {
-                            "Log off unavailable (Start footer)"
+                            ui_language::t("Log off unavailable (Start footer)")
                         },
                         can_logout.then(|| Target::MenuAction("logout".to_string())),
                     );
@@ -7221,7 +7250,7 @@ impl RicePlate {
                     20_999,
                     20_000,
                     AccessibleRole::Button,
-                    "Close menu",
+                    ui_language::t("Close menu"),
                     Some(Target::MenuClose),
                 );
                 if self.menu_focused {
@@ -7252,13 +7281,16 @@ impl RicePlate {
             // transient AT-SPI tree while the modal is open and compositor
             // keyboard focus still controls editing and execution.
             let (title, label) = match dialog.state.kind {
-                luna_dialog::Kind::Run => ("Run", Some("Command")),
-                luna_dialog::Kind::FileRename => ("Rename File", Some("File name")),
-                luna_dialog::Kind::FileTrash => ("Move to Recycle Bin", None),
-                luna_dialog::Kind::Help => ("Help and Support", None),
-                luna_dialog::Kind::TurnOff => ("Turn Off Computer", None),
-                luna_dialog::Kind::LogOff => ("Log Off", None),
-                luna_dialog::Kind::CloseApps => ("Waiting for programs", None),
+                luna_dialog::Kind::Run => (ui_language::t("Run"), Some(ui_language::t("Command"))),
+                luna_dialog::Kind::FileRename => (
+                    ui_language::t("Rename File"),
+                    Some(ui_language::t("File name")),
+                ),
+                luna_dialog::Kind::FileTrash => (ui_language::t("Move to Recycle Bin"), None),
+                luna_dialog::Kind::Help => (ui_language::t("Help and Support"), None),
+                luna_dialog::Kind::TurnOff => (ui_language::t("Turn Off Computer"), None),
+                luna_dialog::Kind::LogOff => (ui_language::t("Log Off"), None),
+                luna_dialog::Kind::CloseApps => (ui_language::t("Waiting for programs"), None),
             };
             model.add(60_000, ROOT, AccessibleRole::Dialog, title, None);
             if dialog.state.is_session() {
@@ -7269,12 +7301,15 @@ impl RicePlate {
                     let name = match dialog.state.availability(choice) {
                         luna_dialog::Avail::Enabled => choice.label().to_owned(),
                         luna_dialog::Avail::NeedsAuth => {
-                            format!("{} (asks for authorization)", choice.label())
+                            ui_language::tf("{} (asks for authorization)", &[&choice.label()])
                         }
-                        luna_dialog::Avail::Loading => format!("{} (checking)", choice.label()),
-                        luna_dialog::Avail::Disabled(reason) => {
-                            format!("{} (unavailable: {reason})", choice.label())
+                        luna_dialog::Avail::Loading => {
+                            ui_language::tf("{} (checking)", &[&choice.label()])
                         }
+                        luna_dialog::Avail::Disabled(reason) => ui_language::tf(
+                            "{} (unavailable: {})",
+                            &[&choice.label(), &ui_language::t(reason)],
+                        ),
                     };
                     let usable = dialog.state.availability(choice).usable();
                     model.add(
@@ -7312,7 +7347,7 @@ impl RicePlate {
                         60_201,
                         60_000,
                         AccessibleRole::Button,
-                        "Cancel",
+                        ui_language::t("Cancel"),
                         Some(Target::DialogCancel(dialog.state.kind)),
                     );
                 }
@@ -7336,28 +7371,31 @@ impl RicePlate {
                 40_000,
                 ROOT,
                 AccessibleRole::Dialog,
-                format!("Calendar {}", self.calendar_state.month.format("%B %Y")),
+                ui_language::tf(
+                    "Calendar {}",
+                    &[&ui_language::session().month_year(self.calendar_state.month, false)],
+                ),
                 None,
             );
             model.add(
                 40_100,
                 40_000,
                 AccessibleRole::Button,
-                "Previous month",
+                ui_language::t("Previous month"),
                 Some(Target::CalendarPrevious),
             );
             model.add(
                 40_101,
                 40_000,
                 AccessibleRole::Button,
-                "Next month",
+                ui_language::t("Next month"),
                 Some(Target::CalendarNext),
             );
             model.add(
                 40_102,
                 40_000,
                 AccessibleRole::Button,
-                "Go to today",
+                ui_language::t("Go to today"),
                 Some(Target::CalendarToday),
             );
             for (index, (day, in_month)) in self.calendar_state.cells().iter().enumerate() {
@@ -7368,9 +7406,17 @@ impl RicePlate {
                     AccessibleRole::Button,
                     format!(
                         "{}{}{}",
-                        day.format("%A %d %B %Y"),
-                        if selected { ", selected" } else { "" },
-                        if !in_month { ", adjacent month" } else { "" }
+                        ui_language::session().day_name(*day),
+                        if selected {
+                            ui_language::t(", selected")
+                        } else {
+                            ""
+                        },
+                        if !in_month {
+                            ui_language::t(", adjacent month")
+                        } else {
+                            ""
+                        }
                     ),
                     Some(Target::CalendarDay(*day)),
                 );
@@ -7400,7 +7446,7 @@ impl RicePlate {
                     51_000,
                     AccessibleRole::MenuItem,
                     if row.label.is_empty() {
-                        "Separator".to_string()
+                        ui_language::t("Separator").to_string()
                     } else {
                         row.label.clone()
                     },
@@ -7411,28 +7457,28 @@ impl RicePlate {
                 51_900,
                 51_000,
                 AccessibleRole::Button,
-                "Back",
+                ui_language::t("Back"),
                 Some(Target::TrayMenuBack),
             );
             model.add(
                 51_901,
                 51_000,
                 AccessibleRole::Button,
-                "Previous page",
+                ui_language::t("Previous page"),
                 Some(Target::TrayMenuPage(-1)),
             );
             model.add(
                 51_902,
                 51_000,
                 AccessibleRole::Button,
-                "Next page",
+                ui_language::t("Next page"),
                 Some(Target::TrayMenuPage(1)),
             );
             model.add(
                 51_903,
                 51_000,
                 AccessibleRole::Button,
-                "Close tray menu",
+                ui_language::t("Close tray menu"),
                 Some(Target::TrayMenuClose),
             );
             if self.tray_popup_focused {
@@ -7443,7 +7489,7 @@ impl RicePlate {
                 50_000,
                 ROOT,
                 AccessibleRole::Dialog,
-                "System tray overflow",
+                ui_language::t("System tray overflow"),
                 None,
             );
             for index in self.tray_popup_state.first
@@ -7462,21 +7508,21 @@ impl RicePlate {
                 50_900,
                 50_000,
                 AccessibleRole::Button,
-                "Previous tray page",
+                ui_language::t("Previous tray page"),
                 Some(Target::TrayPopupPage(-1)),
             );
             model.add(
                 50_901,
                 50_000,
                 AccessibleRole::Button,
-                "Next tray page",
+                ui_language::t("Next tray page"),
                 Some(Target::TrayPopupPage(1)),
             );
             model.add(
                 50_902,
                 50_000,
                 AccessibleRole::Button,
-                "Close tray",
+                ui_language::t("Close tray"),
                 Some(Target::TrayPopupClose),
             );
             if self.tray_popup_focused {
@@ -9836,7 +9882,7 @@ impl RicePlate {
 
     fn desktop_action_state(&self, action: &str) -> &'static str {
         let Some(control) = ControlAction::from_id(action) else {
-            return "Press Enter or click";
+            return ui_language::t("Press Enter or click");
         };
         ControlFeedback::snapshot(
             control,
@@ -9857,40 +9903,46 @@ impl RicePlate {
             return;
         };
         let (title, lines) = match &widget.kind {
-            recipe::DesktopWidgetKind::Clock => ("Clock", vec![self.clock.clone()]),
+            recipe::DesktopWidgetKind::Clock => (ui_language::t("Clock"), vec![self.clock.clone()]),
             recipe::DesktopWidgetKind::Date => (
-                "Date",
+                ui_language::t("Date"),
                 vec![
-                    Local::now().format("%a %d %b").to_string(),
+                    ui_language::session()
+                        .short_date(Local::now().date_naive())
+                        .rsplit_once(' ')
+                        .map_or_else(String::new, |(day, _)| day.to_owned()),
                     Local::now().format("%Y").to_string(),
                 ],
             ),
             recipe::DesktopWidgetKind::System => (
-                "System",
+                ui_language::t("System"),
                 vec![
-                    format!("Network: {}", self.system_status.network.label()),
-                    format!("Audio: {}", self.system_status.audio.label()),
+                    ui_language::tf("Network: {}", &[&self.system_status.network.label()]),
+                    ui_language::tf("Audio: {}", &[&self.system_status.audio.label()]),
                 ],
             ),
             recipe::DesktopWidgetKind::Network => (
-                widget.title.as_deref().unwrap_or("Network"),
+                widget.title.as_deref().unwrap_or(ui_language::t("Network")),
                 vec![self.system_status.network.label().to_string()],
             ),
             recipe::DesktopWidgetKind::Audio => (
-                widget.title.as_deref().unwrap_or("Audio"),
+                widget.title.as_deref().unwrap_or(ui_language::t("Audio")),
                 vec![self.system_status.audio.label().to_string()],
             ),
             recipe::DesktopWidgetKind::Battery => (
-                widget.title.as_deref().unwrap_or("Battery"),
+                widget.title.as_deref().unwrap_or(ui_language::t("Battery")),
                 vec![self.power.label().to_string()],
             ),
             recipe::DesktopWidgetKind::Bluetooth => (
-                widget.title.as_deref().unwrap_or("Bluetooth"),
+                widget
+                    .title
+                    .as_deref()
+                    .unwrap_or(ui_language::t("Bluetooth")),
                 vec![self.system_status.bluetooth.label().to_string()],
             ),
-            recipe::DesktopWidgetKind::Text(value) => ("Text", vec![value.clone()]),
+            recipe::DesktopWidgetKind::Text(value) => (ui_language::t("Text"), vec![value.clone()]),
             recipe::DesktopWidgetKind::Action(action) => (
-                widget.title.as_deref().unwrap_or("Action"),
+                widget.title.as_deref().unwrap_or(ui_language::t("Action")),
                 vec![
                     action.replace('-', " "),
                     self.desktop_action_state(action).to_string(),
@@ -10791,8 +10843,9 @@ impl RicePlate {
                 });
             }
             (luna_popups::Kind::Volume, None) => {
-                card.sinks =
-                    system_status::SinkList::Unavailable("Audio status service not running".into());
+                card.sinks = system_status::SinkList::Unavailable(
+                    ui_language::t("Audio status service not running").into(),
+                );
             }
             (luna_popups::Kind::Bluetooth, Some(sender)) => {
                 std::thread::spawn(move || {
@@ -10803,7 +10856,9 @@ impl RicePlate {
                 });
             }
             (luna_popups::Kind::Bluetooth, None) => {
-                card.bluetooth = bluetooth::State::Unavailable("Status service not running".into());
+                card.bluetooth = bluetooth::State::Unavailable(
+                    ui_language::t("Status service not running").into(),
+                );
             }
             _ => {}
         }
@@ -10844,7 +10899,7 @@ impl RicePlate {
             return;
         }
         let Some(sender) = self.status_sender.clone() else {
-            card.sink_error = Some("Audio status service not running".into());
+            card.sink_error = Some(ui_language::t("Audio status service not running").into());
             return;
         };
         card.sink_pending = Some(sink.target.clone());
@@ -10997,7 +11052,7 @@ impl RicePlate {
         let Some(sender) = self.status_sender.clone() else {
             if let Some(card) = self.luna_card.as_mut() {
                 card.wifi = luna_popups::WifiList::Unavailable(
-                    "Network status service is not running".into(),
+                    ui_language::t("Network status service is not running").into(),
                 );
             }
             return;
@@ -11457,10 +11512,10 @@ impl RicePlate {
                 format!(
                     ", {} {}",
                     match action {
-                        ControlAction::WifiToggle => "Wi-Fi change",
+                        ControlAction::WifiToggle => ui_language::t("Wi-Fi change"),
                         ControlAction::AudioMute => "mute",
                         ControlAction::AudioDown | ControlAction::AudioUp => "volume change",
-                        ControlAction::BluetoothToggle => "Bluetooth change",
+                        ControlAction::BluetoothToggle => ui_language::t("Bluetooth change"),
                     },
                     state.accessibility_label()
                 )
@@ -12318,7 +12373,7 @@ fn paint_panel_pointer(
                     style
                         .launcher
                         .as_ref()
-                        .map_or("Apps", |item| item.label.as_str())
+                        .map_or(ui_language::t("Apps"), |item| item.label.as_str())
                 };
                 let label_width = rice_text_width(launcher_label, style);
                 let label_x =
@@ -12976,7 +13031,7 @@ fn paint_tray_popup(
         height,
         12,
         13,
-        &format!("Tray icons ({})", tray_state.entries.len()),
+        &ui_language::tf("Tray icons ({})", &[&tray_state.entries.len()]),
         style.foreground,
         style,
     );
@@ -13088,7 +13143,11 @@ fn paint_tray_popup(
         height,
         169,
         216,
-        if next { "Next >" } else { "Last page" },
+        if next {
+            ui_language::t("Next >")
+        } else {
+            ui_language::t("Last page")
+        },
         fg,
         style,
     );
@@ -13164,14 +13223,11 @@ fn luna_status_rows(
             let mut rows = luna_popups::network_rows(status, card);
             rows.push(luna_control_row(
                 luna_popups::ID_NET_TOGGLE,
-                &format!(
-                    "Turn Wi-Fi {}",
-                    if status.wifi == system_status::WifiRadio::Enabled {
-                        "off"
-                    } else {
-                        "on"
-                    }
-                ),
+                ui_language::t(if status.wifi == system_status::WifiRadio::Enabled {
+                    "Turn Wi-Fi off"
+                } else {
+                    "Turn Wi-Fi on"
+                }),
                 ControlAction::WifiToggle,
                 status,
                 status.wifi == system_status::WifiRadio::Enabled,
@@ -13179,35 +13235,44 @@ fn luna_status_rows(
             ));
             rows.push(row(
                 luna_popups::ID_NET_LINK,
-                "Network Connections...".into(),
+                ui_language::t("Network Connections...").into(),
                 true,
                 false,
             ));
-            Some(("Wireless Networks", rows))
+            Some((ui_language::t("Wireless Networks"), rows))
         }
         Widget::Audio => {
             let mute = luna_control_row(
                 luna_popups::ID_MUTE,
-                "Mute",
+                ui_language::t("Mute"),
                 ControlAction::AudioMute,
                 status,
                 status.audio == Audio::Muted,
                 &feedback,
             );
             Some((
-                "Volume",
+                ui_language::t("Volume"),
                 luna_popups::volume_rows(status, card, mute.label, mute.enabled),
             ))
         }
-        Widget::Bluetooth => Some(("Bluetooth", luna_popups::bluetooth_rows(card))),
-        Widget::Battery if luna_popups::power_popup_available(power) => {
-            Some(("Power Meter", luna_popups::power_rows(card.power.as_ref())))
-        }
+        Widget::Bluetooth => Some((
+            ui_language::t("Bluetooth"),
+            luna_popups::bluetooth_rows(card),
+        )),
+        Widget::Battery if luna_popups::power_popup_available(power) => Some((
+            ui_language::t("Power Meter"),
+            luna_popups::power_rows(card.power.as_ref()),
+        )),
         Widget::Clock => Some((
-            "Date and Time",
+            ui_language::t("Date and Time"),
             vec![
                 row(107, "Adjust Date/Time...".into(), true, false),
-                row(108, "Taskbar Properties...".into(), true, false),
+                row(
+                    108,
+                    ui_language::t("Taskbar Properties...").into(),
+                    true,
+                    false,
+                ),
             ],
         )),
         _ => None,
@@ -13379,7 +13444,7 @@ fn paint_tray_menu(canvas: &mut [u8], style: &PanelStyle, popup: &tray::MenuPopu
         if popup.first > 0 {
             "< Previous"
         } else {
-            "First page"
+            ui_language::t("First page")
         },
         fg,
         style,
@@ -13391,9 +13456,9 @@ fn paint_tray_menu(canvas: &mut [u8], style: &PanelStyle, popup: &tray::MenuPopu
         169,
         216,
         if popup.first + tray::POPUP_ROWS < popup.rows().len() {
-            "Next >"
+            ui_language::t("Next >")
         } else {
-            "Last page"
+            ui_language::t("Last page")
         },
         fg,
         style,
@@ -13646,10 +13711,10 @@ fn menu_control_presentation(
             format!("{label} ({})", control.state_label(visual.status)),
             false,
         ),
-        ControlFeedback::Applying => (format!("Wait: {label}"), true),
-        ControlFeedback::Busy => (format!("Busy: {label}"), true),
+        ControlFeedback::Applying => (ui_language::tf("Wait: {label}", &[&label]), true),
+        ControlFeedback::Busy => (ui_language::tf("Busy: {label}", &[&label]), true),
         ControlFeedback::Unavailable => (format!("N/A: {label}"), true),
-        ControlFeedback::Failed => (format!("Retry: {label}"), false),
+        ControlFeedback::Failed => (ui_language::tf("Retry: {label}", &[&label]), false),
     }
 }
 
@@ -13666,9 +13731,9 @@ fn paint_compact_menu(
 
 fn menu_query_prefix(view: native_menu::View) -> &'static str {
     if view == native_menu::View::Programs {
-        "Filter: "
+        ui_language::t("Filter: ")
     } else {
-        "Find: "
+        ui_language::t("Find: ")
     }
 }
 
@@ -13784,9 +13849,9 @@ fn paint_compact_menu_state(
     fill_rect(canvas, width, height, 0, 0, width, 32, header);
     let heading = match state.view {
         native_menu::View::Groups => menu.title.as_str(),
-        native_menu::View::Programs => "All Programs",
-        native_menu::View::Search => "Find applications & actions",
-        native_menu::View::Saved => "Saved actions",
+        native_menu::View::Programs => ui_language::t("All Programs"),
+        native_menu::View::Search => ui_language::t("Find applications & actions"),
+        native_menu::View::Saved => ui_language::t("Saved actions"),
     };
     let heading_limit =
         width.saturating_sub(native_menu::HEADER_ACTIONS_WIDTH + 8) / (8 * style.font_scale);
@@ -13834,16 +13899,16 @@ fn paint_compact_menu_state(
     if actions.is_empty() {
         let label = if state.view == native_menu::View::Programs {
             if state.search.is_empty() {
-                "No installed apps"
+                ui_language::t("No installed apps")
             } else {
-                "No matching apps"
+                ui_language::t("No matching apps")
             }
         } else if state.view == native_menu::View::Saved {
-            "No saved actions"
+            ui_language::t("No saved actions")
         } else if state.view == native_menu::View::Search {
-            "No matching actions"
+            ui_language::t("No matching actions")
         } else {
-            "No actions"
+            ui_language::t("No actions")
         };
         draw_rice_text(
             canvas,
@@ -13905,15 +13970,15 @@ fn paint_compact_menu_state(
     let footer_y = height - native_menu::COMPACT_FOOTER_HEIGHT;
     fill_rect(canvas, width, height, 0, footer_y, width, 1, header);
     let footnote = if let Some(notice) = state.notice {
-        notice.to_owned()
+        ui_language::t(notice).to_owned()
     } else if state.view == native_menu::View::Search {
-        format!("Find: {}", state.search)
+        ui_language::tf("Find: {}", &[&state.search])
     } else if state.view == native_menu::View::Programs && !state.search.is_empty() {
-        format!("Filter: {}", state.search)
+        ui_language::tf("Filter: {}", &[&state.search])
     } else if state.view == native_menu::View::Programs && actions.is_empty() {
-        "Esc: back".to_owned()
+        ui_language::t("Esc: back").to_owned()
     } else if actions.is_empty() {
-        "Esc: close".to_owned()
+        ui_language::t("Esc: close").to_owned()
     } else if state.view == native_menu::View::Programs {
         format!(
             "{}-{} / {}  Esc: back",
@@ -14152,7 +14217,7 @@ fn paint_menu_state(
             height,
             content_x,
             91,
-            &format!("Find: {}", state.search),
+            &ui_language::tf("Find: {}", &[&state.search]),
             fg,
             style,
         );
@@ -14164,12 +14229,14 @@ fn paint_menu_state(
             content_x,
             91,
             &if state.search.is_empty() {
-                format!("All Programs ({})", state.apps.len())
+                ui_language::tf("All Programs ({})", &[&state.apps.len()])
             } else {
-                format!(
+                ui_language::tf(
                     "Matches: {}  {}",
-                    state.actions(menu).len(),
-                    state.search.chars().take(16).collect::<String>()
+                    &[
+                        &state.actions(menu).len(),
+                        &state.search.chars().take(16).collect::<String>(),
+                    ],
                 )
             },
             fg,
@@ -14182,7 +14249,7 @@ fn paint_menu_state(
             height,
             content_x,
             91,
-            &format!("Saved actions: {}", state.actions(menu).len()),
+            &ui_language::tf("Saved actions: {}", &[&state.actions(menu).len()]),
             fg,
             style,
         );
@@ -14240,13 +14307,13 @@ fn paint_menu_state(
             }
             if section.items.is_empty() {
                 let empty = match section.kind {
-                    recipe::MenuContentKind::Favorites => "No favorites yet",
+                    recipe::MenuContentKind::Favorites => ui_language::t("No favorites yet"),
                     recipe::MenuContentKind::AppsList | recipe::MenuContentKind::AppsGrid => {
-                        "No installed apps"
+                        ui_language::t("No installed apps")
                     }
-                    recipe::MenuContentKind::Actions => "No actions",
-                    recipe::MenuContentKind::Pinned => "No pinned items",
-                    recipe::MenuContentKind::Frequent => "No programs yet",
+                    recipe::MenuContentKind::Actions => ui_language::t("No actions"),
+                    recipe::MenuContentKind::Pinned => ui_language::t("No pinned items"),
+                    recipe::MenuContentKind::Frequent => ui_language::t("No programs yet"),
                 };
                 draw_rice_text(
                     canvas,
@@ -14399,14 +14466,14 @@ fn paint_menu_state(
                 135,
                 if state.view == native_menu::View::Programs {
                     if state.search.is_empty() {
-                        "No installed apps"
+                        ui_language::t("No installed apps")
                     } else {
-                        "No matching apps"
+                        ui_language::t("No matching apps")
                     }
                 } else if state.view == native_menu::View::Saved {
-                    "No saved actions"
+                    ui_language::t("No saved actions")
                 } else {
-                    "No matching actions"
+                    ui_language::t("No matching actions")
                 },
                 fg,
                 style,
@@ -14441,7 +14508,7 @@ fn paint_menu_state(
                 let pending = recipe::START_MENU_ACTIONS.contains(&action)
                     && !state.action_available(action, logout_available());
                 let base_label = if action == "logout" && !logout_available() {
-                    Cow::Borrowed("Log out (unavailable)")
+                    Cow::Borrowed(ui_language::t("Log out (unavailable)"))
                 } else if pending {
                     Cow::Owned(format!("{} (unavailable)", state.label(action)))
                 } else {
@@ -14508,7 +14575,7 @@ fn paint_menu_state(
         let caption = |x: u32, value: &str, color: u32, canvas: &mut [u8]| {
             draw_rice_text(canvas, width, height, x, height - 16, value, color, style);
         };
-        caption(31, "Lock", header_fg, canvas);
+        caption(31, ui_language::t("Lock"), header_fg, canvas);
         let logout_fg = if logout_available() {
             header_fg
         } else {
@@ -14516,22 +14583,22 @@ fn paint_menu_state(
         };
         if menu.start.is_some() {
             // XP footer wording (LX3); each opens a confirmation dialog.
-            caption(109, "Log Off", logout_fg, canvas);
-            caption(196, "Turn Off Computer", header_fg, canvas);
+            caption(109, ui_language::t("Log Off"), logout_fg, canvas);
+            caption(196, ui_language::t("Turn Off Computer"), header_fg, canvas);
         } else {
-            caption(109, "Log off", logout_fg, canvas);
-            caption(261, "Close", header_fg, canvas);
+            caption(109, ui_language::t("Log off"), logout_fg, canvas);
+            caption(261, ui_language::t("Close"), header_fg, canvas);
         }
         // Moving real controls into the footer must not silently remove the
         // action feedback / keyboard discovery it previously provided. The
         // left shelf has a free strip above its first action; bound text to
         // the pane so it cannot paint across the system column.
-        let status = state.notice.unwrap_or(match state.view {
-            native_menu::View::Programs => "Enter open  Esc back",
-            native_menu::View::Search => "Find  F2 Pin",
+        let status = ui_language::t(state.notice.unwrap_or(match state.view {
+            native_menu::View::Programs => ui_language::t("Enter open  Esc back"),
+            native_menu::View::Search => ui_language::t("Find  F2 Pin"),
             native_menu::View::Saved => "F2 Remove  F3 Back",
             native_menu::View::Groups => "F2 Pin  F3 Saved",
-        });
+        }));
         let page = state
             .page_status(menu, native_menu::VISIBLE_ACTIONS)
             .map(|(start, end, total)| format!("{start}-{end}/{total}"));
@@ -14569,15 +14636,15 @@ fn paint_menu_state(
     let page = state
         .page_status(menu, native_menu::VISIBLE_ACTIONS)
         .map(|(first, last, total)| format!("{first}-{last}/{total}"));
-    let hint = state
-        .notice
-        .unwrap_or(if state.view == native_menu::View::Programs {
-            "Enter: open  Esc: back"
+    let hint = ui_language::t(state.notice.unwrap_or(
+        if state.view == native_menu::View::Programs {
+            ui_language::t("Enter: open  Esc: back")
         } else if page.is_some() {
             "Find  Right/F2 Pin"
         } else {
             "Find  Right/F2 Pin  F3 Saved"
-        });
+        },
+    ));
     let glyph_width = 8 * style.font_scale;
     let hint_limit = if luna_columns {
         (width.saturating_sub(90) / glyph_width).min(28)
@@ -14618,7 +14685,7 @@ fn paint_menu_state(
             height,
             width - 62,
             height - 16,
-            "Close",
+            ui_language::t("Close"),
             header_fg,
             style,
         );
@@ -14651,11 +14718,11 @@ fn luna_dialog_layout(
 fn luna_dialog_primary_label(kind: luna_dialog::Kind) -> &'static str {
     match kind {
         luna_dialog::Kind::Run => "OK",
-        luna_dialog::Kind::Help => "Close",
-        luna_dialog::Kind::FileRename => "Rename",
-        luna_dialog::Kind::FileTrash => "Trash",
+        luna_dialog::Kind::Help => ui_language::t("Close"),
+        luna_dialog::Kind::FileRename => ui_language::t("Rename"),
+        luna_dialog::Kind::FileTrash => ui_language::t("Trash"),
         luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff | luna_dialog::Kind::CloseApps => {
-            "Cancel"
+            ui_language::t("Cancel")
         }
     }
 }
@@ -14678,9 +14745,9 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
         18,
         15,
         match state.kind {
-            luna_dialog::Kind::TurnOff => "Turn off computer",
-            luna_dialog::Kind::CloseApps => "Waiting for programs",
-            _ => "Log Off RiceBowl",
+            luna_dialog::Kind::TurnOff => ui_language::t("Turn off computer"),
+            luna_dialog::Kind::CloseApps => ui_language::t("Waiting for programs"),
+            _ => ui_language::t("Log Off RiceBowl"),
         },
         0xffff_ffff,
         style,
@@ -14690,7 +14757,16 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
     let choices = state.choices();
     if state.kind == luna_dialog::Kind::CloseApps {
         // P0-4: the programs that did not close when asked, as a plain list.
-        draw_rice_text(canvas, w, h, 18, 56, "Waiting for:", 0xffff_ffff, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            18,
+            56,
+            ui_language::t("Waiting for:"),
+            0xffff_ffff,
+            style,
+        );
         let lines = window_close::dialog_lines(&state.waiting);
         for (row, line) in lines.iter().enumerate() {
             draw_rice_text(
@@ -14715,7 +14791,16 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
         }
         fill_rounded_rect(canvas, w, h, end_x, 188, 82, 30, 3, 0xff00_3c74);
         fill_rounded_rect(canvas, w, h, end_x + 1, 189, 80, 28, 3, shade);
-        draw_rice_text(canvas, w, h, end_x + 12, 198, "End Now", 0xff10_2849, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            end_x + 12,
+            198,
+            ui_language::t("End Now"),
+            0xff10_2849,
+            style,
+        );
     }
     for (index, &choice) in choices.iter().enumerate() {
         if choice == Choice::Cancel || state.kind == luna_dialog::Kind::CloseApps {
@@ -14830,7 +14915,16 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
     }
     fill_rounded_rect(canvas, w, h, 346, 188, 78, 30, 3, 0xff00_3c74);
     fill_rounded_rect(canvas, w, h, 347, 189, 76, 28, 3, shade);
-    draw_rice_text(canvas, w, h, 358, 198, "Cancel", 0xff10_2849, style);
+    draw_rice_text(
+        canvas,
+        w,
+        h,
+        358,
+        198,
+        ui_language::t("Cancel"),
+        0xff10_2849,
+        style,
+    );
 }
 
 fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog::State) {
@@ -14851,10 +14945,10 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
         15,
         14,
         match state.kind {
-            luna_dialog::Kind::Run => "Run",
-            luna_dialog::Kind::Help => "Help and Support",
-            luna_dialog::Kind::FileRename => "Rename File",
-            luna_dialog::Kind::FileTrash => "Move to Recycle Bin",
+            luna_dialog::Kind::Run => ui_language::t("Run"),
+            luna_dialog::Kind::Help => ui_language::t("Help and Support"),
+            luna_dialog::Kind::FileRename => ui_language::t("Rename File"),
+            luna_dialog::Kind::FileTrash => ui_language::t("Move to Recycle Bin"),
             luna_dialog::Kind::TurnOff
             | luna_dialog::Kind::LogOff
             | luna_dialog::Kind::CloseApps => "",
@@ -14880,9 +14974,9 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 118,
                 68,
                 if state.kind == luna_dialog::Kind::Run {
-                    "Type a program name."
+                    ui_language::t("Type a program name.")
                 } else {
-                    "Edit the file name below."
+                    ui_language::t("Edit the file name below.")
                 },
                 0xff17_315c,
                 style,
@@ -14894,9 +14988,9 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 118,
                 87,
                 if state.kind == luna_dialog::Kind::Run {
-                    "No shell expansion."
+                    ui_language::t("No shell expansion.")
                 } else {
-                    "Existing files are protected."
+                    ui_language::t("Existing files are protected.")
                 },
                 0xff4d_6284,
                 style,
@@ -14908,9 +15002,9 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 118,
                 104,
                 if state.kind == luna_dialog::Kind::Run {
-                    "Open:"
+                    ui_language::t("Open:")
                 } else {
-                    "Name:"
+                    ui_language::t("Name:")
                 },
                 0xff17_315c,
                 style,
@@ -14955,13 +15049,13 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 fill_rect(canvas, w, h, 128 + a, 138, (b - a).max(1), 1, 0xff19_61bb);
             }
             fill_rect(canvas, w, h, 128 + view.caret_x, 120, 2, 16, 0xff10_2849);
-            let notice = state
-                .notice
-                .unwrap_or(if state.kind == luna_dialog::Kind::Run {
-                    "Executes a command directly as your user."
+            let notice = ui_language::t(state.notice.unwrap_or(
+                if state.kind == luna_dialog::Kind::Run {
+                    ui_language::t("Executes a command directly as your user.")
                 } else {
-                    "Rename stays within the Desktop; no overwrite."
-                });
+                    ui_language::t("Rename stays within the Desktop; no overwrite.")
+                },
+            ));
             draw_rice_text(
                 canvas,
                 w,
@@ -14984,7 +15078,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 h,
                 25,
                 72,
-                "Move this item to the Recycle Bin?",
+                ui_language::t("Move this item to the Recycle Bin?"),
                 0xff17_315c,
                 style,
             );
@@ -14996,9 +15090,11 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 h,
                 25,
                 136,
-                state
-                    .notice
-                    .unwrap_or("Gio manages Trash. Cancel leaves the item intact."),
+                ui_language::t(
+                    state
+                        .notice
+                        .unwrap_or("Gio manages Trash. Cancel leaves the item intact."),
+                ),
                 if state.notice.is_some() {
                     0xffb2_302e
                 } else {
@@ -15010,12 +15106,12 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
         luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff | luna_dialog::Kind::CloseApps => {}
         luna_dialog::Kind::Help => {
             for (line, text) in [
-                "Start menu: All Programs lists installed apps.",
-                "Find searches real desktop entries and actions.",
-                "F2 pins an action; F3 opens Saved.",
-                "Double-click a shortcut to open it.",
-                "Right-click a shortcut for display options.",
-                "Run starts typed commands without a shell.",
+                ui_language::t("Start menu: All Programs lists installed apps."),
+                ui_language::t("Find searches real desktop entries and actions."),
+                ui_language::t("F2 pins an action; F3 opens Saved."),
+                ui_language::t("Double-click a shortcut to open it."),
+                ui_language::t("Right-click a shortcut for display options."),
+                ui_language::t("Run starts typed commands without a shell."),
             ]
             .iter()
             .enumerate()
@@ -15036,7 +15132,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
     let primary = luna_dialog_primary_label(state.kind);
     for (x, label, hit) in [
         (260, primary, luna_dialog::Hit::Accept),
-        (346, "Cancel", luna_dialog::Hit::Cancel),
+        (346, ui_language::t("Cancel"), luna_dialog::Hit::Cancel),
     ] {
         if state.kind == luna_dialog::Kind::Help && hit == luna_dialog::Hit::Cancel {
             continue;
@@ -15054,13 +15150,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
             canvas,
             w,
             h,
-            x + match label {
-                "Cancel" => 12,
-                "Close" => 16,
-                "Rename" => 18,
-                "Trash" => 22,
-                _ => 30,
-            },
+            x + 78_u32.saturating_sub(luna_dialog_text_width(style, label)) / 2,
             198,
             label,
             0xffff_ffff,
@@ -15128,9 +15218,9 @@ fn paint_file_context(canvas: &mut [u8], style: &PanelStyle, menu: &FileContextV
         12,
         11,
         if menu.properties.is_some() {
-            "File Properties"
+            ui_language::t("File Properties")
         } else {
-            "Desktop File"
+            ui_language::t("Desktop File")
         },
         0xffff_ffff,
         style,
@@ -15138,17 +15228,17 @@ fn paint_file_context(canvas: &mut [u8], style: &PanelStyle, menu: &FileContextV
     if let Some(properties) = menu.properties.as_ref() {
         let name: String = properties.name.to_string_lossy().chars().take(29).collect();
         let kind = match properties.kind {
-            desktop_layout::inventory::Kind::File => "File",
-            desktop_layout::inventory::Kind::Directory => "Folder",
-            desktop_layout::inventory::Kind::DesktopFile => "Launcher (inert)",
-            desktop_layout::inventory::Kind::Symlink => "Symbolic link (inert)",
+            desktop_layout::inventory::Kind::File => ui_language::t("File"),
+            desktop_layout::inventory::Kind::Directory => ui_language::t("Folder"),
+            desktop_layout::inventory::Kind::DesktopFile => ui_language::t("Launcher (inert)"),
+            desktop_layout::inventory::Kind::Symlink => ui_language::t("Symbolic link (inert)"),
         };
         for (index, line) in [
-            format!("Name: {name}"),
-            format!("Type: {kind}"),
-            format!("Size: {} bytes", properties.size),
-            format!("Owner: UID {}", properties.owner_uid),
-            format!("Mode: {:o}", properties.mode & 0o7777),
+            ui_language::tf("Name: {name}", &[&name]),
+            ui_language::tf("Type: {kind}", &[&kind]),
+            ui_language::tf("Size: {} bytes", &[&properties.size]),
+            ui_language::tf("Owner: UID {}", &[&properties.owner_uid]),
+            ui_language::tf("Mode: {}", &[&format!("{:o}", properties.mode & 0o7777)]),
         ]
         .iter()
         .enumerate()
@@ -15184,7 +15274,7 @@ fn paint_file_context(canvas: &mut [u8], style: &PanelStyle, menu: &FileContextV
             h,
             16,
             desktop_file_menu::BACK_ROW + 8,
-            "Back",
+            ui_language::t("Back"),
             if menu.back_hovered {
                 0xffff_ffff
             } else {
@@ -15222,7 +15312,16 @@ fn paint_file_context(canvas: &mut [u8], style: &PanelStyle, menu: &FileContextV
         draw_rice_text(canvas, w, h, 16, y + 8, item.label(), color, style);
     }
     if let Some(notice) = menu.notice {
-        draw_rice_text(canvas, w, h, 12, 200, notice, 0xffb2_302e, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            12,
+            200,
+            ui_language::t(notice),
+            0xffb2_302e,
+            style,
+        );
     }
 }
 
@@ -15320,11 +15419,11 @@ fn paint_desktop_context(
         12,
         11,
         if properties {
-            "Properties"
+            ui_language::t("Properties")
         } else if root {
-            "Desktop"
+            ui_language::t("Desktop")
         } else {
-            "Shortcut"
+            ui_language::t("Shortcut")
         },
         0xffff_ffff,
         style,
@@ -15332,11 +15431,29 @@ fn paint_desktop_context(
     if properties {
         // Bounded, read-only metadata for validated actions; no stat calls,
         // untrusted command strings or guessed file targets.
-        let (label, action) = details.unwrap_or(("Unknown", ""));
+        let (label, action) = details.unwrap_or((ui_language::t("Unknown"), ""));
         let (kind, target) = desktop_context::details(action);
-        draw_rice_text(canvas, w, h, 12, 48, "Name:", 0xff1d_273d, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            12,
+            48,
+            ui_language::t("Name:"),
+            0xff1d_273d,
+            style,
+        );
         draw_rice_text(canvas, w, h, 68, 48, label, 0xff1d_273d, style);
-        draw_rice_text(canvas, w, h, 12, 82, "Type:", 0xff1d_273d, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            12,
+            82,
+            ui_language::t("Type:"),
+            0xff1d_273d,
+            style,
+        );
         draw_rice_text(canvas, w, h, 68, 82, kind, 0xff1d_273d, style);
         draw_rice_text(canvas, w, h, 12, 116, target, 0xff1d_273d, style);
         let y = desktop_context::BACK_ROW;
@@ -15360,7 +15477,7 @@ fn paint_desktop_context(
             h,
             15,
             y + 8,
-            "Back",
+            ui_language::t("Back"),
             if back_hovered {
                 0xffff_ffff
             } else {
@@ -15426,13 +15543,13 @@ fn paint_icon(
         fill_rect(canvas, width, height, width - 2, 0, 2, height, foreground);
     }
     let glyph = match icon.action.as_str() {
-        "applications" => "Apps",
+        "applications" => ui_language::t("Apps"),
         "terminal" => ">_",
-        "lock" => "Lock",
-        "trash" => "Bin",
+        "lock" => ui_language::t("Lock"),
+        "trash" => ui_language::t("Bin"),
         "computer" => "PC",
-        "documents" => "Docs",
-        "network" => "Net",
+        "documents" => ui_language::t("Docs"),
+        "network" => ui_language::t("Net"),
         _ => return,
     };
     // The generic default is an original, fully vector-rasterized bin.
@@ -15641,10 +15758,10 @@ fn paint_file_icon(
         return;
     }
     let (fill, title) = match entry.kind {
-        desktop_layout::inventory::Kind::Directory => (0xffe3_b751, "Folder"),
-        desktop_layout::inventory::Kind::File => (0xffec_eee8, "File"),
-        desktop_layout::inventory::Kind::DesktopFile => (0xffb8_c8d8, "App?"),
-        desktop_layout::inventory::Kind::Symlink => (0xff8a_98a9, "Link"),
+        desktop_layout::inventory::Kind::Directory => (0xffe3_b751, ui_language::t("Folder")),
+        desktop_layout::inventory::Kind::File => (0xffec_eee8, ui_language::t("File")),
+        desktop_layout::inventory::Kind::DesktopFile => (0xffb8_c8d8, ui_language::t("App?")),
+        desktop_layout::inventory::Kind::Symlink => (0xff8a_98a9, ui_language::t("Link")),
     };
     fill_rounded_rect(canvas, w, h, 27, 8, 50, 43, 3, 0xff4b_5b70);
     if entry.kind == desktop_layout::inventory::Kind::Directory {
