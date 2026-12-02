@@ -67,6 +67,9 @@ pub struct Entry {
     pub key: Key,
     pub kind: Kind,
     pub label: String,
+    /// Path of a regular `.desktop` file whose `Icon=` may be drawn. Only
+    /// ever read as data (bounded, no symlink follow); never executed.
+    pub icon_source: Option<PathBuf>,
     pub stamp: Stamp,
     /// Kernel birthtime when available. Remains stable across rename/write,
     /// unlike ctime; used to guard against rapid inode reuse.
@@ -336,6 +339,48 @@ fn classify(name: &OsStr, info: &fs::Metadata) -> Kind {
     }
 }
 
+const MAX_LAUNCHER_BYTES: u64 = 16 * 1024;
+
+/// `Name=` of a `.desktop` launcher (`Name[de]=` in a German session), read
+/// without following a symlink and bounded in size. `None` for an unreadable
+/// or nameless file; control characters are replaced, length capped.
+pub fn launcher_name(path: &Path, language: crate::ui_language::Language) -> Option<String> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut data = String::new();
+    fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .ok()?
+        .take(MAX_LAUNCHER_BYTES)
+        .read_to_string(&mut data)
+        .ok()?;
+    let german = language == crate::ui_language::Language::German;
+    let (mut plain, mut localized, mut in_entry) = (None, None, false);
+    for line in data.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_entry = line == "[Desktop Entry]";
+        } else if in_entry {
+            if let Some(value) = line.strip_prefix("Name=") {
+                plain.get_or_insert(value.trim());
+            } else if german {
+                if let Some(value) = line.strip_prefix("Name[de]=") {
+                    localized.get_or_insert(value.trim());
+                }
+            }
+        }
+    }
+    let name: String = localized
+        .or(plain)?
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(80)
+        .collect();
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
 pub fn scan(desktop: &Path) -> io::Result<Snapshot> {
     let root = match open_owned_directory(desktop) {
         Ok(root) => root,
@@ -368,15 +413,29 @@ pub fn scan(desktop: &Path) -> io::Result<Snapshot> {
         if !info.file_type().is_symlink() && !info.is_dir() && !info.is_file() {
             continue; // sockets, devices and FIFOs are never desktop activation targets.
         }
-        let label = name.to_string_lossy().chars().take(128).collect();
+        let kind = classify(&name, &info);
+        let mut label: String = name.to_string_lossy().chars().take(128).collect();
+        let mut icon_source = None;
+        if kind == Kind::DesktopFile {
+            // XDG launcher: show its Name= (localized) instead of the file
+            // name, and remember it so the painter can use its Icon=.
+            let path = pinned.join(&name);
+            if let Some(shown) = launcher_name(&path, crate::ui_language::session()) {
+                label = shown;
+            } else {
+                label = label.strip_suffix(".desktop").unwrap_or(&label).to_owned();
+            }
+            icon_source = Some(desktop.join(&name));
+        }
         entries.push(Entry {
             key: Key {
                 device: info.dev(),
                 inode: info.ino(),
                 name: name.clone(),
             },
-            kind: classify(&name, &info),
+            kind,
             label,
+            icon_source,
             stamp: Stamp::of(&info),
             birth: None,
         });
@@ -455,6 +514,45 @@ mod tests {
         ] {
             assert!(resolve_desktop(home, Some(payload)).is_err());
         }
+    }
+
+    #[test]
+    fn desktop_launcher_shows_localized_name_and_never_follows_links() {
+        use crate::ui_language::Language;
+        let f = Fixture::new();
+        fs::write(
+            f.0.join("fx.desktop"),
+            "[Desktop Entry]\nType=Application\nName=Browser\nName[de]=Webbrowser\nIcon=fx\nExec=fx\n[Desktop Action x]\nName=Other\n",
+        )
+        .unwrap();
+        fs::write(f.0.join("bare.desktop"), "[Desktop Entry]\nExec=x\n").unwrap();
+        let path = f.0.join("fx.desktop");
+        assert_eq!(
+            launcher_name(&path, Language::English).as_deref(),
+            Some("Browser")
+        );
+        assert_eq!(
+            launcher_name(&path, Language::German).as_deref(),
+            Some("Webbrowser")
+        );
+        assert_eq!(
+            launcher_name(&f.0.join("bare.desktop"), Language::German),
+            None
+        );
+        symlink(&path, f.0.join("link.desktop")).unwrap();
+        assert_eq!(
+            launcher_name(&f.0.join("link.desktop"), Language::English),
+            None
+        );
+        let snap = scan(&f.0).unwrap();
+        let by = |n: &str| snap.entries.iter().find(|e| e.key.name == n).unwrap();
+        assert_eq!(by("fx.desktop").label, "Browser");
+        assert_eq!(
+            by("fx.desktop").icon_source.as_deref(),
+            Some(path.as_path())
+        );
+        assert_eq!(by("bare.desktop").label, "bare");
+        assert!(by("link.desktop").icon_source.is_none());
     }
 
     #[test]

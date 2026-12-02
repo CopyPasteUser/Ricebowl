@@ -184,7 +184,15 @@ class ShippedLunaTests(unittest.TestCase):
             return node
 
         data_v12 = without_bluetooth(data)
-        for key in ("components", "colors", "desktop", "tokens", "appearance",
+        # P1-3 (decision O-7): the classic desktop set; Programs, Terminal
+        # and Lock were dropped, the rest of `desktop` is v12.
+        frozen_desktop = {
+            **frozen["desktop"],
+            "icons": [icon for icon in frozen["desktop"]["icons"]
+                      if icon["action"] not in ("applications", "terminal", "lock")],
+        }
+        self.assertEqual(data_v12["desktop"], frozen_desktop)
+        for key in ("components", "colors", "tokens", "appearance",
                     "responsive", "composition", "artwork"):
             self.assertEqual(data_v12[key], frozen[key], key)
         self.assertEqual({**data_v12["panel"], "height": 40}, frozen["panel"])

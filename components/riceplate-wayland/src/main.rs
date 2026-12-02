@@ -2107,6 +2107,9 @@ struct DesktopContextLayer {
     selected: DesktopContextAction,
     hovered: Option<DesktopContextAction>,
     pressed: Option<DesktopContextAction>,
+    /// XP structure of the empty-desktop menu (parents, flyouts, focus).
+    root_menu: desktop_context::RootMenu,
+    root_pressed: Option<desktop_context::Focus>,
     can_move: bool,
     can_reset: bool,
     properties: bool,
@@ -3416,6 +3419,7 @@ impl RicePlate {
             self.sync_file_layers(qh);
             self.reflow_file_layers();
         }
+        self.trace_desktop_layout();
     }
 
     /// A cross-output drop may only target an advertised, actually managed
@@ -6133,7 +6137,7 @@ impl RicePlate {
             output.as_ref(),
         );
         surface.set_anchor(Anchor::TOP | Anchor::LEFT);
-        surface.set_size(desktop_context::WIDTH, desktop_context::HEIGHT);
+        surface.set_size(desktop_context::ROOT_WIDTH, desktop_context::ROOT_HEIGHT);
         surface.set_margin(y as i32, 0, 0, x as i32);
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
@@ -6147,6 +6151,8 @@ impl RicePlate {
             selected: DesktopContextAction::Open,
             hovered: None,
             pressed: None,
+            root_menu: desktop_context::RootMenu::default(),
+            root_pressed: None,
             can_move: true,
             can_reset: true,
             properties: false,
@@ -6269,6 +6275,8 @@ impl RicePlate {
             selected: DesktopContextAction::Open,
             hovered: None,
             pressed: None,
+            root_menu: desktop_context::RootMenu::default(),
+            root_pressed: None,
             can_move,
             can_reset,
             properties: false,
@@ -6326,10 +6334,14 @@ impl RicePlate {
         let Some(pool) = menu.pool.as_mut() else {
             return;
         };
-        let plan = self.surface_scales.prepare(
-            menu.surface.wl_surface(),
-            (desktop_context::WIDTH, desktop_context::HEIGHT),
-        );
+        let logical = if menu.root {
+            (desktop_context::ROOT_WIDTH, desktop_context::ROOT_HEIGHT)
+        } else {
+            (desktop_context::WIDTH, desktop_context::HEIGHT)
+        };
+        let plan = self
+            .surface_scales
+            .prepare(menu.surface.wl_surface(), logical);
         let (buffer, canvas) = match pool.create_buffer(
             plan.buffer.0 as i32,
             plan.buffer.1 as i32,
@@ -6349,6 +6361,10 @@ impl RicePlate {
             .and_then(|layer| self.recipe.desktop_icons.get(layer.recipe_index))
             .map(|icon| (icon.label.as_str(), icon.action.as_str()));
         raster::with_paint_scale(plan.scale120, || {
+            if menu.root {
+                paint_desktop_root(canvas, &self.recipe, &menu.root_menu);
+                return;
+            }
             paint_desktop_context(
                 canvas,
                 &self.recipe,
@@ -6363,7 +6379,16 @@ impl RicePlate {
             )
         });
         let surface = menu.surface.wl_surface();
-        let logical = (desktop_context::WIDTH, desktop_context::HEIGHT);
+        if menu.root {
+            // Only the visible column and open flyout take input; the rest of
+            // the surface is transparent and click-through.
+            if let Ok(region) = Region::new(&self.compositor) {
+                for (x, y, w, h) in desktop_context::root_input_rects(menu.root_menu.open) {
+                    region.add(x as i32, y as i32, w as i32, h as i32);
+                }
+                surface.set_input_region(Some(region.wl_region()));
+            }
+        }
         self.surface_scales.apply(surface, logical, plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
@@ -10605,10 +10630,14 @@ impl RicePlate {
             self.hovered_widget = None;
         }
         self.reflow_file_layers();
+        self.trace_desktop_layout();
+    }
+
+    /// What is drawn, by recipe slot (primary output), for the smoke.
+    fn trace_desktop_layout(&self) {
         if self.recipe.id == "xp-luna-columns"
             && std::env::var("RICEBOWL_DE_TRACE_DESKTOP").as_deref() == Ok("1")
         {
-            // What is drawn, by recipe slot (primary output), for the smoke.
             let icons: Vec<_> = self
                 .icon_layers
                 .iter()
@@ -15503,6 +15532,82 @@ fn paint_rubber_band(canvas: &mut [u8], width: u32, height: u32, band: &desktop_
     );
 }
 
+/// Luna-classic popup menu for the empty desktop: no title strip, 22 px rows,
+/// separators, a cobalt highlight and a flyout for the two submenus.
+fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_context::RootMenu) {
+    use desktop_context as dc;
+    let (w, h) = (dc::ROOT_WIDTH, dc::ROOT_HEIGHT);
+    const BORDER: u32 = 0xffac_a899;
+    const BODY: u32 = 0xffff_ffff;
+    const HIGHLIGHT: u32 = 0xff31_6ac5;
+    const INK: u32 = 0xff00_0000;
+    canvas.fill(0);
+    let panel = |canvas: &mut [u8], x: u32, y: u32, pw: u32, ph: u32| {
+        fill_rect(canvas, w, h, x, y, pw, ph, BORDER);
+        fill_rect(canvas, w, h, x + 1, y + 1, pw - 2, ph - 2, BODY);
+    };
+    let row =
+        |canvas: &mut [u8], x: u32, y: u32, rw: u32, text: &str, active: bool, arrow: bool| {
+            if active {
+                fill_rect(canvas, w, h, x + 2, y, rw - 4, dc::ROOT_ROW_H, HIGHLIGHT);
+            }
+            let color = if active { 0xffff_ffff } else { INK };
+            draw_rice_text(canvas, w, h, x + 24, y + 6, text, color, style);
+            if arrow {
+                let (ax, ay) = (x + rw - 14, y + 7);
+                for step in 0..4 {
+                    fill_rect(canvas, w, h, ax + step, ay + step, 1, 8 - 2 * step, color);
+                }
+            }
+        };
+    panel(canvas, 0, 0, dc::ROOT_MENU_W, h);
+    for (index, focus) in dc::ROOT_TOP.iter().enumerate() {
+        let y = dc::top_row_y(index);
+        let parent = match focus {
+            dc::Focus::Parent(parent) => Some(*parent),
+            dc::Focus::Leaf(_) => None,
+        };
+        // A parent stays highlighted while its flyout is open.
+        let active = menu.focus == *focus || (parent.is_some() && menu.open == parent);
+        row(
+            canvas,
+            0,
+            y,
+            dc::ROOT_MENU_W,
+            dc::top_label(*focus),
+            active,
+            parent.is_some(),
+        );
+    }
+    for after in dc::ROOT_SEPARATORS_AFTER {
+        fill_rect(
+            canvas,
+            w,
+            h,
+            24,
+            dc::separator_y(after) + 4,
+            dc::ROOT_MENU_W - 28,
+            1,
+            BORDER,
+        );
+    }
+    if let Some(parent) = menu.open {
+        let (fx, fy, fw, fh) = dc::flyout_rect(parent);
+        panel(canvas, fx, fy, fw, fh);
+        for (index, action) in parent.items().iter().enumerate() {
+            row(
+                canvas,
+                fx,
+                dc::flyout_row_y(parent, index),
+                fw,
+                dc::flyout_label(*action),
+                menu.focus == dc::Focus::Leaf(*action),
+                false,
+            );
+        }
+    }
+}
+
 fn paint_desktop_context(
     canvas: &mut [u8],
     style: &PanelStyle,
@@ -15762,6 +15867,33 @@ fn paint_icon(
     );
 }
 
+/// The `Icon=` of an XDG launcher drawn from the installed icon themes at the
+/// buffer scale (P1-3). False when the entry names no PNG icon, so the
+/// caller keeps its own original launcher glyph.
+fn paint_launcher_icon(
+    canvas: &mut [u8],
+    w: u32,
+    entry: &desktop_layout::inventory::Entry,
+) -> bool {
+    let Some(source) = entry.icon_source.as_deref() else {
+        return false;
+    };
+    let rect = raster::scaled_rect(28, 4, 48, 48);
+    let Some(bitmap) = app_icons::start_icon(source, rect.2) else {
+        return false;
+    };
+    let side = bitmap.size;
+    let rgba = &bitmap.rgba;
+    let width = raster::scale_len(w, raster::paint_scale());
+    let rows = (canvas.len() / 4 / width.max(1) as usize) as u32;
+    raster::blit_rgba_px(canvas, (width, rows), rect, (side, side), |x, y| {
+        let at = ((y * side + x) * 4) as usize;
+        rgba.get(at..at + 4)
+            .map_or([0; 4], |p| [p[0], p[1], p[2], p[3]])
+    });
+    true
+}
+
 fn paint_file_icon(
     canvas: &mut [u8],
     entry: &desktop_layout::inventory::Entry,
@@ -15813,6 +15945,8 @@ fn paint_file_icon(
                 }
                 fill_rect(canvas, w, h, 40, 45, 12, 1, 0xffc0_d0e0);
             }
+            desktop_layout::inventory::Kind::DesktopFile
+                if paint_launcher_icon(canvas, w, entry) => {}
             desktop_layout::inventory::Kind::DesktopFile => {
                 // Inert launcher is recognizable as an application but has no
                 // execution badge: file activation remains separately guarded.
@@ -16359,7 +16493,12 @@ impl LayerShellHandler for RicePlate {
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
         {
-            if config.new_size != (desktop_context::WIDTH, desktop_context::HEIGHT) {
+            let expected = if self.desktop_context.as_ref().is_some_and(|m| m.root) {
+                (desktop_context::ROOT_WIDTH, desktop_context::ROOT_HEIGHT)
+            } else {
+                (desktop_context::WIDTH, desktop_context::HEIGHT)
+            };
+            if config.new_size != expected {
                 eprintln!("RicePlate: compositor rejected bounded desktop context");
                 self.close_desktop_context();
                 return;
@@ -16369,7 +16508,7 @@ impl LayerShellHandler for RicePlate {
                 .as_mut()
                 .expect("matched context layer");
             if menu.pool.is_none() {
-                let bytes = (desktop_context::WIDTH * desktop_context::HEIGHT * 4 * 3) as usize;
+                let bytes = (expected.0 * expected.1 * 4 * 3) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => menu.pool = Some(pool),
                     Err(error) => {
@@ -17629,6 +17768,53 @@ impl KeyboardHandler for RicePlate {
                 }
                 return;
             }
+            if self.desktop_context.as_ref().is_some_and(|menu| menu.root) {
+                use desktop_context::RootKey;
+                let mut chosen = None;
+                let mut changed = false;
+                let mut close = false;
+                if let Some(menu) = self.desktop_context.as_mut() {
+                    let rm = &mut menu.root_menu;
+                    match event.keysym {
+                        Keysym::Escape => {
+                            if rm.escape() {
+                                changed = true;
+                            } else {
+                                close = true;
+                            }
+                        }
+                        Keysym::Up | Keysym::ISO_Left_Tab => {
+                            rm.key(RootKey::Up);
+                            changed = true;
+                        }
+                        Keysym::Down | Keysym::Tab => {
+                            rm.key(RootKey::Down);
+                            changed = true;
+                        }
+                        Keysym::Right => {
+                            rm.key(RootKey::Right);
+                            changed = true;
+                        }
+                        Keysym::Left => {
+                            rm.key(RootKey::Left);
+                            changed = true;
+                        }
+                        Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                            chosen = rm.activate();
+                            changed = chosen.is_none();
+                        }
+                        _ => {}
+                    }
+                }
+                if close {
+                    self.close_desktop_context();
+                } else if let Some(action) = chosen {
+                    self.choose_desktop_context(action, qh);
+                } else if changed {
+                    self.redraw_desktop_context();
+                }
+                return;
+            }
             let mut action = None;
             let mut changed = false;
             match event.keysym {
@@ -18535,6 +18721,45 @@ impl PointerHandler for RicePlate {
                                     repaint = true;
                                 }
                                 menu.back_pressed = false;
+                            }
+                            _ => {}
+                        }
+                    } else if menu.root {
+                        let hit = desktop_context::root_hit(
+                            event.position.0,
+                            event.position.1,
+                            menu.root_menu.open,
+                        );
+                        match event.kind {
+                            PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                                if let Some(hit) = hit {
+                                    if menu.root_menu.focus != hit {
+                                        menu.root_menu.hover(hit);
+                                        repaint = true;
+                                    }
+                                }
+                            }
+                            PointerEventKind::Press {
+                                button: BTN_LEFT, ..
+                            } => {
+                                menu.root_pressed = hit;
+                                if let Some(hit) = hit {
+                                    menu.root_menu.hover(hit);
+                                    repaint = true;
+                                }
+                            }
+                            PointerEventKind::Release {
+                                button: BTN_LEFT, ..
+                            } => {
+                                if menu.root_pressed.take().is_some_and(|p| Some(p) == hit) {
+                                    match hit {
+                                        Some(desktop_context::Focus::Leaf(action)) => {
+                                            activate = Some(action)
+                                        }
+                                        // A parent row only opens its flyout.
+                                        _ => repaint = true,
+                                    }
+                                }
                             }
                             _ => {}
                         }

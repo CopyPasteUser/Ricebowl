@@ -278,6 +278,7 @@ fn german_table() -> &'static HashMap<&'static str, &'static str> {
 /// Words that are the same in German; a catalog entry may repeat them.
 pub const SAME_IN_GERMAN: &[&str] = &[
     "Bluetooth",
+    "Name",
     "Internet",
     "Terminal",
     "Status",
@@ -614,6 +615,10 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Reset position", "Position zurücksetzen"),
     ("Properties", "Eigenschaften"),
     ("Arrange Icons By Name", "Symbole nach Namen anordnen"),
+    ("Arrange Icons By", "Symbole anordnen nach"),
+    ("New", "Neu"),
+    ("Name", "Name"),
+    ("Text Document", "Textdokument"),
     ("Refresh", "Aktualisieren"),
     ("New Folder", "Neuer Ordner"),
     ("New Text Document", "Neues Textdokument"),

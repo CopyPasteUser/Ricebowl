@@ -139,18 +139,23 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     [ "$(count_log "desktop context menu opened")" -eq 0 ] || fail "left click on desktop opened a menu"
 
     # ---- Right click on empty desktop: the DESKTOP menu.
-    rclick 700 300
-    wait_log "desktop context menu opened at (700, 300)" 1 "empty-desktop right-click did not open the desktop menu"
+    rclick 640 300
+    wait_log "desktop context menu opened at (640, 300)" 1 "empty-desktop right-click did not open the desktop menu"
     shot desktop-menu
-    check changed "$runtime/menu-dismissed.png" "$runtime/desktop-menu.png" 700 300 224 190
-    # Refresh row (second slot) acts through the real Luna IPC handler.
-    click 760 378
+    check changed "$runtime/menu-dismissed.png" "$runtime/desktop-menu.png" 640 300 334 112
+    # XP structure (P1-3): no title strip; rows are 22 px, separators 9 px.
+    # Refresh (second row) acts through the real Luna IPC handler.
+    click 700 336
     wait_log "Luna private IPC Refresh" 1 "desktop menu Refresh did nothing"
-    # New Folder (third slot) creates a real directory.
-    rclick 700 300
-    wait_log "desktop context menu opened at (700, 300)" 2 "desktop menu did not reopen"
+    # "New >" opens its flyout; "Folder" in it creates a real directory.
+    rclick 640 300
+    wait_log "desktop context menu opened at (640, 300)" 2 "desktop menu did not reopen"
     sleep 0.5
-    click 760 406
+    click 700 367
+    sleep 0.4
+    shot desktop-menu-new
+    check changed "$runtime/desktop-menu.png" "$runtime/desktop-menu-new.png" 822 350 152 50
+    click 900 367
     n=0; while [ ! -d "$XDG_DESKTOP_DIR/New Folder" ] && [ "$n" -lt 40 ]; do n=$((n + 1)); sleep 0.1; done
     [ -d "$XDG_DESKTOP_DIR/New Folder" ] || fail "desktop menu New Folder created nothing"
 

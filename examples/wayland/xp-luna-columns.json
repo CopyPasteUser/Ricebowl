@@ -196,24 +196,6 @@
         "action": "trash",
         "x": 24,
         "y": 400
-      },
-      {
-        "label": "Programs",
-        "action": "applications",
-        "x": 136,
-        "y": 88
-      },
-      {
-        "label": "Terminal",
-        "action": "terminal",
-        "x": 136,
-        "y": 192
-      },
-      {
-        "label": "Lock",
-        "action": "lock",
-        "x": 136,
-        "y": 296
       }
     ]
   },
