@@ -85,7 +85,11 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "power",
-        "energy", "battery-watch", "screenshot", "drive-watch", "computer"))
+        "energy", "battery-watch", "screenshot", "drive-watch", "computer", "keyboard"))
+    de.add_argument("--layout", metavar="CODE",
+                    help="de keyboard: switch this session to a layout such as de or us")
+    de.add_argument("--cycle", action="store_true",
+                    help="de keyboard: switch to the next layout of this session")
     de.add_argument("--query", action="store_true",
                     help="de power: read-only logind Turn Off options as JSON")
     de.add_argument("--action", dest="power_action",
@@ -988,6 +992,25 @@ def main(argv: list[str] | None = None) -> int:
                     # Cancel in the waiting dialog is the owner's decision, not a failure.
                     return 0 if code == "cancelled" else 2
                 print(json.dumps(report))
+                return 0
+            if args.action == "keyboard":
+                # P1-5: session-only layout (private labwc environment +
+                # reconfigure). JSON result; never writes system configuration.
+                if args.nested or args.recipe or args.panel != "waybar" or args.output \
+                        or (args.layout is not None and args.cycle):
+                    raise ValueError("de keyboard takes at most one of --layout or --cycle")
+                from .de import keyboard_layout
+                try:
+                    if args.cycle:
+                        report = keyboard_layout.cycle()
+                    elif args.layout is not None:
+                        report = keyboard_layout.switch(args.layout)
+                    else:
+                        report = keyboard_layout.status()
+                except (keyboard_layout.LayoutError, OSError) as exc:
+                    print(json.dumps({"keyboard_version": 1, "ok": False, "error": str(exc)}))
+                    return 2
+                print(json.dumps({"keyboard_version": 1, "ok": True, **report}))
                 return 0
             if args.action in ("screenshot", "drive-watch", "computer"):
                 if args.nested or args.recipe or args.panel != "waybar" or args.json or args.output:

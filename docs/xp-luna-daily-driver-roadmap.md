@@ -495,6 +495,34 @@ Status (lane C, Phase 1):
   "sessions must run as an unprivileged user"); not compared with a clean
   baseline.
 
+* P1-5, 2026-12-02: done in software, hardware check open (P3-3). The layout
+  applies to this session only (O-4): `ricebowl de keyboard [--layout CODE |
+  --cycle]` writes labwc's private `environment` file (XKB_DEFAULT_* in the
+  session config dir; labwc 0.7.1 re-reads it on `--reconfigure`, which
+  rebuilds the keymap) and a private `keyboard-layout.json`, then reloads;
+  both files are restored if labwc refuses. A leaving variant is reset with
+  `XKB_DEFAULT_VARIANT=,` because labwc skips empty values and `us(nodeadkeys)`
+  does not compile. The session starts on the detected layout (ring: it plus
+  `us`); nothing is written to XFCE, `/etc/default/keyboard` or `localectl`.
+  Control Panel Language and Regional: "Keyboard layout for this session"
+  (applies now) above a separate, explicitly labelled "System-wide" `localectl`
+  action (polkit, unchanged). Switch key Ctrl+Alt+K (luna_hotkeys). Taskbar:
+  a "DE" indicator (new `Widget::Keyboard`, injected only into the Luna panel
+  when the session records a layout; `luna_keyboard.rs`) opens a radio menu of
+  the ring plus "Keyboard Settings..."; the label follows
+  `keyboard-layout.json` through the existing inotify fd (one more watched
+  directory, no polling). German strings in `ui_catalog.py` and
+  `ui_language.rs`. Tested: unit (`tests/test_keyboard_layout.py`, Rust
+  `luna_keyboard`, indicator inject/hit/paint), `scripts/smoke_luna_keyboard_layout.sh`
+  (headless labwc: the compositor's own environment goes de -> us -> de via the
+  CLI and the real C-A-k bind) and `scripts/smoke_luna_keyboard_keymap.sh`
+  (labwc nested for a real wl_keyboard: the key that types y on de and z on us
+  flips live). Open: `wtype` brings its own keymap, so a typed `wtype`
+  character cannot show the layout (replaced by the real-keymap probe above);
+  indicator click on a real pointer, AltGr (EUR, @, |) and the physical keyboard
+  are P3-3; layouts with a comma list (`de,us`) or `de_CH`-style codes get no
+  indicator (plain 2-3 letter codes only); the ring is session memory, not saved.
+
 Status (lane U, Phase 1):
 
 * P1-2, 2026-12-01: done (software). Start paints each installed program with

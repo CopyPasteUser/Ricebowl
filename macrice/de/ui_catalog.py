@@ -317,6 +317,20 @@ GERMAN: dict[str, str] = {
     "The locale is shown from systemd-localed. Changing the interface language needs installed language packs and is not done here.":
         "Das Gebietsschema stammt von systemd-localed. Zum Ändern der Oberflächensprache sind Sprachpakete nötig; das geschieht nicht hier.",
     "Keyboard layout": "Tastaturlayout",
+    "Keyboard layout for this session": "Tastaturlayout für diese Sitzung",
+    "Switch layout for this session": "Layout für diese Sitzung umschalten",
+    "Keyboard layout of this session set to {}": "Tastaturlayout dieser Sitzung auf {} gestellt",
+    "System-wide keyboard layout (all sessions)": "Systemweites Tastaturlayout (alle Sitzungen)",
+    "Apply as system-wide layout": "Als systemweites Layout übernehmen",
+    "Optional. Changes the layout for every session and login, including XFCE, and needs administrator authorization. The running session keeps its layout until you log in again.":
+        "Optional. Ändert das Layout für alle Sitzungen und Anmeldungen, auch XFCE, und erfordert Administratorrechte. Die laufende Sitzung behält ihr Layout bis zur nächsten Anmeldung.",
+    "Applies now and ends with this session; nothing else is changed. The taskbar indicator shows the active layout.":
+        "Gilt sofort und endet mit dieser Sitzung; sonst wird nichts geändert. Die Anzeige in der Taskleiste zeigt das aktive Layout.",
+    "Switch key: Ctrl+Alt+K cycles {}": "Umschalttaste: Strg+Alt+K wechselt zwischen {}",
+    "Not inside a running RiceBowl session": "Nicht in einer laufenden RiceBowl-Sitzung",
+    "This session has no switchable keyboard layout": "Diese Sitzung hat kein umschaltbares Tastaturlayout",
+    "Open the Control Panel inside the RiceBowl labwc session to switch the layout without logging out.":
+        "Öffnen Sie die Systemsteuerung in der RiceBowl-labwc-Sitzung, um das Layout ohne Abmelden umzuschalten.",
     "Apply keyboard layout": "Tastaturlayout übernehmen",
     "Select a keyboard layout first": "Wählen Sie zuerst ein Tastaturlayout",
     "No layout list is available from this system.": "Dieses System liefert keine Layoutliste.",

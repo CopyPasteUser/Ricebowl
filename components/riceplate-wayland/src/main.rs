@@ -35,6 +35,7 @@ mod luna_chrome;
 mod luna_clock;
 mod luna_desktop_ipc;
 mod luna_dialog;
+mod luna_keyboard;
 mod luna_live_prefs;
 mod luna_places;
 mod luna_popups;
@@ -558,6 +559,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     } else {
         luna_taskbar::Options::default()
     };
+    // P1-5: the layout indicator exists only in a Luna session that records a
+    // real, switchable layout; it is injected into the layout here, before the
+    // unfiltered copy below is taken, so Quick Launch toggles keep it.
+    let keyboard = if recipe.id == "xp-luna-columns" {
+        luna_keyboard::load()
+    } else {
+        None
+    };
+    if let Some(state) = keyboard.as_ref() {
+        luna_taskbar::insert_keyboard_indicator(&mut recipe);
+        recipe.keyboard_label = Some(luna_keyboard::label(&state.active));
+    }
     // The unfiltered layout, so a live Quick Launch change can restore it.
     let full_layout = (recipe.sections.clone(), recipe.compact.clone());
     if recipe.id == "xp-luna-columns" && !luna_options.quick_launch {
@@ -1194,6 +1207,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         show_desktop: window_lifecycle::ShowDesktop::default(),
         taskbar_actions: window_lifecycle::TaskbarWindowActions::default(),
         luna_options,
+        layout_state: keyboard,
         luna_full_layout: full_layout,
         live_prefs: None,
         live_prefs_dirty: false,
@@ -1674,6 +1688,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         if app.live_prefs_dirty {
             app.live_prefs_dirty = false;
             clock_format = luna_clock::load();
+            app.reload_keyboard_state();
             app.apply_luna_options(luna_taskbar::load(), clock_format, &qh);
         }
         app.process_clipboard_paste(&qh);
@@ -2337,6 +2352,8 @@ struct RicePlate {
     show_desktop: window_lifecycle::ShowDesktop<ZwlrForeignToplevelHandleV1>,
     taskbar_actions: window_lifecycle::TaskbarWindowActions<ZwlrForeignToplevelHandleV1>,
     luna_options: luna_taskbar::Options,
+    /// Session layout state behind the taskbar indicator (P1-5).
+    layout_state: Option<luna_keyboard::State>,
     /// P1-4: the loaded (unfiltered) layout, an inotify watch on the private
     /// settings directory and whether a watched file changed since last handled.
     luna_full_layout: luna_taskbar::FullLayout,
@@ -4455,6 +4472,9 @@ impl RicePlate {
         let Ok(watch) = luna_live_prefs::Watch::new(&directory) else {
             return;
         };
+        if let Some(session) = luna_keyboard::directory() {
+            watch.add_directory(&session);
+        }
         let Ok(fd) = watch.duplicate_fd() else {
             return;
         };
@@ -4473,6 +4493,19 @@ impl RicePlate {
         match registered {
             Ok(_) => self.live_prefs = Some(watch),
             Err(error) => eprintln!("RicePlate: live settings watch unavailable: {error}"),
+        }
+    }
+
+    /// Re-read the session layout after `keyboard-layout.json` changed. An
+    /// unreadable file keeps the last known state: only a verified read changes
+    /// the indicator, so it never shows a layout labwc was not given.
+    fn reload_keyboard_state(&mut self) {
+        if self.layout_state.is_none() {
+            return;
+        }
+        if let Some(state) = luna_keyboard::load() {
+            self.recipe.keyboard_label = Some(luna_keyboard::label(&state.active));
+            self.layout_state = Some(state);
         }
     }
 
@@ -6531,6 +6564,21 @@ impl RicePlate {
                             opens_menu.then_some(Target::Status(placed.widget)),
                         );
                     }
+                    Widget::Keyboard => model.add(
+                        base + 9,
+                        base,
+                        AccessibleRole::Button,
+                        ui_language::tf(
+                            "Keyboard layout: {}",
+                            &[&self
+                                .layout_state
+                                .as_ref()
+                                .map_or_else(String::new, |state| {
+                                    luna_keyboard::label(&state.active)
+                                })],
+                        ),
+                        Some(Target::Status(Widget::Keyboard)),
+                    ),
                     Widget::Label(index) => {
                         if let Some(label) = self.recipe.labels.get(index as usize) {
                             model.add(
@@ -7543,6 +7591,7 @@ impl RicePlate {
                                 Widget::Network => 5,
                                 Widget::Audio => 6,
                                 Widget::Bluetooth => 8,
+                                Widget::Keyboard => 9,
                                 _ => 7,
                             }
                         }
@@ -10758,6 +10807,25 @@ impl RicePlate {
         self.tray_popup_state.visible || self.tray_menu_state.visible
     }
 
+    /// Title and rows of a native Luna status menu: the layout indicator's own
+    /// rows (P1-5) or the shared status rows of the other icons.
+    fn luna_menu_content(
+        &self,
+        widget: Widget,
+        card: Option<&luna_popups::CardState>,
+    ) -> Option<(&'static str, Vec<tray::MenuRow>)> {
+        if widget == Widget::Keyboard {
+            let state = self.layout_state.as_ref()?;
+            return Some((
+                ui_language::t("Keyboard layout"),
+                luna_keyboard::rows(state, ui_language::t("Keyboard Settings...").into()),
+            ));
+        }
+        luna_status_rows(widget, &self.system_status, &self.power, card, |action| {
+            self.control_feedback(action)
+        })
+    }
+
     /// Open a real native Wayland surface for XP's own status icons. The SNI
     /// host is deliberately not involved: local menu rows never emit D-Bus.
     fn open_luna_status_menu(
@@ -10794,13 +10862,7 @@ impl RicePlate {
         if let Some(card) = card.as_mut().filter(|c| c.kind == luna_popups::Kind::Power) {
             card.power = power::Detail::current();
         }
-        let Some((title, rows)) = luna_status_rows(
-            widget,
-            &self.system_status,
-            &self.power,
-            card.as_ref(),
-            |action| self.control_feedback(action),
-        ) else {
+        let Some((title, rows)) = self.luna_menu_content(widget, card.as_ref()) else {
             return;
         };
         let mut popup = tray::MenuPopup::default();
@@ -11471,10 +11533,46 @@ impl RicePlate {
         }
     }
 
+    fn keyboard_layout_for_row(&self, id: i32) -> Option<String> {
+        let state = self.layout_state.as_ref()?;
+        luna_keyboard::code_for_row(state, id).map(str::to_owned)
+    }
+
+    /// Switch this session's layout through the one CLI path shared with the
+    /// Control Panel and the switch key. The indicator changes only when the
+    /// state file it re-reads changes; a refused switch is reported.
+    fn switch_keyboard_layout(&mut self, code: &str) {
+        let Some(args) = luna_keyboard::switch_args(code) else {
+            return;
+        };
+        let spawned = Command::new("ricebowl")
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        self.watch_helper(
+            osd::Failure::Command,
+            None,
+            spawned,
+            "switch keyboard layout",
+        );
+    }
+
     /// Row activation inside a native Luna status card.
     fn run_local_row(&mut self, id: i32, qh: &QueueHandle<Self>) {
         match id {
             luna_popups::ID_SLIDER | luna_popups::ID_BRIGHT => {}
+            luna_keyboard::ID_SETTINGS => {
+                self.set_tray_popup_visible(false, qh);
+                self.launch_luna_settings("region");
+            }
+            id if self.keyboard_layout_for_row(id).is_some() => {
+                self.set_tray_popup_visible(false, qh);
+                if let Some(code) = self.keyboard_layout_for_row(id) {
+                    self.switch_keyboard_layout(&code);
+                }
+            }
             luna_popups::ID_BT_TOGGLE => self.toggle_bluetooth_from_card(),
             luna_popups::ID_BT_LINK => {
                 self.set_tray_popup_visible(false, qh);
@@ -11541,14 +11639,9 @@ impl RicePlate {
         if !self.tray_menu_state.is_local() {
             return;
         }
-        let rows = luna_status_rows(
-            widget,
-            &self.system_status,
-            &self.power,
-            self.luna_card.as_ref(),
-            |action| self.control_feedback(action),
-        )
-        .map(|(_, rows)| rows);
+        let rows = self
+            .luna_menu_content(widget, self.luna_card.as_ref())
+            .map(|(_, rows)| rows);
         if rows.is_some_and(|rows| self.tray_menu_state.replace_local_rows(rows)) {
             if self.luna_card_kind() == Some(luna_popups::Kind::Network) {
                 self.tray_menu_state.first = luna_popups::fix_first(
@@ -12687,6 +12780,21 @@ fn paint_panel_pointer(
                                 / 2,
                         height.saturating_sub(8 * style.font_scale) / 2,
                         &label,
+                        style.foreground,
+                        style,
+                    );
+                }
+            }
+            Widget::Keyboard => {
+                if let Some(label) = style.keyboard_label.as_deref() {
+                    let label_width = rice_text_width(label, style);
+                    draw_rice_text(
+                        canvas,
+                        width,
+                        height,
+                        placed.x + placed.width.saturating_sub(label_width) / 2,
+                        height.saturating_sub(8 * style.font_scale) / 2,
+                        label,
                         style.foreground,
                         style,
                     );
@@ -20834,6 +20942,88 @@ mod tests {
         );
         // Same background at the same logical place.
         assert_eq!(&two[..4], &upscaled[..4]);
+    }
+
+    #[test]
+    fn luna_keyboard_indicator_is_injected_hit_testable_and_painted() {
+        let mut luna = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        let width = 1366;
+        assert!(!recipe::layout(&luna, width, 2)
+            .iter()
+            .any(|p| p.widget == Widget::Keyboard));
+        luna_taskbar::insert_keyboard_indicator(&mut luna);
+        luna_taskbar::insert_keyboard_indicator(&mut luna); // idempotent
+        let placed = recipe::layout(&luna, width, 2);
+        assert_eq!(
+            placed
+                .iter()
+                .filter(|p| p.widget == Widget::Keyboard)
+                .count(),
+            1
+        );
+        let item = placed
+            .iter()
+            .find(|p| p.widget == Widget::Keyboard)
+            .copied()
+            .unwrap();
+        let clock = placed.iter().find(|p| p.widget == Widget::Clock).unwrap();
+        assert!(
+            item.x + item.width <= clock.x,
+            "indicator sits left of the clock"
+        );
+        assert_eq!(
+            recipe::hit(f64::from(item.x + 4), width, 2, 0, &luna),
+            Some(Hit::Status(Widget::Keyboard))
+        );
+        // A Quick Launch toggle (restoring from the injected full layout) keeps it.
+        let full = (luna.sections.clone(), luna.compact.clone());
+        luna_taskbar::set_quick_launch(&mut luna, &full, false);
+        assert!(recipe::layout(&luna, width, 2)
+            .iter()
+            .any(|p| p.widget == Widget::Keyboard));
+        // The label changes real pixels; no label paints nothing.
+        let paint = |style: &PanelStyle| {
+            let mut canvas = vec![0; (width * style.height * 4) as usize];
+            paint_panel(
+                &mut canvas,
+                width,
+                style.height,
+                style,
+                &[],
+                "12:00",
+                &PowerStatus::NotPresent,
+                &SystemStatus::default(),
+                &tray::State::default(),
+                0,
+                None,
+                None,
+                None,
+            );
+            canvas
+        };
+        let none = paint(&luna);
+        luna.keyboard_label = Some("DE".into());
+        let de = paint(&luna);
+        luna.keyboard_label = Some("US".into());
+        let us = paint(&luna);
+        assert_ne!(none, de);
+        assert_ne!(de, us);
+        // Other rices never get the indicator.
+        assert!(!recipe::layout(
+            &recipe::parse(
+                include_str!("../../../examples/wayland/xp-luna.json"),
+                Some("xp-luna")
+            )
+            .unwrap(),
+            width,
+            2
+        )
+        .iter()
+        .any(|p| p.widget == Widget::Keyboard));
     }
 
     #[test]

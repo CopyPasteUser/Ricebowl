@@ -82,6 +82,9 @@ CONTROL_PANEL = "ricebowl de settings --luna"
 # is the window shot (a slurp-picked rectangle on labwc 0.7, see capture.py).
 SCREENSHOT = "ricebowl de screenshot"
 SCREENSHOT_WINDOW = "ricebowl de screenshot --window"
+# P1-5: the keyboard-layout switch key (next layout of this session only).
+LAYOUT_KEY = "C-A-k"
+LAYOUT_CYCLE = "ricebowl de keyboard --cycle"
 # Installed task managers, in order of preference (fixed executable names).
 TASK_MANAGERS = ("gnome-system-monitor", "xfce4-taskmanager", "mate-system-monitor", "lxtask")
 
@@ -123,7 +126,8 @@ def bindings(which: Callable[[str], str | None] = shutil.which,
     result += [_execute(new, command) for new, command in _MOVED.values()]
     result += [_for_each("C-A-m", "Iconify"), _for_each("C-A-S-m", "Focus"),
                _execute("C-A-Pause", CONTROL_PANEL), _execute("XF86Tools", CONTROL_PANEL),
-               _execute("Print", SCREENSHOT), _execute("A-Print", SCREENSHOT_WINDOW)]
+               _execute("Print", SCREENSHOT), _execute("A-Print", SCREENSHOT_WINDOW),
+               _execute(LAYOUT_KEY, LAYOUT_CYCLE)]
     result += [_none(key) for key in MASKED_DEFAULTS]
     manager = task_manager(which)
     if manager is not None:

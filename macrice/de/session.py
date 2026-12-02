@@ -461,6 +461,11 @@ def start(
         nested=nested)
     env["RICEBOWL_DE_SESSION_CONFIG"] = str(config)
     env["RICEBOWL_DE_LIVE"] = "1"
+    # P1-5: the layout this session starts with, for the taskbar indicator.
+    try:
+        keyboard_layout.init_state(config, env)
+    except OSError as error:
+        print(f"RiceBowl: keyboard layout indicator unavailable: {error}", file=sys.stderr)
     # labwc looks up named themes in $XDG_DATA_DIRS/themes. Prepend only the
     # private, disposable session dir; never write ~/.themes or /usr/share.
     from .window_chrome import session_data_dirs

@@ -227,6 +227,8 @@ pub enum Widget {
     Network,
     Audio,
     Bluetooth,
+    /// XP Luna keyboard-layout indicator; injected by the shell, never by a recipe.
+    Keyboard,
     Tray,
     Gap(u32),
     Divider(u32),
@@ -272,6 +274,8 @@ pub struct TaskViewport {
 
 pub struct PanelStyle {
     pub id: String,
+    /// Active keyboard-layout code shown by the Luna indicator (set by the shell).
+    pub keyboard_label: Option<String>,
     pub height: u32,
     pub top: bool,
     /// Launcher, per-task and clock logical widths (schema v1 uses defaults).
@@ -1416,6 +1420,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
     }
     Ok(PanelStyle {
         id: recipe.id,
+        keyboard_label: None,
         height: recipe.panel.height,
         top: recipe.panel.position == "top",
         widths,
@@ -1504,11 +1509,17 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
         }
         // XP's notification area uses tightly packed 16px status glyphs,
         // whereas the other recipes intentionally retain readable labels.
-        Widget::Network | Widget::Audio | Widget::Bluetooth if style.id == "xp-luna-columns" => 28,
-        Widget::Battery if style.id == "xp-luna-columns" => 70,
-        Widget::Battery | Widget::Network | Widget::Audio | Widget::Bluetooth => {
-            64 * style.font_scale
+        Widget::Network | Widget::Audio | Widget::Bluetooth | Widget::Keyboard
+            if style.id == "xp-luna-columns" =>
+        {
+            28
         }
+        Widget::Battery if style.id == "xp-luna-columns" => 70,
+        Widget::Battery
+        | Widget::Network
+        | Widget::Audio
+        | Widget::Bluetooth
+        | Widget::Keyboard => 64 * style.font_scale,
         Widget::Tray => crate::tray::WIDTH,
         Widget::Tasks => tasks as u32 * style.widths[1],
         Widget::Gap(width) => width,
@@ -1746,12 +1757,20 @@ pub fn hit(
             Widget::Tray => Some(Hit::Tray(
                 ((x - f64::from(item.x)) / f64::from(crate::tray::SLOT_WIDTH)) as usize,
             )),
-            Widget::Battery | Widget::Network | Widget::Audio | Widget::Bluetooth
+            Widget::Battery
+            | Widget::Network
+            | Widget::Audio
+            | Widget::Bluetooth
+            | Widget::Keyboard
                 if style.id == "xp-luna-columns" =>
             {
                 Some(Hit::Status(item.widget))
             }
-            Widget::Battery | Widget::Network | Widget::Audio | Widget::Bluetooth => None,
+            Widget::Battery
+            | Widget::Network
+            | Widget::Audio
+            | Widget::Bluetooth
+            | Widget::Keyboard => None,
             Widget::Gap(_) | Widget::Divider(_) | Widget::Label(_) => None,
         };
     }

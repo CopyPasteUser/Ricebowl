@@ -19,7 +19,7 @@ from macrice import display_guard
 from macrice.riceware import media
 
 from . import settings_instance
-from . import audio_devices, daily_settings, default_apps, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
+from . import audio_devices, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays
 from . import ui_catalog
@@ -2042,7 +2042,8 @@ class RiceSpiceWindow:
             self._text("The locale is shown from systemd-localed. Changing the interface "
                        "language needs installed language packs and is not done here.",
                        css="ricespice-note")
-            self._text("Keyboard layout", css="ricespice-section")
+            self._session_layout(layouts)
+            self._text("System-wide keyboard layout (all sessions)", css="ricespice-section")
             self._text(f"Current layout: {info['layout']}"
                        + (f" ({info['variant']})" if info["variant"] else "")
                        + f" · console keymap: {info['console_keymap']}", css="ricespice-note")
@@ -2067,9 +2068,11 @@ class RiceSpiceWindow:
                         lambda layout: self._state(
                             f"Keyboard layout set to {layout}; applies at next login"))
 
-                self._button("Apply keyboard layout", apply, primary=True)
-                self._text("Needs administrator authorization. The running session keeps "
-                           "its layout until you log in again.", css="ricespice-note")
+                self._button("Apply as system-wide layout", apply, primary=True)
+                self._text("Optional. Changes the layout for every session and login, "
+                           "including XFCE, and needs administrator authorization. The "
+                           "running session keeps its layout until you log in again.",
+                           css="ricespice-note")
             self._text("Time zone and clock are on the Date and Time page.", css="ricespice-note")
             self._show_content()
 
@@ -2082,6 +2085,40 @@ class RiceSpiceWindow:
             return info, layouts
 
         self._background(collect, present)
+
+    def _session_layout(self, layouts):
+        """P1-5: switch the layout of this RiceBowl session only (O-4 default)."""
+        self._text("Keyboard layout for this session", css="ricespice-section")
+        state = keyboard_layout.status()
+        if not state["available"]:
+            self._text(state["reason"], css="ricespice-note")
+            self._text("Open the Control Panel inside the RiceBowl labwc session to "
+                       "switch the layout without logging out.", css="ricespice-note")
+            return
+        self._text("Current layout: {}".format(state["active"]), css="ricespice-note")
+        combo = self.Gtk.ComboBoxText()
+        combo.get_accessible().set_name("Keyboard layout for this session")
+        choices = list(dict.fromkeys([*state["layouts"], *(layouts or ())]))
+        for code in choices:
+            combo.append(code, code)
+        combo.set_active_id(state["active"])
+        self.content.pack_start(combo, False, False, 0)
+
+        def apply():
+            chosen = combo.get_active_id()
+            if chosen is None:
+                self._state("Select a keyboard layout first")
+                return
+            self._background(
+                lambda: keyboard_layout.switch(chosen, available=layouts or None),
+                lambda result: (self.show_page("region"), self._state(
+                    "Keyboard layout of this session set to {}".format(result["active"]))))
+
+        self._button("Switch layout for this session", apply, primary=True)
+        self._text("Applies now and ends with this session; nothing else is changed. "
+                   "The taskbar indicator shows the active layout.", css="ricespice-note")
+        self._text("Switch key: Ctrl+Alt+K cycles {}".format(", ".join(state["layouts"])),
+                   css="ricespice-note")
 
     def _defaults(self):
         self._button("Refresh", lambda: self.show_page("defaults"))

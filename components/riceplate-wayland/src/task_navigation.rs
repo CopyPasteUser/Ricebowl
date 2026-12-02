@@ -29,7 +29,11 @@ fn available(style: &PanelStyle, width: u32, task_count: usize, tray_count: usiz
             Widget::Tray if tray_count > 0 => {
                 targets.extend((0..tray_count.min(crate::tray::VISIBLE_ITEMS)).map(Target::Tray))
             }
-            Widget::Network | Widget::Audio | Widget::Battery | Widget::Bluetooth
+            Widget::Network
+            | Widget::Audio
+            | Widget::Battery
+            | Widget::Bluetooth
+            | Widget::Keyboard
                 if style.id == "xp-luna-columns" =>
             {
                 targets.push(Target::Status(item.widget))

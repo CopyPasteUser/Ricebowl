@@ -17,7 +17,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const WATCHED: [&[u8]; 2] = [b"luna-panel.json", b"luna-taskbar.json"];
+const WATCHED: [&[u8]; 3] = [
+    b"luna-panel.json",
+    b"luna-taskbar.json",
+    b"keyboard-layout.json",
+];
 
 /// The same directory the loaders read, or `None` for a relative root.
 pub fn directory() -> Option<PathBuf> {
@@ -52,6 +56,21 @@ impl Watch {
             return Err(io::Error::last_os_error());
         }
         Ok(Self { fd })
+    }
+
+    /// Also watch a second directory (the session-private config dir that holds
+    /// `keyboard-layout.json`) on the same descriptor. Best effort: `false`
+    /// when it cannot be watched, which only means no live indicator update.
+    pub fn add_directory(&self, directory: &Path) -> bool {
+        let Ok(path) = CString::new(directory.as_os_str().as_bytes()) else {
+            return false;
+        };
+        let mask = libc::IN_MOVED_TO
+            | libc::IN_CLOSE_WRITE
+            | libc::IN_CREATE
+            | libc::IN_ONLYDIR
+            | libc::IN_DONT_FOLLOW;
+        unsafe { libc::inotify_add_watch(self.fd.as_raw_fd(), path.as_ptr(), mask) >= 0 }
     }
 
     /// An independent descriptor for the event loop to wait on.
@@ -142,6 +161,22 @@ mod tests {
         fs::write(dir.join("luna-taskbar.json"), b"{}").unwrap();
         assert!(watch.drain());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn session_keyboard_state_in_a_second_directory_is_reported() {
+        let (config, session) = (temp(), temp());
+        let mut watch = Watch::new(&config).unwrap();
+        assert!(watch.add_directory(&session));
+        assert!(!watch.add_directory(&session.join("absent")));
+        fs::write(session.join(".tmp-k"), b"{}").unwrap();
+        fs::rename(session.join(".tmp-k"), session.join("keyboard-layout.json")).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(watch.drain());
+        fs::write(session.join("environment"), b"X=1").unwrap();
+        assert!(!watch.drain(), "labwc's environment file is not a trigger");
+        fs::remove_dir_all(&config).unwrap();
+        fs::remove_dir_all(&session).unwrap();
     }
 
     #[test]

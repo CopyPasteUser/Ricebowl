@@ -79,6 +79,7 @@ pub fn background(
                         | Widget::Audio
                         | Widget::Battery
                         | Widget::Bluetooth
+                        | Widget::Keyboard
                         | Widget::Tray
                         | Widget::Clock
                 )
@@ -128,6 +129,7 @@ pub fn background(
                     | Widget::Audio
                     | Widget::Battery
                     | Widget::Bluetooth
+                    | Widget::Keyboard
                     | Widget::Tray
                     | Widget::Clock
             )

@@ -8,9 +8,12 @@ the session reverts it. An already exported ``XKB_DEFAULT_LAYOUT`` wins.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
+import stat
 import subprocess
-from collections.abc import MutableMapping
+from collections.abc import Mapping, MutableMapping
 from pathlib import Path
 
 _FILE = Path("/etc/default/keyboard")
@@ -75,3 +78,181 @@ def apply(env: MutableMapping[str, str], **kwargs) -> dict[str, str]:
     found = detect(**kwargs)
     env.update(found)
     return found
+
+
+# --- P1-5: session-only layout switching ------------------------------------
+# The layout can be switched at runtime without touching the system (XFCE,
+# /etc/default/keyboard, localectl). labwc 0.7.1 re-reads the ``environment``
+# file of its config dir on ``--reconfigure`` and rebuilds every keyboard keymap
+# from XKB_DEFAULT_*. Both files live in the private, disposable session config
+# dir, so leaving the session reverts everything (decision O-4). The system-wide
+# ``localectl`` change stays a separate, explicit Control Panel action
+# (``daily_settings.set_keyboard_layout``).
+STATE_NAME = "keyboard-layout.json"
+ENVIRONMENT_NAME = "environment"
+_CODE = re.compile(r"[a-z]{2,3}\Z")
+_MAX_RING = 8
+_MAX_BYTES = 1024
+_EXTRA = ("XKB_DEFAULT_MODEL", "XKB_DEFAULT_OPTIONS")
+FALLBACK_LAYOUT = "us"
+
+
+class LayoutError(ValueError):
+    """The session layout cannot be read or changed; the message says why."""
+
+
+def _directory(env: Mapping[str, str]) -> Path:
+    from . import preferences
+    directory = preferences.live_session_directory(env)
+    if directory is None:
+        raise LayoutError("Not inside a running RiceBowl session")
+    return directory
+
+
+def _write(path: Path, text: str) -> None:
+    from .preferences import _atomic_text
+    _atomic_text(path, text)
+
+
+def _valid_state(data: object) -> dict | None:
+    if (not isinstance(data, dict) or set(data) != {"version", "active", "layouts", "base"}
+            or data["version"] != 1 or not isinstance(data["active"], str)
+            or not isinstance(data["layouts"], list) or not isinstance(data["base"], dict)
+            or set(data["base"]) != {"layout", "variant"}):
+        return None
+    layouts, base = data["layouts"], data["base"]
+    if (not 1 <= len(layouts) <= _MAX_RING or len(set(map(str, layouts))) != len(layouts)
+            or any(type(c) is not str or not _CODE.fullmatch(c) for c in layouts)
+            or data["active"] not in layouts or type(base["layout"]) is not str
+            or not _CODE.fullmatch(base["layout"]) or type(base["variant"]) is not str
+            or not _SAFE.fullmatch(base["variant"])):
+        return None
+    return {"version": 1, "active": data["active"], "layouts": list(layouts),
+            "base": {"layout": base["layout"], "variant": base["variant"]}}
+
+
+def load_state(directory: Path) -> dict | None:
+    """The session's layout state, or None when absent or not ours."""
+    path = directory / STATE_NAME
+    try:
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_size > _MAX_BYTES):
+            return None
+        return _valid_state(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return None
+
+
+def _save_state(directory: Path, state: dict) -> None:
+    _write(directory / STATE_NAME, json.dumps(state, sort_keys=True) + "\n")
+
+
+def init_state(directory: Path, env: Mapping[str, str]) -> dict | None:
+    """Record the layout this session starts with so the taskbar can show it.
+
+    Nothing is recorded (and no indicator is shown) when the session has no
+    plain layout code to start from, e.g. a system layout list such as ``de,us``.
+    """
+    first = env.get("XKB_DEFAULT_LAYOUT", "")
+    if not _CODE.fullmatch(first):
+        return None
+    variant = env.get("XKB_DEFAULT_VARIANT", "")
+    if not _SAFE.fullmatch(variant) or "," in variant:
+        variant = ""
+    ring = [first] + ([FALLBACK_LAYOUT] if first != FALLBACK_LAYOUT else [])
+    state = {"version": 1, "active": first, "layouts": ring,
+             "base": {"layout": first, "variant": variant}}
+    _save_state(directory, state)
+    return state
+
+
+def status(env: Mapping[str, str] | None = None) -> dict:
+    """Real session state; ``available`` is False with a ``reason`` otherwise."""
+    env = os.environ if env is None else env
+    try:
+        directory = _directory(env)
+    except LayoutError as error:
+        return {"available": False, "reason": str(error), "active": "", "layouts": []}
+    state = load_state(directory)
+    if state is None:
+        return {"available": False, "active": "", "layouts": [],
+                "reason": "This session has no switchable keyboard layout"}
+    return {"available": True, "reason": "", "active": state["active"],
+            "layouts": state["layouts"], "base": state["base"]["layout"]}
+
+
+def environment_text(state: dict, env: Mapping[str, str]) -> str:
+    """The private labwc ``environment`` file for ``state['active']``."""
+    base = state["base"]
+    variant = base["variant"] if state["active"] == base["layout"] else ""
+    # labwc 0.7.1 skips an empty value, which would leave the previous layout's
+    # variant exported (``us(nodeadkeys)`` does not exist and fails to compile).
+    # A lone comma is "no variant" to libxkbcommon for any single layout.
+    variant = variant or ","
+    lines = [f"XKB_DEFAULT_LAYOUT={state['active']}", f"XKB_DEFAULT_VARIANT={variant}"]
+    for name in _EXTRA:
+        value = env.get(name, "")
+        if value and _SAFE.fullmatch(value):
+            lines.append(f"{name}={value}")
+    return "\n".join(lines) + "\n"
+
+
+def switch(code: str, *, env: Mapping[str, str] | None = None, reconfigure=None,
+           available=None) -> dict:
+    """Make ``code`` the layout of this session only and tell labwc to reload.
+
+    ``available`` (layout codes the system offers) is checked when given. Both
+    private files are restored if labwc refuses the reload.
+    """
+    env = os.environ if env is None else env
+    if type(code) is not str or not _CODE.fullmatch(code):
+        raise LayoutError("Choose a layout code such as de or us")
+    if available is not None and code not in available:
+        raise LayoutError("That keyboard layout is not offered by this system")
+    directory = _directory(env)
+    state = load_state(directory)
+    if state is None:
+        raise LayoutError("This session has no switchable keyboard layout")
+    ring = state["layouts"] if code in state["layouts"] else [*state["layouts"], code]
+    keep = {code, state["active"], state["base"]["layout"]}
+    while len(ring) > _MAX_RING:
+        ring.remove(next(c for c in ring if c not in keep))
+    new = {**state, "active": code, "layouts": ring}
+    target = directory / ENVIRONMENT_NAME
+    try:
+        old_env = target.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        old_env = None
+    except (OSError, UnicodeDecodeError) as exc:
+        raise LayoutError("Cannot read the session keyboard settings") from exc
+    if reconfigure is None:
+        from . import preferences
+        reconfigure = preferences._reconfigure
+    try:
+        _write(target, environment_text(new, env))
+        _save_state(directory, new)
+        reconfigure(env)
+    except (OSError, ValueError) as exc:
+        try:
+            if old_env is None:
+                target.unlink(missing_ok=True)
+            else:
+                _write(target, old_env)
+            _save_state(directory, state)
+            reconfigure(env)
+        except (OSError, ValueError):
+            pass
+        raise LayoutError(str(exc) or "Could not apply the keyboard layout") from exc
+    return status(env)
+
+
+def cycle(*, env: Mapping[str, str] | None = None, reconfigure=None) -> dict:
+    """Next layout of the session ring (the switch-key action)."""
+    env = os.environ if env is None else env
+    state = load_state(_directory(env))
+    if state is None:
+        raise LayoutError("This session has no switchable keyboard layout")
+    ring = state["layouts"]
+    return switch(ring[(ring.index(state["active"]) + 1) % len(ring)], env=env,
+                  reconfigure=reconfigure)

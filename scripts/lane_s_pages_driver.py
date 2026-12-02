@@ -30,7 +30,7 @@ EXPECT = {
                "Mute output", "Set default output"],
               ["Volume unavailable: audio server is not running",
                "Audio devices unavailable: audio server is not running"]),
-    "region": (["System locale: de_DE.UTF-8", "Current layout: de", "Apply keyboard layout"],
+    "region": (["System locale: de_DE.UTF-8", "Current layout: de", "Apply as system-wide layout", "Keyboard layout for this session"],
                ["Unavailable or denied: provider is not running"]),
     "users": (["Tester (tester)", "Change my password…"],
               ["Unavailable or denied: provider is not running"]),
