@@ -317,6 +317,24 @@ GERMAN: dict[str, str] = {
     "The locale is shown from systemd-localed. Changing the interface language needs installed language packs and is not done here.":
         "Das Gebietsschema stammt von systemd-localed. Zum Ändern der Oberflächensprache sind Sprachpakete nötig; das geschieht nicht hier.",
     "Keyboard layout": "Tastaturlayout",
+    "Touch and rotation": "Touch und Drehung",
+    "Touch: tap clicks, holding for half a second right-clicks.": "Touch: Tippen klickt, eine halbe Sekunde halten ist ein Rechtsklick.",
+    "Rotate the screen automatically": "Bildschirm automatisch drehen",
+    "Off by default. Uses the built-in display only.": "Standardmäßig aus. Betrifft nur das eingebaute Display.",
+    "Apply rotation setting": "Drehungseinstellung übernehmen",
+    "Open on-screen keyboard": "Bildschirmtastatur öffnen",
+    "On-screen keyboard started: {}": "Bildschirmtastatur gestartet: {}",
+    "No on-screen keyboard is installed (wvkbd, squeekboard or onboard).": "Keine Bildschirmtastatur installiert (wvkbd, squeekboard oder onboard).",
+    "Auto-rotate needs iio-sensor-proxy (monitor-sensor), which is not installed": "Die automatische Drehung benötigt iio-sensor-proxy (monitor-sensor), das nicht installiert ist",
+    "Auto-rotate needs wlr-randr, which is not installed": "Die automatische Drehung benötigt wlr-randr, das nicht installiert ist",
+    "The iio-sensor-proxy service does not answer": "Der Dienst iio-sensor-proxy antwortet nicht",
+    "No accelerometer was found": "Es wurde kein Beschleunigungssensor gefunden",
+    "No on-screen keyboard is installed": "Keine Bildschirmtastatur installiert",
+    "The on-screen keyboard could not be started": "Die Bildschirmtastatur konnte nicht gestartet werden",
+    "Cannot open touch preferences": "Touch-Einstellungen können nicht geöffnet werden",
+    "Unsafe touch preferences file": "Unsichere Datei der Touch-Einstellungen",
+    "Unsafe touch preference directory": "Unsicheres Verzeichnis der Touch-Einstellungen",
+    "Invalid touch preferences": "Ungültige Touch-Einstellungen",
     "Keyboard layout for this session": "Tastaturlayout für diese Sitzung",
     "Switch layout for this session": "Layout für diese Sitzung umschalten",
     "Keyboard layout of this session set to {}": "Tastaturlayout dieser Sitzung auf {} gestellt",
@@ -599,7 +617,7 @@ GERMAN: dict[str, str] = {
 # Reviewed literals in Control Panel sources that are never shown as UI text:
 # desktop-entry keys, toolkit names and internal integrity errors.
 NOT_UI = frozenset({
-    "Gtk", "Gdk", "Chrome", "Classic", "Monospace", "Sans", "Serif", "Campus-WiFi",
+    "Gtk", "HasAccelerometer", "Gdk", "Chrome", "Classic", "Monospace", "Sans", "Serif", "Campus-WiFi",
     "TryExec", "Type", "Exec", "Hidden", "MimeType", "Categories", "TerminalEmulator",
     "Name", "Application", "LoginResult({}, {})", "RiceSpice",
     "Invalid saved monitor count", "Invalid saved monitor entry", "Invalid saved monitor JSON",

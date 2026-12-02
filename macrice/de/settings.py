@@ -19,6 +19,7 @@ from macrice import display_guard
 from macrice.riceware import media
 
 from . import settings_instance
+from . import touch_settings
 from . import audio_devices, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays
@@ -2286,6 +2287,46 @@ class RiceSpiceWindow:
         """True inside a running RiceBowl labwc session, where input applies now."""
         return preferences.live_session_directory() is not None
 
+    def _touch_section(self):
+        """P1-8: touch, auto-rotate (opt-in, off by default) and on-screen keyboard."""
+        self._text("Touch and rotation", css="ricespice-section")
+        self._text("Touch: tap clicks, holding for half a second right-clicks.",
+                   css="ricespice-note")
+        try:
+            enabled = touch_settings.load()
+        except touch_settings.TouchSettingsError as exc:
+            self._text(str(exc), css="ricespice-note")
+            enabled = False
+        status = touch_settings.rotation_status()
+        rotate = self.Gtk.CheckButton(label="Rotate the screen automatically")
+        rotate.get_accessible().set_name("Rotate the screen automatically")
+        rotate.set_active(enabled)
+        self.content.pack_start(rotate, False, False, 0)
+        if not status["available"]:
+            self._text(status["reason"], css="ricespice-note")
+            if not enabled:
+                rotate.set_sensitive(False)
+        self._text("Off by default. Uses the built-in display only.",
+                   css="ricespice-note")
+        apply_rotate = self._button(
+            "Apply rotation setting",
+            lambda: self._background(
+                lambda: touch_settings.save(rotate.get_active()),
+                lambda _v: self.show_page("input")))
+        apply_rotate.set_sensitive(False)
+        rotate.connect("toggled", lambda _w: apply_rotate.set_sensitive(
+            rotate.get_active() != enabled))
+        keyboard = touch_settings.osk_command()
+        launch = self._button(
+            "Open on-screen keyboard",
+            lambda: self._background(
+                touch_settings.launch_osk,
+                lambda name: self._state(f"On-screen keyboard started: {name}")))
+        if keyboard is None:
+            launch.set_sensitive(False)
+            self._text("No on-screen keyboard is installed (wvkbd, squeekboard "
+                       "or onboard).", css="ricespice-note")
+
     def _preferences(self, page: str):
         live = page == "input" and self._live_input()
         if live:
@@ -2319,6 +2360,8 @@ class RiceSpiceWindow:
              ("high_contrast", "Request high-contrast GTK theme", (False, True)),
              ("screen_reader_enabled", "Start Orca on full RiceBowl login", (False, True)))
         )
+        if page == "input":
+            self._touch_section()
         combos = {}
         section_flag = "input_enabled" if page == "input" else "accessibility_enabled"
         for key, description, choices in options:

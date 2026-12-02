@@ -15,6 +15,7 @@ use accesskit::{ActionRequest, Role as AccessibleRole};
 use chrono::{Local, Timelike};
 mod accessibility;
 mod app_icons;
+mod auto_rotate;
 mod bidi_layout;
 mod bidi_mirroring;
 mod bluetooth;
@@ -74,6 +75,7 @@ mod task_groups;
 mod task_menu;
 mod task_navigation;
 mod text_render;
+mod touch_input;
 mod tray;
 mod ui_language;
 mod window_close;
@@ -202,6 +204,7 @@ use smithay_client_toolkit::{
     seat::{
         keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers, RawModifiers},
         pointer::{PointerEvent, PointerEventKind, PointerHandler},
+        touch::TouchHandler,
         Capability, SeatHandler, SeatState,
     },
     shell::{
@@ -217,7 +220,9 @@ use task_groups::{TaskGroup, WindowInfo};
 use task_navigation::Target as KeyboardTarget;
 use wayland_client::{
     globals::registry_queue_init,
-    protocol::{wl_callback, wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
+    protocol::{
+        wl_callback, wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface, wl_touch,
+    },
     Connection, Dispatch, QueueHandle,
 };
 use wayland_protocols::wp::fractional_scale::v1::client::{
@@ -1162,6 +1167,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         tray_popup_focused: false,
         control_sender: None,
         pointer: None,
+        touch: None,
+        touch_tracker: touch_input::Tracker::default(),
+        touch_surface: None,
+        auto_rotate: None,
         keyboard: None,
         focused_icon: None,
         keyboard_icon_surface: None,
@@ -1224,6 +1233,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         frame: FrameGate::default(),
         accessibility: None,
     };
+    app.reload_touch_prefs();
     if app.recipe.id == "xp-luna-columns" {
         app.arm_live_prefs(&event_loop.handle());
     }
@@ -1668,6 +1678,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .as_ref()
                 .and_then(|w| w.next_deadline())
                 .map(|at| at.saturating_duration_since(Instant::now())),
+            app.touch_tracker
+                .deadline()
+                .map(|at| at.saturating_duration_since(Instant::now())),
             app.notification_state.refresh_timeout(Instant::now()),
             app.menu_state
                 .hover_deadline()
@@ -1689,8 +1702,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.live_prefs_dirty = false;
             clock_format = luna_clock::load();
             app.reload_keyboard_state();
+            app.reload_touch_prefs();
             app.apply_luna_options(luna_taskbar::load(), clock_format, &qh);
         }
+        app.process_touch_timer(&qh);
         app.process_clipboard_paste(&qh);
         app.process_menu_hover(&qh);
         // Only a genuinely unbound primary needs a mirror after the bounded
@@ -2309,6 +2324,10 @@ struct RicePlate {
     tray_popup_focused: bool,
     control_sender: Option<mpsc::SyncSender<ControlAction>>,
     pointer: Option<wl_pointer::WlPointer>,
+    touch: Option<wl_touch::WlTouch>,
+    touch_tracker: touch_input::Tracker,
+    touch_surface: Option<wl_surface::WlSurface>,
+    auto_rotate: Option<auto_rotate::Worker>,
     keyboard: Option<wl_keyboard::WlKeyboard>,
     focused_icon: Option<usize>,
     keyboard_icon_surface: Option<wl_surface::WlSurface>,
@@ -17019,6 +17038,12 @@ impl SeatHandler for RicePlate {
                 Err(error) => eprintln!("RicePlate: keyboard unavailable: {error}"),
             }
         }
+        if capability == Capability::Touch && self.touch.is_none() {
+            match self.seats.get_touch(qh, &seat) {
+                Ok(touch) => self.touch = Some(touch),
+                Err(error) => eprintln!("RicePlate: touch unavailable: {error}"),
+            }
+        }
         if capability == Capability::Pointer && self.pointer.is_none() {
             match self.seats.get_pointer(qh, &seat) {
                 Ok(pointer) => {
@@ -17036,6 +17061,12 @@ impl SeatHandler for RicePlate {
         seat: wl_seat::WlSeat,
         capability: Capability,
     ) {
+        if capability == Capability::Touch {
+            if let Some(touch) = self.touch.take() {
+                touch.release();
+            }
+            self.touch_cancel(qh);
+        }
         if capability == Capability::Pointer && self.seat_assignments.release_pointer(&seat) {
             // The pointer device vanished: the preceding wl_pointer.leave was
             // not the user moving to another surface.
@@ -18432,6 +18463,14 @@ impl PointerHandler for RicePlate {
         if self.pointer.as_ref() != Some(pointer) {
             return;
         }
+        self.handle_pointer_events(qh, events);
+    }
+}
+
+impl RicePlate {
+    /// Shared by the real pointer and by touch gestures, which are folded
+    /// into the same pointer-equivalent events (P1-8).
+    fn handle_pointer_events(&mut self, qh: &QueueHandle<Self>, events: &[PointerEvent]) {
         for event in events {
             // A popup Enter is authoritative Wayland evidence that the
             // pointer is no longer over the taskbar. Compositors need not
@@ -19953,6 +19992,174 @@ impl PointerHandler for RicePlate {
                 }
             }
         }
+    }
+}
+
+impl RicePlate {
+    /// Re-read `touch.json`: start or stop the opt-in auto-rotate worker.
+    fn reload_touch_prefs(&mut self) {
+        let want = auto_rotate::enabled();
+        if want && self.auto_rotate.is_none() {
+            self.auto_rotate = auto_rotate::Worker::start();
+        } else if !want {
+            self.auto_rotate = None;
+        }
+    }
+
+    /// Hit slop: a touch anywhere in a panel's height reaches its button row.
+    fn touch_position(&self, surface: &wl_surface::WlSurface, pos: (f64, f64)) -> (f64, f64) {
+        let height = if let Some(mirror) = self
+            .mirrors
+            .iter()
+            .find(|mirror| surface == mirror.surface.wl_surface())
+        {
+            mirror.height
+        } else if surface == self.layer.wl_surface() {
+            self.height
+        } else {
+            return pos;
+        };
+        touch_input::panel_slop_position(pos, height, self.recipe.height)
+    }
+
+    fn touch_dispatch(
+        &mut self,
+        qh: &QueueHandle<Self>,
+        actions: Vec<touch_input::Action>,
+        time: u32,
+    ) {
+        use touch_input::Action;
+        let Some(surface) = self.touch_surface.clone() else {
+            return;
+        };
+        let at = |app: &Self, p| app.touch_position(&surface, p);
+        let button = |button, press: bool| {
+            if press {
+                PointerEventKind::Press {
+                    time,
+                    button,
+                    serial: 0,
+                }
+            } else {
+                PointerEventKind::Release {
+                    time,
+                    button,
+                    serial: 0,
+                }
+            }
+        };
+        let mut events = Vec::new();
+        for action in actions {
+            let (position, kinds) = match action {
+                Action::Hover(p) => (at(self, p), vec![PointerEventKind::Enter { serial: 0 }]),
+                Action::Tap(p) => (
+                    at(self, p),
+                    vec![button(BTN_LEFT, true), button(BTN_LEFT, false)],
+                ),
+                Action::LongPress(p) => (
+                    at(self, p),
+                    vec![button(BTN_RIGHT, true), button(BTN_RIGHT, false)],
+                ),
+                Action::DragStart(p) => (at(self, p), vec![button(BTN_LEFT, true)]),
+                Action::DragMove(p) => (at(self, p), vec![PointerEventKind::Motion { time }]),
+                Action::DragEnd(p) => (at(self, p), vec![button(BTN_LEFT, false)]),
+                Action::Leave => ((0.0, 0.0), vec![PointerEventKind::Leave { serial: 0 }]),
+            };
+            for kind in kinds {
+                events.push(PointerEvent {
+                    surface: surface.clone(),
+                    position,
+                    kind,
+                });
+            }
+        }
+        self.handle_pointer_events(qh, &events);
+        if !self.touch_tracker.is_active() {
+            self.touch_surface = None;
+        }
+    }
+
+    fn touch_cancel(&mut self, qh: &QueueHandle<Self>) {
+        let actions = self.touch_tracker.cancel();
+        self.touch_dispatch(qh, actions, 0);
+        self.touch_surface = None;
+    }
+
+    /// Fire a pending long press (the loop wakes at the tracker deadline).
+    fn process_touch_timer(&mut self, qh: &QueueHandle<Self>) {
+        let actions = self.touch_tracker.tick(Instant::now());
+        if !actions.is_empty() {
+            self.touch_dispatch(qh, actions, 0);
+        }
+    }
+}
+
+impl TouchHandler for RicePlate {
+    fn down(
+        &mut self,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+        touch: &wl_touch::WlTouch,
+        _serial: u32,
+        time: u32,
+        surface: wl_surface::WlSurface,
+        id: i32,
+        position: (f64, f64),
+    ) {
+        if self.touch.as_ref() != Some(touch) {
+            return;
+        }
+        let actions = self.touch_tracker.down(id, position, Instant::now());
+        if !actions.is_empty() {
+            self.touch_surface = Some(surface);
+            self.touch_dispatch(qh, actions, time);
+        }
+    }
+    fn up(
+        &mut self,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+        _: &wl_touch::WlTouch,
+        _serial: u32,
+        time: u32,
+        id: i32,
+    ) {
+        let actions = self.touch_tracker.up(id, Instant::now());
+        self.touch_dispatch(qh, actions, time);
+    }
+    fn motion(
+        &mut self,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+        _: &wl_touch::WlTouch,
+        time: u32,
+        id: i32,
+        position: (f64, f64),
+    ) {
+        let actions = self.touch_tracker.motion(id, position);
+        self.touch_dispatch(qh, actions, time);
+    }
+    fn shape(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_touch::WlTouch,
+        _: i32,
+        _: f64,
+        _: f64,
+    ) {
+    }
+    fn orientation(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_touch::WlTouch,
+        _: i32,
+        _: f64,
+    ) {
+    }
+    fn cancel(&mut self, _: &Connection, qh: &QueueHandle<Self>, _: &wl_touch::WlTouch) {
+        self.touch_cancel(qh);
     }
 }
 

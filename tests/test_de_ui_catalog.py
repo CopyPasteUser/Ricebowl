@@ -21,6 +21,7 @@ CONTROL_PANEL_SOURCES = (
     "macrice/de/default_apps.py",
     "macrice/de/luna_panel_settings.py",
     "macrice/de/luna_taskbar_settings.py",
+    "macrice/de/touch_settings.py",
 )
 UI_LOOKING = re.compile(r"^[A-Z][A-Za-z'\-]*[a-z]")
 

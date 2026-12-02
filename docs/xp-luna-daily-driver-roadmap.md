@@ -523,6 +523,32 @@ Status (lane C, Phase 1):
   indicator click on a real pointer, AltGr (EUR, @, |) and the physical keyboard
   are P3-3; layouts with a comma list (`de,us`) or `de_CH`-style codes get no
   indicator (plain 2-3 letter codes only); the ring is session memory, not saved.
+* P1-8, 2026-12-02: done in software, smoke and hardware open (P3-3). RicePlate
+  binds `wl_touch` (`touch_input.rs`, pure state machine folded into the
+  existing pointer paths, so taskbar, Start, tray and desktop share one tested
+  behaviour): tap = left click on lift, 500 ms still hold = right click fired
+  while the finger is down, leaving a 16 px slop = drag (left press at the
+  origin, then motion; moves desktop icons). Only the first finger is tracked;
+  a compositor cancel releases any press and never clicks. Hit slop: a touch
+  anywhere in the taskbar's height is treated as on the button row (vertical
+  only; horizontal targets are the painted controls). Auto-rotate (O-9: off by
+  default) is `touch.json` `{"version":1,"auto_rotate":bool}`, watched with the
+  other private prefs (live for the Luna rice); when on, RicePlate runs
+  `monitor-sensor` (iio-sensor-proxy's D-Bus client, blocking pipe, no polling)
+  and applies `wlr-randr --output <eDP/LVDS/DSI> --transform` (normal, bottom-up
+  180, right-up 90, left-up 270; unknown orientations and external displays are
+  never rotated; turning it off restores normal). Control Panel Input: "Bildschirm
+  automatisch drehen" with honest unavailable reasons (no monitor-sensor,
+  wlr-randr, service or accelerometer) and "Bildschirmtastatur öffnen"
+  (wvkbd/squeekboard/onboard, disabled when none is installed). Tests: gesture
+  state machine, rotation mapping, line/prefs parsing (Rust), preference and
+  availability (`tests/test_touch_settings.py`), German catalog. Open: no
+  virtual touch device is possible here (no `/dev/uinput`, labwc 0.7.1 has no
+  virtual-touch protocol), so the live smoke is a blocker; the rotation
+  direction table and touch-to-output mapping after rotation, long-press feel
+  and finger reach are unverified on the X1 Yoga; the OSK is launched on
+  request only (no automatic show/hide on text focus); live auto-rotate toggle
+  works for the Luna rice, other rices read `touch.json` at start.
 
 Status (lane U, Phase 1):
 

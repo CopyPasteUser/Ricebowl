@@ -17,7 +17,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const WATCHED: [&[u8]; 3] = [
+const WATCHED: [&[u8]; 4] = [
+    b"touch.json",
     b"luna-panel.json",
     b"luna-taskbar.json",
     b"keyboard-layout.json",
