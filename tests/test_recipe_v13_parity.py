@@ -170,11 +170,24 @@ class ShippedLunaTests(unittest.TestCase):
         self.assertEqual(review._manifest(parsed), data)
         self.assertEqual(start_summary(parsed)["right"][0][1], "recent-documents")
         # Panel layout, artwork and desktop icons are unchanged from v12.
+        # P1-9 added exactly one status component (the Bluetooth tray icon,
+        # hidden at runtime without an adapter); everything else is v12.
         frozen = json.loads(V12_LUNA.read_text(encoding="utf-8"))
+
+        def without_bluetooth(node):
+            if isinstance(node, list):
+                return [without_bluetooth(item) for item in node
+                        if not (isinstance(item, dict) and item.get("ref") == "bluetooth-indicator"
+                                or isinstance(item, dict) and item.get("id") == "bluetooth-indicator")]
+            if isinstance(node, dict):
+                return {key: without_bluetooth(value) for key, value in node.items()}
+            return node
+
+        data_v12 = without_bluetooth(data)
         for key in ("components", "colors", "desktop", "tokens", "appearance",
                     "responsive", "composition", "artwork"):
-            self.assertEqual(data[key], frozen[key], key)
-        self.assertEqual({**data["panel"], "height": 40}, frozen["panel"])
+            self.assertEqual(data_v12[key], frozen[key], key)
+        self.assertEqual({**data_v12["panel"], "height": 40}, frozen["panel"])
         self.assertEqual(data["menu"]["colors"], frozen["menu"]["colors"])
 
     def test_waybar_and_labwc_fallbacks_never_fake_start_actions(self):

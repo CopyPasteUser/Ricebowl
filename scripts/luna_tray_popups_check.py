@@ -22,13 +22,20 @@ volume = load(out / "xp-luna-volume-popup.png")
 dismissed = load(runtime / "dismissed.png")
 network = load(out / "xp-luna-network-popup.png")
 
-# Popup surface 288x240 at (728, 490); the volume card is its bottom-right 128x178.
-card = (888, 552, 1016, 730)
+# Popup surface 288x240 at (728, 490); the volume card (volume + brightness
+# columns, output devices) is its bottom-right 232x238.
+card = (784, 492, 1016, 730)
 beige_open = count(volume, card, lambda p: p == BEIGE)
 beige_closed = count(closed, card, lambda p: p == BEIGE)
-assert beige_open > 8000 and beige_closed < 500, (beige_open, beige_closed)
-left_of_card = (728, 490, 880, 730)
+assert beige_open > 20000 and beige_closed < 500, (beige_open, beige_closed)
+left_of_card = (728, 490, 776, 730)
 assert count(volume, left_of_card, lambda p: p == BEIGE) < 200, "card is not corner-anchored"
+
+# Honest states (no WirePlumber / backlight in the disposable session): the
+# brightness column has no slider thumb and the device area names the problem
+# instead of listing a made-up device; the column stays plain beige.
+thumbs = count(volume, (784 + 124, 492 + 28, 784 + 224, 492 + 130), lambda p: p == (0xE0, 0xB0, 0x30))
+assert thumbs == 0, "brightness fill drawn without a backlight device"
 
 residue = sum(1 for p in ImageChops.difference(closed.crop((728, 490, 1024, 730)),
                                                dismissed.crop((728, 490, 1024, 730))).getdata()

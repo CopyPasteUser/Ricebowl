@@ -4,6 +4,12 @@
   "name": "XP Luna Columns (RiceBowl Wayland)",
   "components": [
     {
+      "id": "bluetooth-indicator",
+      "role": "status",
+      "binding": "bluetooth",
+      "label": "Bluetooth"
+    },
+    {
       "id": "network-indicator",
       "role": "status",
       "binding": "network",
@@ -66,6 +72,10 @@
       ],
       "center": [],
       "end": [
+        {
+          "type": "component",
+          "ref": "bluetooth-indicator"
+        },
         {
           "type": "component",
           "ref": "network-indicator"
@@ -253,6 +263,10 @@
       ],
       "center": [],
       "end": [
+        {
+          "type": "component",
+          "ref": "bluetooth-indicator"
+        },
         {
           "type": "component",
           "ref": "network-indicator"

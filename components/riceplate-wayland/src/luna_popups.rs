@@ -7,10 +7,11 @@
 //! live here and are unit tested; the Wayland plumbing stays in `main.rs`.
 
 use crate::{
+    bluetooth, brightness,
     power::{ChargeState, Detail},
     raster::fill_rect,
     recipe::PanelStyle,
-    system_status::{self, Audio, SystemStatus, WifiRadio},
+    system_status::{self, Audio, Sink, SinkList, SystemStatus, WifiRadio},
     text_render::rice_text_width,
     tray::{self, MenuKind, MenuRow},
 };
@@ -32,6 +33,14 @@ pub const ID_SOUND_LINK: i32 = 102;
 pub const ID_MUTE: i32 = 103;
 pub const ID_POWER_LINK: i32 = 106;
 pub const ID_SLIDER: i32 = 110;
+pub const ID_BRIGHT: i32 = 111;
+pub const ID_BT_TOGGLE: i32 = 120;
+pub const ID_BT_LINK: i32 = 121;
+pub const ID_BT_DEVICE_BASE: i32 = 130;
+/// Output-device rows: `ID_SINK_BASE + index`.
+pub const ID_SINK_BASE: i32 = 300;
+/// Output devices visible in the volume card (the default one comes first).
+pub const SINK_SLOTS: usize = 4;
 pub const ID_WIFI_BASE: i32 = 200;
 pub const MAX_NETWORKS: usize = 12;
 /// Wi-Fi rows visible at once; the two footer buttons are always visible.
@@ -44,6 +53,7 @@ pub enum Kind {
     Volume,
     Network,
     Power,
+    Bluetooth,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,9 +81,10 @@ impl Rect {
 /// to the notification area; the transparent rest dismisses on click.
 pub fn card_rect(kind: Kind) -> Rect {
     let (w, h) = match kind {
-        Kind::Volume => (128, 178),
+        Kind::Volume => (232, 238),
         Kind::Network => (W as i32, H as i32),
         Kind::Power => (232, 128),
+        Kind::Bluetooth => (232, 178),
     };
     Rect::new(W as i32 - w, H as i32 - h, w, h)
 }
@@ -83,29 +94,48 @@ pub fn card_rect(kind: Kind) -> Rect {
 const TRACK_TOP: i32 = 38;
 const TRACK_LEN: i32 = 86;
 
+/// Rows every volume card has before its output-device rows: the volume and
+/// brightness sliders; Mute and the Sound link follow the devices.
+const VOLUME_LEADING_ROWS: usize = 2;
+const SINK_TOP: i32 = 158;
+const SINK_H: i32 = 14;
+
 struct VolumeLayout {
     card: Rect,
     track_x: i32,
+    bright_x: i32,
     track_top: i32,
     track_bottom: i32,
     slider: Rect,
+    bright: Rect,
     mute: Rect,
     link: Rect,
 }
 
 fn volume_layout() -> VolumeLayout {
     let card = card_rect(Kind::Volume);
-    let track_x = card.x + card.w / 2;
     let track_top = card.y + TRACK_TOP;
     VolumeLayout {
         card,
-        track_x,
+        track_x: card.x + 58,
+        bright_x: card.x + 174,
         track_top,
         track_bottom: track_top + TRACK_LEN,
-        slider: Rect::new(card.x + 8, track_top - 10, card.w - 16, TRACK_LEN + 20),
-        mute: Rect::new(card.x + 6, card.y + 134, card.w - 12, 20),
-        link: Rect::new(card.x + 6, card.y + 154, card.w - 12, 20),
+        slider: Rect::new(card.x + 8, track_top - 10, 100, TRACK_LEN + 20),
+        bright: Rect::new(card.x + 124, track_top - 10, 100, TRACK_LEN + 20),
+        mute: Rect::new(card.x + 6, card.y + 216, 78, 20),
+        link: Rect::new(card.x + 88, card.y + 216, card.w - 94, 20),
     }
+}
+
+fn sink_rect(index: usize) -> Rect {
+    let card = card_rect(Kind::Volume);
+    Rect::new(
+        card.x + 6,
+        card.y + SINK_TOP + index as i32 * SINK_H,
+        card.w - 12,
+        SINK_H,
+    )
 }
 
 /// Pointer y (surface coordinates) to a 0..=100 level; 100 at the top.
@@ -168,6 +198,22 @@ pub fn wheel_value(current: u16, discrete: i32, absolute: f64) -> Option<u16> {
         },
     );
     (next != current).then_some(next)
+}
+
+/// Brightness never goes below the visible minimum, whatever the key.
+pub fn brightness_value(current: u16, key: SliderKey) -> u16 {
+    key_value(current, key).max(brightness::MIN_PERCENT)
+}
+
+pub fn brightness_wheel_value(current: u16, discrete: i32, absolute: f64) -> Option<u16> {
+    wheel_value(current, discrete, absolute)
+        .map(|v| v.max(brightness::MIN_PERCENT))
+        .filter(|v| *v != current)
+}
+
+/// Pointer y to a brightness level (never below the visible minimum).
+pub fn brightness_slider_value(y: f64) -> u16 {
+    slider_value(y).max(brightness::MIN_PERCENT)
 }
 
 // ---- Wi-Fi ---------------------------------------------------------------
@@ -541,6 +587,20 @@ pub struct CardState {
     pub dragging: bool,
     /// Level the user just set; shown until WirePlumber reads back.
     pub volume_override: Option<u16>,
+    /// Output devices (Volume card): real list or the named reason.
+    pub sinks: SinkList,
+    /// Target of an output switch in flight.
+    pub sink_pending: Option<String>,
+    pub sink_error: Option<String>,
+    /// Backlight level; `None` = no backlight device (desktop, VM).
+    pub brightness: Option<u16>,
+    pub brightness_override: Option<u16>,
+    pub brightness_error: bool,
+    pub dragging_brightness: bool,
+    /// Bluetooth card state and an in-flight/failed power change.
+    pub bluetooth: bluetooth::State,
+    pub bt_busy: bool,
+    pub bt_error: Option<String>,
 }
 
 impl CardState {
@@ -553,7 +613,21 @@ impl CardState {
             power: None,
             dragging: false,
             volume_override: None,
+            sinks: SinkList::Loading,
+            sink_pending: None,
+            sink_error: None,
+            brightness: None,
+            brightness_override: None,
+            brightness_error: false,
+            dragging_brightness: false,
+            bluetooth: bluetooth::State::Loading,
+            bt_busy: false,
+            bt_error: None,
         }
+    }
+
+    pub fn shown_brightness(&self) -> Option<u16> {
+        self.brightness_override.or(self.brightness)
     }
 
     pub fn shown_volume(&self, status: &SystemStatus) -> Option<u16> {
@@ -639,6 +713,30 @@ pub fn network_rows(status: &SystemStatus, card: &CardState) -> Vec<MenuRow> {
     rows
 }
 
+fn radio(id: i32, label: String, enabled: bool, checked: bool) -> MenuRow {
+    MenuRow {
+        id,
+        label,
+        enabled,
+        kind: MenuKind::Action {
+            checked,
+            radio: true,
+        },
+    }
+}
+
+/// The output devices shown (default first, at most [`SINK_SLOTS`]), with
+/// their index in the rows. Empty unless the list is ready.
+pub fn visible_sinks(card: &CardState) -> Vec<&Sink> {
+    let SinkList::Ready(_, list) = &card.sinks else {
+        return Vec::new();
+    };
+    let mut ordered: Vec<&Sink> = list.iter().filter(|s| s.default).collect();
+    ordered.extend(list.iter().filter(|s| !s.default));
+    ordered.truncate(SINK_SLOTS);
+    ordered
+}
+
 pub fn volume_rows(
     status: &SystemStatus,
     card: &CardState,
@@ -652,16 +750,130 @@ pub fn volume_rows(
         }
         (_, Some(level)) => format!("Volume {level}%"),
     };
-    vec![
+    let bright_level = card.shown_brightness();
+    let bright = match bright_level {
+        Some(level) => format!("Brightness {level}%"),
+        None => "Brightness unavailable: no backlight device".to_owned(),
+    };
+    let mut rows = vec![
         action(ID_SLIDER, slider, level.is_some(), false),
-        action(
-            ID_MUTE,
-            mute_label,
-            mute_enabled,
-            status.audio == Audio::Muted,
+        action(ID_BRIGHT, bright, bright_level.is_some(), false),
+    ];
+    for (index, sink) in visible_sinks(card).into_iter().enumerate() {
+        rows.push(radio(
+            ID_SINK_BASE + index as i32,
+            format!(
+                "Output device {}{}",
+                sink.label,
+                if sink.default { ", default" } else { "" }
+            ),
+            card.sink_pending.is_none(),
+            sink.default,
+        ));
+    }
+    rows.push(action(
+        ID_MUTE,
+        mute_label,
+        mute_enabled,
+        status.audio == Audio::Muted,
+    ));
+    rows.push(action(
+        ID_SOUND_LINK,
+        "Sound settings...".into(),
+        true,
+        false,
+    ));
+    rows
+}
+
+/// The sink a `ID_SINK_BASE + index` row stands for.
+pub fn sink_for_row(card: &CardState, id: i32) -> Option<Sink> {
+    let index = usize::try_from(id - ID_SINK_BASE).ok()?;
+    visible_sinks(card).get(index).map(|sink| (*sink).clone())
+}
+
+/// One line under the output heading when there is no device row to show.
+pub fn sink_status_text(card: &CardState) -> Option<String> {
+    if let Some(error) = &card.sink_error {
+        return Some(error.clone());
+    }
+    if card.sink_pending.is_some() {
+        return Some("Switching output device...".into());
+    }
+    match &card.sinks {
+        SinkList::Loading => Some("Reading output devices...".into()),
+        SinkList::Unavailable(reason) => Some(reason.clone()),
+        SinkList::Ready(_, list) if list.is_empty() => Some("No output devices found".into()),
+        SinkList::Ready(..) => None,
+    }
+}
+
+// ---- Bluetooth card --------------------------------------------------------
+
+/// One line explaining the Bluetooth card state (or why it has no list).
+pub fn bluetooth_status_text(card: &CardState) -> String {
+    if let Some(error) = &card.bt_error {
+        return error.clone();
+    }
+    if card.bt_busy {
+        return "Changing Bluetooth state...".into();
+    }
+    match &card.bluetooth {
+        bluetooth::State::Loading => "Reading Bluetooth adapter...".into(),
+        bluetooth::State::Unavailable(reason) => reason.clone(),
+        bluetooth::State::Ready(adapter) if !adapter.powered => "Bluetooth is turned off".into(),
+        bluetooth::State::Ready(adapter) if adapter.devices.is_empty() => {
+            "No devices connected".into()
+        }
+        bluetooth::State::Ready(adapter) => format!(
+            "{} device{} connected",
+            adapter.devices.len() + adapter.more,
+            if adapter.devices.len() + adapter.more == 1 {
+                ""
+            } else {
+                "s"
+            }
         ),
-        action(ID_SOUND_LINK, "Sound settings...".into(), true, false),
-    ]
+    }
+}
+
+/// Rows: the power switch, the connected devices (information only), the
+/// Bluetooth settings link. The power row only works with a real adapter.
+pub fn bluetooth_rows(card: &CardState) -> Vec<MenuRow> {
+    let (toggle, ready) = match &card.bluetooth {
+        bluetooth::State::Ready(adapter) => (
+            if adapter.powered {
+                "Turn Bluetooth off"
+            } else {
+                "Turn Bluetooth on"
+            },
+            true,
+        ),
+        _ => ("Bluetooth unavailable", false),
+    };
+    let mut rows = vec![action(
+        ID_BT_TOGGLE,
+        toggle.into(),
+        ready && !card.bt_busy,
+        false,
+    )];
+    if let bluetooth::State::Ready(adapter) = &card.bluetooth {
+        for (index, device) in adapter.devices.iter().enumerate() {
+            rows.push(action(
+                ID_BT_DEVICE_BASE + index as i32,
+                format!("{}, connected", device.name),
+                false,
+                true,
+            ));
+        }
+    }
+    rows.push(action(
+        ID_BT_LINK,
+        "Bluetooth Settings...".into(),
+        true,
+        false,
+    ));
+    rows
 }
 
 /// "2 hr 14 min" / "45 min".
@@ -740,6 +952,7 @@ pub enum Hit {
     Inside,
     Close,
     Slider(u16),
+    Brightness(u16),
     Row(usize),
 }
 
@@ -756,12 +969,40 @@ pub fn hit(kind: Kind, rows: usize, first: usize, x: f64, y: f64) -> Hit {
     match kind {
         Kind::Volume => {
             let layout = volume_layout();
+            let sinks = rows.saturating_sub(VOLUME_LEADING_ROWS + 2);
             if layout.slider.contains(x, y) {
                 Hit::Slider(value_at(y, layout.track_top, layout.track_bottom))
+            } else if layout.bright.contains(x, y) {
+                Hit::Brightness(
+                    value_at(y, layout.track_top, layout.track_bottom).max(brightness::MIN_PERCENT),
+                )
             } else if layout.mute.contains(x, y) {
-                Hit::Row(1)
+                Hit::Row(VOLUME_LEADING_ROWS + sinks)
             } else if layout.link.contains(x, y) {
-                Hit::Row(2)
+                Hit::Row(VOLUME_LEADING_ROWS + sinks + 1)
+            } else if let Some(index) =
+                (0..sinks.min(SINK_SLOTS)).find(|&index| sink_rect(index).contains(x, y))
+            {
+                Hit::Row(VOLUME_LEADING_ROWS + index)
+            } else {
+                Hit::Inside
+            }
+        }
+        Kind::Bluetooth => {
+            let card = card_rect(kind);
+            if y < f64::from(card.y + 28) {
+                return if x >= f64::from(card.x + card.w - 32) {
+                    Hit::Close
+                } else {
+                    Hit::Inside
+                };
+            }
+            let toggle = Rect::new(card.x + 8, card.y + card.h - 54, card.w - 16, 22);
+            let link = Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22);
+            if toggle.contains(x, y) && rows > 0 {
+                Hit::Row(0)
+            } else if link.contains(x, y) && rows > 0 {
+                Hit::Row(rows - 1)
             } else {
                 Hit::Inside
             }
@@ -815,6 +1056,11 @@ pub struct VolumeWriter {
 
 impl VolumeWriter {
     pub fn start(on_done: impl Fn(bool) + Send + 'static) -> Self {
+        Self::start_with(system_status::set_volume_percent, on_done)
+    }
+
+    /// The same coalescing writer for another 0..=100 control (brightness).
+    pub fn start_with(setter: fn(u16) -> bool, on_done: impl Fn(bool) + Send + 'static) -> Self {
         let slot = Arc::new((Mutex::new(None::<u16>), Condvar::new()));
         let busy = Arc::new(AtomicBool::new(false));
         let (worker_slot, worker_busy) = (slot.clone(), busy.clone());
@@ -832,7 +1078,7 @@ impl VolumeWriter {
                 value
             };
             let Some(value) = value else { continue };
-            let ok = system_status::set_volume_percent(value);
+            let ok = setter(value);
             let pending = worker_slot.0.lock().map(|g| g.is_some()).unwrap_or(false);
             if !pending {
                 worker_busy.store(false, Ordering::SeqCst);
@@ -996,6 +1242,7 @@ pub fn paint(canvas: &mut [u8], style: &PanelStyle, view: &View) {
         Kind::Volume => paint_volume(&mut pen, view),
         Kind::Network => paint_network(&mut pen, view),
         Kind::Power => paint_power(&mut pen, view),
+        Kind::Bluetooth => paint_bluetooth(&mut pen, view),
     }
 }
 
@@ -1007,76 +1254,252 @@ fn frame(pen: &mut Pen, card: Rect) {
     );
 }
 
+fn center_text(pen: &mut Pen, center: i32, y: i32, text: &str, color: u32) {
+    let width = rice_text_width(text, pen.style) as i32;
+    pen.text(center - width / 2, y, text, color);
+}
+
+/// One vertical slider column (volume or brightness).
+fn paint_slider(
+    pen: &mut Pen,
+    layout: &VolumeLayout,
+    track_x: i32,
+    level: Option<u16>,
+    fill: u32,
+    selected: bool,
+) {
+    let enabled = level.is_some();
+    // Tick marks every 10 %, longer at 0/50/100 (none without a real level).
+    for step in (0..=10).filter(|_| enabled) {
+        let y = layout.track_bottom - step * TRACK_LEN / 10;
+        let len = if step % 5 == 0 { 8 } else { 5 };
+        pen.rect(track_x - 20, y, len, 1, DARK);
+        pen.rect(track_x + 20 - len, y, len, 1, DARK);
+    }
+    if enabled {
+        pen.bevel(
+            Rect::new(track_x - 3, layout.track_top - 2, 6, TRACK_LEN + 5),
+            false,
+        );
+    }
+    let Some(level) = level else { return };
+    let thumb_top = thumb_y(level);
+    pen.rect(
+        track_x - 1,
+        thumb_top,
+        2,
+        (layout.track_bottom - thumb_top).max(0),
+        fill,
+    );
+    let thumb = Rect::new(track_x - 10, thumb_top - 6, 20, 12);
+    pen.bevel(thumb, true);
+    pen.rect(thumb.x + 4, thumb.y + 5, thumb.w - 8, 1, DARK);
+    if selected {
+        pen.focus_ring(Rect::new(
+            thumb.x - 2,
+            thumb.y - 2,
+            thumb.w + 4,
+            thumb.h + 4,
+        ));
+    }
+}
+
+fn row_selected(view: &View, id: i32) -> bool {
+    view.rows.get(view.selected).is_some_and(|row| row.id == id)
+}
+
 fn paint_volume(pen: &mut Pen, view: &View) {
     let layout = volume_layout();
     frame(pen, layout.card);
     let card = layout.card;
-    pen.text(card.x + 10, card.y + 9, "Volume", INK);
+    center_text(pen, layout.track_x, card.y + 9, "Volume", INK);
+    center_text(pen, layout.bright_x, card.y + 9, "Brightness", INK);
+    pen.rect(card.x + 8, card.y + 26, card.w - 16, 1, SHADOW);
+    pen.rect(card.x + 8, card.y + 27, card.w - 16, 1, WHITE);
+    pen.rect(card.x + 116, card.y + 32, 1, 102, SHADOW);
+    pen.rect(card.x + 117, card.y + 32, 1, 102, WHITE);
+
     let readout = match (view.volume, view.muted) {
         (None, _) => "N/A".to_owned(),
         (Some(_), true) => "Muted".to_owned(),
         (Some(level), false) => format!("{level}%"),
     };
-    pen.text_right(card.x + card.w - 10, card.y + 9, &readout, GRAY);
-    pen.rect(card.x + 8, card.y + 26, card.w - 16, 1, SHADOW);
-    pen.rect(card.x + 8, card.y + 27, card.w - 16, 1, WHITE);
-    let enabled = view.volume.is_some();
-    // Tick marks every 10 %, longer at 0/50/100 (none without a real level).
-    for step in (0..=10).filter(|_| enabled) {
-        let y = layout.track_bottom - step * TRACK_LEN / 10;
-        let len = if step % 5 == 0 { 8 } else { 5 };
-        pen.rect(layout.track_x - 20, y, len, 1, DARK);
-        pen.rect(layout.track_x + 20 - len, y, len, 1, DARK);
-    }
-    if enabled {
-        pen.bevel(
-            Rect::new(layout.track_x - 3, layout.track_top - 2, 6, TRACK_LEN + 5),
-            false,
-        );
-    }
-    if let Some(level) = view.volume {
-        let thumb = thumb_y(level);
-        let fill = if view.muted { SHADOW } else { 0xff5b9bd5 };
-        pen.rect(
-            layout.track_x - 1,
-            thumb,
-            2,
-            (layout.track_bottom - thumb).max(0),
-            fill,
-        );
-    }
-    if enabled {
-        let center = thumb_y(view.volume.unwrap_or(0));
-        let thumb = Rect::new(layout.track_x - 10, center - 6, 20, 12);
-        pen.bevel(thumb, true);
-        pen.rect(thumb.x + 4, thumb.y + 5, thumb.w - 8, 1, DARK);
-        if view.selected == 0 {
-            pen.focus_ring(Rect::new(
-                thumb.x - 2,
-                thumb.y - 2,
-                thumb.w + 4,
-                thumb.h + 4,
-            ));
-        }
-    } else {
+    let readout_y = layout.track_bottom + 4;
+    center_text(pen, layout.track_x, readout_y, &readout, GRAY);
+    paint_slider(
+        pen,
+        &layout,
+        layout.track_x,
+        view.volume,
+        if view.muted { SHADOW } else { 0xff5b_9bd5 },
+        row_selected(view, ID_SLIDER),
+    );
+    if view.volume.is_none() {
         pen.text(card.x + 20, card.y + 62, "Audio service", GRAY);
         pen.text(card.x + 20, card.y + 76, "unavailable", GRAY);
     }
+
+    let bright = view.state.shown_brightness();
+    let bright_readout = if view.state.brightness_error {
+        "Change failed".to_owned()
+    } else {
+        bright.map_or_else(|| "N/A".to_owned(), |level| format!("{level}%"))
+    };
+    center_text(
+        pen,
+        layout.bright_x,
+        readout_y,
+        &bright_readout,
+        if view.state.brightness_error {
+            RED
+        } else {
+            GRAY
+        },
+    );
+    paint_slider(
+        pen,
+        &layout,
+        layout.bright_x,
+        bright,
+        0xffe0_b030,
+        row_selected(view, ID_BRIGHT),
+    );
+    if bright.is_none() {
+        center_text(pen, layout.bright_x, card.y + 62, "No backlight", GRAY);
+        center_text(pen, layout.bright_x, card.y + 76, "device found", GRAY);
+    }
+
+    // Output devices.
+    pen.rect(card.x + 8, card.y + 142, card.w - 16, 1, SHADOW);
+    pen.rect(card.x + 8, card.y + 143, card.w - 16, 1, WHITE);
+    pen.text(card.x + 10, card.y + 146, "Output device", INK);
+    let sinks = visible_sinks(view.state);
+    for (index, sink) in sinks.iter().enumerate() {
+        let rect = sink_rect(index);
+        let row = view.rows.get(VOLUME_LEADING_ROWS + index);
+        let enabled = row.is_some_and(|row| row.enabled);
+        pen.bevel(Rect::new(rect.x + 2, rect.y + 2, 11, 11), false);
+        pen.rect(
+            rect.x + 3,
+            rect.y + 3,
+            9,
+            9,
+            if enabled { WHITE } else { BEIGE },
+        );
+        if sink.default {
+            pen.rect(
+                rect.x + 6,
+                rect.y + 6,
+                3,
+                3,
+                if enabled { INK } else { GRAY },
+            );
+        }
+        let label = pen.fit(&sink.label, (rect.w - 22) as u32);
+        pen.text(
+            rect.x + 18,
+            rect.y + 3,
+            &label,
+            if enabled { INK } else { GRAY },
+        );
+        if view.selected == VOLUME_LEADING_ROWS + index {
+            pen.focus_ring(rect);
+        }
+    }
+    if let Some(text) = sink_status_text(view.state) {
+        let color = if view.state.sink_error.is_some() {
+            RED
+        } else {
+            GRAY
+        };
+        let text = pen.fit(&text, (card.w - 20) as u32);
+        let top = if sinks.is_empty() {
+            SINK_TOP
+        } else {
+            SINK_TOP + SINK_H * sinks.len() as i32
+        };
+        pen.text(card.x + 10, card.y + top.min(210) + 2, &text, color);
+    }
+
+    pen.rect(card.x + 8, card.y + 212, card.w - 16, 1, SHADOW);
+    pen.rect(card.x + 8, card.y + 213, card.w - 16, 1, WHITE);
+    let mute_index = VOLUME_LEADING_ROWS + sinks.len();
     pen.checkbox(
         layout.mute.x + 6,
         layout.mute.y + 3,
         view.muted,
-        view.rows.get(1).is_some_and(|row| row.enabled),
+        view.rows.get(mute_index).is_some_and(|row| row.enabled),
     );
     pen.text(layout.mute.x + 26, layout.mute.y + 5, "Mute", INK);
-    if view.selected == 1 {
+    if view.selected == mute_index {
         pen.focus_ring(layout.mute);
     }
     pen.link(
         layout.link.x + 6,
         layout.link.y + 4,
         "Sound settings",
-        view.selected == 2,
+        view.selected == mute_index + 1,
+    );
+}
+
+fn paint_bluetooth(pen: &mut Pen, view: &View) {
+    let card = card_rect(Kind::Bluetooth);
+    frame(pen, card);
+    pen.title_bar(
+        Rect::new(card.x + 2, card.y + 2, card.w - 4, 26),
+        "Bluetooth",
+    );
+    pen.rect(card.x + card.w - 26, card.y + 7, 16, 16, 0xffc8_4a2a);
+    pen.text(card.x + card.w - 22, card.y + 10, "x", WHITE);
+    let status = bluetooth_status_text(view.state);
+    let color = if view.state.bt_error.is_some() {
+        RED
+    } else if view.state.bluetooth.present() {
+        INK
+    } else {
+        GRAY
+    };
+    let fitted = pen.fit(&status, (card.w - 20) as u32);
+    pen.text(card.x + 10, card.y + 34, &fitted, color);
+    if let bluetooth::State::Ready(adapter) = &view.state.bluetooth {
+        for (index, device) in adapter.devices.iter().enumerate() {
+            let y = card.y + 54 + index as i32 * 16;
+            pen.rect(card.x + 12, y + 3, 4, 4, GREEN);
+            let name = pen.fit(&device.name, (card.w - 36) as u32);
+            pen.text(card.x + 22, y, &name, INK);
+        }
+        if adapter.more > 0 {
+            let y = card.y + 54 + adapter.devices.len() as i32 * 16;
+            pen.text(card.x + 22, y, &format!("+{} more", adapter.more), GRAY);
+        }
+    }
+    let toggle = Rect::new(card.x + 8, card.y + card.h - 54, card.w - 16, 22);
+    let enabled = view.rows.first().is_some_and(|row| row.enabled);
+    pen.bevel(toggle, true);
+    let label = view
+        .rows
+        .first()
+        .map_or("Bluetooth unavailable", |r| r.label.as_str());
+    pen.text(
+        toggle.x + 10,
+        toggle.y + 7,
+        label,
+        if enabled { INK } else { GRAY },
+    );
+    if view.selected == 0 {
+        pen.focus_ring(Rect::new(
+            toggle.x + 2,
+            toggle.y + 2,
+            toggle.w - 4,
+            toggle.h - 4,
+        ));
+    }
+    let link = Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22);
+    pen.link(
+        link.x + 2,
+        link.y + 5,
+        "Bluetooth Settings",
+        view.selected + 1 == view.rows.len(),
     );
 }
 
@@ -1468,8 +1891,10 @@ mod tests {
         let rows = volume_rows(&SystemStatus::default(), &card, "Mute".into(), false);
         assert_eq!(rows[0].id, ID_SLIDER);
         assert!(!rows[0].enabled && rows[0].label.contains("unavailable"));
-        assert!(!rows[1].enabled);
-        assert!(rows[2].enabled, "the Sound page link always works");
+        assert_eq!(rows[1].id, ID_BRIGHT);
+        assert!(!rows[1].enabled && rows[1].label.contains("no backlight"));
+        assert!(!rows[2].enabled, "Mute needs audio");
+        assert!(rows[3].enabled, "the Sound page link always works");
         let status = SystemStatus {
             audio: Audio::Muted,
             muted_level: Some(37),
@@ -1478,7 +1903,7 @@ mod tests {
         let rows = volume_rows(&status, &card, "Mute".into(), true);
         assert_eq!(rows[0].label, "Volume 37%");
         assert!(matches!(
-            rows[1].kind,
+            rows[2].kind,
             MenuKind::Action { checked: true, .. }
         ));
         let mut dragged = CardState::new(Kind::Volume);
@@ -1490,34 +1915,274 @@ mod tests {
     fn hits_distinguish_slider_checkbox_link_and_outside() {
         let layout = volume_layout();
         let cx = f64::from(layout.track_x);
-        assert_eq!(hit(Kind::Volume, 3, 0, 4.0, 4.0), Hit::Outside);
+        let bx = f64::from(layout.bright_x);
+        assert_eq!(hit(Kind::Volume, 4, 0, 4.0, 4.0), Hit::Outside);
         assert_eq!(
-            hit(Kind::Volume, 3, 0, cx, f64::from(layout.track_top)),
+            hit(Kind::Volume, 4, 0, cx, f64::from(layout.track_top)),
             Hit::Slider(100)
         );
         assert_eq!(
-            hit(Kind::Volume, 3, 0, cx, f64::from(layout.track_bottom)),
+            hit(Kind::Volume, 4, 0, cx, f64::from(layout.track_bottom)),
             Hit::Slider(0)
         );
         assert_eq!(
-            hit(Kind::Volume, 3, 0, cx, f64::from(layout.mute.y + 5)),
-            Hit::Row(1)
+            hit(Kind::Volume, 4, 0, bx, f64::from(layout.track_top)),
+            Hit::Brightness(100)
         );
         assert_eq!(
-            hit(Kind::Volume, 3, 0, cx, f64::from(layout.link.y + 5)),
+            hit(Kind::Volume, 4, 0, bx, f64::from(layout.track_bottom)),
+            Hit::Brightness(1),
+            "the brightness slider never reaches 0 %"
+        );
+        assert_eq!(
+            hit(Kind::Volume, 4, 0, cx, f64::from(layout.mute.y + 5)),
             Hit::Row(2)
+        );
+        assert_eq!(
+            hit(Kind::Volume, 4, 0, cx + 60.0, f64::from(layout.link.y + 5)),
+            Hit::Row(3)
+        );
+        // Two output devices push Mute and the link down by two rows.
+        assert_eq!(
+            hit(Kind::Volume, 6, 0, cx, f64::from(layout.mute.y + 5)),
+            Hit::Row(4)
+        );
+        let second = sink_rect(1);
+        assert_eq!(
+            hit(
+                Kind::Volume,
+                6,
+                0,
+                f64::from(second.x + 20),
+                f64::from(second.y + 5)
+            ),
+            Hit::Row(3)
+        );
+        let third = sink_rect(2);
+        assert_eq!(
+            hit(
+                Kind::Volume,
+                6,
+                0,
+                f64::from(third.x + 20),
+                f64::from(third.y + 5)
+            ),
+            Hit::Inside,
+            "an empty device slot is not a target"
         );
         assert_eq!(
             hit(
                 Kind::Volume,
-                3,
+                4,
                 0,
                 f64::from(layout.card.x + 2),
                 f64::from(layout.card.y + 3)
             ),
             Hit::Inside
         );
-        assert_eq!(hit(Kind::Volume, 3, 0, f64::NAN, 5.0), Hit::Outside);
+        assert_eq!(hit(Kind::Volume, 4, 0, f64::NAN, 5.0), Hit::Outside);
+    }
+
+    fn sinks(default: usize, n: usize) -> SinkList {
+        SinkList::Ready(
+            system_status::SinkBackend::Wpctl,
+            (0..n)
+                .map(|i| Sink {
+                    target: (50 + i).to_string(),
+                    label: format!("Out {i}"),
+                    default: i == default,
+                })
+                .collect(),
+        )
+    }
+
+    fn sink_rows_disabled(rows: &[MenuRow]) -> bool {
+        rows.iter()
+            .filter(|r| r.id >= ID_SINK_BASE)
+            .all(|r| !r.enabled)
+    }
+
+    #[test]
+    fn output_rows_list_the_default_first_cap_at_four_and_name_failures() {
+        let status = SystemStatus {
+            audio: Audio::Volume(40),
+            ..SystemStatus::default()
+        };
+        let mut card = CardState::new(Kind::Volume);
+        assert_eq!(
+            sink_status_text(&card).unwrap(),
+            "Reading output devices..."
+        );
+        card.sinks = SinkList::Unavailable("Audio service (wpctl/pactl) not responding".into());
+        assert!(sink_status_text(&card).unwrap().contains("not responding"));
+        assert_eq!(volume_rows(&status, &card, "Mute".into(), true).len(), 4);
+        card.sinks = sinks(0, 0);
+        assert_eq!(sink_status_text(&card).unwrap(), "No output devices found");
+        card.sinks = sinks(2, 6);
+        let rows = volume_rows(&status, &card, "Mute".into(), true);
+        assert_eq!(rows.len(), 2 + SINK_SLOTS + 2);
+        assert_eq!(rows[2].id, ID_SINK_BASE);
+        assert!(rows[2].label.ends_with("Out 2, default"));
+        assert!(matches!(
+            rows[2].kind,
+            MenuKind::Action {
+                checked: true,
+                radio: true
+            }
+        ));
+        assert_eq!(
+            sink_for_row(&card, ID_SINK_BASE + 1).unwrap().label,
+            "Out 0"
+        );
+        assert!(sink_for_row(&card, ID_SINK_BASE + 9).is_none());
+        assert!(sink_status_text(&card).is_none());
+        card.sink_pending = Some("50".into());
+        assert!(sink_rows_disabled(&volume_rows(
+            &status,
+            &card,
+            "Mute".into(),
+            true
+        )));
+        assert!(sink_status_text(&card).unwrap().contains("Switching"));
+        card.sink_pending = None;
+        card.sink_error = Some("Audio service refused the change".into());
+        assert!(sink_status_text(&card).unwrap().contains("refused"));
+    }
+
+    #[test]
+    fn brightness_is_a_real_slider_row_and_never_reaches_zero() {
+        let status = SystemStatus::default();
+        let mut card = CardState::new(Kind::Volume);
+        card.brightness = Some(60);
+        let rows = volume_rows(&status, &card, "Mute".into(), false);
+        assert_eq!((rows[1].id, rows[1].enabled), (ID_BRIGHT, true));
+        assert_eq!(rows[1].label, "Brightness 60%");
+        card.brightness_override = Some(80);
+        assert_eq!(card.shown_brightness(), Some(80));
+        assert_eq!(brightness_value(2, SliderKey::Down), 1);
+        assert_eq!(brightness_value(50, SliderKey::Home), 1);
+        assert_eq!(brightness_value(50, SliderKey::End), 100);
+        assert_eq!(
+            brightness_slider_value(f64::from(volume_layout().track_bottom)),
+            1
+        );
+        assert_eq!(brightness_wheel_value(1, 1, 0.0), None);
+    }
+
+    #[test]
+    fn bluetooth_card_states_are_honest_and_the_switch_needs_an_adapter() {
+        let mut card = CardState::new(Kind::Bluetooth);
+        assert_eq!(bluetooth_status_text(&card), "Reading Bluetooth adapter...");
+        card.bluetooth = bluetooth::State::Unavailable("No Bluetooth adapter found".into());
+        let rows = bluetooth_rows(&card);
+        assert!(!rows[0].enabled, "no adapter, no switch");
+        assert!(rows.last().unwrap().enabled, "settings link always works");
+        assert_eq!(bluetooth_status_text(&card), "No Bluetooth adapter found");
+        let adapter = |powered, names: &[&str]| {
+            bluetooth::State::Ready(bluetooth::Adapter {
+                path: "/org/bluez/hci0".into(),
+                powered,
+                devices: names
+                    .iter()
+                    .map(|n| bluetooth::Device {
+                        name: (*n).into(),
+                        connected: true,
+                    })
+                    .collect(),
+                more: 0,
+            })
+        };
+        card.bluetooth = adapter(false, &[]);
+        assert_eq!(bluetooth_rows(&card)[0].label, "Turn Bluetooth on");
+        assert_eq!(bluetooth_status_text(&card), "Bluetooth is turned off");
+        card.bluetooth = adapter(true, &["Headset", "Mouse"]);
+        let rows = bluetooth_rows(&card);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0].label, "Turn Bluetooth off");
+        assert!(rows[1].label.ends_with("connected") && !rows[1].enabled);
+        assert_eq!(bluetooth_status_text(&card), "2 devices connected");
+        card.bt_busy = true;
+        assert!(!bluetooth_rows(&card)[0].enabled);
+        card.bt_busy = false;
+        card.bt_error = Some("Bluetooth could not be turned off".into());
+        assert!(bluetooth_status_text(&card).contains("could not"));
+        let c = card_rect(Kind::Bluetooth);
+        let last = rows.len() - 1;
+        let n = rows.len();
+        assert_eq!(
+            hit(
+                Kind::Bluetooth,
+                n,
+                0,
+                f64::from(c.x + c.w - 10),
+                f64::from(c.y + 8)
+            ),
+            Hit::Close
+        );
+        assert_eq!(
+            hit(
+                Kind::Bluetooth,
+                n,
+                0,
+                f64::from(c.x + 20),
+                f64::from(c.y + c.h - 45)
+            ),
+            Hit::Row(0)
+        );
+        assert_eq!(
+            hit(
+                Kind::Bluetooth,
+                n,
+                0,
+                f64::from(c.x + 20),
+                f64::from(c.y + c.h - 20)
+            ),
+            Hit::Row(last)
+        );
+    }
+
+    #[test]
+    fn volume_and_bluetooth_cards_paint_inside_their_corner() {
+        let status = SystemStatus {
+            audio: Audio::Volume(70),
+            ..SystemStatus::default()
+        };
+        let mut card = CardState::new(Kind::Volume);
+        card.brightness = Some(40);
+        card.sinks = sinks(1, 3);
+        let rows = volume_rows(&status, &card, "Mute".into(), true);
+        let view = View {
+            state: &card,
+            rows: &rows,
+            selected: 3,
+            first: 0,
+            volume: Some(70),
+            muted: false,
+            network_status: String::new(),
+            wifi_enabled: false,
+        };
+        let canvas = render(&view);
+        assert_eq!(at(&canvas, 5, 5), 0);
+        let layout = volume_layout();
+        let x = layout.bright_x as u32;
+        assert_eq!(at(&canvas, x, (thumb_y(40) + 20) as u32), 0xffe0_b030);
+        let mut bt = CardState::new(Kind::Bluetooth);
+        bt.bluetooth = bluetooth::State::Unavailable("No Bluetooth adapter found".into());
+        let rows = bluetooth_rows(&bt);
+        let view = View {
+            state: &bt,
+            rows: &rows,
+            selected: 0,
+            first: 0,
+            volume: None,
+            muted: false,
+            network_status: String::new(),
+            wifi_enabled: false,
+        };
+        let canvas = render(&view);
+        assert_eq!(at(&canvas, 5, 5), 0);
+        let c = card_rect(Kind::Bluetooth);
+        assert_ne!(at(&canvas, c.x as u32 + 3, c.y as u32 + 3), 0);
     }
 
     #[test]

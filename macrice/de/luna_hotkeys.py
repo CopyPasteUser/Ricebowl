@@ -28,6 +28,12 @@ LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
   dialog; never an immediate power off). logind's own handling is inhibited
   by the session, see ``energy_policy``.
 * P1-7: Print / A-Print run ``ricebowl de screenshot`` (``--window``).
+* P1-9 Fn row: XF86AudioMicMute, XF86AudioPlay/Pause/Next/Prev/Stop and
+  XF86Bluetooth go to RicePlate (``--desktop-command``), which does the work
+  (wpctl source mute, playerctl, BlueZ) and answers with an OSD built from the
+  read-back state; a missing playerctl/microphone/adapter is shown as such.
+  XF86Tools opens the Control Panel. Volume and brightness keys keep the base
+  rc bindings (their OSD comes from the sink and backlight events).
 * A-F3: labwc's default ``bemenu-run`` is masked with ``None`` (dead without
   bemenu; XP has no Alt+F3 binding).
 * P0-3: labwc defaults that steal application keys (Alt+Arrows is browser
@@ -53,6 +59,14 @@ _SHORTCUTS = (
     # remains in this session (a held Super + other key still reaches clients).
     ("Super_L", "start-menu"),
     ("C-A-f", "search"),
+    # P1-9 Fn row (feedback is drawn by RicePlate from the read-back state).
+    ("XF86AudioMicMute", "mic-mute"),
+    ("XF86AudioPlay", "media-play-pause"),
+    ("XF86AudioPause", "media-play-pause"),
+    ("XF86AudioNext", "media-next"),
+    ("XF86AudioPrev", "media-previous"),
+    ("XF86AudioStop", "media-stop"),
+    ("XF86Bluetooth", "bluetooth-toggle"),
 )
 # labwc 0.7.1 built-in default binds masked (``None``) for Luna only.
 MASKED_DEFAULTS = ("A-F3", "A-Left", "A-Right", "A-Up", "A-Down", "W-a",
@@ -108,7 +122,7 @@ def bindings(which: Callable[[str], str | None] = shutil.which,
     result = [_execute(key, _COMMAND_PREFIX + request) for key, request in _SHORTCUTS]
     result += [_execute(new, command) for new, command in _MOVED.values()]
     result += [_for_each("C-A-m", "Iconify"), _for_each("C-A-S-m", "Focus"),
-               _execute("C-A-Pause", CONTROL_PANEL),
+               _execute("C-A-Pause", CONTROL_PANEL), _execute("XF86Tools", CONTROL_PANEL),
                _execute("Print", SCREENSHOT), _execute("A-Print", SCREENSHOT_WINDOW)]
     result += [_none(key) for key in MASKED_DEFAULTS]
     manager = task_manager(which)

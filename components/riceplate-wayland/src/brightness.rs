@@ -1,5 +1,9 @@
-//! Backlight readback for RicePop. Optional full-session hardware support:
-//! read two kernel-provided sysfs integers, never write them or spawn a daemon.
+//! Backlight readback and control for RicePop and the Luna volume card.
+//! Reads two kernel-provided sysfs integers; it never writes sysfs itself.
+//! Changes go through `brightnessctl` or logind's `SetBrightness` (the only
+//! unprivileged ways to write a backlight). External changes arrive from the
+//! kernel's backlight uevents (netlink, no polling); only the SG3 fixture
+//! directory (`RICEBOWL_BACKLIGHT_DIR`), which produces no uevents, polls.
 
 use std::{fs, path::PathBuf};
 
@@ -18,6 +22,7 @@ fn class_dir() -> PathBuf {
 }
 
 pub struct Watcher {
+    name: String,
     brightness: PathBuf,
     maximum: u64,
     last: Option<u16>,
@@ -47,18 +52,25 @@ impl Watcher {
             let brightness = path.join("brightness");
             if let Ok(current) = fs::read_to_string(&brightness) {
                 if let Some(value) = percentage(&current, maximum) {
-                    devices.push((maximum, brightness, value));
+                    let name = device.file_name().to_string_lossy().into_owned();
+                    devices.push((maximum, brightness, value, name));
                 }
             }
         }
         // Prefer the actual hardware backlight over legacy ACPI shim devices.
-        devices.sort_by_key(|(maximum, _, _)| std::cmp::Reverse(*maximum));
-        let (maximum, brightness, last) = devices.into_iter().next()?;
+        devices.sort_by_key(|(maximum, _, _, _)| std::cmp::Reverse(*maximum));
+        let (maximum, brightness, last, name) = devices.into_iter().next()?;
         Some(Self {
+            name,
             brightness,
             maximum,
             last: Some(last),
         })
+    }
+
+    /// The level read when the device was detected.
+    pub fn level(&self) -> Option<u16> {
+        self.last
     }
 
     pub fn changed(&mut self) -> Option<u16> {
@@ -74,6 +86,154 @@ impl Watcher {
         // (and an identical one is not).
         self.last = now.or(self.last);
         changed
+    }
+}
+
+/// The lowest level a slider or key may set: 0 % turns many panels fully off,
+/// leaving a user without a visible screen to undo it.
+pub const MIN_PERCENT: u16 = 1;
+
+/// Current level of the best backlight device, `None` without one.
+pub fn read_level() -> Option<u16> {
+    Watcher::detect().and_then(|watcher| watcher.level())
+}
+
+pub fn brightnessctl_args(percent: u16) -> [String; 3] {
+    [
+        "--class=backlight".to_owned(),
+        "set".to_owned(),
+        format!("{}%", percent.clamp(MIN_PERCENT, 100)),
+    ]
+}
+
+/// `busctl` arguments for logind's `Session.SetBrightness(subsystem, name, raw)`.
+/// `name` comes from a sysfs directory entry: refuse anything but plain names.
+pub fn logind_args(name: &str, maximum: u64, percent: u16) -> Option<Vec<String>> {
+    let plain = !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':'))
+        && !name.starts_with('-');
+    if !plain || maximum == 0 {
+        return None;
+    }
+    let percent = u64::from(percent.clamp(MIN_PERCENT, 100));
+    let raw = (maximum * percent).div_ceil(100).clamp(1, maximum);
+    Some(
+        [
+            "--system",
+            "call",
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1/session/auto",
+            "org.freedesktop.login1.Session",
+            "SetBrightness",
+            "ssu",
+            "backlight",
+            name,
+            &raw.to_string(),
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+    )
+}
+
+/// Blocking; worker threads only. Tries `brightnessctl`, then logind.
+pub fn set_percent(percent: u16) -> Result<(), String> {
+    let watcher = Watcher::detect().ok_or_else(|| "No backlight device".to_owned())?;
+    let owned = brightnessctl_args(percent);
+    let args: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let first = crate::system_status::spawn_bounded_with("brightnessctl", &args, false, 256, 3000);
+    if first.is_some_and(|(ok, _)| ok) {
+        return Ok(());
+    }
+    let logind = logind_args(&watcher.name, watcher.maximum, percent)
+        .ok_or_else(|| "Backlight device name not usable".to_owned())?;
+    let args: Vec<&str> = logind.iter().map(String::as_str).collect();
+    match crate::system_status::spawn_bounded_with("busctl", &args, false, 256, 3000) {
+        Some((true, _)) => Ok(()),
+        Some((false, _)) => Err("Brightness change refused by the system".into()),
+        None => Err("Neither brightnessctl nor logind could set brightness".into()),
+    }
+}
+
+/// True for a kernel uevent datagram about a backlight device. The kernel
+/// message is `action@devpath\0KEY=VALUE\0...`; udev's own (re-broadcast)
+/// framing starts with `libudev\0`, which this deliberately ignores.
+pub fn is_backlight_uevent(datagram: &[u8]) -> bool {
+    !datagram.starts_with(b"libudev\0")
+        && datagram
+            .split(|&byte| byte == 0)
+            .any(|field| field == b"SUBSYSTEM=backlight")
+}
+
+/// Blocking reader of kernel uevents (NETLINK_KOBJECT_UEVENT group 1). One
+/// sleeping thread, no polling: `on_event` runs once per backlight uevent.
+pub struct UeventListener {
+    fd: libc::c_int,
+}
+
+impl UeventListener {
+    /// `None` when netlink is unavailable (restricted container) or the
+    /// fixture directory is in use: the caller then keeps its slow poll.
+    pub fn start(on_event: impl Fn() + Send + 'static) -> Option<Self> {
+        if std::env::var_os("RICEBOWL_BACKLIGHT_DIR").is_some() {
+            return None;
+        }
+        // SAFETY: plain socket/bind with a zeroed, fully initialised sockaddr.
+        let fd = unsafe {
+            libc::socket(
+                libc::AF_NETLINK,
+                libc::SOCK_RAW | libc::SOCK_CLOEXEC,
+                libc::NETLINK_KOBJECT_UEVENT,
+            )
+        };
+        if fd < 0 {
+            return None;
+        }
+        let mut address: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
+        address.nl_family = libc::AF_NETLINK as libc::sa_family_t;
+        address.nl_groups = 1;
+        let bound = unsafe {
+            libc::bind(
+                fd,
+                (&raw const address).cast::<libc::sockaddr>(),
+                std::mem::size_of::<libc::sockaddr_nl>() as libc::socklen_t,
+            )
+        };
+        if bound != 0 {
+            unsafe { libc::close(fd) };
+            return None;
+        }
+        std::thread::spawn(move || {
+            let mut buffer = [0_u8; 8192];
+            loop {
+                // SAFETY: the buffer outlives the call and the length matches.
+                let read = unsafe { libc::recv(fd, buffer.as_mut_ptr().cast(), buffer.len(), 0) };
+                if read < 0 {
+                    if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                        continue;
+                    }
+                    return; // shut down on drop, or the socket failed for good
+                }
+                if read == 0 {
+                    return;
+                }
+                if is_backlight_uevent(&buffer[..read as usize]) {
+                    on_event();
+                }
+            }
+        });
+        Some(Self { fd })
+    }
+}
+
+impl Drop for UeventListener {
+    fn drop(&mut self) {
+        // shutdown() wakes the blocked recv(); the thread then exits. The fd
+        // is intentionally not closed here: the thread may still be using it.
+        unsafe {
+            libc::shutdown(self.fd, libc::SHUT_RDWR);
+        }
     }
 }
 
@@ -139,5 +299,33 @@ mod tests {
         for (input, maximum) in [("1", 0), ("6", 5), ("-1", 100), ("a", 100)] {
             assert_eq!(percentage(input, maximum), None);
         }
+    }
+
+    #[test]
+    fn writers_clamp_to_a_visible_level_and_refuse_unsafe_device_names() {
+        assert_eq!(brightnessctl_args(0)[2], "1%");
+        assert_eq!(brightnessctl_args(400)[2], "100%");
+        let args = logind_args("intel_backlight", 96000, 50).unwrap();
+        assert_eq!(args[5], "SetBrightness");
+        assert_eq!(args[9], "48000");
+        assert_eq!(logind_args("panel", 10, 0).unwrap()[9], "1");
+        assert!(logind_args("../x", 10, 5).is_none());
+        assert!(logind_args("-evil", 10, 5).is_none());
+        assert!(logind_args("", 10, 5).is_none());
+        assert!(logind_args("panel", 0, 5).is_none());
+    }
+
+    #[test]
+    fn only_kernel_backlight_uevents_wake_the_listener() {
+        let change = b"change@/devices/pci0000:00/drm/card0/intel_backlight\0ACTION=change\0SUBSYSTEM=backlight\0";
+        assert!(is_backlight_uevent(change));
+        assert!(!is_backlight_uevent(
+            b"add@/devices/x\0ACTION=add\0SUBSYSTEM=usb\0"
+        ));
+        assert!(!is_backlight_uevent(b"libudev\0SUBSYSTEM=backlight\0"));
+        assert!(!is_backlight_uevent(
+            b"change@/x\0SUBSYSTEM=backlight-ish\0"
+        ));
+        assert!(!is_backlight_uevent(b""));
     }
 }

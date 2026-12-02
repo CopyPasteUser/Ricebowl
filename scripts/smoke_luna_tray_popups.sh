@@ -4,6 +4,10 @@
 #    slider, Mute checkbox and Sound link) in the bottom-right corner;
 #  * a click outside the card dismisses it;
 #  * clicking the network icon opens the Wi-Fi list popup (blue title bar);
+#  * P1-9: the volume card also carries the brightness column and the output
+#    device list; Fn keys (mic mute, media) answer with a notice built from the
+#    read-back state ("Microphone: Unavailable" / "Media: ..." when the
+#    disposable session has no audio service or player: never a faked state);
 #  * with no NetworkManager / WirePlumber in the disposable session the popups
 #    must say so (state is read from the real services, never invented).
 # Only processes started here are stopped; HOME/XDG are a temp dir, no host
@@ -96,6 +100,15 @@ dbus-run-session -- sh -eu -c '
     sleep 0.5
     grim "$out/xp-luna-volume-popup.png"
     # Click inside the transparent part of the popup surface: dismisses it.
+    # P1-9 Fn keys reach RicePlate through its private socket (the labwc binds
+    # run exactly this command); each must produce a visible, honest notice.
+    "$native" --desktop-command mic-mute
+    wait_log "key notice Microphone: " 1 "mic-mute key produced no notice"
+    sleep 0.4; grim "$out/xp-luna-mic-mute-osd.png"
+    "$native" --desktop-command media-play-pause
+    wait_log "key notice Media: " 1 "media key produced no notice"
+    "$native" --desktop-command bluetooth-toggle
+    wait_log "key notice Bluetooth: " 1 "bluetooth key produced no notice"
     "$clicker" --move-only 740 520 1024 768 >/dev/null; sleep 0.2
     "$clicker" 740 520 1024 768 >/dev/null
     sleep 0.6

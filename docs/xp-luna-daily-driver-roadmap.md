@@ -372,6 +372,34 @@ Status (lane U):
   (physical/NM check); a saved profile with a wrong key reports failure but
   does not re-prompt; no capture of the key field; `cargo clippy -D warnings` is
   red on the base (66 pre-existing errors, none in these files).
+* 2026-12-01 **P1-9** (Lane U, code complete, physical checks open): the
+  volume card is now 232x238 with a volume and a brightness column and an
+  "Output device" radio list (`wpctl status` Sinks, `pactl --format=json` as
+  fallback, `set-default`; real states Loading / unavailable / none found /
+  switching / refused; default first, 4 shown). Brightness: slider, wheel and
+  keys through `brightnessctl --class=backlight`, then logind `SetBrightness`
+  over `busctl`; never below 1 %; "No backlight device" when absent. External
+  changes come from kernel backlight uevents (netlink, one sleeping thread);
+  only the fixture directory seam `RICEBOWL_BACKLIGHT_DIR` (no uevents) keeps
+  the 800 ms poll. Bluetooth: Luna tray icon + card from BlueZ over `busctl`
+  (power switch, connected devices, settings link, dimmed badge when off); the
+  icon is removed at panel start when there is no adapter/bluetoothd and takes
+  no space. Fn keys bound for Luna: `XF86AudioMicMute`, `XF86AudioPlay/Pause/
+  Next/Prev/Stop` (playerctl), `XF86Bluetooth` and `XF86Tools` (Control Panel);
+  each answers with an OSD built from the read-back state (mic muted/on,
+  playing/paused, Bluetooth on/off) or the honest reason (no microphone,
+  "playerctl not installed", "No player running", "No adapter"). Volume and
+  brightness keys already had OSDs. Tested: unit (parsers, argv safety, rows,
+  hits, paint, notices), `smoke_luna_tray_popups.sh` extended (new card
+  geometry, honest unavailable states, three Fn-key notices) on labwc 0.7.1.
+  Open: no real BlueZ, backlight, PipeWire or playerctl here, so BlueZ JSON,
+  uevent delivery, logind `SetBrightness` and media-key readback are untested on
+  hardware; Bluetooth state refreshes on open, on its key and on the 30 s
+  status poll (no BlueZ signal subscription); airplane-mode (`XF86RFKill`/
+  `XF86WLAN`) and `XF86Display` Fn keys are not bound (firmware/other owner),
+  so "every X1 Yoga Fn key" is NOT yet met; a Bluetooth adapter plugged in
+  after panel start shows no icon until the next panel start; no per-device
+  connect/pair (P3-5).
 
 Order: P0-3, P0-5, P0-6 first (small, independent lanes S/C), P0-1 and P0-2
 in parallel (R and C), then P0-4 and P0-8 (session.py handoff after P0-6),

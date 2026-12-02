@@ -266,6 +266,21 @@ impl State {
         true
     }
 
+    /// Fn-key feedback (microphone, media, Bluetooth): a notice built from a
+    /// read-back outcome. Alerts stay up as long as failures do.
+    pub fn show_notice(&mut self, notice: Notice, now: Instant) {
+        let lifetime = if notice.alert {
+            FAILURE_LIFETIME
+        } else {
+            LIFETIME
+        };
+        self.present(notice, lifetime, now);
+    }
+
+    pub fn language(&self) -> Language {
+        self.language
+    }
+
     /// Show a generic failure. A newer notice replaces the current one and
     /// restarts the bounded lifetime; nothing is queued or replayed.
     pub fn show_failure(&mut self, failure: Failure, now: Instant) {

@@ -687,6 +687,24 @@ pub fn status_icon(
             fill_rect(canvas, width, height, left + 15, top + 7, 2, 4, outline);
             fill_rect(canvas, width, height, left + 3, top + 5, 11, 1, 0xff9e_c6e1);
         }
+        Widget::Bluetooth => {
+            // Original blue rounded tile with a white rune-like "B" stroke set.
+            let tile = if unavailable {
+                0xffa4_b1be
+            } else {
+                0xff2f_6fd0
+            };
+            fill_rect(canvas, width, height, left + 3, top + 1, 11, 15, outline);
+            fill_rect(canvas, width, height, left + 4, top + 2, 9, 13, tile);
+            fill_rect(canvas, width, height, left + 8, top + 3, 1, 11, shine);
+            fill_rect(canvas, width, height, left + 9, top + 4, 2, 1, shine);
+            fill_rect(canvas, width, height, left + 10, top + 5, 1, 2, shine);
+            fill_rect(canvas, width, height, left + 9, top + 7, 2, 1, shine);
+            fill_rect(canvas, width, height, left + 10, top + 9, 1, 2, shine);
+            fill_rect(canvas, width, height, left + 9, top + 11, 2, 1, shine);
+            fill_rect(canvas, width, height, left + 6, top + 5, 2, 1, shine);
+            fill_rect(canvas, width, height, left + 6, top + 10, 2, 1, shine);
+        }
         _ => return,
     }
     if unavailable {

@@ -1502,7 +1502,7 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
         }
         // XP's notification area uses tightly packed 16px status glyphs,
         // whereas the other recipes intentionally retain readable labels.
-        Widget::Network | Widget::Audio if style.id == "xp-luna-columns" => 28,
+        Widget::Network | Widget::Audio | Widget::Bluetooth if style.id == "xp-luna-columns" => 28,
         Widget::Battery if style.id == "xp-luna-columns" => 70,
         Widget::Battery | Widget::Network | Widget::Audio | Widget::Bluetooth => {
             64 * style.font_scale
@@ -1744,7 +1744,9 @@ pub fn hit(
             Widget::Tray => Some(Hit::Tray(
                 ((x - f64::from(item.x)) / f64::from(crate::tray::SLOT_WIDTH)) as usize,
             )),
-            Widget::Battery | Widget::Network | Widget::Audio if style.id == "xp-luna-columns" => {
+            Widget::Battery | Widget::Network | Widget::Audio | Widget::Bluetooth
+                if style.id == "xp-luna-columns" =>
+            {
                 Some(Hit::Status(item.widget))
             }
             Widget::Battery | Widget::Network | Widget::Audio | Widget::Bluetooth => None,

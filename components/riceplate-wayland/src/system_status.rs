@@ -342,9 +342,22 @@ impl SystemStatus {
                 WifiRadio::Unavailable
             },
             bluetooth: if include_bluetooth {
-                command_output("bluetoothctl", &["show"])
-                    .map(|output| BluetoothRadio::parse(&output))
-                    .unwrap_or(BluetoothRadio::Unavailable)
+                match crate::bluetooth::read() {
+                    crate::bluetooth::State::Ready(adapter) if adapter.powered => {
+                        BluetoothRadio::Enabled
+                    }
+                    crate::bluetooth::State::Ready(_) => BluetoothRadio::Disabled,
+                    // BlueZ over D-Bus is the source; bluetoothctl only when
+                    // busctl itself is missing.
+                    crate::bluetooth::State::Unavailable(reason)
+                        if reason.starts_with("busctl") =>
+                    {
+                        command_output("bluetoothctl", &["show"])
+                            .map(|output| BluetoothRadio::parse(&output))
+                            .unwrap_or(BluetoothRadio::Unavailable)
+                    }
+                    _ => BluetoothRadio::Unavailable,
+                }
             } else {
                 BluetoothRadio::Unavailable
             },
@@ -582,6 +595,152 @@ fn command_output(program: &str, args: &[&str]) -> Option<String> {
 
 fn command_status(program: &str, args: &[&str]) -> bool {
     spawn_bounded(program, args, false).is_some_and(|(success, _)| success)
+}
+
+// ---- output devices (P1-9) ---------------------------------------------------
+
+/// Output devices shown in the volume card. At most this many are listed.
+pub const MAX_SINKS: usize = 6;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SinkBackend {
+    Wpctl,
+    Pactl,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sink {
+    /// wpctl object id (digits) or pactl sink name; passed as one argv entry.
+    pub target: String,
+    pub label: String,
+    pub default: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SinkList {
+    Loading,
+    Unavailable(String),
+    Ready(SinkBackend, Vec<Sink>),
+}
+
+/// `wpctl status`: the entries of the "Sinks:" section of the Audio tree.
+pub fn parse_wpctl_sinks(output: &str) -> Vec<Sink> {
+    let strip = |line: &str| {
+        line.trim_start_matches(|c: char| c.is_whitespace() || "│├└─".contains(c))
+            .to_owned()
+    };
+    let mut in_sinks = false;
+    let mut sinks = Vec::new();
+    for line in output.lines() {
+        let heading = line.contains("├─") || line.contains("└─");
+        if heading {
+            in_sinks = strip(line).trim_end() == "Sinks:";
+            continue;
+        }
+        if !in_sinks {
+            continue;
+        }
+        let rest = strip(line);
+        let (default, rest) = match rest.strip_prefix('*') {
+            Some(rest) => (true, rest.trim_start()),
+            None => (false, rest.as_str()),
+        };
+        let Some((id, name)) = rest.split_once(". ") else {
+            continue;
+        };
+        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let name = name.split(" [vol:").next().unwrap_or(name).trim();
+        if name.is_empty() {
+            continue;
+        }
+        sinks.push(Sink {
+            target: id.to_owned(),
+            label: name.chars().take(48).collect(),
+            default,
+        });
+    }
+    sinks.truncate(MAX_SINKS);
+    sinks
+}
+
+/// `pactl --format=json list sinks` plus the default sink's name.
+pub fn parse_pactl_sinks(json: &str, default_name: &str) -> Vec<Sink> {
+    let Ok(serde_json::Value::Array(items)) = serde_json::from_str::<serde_json::Value>(json)
+    else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            let name = item.get("name")?.as_str()?;
+            let label = item
+                .get("description")
+                .and_then(serde_json::Value::as_str)
+                .filter(|text| !text.trim().is_empty())
+                .unwrap_or(name);
+            Some(Sink {
+                target: name.to_owned(),
+                label: label.chars().take(48).collect(),
+                default: name == default_name.trim(),
+            })
+        })
+        .take(MAX_SINKS)
+        .collect()
+}
+
+/// Blocking; worker threads only. Real state or a named reason, never a guess.
+pub fn read_sinks() -> SinkList {
+    if let Some((true, text)) = spawn_bounded_with("wpctl", &["status"], true, 32 * 1024, 3000) {
+        return SinkList::Ready(SinkBackend::Wpctl, parse_wpctl_sinks(&text));
+    }
+    let listed = spawn_bounded_with(
+        "pactl",
+        &["--format=json", "list", "sinks"],
+        true,
+        64 * 1024,
+        3000,
+    );
+    if let Some((true, json)) = listed {
+        let default = command_output("pactl", &["get-default-sink"]).unwrap_or_default();
+        return SinkList::Ready(SinkBackend::Pactl, parse_pactl_sinks(&json, &default));
+    }
+    SinkList::Unavailable("Audio service (wpctl/pactl) not responding".into())
+}
+
+/// Argv for making `sink` the default output; `None` for an unsafe target.
+pub fn set_default_sink_args(
+    backend: SinkBackend,
+    sink: &Sink,
+) -> Option<(&'static str, Vec<String>)> {
+    let target = sink.target.as_str();
+    if target.is_empty() || target.starts_with('-') || target.chars().any(char::is_control) {
+        return None;
+    }
+    match backend {
+        SinkBackend::Wpctl => target
+            .bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| ("wpctl", vec!["set-default".to_owned(), target.to_owned()])),
+        SinkBackend::Pactl => Some((
+            "pactl",
+            vec!["set-default-sink".to_owned(), target.to_owned()],
+        )),
+    }
+}
+
+/// Blocking. `Ok` only when the service accepted the change; the caller then
+/// re-reads the list so the card shows what the server really holds.
+pub fn set_default_sink(backend: SinkBackend, sink: &Sink) -> Result<(), String> {
+    let (program, args) = set_default_sink_args(backend, sink)
+        .ok_or_else(|| "Output device not selectable".to_owned())?;
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match spawn_bounded_with(program, &args, false, 256, 3000) {
+        Some((true, _)) => Ok(()),
+        Some((false, _)) => Err("Audio service refused the change".into()),
+        None => Err("Audio service not responding".into()),
+    }
 }
 
 #[cfg(test)]
@@ -869,5 +1028,54 @@ mod tests {
         assert!(!is_audio_event("Event 'change' on source #2"));
         assert!(!is_audio_event("Event 'change' on client #4"));
         assert!(!is_audio_event("malicious output"));
+    }
+
+    const WPCTL_STATUS: &str = "PipeWire 'pipewire-0' [1.0.5]\n \u{2514}\u{2500} Clients:\n        33. WirePlumber [vol: 1.0]\n\nAudio\n \u{251c}\u{2500} Devices:\n \u{2502}      49. Built-in Audio                      [alsa]\n \u{2502}\n \u{251c}\u{2500} Sinks:\n \u{2502}  *   51. Built-in Audio Analog Stereo        [vol: 0.50]\n \u{2502}      60. HDMI / DisplayPort 1 Output         [vol: 1.00 MUTED]\n \u{2502}\n \u{251c}\u{2500} Sources:\n \u{2502}  *   52. Built-in Audio Analog Stereo        [vol: 1.00]\n \u{2514}\u{2500} Streams:\n";
+
+    #[test]
+    fn wpctl_status_yields_only_the_sinks_with_the_default_marked() {
+        let sinks = parse_wpctl_sinks(WPCTL_STATUS);
+        assert_eq!(sinks.len(), 2, "devices, sources and clients are not sinks");
+        assert_eq!(sinks[0].target, "51");
+        assert_eq!(sinks[0].label, "Built-in Audio Analog Stereo");
+        assert!(sinks[0].default && !sinks[1].default);
+        assert_eq!(sinks[1].label, "HDMI / DisplayPort 1 Output");
+        assert!(parse_wpctl_sinks("").is_empty());
+        assert!(parse_wpctl_sinks("Could not connect to PipeWire").is_empty());
+    }
+
+    #[test]
+    fn pactl_json_marks_the_default_and_prefers_descriptions() {
+        let json = r#"[{"index":1,"name":"alsa_output.a","description":"Speakers"},
+                       {"index":2,"name":"bluez_output.b","description":""},
+                       {"index":3,"description":"no name"}]"#;
+        let sinks = parse_pactl_sinks(json, "bluez_output.b\n");
+        assert_eq!(sinks.len(), 2);
+        assert_eq!(sinks[0].label, "Speakers");
+        assert!(!sinks[0].default && sinks[1].default);
+        assert_eq!(sinks[1].label, "bluez_output.b");
+        assert!(parse_pactl_sinks("not json", "x").is_empty());
+    }
+
+    #[test]
+    fn default_output_switch_only_accepts_safe_targets() {
+        let sink = |target: &str| Sink {
+            target: target.into(),
+            label: String::new(),
+            default: false,
+        };
+        let (program, args) = set_default_sink_args(SinkBackend::Wpctl, &sink("51")).unwrap();
+        assert_eq!(
+            (program, args),
+            ("wpctl", vec!["set-default".into(), "51".into()])
+        );
+        assert!(set_default_sink_args(SinkBackend::Wpctl, &sink("51; reboot")).is_none());
+        assert!(set_default_sink_args(SinkBackend::Wpctl, &sink("-x")).is_none());
+        let (program, args) =
+            set_default_sink_args(SinkBackend::Pactl, &sink("alsa_output.a")).unwrap();
+        assert_eq!(program, "pactl");
+        assert_eq!(args[1], "alsa_output.a");
+        assert!(set_default_sink_args(SinkBackend::Pactl, &sink("--evil")).is_none());
+        assert!(set_default_sink_args(SinkBackend::Pactl, &sink("")).is_none());
     }
 }

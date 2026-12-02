@@ -56,10 +56,19 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertNotIn("W-l", commands)
         self.assertEqual(commands["C-A-Return"], "foot")
         self.assertNotIn("W-Return", commands)
+        # P1-9: Fn-row keys reach RicePlate's allowlisted requests (visible OSD).
+        for key, request in (("XF86AudioMicMute", "mic-mute"), ("XF86AudioPlay", "media-play-pause"),
+                             ("XF86AudioPause", "media-play-pause"), ("XF86AudioNext", "media-next"),
+                             ("XF86AudioPrev", "media-previous"), ("XF86AudioStop", "media-stop"),
+                             ("XF86Bluetooth", "bluetooth-toggle")):
+            self.assertEqual(commands[key], "riceplate-native --desktop-command " + request)
+        self.assertEqual(commands["XF86Tools"], "ricebowl de settings --luna")
         self.assertEqual(commands["Print"], "ricebowl de screenshot")  # P1-7 replaces the base bind
         self.assertEqual(set(commands) - set(luna_hotkeys.commands(raw)),
                          {"C-A-d", "C-A-e", "C-A-r", "C-A-l", "C-A-f", "Super_L", "C-Escape", "C-A-Pause",
-                          "C-A-Return", "C-A-space", "XF86PowerOff", "A-Print"}
+                          "C-A-Return", "C-A-space", "XF86PowerOff", "A-Print", "XF86AudioMicMute",
+                          "XF86AudioPlay", "XF86AudioPause", "XF86AudioNext", "XF86AudioPrev",
+                          "XF86AudioStop", "XF86Bluetooth", "XF86Tools"}
                          | ({"C-S-Escape"} if luna_hotkeys.task_manager() else set()))
         self.assertEqual(luna_hotkeys.render(result, True), result)
         # XML serialization deliberately discards the original declaration

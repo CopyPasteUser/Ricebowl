@@ -17,6 +17,7 @@ mod accessibility;
 mod app_icons;
 mod bidi_layout;
 mod bidi_mirroring;
+mod bluetooth;
 mod brightness;
 mod calendar;
 mod control_feedback;
@@ -39,6 +40,7 @@ mod luna_places;
 mod luna_popups;
 mod luna_start;
 mod luna_taskbar;
+mod media_keys;
 mod menu_chrome;
 mod menu_pins;
 mod menu_recents;
@@ -112,6 +114,23 @@ enum StatusEvent {
         state: SystemStatus,
     },
     ObservedAudio(SystemStatus),
+    /// Output devices read for the volume card.
+    Sinks(system_status::SinkList),
+    SinkChanged {
+        result: Result<(), String>,
+        list: system_status::SinkList,
+    },
+    /// A backlight uevent: the new level.
+    Backlight(u16),
+    /// The slider's last brightness write finished (`true` = accepted).
+    BacklightWritten(bool),
+    /// BlueZ read or toggled from the Bluetooth card.
+    Bluetooth {
+        state: bluetooth::State,
+        error: Option<String>,
+    },
+    /// A Fn key (mic mute, media, Bluetooth) finished; shows its notice.
+    Key(media_keys::Outcome),
     WorkerStopped,
 }
 
@@ -543,6 +562,24 @@ fn main() -> Result<(), Box<dyn Error>> {
     let full_layout = (recipe.sections.clone(), recipe.compact.clone());
     if recipe.id == "xp-luna-columns" && !luna_options.quick_launch {
         luna_taskbar::hide_quick_launch(&mut recipe);
+    }
+    if recipe.id == "xp-luna-columns"
+        && recipe
+            .sections
+            .iter()
+            .flatten()
+            .any(|w| *w == Widget::Bluetooth)
+        && !bluetooth::read().present()
+    {
+        // No adapter (or no BlueZ): the icon is hidden and reserves no space.
+        for section in &mut recipe.sections {
+            section.retain(|widget| *widget != Widget::Bluetooth);
+        }
+        if let Some((_, sections)) = recipe.compact.as_mut() {
+            for section in sections {
+                section.retain(|widget| *widget != Widget::Bluetooth);
+            }
+        }
     }
     if let Some(selection) = recipe.artwork.as_ref() {
         recipe.native_art = Some(style_art::load(selection, recipe.font_scale)?);
@@ -1104,6 +1141,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         hide_nm_applet,
         luna_card: None,
         volume_writer: None,
+        brightness_writer: None,
+        backlight_listener: None,
+        backlight_level: None,
+        bluetooth_state: bluetooth::State::Loading,
         status_sender: None,
         tray_popup_focused: false,
         control_sender: None,
@@ -1339,6 +1380,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         None
     };
     let mut next_backlight_check = Instant::now() + Duration::from_millis(800);
+    app.backlight_level = backlight.as_ref().and_then(brightness::Watcher::level);
     if poll_network || poll_audio || poll_bluetooth {
         let (sender, receiver) = channel::channel::<StatusEvent>();
         app.status_sender = Some(sender.clone());
@@ -1378,6 +1420,30 @@ fn main() -> Result<(), Box<dyn Error>> {
                             // A poll is not an announcement of a change.
                             app.osd_state.note_polled_audio(&status.audio);
                             status
+                        }
+                        StatusEvent::Sinks(list) => {
+                            app.apply_sinks(list, None);
+                            return;
+                        }
+                        StatusEvent::SinkChanged { result, list } => {
+                            app.apply_sinks(list, Some(result));
+                            return;
+                        }
+                        StatusEvent::Backlight(level) => {
+                            app.apply_backlight(level);
+                            return;
+                        }
+                        StatusEvent::BacklightWritten(ok) => {
+                            app.backlight_written(ok);
+                            return;
+                        }
+                        StatusEvent::Bluetooth { state, error } => {
+                            app.apply_bluetooth(state, error);
+                            return;
+                        }
+                        StatusEvent::Key(outcome) => {
+                            app.apply_key(outcome);
+                            return;
                         }
                         StatusEvent::WorkerStopped => {
                             revoke_status_owner(app, &redraw_qh);
@@ -1448,6 +1514,20 @@ fn main() -> Result<(), Box<dyn Error>> {
             });
             if app.audio_watcher.is_none() {
                 eprintln!("RicePop: pactl subscribe unavailable; external volume OSD disabled");
+            }
+        }
+        if full_session {
+            // Event-driven backlight: the kernel's uevents wake one sleeping
+            // thread; without them (fixture or no netlink) the slow poll stays.
+            if let Some(watcher) = brightness::Watcher::detect() {
+                let watcher = std::sync::Mutex::new(watcher);
+                let events = sender.clone();
+                app.backlight_listener = brightness::UeventListener::start(move || {
+                    let level = watcher.lock().ok().and_then(|mut w| w.changed());
+                    if let Some(level) = level {
+                        let _ = events.send(StatusEvent::Backlight(level));
+                    }
+                });
             }
         }
         // One sleeping worker, enabled only for rices using these widgets;
@@ -1682,10 +1762,12 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             }
         }
-        if backlight.is_some() && Instant::now() >= next_backlight_check {
+        if backlight.is_some()
+            && app.backlight_listener.is_none()
+            && Instant::now() >= next_backlight_check
+        {
             if let Some(percent) = backlight.as_mut().and_then(brightness::Watcher::changed) {
-                app.osd_state.show_brightness(percent, Instant::now());
-                app.redraw_osd();
+                app.apply_backlight(percent);
             }
             next_backlight_check = Instant::now() + Duration::from_millis(800);
         }
@@ -2200,6 +2282,11 @@ struct RicePlate {
     hide_nm_applet: bool,
     luna_card: Option<luna_popups::CardState>,
     volume_writer: Option<luna_popups::VolumeWriter>,
+    brightness_writer: Option<luna_popups::VolumeWriter>,
+    /// Kernel backlight uevents (no polling); `None` keeps the slow fixture poll.
+    backlight_listener: Option<brightness::UeventListener>,
+    backlight_level: Option<u16>,
+    bluetooth_state: bluetooth::State,
     status_sender: Option<channel::Sender<StatusEvent>>,
     tray_popup_focused: bool,
     control_sender: Option<mpsc::SyncSender<ControlAction>>,
@@ -4791,6 +4878,12 @@ impl RicePlate {
             Request::StartMenu => self.toggle_menu_for_panel(None, qh),
             // Power button: the real Turn Off dialog, never an immediate power off.
             Request::TurnOff => self.activate_action("turn-off", qh),
+            Request::MicMute => self.run_key(media_keys::Key::MicMute),
+            Request::MediaPlayPause => self.run_key(media_keys::Key::PlayPause),
+            Request::MediaNext => self.run_key(media_keys::Key::Next),
+            Request::MediaPrevious => self.run_key(media_keys::Key::Previous),
+            Request::MediaStop => self.run_key(media_keys::Key::Stop),
+            Request::BluetoothToggle => self.run_key(media_keys::Key::Bluetooth),
             Request::Search => {
                 if !self.menu_state.visible {
                     self.toggle_menu_for_panel(None, qh);
@@ -6420,7 +6513,7 @@ impl RicePlate {
                             ),
                             _ => (7, format!("Battery: {}", self.power.label())),
                         };
-                        let opens_menu = luna && placed.widget != Widget::Bluetooth;
+                        let opens_menu = luna;
                         model.add(
                             base + number,
                             base,
@@ -10624,6 +10717,12 @@ impl RicePlate {
         if self.recipe.id != "xp-luna-columns" {
             return;
         }
+        // The Bluetooth icon exists only with a real adapter.
+        if widget == Widget::Bluetooth
+            && self.system_status.bluetooth == system_status::BluetoothRadio::Unavailable
+        {
+            return;
+        }
         let Some(target) = self.tray_popup_target(source) else {
             return;
         };
@@ -10631,8 +10730,15 @@ impl RicePlate {
             Widget::Audio => Some(luna_popups::CardState::new(luna_popups::Kind::Volume)),
             Widget::Network => Some(luna_popups::CardState::new(luna_popups::Kind::Network)),
             Widget::Battery => Some(luna_popups::CardState::new(luna_popups::Kind::Power)),
+            Widget::Bluetooth => Some(luna_popups::CardState::new(luna_popups::Kind::Bluetooth)),
             _ => None,
         };
+        if let Some(card) = card
+            .as_mut()
+            .filter(|c| c.kind == luna_popups::Kind::Volume)
+        {
+            card.brightness = brightness::read_level();
+        }
         if let Some(card) = card.as_mut().filter(|c| c.kind == luna_popups::Kind::Power) {
             card.power = power::Detail::current();
         }
@@ -10666,6 +10772,218 @@ impl RicePlate {
         if scan {
             self.start_wifi_scan();
         }
+        self.start_card_reads();
+    }
+
+    /// Output devices / Bluetooth are read when their card opens (no polling).
+    fn start_card_reads(&mut self) {
+        let Some(kind) = self.luna_card_kind() else {
+            return;
+        };
+        let sender = self.status_sender.clone();
+        let Some(card) = self.luna_card.as_mut() else {
+            return;
+        };
+        match (kind, sender) {
+            (luna_popups::Kind::Volume, Some(sender)) => {
+                std::thread::spawn(move || {
+                    let _ = sender.send(StatusEvent::Sinks(system_status::read_sinks()));
+                });
+            }
+            (luna_popups::Kind::Volume, None) => {
+                card.sinks =
+                    system_status::SinkList::Unavailable("Audio status service not running".into());
+            }
+            (luna_popups::Kind::Bluetooth, Some(sender)) => {
+                std::thread::spawn(move || {
+                    let _ = sender.send(StatusEvent::Bluetooth {
+                        state: bluetooth::read(),
+                        error: None,
+                    });
+                });
+            }
+            (luna_popups::Kind::Bluetooth, None) => {
+                card.bluetooth = bluetooth::State::Unavailable("Status service not running".into());
+            }
+            _ => {}
+        }
+    }
+
+    fn apply_sinks(&mut self, list: system_status::SinkList, changed: Option<Result<(), String>>) {
+        if let Some(card) = self
+            .luna_card
+            .as_mut()
+            .filter(|c| c.kind == luna_popups::Kind::Volume)
+        {
+            card.sinks = list;
+            card.sink_pending = None;
+            card.sink_error = changed.and_then(Result::err);
+        }
+        // A new default sink has its own volume: re-read it.
+        if let Some(sender) = self.status_sender.clone() {
+            std::thread::spawn(move || {
+                let _ = sender.send(StatusEvent::ObservedAudio(SystemStatus::read(
+                    false, true, false,
+                )));
+            });
+        }
+        self.refresh_luna_status_menu();
+    }
+
+    fn choose_sink(&mut self, id: i32) {
+        let Some(card) = self.luna_card.as_mut() else {
+            return;
+        };
+        let Some(sink) = luna_popups::sink_for_row(card, id) else {
+            return;
+        };
+        let system_status::SinkList::Ready(backend, _) = card.sinks.clone() else {
+            return;
+        };
+        if sink.default || card.sink_pending.is_some() {
+            return;
+        }
+        let Some(sender) = self.status_sender.clone() else {
+            card.sink_error = Some("Audio status service not running".into());
+            return;
+        };
+        card.sink_pending = Some(sink.target.clone());
+        card.sink_error = None;
+        std::thread::spawn(move || {
+            let result = system_status::set_default_sink(backend, &sink);
+            let _ = sender.send(StatusEvent::SinkChanged {
+                result,
+                list: system_status::read_sinks(),
+            });
+        });
+        self.refresh_luna_status_menu();
+    }
+
+    /// A backlight change (uevent, key, our own slider): OSD, card, state.
+    fn apply_backlight(&mut self, level: u16) {
+        self.backlight_level = Some(level);
+        let own_write = self.brightness_writer.as_ref().is_some_and(|w| !w.idle());
+        if !own_write {
+            self.osd_state.show_brightness(level, Instant::now());
+            self.redraw_osd();
+        }
+        if let Some(card) = self
+            .luna_card
+            .as_mut()
+            .filter(|c| c.kind == luna_popups::Kind::Volume)
+        {
+            if !own_write && !card.dragging_brightness {
+                card.brightness = Some(level);
+                card.brightness_override = None;
+            }
+        }
+        self.refresh_luna_status_menu();
+    }
+
+    fn set_brightness_from_card(&mut self, level: u16) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        if self.brightness_writer.is_none() {
+            self.brightness_writer = Some(luna_popups::VolumeWriter::start_with(
+                |percent| brightness::set_percent(percent).is_ok(),
+                move |ok| {
+                    let _ = sender.send(StatusEvent::BacklightWritten(ok));
+                },
+            ));
+        }
+        if let Some(card) = self.luna_card.as_mut() {
+            card.brightness_override = Some(level);
+            card.brightness_error = false;
+        }
+        if let Some(writer) = self.brightness_writer.as_ref() {
+            writer.set(level);
+        }
+        self.refresh_luna_status_menu();
+    }
+
+    /// The last slider write was applied (or refused): show the real level.
+    fn backlight_written(&mut self, ok: bool) {
+        let idle = self.brightness_writer.as_ref().is_none_or(|w| w.idle());
+        let level = brightness::read_level();
+        if let Some(level) = level {
+            self.backlight_level = Some(level);
+        }
+        if let Some(card) = self
+            .luna_card
+            .as_mut()
+            .filter(|c| c.kind == luna_popups::Kind::Volume)
+        {
+            card.brightness_error = !ok;
+            if idle && !card.dragging_brightness {
+                card.brightness_override = None;
+                card.brightness = level;
+            }
+        }
+        self.refresh_luna_status_menu();
+    }
+
+    fn apply_bluetooth(&mut self, state: bluetooth::State, error: Option<String>) {
+        self.system_status.bluetooth = match &state {
+            bluetooth::State::Ready(a) if a.powered => system_status::BluetoothRadio::Enabled,
+            bluetooth::State::Ready(_) => system_status::BluetoothRadio::Disabled,
+            _ => system_status::BluetoothRadio::Unavailable,
+        };
+        self.bluetooth_state = state.clone();
+        if let Some(card) = self
+            .luna_card
+            .as_mut()
+            .filter(|c| c.kind == luna_popups::Kind::Bluetooth)
+        {
+            card.bluetooth = state;
+            card.bt_busy = false;
+            card.bt_error = error;
+        }
+        self.redraw_widgets();
+        self.refresh_luna_status_menu();
+    }
+
+    fn toggle_bluetooth_from_card(&mut self) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        let Some(card) = self.luna_card.as_mut() else {
+            return;
+        };
+        if card.bt_busy || !card.bluetooth.present() {
+            return;
+        }
+        card.bt_busy = true;
+        card.bt_error = None;
+        std::thread::spawn(move || {
+            let (state, error) = bluetooth::toggle();
+            let _ = sender.send(StatusEvent::Bluetooth { state, error });
+        });
+        self.refresh_luna_status_menu();
+    }
+
+    /// Fn keys with visible feedback: the work runs on a worker, the notice
+    /// is built from the read-back outcome.
+    fn run_key(&mut self, key: media_keys::Key) {
+        let Some(sender) = self.status_sender.clone() else {
+            self.show_failure(osd::Failure::Command);
+            return;
+        };
+        std::thread::spawn(move || {
+            let _ = sender.send(StatusEvent::Key(media_keys::run(key)));
+        });
+    }
+
+    fn apply_key(&mut self, outcome: media_keys::Outcome) {
+        if let media_keys::Outcome::Bluetooth { state, error } = &outcome {
+            self.apply_bluetooth(state.clone(), error.clone());
+        }
+        let notice = media_keys::notice(&outcome, self.osd_state.language());
+        if std::env::var("RICEBOWL_DE_TRACE_TRAY").as_deref() == Ok("1") {
+            eprintln!("RicePlate: key notice {}", notice.accessible_label());
+        }
+        self.osd_state.show_notice(notice, Instant::now());
+        self.redraw_osd();
     }
 
     fn luna_card_kind(&self) -> Option<luna_popups::Kind> {
@@ -10903,6 +11221,20 @@ impl RicePlate {
                             self.set_volume_from_card(level);
                         }
                     }
+                    Hit::Brightness(level) => {
+                        let enabled = self
+                            .tray_menu_state
+                            .rows()
+                            .get(1)
+                            .is_some_and(|row| row.id == luna_popups::ID_BRIGHT && row.enabled);
+                        if enabled {
+                            self.tray_menu_state.selected = 1;
+                            if let Some(card) = self.luna_card.as_mut() {
+                                card.dragging_brightness = true;
+                            }
+                            self.set_brightness_from_card(level);
+                        }
+                    }
                     Hit::Row(index) => {
                         if self
                             .tray_menu_state
@@ -10918,7 +11250,13 @@ impl RicePlate {
             }
             PointerEventKind::Motion { .. } => {
                 let dragging = self.luna_card.as_ref().is_some_and(|c| c.dragging);
-                if dragging {
+                let dragging_brightness = self
+                    .luna_card
+                    .as_ref()
+                    .is_some_and(|c| c.dragging_brightness);
+                if dragging_brightness {
+                    self.set_brightness_from_card(luna_popups::brightness_slider_value(position.1));
+                } else if dragging {
                     self.set_volume_from_card(luna_popups::slider_value(position.1));
                 } else if let Hit::Row(index) = hit {
                     if self
@@ -10935,25 +11273,39 @@ impl RicePlate {
             }
             PointerEventKind::Release { .. } => {
                 if let Some(card) = self.luna_card.as_mut() {
-                    if card.dragging {
-                        card.dragging = false;
-                    }
+                    card.dragging = false;
+                    card.dragging_brightness = false;
                 }
                 self.settle_volume_override();
+                self.backlight_written(true);
                 self.redraw_tray_popup();
             }
             PointerEventKind::Axis { vertical, .. } => match kind {
                 luna_popups::Kind::Volume => {
-                    let current = self
-                        .luna_card
-                        .as_ref()
-                        .and_then(|card| card.shown_volume(&self.system_status));
-                    if let Some(next) = current.and_then(|c| {
-                        luna_popups::wheel_value(c, vertical.discrete, vertical.absolute)
-                    }) {
-                        self.set_volume_from_card(next);
+                    if matches!(hit, Hit::Brightness(_)) {
+                        let current = self.luna_card.as_ref().and_then(|c| c.shown_brightness());
+                        if let Some(next) = current.and_then(|c| {
+                            luna_popups::brightness_wheel_value(
+                                c,
+                                vertical.discrete,
+                                vertical.absolute,
+                            )
+                        }) {
+                            self.set_brightness_from_card(next);
+                        }
+                    } else {
+                        let current = self
+                            .luna_card
+                            .as_ref()
+                            .and_then(|card| card.shown_volume(&self.system_status));
+                        if let Some(next) = current.and_then(|c| {
+                            luna_popups::wheel_value(c, vertical.discrete, vertical.absolute)
+                        }) {
+                            self.set_volume_from_card(next);
+                        }
                     }
                 }
+                luna_popups::Kind::Bluetooth => {}
                 luna_popups::Kind::Network => {
                     let steps = if vertical.discrete != 0 {
                         vertical.discrete
@@ -10981,12 +11333,13 @@ impl RicePlate {
         use luna_popups::{Kind, SliderKey};
         match kind {
             Kind::Volume => {
-                let on_slider = self.tray_menu_state.selected == 0
-                    && self
-                        .tray_menu_state
-                        .rows()
-                        .first()
-                        .is_some_and(|row| row.id == luna_popups::ID_SLIDER && row.enabled);
+                let selected_row = self
+                    .tray_menu_state
+                    .rows()
+                    .get(self.tray_menu_state.selected)
+                    .map(|row| (row.id, row.enabled));
+                let on_brightness = selected_row == Some((luna_popups::ID_BRIGHT, true));
+                let on_slider = selected_row == Some((luna_popups::ID_SLIDER, true));
                 let slider_key = match key {
                     Keysym::Right => SliderKey::Up,
                     Keysym::Left => SliderKey::Down,
@@ -10996,6 +11349,19 @@ impl RicePlate {
                     Keysym::End => SliderKey::End,
                     _ => return false,
                 };
+                if on_brightness {
+                    if let Some(current) = self
+                        .luna_card
+                        .as_ref()
+                        .and_then(|card| card.shown_brightness())
+                    {
+                        let next = luna_popups::brightness_value(current, slider_key);
+                        if next != current {
+                            self.set_brightness_from_card(next);
+                        }
+                    }
+                    return true;
+                }
                 if !on_slider {
                     // Left/Right on a disabled slider must not close the popup.
                     return !matches!(key, Keysym::Left);
@@ -11046,14 +11412,27 @@ impl RicePlate {
                 self.redraw_tray_popup();
                 true
             }
-            Kind::Power => false,
+            Kind::Power | Kind::Bluetooth => false,
         }
     }
 
     /// Row activation inside a native Luna status card.
     fn run_local_row(&mut self, id: i32, qh: &QueueHandle<Self>) {
         match id {
-            luna_popups::ID_SLIDER => {}
+            luna_popups::ID_SLIDER | luna_popups::ID_BRIGHT => {}
+            luna_popups::ID_BT_TOGGLE => self.toggle_bluetooth_from_card(),
+            luna_popups::ID_BT_LINK => {
+                self.set_tray_popup_visible(false, qh);
+                self.launch_luna_settings("bluetooth");
+            }
+            id if (luna_popups::ID_SINK_BASE
+                ..luna_popups::ID_SINK_BASE + luna_popups::SINK_SLOTS as i32)
+                .contains(&id) =>
+            {
+                self.choose_sink(id)
+            }
+            id if (luna_popups::ID_BT_DEVICE_BASE..luna_popups::ID_BT_DEVICE_BASE + 16)
+                .contains(&id) => {}
             luna_popups::ID_MUTE | luna_popups::ID_NET_TOGGLE => {
                 self.activate_luna_status_action(id, qh)
             }
@@ -12258,6 +12637,20 @@ fn paint_panel_pointer(
                     );
                 }
             }
+            Widget::Bluetooth if style.id == "xp-luna-columns" => {
+                // Present only with a real adapter; dimmed with a badge when off.
+                if status.bluetooth != system_status::BluetoothRadio::Unavailable {
+                    panel_chrome::status_icon(
+                        canvas,
+                        width,
+                        height,
+                        placed.x,
+                        placed.width,
+                        placed.widget,
+                        status.bluetooth == system_status::BluetoothRadio::Disabled,
+                    );
+                }
+            }
             Widget::Bluetooth => {
                 // Status-only: radio switching is a distinct, verified control.
                 // Never turn the indicator into a silent, unverified toggle.
@@ -12757,6 +13150,10 @@ fn luna_status_rows(
             fallback = luna_popups::CardState::new(luna_popups::Kind::Power);
             &fallback
         }
+        (None, Widget::Bluetooth) => {
+            fallback = luna_popups::CardState::new(luna_popups::Kind::Bluetooth);
+            &fallback
+        }
         (None, _) => {
             fallback = luna_popups::CardState::new(luna_popups::Kind::Network);
             &fallback
@@ -12802,6 +13199,7 @@ fn luna_status_rows(
                 luna_popups::volume_rows(status, card, mute.label, mute.enabled),
             ))
         }
+        Widget::Bluetooth => Some(("Bluetooth", luna_popups::bluetooth_rows(card))),
         Widget::Battery if luna_popups::power_popup_available(power) => {
             Some(("Power Meter", luna_popups::power_rows(card.power.as_ref())))
         }
@@ -20578,8 +20976,8 @@ mod tests {
         .unwrap();
         // Slider and Mute are disabled without audio; the Sound page link is
         // not (it opens settings, which explains the problem).
-        assert!(audio[..2].iter().all(|row| !row.enabled));
-        assert!(audio[2].enabled);
+        assert!(audio[..3].iter().all(|row| !row.enabled));
+        assert!(audio[3].enabled);
         let active = SystemStatus {
             network: system_status::Network::Global,
             audio: Audio::Volume(65),
@@ -20604,9 +21002,15 @@ mod tests {
             |_| ControlFeedback::Ready,
         )
         .unwrap();
-        assert!(volume.iter().all(|row| row.enabled));
+        // The brightness row is disabled without a backlight device (honest).
+        assert!(volume
+            .iter()
+            .filter(|row| row.id != luna_popups::ID_BRIGHT)
+            .all(|row| row.enabled));
         assert_eq!(volume[0].label, "Volume 65%");
-        assert_eq!(volume[2].id, 102);
+        assert_eq!(volume[1].id, luna_popups::ID_BRIGHT);
+        assert!(!volume[1].enabled);
+        assert_eq!(volume[3].id, 102);
         assert!(luna_status_rows(
             Widget::Tray,
             &active,
@@ -20683,8 +21087,8 @@ mod tests {
         }
         // Only the failed control carries the failure; the others stay ready.
         let audio = rows(Widget::Audio, None, Some((ControlAction::AudioMute, false)));
-        assert_eq!(audio[1].label, "Mute (failed)");
-        assert!(audio[1].enabled, "a failed write stays retryable");
+        assert_eq!(audio[2].label, "Mute (failed)");
+        assert!(audio[2].enabled, "a failed write stays retryable");
         assert_eq!(audio[0].label, "Volume 40%");
         // Unavailable hardware is named and not actionable.
         let missing = SystemStatus::default();

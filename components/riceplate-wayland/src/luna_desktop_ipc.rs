@@ -29,6 +29,13 @@ pub enum Request {
     StartMenu,
     Search,
     TurnOff,
+    /// P1-9 Fn keys: answered with visible OSD feedback.
+    MicMute,
+    MediaPlayPause,
+    MediaNext,
+    MediaPrevious,
+    MediaStop,
+    BluetoothToggle,
 }
 
 impl Request {
@@ -45,6 +52,12 @@ impl Request {
             "start-menu" => Some(Self::StartMenu),
             "search" => Some(Self::Search),
             "turn-off" => Some(Self::TurnOff),
+            "mic-mute" => Some(Self::MicMute),
+            "media-play-pause" => Some(Self::MediaPlayPause),
+            "media-next" => Some(Self::MediaNext),
+            "media-previous" => Some(Self::MediaPrevious),
+            "media-stop" => Some(Self::MediaStop),
+            "bluetooth-toggle" => Some(Self::BluetoothToggle),
             _ => None,
         }
     }
@@ -61,6 +74,12 @@ impl Request {
             Self::StartMenu => b"start-menu",
             Self::Search => b"search",
             Self::TurnOff => b"turn-off",
+            Self::MicMute => b"mic-mute",
+            Self::MediaPlayPause => b"media-play-pause",
+            Self::MediaNext => b"media-next",
+            Self::MediaPrevious => b"media-previous",
+            Self::MediaStop => b"media-stop",
+            Self::BluetoothToggle => b"bluetooth-toggle",
         }
     }
     pub fn decode(raw: &[u8]) -> Option<Self> {
@@ -508,6 +527,12 @@ mod tests {
             ("start-menu", Request::StartMenu),
             ("search", Request::Search),
             ("turn-off", Request::TurnOff),
+            ("mic-mute", Request::MicMute),
+            ("media-play-pause", Request::MediaPlayPause),
+            ("media-next", Request::MediaNext),
+            ("media-previous", Request::MediaPrevious),
+            ("media-stop", Request::MediaStop),
+            ("bluetooth-toggle", Request::BluetoothToggle),
         ] {
             assert_eq!(Request::parse(command), Some(request));
             assert_eq!(Request::decode(request.wire()), Some(request));
