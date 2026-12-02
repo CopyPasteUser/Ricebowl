@@ -29,6 +29,72 @@ _SAME = frozenset({
 })
 
 GERMAN: dict[str, str] = {
+    # P2-6 XP Control Panel: task pane, property sheets, plain-language subtitles.
+    "See Also": "Siehe auch",
+    "‹  Back to categories": "‹  Zurück zu den Kategorien",
+    "Power Options": "Energieoptionen",
+    "or pick a Control Panel icon": "oder wählen Sie ein Systemsteuerungssymbol",
+    "Display Properties": "Eigenschaften von Anzeige",
+    "Sounds and Audio Devices Properties": "Eigenschaften von Sounds und Audiogeräte",
+    "Mouse Properties": "Eigenschaften von Maus",
+    "Power Options Properties": "Eigenschaften von Energieoptionen",
+    "Settings": "Einstellungen",
+    "Saved layout": "Gespeicherte Anordnung",
+    "Volume": "Lautstärke",
+    "Media": "Medien",
+    "Pointer Options": "Zeigeroptionen",
+    "Device Settings": "Geräteeinstellungen",
+    "Keyboard": "Tastatur",
+    "Power Schemes": "Energieschemas",
+    "Advanced": "Erweitert",
+    "Settings for this power scheme": "Einstellungen für dieses Energieschema",
+    "Running on batteries": "Akku",
+    "Change how the desktop looks the next time you log in":
+        "Ändern, wie der Desktop bei der nächsten Anmeldung aussieht",
+    "Connect to Wi-Fi and manage saved networks":
+        "Mit einem WLAN verbinden und gespeicherte Netzwerke verwalten",
+    "Change the volume and choose speakers or a microphone":
+        "Lautstärke ändern und Lautsprecher oder Mikrofon wählen",
+    "Change the screen resolution and size of items; a trial undoes itself unless you keep it":
+        "Bildschirmauflösung und Größe der Elemente ändern; ein Test wird rückgängig gemacht, "
+        "wenn Sie ihn nicht beibehalten",
+    "Change how fast the pointer moves and how keys repeat":
+        "Ändern, wie schnell sich der Mauszeiger bewegt und wie Tasten wiederholt werden",
+    "Connect headsets, phones and other wireless devices":
+        "Headsets, Telefone und andere Funkgeräte verbinden",
+    "Choose when the screen turns off and when the computer stands by":
+        "Festlegen, wann der Bildschirm ausgeschaltet wird und wann der Computer in den Standbymodus wechselt",
+    "Set the time zone and keep the clock correct":
+        "Zeitzone festlegen und die Uhr genau halten",
+    "Make the computer easier to see and use":
+        "Den Computer leichter sichtbar und bedienbar machen",
+    "Choose how messages from programs are shown":
+        "Festlegen, wie Meldungen von Programmen angezeigt werden",
+    "Change the clock, the taskbar and the notification area":
+        "Uhr, Taskleiste und Infobereich ändern",
+    "Change the language and the keyboard layout":
+        "Sprache und Tastaturlayout ändern",
+    "Change your password": "Ihr Kennwort ändern",
+    "See which updates are ready to install":
+        "Anzeigen, welche Updates zur Installation bereitstehen",
+    "See your printers and choose the default one":
+        "Drucker anzeigen und den Standarddrucker wählen",
+    "Choose the programs that open web pages, e-mail, folders and the terminal":
+        "Programme für Webseiten, E-Mail, Ordner und das Terminal wählen",
+    "Learn how this desktop works and where to find each setting":
+        "Erfahren, wie dieser Desktop funktioniert und wo Sie jede Einstellung finden",
+    # Drop-down values (P1-1 open item).
+    "5 minutes": "5 Minuten",
+    "10 minutes": "10 Minuten",
+    "15 minutes": "15 Minuten",
+    "30 minutes": "30 Minuten",
+    "1 hour": "1 Stunde",
+    "{} (custom)": "{} (benutzerdefiniert)",
+    "Power Saver": "Energiesparmodus",
+    "Balanced": "Ausbalanciert",
+    "Performance": "Höchstleistung",
+    "24-hour  ·  14:05": "24 Stunden  ·  14:05",
+    "12-hour  ·  2:05 PM": "12 Stunden  ·  2:05 PM",
     # Window, navigation and categories.
     "Control Panel": "Systemsteuerung",
     "Control Panel · RiceBowl Luna": "Systemsteuerung · RiceBowl Luna",
@@ -38,6 +104,7 @@ GERMAN: dict[str, str] = {
     "Real Linux settings · changes are applied only when confirmed":
         "Echte Linux-Einstellungen · Änderungen gelten erst nach Bestätigung",
     "Back to previous Control Panel view": "Zurück zur vorherigen Ansicht",
+    "◀ Back": "◀ Zurück",
     "Forward ▶": "Weiter ▶",
     "Forward to next Control Panel view": "Weiter zur nächsten Ansicht",
     "Home": "Startseite",

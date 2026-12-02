@@ -24,6 +24,7 @@ from . import audio_devices, daily_settings, default_apps, keyboard_layout, disp
 from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays
 from . import ui_catalog
+from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
 
@@ -49,23 +50,24 @@ SECTIONS = (
 # Same native Linux backends, but Luna's familiar Control Panel category
 # organization and layout. No XFCE configuration is changed from this view.
 LUNA_SECTIONS = (
-    ("appearance", "Appearance and Themes", "Choose the RiceBowl appearance for next login"),
-    ("network", "Network and Internet Connections", "Real Wi-Fi radio and saved connections"),
-    ("audio", "Sounds and Audio Devices", "Real output, input and player controls"),
-    ("displays", "Display", "Wayland displays, scaling and safe rollback"),
-    ("input", "Mouse and Keyboard", "Pointer, touchpad, TrackPoint and keyboard repeat"),
-    ("bluetooth", "Bluetooth Devices", "Real adapter and paired devices"),
-    ("power", "Performance and Maintenance", "Power profiles and session controls"),
-    ("timezone", "Date, Time and Regional Options", "Time zone and time synchronization"),
-    ("accessibility", "Accessibility Options", "Assistive preferences for next login"),
-    ("notifications", "Notifications", "RicePop history and banner preferences"),
-    ("taskbar", "Taskbar and Start Menu", "XP panel actions and notification area"),
-    ("region", "Language and Regional Settings", "System locale and keyboard layout"),
-    ("users", "User Accounts", "Current user and password change"),
-    ("updates", "Automatic Updates", "Pending package updates and the update tool"),
-    ("printers", "Printers and Faxes", "CUPS print queues and default printer"),
-    ("defaults", "Standardprogramme", "Default browser, mail, file manager and terminal"),
-    ("help", "Help and Support", "How this desktop works and where each setting lives"),
+    # P2-6: plain-language subtitles (what the user can do, not the backend).
+    ("appearance", "Appearance and Themes", "Change how the desktop looks the next time you log in"),
+    ("network", "Network and Internet Connections", "Connect to Wi-Fi and manage saved networks"),
+    ("audio", "Sounds and Audio Devices", "Change the volume and choose speakers or a microphone"),
+    ("displays", "Display", "Change the screen resolution and size of items; a trial undoes itself unless you keep it"),
+    ("input", "Mouse and Keyboard", "Change how fast the pointer moves and how keys repeat"),
+    ("bluetooth", "Bluetooth Devices", "Connect headsets, phones and other wireless devices"),
+    ("power", "Power Options", "Choose when the screen turns off and when the computer stands by"),
+    ("timezone", "Date, Time and Regional Options", "Set the time zone and keep the clock correct"),
+    ("accessibility", "Accessibility Options", "Make the computer easier to see and use"),
+    ("notifications", "Notifications", "Choose how messages from programs are shown"),
+    ("taskbar", "Taskbar and Start Menu", "Change the clock, the taskbar and the notification area"),
+    ("region", "Language and Regional Settings", "Change the language and the keyboard layout"),
+    ("users", "User Accounts", "Change your password"),
+    ("updates", "Automatic Updates", "See which updates are ready to install"),
+    ("printers", "Printers and Faxes", "See your printers and choose the default one"),
+    ("defaults", "Standardprogramme", "Choose the programs that open web pages, e-mail, folders and the terminal"),
+    ("help", "Help and Support", "Learn how this desktop works and where to find each setting"),
 )
 
 LUNA_ICONS = {
@@ -86,6 +88,7 @@ LUNA_ICONS = {
     "printers": "printer",
     "defaults": "preferences-desktop-default-applications",
     "help": "help-browser",
+    "maintenance": "utilities-system-monitor",
 }
 
 
@@ -96,20 +99,23 @@ LUNA_ICON_FILES = {
     "appearance": "ricehub-luna-cp-appearance.svg",
     "network": "ricehub-luna-cp-network.svg",
     "audio": "ricehub-luna-cp-audio.svg",
-    "displays": "ricehub-luna-task-video-display.svg",
+    # The generated video-display SVG depicts a printer; the monitor icon is used.
+    "displays": "ricehub-luna-task-preferences-desktop-wallpaper.svg",
     "input": "ricehub-luna-task-input-mouse.svg",
     "bluetooth": "ricehub-luna-task-bluetooth.svg",
-    "power": "ricehub-luna-cp-performance.svg",
-    "timezone": "ricehub-luna-cp-regional.svg",
+    "power": "ricehub-luna-task-battery.svg",
+    "timezone": "ricehub-luna-task-preferences-system-time.svg",
     "accessibility": "ricehub-luna-cp-accessibility.svg",
     "notifications": "ricehub-luna-task-preferences-desktop-notification.svg",
     "taskbar": "ricehub-luna-task-preferences-system-windows.svg",
     "region": "ricehub-luna-cp-regional.svg",
     "users": "ricehub-luna-cp-accounts.svg",
-    "updates": "ricehub-luna-cp-programs.svg",
-    "printers": "ricehub-luna-cp-hardware.svg",
-    "defaults": "ricehub-luna-cp-programs.svg",
-    "help": "ricehub-luna-cp-programs.svg",
+    "updates": "ricehub-luna-task-system-software-install.svg",
+    "printers": "ricehub-luna-task-printer.svg",
+    "defaults": "ricehub-luna-task-preferences-desktop-default-applications.svg",
+    "help": "help-browser.svg",
+    # Category-only icon (not a page): Performance and Maintenance.
+    "maintenance": "ricehub-luna-cp-performance.svg",
 }
 LUNA_ICON_DIR = (Path(__file__).resolve().parents[2] /
                  "assets/icons/RiceHub-Luna-Icons/scalable/apps")
@@ -120,8 +126,10 @@ LUNA_ICON_DIR = (Path(__file__).resolve().parents[2] /
 LUNA_GROUPS = (
     ("Appearance & desktop", ("appearance", "displays", "taskbar")),
     ("Hardware & connectivity", ("network", "audio", "bluetooth", "input", "printers")),
-    ("System & accessibility", ("power", "timezone", "region", "updates", "users",
-                                "notifications", "accessibility", "defaults", "help")),
+    ("System & accessibility", ("power", "timezone", "region", "users",
+                                "notifications", "accessibility", "defaults")),
+    # XP's "See Also" task box.
+    ("See Also", ("updates", "help")),
 )
 
 # Explorer-style XP overview. Every item is a real native settings page;
@@ -136,7 +144,7 @@ LUNA_CONTROL_CATEGORIES = (
      "Playback, recording and notifications", ("audio", "notifications")),
     ("hardware", "Mouse, Keyboard and Other Hardware", "input",
      "Pointer, keyboard, touchpad and printers", ("input", "printers")),
-    ("maintenance", "Performance and Maintenance", "power",
+    ("maintenance", "Performance and Maintenance", "maintenance",
      "Power, date and time, language and updates",
      ("power", "timezone", "region", "updates", "defaults", "help")),
     ("accounts", "User Accounts", "users",
@@ -493,7 +501,8 @@ class RiceSpiceWindow:
         self.page = "network"
         self._selecting_nav = False
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS + LUNA_CSS)
+        # App-scoped provider (this process only); Luna rules only for Luna.
+        provider.load_from_data(cpl.stylesheet(CSS, LUNA_CSS, luna))
         if Gdk.Screen.get_default() is not None:
             Gtk.StyleContext.add_provider_for_screen(
                 Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -526,6 +535,10 @@ class RiceSpiceWindow:
         self._luna_replaying = False
         self.luna_back = None
         self.luna_forward = None
+        self._luna_sheet = None
+        self._luna_sheet_marks = {}
+        self._luna_sheet_sections = {}
+        self._luna_sheet_tabs = {}
 
         if luna:
             header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
@@ -585,22 +598,26 @@ class RiceSpiceWindow:
         else:
             body.pack_start(navigation, False, False, 0)
 
-        brand = Gtk.Label(label="Control Panel Tasks" if luna else "RiceSpice")
-        brand.set_xalign(0)
-        brand.get_style_context().add_class("ricespice-brand")
-        navigation.pack_start(brand, False, False, 0)
         self.luna_view_switch = None
+        self.luna_taskboxes = {}
+        self._luna_taskbox_frames = {}
         if luna:
+            box = self._luna_taskbox(navigation, cpl.TASK_PANE_TITLE)
             self.luna_view_switch = Gtk.Button(label="Switch to Classic View")
             self.luna_view_switch.get_style_context().add_class("luna-view-switch")
             self.luna_view_switch.get_accessible().set_name(
                 "Switch Control Panel category or classic view")
             self.luna_view_switch.connect("clicked", self._luna_switch_view)
-            navigation.pack_start(self.luna_view_switch, False, False, 0)
+            box.pack_start(self.luna_view_switch, False, False, 0)
+        else:
+            brand = Gtk.Label(label="RiceSpice")
+            brand.set_xalign(0)
+            brand.get_style_context().add_class("ricespice-brand")
+            navigation.pack_start(brand, False, False, 0)
 
         self.nav_buttons = {}
 
-        def add_nav(key, title):
+        def add_nav(key, title, parent=navigation):
             if luna:
                 button = Gtk.ToggleButton()
                 label_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
@@ -616,18 +633,18 @@ class RiceSpiceWindow:
             button.get_accessible().set_name(f"RiceSpice {title} settings")
             button.connect("clicked", lambda _button, name=key:
                            None if self._selecting_nav else self.show_page(name))
-            navigation.pack_start(button, False, False, 0)
+            parent.pack_start(button, False, False, 0)
             self.nav_buttons[key] = button
 
         if luna:
             for group_title, names in LUNA_GROUPS:
-                heading = Gtk.Label(label=group_title.upper(), xalign=0)
-                heading.get_style_context().add_class("luna-nav-heading")
-                navigation.pack_start(heading, False, False, 0)
-                self.nav_groups.append((heading, names))
+                # XP task pane: each group is a collapsible box; the
+                # expander (not a bare label) is what search hides.
+                taskbox = self._luna_taskbox(navigation, group_title)
+                self.nav_groups.append((self._luna_taskbox_frames[group_title], names))
                 for key in names:
                     title = next(item[1] for item in LUNA_SECTIONS if item[0] == key)
-                    add_nav(key, title)
+                    add_nav(key, title, taskbox)
         else:
             for key, title, _description in self.sections:
                 add_nav(key, title)
@@ -780,10 +797,14 @@ class RiceSpiceWindow:
             divider = self.Gtk.Separator(orientation=self.Gtk.Orientation.HORIZONTAL)
             divider.get_style_context().add_class("luna-divider")
             self.content.pack_start(divider, False, False, 0)
-        self.content.pack_start(self._label(message, css=css), False, False, 0)
+        label = self._label(message, css=css)
+        if css == "ricespice-section" and self._luna_sheet is not None:
+            self._luna_sheet_sections[label] = message
+        self.content.pack_start(label, False, False, 0)
 
     def _button(self, label: str, callback: Callable[[], None], *, primary: bool = False,
-                parent=None):
+                parent=None, sheet: str = ""):
+        """``sheet`` = "above"/"footer": place on a Luna property sheet outside the tabs."""
         label = _(label)
         button = self.Gtk.Button(label=label)
         button.get_accessible().set_name(label)
@@ -795,6 +816,8 @@ class RiceSpiceWindow:
             row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL)
             row.pack_start(button, False, False, 0)
             self.content.pack_start(row, False, False, 0)
+            if sheet and self._luna_sheet is not None:
+                self._luna_sheet_marks[row] = sheet
         else:
             (parent or self.content).pack_start(button, False, False, 0)
         return button
@@ -811,6 +834,7 @@ class RiceSpiceWindow:
         (-1, -1, 1, 1) allocation. Explicitly invalidate the viewport after
         adding children, rather than painting a blank but mapped page.
         """
+        self._luna_sheet_regroup()
         self.content.show_all()
         # P1-1: one translation pass over everything the view shows.
         ui_catalog.translate_widget_tree(self.window, self.Gtk)
@@ -959,6 +983,9 @@ class RiceSpiceWindow:
         self._ricepop_inbox_widgets = ()
         self.page = name
         self.luna_flow = None
+        self._luna_sheet = None
+        self._luna_sheet_marks = {}
+        self._luna_sheet_sections = {}
         self._selecting_nav = True
         try:
             for key, button in self.nav_buttons.items():
@@ -1119,6 +1146,111 @@ class RiceSpiceWindow:
         self.luna_flow = flow
         return flow
 
+    def _luna_taskbox(self, navigation, title: str):
+        """XP task-pane box: full-width white header with a chevron that
+        collapses the light blue body. The header is a toggle button, so
+        Tab/Space/Enter work and AT-SPI reports pressed = expanded."""
+        Gtk = self.Gtk
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.get_style_context().add_class("luna-taskbox")
+        header = Gtk.ToggleButton()
+        header.set_active(True)
+        header.get_style_context().add_class("luna-taskbox-header")
+        header.get_accessible().set_name(_(title))
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        heading = Gtk.Label(label=_(title), xalign=0)
+        heading.get_style_context().add_class("luna-taskbox-title")
+        row.pack_start(heading, True, True, 0)
+        chevron = Gtk.Image.new_from_icon_name("pan-up-symbolic", Gtk.IconSize.MENU)
+        chevron.get_style_context().add_class("luna-taskbox-chevron")
+        row.pack_end(chevron, False, False, 0)
+        header.add(row)
+        revealer = Gtk.Revealer()
+        revealer.set_reveal_child(True)
+        revealer.set_transition_duration(120)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        body.get_style_context().add_class("luna-taskbox-body")
+        revealer.add(body)
+
+        def toggled(button):
+            expanded = button.get_active()
+            revealer.set_reveal_child(expanded)
+            chevron.set_from_icon_name("pan-up-symbolic" if expanded else "pan-down-symbolic",
+                                       Gtk.IconSize.MENU)
+        header.connect("toggled", toggled)
+        outer.pack_start(header, False, False, 0)
+        outer.pack_start(revealer, False, False, 0)
+        navigation.pack_start(outer, False, False, 0)
+        self.luna_taskboxes[title] = header
+        self._luna_taskbox_frames[title] = outer
+        return body
+
+    def _luna_sheet_begin(self, name: str) -> None:
+        """Property sheet (tabs) for Display, Sounds, Mouse and Power (Luna)."""
+        sheet = cpl.sheet_for(name) if self.luna else None
+        if sheet is None:
+            return
+        Gtk = self.Gtk
+        above = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        notebook = Gtk.Notebook()
+        notebook.set_scrollable(True)
+        notebook.get_style_context().add_class("luna-property-sheet")
+        notebook.get_accessible().set_name(_(sheet["title"]))
+        pages = {}
+        for key, label in sheet["tabs"]:
+            page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            page.get_style_context().add_class("luna-sheet-page")
+            notebook.append_page(page, Gtk.Label(label=_(label)))
+            pages[key] = page
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        footer.get_style_context().add_class("luna-sheet-footer")
+        for widget in (above, notebook, footer):
+            self.content.pack_start(widget, False, False, 0)
+        # Remember the user's tab across re-renders (only real user switches:
+        # a notebook being built or destroyed is not mapped).
+        notebook.connect("switch-page", lambda nb, _page, index:
+                         self._luna_sheet_tabs.__setitem__(name, index)
+                         if nb.get_mapped() else None)
+        self._luna_sheet = {"page": name, "above": above, "notebook": notebook,
+                            "tabs": pages, "footer": footer,
+                            "restore": self._luna_sheet_tabs.get(name, 0)}
+
+    def _luna_sheet_regroup(self) -> None:
+        """Move widgets packed since the last pass onto their tab (same widgets)."""
+        sheet = self._luna_sheet
+        if sheet is None:
+            return
+        children = self.content.get_children()
+        fresh = children[children.index(sheet["footer"]) + 1:]
+        if not fresh:
+            return
+        items = []
+        for child in fresh:
+            if child in self._luna_sheet_marks:
+                items.append((self._luna_sheet_marks[child], None))
+            elif child in self._luna_sheet_sections:
+                items.append(("section", self._luna_sheet_sections[child]))
+            elif isinstance(child, self.Gtk.Separator):
+                items.append(("divider", None))
+            else:
+                items.append(("item", None))
+        for child, target in zip(fresh, cpl.assign_sheet_tabs(sheet["page"], items)):
+            self.content.remove(child)
+            box = sheet[target] if target in ("above", "footer") else sheet["tabs"][target]
+            box.pack_start(child, False, False, 0)
+        for page in sheet["tabs"].values():
+            # A tab starts at its first heading; its leading rule is redundant.
+            first = page.get_children()[:1]
+            if first and isinstance(first[0], self.Gtk.Separator):
+                first[0].set_no_show_all(True)
+                first[0].hide()
+        notebook = sheet["notebook"]
+        if sheet["restore"] is not None:
+            notebook.show_all()
+            if 0 <= sheet["restore"] < notebook.get_n_pages():
+                notebook.set_current_page(sheet["restore"])
+            sheet["restore"] = None
+
     def _luna_icon(self, key: str, pixels: int):
         """Load bundled XP-style SVGs; fall back safely if packaging is incomplete."""
         try:
@@ -1200,10 +1332,11 @@ class RiceSpiceWindow:
         self._luna_record_route("category", category)
         self._begin_view("category")
         _key, title, _icon, description, pages = match
-        self.breadcrumb.set_text("Control Panel  /  " + title)
+        self.breadcrumb.set_text(_("Control Panel") + "  /  " + _(title))
         self._text(title, css="ricespice-title")
         self._text(description, css="ricespice-desc")
         self._button("‹  Back to categories", self.show_home)
+        self._text("or pick a Control Panel icon", css="ricespice-section")
         flow = self._luna_new_flow()
         for key in pages:
             flow.add(self._luna_category_button(key))
@@ -1219,7 +1352,7 @@ class RiceSpiceWindow:
         classic = self.luna_view == "classic"
         self.luna_view_switch.set_label(
             "Switch to Category View" if classic else "Switch to Classic View")
-        self.breadcrumb.set_text("Control Panel" + ("  /  Classic View" if classic else ""))
+        self.breadcrumb.set_text(_("Control Panel") + ("  /  " + _("Classic View") if classic else ""))
         self._text("Classic View" if classic else "Pick a category",
                    css="ricespice-title")
         self._text("Open an individual settings applet." if classic else
@@ -1228,7 +1361,7 @@ class RiceSpiceWindow:
         flow = self._luna_new_flow()
         if classic:
             for key, _title, _description in sorted(
-                    LUNA_SECTIONS, key=lambda entry: entry[1].casefold()):
+                    LUNA_SECTIONS, key=lambda entry: _(entry[1]).casefold()):
                 button = self._luna_category_button(key)
                 button.get_style_context().add_class("luna-classic-row")
                 flow.add(button)
@@ -1268,6 +1401,7 @@ class RiceSpiceWindow:
                                         if section[0] == name)
         self._text(title, css="ricespice-title")
         self._text(description, css="ricespice-desc")
+        self._luna_sheet_begin(name)
         if name == "network":
             self._network(rescan=rescan)
         elif name == "audio":
@@ -1764,7 +1898,7 @@ class RiceSpiceWindow:
                              lambda _result: self.show_page("network"))
 
     def _audio(self):
-        self._button("Refresh devices and players", lambda: self.show_page("audio"))
+        self._button("Refresh devices and players", lambda: self.show_page("audio"), sheet="above")
 
         def collect():
             # Both services are optional; failure of one must not hide the other.
@@ -1975,7 +2109,8 @@ class RiceSpiceWindow:
         """Lock, screen off, idle suspend, lid and power button (owner-private file)."""
         policy, problem = energy_policy.load()
         wlopm = shutil.which("wlopm")
-        self._text("When the computer is idle", css="ricespice-section")
+        if not self.luna:
+            self._text("When the computer is idle", css="ricespice-section")
         if problem:
             self._text(problem + ". Showing defaults.", css="ricespice-note")
         minutes = ((0, "Never"), (300, "5 minutes"), (600, "10 minutes"), (900, "15 minutes"),
@@ -1992,6 +2127,48 @@ class RiceSpiceWindow:
             (None, "When the power button is pressed", "power_button",
              (("ask", "Ask what to do"), ("suspend", "Stand by"), ("nothing", "Do nothing"))))
         combos = {}
+
+        def make_combo(key, options, label):
+            combo = self.Gtk.ComboBoxText()
+            combo.get_accessible().set_name(_(label))
+            for value, text in options:
+                combo.append(str(value), _(text))
+            if str(policy[key]) not in {str(v) for v, _l in options}:
+                combo.append(str(policy[key]), _("{} (custom)").format(policy[key]))
+            combo.set_active_id(str(policy[key]))
+            if "screen_off" in key and not wlopm:
+                combo.set_sensitive(False)
+            else:
+                combos[key] = (combo, options)
+            return combo
+
+        if self.luna:
+            # XP Power Options: one row per timeout, columns "Netzbetrieb" and
+            # "Akku" (real energy_policy fields; battery values apply when the
+            # session starts on battery).
+            Gtk = self.Gtk
+            grid_keys = set()
+            self._text("Settings for this power scheme", css="ricespice-section")
+            grid = Gtk.Grid(column_spacing=14, row_spacing=7)
+            grid.get_style_context().add_class("luna-power-grid")
+            for column, head in enumerate(cpl.POWER_COLUMNS, start=1):
+                header = self._label(head, css="luna-power-column")
+                header.set_selectable(False)
+                grid.attach(header, column, 0, 1, 1)
+            prefixes = ("Plugged in: ", "On battery: ")
+            for row, (title, ac_key, battery_key) in enumerate(cpl.POWER_GRID, start=1):
+                grid.attach(self._label(title), 0, row, 1, 1)
+                for column, key in enumerate((ac_key, battery_key), start=1):
+                    grid_keys.add(key)
+                    options = standby if "suspend" in key else minutes
+                    grid.attach(make_combo(key, options, prefixes[column - 1] + title),
+                                column, row, 1, 1)
+            self.content.pack_start(grid, False, False, 0)
+            if not wlopm:
+                self._text("Unavailable: wlopm (screen power control) is not installed, "
+                           "so the screen is never turned off.", css="ricespice-note")
+            choices = tuple(entry for entry in choices if entry[2] not in grid_keys)
+            choices = (("When the computer is idle",) + choices[0][1:],) + choices[1:]
         for heading, title, key, options in choices:
             if heading:
                 self._text(heading, css="ricespice-section")
@@ -2001,9 +2178,9 @@ class RiceSpiceWindow:
             combo = self.Gtk.ComboBoxText()
             combo.get_accessible().set_name(label)
             for value, text in options:
-                combo.append(str(value), text)
+                combo.append(str(value), _(text))
             if str(policy[key]) not in {str(v) for v, _l in options}:
-                combo.append(str(policy[key]), f"{policy[key]} (custom)")
+                combo.append(str(policy[key]), _("{} (custom)").format(policy[key]))
             combo.set_active_id(str(policy[key]))
             if "screen_off" in key and not wlopm:
                 # Never offer a setting the session cannot honor.
@@ -2025,7 +2202,7 @@ class RiceSpiceWindow:
             self._background(lambda: energy_policy.save(changes),
                              lambda _saved: self.show_page("power"))
 
-        self._button("Save power options for next login", apply, primary=True)
+        self._button("Save power options for next login", apply, primary=True, sheet="footer")
 
     def _launch_action(self, label: str, action: Callable[[], str], done_text: str):
         self._button(label, lambda: self._background(
@@ -2379,7 +2556,7 @@ class RiceSpiceWindow:
                 combo.get_accessible().set_name(description)
                 for choice in choices:
                     title = ("On" if choice else "Off") if type(choice) is bool else str(choice)
-                    combo.append(str(choice), title)
+                    combo.append(str(choice), _(title))
                 combo.set_active_id(str(current[key]))
                 combos[key] = (combo, choices)
                 self.content.pack_start(combo, False, False, 0)
@@ -2418,7 +2595,8 @@ class RiceSpiceWindow:
                     return
             self._save_preferences(page, requested, current)
 
-        self._button("Apply" if live else "Save for next RiceBowl login", apply, primary=True)
+        self._button("Apply" if live else "Save for next RiceBowl login", apply, primary=True,
+                     sheet="footer")
         if current[section_flag]:
             self._button("Restore inherited settings" if live
                          else "Restore inherited settings for next login",
@@ -2451,7 +2629,7 @@ class RiceSpiceWindow:
         self._text("Active monitors only. A trial resolution or scale is automatically "
                    "reverted after 18 seconds unless you confirm it. Changes apply "
                    "only to the current RiceBowl session.", css="ricespice-note")
-        self._button("Refresh monitors", lambda: self.show_page("displays"))
+        self._button("Refresh monitors", lambda: self.show_page("displays"), sheet="above")
         if not wayland_displays._in_session():
             self._text("Open RiceSpice inside the opt-in RiceBowl labwc session "
                        "to inspect or edit monitors.", css="ricespice-note")
@@ -2499,7 +2677,7 @@ class RiceSpiceWindow:
                 if output.scale in wayland_displays.SCALES:
                     scale.set_active_id(str(output.scale))
                 else:
-                    scale.append("current", f"Keep current ({output.scale:g}×)")
+                    scale.append("current", _("Keep current ({}×)").format(f"{output.scale:g}"))
                     scale.set_active_id("current")
                 self.content.pack_start(scale, False, False, 0)
 
@@ -2756,7 +2934,7 @@ class RiceSpiceWindow:
         self._background(time_snapshot, present)
 
     def _power(self):
-        self._button("Refresh power state", lambda: self.show_page("power"))
+        self._button("Refresh power state", lambda: self.show_page("power"), sheet="above")
 
         def present(snapshot):
             battery = snapshot["battery"]
@@ -2772,7 +2950,7 @@ class RiceSpiceWindow:
                 combo = self.Gtk.ComboBoxText()
                 combo.get_accessible().set_name("Energy profile")
                 for profile in supported:
-                    combo.append(profile, profile.replace("-", " ").title())
+                    combo.append(profile, _(profile.replace("-", " ").title()))
                 combo.set_active_id(current)
                 self.content.pack_start(combo, False, False, 0)
 
@@ -2835,8 +3013,8 @@ class RiceSpiceWindow:
                        css="ricespice-note")
             formats = self.Gtk.ComboBoxText()
             formats.get_accessible().set_name("Luna clock format")
-            formats.append("24h", "24-hour  ·  14:05")
-            formats.append("12h", "12-hour  ·  2:05 PM")
+            formats.append("24h", _("24-hour  ·  14:05"))
+            formats.append("12h", _("12-hour  ·  2:05 PM"))
             formats.set_active_id(current_format)
             self.content.pack_start(formats, False, False, 0)
             example = self._label("", css="ricespice-note")

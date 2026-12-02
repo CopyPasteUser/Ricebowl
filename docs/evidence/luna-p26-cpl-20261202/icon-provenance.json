@@ -1,0 +1,135 @@
+{
+ "milestone": "P2-6 XP Control Panel look",
+ "date": "2026-12-02",
+ "statement": "Every Control Panel icon is an original RiceBowl SVG already bundled and inventoried (docs/evidence/sg4/asset-inventory.json, docs/sg4-asset-rights-audit.md); no Microsoft artwork, icon set or bundled system asset is used. P2-6 only re-maps pages to the icon that depicts them.",
+ "icons": {
+  "appearance": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-cp-appearance.svg",
+   "sha256": "ed95a1cec739b9b5609d8f6576c7f6c0846ae530b6c5b974b2b55f5497a18bc4",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "network": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-cp-network.svg",
+   "sha256": "a24eff9e404a73a52fff4e92c81663f3c698328b10f5d074b60a1393b3fff3c8",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "audio": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-cp-audio.svg",
+   "sha256": "759cc2cfadd4da4adbddce9511b9d12714cd28fc81f553bbff00aeb404331309",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "displays": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-preferences-desktop-wallpaper.svg",
+   "sha256": "161b4bce57ced667c36380c893a6600afe53265145c573945320bc7f6cc8f201",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "input": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-input-mouse.svg",
+   "sha256": "8ff9df538222a6c0a5a698814f9c4bc8f68552ad549919d84721704d24d362fe",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "bluetooth": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-bluetooth.svg",
+   "sha256": "135231fee3f22fc017d35cde39bff7428b2a50420aaa0290b58499a06a5b3894",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "power": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-battery.svg",
+   "sha256": "f60b60eba51129501266ba7af0b1895d76f4c54cb6deab703417bb67d8360985",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "timezone": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-preferences-system-time.svg",
+   "sha256": "34d994b1119cca4c1f9e1806cf9dd32dbf558153eb8ad582eba4e31a98336f1a",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "accessibility": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-cp-accessibility.svg",
+   "sha256": "3477cf9c7a2ee844db08ab972a7a144f87f4448705439166daf1df79f7a67e2d",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "notifications": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-preferences-desktop-notification.svg",
+   "sha256": "c32a46d5d642db844b6ce03c4a303a38e65c485c8bb7bfffc3c5e9908d1a5a1e",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "taskbar": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-preferences-system-windows.svg",
+   "sha256": "2d2829537ba7f2cc4eaadb9e261758c6d9aff9261b35d9734e5deb2af547fa34",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "region": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-cp-regional.svg",
+   "sha256": "e3911cec681016216bb8979cf42f6504f041284ad9416fa5ef79f68f397a8cca",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "users": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-cp-accounts.svg",
+   "sha256": "79e7153b8920963bb020e67cb17813afd164aa8852c1c2c129d652fb6fb687a3",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "updates": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-system-software-install.svg",
+   "sha256": "efe6f756abbd74e0c0e4af6dabd7fe2f2f37a822a5493b783bf08c9b317e3143",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "printers": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-printer.svg",
+   "sha256": "1a1a7ac53c3078b8c6606847957e78e01e63c625fbd1fc4aa30c35d7a5f50f33",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "defaults": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-preferences-desktop-default-applications.svg",
+   "sha256": "590f9beb773bce23c6b3daa9e489042127b3f45833760dcf7f9a99a2a896fb6e",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "help": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/help-browser.svg",
+   "sha256": "b952e485e8c8fe5b3895a28c0251af1f745af88a565ef081a4f7b549923e232a",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
+  "maintenance": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-cp-performance.svg",
+   "sha256": "0e171d746209f4be574eb2af4f959304cfa1f2c531b9ea43581d6a66469331bc",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  }
+ },
+ "captures": "Real GTK Control Panel (LANG=de_DE.UTF-8) on headless labwc 0.7.1 (pixman), grim full-output; 1024x768@1 and 2560x1440@1.5. Sandbox has no audio server, power-profile service, wlopm or RiceBowl session env, so those tabs show their honest unavailable states.",
+ "known_issue": "ricehub-luna-task-video-display.svg (generator output) depicts a printer; Display uses the monitor icon ricehub-luna-task-preferences-desktop-wallpaper.svg instead."
+}

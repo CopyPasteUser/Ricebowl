@@ -14,8 +14,10 @@ class WaylandLunaSettingsTests(unittest.TestCase):
         self.assertIn("taskbar", keys)
         self.assertTrue(set(keys) - {"taskbar", "help"} <=
                         {name for name, _title, _help in settings.SECTIONS})
-        self.assertEqual(set(keys), set(settings.LUNA_ICONS))
-        self.assertEqual(set(keys), set(settings.LUNA_ICON_FILES))
+        # Every page has an icon; extra keys are category-only icons (P2-6).
+        self.assertEqual(set(settings.LUNA_ICONS), set(settings.LUNA_ICON_FILES))
+        self.assertTrue(set(keys) <= set(settings.LUNA_ICON_FILES))
+        self.assertEqual(set(settings.LUNA_ICON_FILES) - set(keys), {"maintenance"})
         for asset in settings.LUNA_ICON_FILES.values():
             self.assertTrue((settings.LUNA_ICON_DIR / asset).is_file(), asset)
 

@@ -1,0 +1,147 @@
+"""P2-6: XP-style Control Panel (Luna only): task pane, property sheets,
+Power "Netzbetrieb"/"Akku" grid, icons with provenance, plain subtitles."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from macrice.de import energy_policy, settings, ui_catalog
+from macrice.de import luna_control_panel as cpl
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_property_sheets_cover_display_sound_mouse_power():
+    assert set(cpl.PROPERTY_SHEETS) == {"displays", "audio", "input", "power"}
+    for page, sheet in cpl.PROPERTY_SHEETS.items():
+        keys = [key for key, _label in sheet["tabs"]]
+        assert len(keys) >= 2 and len(keys) == len(set(keys)), page
+        assert set(sheet["sections"].values()) <= set(keys), page
+
+
+def test_every_sheet_string_is_german():
+    for text in cpl.msgids():
+        assert ui_catalog.translate(text, "de") != text or text in ui_catalog._SAME, text
+    assert [ui_catalog.translate(c, "de") for c in cpl.POWER_COLUMNS] == ["Netzbetrieb", "Akku"]
+    assert ui_catalog.translate("Power Options Properties", "de") == \
+        "Eigenschaften von Energieoptionen"
+
+
+def test_power_grid_uses_real_energy_policy_fields():
+    for _title, ac_key, battery_key in cpl.POWER_GRID:
+        assert ac_key in energy_policy.DEFAULTS and battery_key in energy_policy.DEFAULTS
+        assert battery_key == "battery_" + ac_key
+
+
+def test_tab_assignment_follows_sections_dividers_and_marks():
+    items = [("above", None), ("item", None), ("divider", None),
+             ("section", "Playback and recording devices"), ("section", "Speakers"),
+             ("item", None), ("divider", None), ("section", "Master volume"),
+             ("item", None), ("section", "Now playing"), ("footer", None)]
+    assert cpl.assign_sheet_tabs("audio", items) == [
+        "above", "volume", "devices", "devices", "devices", "devices",
+        "volume", "volume", "volume", "media", "footer"]
+    # Unknown (dynamic) monitor sections stay on the first tab.
+    assert cpl.assign_sheet_tabs("displays", [("section", "eDP-1"), ("item", None),
+                                              ("section", "Saved monitor layout")]) == \
+        ["settings", "settings", "layout"]
+    assert cpl.assign_sheet_tabs("power", [("item", None)], start="advanced") == ["advanced"]
+
+
+def test_luna_css_is_loaded_only_for_the_luna_rice():
+    plain = cpl.stylesheet(settings.CSS, settings.LUNA_CSS, False)
+    luna = cpl.stylesheet(settings.CSS, settings.LUNA_CSS, True)
+    assert b".ricespice-luna" not in plain and b"luna-property-sheet" not in plain
+    assert b"luna-taskbox" in luna and b"#7ba2e7" in luna
+    # Every P2-6 rule is scoped to the Control Panel's Luna window.
+    for line in cpl.LUNA_P26_CSS.decode().splitlines():
+        if line.rstrip().endswith(("{", ",")) and line.startswith("."):
+            assert line.startswith(".ricespice-luna"), line
+
+
+def test_task_pane_has_see_also_box_and_page_icons_are_bundled_originals():
+    assert ("See Also", ("updates", "help")) in settings.LUNA_GROUPS
+    for key, name in settings.LUNA_ICON_FILES.items():
+        asset = settings.LUNA_ICON_DIR / name
+        assert asset.is_file(), key
+        assert "Microsoft" not in asset.read_text()[:400]
+    assert settings.LUNA_ICON_FILES["power"] == "ricehub-luna-task-battery.svg"
+    assert settings.LUNA_ICON_FILES["printers"] == "ricehub-luna-task-printer.svg"
+    provenance = json.loads((ROOT / "docs/evidence/luna-p26-cpl-20261202/icon-provenance.json")
+                            .read_text())
+    assert set(provenance["icons"]) == set(settings.LUNA_ICON_FILES)
+
+
+def test_subtitles_are_plain_language():
+    jargon = ("Wayland", "CUPS", "RicePop", "backend", "Real ", "XP panel", "locale")
+    for _key, _title, description in settings.LUNA_SECTIONS:
+        assert not any(word in description for word in jargon), description
+        assert ui_catalog.translate(description, "de") != description
+
+
+def _gtk():
+    if not os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY"):
+        pytest.skip("no display")
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, GLib, Gtk
+    except (ImportError, ValueError) as exc:
+        pytest.skip(f"GTK unavailable: {exc}")
+    if not Gtk.init_check([])[0]:
+        pytest.skip("GTK cannot open a display")
+    return Gtk, Gdk, GLib
+
+
+def _pump(GLib, rounds=200):
+    context = GLib.MainContext.default()
+    for _ in range(rounds):
+        context.iteration(False)
+
+
+def test_gtk_power_page_is_a_property_sheet_with_ac_and_battery_columns(monkeypatch, tmp_path):
+    Gtk, Gdk, GLib = _gtk()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    monkeypatch.setattr(settings.backend, "power_snapshot", lambda: {
+        "battery": None, "current": "balanced", "supported": ("power-saver", "balanced")})
+    window = settings.RiceSpiceWindow(Gtk, Gdk, GLib, page="power", luna=True)
+    try:
+        _pump(GLib)
+        sheet = window._luna_sheet
+        assert sheet is not None and sheet["notebook"].get_n_pages() == 2
+        labels = [sheet["notebook"].get_tab_label_text(sheet["notebook"].get_nth_page(i))
+                  for i in range(2)]
+        assert labels == ["Energieschemas", "Erweitert"]
+        texts = []
+
+        def walk(widget):
+            if isinstance(widget, Gtk.Label):
+                texts.append(widget.get_label())
+            if isinstance(widget, Gtk.Container):
+                for child in widget.get_children():
+                    walk(child)
+        walk(sheet["tabs"]["schemes"])
+        assert "Netzbetrieb" in texts and "Akku" in texts
+        grids = [c for c in sheet["tabs"]["schemes"].get_children() if isinstance(c, Gtk.Grid)]
+        assert len(grids) == 1
+        combos = [c for c in grids[0].get_children() if isinstance(c, Gtk.ComboBoxText)]
+        assert len(combos) == 4
+        footer_buttons = [b for row in sheet["footer"].get_children()
+                          for b in row.get_children()]
+        assert footer_buttons and footer_buttons[0].get_label().startswith("Energie")
+        # Nothing of the page is left loose below the sheet.
+        children = window.content.get_children()
+        assert children[-1] is sheet["footer"]
+        # Task pane: collapsible boxes, "Siehe auch" among them.
+        header = window.luna_taskboxes["See Also"]
+        assert header.get_active()
+        header.set_active(False)
+        assert not header.get_parent().get_children()[1].get_reveal_child()
+    finally:
+        window.window.destroy()
