@@ -132,9 +132,31 @@ pub fn details(action: &str) -> (&'static str, &'static str) {
 
 /// The Luna empty-desktop menu reuses the shortcut menu's five bounded rows.
 /// Row N is the same slot, relabelled and mapped to a real desktop command.
+/// Sort order inside the XP "Arrange Icons By" submenu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArrangeBy {
+    Name,
+    Size,
+    Type,
+    Modified,
+}
+
+impl ArrangeBy {
+    pub const ALL: [Self; 4] = [Self::Name, Self::Size, Self::Type, Self::Modified];
+
+    pub fn marked_label(self) -> &'static str {
+        match self {
+            Self::Name => crate::ui_language::t("&Name"),
+            Self::Size => crate::ui_language::t("&Size"),
+            Self::Type => crate::ui_language::t("&Type"),
+            Self::Modified => crate::ui_language::t("&Modified"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RootCommand {
-    ArrangeByName,
+    ArrangeBy(ArrangeBy),
     Refresh,
     NewFolder,
     NewTextDocument,
@@ -143,7 +165,7 @@ pub enum RootCommand {
 
 pub fn root_command(action: Action) -> RootCommand {
     match action {
-        Action::Open => RootCommand::ArrangeByName,
+        Action::Open => RootCommand::ArrangeBy(ArrangeBy::Name),
         Action::NextDisplay => RootCommand::Refresh,
         Action::AllDisplays => RootCommand::NewFolder,
         Action::ResetPosition => RootCommand::NewTextDocument,
@@ -153,7 +175,7 @@ pub fn root_command(action: Action) -> RootCommand {
 
 pub fn root_label(action: Action) -> &'static str {
     match root_command(action) {
-        RootCommand::ArrangeByName => crate::ui_language::t("Arrange Icons By Name"),
+        RootCommand::ArrangeBy(_) => crate::ui_language::t("Arrange Icons By Name"),
         RootCommand::Refresh => crate::ui_language::t("Refresh"),
         RootCommand::NewFolder => crate::ui_language::t("New Folder"),
         RootCommand::NewTextDocument => crate::ui_language::t("New Text Document"),
@@ -162,12 +184,13 @@ pub fn root_label(action: Action) -> &'static str {
 }
 
 // ---------------------------------------------------------------------------
-// Empty-desktop menu (P1-3): the XP structure, built from the same five bounded
-// slots. Row geometry/hit-testing/keyboard navigation are pure and unit-tested;
-// the painter and the Wayland input glue only consume this model.
+// Empty-desktop menu (P1-3): the XP structure, built from bounded slots plus
+// the 4-way Arrange Icons By submenu and left/right flyout flipping. Row
+// geometry/hit-testing/keyboard navigation are pure and unit-tested; the
+// painter and the Wayland input glue only consume this model.
 // ---------------------------------------------------------------------------
 
-/// Width of the main column; the flyout sits to its right.
+/// Width of the main column; the flyout sits to its right (or left near the right edge).
 pub const ROOT_MENU_W: u32 = 184;
 pub const ROOT_FLY_W: u32 = 152;
 const ROOT_FLY_OVERLAP: u32 = 2;
@@ -191,6 +214,14 @@ pub enum Parent {
     New,
 }
 
+/// Something that can hold the keyboard/pointer focus in the root menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Focus {
+    Parent(Parent),
+    Leaf(Action),
+    Arrange(ArrangeBy),
+}
+
 impl Parent {
     pub fn label(self) -> &'static str {
         match self {
@@ -198,20 +229,28 @@ impl Parent {
             Self::New => crate::ui_language::t("New"),
         }
     }
-    /// Leaf slots inside the flyout, in display order.
+    /// Focus entries inside the flyout, in display order.
+    pub fn entries(self) -> &'static [Focus] {
+        match self {
+            Self::Arrange => &[
+                Focus::Arrange(ArrangeBy::Name),
+                Focus::Arrange(ArrangeBy::Size),
+                Focus::Arrange(ArrangeBy::Type),
+                Focus::Arrange(ArrangeBy::Modified),
+            ],
+            Self::New => &[
+                Focus::Leaf(Action::AllDisplays),
+                Focus::Leaf(Action::ResetPosition),
+            ],
+        }
+    }
+    /// Legacy bounded-slot view used by slot-coverage tests.
     pub fn items(self) -> &'static [Action] {
         match self {
             Self::Arrange => &[Action::Open],
             Self::New => &[Action::AllDisplays, Action::ResetPosition],
         }
     }
-}
-
-/// Something that can hold the keyboard/pointer focus in the root menu.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Focus {
-    Parent(Parent),
-    Leaf(Action),
 }
 
 /// Top-level rows in display order; separators are drawn between groups.
@@ -225,23 +264,13 @@ pub const ROOT_TOP: [Focus; 4] = [
 /// Separator after the top-level rows with these indices (Refresh, New).
 pub const ROOT_SEPARATORS_AFTER: [usize; 2] = [1, 2];
 
-/// Short leaf label inside a flyout (the full text lives in `root_label`).
-pub fn flyout_label(action: Action) -> &'static str {
-    match action {
-        Action::Open => crate::ui_language::t("Name"),
-        Action::AllDisplays => crate::ui_language::t("Folder"),
-        Action::ResetPosition => crate::ui_language::t("Text Document"),
-        other => root_label(other),
-    }
-}
-
 /// Flyout label with its XP mnemonic as `&` markup (P2-4).
-pub fn marked_flyout_label(action: Action) -> &'static str {
-    match action {
-        Action::Open => crate::ui_language::t("&Name"),
-        Action::AllDisplays => crate::ui_language::t("&Folder"),
-        Action::ResetPosition => crate::ui_language::t("&Text Document"),
-        _ => marked_top_label(Focus::Leaf(action)),
+pub fn marked_flyout_focus_label(focus: Focus) -> &'static str {
+    match focus {
+        Focus::Arrange(order) => order.marked_label(),
+        Focus::Leaf(Action::AllDisplays) => crate::ui_language::t("&Folder"),
+        Focus::Leaf(Action::ResetPosition) => crate::ui_language::t("&Text Document"),
+        other => marked_top_label(other),
     }
 }
 
@@ -255,6 +284,7 @@ pub fn marked_top_label(focus: Focus) -> &'static str {
             RootCommand::Properties => crate::ui_language::t("P&roperties"),
             _ => top_label(focus),
         },
+        Focus::Arrange(order) => order.marked_label(),
     }
 }
 
@@ -263,6 +293,7 @@ pub fn top_label(focus: Focus) -> &'static str {
     match focus {
         Focus::Parent(parent) => parent.label(),
         Focus::Leaf(action) => root_label(action),
+        Focus::Arrange(order) => order.marked_label(),
     }
 }
 
@@ -283,44 +314,68 @@ fn parent_index(parent: Parent) -> usize {
         .unwrap_or(0)
 }
 
+/// Left x of the main menu column inside the surface (0 when flyout opens right,
+/// shifted right when flyout opens left near the right screen edge).
+pub fn main_column_x(flyout_left: bool) -> u32 {
+    if flyout_left {
+        ROOT_FLY_W - ROOT_FLY_OVERLAP
+    } else {
+        0
+    }
+}
+
 /// Flyout rectangle `(x, y, w, h)` aligned with its parent row.
-pub fn flyout_rect(parent: Parent) -> (u32, u32, u32, u32) {
-    let rows = parent.items().len() as u32;
+pub fn flyout_rect_for(parent: Parent, flyout_left: bool) -> (u32, u32, u32, u32) {
+    let rows = parent.entries().len() as u32;
+    let x = if flyout_left {
+        0
+    } else {
+        ROOT_MENU_W - ROOT_FLY_OVERLAP
+    };
     (
-        ROOT_MENU_W - ROOT_FLY_OVERLAP,
+        x,
         top_row_y(parent_index(parent)).saturating_sub(ROOT_PAD),
         ROOT_FLY_W,
         ROOT_PAD * 2 + rows * ROOT_ROW_H,
     )
 }
 
+pub fn flyout_rect(parent: Parent) -> (u32, u32, u32, u32) {
+    flyout_rect_for(parent, false)
+}
+
 pub fn flyout_row_y(parent: Parent, index: usize) -> u32 {
-    flyout_rect(parent).1 + ROOT_PAD + index as u32 * ROOT_ROW_H
+    flyout_rect_for(parent, false).1 + ROOT_PAD + index as u32 * ROOT_ROW_H
 }
 
 /// Rectangles that accept pointer input: the column, plus the open flyout.
-pub fn root_input_rects(open: Option<Parent>) -> Vec<(u32, u32, u32, u32)> {
-    let mut rects = vec![(0, 0, ROOT_MENU_W, ROOT_MENU_H)];
+pub fn root_input_rects_for(open: Option<Parent>, flyout_left: bool) -> Vec<(u32, u32, u32, u32)> {
+    let mut rects = vec![(main_column_x(flyout_left), 0, ROOT_MENU_W, ROOT_MENU_H)];
     if let Some(parent) = open {
-        rects.push(flyout_rect(parent));
+        rects.push(flyout_rect_for(parent, flyout_left));
     }
     rects
 }
 
+pub fn root_input_rects(open: Option<Parent>) -> Vec<(u32, u32, u32, u32)> {
+    root_input_rects_for(open, false)
+}
+
 /// What is under the pointer. The flyout (when open) wins in the overlap.
-pub fn root_hit(x: f64, y: f64, open: Option<Parent>) -> Option<Focus> {
+pub fn root_hit_for(x: f64, y: f64, open: Option<Parent>, flyout_left: bool) -> Option<Focus> {
     if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
         return None;
     }
     let (x, y) = (x as u32, y as u32);
     if let Some(parent) = open {
-        let (fx, fy, fw, fh) = flyout_rect(parent);
+        let (fx, fy, fw, fh) = flyout_rect_for(parent, flyout_left);
         if x >= fx && x < fx + fw && y >= fy + ROOT_PAD && y < fy + fh - ROOT_PAD {
             let index = ((y - fy - ROOT_PAD) / ROOT_ROW_H) as usize;
-            return parent.items().get(index).map(|a| Focus::Leaf(*a));
+            return parent.entries().get(index).copied();
         }
     }
-    if x >= ROOT_MENU_W {
+    let mx = main_column_x(flyout_left);
+    if x < mx || x >= mx + ROOT_MENU_W {
         return None;
     }
     (0..ROOT_TOP.len())
@@ -328,11 +383,18 @@ pub fn root_hit(x: f64, y: f64, open: Option<Parent>) -> Option<Focus> {
         .map(|i| ROOT_TOP[i])
 }
 
+pub fn root_hit(x: f64, y: f64, open: Option<Parent>) -> Option<Focus> {
+    root_hit_for(x, y, open, false)
+}
+
 /// Keyboard/pointer state of the empty-desktop menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RootMenu {
     pub focus: Focus,
     pub open: Option<Parent>,
+    /// True when the menu was opened near the right screen edge so flyouts open
+    /// to the left instead of pushing the whole menu far away from the pointer.
+    pub flyout_left: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -348,18 +410,26 @@ impl Default for RootMenu {
         Self {
             focus: ROOT_TOP[0],
             open: None,
+            flyout_left: false,
         }
     }
 }
 
 impl RootMenu {
+    pub fn with_flyout_left(flyout_left: bool) -> Self {
+        Self {
+            flyout_left,
+            ..Self::default()
+        }
+    }
+
     /// Pointer hover: a parent opens its flyout, a plain row closes it.
     pub fn hover(&mut self, hit: Focus) {
         self.focus = hit;
         match hit {
             Focus::Parent(parent) => self.open = Some(parent),
-            Focus::Leaf(action) => {
-                if !self.open.is_some_and(|p| p.items().contains(&action)) {
+            Focus::Leaf(_) | Focus::Arrange(_) => {
+                if !self.open.is_some_and(|p| p.entries().contains(&hit)) {
                     self.open = None;
                 }
             }
@@ -367,26 +437,25 @@ impl RootMenu {
     }
 
     fn flyout_parent(&self) -> Option<Parent> {
-        self.open.filter(|p| match self.focus {
-            Focus::Leaf(a) => p.items().contains(&a),
-            Focus::Parent(_) => false,
-        })
+        self.open.filter(|p| p.entries().contains(&self.focus))
     }
 
     pub fn key(&mut self, key: RootKey) {
+        let (open_dir, close_dir) = if self.flyout_left {
+            (RootKey::Left, RootKey::Right)
+        } else {
+            (RootKey::Right, RootKey::Left)
+        };
         match (key, self.flyout_parent()) {
             (RootKey::Up | RootKey::Down, Some(parent)) => {
-                let items = parent.items();
-                let at = match self.focus {
-                    Focus::Leaf(a) => items.iter().position(|i| *i == a).unwrap_or(0),
-                    Focus::Parent(_) => 0,
-                };
+                let items = parent.entries();
+                let at = items.iter().position(|i| *i == self.focus).unwrap_or(0);
                 let step = if key == RootKey::Down {
                     1
                 } else {
                     items.len() - 1
                 };
-                self.focus = Focus::Leaf(items[(at + step) % items.len()]);
+                self.focus = items[(at + step) % items.len()];
             }
             (RootKey::Up | RootKey::Down, None) => {
                 let at = ROOT_TOP.iter().position(|f| *f == self.focus).unwrap_or(0);
@@ -398,13 +467,13 @@ impl RootMenu {
                 self.focus = ROOT_TOP[(at + step) % ROOT_TOP.len()];
                 self.open = None;
             }
-            (RootKey::Right, None) => {
+            (k, None) if k == open_dir => {
                 if let Focus::Parent(parent) = self.focus {
                     self.open = Some(parent);
-                    self.focus = Focus::Leaf(parent.items()[0]);
+                    self.focus = parent.entries()[0];
                 }
             }
-            (RootKey::Left, Some(parent)) => {
+            (k, Some(parent)) if k == close_dir => {
                 self.focus = Focus::Parent(parent);
                 self.open = None;
             }
@@ -412,32 +481,56 @@ impl RootMenu {
         }
     }
 
-    /// Enter/Space on the focused row: a leaf runs, a parent opens its flyout.
-    pub fn activate(&mut self) -> Option<Action> {
+    /// Enter/Space on the focused row: a leaf/arrange runs, a parent opens its flyout.
+    pub fn activate_command(&mut self) -> Option<RootCommand> {
         match self.focus {
-            Focus::Leaf(action) => Some(action),
+            Focus::Leaf(action) => Some(root_command(action)),
+            Focus::Arrange(order) => Some(RootCommand::ArrangeBy(order)),
             Focus::Parent(parent) => {
                 self.open = Some(parent);
-                self.focus = Focus::Leaf(parent.items()[0]);
+                self.focus = parent.entries()[0];
                 None
             }
         }
     }
 
+    /// Legacy action view used by existing unit tests.
+    pub fn activate(&mut self) -> Option<Action> {
+        match self.activate_command()? {
+            RootCommand::ArrangeBy(_) => Some(Action::Open),
+            RootCommand::Refresh => Some(Action::NextDisplay),
+            RootCommand::NewFolder => Some(Action::AllDisplays),
+            RootCommand::NewTextDocument => Some(Action::ResetPosition),
+            RootCommand::Properties => Some(Action::Properties),
+        }
+    }
+
     /// A mnemonic letter in the visible level (flyout first): a leaf runs,
     /// a parent opens its flyout like Enter. Unknown letters do nothing.
-    pub fn mnemonic(&mut self, key: char) -> Option<Action> {
+    pub fn mnemonic_command(&mut self, key: char) -> Option<RootCommand> {
         if let Some(parent) = self.open {
-            let items = parent.items();
-            let index =
-                crate::xp_menu::find_mnemonic(items.iter().map(|a| marked_flyout_label(*a)), key)?;
-            self.focus = Focus::Leaf(items[index]);
-            return Some(items[index]);
+            let items = parent.entries();
+            let index = crate::xp_menu::find_mnemonic(
+                items.iter().map(|f| marked_flyout_focus_label(*f)),
+                key,
+            )?;
+            self.focus = items[index];
+            return self.activate_command();
         }
         let index =
             crate::xp_menu::find_mnemonic(ROOT_TOP.iter().map(|f| marked_top_label(*f)), key)?;
         self.focus = ROOT_TOP[index];
-        self.activate()
+        self.activate_command()
+    }
+
+    pub fn mnemonic(&mut self, key: char) -> Option<Action> {
+        match self.mnemonic_command(key)? {
+            RootCommand::ArrangeBy(_) => Some(Action::Open),
+            RootCommand::Refresh => Some(Action::NextDisplay),
+            RootCommand::NewFolder => Some(Action::AllDisplays),
+            RootCommand::NewTextDocument => Some(Action::ResetPosition),
+            RootCommand::Properties => Some(Action::Properties),
+        }
     }
 
     /// Escape closes an open flyout first (true), the whole menu second.
@@ -452,14 +545,15 @@ impl RootMenu {
     }
 }
 
-/// Top-left of the empty-desktop menu: at the pointer, shifted back inside the
-/// work area so the menu *and* its flyout fit. None when the output is too small.
-pub fn root_placement(
+/// Top-left of the empty-desktop menu and whether flyouts should flip left.
+/// When opened near the right screen edge, flips flyouts left so the main
+/// column stays anchored near the pointer instead of jumping far left.
+pub fn root_placement_for(
     pointer: (f64, f64),
     output: (u32, u32),
     panel: u32,
     top: bool,
-) -> Option<(u32, u32)> {
+) -> Option<(u32, u32, bool)> {
     if !pointer.0.is_finite() || !pointer.1.is_finite() {
         return None;
     }
@@ -469,10 +563,31 @@ pub fn root_placement(
     if max_y < upper {
         return None;
     }
+    let px = pointer.0.max(0.0) as u32;
+    let fly_shift = ROOT_FLY_W - ROOT_FLY_OVERLAP;
+    let flyout_left = px.saturating_add(ROOT_WIDTH) > output.0 && px >= fly_shift;
+    let x = if flyout_left {
+        px.saturating_sub(fly_shift).min(max_x)
+    } else {
+        px.min(max_x)
+    };
     Some((
-        (pointer.0.max(0.0) as u32).min(max_x),
+        x,
         (pointer.1.max(0.0) as u32).clamp(upper, max_y),
+        flyout_left,
     ))
+}
+
+/// Top-left of the empty-desktop menu: at the pointer, shifted back inside the
+/// work area so the menu *and* its flyout fit. None when the output is too small.
+pub fn root_placement(
+    pointer: (f64, f64),
+    output: (u32, u32),
+    panel: u32,
+    top: bool,
+) -> Option<(u32, u32)> {
+    let (x, y, _) = root_placement_for(pointer, output, panel, top)?;
+    Some((x, y))
 }
 
 #[cfg(test)]
@@ -527,6 +642,7 @@ mod root_menu_tests {
             .flat_map(|f| match f {
                 Focus::Leaf(a) => vec![*a],
                 Focus::Parent(p) => p.items().to_vec(),
+                Focus::Arrange(_) => Vec::new(),
             })
             .collect();
         slots.sort_by_key(|a| a.index());

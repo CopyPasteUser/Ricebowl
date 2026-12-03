@@ -5012,82 +5012,7 @@ impl RicePlate {
         use luna_desktop_ipc::Request;
         match request {
             Request::Arrange => {
-                // Arrange only currently visible shortcuts on each output,
-                // preserving the recipe's original order and other displays.
-                let mut snapshot: Vec<_> = self
-                    .icon_layers
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(index, layer)| {
-                        if layer.placed.is_none() {
-                            return None;
-                        }
-                        let output = layer
-                            .bound_output
-                            .as_ref()
-                            .or(layer.output.as_ref())
-                            .or(self.primary_output.as_ref())?;
-                        Some((
-                            index,
-                            self.icon_output_name(index),
-                            self.logical_output_size(output)?,
-                        ))
-                    })
-                    .collect();
-                // LX6: "Arrange Icons By > Name" is a real name ordering of
-                // the shortcut icons (stable, case-insensitive).
-                snapshot.sort_by_cached_key(|(index, _, _)| {
-                    self.icon_layers
-                        .get(*index)
-                        .and_then(|layer| self.recipe.desktop_icons.get(layer.recipe_index))
-                        .map(|icon| icon.label.to_lowercase())
-                        .unwrap_or_default()
-                });
-                // XP default arrangement: column-major from the top-left of
-                // each output, in name order, on the grid cells themselves.
-                let mut groups: Vec<(Option<String>, (u32, u32), Vec<usize>)> = Vec::new();
-                for (index, monitor, size) in snapshot {
-                    match groups.iter_mut().find(|group| group.0 == monitor) {
-                        Some(group) => group.2.push(index),
-                        None => groups.push((monitor, size, vec![index])),
-                    }
-                }
-                let grid = desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height);
-                for (monitor, size, members) in groups {
-                    let cells = desktop_pointer::arrange(
-                        &vec![desktop_pointer::Request::Default; members.len()],
-                        grid,
-                        size,
-                        self.recipe.top,
-                        self.recipe.height,
-                    );
-                    if let Some(name) = monitor.as_deref() {
-                        let mut outputs = self.icon_outputs.clone();
-                        self.luna_materialize_layout(&mut outputs, name);
-                        self.icon_outputs = outputs;
-                    }
-                    for (index, cell) in members.into_iter().zip(cells) {
-                        let Some((x, y)) = cell else { continue };
-                        let slot = self.icon_layers[index].recipe_index;
-                        match monitor.as_deref() {
-                            Some(name) => {
-                                let _ = self.icon_outputs.set(
-                                    name,
-                                    &self.recipe.desktop_icons,
-                                    slot,
-                                    icon_positions::Coordinates { x, y },
-                                );
-                            }
-                            None => {
-                                let icon = &mut self.recipe.desktop_icons[slot];
-                                (icon.x, icon.y) = (x, y);
-                            }
-                        }
-                    }
-                }
-                self.icon_position_dirty = true;
-                self.reflow_icons();
-                self.save_icon_positions();
+                self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
             }
             Request::NewFolder if std::env::var("RICEBOWL_DE_NESTED").as_deref() == Ok("1") => {
                 // An XFCE-hosted nested preview has no file-backed desktop
@@ -6436,8 +6361,8 @@ impl RicePlate {
             .as_ref()
             .and_then(|output| self.logical_output_size(output))
             .unwrap_or(layer.size);
-        let Some((x, y)) =
-            desktop_context::root_placement(pointer, size, self.recipe.height, self.recipe.top)
+        let Some((x, y, flyout_left)) =
+            desktop_context::root_placement_for(pointer, size, self.recipe.height, self.recipe.top)
         else {
             return;
         };
@@ -6479,7 +6404,7 @@ impl RicePlate {
             selected: DesktopContextAction::Open,
             hovered: None,
             pressed: None,
-            root_menu: desktop_context::RootMenu::default(),
+            root_menu: desktop_context::RootMenu::with_flyout_left(flyout_left),
             root_pressed: None,
             can_move: true,
             can_reset: true,
@@ -6489,19 +6414,150 @@ impl RicePlate {
         });
     }
 
-    fn choose_desktop_root(&mut self, action: DesktopContextAction, qh: &QueueHandle<Self>) {
+    fn arrange_desktop_icons(
+        &mut self,
+        order: desktop_context::ArrangeBy,
+        _qh: &QueueHandle<Self>,
+    ) {
+        use desktop_context::ArrangeBy;
+        let mut snapshot: Vec<_> = self
+            .icon_layers
+            .iter()
+            .enumerate()
+            .filter_map(|(index, layer)| {
+                if layer.placed.is_none() {
+                    return None;
+                }
+                let output = layer
+                    .bound_output
+                    .as_ref()
+                    .or(layer.output.as_ref())
+                    .or(self.primary_output.as_ref())?;
+                Some((
+                    index,
+                    self.icon_output_name(index),
+                    self.logical_output_size(output)?,
+                ))
+            })
+            .collect();
+        // Sort shortcut icons by the requested XP Arrange Icons By criterion.
+        snapshot.sort_by_cached_key(|(index, _, _)| {
+            let icon = self
+                .icon_layers
+                .get(*index)
+                .and_then(|layer| self.recipe.desktop_icons.get(layer.recipe_index));
+            let label = icon.map(|i| i.label.to_lowercase()).unwrap_or_default();
+            let action = icon.map(|i| i.action.to_lowercase()).unwrap_or_default();
+            let idx = self
+                .icon_layers
+                .get(*index)
+                .map_or(usize::MAX, |l| l.recipe_index);
+            match order {
+                ArrangeBy::Name => (0_usize, label, action),
+                ArrangeBy::Type => (0_usize, action, label),
+                ArrangeBy::Size => (label.len(), label, action),
+                ArrangeBy::Modified => (idx, label, action),
+            }
+        });
+        let mut groups: Vec<(Option<String>, (u32, u32), Vec<usize>)> = Vec::new();
+        for (index, monitor, size) in snapshot {
+            match groups.iter_mut().find(|group| group.0 == monitor) {
+                Some(group) => group.2.push(index),
+                None => groups.push((monitor, size, vec![index])),
+            }
+        }
+        let grid = desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height);
+        for (monitor, size, members) in groups {
+            let cells = desktop_pointer::arrange(
+                &vec![desktop_pointer::Request::Default; members.len()],
+                grid,
+                size,
+                self.recipe.top,
+                self.recipe.height,
+            );
+            if let Some(name) = monitor.as_deref() {
+                let mut outputs = self.icon_outputs.clone();
+                self.luna_materialize_layout(&mut outputs, name);
+                self.icon_outputs = outputs;
+            }
+            for (index, cell) in members.into_iter().zip(cells) {
+                let Some((x, y)) = cell else { continue };
+                let slot = self.icon_layers[index].recipe_index;
+                match monitor.as_deref() {
+                    Some(name) => {
+                        let _ = self.icon_outputs.set(
+                            name,
+                            &self.recipe.desktop_icons,
+                            slot,
+                            icon_positions::Coordinates { x, y },
+                        );
+                    }
+                    None => {
+                        let icon = &mut self.recipe.desktop_icons[slot];
+                        (icon.x, icon.y) = (x, y);
+                    }
+                }
+            }
+        }
+        // Also re-sort file-backed desktop entries in memory according to `order`.
+        if !self.file_layers.is_empty() {
+            let root = self.file_desktop.clone();
+            self.file_layers.sort_by_cached_key(|layer| {
+                let name = layer.entry.key.name.to_string_lossy().to_lowercase();
+                let kind_rank: u8 = match layer.entry.kind {
+                    desktop_layout::inventory::Kind::Directory => 0,
+                    desktop_layout::inventory::Kind::DesktopFile => 1,
+                    desktop_layout::inventory::Kind::File => 2,
+                    desktop_layout::inventory::Kind::Symlink => 3,
+                };
+                let ext = std::path::Path::new(&layer.entry.key.name)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("")
+                    .to_lowercase();
+                let mtime_rev = root
+                    .as_ref()
+                    .and_then(|dir| std::fs::symlink_metadata(dir.join(&layer.entry.key.name)).ok())
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(u64::MAX, |d| u64::MAX.saturating_sub(d.as_secs()));
+                match order {
+                    ArrangeBy::Name => (0_u8, 0_u64, String::new(), name),
+                    ArrangeBy::Size => (
+                        kind_rank,
+                        u64::MAX.saturating_sub(layer.entry.stamp.size),
+                        String::new(),
+                        name,
+                    ),
+                    ArrangeBy::Type => (kind_rank, 0_u64, ext, name),
+                    ArrangeBy::Modified => (0_u8, mtime_rev, String::new(), name),
+                }
+            });
+            self.file_positions = desktop_layout::file_state::FilePositions::default();
+            self.file_positions_dirty = true;
+        }
+        self.icon_position_dirty = true;
+        self.reflow_icons();
+        self.save_icon_positions();
+    }
+
+    fn choose_desktop_root_command(
+        &mut self,
+        command: desktop_context::RootCommand,
+        qh: &QueueHandle<Self>,
+    ) {
         use desktop_context::RootCommand;
         use luna_desktop_ipc::Request;
-        let request = match desktop_context::root_command(action) {
-            RootCommand::ArrangeByName => Request::Arrange,
-            RootCommand::Refresh => Request::Refresh,
-            RootCommand::NewFolder => Request::NewFolder,
-            RootCommand::NewTextDocument => Request::NewTextDocument,
-            RootCommand::Properties => Request::Properties,
-        };
         self.close_desktop_context();
-        // The very same handlers as the private Luna IPC / labwc root menu.
-        self.handle_luna_desktop_request(request, qh);
+        match command {
+            RootCommand::ArrangeBy(order) => self.arrange_desktop_icons(order, qh),
+            RootCommand::Refresh => self.handle_luna_desktop_request(Request::Refresh, qh),
+            RootCommand::NewFolder => self.handle_luna_desktop_request(Request::NewFolder, qh),
+            RootCommand::NewTextDocument => {
+                self.handle_luna_desktop_request(Request::NewTextDocument, qh)
+            }
+            RootCommand::Properties => self.handle_luna_desktop_request(Request::Properties, qh),
+        }
     }
 
     fn close_desktop_context(&mut self) {
@@ -6622,7 +6678,7 @@ impl RicePlate {
             return;
         }
         if menu.root {
-            self.choose_desktop_root(action, qh);
+            self.choose_desktop_root_command(desktop_context::root_command(action), qh);
             return;
         }
         if action == DesktopContextAction::Properties {
@@ -6711,7 +6767,10 @@ impl RicePlate {
             // Only the visible column and open flyout take input; the rest of
             // the surface is transparent and click-through.
             if let Ok(region) = Region::new(&self.compositor) {
-                for (x, y, w, h) in desktop_context::root_input_rects(menu.root_menu.open) {
+                for (x, y, w, h) in desktop_context::root_input_rects_for(
+                    menu.root_menu.open,
+                    menu.root_menu.flyout_left,
+                ) {
                     region.add(x as i32, y as i32, w as i32, h as i32);
                 }
                 surface.set_input_region(Some(region.wl_region()));
@@ -15738,26 +15797,22 @@ fn paint_xp_menu_label(
 
 fn paint_file_context(canvas: &mut [u8], style: &PanelStyle, menu: &FileContextVisual) {
     let (w, h) = (desktop_file_menu::WIDTH, desktop_file_menu::HEIGHT);
+    let bw = desktop_file_menu::BODY_WIDTH;
     canvas.fill(0);
-    fill_rect(canvas, w, h, 0, 0, w, h, 0xff20_3f7e);
-    fill_rect(canvas, w, h, 2, 2, w - 4, h - 4, 0xfffc_faf2);
-    fill_rect(canvas, w, h, 3, 3, w - 6, 29, 0xff24_5ed3);
-    draw_rice_text(
-        canvas,
-        w,
-        h,
-        12,
-        11,
-        if menu.properties.is_some() {
-            ui_language::t("File Properties")
-        } else {
-            ui_language::t("Desktop File")
-        },
-        0xffff_ffff,
-        style,
-    );
     if let Some(properties) = menu.properties.as_ref() {
-        let name: String = properties.name.to_string_lossy().chars().take(29).collect();
+        xp_menu::frame(canvas, w, h, 0, 0, bw, h - xp_menu::SHADOW);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            10,
+            8,
+            ui_language::t("File Properties"),
+            0xff00_3c74,
+            style,
+        );
+        xp_menu::separator(canvas, w, h, 0, 22, bw);
+        let name: String = properties.name.to_string_lossy().chars().take(26).collect();
         let kind = match properties.kind {
             desktop_layout::inventory::Kind::File => ui_language::t("File"),
             desktop_layout::inventory::Kind::Directory => ui_language::t("Folder"),
@@ -15778,77 +15833,56 @@ fn paint_file_context(canvas: &mut [u8], style: &PanelStyle, menu: &FileContextV
                 canvas,
                 w,
                 h,
-                12,
-                44 + index as u32 * 28,
+                10,
+                34 + index as u32 * 21,
                 line,
-                0xff1d_273d,
+                xp_menu::INK,
                 style,
             );
         }
-        fill_rect(
+        xp_menu::separator(
             canvas,
             w,
             h,
-            5,
-            desktop_file_menu::BACK_ROW,
-            w - 10,
-            28,
-            if menu.back_hovered {
-                0xff36_6ac9
-            } else {
-                0xffe5_e9f2
-            },
+            0,
+            desktop_file_menu::BACK_ROW - xp_menu::SEPARATOR,
+            bw,
         );
+        if menu.back_hovered {
+            xp_menu::highlight(canvas, w, h, 0, desktop_file_menu::BACK_ROW, bw);
+        }
+        let back_ink = xp_menu::ink(menu.back_hovered, true);
         draw_rice_text(
             canvas,
             w,
             h,
-            16,
-            desktop_file_menu::BACK_ROW + 8,
+            xp_menu::TEXT_X,
+            desktop_file_menu::BACK_ROW + (xp_menu::ROW.saturating_sub(8 * style.font_scale)) / 2,
             ui_language::t("Back"),
-            if menu.back_hovered {
-                0xffff_ffff
-            } else {
-                0xff1d_273d
-            },
+            back_ink,
             style,
         );
         return;
     }
+    xp_menu::frame(canvas, w, h, 0, 0, bw, desktop_file_menu::BODY_HEIGHT);
+    xp_menu::separator(canvas, w, h, 0, desktop_file_menu::separator_y(), bw);
     for item in desktop_file_menu::Item::ALL {
         let y = desktop_file_menu::row(item);
-        if menu.selected == item || menu.hovered == Some(item) {
-            fill_rect(
-                canvas,
-                w,
-                h,
-                5,
-                y,
-                w - 10,
-                28,
-                if item.enabled(menu.kind) {
-                    0xff36_6ac9
-                } else {
-                    0xffdb_dfeb
-                },
-            );
+        let enabled = item.enabled(menu.kind);
+        let active = (menu.selected == item || menu.hovered == Some(item)) && enabled;
+        if active {
+            xp_menu::highlight(canvas, w, h, 0, y, bw);
         }
-        let color = if !item.enabled(menu.kind) {
-            0xff7c_8291
-        } else if menu.selected == item || menu.hovered == Some(item) {
-            0xffff_ffff
-        } else {
-            0xff1d_273d
-        };
-        draw_rice_text(canvas, w, h, 16, y + 8, item.label(), color, style);
+        let ink = xp_menu::ink(active, enabled);
+        paint_xp_menu_label(canvas, w, h, 0, y, item.marked_label(), ink, style);
     }
     if let Some(notice) = menu.notice {
         draw_rice_text(
             canvas,
             w,
             h,
-            12,
-            200,
+            10,
+            desktop_file_menu::MENU_HEIGHT + 6,
             ui_language::t(notice),
             0xffb2_302e,
             style,
@@ -15931,8 +15965,9 @@ fn paint_rubber_band(canvas: &mut [u8], width: u32, height: u32, band: &desktop_
 fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_context::RootMenu) {
     use desktop_context as dc;
     // P2-4: the shared XP menu painter; no title, mnemonic underlines and a
-    // drop shadow on the column and its flyout.
+    // drop shadow on the column and its flyout (which flips left near the edge).
     let (w, h) = (dc::ROOT_WIDTH, dc::ROOT_HEIGHT);
+    let mx = dc::main_column_x(menu.flyout_left);
     canvas.fill(0);
     let row =
         |canvas: &mut [u8], x: u32, y: u32, rw: u32, text: &str, active: bool, arrow: bool| {
@@ -15948,18 +15983,18 @@ fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_cont
                 }
             }
         };
-    xp_menu::frame(canvas, w, h, 0, 0, dc::ROOT_MENU_W, dc::ROOT_MENU_H);
+    xp_menu::frame(canvas, w, h, mx, 0, dc::ROOT_MENU_W, dc::ROOT_MENU_H);
     for (index, focus) in dc::ROOT_TOP.iter().enumerate() {
         let y = dc::top_row_y(index);
         let parent = match focus {
             dc::Focus::Parent(parent) => Some(*parent),
-            dc::Focus::Leaf(_) => None,
+            dc::Focus::Leaf(_) | dc::Focus::Arrange(_) => None,
         };
         // A parent stays highlighted while its flyout is open.
         let active = menu.focus == *focus || (parent.is_some() && menu.open == parent);
         row(
             canvas,
-            0,
+            mx,
             y,
             dc::ROOT_MENU_W,
             dc::marked_top_label(*focus),
@@ -15968,19 +16003,19 @@ fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_cont
         );
     }
     for after in dc::ROOT_SEPARATORS_AFTER {
-        xp_menu::separator(canvas, w, h, 0, dc::separator_y(after), dc::ROOT_MENU_W);
+        xp_menu::separator(canvas, w, h, mx, dc::separator_y(after), dc::ROOT_MENU_W);
     }
     if let Some(parent) = menu.open {
-        let (fx, fy, fw, fh) = dc::flyout_rect(parent);
+        let (fx, fy, fw, fh) = dc::flyout_rect_for(parent, menu.flyout_left);
         xp_menu::frame(canvas, w, h, fx, fy, fw, fh);
-        for (index, action) in parent.items().iter().enumerate() {
+        for (index, entry) in parent.entries().iter().enumerate() {
             row(
                 canvas,
                 fx,
                 dc::flyout_row_y(parent, index),
                 fw,
-                dc::marked_flyout_label(*action),
-                menu.focus == dc::Focus::Leaf(*action),
+                dc::marked_flyout_focus_label(*entry),
+                menu.focus == *entry,
                 false,
             );
         }
@@ -18243,14 +18278,14 @@ impl KeyboardHandler for RicePlate {
                             changed = true;
                         }
                         Keysym::Return | Keysym::KP_Enter | Keysym::space => {
-                            chosen = rm.activate();
+                            chosen = rm.activate_command();
                             changed = chosen.is_none();
                         }
                         other => {
                             // P2-4: mnemonic letters at the visible level.
                             if let Some(key) = other.key_char() {
                                 let before = *rm;
-                                chosen = rm.mnemonic(key);
+                                chosen = rm.mnemonic_command(key);
                                 changed = chosen.is_none() && *rm != before;
                             }
                         }
@@ -18258,8 +18293,8 @@ impl KeyboardHandler for RicePlate {
                 }
                 if close {
                     self.close_desktop_context();
-                } else if let Some(action) = chosen {
-                    self.choose_desktop_context(action, qh);
+                } else if let Some(command) = chosen {
+                    self.choose_desktop_root_command(command, qh);
                 } else if changed {
                     self.redraw_desktop_context();
                 }
@@ -19148,6 +19183,7 @@ impl RicePlate {
                 .is_some_and(|menu| menu.surface.wl_surface() == &event.surface)
             {
                 let mut activate = None;
+                let mut activate_root = None;
                 let mut repaint = false;
                 if let Some(menu) = self.desktop_context.as_mut() {
                     if menu.properties {
@@ -19184,10 +19220,11 @@ impl RicePlate {
                             _ => {}
                         }
                     } else if menu.root {
-                        let hit = desktop_context::root_hit(
+                        let hit = desktop_context::root_hit_for(
                             event.position.0,
                             event.position.1,
                             menu.root_menu.open,
+                            menu.root_menu.flyout_left,
                         );
                         match event.kind {
                             PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
@@ -19213,7 +19250,13 @@ impl RicePlate {
                                 if menu.root_pressed.take().is_some_and(|p| Some(p) == hit) {
                                     match hit {
                                         Some(desktop_context::Focus::Leaf(action)) => {
-                                            activate = Some(action)
+                                            activate_root =
+                                                Some(desktop_context::root_command(action));
+                                        }
+                                        Some(desktop_context::Focus::Arrange(order)) => {
+                                            activate_root = Some(
+                                                desktop_context::RootCommand::ArrangeBy(order),
+                                            );
                                         }
                                         // A parent row only opens its flyout.
                                         _ => repaint = true,
@@ -19263,7 +19306,9 @@ impl RicePlate {
                         }
                     }
                 }
-                if let Some(action) = activate {
+                if let Some(command) = activate_root {
+                    self.choose_desktop_root_command(command, qh);
+                } else if let Some(action) = activate {
                     self.choose_desktop_context(action, qh);
                 } else if repaint {
                     self.redraw_desktop_context();

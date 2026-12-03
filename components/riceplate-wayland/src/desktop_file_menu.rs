@@ -3,11 +3,19 @@
 use crate::desktop_context::{file_permission, FileAction, FilePermission};
 use crate::desktop_layout::inventory::Kind;
 
-pub const WIDTH: u32 = 246;
-pub const HEIGHT: u32 = 234;
-const FIRST: u32 = 40;
-const ROW_HEIGHT: u32 = 29;
-pub const BACK_ROW: u32 = 191;
+pub const BODY_WIDTH: u32 = 220;
+pub const WIDTH: u32 = BODY_WIDTH + crate::xp_menu::SHADOW;
+pub const ROW_HEIGHT: u32 = crate::xp_menu::ROW;
+pub const SEP_HEIGHT: u32 = crate::xp_menu::SEPARATOR;
+pub const PAD: u32 = crate::xp_menu::PAD;
+/// Separator sits above Properties (index 4).
+pub const SEPARATOR_BEFORE: usize = 4;
+pub const BODY_HEIGHT: u32 = PAD * 2 + ROW_HEIGHT * 5 + SEP_HEIGHT;
+pub const MENU_HEIGHT: u32 = BODY_HEIGHT + crate::xp_menu::SHADOW;
+/// Full surface height accommodates both the XP context menu and the compact
+/// Properties detail view without resizing the layer surface.
+pub const HEIGHT: u32 = 186;
+pub const BACK_ROW: u32 = 152;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
@@ -44,6 +52,16 @@ impl Item {
             Self::Properties => crate::ui_language::t("Properties"),
         }
     }
+    /// Label with XP `&` mnemonic markup for `xp_menu` rendering.
+    pub fn marked_label(self) -> &'static str {
+        match self {
+            Self::Open => crate::ui_language::t("&Open"),
+            Self::Explorer => crate::ui_language::t("Open in Rice&Field"),
+            Self::Rename => crate::ui_language::t("Re&name  (F2)"),
+            Self::Trash => crate::ui_language::t("Move to &Trash  (Del)"),
+            Self::Properties => crate::ui_language::t("P&roperties"),
+        }
+    }
     pub fn permission(self, kind: Kind) -> FilePermission {
         let action = match self {
             Self::Open => FileAction::Open,
@@ -59,26 +77,38 @@ impl Item {
     }
 }
 
+pub fn separator_y() -> u32 {
+    PAD + SEPARATOR_BEFORE as u32 * ROW_HEIGHT
+}
+
 pub fn row(item: Item) -> u32 {
-    FIRST + item.index() as u32 * ROW_HEIGHT
+    let index = item.index();
+    let extra = if index >= SEPARATOR_BEFORE {
+        SEP_HEIGHT
+    } else {
+        0
+    };
+    PAD + index as u32 * ROW_HEIGHT + extra
 }
 
 pub fn hit(x: f64, y: f64, kind: Kind) -> Option<Item> {
     if !x.is_finite()
         || !y.is_finite()
-        || !(5.0..f64::from(WIDTH - 5)).contains(&x)
-        || !(f64::from(FIRST)..f64::from(FIRST + ROW_HEIGHT * 5)).contains(&y)
+        || !(f64::from(PAD)..f64::from(BODY_WIDTH - PAD)).contains(&x)
     {
         return None;
     }
-    let item = Item::ALL[((y as u32 - FIRST) / ROW_HEIGHT) as usize];
+    let y = y as u32;
+    let item = Item::ALL
+        .into_iter()
+        .find(|&item| (row(item)..row(item) + ROW_HEIGHT).contains(&y))?;
     item.enabled(kind).then_some(item)
 }
 
 pub fn back_hit(x: f64, y: f64) -> bool {
     x.is_finite()
         && y.is_finite()
-        && (5.0..f64::from(WIDTH - 5)).contains(&x)
+        && (f64::from(PAD)..f64::from(BODY_WIDTH - PAD)).contains(&x)
         && (f64::from(BACK_ROW)..f64::from(BACK_ROW + ROW_HEIGHT)).contains(&y)
 }
 
@@ -169,13 +199,16 @@ mod tests {
         );
         assert_eq!(
             placement((1200, 730), (80.0, 42.0), (1366, 768), 40, false),
-            Some((1120, 494))
+            Some((1366 - WIDTH, 768 - HEIGHT - 40))
         );
         assert_eq!(
-            placement((0, 0), (1.0, 1.0), (246, 274), 40, true),
+            placement((0, 0), (1.0, 1.0), (WIDTH, HEIGHT + 40), 40, true),
             Some((0, 40))
         );
-        assert_eq!(placement((0, 0), (1.0, 1.0), (245, 768), 40, false), None);
+        assert_eq!(
+            placement((0, 0), (1.0, 1.0), (WIDTH - 1, 768), 40, false),
+            None
+        );
         assert_eq!(
             placement((0, 0), (1.0, 1.0), (1366, 768), u32::MAX, false),
             None
