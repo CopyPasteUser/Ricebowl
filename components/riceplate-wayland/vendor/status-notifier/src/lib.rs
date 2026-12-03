@@ -437,7 +437,9 @@ impl Host {
     /// never dispatch a change to a different item from the same process.
     fn signal_item_name(&self, sender: &str, menu_path: Option<&str>) -> Option<String> {
         let mut matches = self.items.iter().filter(|(name, item)| {
-            (String::as_str(name) == sender || item.unique_owner.as_deref() == Some(sender))
+            (String::as_str(name) == sender
+                || split_item_target(name).is_some_and(|(bus, _)| &*bus == sender)
+                || item.unique_owner.as_deref() == Some(sender))
                 && menu_path.is_none_or(|path| item.menu_path == path)
         });
         let (name, _) = matches.next()?;
@@ -687,11 +689,19 @@ impl Host {
             ));
         }
 
+        let Some((bus, path)) = split_item_target(item_name) else {
+            return Err(Error::with_peer(
+                Operation::ItemMethod,
+                ErrorKind::InvalidData,
+                item_name,
+            ));
+        };
+
         let serial = self
             .channel
             .send(Message::call_with_args(
-                item_name,
-                "/StatusNotifierItem",
+                bus,
+                path,
                 "org.kde.StatusNotifierItem",
                 method,
                 args,
@@ -826,10 +836,7 @@ impl Host {
 
         while let Some(node) = check_nodes.pop() {
             match node {
-                MenuNode::Empty
-                | MenuNode::Separator {
-                    ..
-                } => continue,
+                MenuNode::Empty | MenuNode::Separator { .. } => continue,
                 MenuNode::Menu {
                     id,
                     children,
@@ -843,18 +850,14 @@ impl Host {
                     }
 
                     check_nodes.extend(children.iter())
-                },
-                MenuNode::Item {
-                    id,
-                    enabled,
-                    ..
-                } => {
+                }
+                MenuNode::Item { id, enabled, .. } => {
                     if *id == node_id {
                         node_exists = true;
                         node_enabled = *enabled;
                         break;
                     }
-                },
+                }
             }
         }
 
@@ -874,11 +877,26 @@ impl Host {
             ));
         }
 
+        let Some((bus, _)) = split_item_target(item_name) else {
+            return Err(Error::with_peer(
+                Operation::MenuEvent,
+                ErrorKind::InvalidData,
+                item_name,
+            ));
+        };
+        let Ok(menu_path) = dbus::strings::Path::new(&intl_item.menu_path) else {
+            return Err(Error::with_peer(
+                Operation::MenuEvent,
+                ErrorKind::InvalidData,
+                item_name,
+            ));
+        };
+
         let serial = self
             .channel
             .send(Message::call_with_args(
-                item_name,
-                &intl_item.menu_path,
+                bus,
+                menu_path,
                 "com.canonical.dbusmenu",
                 "Event",
                 (node_id, event, Variant(""), 0_u32),
@@ -1001,7 +1019,7 @@ impl Host {
                             Error::new(Operation::WatcherSignal, ErrorKind::SendFailed),
                         );
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::MethodCall,
                     sender: Some(sender),
@@ -1018,7 +1036,22 @@ impl Host {
                         continue;
                     };
 
-                    let Ok(item_name) = message.read1::<String>() else {
+                    let Ok(raw_item) = message.read1::<String>() else {
+                        error_fn(Error::with_peer(
+                            Operation::WatcherRegister,
+                            ErrorKind::InvalidData,
+                            sender,
+                        ));
+
+                        let _ = self.channel.send(reply_error(
+                            &message,
+                            "org.freedesktop.DBus.Error.InvalidArgs",
+                        ));
+
+                        continue;
+                    };
+
+                    let Some(item_name) = normalize_registered_item(&raw_item, sender) else {
                         error_fn(Error::with_peer(
                             Operation::WatcherRegister,
                             ErrorKind::InvalidData,
@@ -1057,7 +1090,7 @@ impl Host {
                             Error::new(Operation::WatcherSignal, ErrorKind::SendFailed),
                         );
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::MethodCall,
                     sender: Some(sender),
@@ -1114,15 +1147,15 @@ impl Host {
                                     sender,
                                 ));
                             }
-                        },
+                        }
                         _ => {
                             let _ = self.channel.send(reply_error(
                                 &message,
                                 "org.freedesktop.DBus.Error.UnknownInterface",
                             ));
-                        },
+                        }
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::MethodCall,
                     sender: Some(sender),
@@ -1160,21 +1193,17 @@ impl Host {
                                 "RegisteredStatusNotifierItems" => {
                                     let items = watcher.items.iter().collect::<Vec<_>>();
                                     message.method_return().append1(Variant(items))
-                                },
-                                "IsStatusNotifierHostRegistered" => {
-                                    message
-                                        .method_return()
-                                        .append1(Variant(!watcher.hosts.is_empty()))
-                                },
+                                }
+                                "IsStatusNotifierHostRegistered" => message
+                                    .method_return()
+                                    .append1(Variant(!watcher.hosts.is_empty())),
                                 "ProtocolVersion" => {
                                     message.method_return().append1(Variant(0_i32))
-                                },
-                                _ => {
-                                    reply_error(
-                                        &message,
-                                        "org.freedesktop.DBus.Error.UnknownProperty",
-                                    )
-                                },
+                                }
+                                _ => reply_error(
+                                    &message,
+                                    "org.freedesktop.DBus.Error.UnknownProperty",
+                                ),
                             };
 
                             if self.channel.send(reply).is_err() {
@@ -1184,15 +1213,15 @@ impl Host {
                                     sender,
                                 ));
                             }
-                        },
+                        }
                         _ => {
                             let _ = self.channel.send(reply_error(
                                 &message,
                                 "org.freedesktop.DBus.Error.UnknownInterface",
                             ));
-                        },
+                        }
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::Signal,
                     sender: Some(sender),
@@ -1205,6 +1234,15 @@ impl Host {
                             Operation::WatcherSignal,
                             ErrorKind::InvalidData,
                             sender,
+                        ));
+                        continue;
+                    };
+
+                    let Some(get_all_msg) = msg_item_get_all(&item_name) else {
+                        error_fn(Error::with_peer(
+                            Operation::WatcherSignal,
+                            ErrorKind::InvalidData,
+                            item_name,
                         ));
                         continue;
                     };
@@ -1228,7 +1266,7 @@ impl Host {
                         },
                     );
 
-                    match self.channel.send(msg_item_get_all(&item_name)) {
+                    match self.channel.send(get_all_msg) {
                         Ok(serial) => {
                             self.pending_replies.insert(
                                 serial,
@@ -1239,16 +1277,16 @@ impl Host {
                                     },
                                 ),
                             );
-                        },
+                        }
                         Err(()) => {
                             error_fn(Error::with_peer(
                                 Operation::ItemGet,
                                 ErrorKind::SendFailed,
                                 item_name.clone(),
                             ));
-                        },
+                        }
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::Signal,
                     sender: Some(sender),
@@ -1277,7 +1315,7 @@ impl Host {
                     if let Some(item) = item.item_op {
                         event_fn(item_name, &item, Event::Removed);
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::Signal,
                     sender: Some(sender),
@@ -1321,7 +1359,7 @@ impl Host {
                             item.status = status;
                             event_fn(item_name.clone(), item, Event::UpdatedStatus);
                             continue;
-                        },
+                        }
                         "NewIconThemePath" => vec!["IconThemePath"],
                         _ => {
                             error_fn(Error::with_peer(
@@ -1330,13 +1368,19 @@ impl Host {
                                 sender,
                             ));
                             continue;
-                        },
+                        }
                     };
 
+                    let item_path = split_item_target(&item_name)
+                        .map(|(_, path)| path.to_string())
+                        .unwrap_or_else(|| "/StatusNotifierItem".to_string());
                     for property in get_properties {
                         // Address the verified unique sender for this request, never
                         // a reassignable well-known name during owner rollover.
-                        match self.channel.send(msg_item_get_prop(sender, property)) {
+                        let Some(prop_msg) = msg_item_get_prop(sender, &item_path, property) else {
+                            continue;
+                        };
+                        match self.channel.send(prop_msg) {
                             Ok(serial) => {
                                 self.pending_replies.insert(
                                     serial,
@@ -1348,17 +1392,17 @@ impl Host {
                                         },
                                     ),
                                 );
-                            },
+                            }
                             Err(()) => {
                                 error_fn(Error::with_peer(
                                     Operation::ItemGet,
                                     ErrorKind::SendFailed,
                                     sender,
                                 ));
-                            },
+                            }
                         }
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::Signal,
                     sender: Some(sender),
@@ -1380,9 +1424,8 @@ impl Host {
                         continue;
                     };
 
-                    let Some(item_name) = self.signal_item_name(
-                        sender, message.path().as_deref()
-                    ) else {
+                    let Some(item_name) = self.signal_item_name(sender, message.path().as_deref())
+                    else {
                         continue;
                     };
                     let Some(intl_item) = self.items.get_mut(&item_name) else {
@@ -1414,82 +1457,62 @@ impl Host {
 
                                     match node {
                                         MenuNode::Empty => continue,
-                                        MenuNode::Menu {
-                                            visible, ..
-                                        }
-                                        | MenuNode::Item {
-                                            visible, ..
-                                        }
-                                        | MenuNode::Separator {
-                                            visible, ..
-                                        } => {
+                                        MenuNode::Menu { visible, .. }
+                                        | MenuNode::Item { visible, .. }
+                                        | MenuNode::Separator { visible, .. } => {
                                             *visible = p_value == 1;
-                                        },
+                                        }
                                     }
-                                },
+                                }
                                 "enabled" => {
                                     let Some(p_value) = p_value_arg.as_i64() else {
                                         continue;
                                     };
 
                                     match node {
-                                        MenuNode::Menu {
-                                            enabled, ..
-                                        }
-                                        | MenuNode::Item {
-                                            enabled, ..
-                                        } => {
+                                        MenuNode::Menu { enabled, .. }
+                                        | MenuNode::Item { enabled, .. } => {
                                             *enabled = p_value == 1;
-                                        },
+                                        }
                                         _ => continue,
                                     }
-                                },
+                                }
                                 "label" => {
                                     let Some(p_value) = p_value_arg.as_str() else {
                                         continue;
                                     };
 
                                     match node {
-                                        MenuNode::Menu {
-                                            label, ..
-                                        }
-                                        | MenuNode::Item {
-                                            label, ..
-                                        } => {
+                                        MenuNode::Menu { label, .. }
+                                        | MenuNode::Item { label, .. } => {
                                             *label = p_value.to_string();
-                                        },
+                                        }
                                         _ => continue,
                                     }
-                                },
+                                }
                                 "icon-name" => {
                                     let Some(p_value) = p_value_arg.as_str() else {
                                         continue;
                                     };
 
-                                    let MenuNode::Item {
-                                        icon_name, ..
-                                    } = node
-                                    else {
+                                    let MenuNode::Item { icon_name, .. } = node else {
                                         continue;
                                     };
 
                                     *icon_name = p_value.to_string();
-                                },
+                                }
                                 "icon-data" => {
                                     let Some(new_icon_data) = parse_icon_data_arg(&p_value_arg)
                                     else {
                                         continue;
                                     };
 
-                                    let MenuNode::Item {
-                                        icon_data, ..
-                                    } = node
-                                    else {
+                                    let MenuNode::Item { icon_data, .. } = node else {
                                         continue;
                                     };
 
                                     *icon_data = new_icon_data;
-                                },
+                                }
                                 "toggle-state" => {
                                     let Some(new_toggle_state) =
                                         parse_toggle_state_arg(&p_value_arg)
@@ -1497,30 +1520,24 @@ impl Host {
                                         continue;
                                     };
 
-                                    let MenuNode::Item {
-                                        toggle_state, ..
-                                    } = node
-                                    else {
+                                    let MenuNode::Item { toggle_state, .. } = node else {
                                         continue;
                                     };
 
                                     *toggle_state = new_toggle_state;
-                                },
+                                }
                                 "toggle-type" => {
                                     let Some(new_toggle_type) = parse_toggle_type_arg(&p_value_arg)
                                     else {
                                         continue;
                                     };
 
-                                    let MenuNode::Item {
-                                        toggle_type, ..
-                                    } = node
-                                    else {
+                                    let MenuNode::Item { toggle_type, .. } = node else {
                                         continue;
                                     };
 
                                     *toggle_type = new_toggle_type;
-                                },
+                                }
                                 _ => continue,
                             }
 
@@ -1536,88 +1553,55 @@ impl Host {
 
                         for p_name in removed_props {
                             match p_name.as_str() {
-                                "label" => {
-                                    match node {
-                                        MenuNode::Menu {
-                                            label, ..
-                                        }
-                                        | MenuNode::Item {
-                                            label, ..
-                                        } => {
-                                            *label = String::new();
-                                        },
-                                        _ => continue,
+                                "label" => match node {
+                                    MenuNode::Menu { label, .. } | MenuNode::Item { label, .. } => {
+                                        *label = String::new();
                                     }
+                                    _ => continue,
                                 },
-                                "enabled" => {
-                                    match node {
-                                        MenuNode::Menu {
-                                            enabled, ..
-                                        }
-                                        | MenuNode::Item {
-                                            enabled, ..
-                                        } => {
-                                            *enabled = true;
-                                        },
-                                        _ => continue,
+                                "enabled" => match node {
+                                    MenuNode::Menu { enabled, .. }
+                                    | MenuNode::Item { enabled, .. } => {
+                                        *enabled = true;
                                     }
+                                    _ => continue,
                                 },
-                                "visible" => {
-                                    match node {
-                                        MenuNode::Empty => continue,
-                                        MenuNode::Menu {
-                                            visible, ..
-                                        }
-                                        | MenuNode::Item {
-                                            visible, ..
-                                        }
-                                        | MenuNode::Separator {
-                                            visible, ..
-                                        } => {
-                                            *visible = true;
-                                        },
+                                "visible" => match node {
+                                    MenuNode::Empty => continue,
+                                    MenuNode::Menu { visible, .. }
+                                    | MenuNode::Item { visible, .. }
+                                    | MenuNode::Separator { visible, .. } => {
+                                        *visible = true;
                                     }
                                 },
                                 "icon-name" => {
-                                    let MenuNode::Item {
-                                        icon_name, ..
-                                    } = node
-                                    else {
+                                    let MenuNode::Item { icon_name, .. } = node else {
                                         continue;
                                     };
 
                                     icon_name.clear();
-                                },
+                                }
                                 "icon-data" => {
-                                    let MenuNode::Item {
-                                        icon_data, ..
-                                    } = node
-                                    else {
+                                    let MenuNode::Item { icon_data, .. } = node else {
                                         continue;
                                     };
 
                                     icon_data.0.clear();
-                                },
+                                }
                                 "toggle-type" => {
-                                    let MenuNode::Item {
-                                        toggle_type, ..
-                                    } = node
-                                    else {
+                                    let MenuNode::Item { toggle_type, .. } = node else {
                                         continue;
                                     };
 
                                     *toggle_type = ToggleType::None;
-                                },
+                                }
                                 "toggle-state" => {
-                                    let MenuNode::Item {
-                                        toggle_state, ..
-                                    } = node
-                                    else {
+                                    let MenuNode::Item { toggle_state, .. } = node else {
                                         continue;
                                     };
 
                                     *toggle_state = ToggleState::Unknown;
-                                },
+                                }
                                 _ => continue,
                             }
 
@@ -1628,7 +1612,7 @@ impl Host {
                     if menu_updated {
                         event_fn(item_name.clone(), item, Event::UpdatedMenu);
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::Signal,
                     sender: Some(sender),
@@ -1645,9 +1629,8 @@ impl Host {
                         continue;
                     };
 
-                    let Some(item_name) = self.signal_item_name(
-                        sender, message.path().as_deref()
-                    ) else {
+                    let Some(item_name) = self.signal_item_name(sender, message.path().as_deref())
+                    else {
                         continue;
                     };
                     let Some(intl_item) = self.items.get_mut(&item_name) else {
@@ -1658,11 +1641,17 @@ impl Host {
                         continue;
                     }
 
+                    let Ok(bus) = dbus::strings::BusName::new(sender) else {
+                        continue;
+                    };
+                    let Ok(menu_path) = dbus::strings::Path::new(&intl_item.menu_path) else {
+                        continue;
+                    };
                     let args: (i32, i32, &[&str]) = (parent_id, -1, &[]);
 
                     match self.channel.send(Message::call_with_args(
-                        sender,
-                        &intl_item.menu_path,
+                        bus,
+                        menu_path,
                         "com.canonical.dbusmenu",
                         "GetLayout",
                         args,
@@ -1682,16 +1671,14 @@ impl Host {
                                     },
                                 ),
                             );
-                        },
-                        Err(()) => {
-                            error_fn(Error::with_peer(
-                                Operation::MenuGetLayout,
-                                ErrorKind::SendFailed,
-                                sender,
-                            ))
-                        },
+                        }
+                        Err(()) => error_fn(Error::with_peer(
+                            Operation::MenuGetLayout,
+                            ErrorKind::SendFailed,
+                            sender,
+                        )),
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::Signal,
                     interface: Some("org.freedesktop.DBus"),
@@ -1722,7 +1709,7 @@ impl Host {
                                 Ok(serial) => {
                                     self.pending_replies
                                         .insert(serial, (Instant::now(), ReplyTo::RegisterHost));
-                                },
+                                }
                                 Err(e) => error_fn(e),
                             }
                         }
@@ -1758,7 +1745,17 @@ impl Host {
                         );
                     }
 
-                    if watcher.items.remove(&name) {
+                    let removed: Vec<String> = watcher
+                        .items
+                        .iter()
+                        .filter(|item| {
+                            *item == &name
+                                || split_item_target(item).is_some_and(|(bus, _)| &*bus == name)
+                        })
+                        .cloned()
+                        .collect();
+                    for item in removed {
+                        watcher.items.remove(&item);
                         send_signal(
                             &self.channel,
                             Message::new_signal(
@@ -1767,12 +1764,12 @@ impl Host {
                                 "StatusNotifierItemUnregistered",
                             )
                             .unwrap()
-                            .append1(&name),
+                            .append1(&item),
                             &mut error_fn,
                             Error::new(Operation::WatcherSignal, ErrorKind::SendFailed),
                         );
                     }
-                },
+                }
                 MsgMatch {
                     sender: Some(sender),
                     ty: MessageType::MethodReturn,
@@ -1820,10 +1817,10 @@ impl Host {
                                 Ok(serial) => {
                                     self.pending_replies
                                         .insert(serial, (Instant::now(), ReplyTo::NotifierItems));
-                                },
+                                }
                                 Err(e) => error_fn(e),
                             }
-                        },
+                        }
                         ReplyTo::NotifierItems => {
                             let Ok(items) = message.read1::<Variant<Vec<String>>>() else {
                                 error_fn(Error::with_peer(
@@ -1835,6 +1832,15 @@ impl Host {
                             };
 
                             for item_name in items.0 {
+                                let Some(get_all_msg) = msg_item_get_all(&item_name) else {
+                                    error_fn(Error::with_peer(
+                                        Operation::ItemGet,
+                                        ErrorKind::InvalidData,
+                                        item_name,
+                                    ));
+                                    continue;
+                                };
+
                                 self.items.insert(
                                     item_name.clone(),
                                     IntlItem {
@@ -1845,7 +1851,7 @@ impl Host {
                                     },
                                 );
 
-                                match self.channel.send(msg_item_get_all(&item_name)) {
+                                match self.channel.send(get_all_msg) {
                                     Ok(serial) => {
                                         self.pending_replies.insert(
                                             serial,
@@ -1856,20 +1862,18 @@ impl Host {
                                                 },
                                             ),
                                         );
-                                    },
+                                    }
                                     Err(()) => {
                                         error_fn(Error::with_peer(
                                             Operation::ItemGet,
                                             ErrorKind::SendFailed,
                                             item_name.clone(),
                                         ));
-                                    },
+                                    }
                                 }
                             }
-                        },
-                        ReplyTo::ItemGetAll {
-                            item_name,
-                        } => {
+                        }
+                        ReplyTo::ItemGetAll { item_name } => {
                             let Some(intl_item) = self.items.get_mut(&item_name) else {
                                 error_fn(Error::with_peer(
                                     Operation::ItemGet,
@@ -1974,34 +1978,39 @@ impl Host {
                                 .unwrap_or_default();
 
                             if !intl_item.menu_path.is_empty() {
-                                let args: (i32, i32, &[&str]) = (0, -1, &[]);
+                                if let (Some((bus, _)), Ok(menu_path)) = (
+                                    split_item_target(&item_name),
+                                    dbus::strings::Path::new(&intl_item.menu_path),
+                                ) {
+                                    let args: (i32, i32, &[&str]) = (0, -1, &[]);
 
-                                match self.channel.send(Message::call_with_args(
-                                    &item_name,
-                                    &intl_item.menu_path,
-                                    "com.canonical.dbusmenu",
-                                    "GetLayout",
-                                    args,
-                                )) {
-                                    Ok(serial) => {
-                                        self.pending_replies.insert(
-                                            serial,
-                                            (
-                                                Instant::now(),
-                                                ReplyTo::MenuGetLayout {
-                                                    item_name: item_name.clone(),
-                                                    parent_id: 0,
-                                                },
-                                            ),
-                                        );
-                                    },
-                                    Err(()) => {
-                                        error_fn(Error::with_peer(
-                                            Operation::MenuGetLayout,
-                                            ErrorKind::SendFailed,
-                                            item_name.clone(),
-                                        ));
-                                    },
+                                    match self.channel.send(Message::call_with_args(
+                                        bus,
+                                        menu_path,
+                                        "com.canonical.dbusmenu",
+                                        "GetLayout",
+                                        args,
+                                    )) {
+                                        Ok(serial) => {
+                                            self.pending_replies.insert(
+                                                serial,
+                                                (
+                                                    Instant::now(),
+                                                    ReplyTo::MenuGetLayout {
+                                                        item_name: item_name.clone(),
+                                                        parent_id: 0,
+                                                    },
+                                                ),
+                                            );
+                                        }
+                                        Err(()) => {
+                                            error_fn(Error::with_peer(
+                                                Operation::MenuGetLayout,
+                                                ErrorKind::SendFailed,
+                                                item_name.clone(),
+                                            ));
+                                        }
+                                    }
                                 }
                             }
 
@@ -2012,7 +2021,7 @@ impl Host {
                                     Event::Added,
                                 );
                             }
-                        },
+                        }
                         ReplyTo::ItemGet {
                             item_name,
                             property,
@@ -2043,7 +2052,7 @@ impl Host {
                                         item.title = title.0;
                                         event_fn(item_name, item, Event::UpdatedTitle);
                                     }
-                                },
+                                }
                                 "IconThemePath" => {
                                     if let Ok(path) = message.read1::<Variant<String>>()
                                         && path.0 != item.icon_theme_path
@@ -2051,7 +2060,7 @@ impl Host {
                                         item.icon_theme_path = path.0;
                                         event_fn(item_name, item, Event::UpdatedIconThemePath);
                                     }
-                                },
+                                }
                                 "IconName" => {
                                     if let Ok(name) = message.read1::<Variant<String>>()
                                         && name.0 != item.icon_name
@@ -2059,7 +2068,7 @@ impl Host {
                                         item.icon_name = name.0;
                                         event_fn(item_name, item, Event::UpdatedIconName);
                                     }
-                                },
+                                }
                                 "IconPixmap" => {
                                     if let Some(pixmap) = message
                                         .read1::<Variant<Box<dyn RefArg>>>()
@@ -2070,7 +2079,7 @@ impl Host {
                                         item.icon_pixmap = pixmap;
                                         event_fn(item_name, item, Event::UpdatedIconPixmap);
                                     }
-                                },
+                                }
                                 "AttentionIconName" => {
                                     if let Ok(name) = message.read1::<Variant<String>>()
                                         && name.0 != item.attention_icon_name
@@ -2078,7 +2087,7 @@ impl Host {
                                         item.attention_icon_name = name.0;
                                         event_fn(item_name, item, Event::UpdatedAttentionIconName);
                                     }
-                                },
+                                }
                                 "AttentionIconPixmap" => {
                                     if let Some(pixmap) = message
                                         .read1::<Variant<Box<dyn RefArg>>>()
@@ -2093,7 +2102,7 @@ impl Host {
                                             Event::UpdatedAttentionIconPixmap,
                                         );
                                     }
-                                },
+                                }
                                 "OverlayIconName" => {
                                     if let Ok(name) = message.read1::<Variant<String>>()
                                         && name.0 != item.overlay_icon_name
@@ -2101,7 +2110,7 @@ impl Host {
                                         item.overlay_icon_name = name.0;
                                         event_fn(item_name, item, Event::UpdatedOverlayIconName);
                                     }
-                                },
+                                }
                                 "OverlayIconPixmap" => {
                                     if let Some(pixmap) = message
                                         .read1::<Variant<Box<dyn RefArg>>>()
@@ -2112,7 +2121,7 @@ impl Host {
                                         item.overlay_icon_pixmap = pixmap;
                                         event_fn(item_name, item, Event::UpdatedOverlayIconPixmap);
                                     }
-                                },
+                                }
                                 "ToolTip" => {
                                     if let Some(tool_tip) = message
                                         .read1::<Variant<Box<dyn RefArg>>>()
@@ -2123,10 +2132,10 @@ impl Host {
                                         item.tool_tip = tool_tip;
                                         event_fn(item_name, item, Event::UpdatedToolTip);
                                     }
-                                },
+                                }
                                 _ => (),
                             }
-                        },
+                        }
                         ReplyTo::MenuGetLayout {
                             item_name,
                             parent_id,
@@ -2151,17 +2160,15 @@ impl Host {
 
                             let (node, depth) = match parent_id {
                                 0 => (&mut item.menu, 0),
-                                _ => {
-                                    match find_menu_node(&mut item.menu, parent_id, 0) {
-                                        Some(some) => some,
-                                        None => {
-                                            error_fn(Error::with_peer(
-                                                Operation::MenuGetLayout,
-                                                ErrorKind::InvalidData,
-                                                item_name,
-                                            ));
-                                            continue;
-                                        },
+                                _ => match find_menu_node(&mut item.menu, parent_id, 0) {
+                                    Some(some) => some,
+                                    None => {
+                                        error_fn(Error::with_peer(
+                                            Operation::MenuGetLayout,
+                                            ErrorKind::InvalidData,
+                                            item_name,
+                                        ));
+                                        continue;
                                     }
                                 },
                             };
@@ -2189,15 +2196,10 @@ impl Host {
                             *node = new_node;
                             intl_item.menu_revision = revision;
                             event_fn(item_name, item, Event::UpdatedMenu);
-                        },
-                        ReplyTo::ItemMethod {
-                            ..
                         }
-                        | ReplyTo::MenuEvent {
-                            ..
-                        } => (),
+                        ReplyTo::ItemMethod { .. } | ReplyTo::MenuEvent { .. } => (),
                     }
-                },
+                }
                 MsgMatch {
                     sender: Some(sender),
                     ty: MessageType::Error,
@@ -2228,51 +2230,40 @@ impl Host {
                     match reply_to {
                         ReplyTo::RegisterHost => {
                             error_fn(Error::new(Operation::RegisterHost, ErrorKind::Dbus(e)));
-                        },
+                        }
                         ReplyTo::NotifierItems => {
                             error_fn(Error::new(Operation::GetItems, ErrorKind::Dbus(e)));
-                        },
-                        ReplyTo::ItemGetAll {
-                            item_name,
                         }
-                        | ReplyTo::ItemGet {
-                            item_name, ..
-                        } => {
+                        ReplyTo::ItemGetAll { item_name } | ReplyTo::ItemGet { item_name, .. } => {
                             error_fn(Error::with_peer(
                                 Operation::ItemGet,
                                 ErrorKind::Dbus(e),
                                 item_name,
                             ));
-                        },
-                        ReplyTo::MenuGetLayout {
-                            item_name, ..
-                        } => {
+                        }
+                        ReplyTo::MenuGetLayout { item_name, .. } => {
                             error_fn(Error::with_peer(
                                 Operation::MenuGetLayout,
                                 ErrorKind::Dbus(e),
                                 item_name,
                             ));
-                        },
-                        ReplyTo::ItemMethod {
-                            item_name,
-                        } => {
+                        }
+                        ReplyTo::ItemMethod { item_name } => {
                             error_fn(Error::with_peer(
                                 Operation::ItemMethod,
                                 ErrorKind::Dbus(e),
                                 item_name,
                             ));
-                        },
-                        ReplyTo::MenuEvent {
-                            item_name,
-                        } => {
+                        }
+                        ReplyTo::MenuEvent { item_name } => {
                             error_fn(Error::with_peer(
                                 Operation::MenuEvent,
                                 ErrorKind::Dbus(e),
                                 item_name,
                             ));
-                        },
+                        }
                     }
-                },
+                }
                 MsgMatch {
                     ty: MessageType::MethodCall,
                     ..
@@ -2280,7 +2271,7 @@ impl Host {
                     let _ = self
                         .channel
                         .send(reply_error(&message, "org.freedesktop.DBus.Error.Failed"));
-                },
+                }
                 _ => (),
             }
         }
@@ -2290,49 +2281,38 @@ impl Host {
                 match reply_to {
                     ReplyTo::RegisterHost => {
                         error_fn(Error::new(Operation::RegisterHost, ErrorKind::Timeout));
-                    },
+                    }
                     ReplyTo::NotifierItems => {
                         error_fn(Error::new(Operation::GetItems, ErrorKind::Timeout));
-                    },
-                    ReplyTo::ItemGetAll {
-                        item_name,
                     }
-                    | ReplyTo::ItemGet {
-                        item_name, ..
-                    } => {
+                    ReplyTo::ItemGetAll { item_name } | ReplyTo::ItemGet { item_name, .. } => {
                         error_fn(Error::with_peer(
                             Operation::ItemGet,
                             ErrorKind::Timeout,
                             item_name.clone(),
                         ));
-                    },
-                    ReplyTo::MenuGetLayout {
-                        item_name, ..
-                    } => {
+                    }
+                    ReplyTo::MenuGetLayout { item_name, .. } => {
                         error_fn(Error::with_peer(
                             Operation::MenuGetLayout,
                             ErrorKind::Timeout,
                             item_name.clone(),
                         ));
-                    },
-                    ReplyTo::ItemMethod {
-                        item_name,
-                    } => {
+                    }
+                    ReplyTo::ItemMethod { item_name } => {
                         error_fn(Error::with_peer(
                             Operation::ItemMethod,
                             ErrorKind::Timeout,
                             item_name.clone(),
                         ));
-                    },
-                    ReplyTo::MenuEvent {
-                        item_name,
-                    } => {
+                    }
+                    ReplyTo::MenuEvent { item_name } => {
                         error_fn(Error::with_peer(
                             Operation::MenuEvent,
                             ErrorKind::Timeout,
                             item_name.clone(),
                         ));
-                    },
+                    }
                 }
 
                 false
@@ -2361,27 +2341,60 @@ fn reply_error(message: &Message, error: &str) -> Message {
     message.error(&dbus::strings::ErrorName::new(error).unwrap(), c"")
 }
 
-fn msg_item_get_all<I>(item_name: &I) -> Message
+fn split_item_target(
+    item_name: &str,
+) -> Option<(dbus::strings::BusName<'_>, dbus::strings::Path<'_>)> {
+    if item_name.starts_with('/') {
+        return None;
+    }
+    let (bus, path) = match item_name.find('/') {
+        Some(idx) => (&item_name[..idx], &item_name[idx..]),
+        None => (item_name, "/StatusNotifierItem"),
+    };
+    let bus = dbus::strings::BusName::new(bus).ok()?;
+    let path = dbus::strings::Path::new(path).ok()?;
+    Some((bus, path))
+}
+
+fn normalize_registered_item(raw: &str, sender: &str) -> Option<String> {
+    if raw.starts_with('/') {
+        let _ = dbus::strings::BusName::new(sender).ok()?;
+        let _ = dbus::strings::Path::new(raw).ok()?;
+        if raw == "/StatusNotifierItem" {
+            Some(sender.to_string())
+        } else {
+            Some(format!("{sender}{raw}"))
+        }
+    } else {
+        let _ = split_item_target(raw)?;
+        Some(raw.to_string())
+    }
+}
+
+fn msg_item_get_all<I>(item_name: &I) -> Option<Message>
 where
     I: AsRef<str>,
 {
-    Message::call_with_args(
-        item_name.as_ref(),
-        "/StatusNotifierItem",
+    let (bus, path) = split_item_target(item_name.as_ref())?;
+    Some(Message::call_with_args(
+        bus,
+        path,
         "org.freedesktop.DBus.Properties",
         "GetAll",
         ("org.kde.StatusNotifierItem",),
-    )
+    ))
 }
 
-fn msg_item_get_prop(item_name: &str, property: &'static str) -> Message {
-    Message::call_with_args(
-        item_name,
-        "/StatusNotifierItem",
+fn msg_item_get_prop(bus: &str, path: &str, property: &'static str) -> Option<Message> {
+    let bus = dbus::strings::BusName::new(bus).ok()?;
+    let path = dbus::strings::Path::new(path).ok()?;
+    Some(Message::call_with_args(
+        bus,
+        path,
         "org.freedesktop.DBus.Properties",
         "Get",
         ("org.kde.StatusNotifierItem", property),
-    )
+    ))
 }
 
 fn send_signal(
@@ -2493,22 +2506,13 @@ fn find_menu_node(
 ) -> Option<(&mut MenuNode, usize)> {
     match node {
         MenuNode::Empty => None,
-        MenuNode::Menu {
-            id, ..
-        } if *id == find_id => Some((node, depth)),
-        MenuNode::Menu {
-            children, ..
-        } => {
-            children
-                .iter_mut()
-                .find_map(|child| find_menu_node(child, find_id, depth + 1))
-        },
-        MenuNode::Item {
-            id, ..
+        MenuNode::Menu { id, .. } if *id == find_id => Some((node, depth)),
+        MenuNode::Menu { children, .. } => children
+            .iter_mut()
+            .find_map(|child| find_menu_node(child, find_id, depth + 1)),
+        MenuNode::Item { id, .. } | MenuNode::Separator { id, .. } if *id == find_id => {
+            Some((node, depth))
         }
-        | MenuNode::Separator {
-            id, ..
-        } if *id == find_id => Some((node, depth)),
         _ => None,
     }
 }
@@ -2552,21 +2556,21 @@ fn parse_menu(arg: &dyn RefArg, depth: usize) -> Result<MenuNode, ()> {
                 }
 
                 is_submenu = true;
-            },
+            }
             "visible" => {
                 let Some(p_value) = p_value_arg.as_i64() else {
                     continue;
                 };
 
                 visible = p_value == 1;
-            },
+            }
             "enabled" => {
                 let Some(p_value) = p_value_arg.as_i64() else {
                     continue;
                 };
 
                 enabled = p_value == 1;
-            },
+            }
             "type" => {
                 let Some(p_value) = p_value_arg.as_str() else {
                     continue;
@@ -2577,42 +2581,42 @@ fn parse_menu(arg: &dyn RefArg, depth: usize) -> Result<MenuNode, ()> {
                 }
 
                 is_separator = true;
-            },
+            }
             "label" => {
                 let Some(p_value) = p_value_arg.as_str() else {
                     continue;
                 };
 
                 label = p_value.to_string();
-            },
+            }
             "icon-name" => {
                 let Some(p_value) = p_value_arg.as_str() else {
                     continue;
                 };
 
                 icon_name = p_value.to_string();
-            },
+            }
             "icon-data" => {
                 let Some(new_icon_data) = parse_icon_data_arg(&p_value_arg) else {
                     continue;
                 };
 
                 icon_data = new_icon_data;
-            },
+            }
             "toggle-state" => {
                 let Some(new_toggle_state) = parse_toggle_state_arg(&p_value_arg) else {
                     continue;
                 };
 
                 toggle_state = new_toggle_state;
-            },
+            }
             "toggle-type" => {
                 let Some(new_toggle_type) = parse_toggle_type_arg(&p_value_arg) else {
                     continue;
                 };
 
                 toggle_type = new_toggle_type;
-            },
+            }
             _ => (),
         }
     }
@@ -2688,5 +2692,64 @@ fn parse_toggle_type_arg(arg: &dyn RefArg) -> Option<ToggleType> {
         "checkmark" => Some(ToggleType::Checkmark),
         "radio" => Some(ToggleType::Radio),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_blueman_object_path_with_sender_bus_name() {
+        assert_eq!(
+            normalize_registered_item("/org/blueman/sni", ":1.42").as_deref(),
+            Some(":1.42/org/blueman/sni")
+        );
+        assert_eq!(
+            normalize_registered_item("/StatusNotifierItem", ":1.42").as_deref(),
+            Some(":1.42")
+        );
+        assert_eq!(
+            normalize_registered_item("org.kde.StatusNotifierItem-123-1", ":1.42").as_deref(),
+            Some("org.kde.StatusNotifierItem-123-1")
+        );
+        assert_eq!(
+            normalize_registered_item("org.kde.StatusNotifierItem-123-1/org/app/sni", ":1.42")
+                .as_deref(),
+            Some("org.kde.StatusNotifierItem-123-1/org/app/sni")
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_sni_names_and_paths_without_panicking() {
+        assert_eq!(normalize_registered_item("", ":1.42"), None);
+        assert_eq!(normalize_registered_item("bad..bus", ":1.42"), None);
+        assert_eq!(normalize_registered_item("/bad path", ":1.42"), None);
+        assert_eq!(
+            normalize_registered_item("/org/blueman/sni", "not-a-bus"),
+            None
+        );
+
+        assert!(split_item_target("/org/blueman/sni").is_none());
+        assert!(split_item_target("").is_none());
+        assert!(split_item_target("bad..bus/StatusNotifierItem").is_none());
+        assert!(msg_item_get_all(&"/org/blueman/sni").is_none());
+        assert!(msg_item_get_prop("/org/blueman/sni", "/org/blueman/sni", "IconName").is_none());
+        assert!(msg_item_get_prop(":1.42", "relative/path", "IconName").is_none());
+    }
+
+    #[test]
+    fn builds_dbus_messages_with_split_bus_and_custom_object_path() {
+        let (bus, path) = split_item_target(":1.42/org/blueman/sni").unwrap();
+        assert_eq!(&*bus, ":1.42");
+        assert_eq!(&*path, "/org/blueman/sni");
+
+        let get_all = msg_item_get_all(&":1.42/org/blueman/sni").unwrap();
+        assert_eq!(get_all.destination().as_deref(), Some(":1.42"));
+        assert_eq!(get_all.path().as_deref(), Some("/org/blueman/sni"));
+
+        let get_prop = msg_item_get_prop(":1.42", "/org/blueman/sni", "IconName").unwrap();
+        assert_eq!(get_prop.destination().as_deref(), Some(":1.42"));
+        assert_eq!(get_prop.path().as_deref(), Some("/org/blueman/sni"));
     }
 }
