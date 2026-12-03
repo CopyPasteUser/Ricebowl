@@ -164,12 +164,6 @@ fn lighten(color: u32, weight: f32) -> u32 {
     0xff00_0000 | (mix(c[0]) << 16) | (mix(c[1]) << 8) | mix(c[2])
 }
 
-fn darken(color: u32, weight: f32) -> u32 {
-    let c = channels(color);
-    let mix = |v: f32| (v * (1.0 - weight)).round() as u32;
-    0xff00_0000 | (mix(c[0]) << 16) | (mix(c[1]) << 8) | mix(c[2])
-}
-
 /// Fill an anti-aliased signed-distance shape. `sdf` and `rgb` take LOGICAL
 /// coordinates; coverage is computed per PHYSICAL pixel at the paint scale,
 /// so the art stays sharp at 1x, 1.5x and 2x (P0-1).

@@ -646,6 +646,33 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
   (original Restore/Minimize/Maximize/Close glyphs, separator above Close) and
   the empty-desktop menu with its flyouts use it. **Open:** the desktop
   file/Properties menu still has its titled 29 px layout; captures.
+* P2-1, 2026-12-03: done in software. One typeface everywhere (O-5): when
+  `fonts-wine` is installed, RicePlate's `style_art` loads Wine's LGPL Tahoma
+  Regular from `/usr/share/wine/fonts` (reused unparsed by `start_fonts`, which
+  adds only `tahomabd.ttf` for real bold titles) and `luna_appearance.py`
+  configures a private fontconfig preferring Tahoma strongly for `sans-serif`.
+  Without `fonts-wine` (or with `RICEBOWL_START_FONT=liberation`), both
+  RicePlate and the private fontconfig map `Tahoma` and `sans-serif` to the
+  single fallback Liberation Sans. Verified: `fc-match sans-serif`/`Tahoma`/
+  `Tahoma:bold` resolve to `tahoma.ttf`/`tahomabd.ttf` with `fonts-wine` and to
+  `LiberationSans-Regular.ttf`/`LiberationSans-Bold.ttf` without it; settled
+  `riceplate-native` PSS with Start opened on headless labwc 0.7.1: Tahoma
+  14.59 MB vs Liberation 15.74 MB (-1.14 MB, reusing the parsed face); Rust
+  unit tests (`luna_ui_face_prefers_installed_tahoma_and_falls_back_to_liberation`,
+  `german_start_labels_fit_with_installed_tahoma`), `tests/test_luna_appearance.py`,
+  `smoke_luna_hidpi.sh` (2560×1440 at scale 1/1.5/2, clock/label sharpness
+  verified) and `smoke_luna_start_menu.sh` pass on labwc 0.7.1. **Open:**
+  physical-device check (P3-2).
+* P2-2, 2026-12-03: done in software. Original round Start seal (blue bowl with
+  three golden rice mounds drawn from SDF circles/half-planes in `luna_chrome.rs`,
+  sharp at 1×/1.5×/2×, no four-pane flag, provenance in
+  `docs/evidence/sg4/asset-inventory.json`), localized `"start"` → `"Start"`
+  label, flat 16 px Quick Launch glyphs with hover/press XP bevels and dotted
+  toolbar grips before and after the Quick Launch band (`panel_chrome.rs`), and
+  right-aligned XP clock padding (~11 px). Tested: Rust unit tests in
+  `luna_chrome.rs` (seal colors/no-red-pane/1.5×/2× sharpness, flat Quick
+  Launch rest/hover/press, dotted grip, catalog label) plus real 2× captures
+  via `smoke_luna_hidpi.sh` on labwc 0.7.1. **Open:** physical-device check.
 
 ### Phase 3: hardware sign-off (owner time, ThinkPad X1 Yoga Gen 2)
 

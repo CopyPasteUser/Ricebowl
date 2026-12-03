@@ -195,7 +195,8 @@ dbus-run-session -- sh -eu -c '
         sleep 1
         grim "$out/$name-turn-off.png"
         key_escape
-        wait_log "surface preferred scale $s120/120" 6 "popups did not get preferred scale $s120/120"
+        wait_log "surface preferred scale $s120/120" 5 "shell surfaces did not get preferred scale $s120/120"
+        wait_log "menu trace preferred scale $s120/120" 1 "Start menu did not get preferred scale $s120/120"
         echo "P0-1 luna-hidpi scale $scale: logical ${lw}x${lh}, Start/desktop/tray/task at logical coordinates, sharp ($version)"
         stop_plate
     done
