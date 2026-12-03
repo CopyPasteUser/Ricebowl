@@ -153,7 +153,7 @@ def preflight(source_root: Path, data_root: Path,
         if not source.is_dir() or source.is_symlink():
             raise AeroAssetError(f"Bundled Aero theme directory is missing: {relative}")
         files = [p for p in source.rglob("*") if p.is_file()]
-        if not files or len(files) > 180:
+        if not files or len(files) > 500:
             raise AeroAssetError("Aero theme assets are missing or unexpectedly numerous")
         if any(p.is_symlink() for p in source.rglob("*")):
             raise AeroAssetError("Refusing symlinks in bundled theme assets")

@@ -101,7 +101,7 @@ def main() -> int:
             check("power lock after offered", "Lock the computer after" in blob, blob)
             lock = combos["Lock the computer after"]
             check("power lock default 10 minutes", lock.get_active_id() == "600")
-            screen = combos["Turn off the screen after"]
+            screen = combos.get("Plugged in: Turn off the screen after") or combos["Turn off the screen after"]
             battery = combos["On battery: Turn off the screen after"]
             if WLOPM:
                 check("power screen off enabled with wlopm",

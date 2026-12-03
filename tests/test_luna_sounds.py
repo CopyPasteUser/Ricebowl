@@ -95,7 +95,12 @@ class LunaSoundPlaybackTests(unittest.TestCase):
         self.assertEqual(chime, f"exec /usr/bin/pw-play {luna_sounds.SOUNDS / 'notify.wav'}")
         self.assertIsNone(luna_sounds.mako_on_notify(PLAYERS.get, lambda: False))
         text = notification_prefs.render_session(None, luna=True, on_notify=chime)
-        self.assertIn(f"format=<b>%s</b>\\n%b\nlayer=top\ndefault-timeout=10000\non-notify={chime}\nfont=Tahoma 9\n", text)
+        self.assertIn(
+            f"format=<b>%s</b>\\n%b\nlayer=top\ndefault-timeout=10000\n"
+            f"icons=1\nicon-location=left\nmax-icon-size=32\non-button-left=dismiss\n"
+            f"on-notify={chime}\nfont=Tahoma 9\n",
+            text,
+        )
         self.assertLessEqual(len(text.encode()), 2048)
         self.assertNotIn("on-notify", notification_prefs.render_session(None, luna=True))
         for bad in ("exec sh -c 'rm -rf ~'", "exec /usr/bin/pw-play /x.wav; true"):

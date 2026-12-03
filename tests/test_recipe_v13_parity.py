@@ -120,7 +120,7 @@ class SharedFixtureTests(unittest.TestCase):
         self.assertEqual(recipes.panel_actions_for(12), recipes.PANEL_ACTIONS)
         self.assertEqual(recipes.panel_actions_for(13) - recipes.PANEL_ACTIONS,
                          {"internet", "email"})
-        self.assertFalse(recipes.START_MENU_ACTIONS & recipes.ICON_ACTIONS - {"network"})
+        self.assertFalse(recipes.START_MENU_ACTIONS & recipes.ICON_ACTIONS - {"network", "internet"})
         # Rust names the same identifiers; keep its tables textually in sync.
         source = (ROOT / "components/riceplate-wayland/src/recipe.rs").read_text()
         for action in sorted(recipes.MENU_ACTIONS | recipes.QUICK_LAUNCH_ACTIONS):
@@ -189,7 +189,8 @@ class ShippedLunaTests(unittest.TestCase):
         frozen_desktop = {
             **frozen["desktop"],
             "icons": [icon for icon in frozen["desktop"]["icons"]
-                      if icon["action"] not in ("applications", "terminal", "lock")],
+                      if icon["action"] not in ("applications", "terminal", "lock")]
+            + [{"label": "Internet", "action": "internet", "x": 24, "y": 504}],
         }
         self.assertEqual(data_v12["desktop"], frozen_desktop)
         for key in ("components", "colors", "tokens", "appearance",

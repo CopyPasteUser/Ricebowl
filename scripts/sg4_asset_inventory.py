@@ -34,9 +34,9 @@ ASSET_EXT = frozenset((
     ".avif", ".xpm", ".xbm", ".cur", ".ttf", ".otf", ".ttc", ".woff", ".woff2", ".pcf", ".bdf",
     ".ogg", ".oga", ".wav", ".mp3", ".flac", ".webm", ".mp4"))
 SKIP_DIRS = frozenset((".git", "target", "__pycache__", "node_modules", ".claude", ".venv"))
-# Captures of the real renderer kept as visual-QA evidence (WP4.4); they are test
+# Captures of the real renderer kept as visual-QA evidence (WP4.4 / Luna P0-P2); they are test
 # evidence derived from inventoried artwork, not shipped assets.
-SKIP_PREFIXES = ("docs/evidence/local-ci/", "docs/evidence/sg4/reference-captures/")
+SKIP_PREFIXES = ("docs/evidence/local-ci/", "docs/evidence/sg4/reference-captures/", "docs/evidence/luna-")
 TEXT_EXT = frozenset((".py", ".rs", ".json", ".sh", ".css", ".toml", ".md", ".in", ".desktop", ".conf"))
 
 SELF_REFERENCES = frozenset(("scripts/sg4_asset_inventory.py", "tests/test_sg4_asset_inventory.py"))
@@ -386,7 +386,7 @@ def classify(rel: str, root: Path, repro: dict[str, dict]) -> dict:
             flags.append("RF13")
     elif parts[:2] == ["assets", "icons"]:
         theme = parts[2]
-        info.update(category="icon" if name.endswith(".svg") else "icon-theme-config",
+        info.update(category="icon" if name.endswith((".svg", ".png")) else "icon-theme-config",
                     rices=[THEME_RICE.get(theme, theme)], origin=own)
     elif parts[:2] == ["assets", "status"]:
         info.update(category="status-icon", rices=[STATUS_RICE.get(parts[2], parts[2])], origin=own)
@@ -454,6 +454,11 @@ def classify(rel: str, root: Path, repro: dict[str, dict]) -> dict:
         info.update(category="sound", rices=["xp-luna-columns (Wayland/labwc)"],
                     origin=LUNA_SOUNDS_ORIGIN, declared_licence=LUNA_SOUNDS_LICENCE)
         generated_by, reproduces = LUNA_SOUNDS_GENERATOR, True
+    if rel.startswith("assets/icons/RiceHub-Luna-Icons/") and name.endswith(".png"):
+        info["origin"] = (
+            "fixed-size PNG rendition generated in-repo by scripts/build_luna_icon_pngs.py from the "
+            "corresponding original RiceHub-Luna-Icons scalable SVG (P2-7)")
+        generated_by, reproduces = "scripts/build_luna_icon_pngs.py", None
     info["generated_by"] = generated_by
     info["generator_reproduces_tracked_bytes"] = reproduces
     info["flags"] = sorted(set(flags), key=lambda f: (SEVERITY_ORDER[FLAGS[f][0]], f))
