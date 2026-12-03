@@ -369,6 +369,19 @@ fn icon_action<'a>(state: &'a MenuState, action: &'a str) -> &'a str {
     }
 }
 
+fn document_icon_action(name: &str) -> &'static str {
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg" | "bmp" => "pictures",
+        "mp3" | "ogg" | "oga" | "flac" | "wav" | "m4a" | "opus" => "music",
+        "html" | "htm" | "url" => "internet",
+        _ => "documents",
+    }
+}
+
 pub struct Inputs<'a> {
     pub menu: &'a NativeMenu,
     pub style: &'a PanelStyle,
@@ -897,7 +910,8 @@ fn flyouts(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
                     );
                 }
                 FlyoutRow::Document(Document { name, .. }) => {
-                    c.action_icon("documents", selected, f64::from(rx) + 3.0, icon_y, 16.0);
+                    let doc_icon = document_icon_action(name);
+                    c.action_icon(doc_icon, selected, f64::from(rx) + 3.0, icon_y, 16.0);
                     c.text(fonts, rx + 22, center, rw - 26, name, TEXT_PX, false, fg);
                 }
                 FlyoutRow::Note(note) => {

@@ -68,6 +68,23 @@ PROPERTY_SHEETS: dict[str, dict] = {
             "Search for a timezone": "zone",
         },
     },
+    "appearance": {
+        "title": "Themes and Appearance",
+        "tabs": (("theme", "Themes"), ("options", "Options")),
+        "sections": {
+            "Desktop theme": "theme",
+            "Options": "options",
+        },
+    },
+    "region": {
+        "title": "Regional and Language Options",
+        "tabs": (("regional", "Regional Options"), ("languages", "Languages")),
+        "sections": {
+            "Language and locale": "regional",
+            "Keyboard layout for this session": "languages",
+            "System-wide keyboard layout (all sessions)": "languages",
+        },
+    },
 }
 
 # Power Options grid (Luna): one row per timeout, one column per power source.

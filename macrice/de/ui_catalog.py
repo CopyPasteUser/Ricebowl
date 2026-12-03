@@ -613,6 +613,12 @@ GERMAN: dict[str, str] = {
     "Date & Time": "Datum und Uhrzeit",
     "Time Zone": "Zeitzone",
     "Date and time": "Datum und Uhrzeit",
+    "Themes and Appearance": "Designs und Darstellung",
+    "Themes": "Designs",
+    "Options": "Optionen",
+    "Regional and Language Options": "Regions- und Sprachoptionen",
+    "Regional Options": "Regionale Einstellungen",
+    "Languages": "Sprachen",
     "Scan for nearby devices (6 s)": "Nach Geräten in der Nähe suchen (6 s)",
     "No known devices. Click Scan to discover nearby Bluetooth devices.":
         "Keine bekannten Geräte. Klicken Sie auf Suchen, um Bluetooth-Geräte in der Nähe zu finden.",

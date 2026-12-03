@@ -31,6 +31,10 @@ SOUNDS = {
                (523.25, 0.44, 0.75, 0.32), (261.63, 0.44, 0.75, 0.12)),
     # Two-note balloon "ding".
     "notify": ((987.77, 0.00, 0.30, 0.34), (1318.51, 0.09, 0.30, 0.30)),
+    # Short gentle two-tone alert chime: "error".
+    "error": ((440.00, 0.00, 0.22, 0.30), (349.23, 0.12, 0.34, 0.32)),
+    # Crisp paper-rustle / double-tap chime: "recycle".
+    "recycle": ((659.25, 0.00, 0.12, 0.26), (523.25, 0.07, 0.18, 0.24)),
 }
 
 

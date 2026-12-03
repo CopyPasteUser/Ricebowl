@@ -787,3 +787,24 @@ frames. Nothing here may be inferred from CI.
 
 Only processes started for this review were stopped. No host configuration was
 changed.
+
+## 8. Final Sprint Status (2026-12-03)
+
+Completed and pushed on `main` following the priority order **(1) full functionality, (2) XP Luna lookalike, (3) minimal RAM**:
+
+- **Milestones 1–5 (`6e34d70`, `9f1fdfb`, `6fb7c85`, `b5860ba`, `0cd765d`):**
+  - HiDPI logical resolutions (`1.0×`–`2.0×`, EDID deduplication, guarded rotation, XP monitor preview), live Desktop wallpaper picker (`reload-wallpaper`), XP Date & Time calendar tabs, Bluetooth scan/pair/remove, GTK4/libadwaita XP Luna stylesheet + `prefer-light` + `serverDecoration=server`, Night Light, Safely Remove Hardware (USB), Screenshot tools, 1-click tablet rotation.
+- **Hardware & Launcher Fixes (`913cedd`):**
+  - `wp_cursor_shape_v1` default pointer shape on Enter, `Terminal=true` + `gtk-launch`/direct-`Exec=` launch fallbacks, auto-save confirmed display preset for next login, GTK3/GTK4 Open With (`appchooserwidget`) polish.
+- **Neon Audit Sprint (`498908e`, `a92fa5f`, final commit):**
+  - **AP-2:** XP taskbar & tray tooltips (Quick Launch, Tasks, Audio/Network/Battery/Bluetooth/Keyboard, SNI tray).
+  - **AP-3:** Consolidated `RiceHub-Luna/gtk-3.0/gtk.css` (removed conflicting legacy blocks, preserved Thunar XP chrome).
+  - **AP-4:** File-type-aware icons in Recent Documents flyout (`pictures`/`music`/`internet`/`documents`).
+  - **AP-5:** Empty/full Recycle Bin indicator via bounded `read_dir` (no polling), dotted XP focus border on selected Luna desktop icons, Internet globe icon fix.
+  - **AP-6:** Concise Control Panel & per-applet window titles, clean resolution/Hz display strings, `appearance` & `region` XP Property Sheets.
+  - **AP-7:** XP-welcome-style center divider and user silhouette card in `luna-lock.png`.
+  - **AP-8 (sounds):** Added original synthesized `error.wav` and `recycle.wav` event chimes (off by default, zero resident RAM).
+- **Deferred (platform limit / Phase 3):**
+  - **AP-1 (P2-9 XP `Alt+Tab` icon grid):** Deferred on `labwc 0.7.1` to preserve reliable compositor-owned `Alt+Tab` switching (Priority 1).
+  - **Phase 3 (`P3-1`..`P3-7`):** Physical ThinkPad X1 Yoga Gen 2 sign-off remains open and is never inferred from CI.
+

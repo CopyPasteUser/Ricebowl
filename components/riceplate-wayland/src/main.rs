@@ -16282,6 +16282,24 @@ fn paint_desktop_context(
     }
 }
 
+fn trash_has_items() -> bool {
+    let data_home = std::env::var_os("XDG_DATA_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(std::path::PathBuf::from)
+                .map(|h| h.join(".local/share"))
+        });
+    let Some(trash_files) = data_home.map(|d| d.join("Trash/files")) else {
+        return false;
+    };
+    let Ok(mut entries) = std::fs::read_dir(trash_files) else {
+        return false;
+    };
+    entries.next().is_some()
+}
+
 fn paint_icon(
     canvas: &mut [u8],
     icon: &recipe::DesktopIcon,
@@ -16368,7 +16386,15 @@ fn paint_icon(
             _ => unreachable!(),
         }
     } else if native_bin {
+        let full = trash_has_items();
         // Original compact trash-can drawing, not a copied XP logo or asset.
+        if full {
+            // Crumpled paper sheets peeking out when Trash is non-empty.
+            fill_rounded_rect(canvas, width, height, 39, 5, 13, 10, 2, 0xffff_fcf0);
+            fill_rounded_rect(canvas, width, height, 48, 4, 14, 11, 2, 0xfff3_f6ff);
+            fill_rect(canvas, width, height, 41, 8, 8, 1, 0xff8b_a4c4);
+            fill_rect(canvas, width, height, 50, 7, 9, 1, 0xff8b_a4c4);
+        }
         fill_rounded_rect(canvas, width, height, 35, 12, 34, 39, 5, 0xff48_719d);
         fill_rounded_rect(canvas, width, height, 37, 15, 30, 33, 4, 0xffd0_eaf8);
         fill_rect(canvas, width, height, 39, 18, 26, 28, 0xffac_d3e7);
@@ -16378,25 +16404,37 @@ fn paint_icon(
         fill_rect(canvas, width, height, 62, 20, 2, 23, 0xff79_accf);
         fill_rounded_rect(canvas, width, height, 32, 9, 40, 9, 4, 0xff41_6992);
         fill_rect(canvas, width, height, 35, 11, 34, 3, 0xffe7_f9ff);
-        fill_rect(canvas, width, height, 47, 6, 11, 4, 0xff90_bdd8);
+        if !full {
+            fill_rect(canvas, width, height, 47, 6, 11, 4, 0xff90_bdd8);
+        }
         fill_rect(canvas, width, height, 43, 46, 18, 2, 0xff76_a5c5);
     } else {
         fill_rounded_rect(canvas, width, height, 24, 4, 56, 48, 10, active);
     }
     // Classic XP desktop labels float directly above the wallpaper, with a
     // small dark text shadow instead of permanent translucent black pills.
-    // Selection alone receives a cobalt label background. Other recipes keep
-    // their existing contrast backplate, without changing icon hit geometry.
+    // Selection alone receives a cobalt label background (#316ac5) + dotted focus.
     if style.id == "xp-luna-columns" {
         if focused {
             fill_rounded_rect(canvas, width, height, 2, 58, 100, 26, 4, 0xd025_5ed3);
+            for dx in (3..101).step_by(2) {
+                fill_rect(canvas, width, height, dx, 58, 1, 1, 0xffff_ffdc);
+                fill_rect(canvas, width, height, dx, 83, 1, 1, 0xffff_ffdc);
+            }
+            for dy in (59..83).step_by(2) {
+                fill_rect(canvas, width, height, 2, dy, 1, 1, 0xffff_ffdc);
+                fill_rect(canvas, width, height, 101, dy, 1, 1, 0xffff_ffdc);
+            }
         }
     } else {
         fill_rounded_rect(canvas, width, height, 2, 58, 100, 26, 6, 0xb020_2c36);
     }
     if custom.is_none()
         && !native_bin
-        && !matches!(icon.action.as_str(), "computer" | "documents" | "network")
+        && !matches!(
+            icon.action.as_str(),
+            "computer" | "documents" | "network" | "internet"
+        )
     {
         draw_rice_text(
             canvas,

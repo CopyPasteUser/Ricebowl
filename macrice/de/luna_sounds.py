@@ -22,7 +22,7 @@ from pathlib import Path
 from . import preferences
 
 SOUNDS = Path(__file__).resolve().parents[2] / "assets" / "sounds" / "ricebowl-luna"
-EVENTS = ("startup", "logoff", "notify")
+EVENTS = ("startup", "logoff", "notify", "error", "recycle")
 PLAYERS = ("pw-play", "paplay")
 _FILE = "luna-sounds.json"
 _SAFE_PATH = re.compile(r"/[A-Za-z0-9._/+-]+")
