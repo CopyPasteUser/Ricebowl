@@ -20,8 +20,11 @@ from typing import Iterable, Sequence
 PROPERTY_SHEETS: dict[str, dict] = {
     "displays": {
         "title": "Display Properties",
-        "tabs": (("settings", "Settings"), ("layout", "Saved layout")),
-        "sections": {"Saved monitor layout": "layout"},
+        "tabs": (("settings", "Settings"), ("desktop", "Desktop"), ("layout", "Saved layout")),
+        "sections": {
+            "Desktop wallpaper": "desktop",
+            "Saved monitor layout": "layout",
+        },
     },
     "audio": {
         "title": "Sounds and Audio Devices Properties",
@@ -53,6 +56,16 @@ PROPERTY_SHEETS: dict[str, dict] = {
             "Settings for this power scheme": "schemes",
             "When the computer is idle": "advanced",
             "When the lid or power button is used": "advanced",
+        },
+    },
+    "timezone": {
+        "title": "Date and Time Properties",
+        "tabs": (("datetime", "Date & Time"), ("zone", "Time Zone")),
+        "sections": {
+            "Date and time": "datetime",
+            "Automatic clock synchronization": "datetime",
+            "Set local system date and time": "datetime",
+            "Search for a timezone": "zone",
         },
     },
 }

@@ -610,6 +610,70 @@ def set_bluetooth_connection(address: str, connected: bool, *, expected: bool,
     return after
 
 
+_BT_ADDR = re.compile(r"^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}\Z")
+
+
+def scan_bluetooth(seconds: int = 6) -> dict[str, Any]:
+    """Run a bounded BlueZ discovery scan via bluetoothctl and return updated devices."""
+    seconds = max(2, min(15, int(seconds)))
+    binary = shutil.which("bluetoothctl")
+    if not binary:
+        raise SettingsError("bluetoothctl is not installed")
+    before = bluetooth_snapshot()
+    if not before["powered"]:
+        raise SettingsError("Turn Bluetooth on before scanning for devices")
+    try:
+        subprocess.run((binary, "--timeout", str(seconds), "scan", "on"),
+                       stdin=subprocess.DEVNULL, capture_output=True,
+                       timeout=seconds + 6, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SettingsError("Bluetooth scan timed out or failed") from exc
+    return bluetooth_snapshot()
+
+
+def pair_bluetooth(address: str) -> dict[str, Any]:
+    """Pair, trust and connect a discovered Bluetooth device via bluetoothctl."""
+    if type(address) is not str or not _BT_ADDR.fullmatch(address):
+        raise SettingsError("Invalid Bluetooth device address")
+    binary = shutil.which("bluetoothctl")
+    if not binary:
+        raise SettingsError("bluetoothctl is not installed")
+    for verb in ("pair", "trust", "connect"):
+        try:
+            proc = subprocess.run((binary, verb, address),
+                                  stdin=subprocess.DEVNULL, capture_output=True,
+                                  text=True, timeout=20, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise SettingsError(f"Bluetooth {verb} timed out") from exc
+        if proc.returncode != 0 and verb == "pair":
+            detail = (proc.stderr or proc.stdout or "").strip()
+            if authorization.is_authorization_denial(detail):
+                raise SettingsDenied()
+            raise SettingsError("Bluetooth pairing failed; make sure the device is in pairing mode")
+    return bluetooth_snapshot()
+
+
+def remove_bluetooth(address: str) -> dict[str, Any]:
+    """Remove (unpair) a known Bluetooth device via bluetoothctl."""
+    if type(address) is not str or not _BT_ADDR.fullmatch(address):
+        raise SettingsError("Invalid Bluetooth device address")
+    binary = shutil.which("bluetoothctl")
+    if not binary:
+        raise SettingsError("bluetoothctl is not installed")
+    try:
+        proc = subprocess.run((binary, "remove", address),
+                              stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, timeout=12, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SettingsError("Removing Bluetooth device timed out") from exc
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()
+        if authorization.is_authorization_denial(detail):
+            raise SettingsDenied()
+        raise SettingsError("Could not remove Bluetooth device")
+    return bluetooth_snapshot()
+
+
 _LOGIND_ACTIONS = {
     "suspend": ("CanSuspend", "Suspend"),
     "poweroff": ("CanPowerOff", "PowerOff"),

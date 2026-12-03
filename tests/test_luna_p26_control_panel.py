@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_property_sheets_cover_display_sound_mouse_power():
-    assert set(cpl.PROPERTY_SHEETS) == {"displays", "audio", "input", "power"}
+    assert set(cpl.PROPERTY_SHEETS) == {"displays", "audio", "input", "power", "timezone"}
     for page, sheet in cpl.PROPERTY_SHEETS.items():
         keys = [key for key, _label in sheet["tabs"]]
         assert len(keys) >= 2 and len(keys) == len(set(keys)), page

@@ -22,7 +22,7 @@ from . import settings_instance
 from . import touch_settings
 from . import audio_devices, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
-from . import settings_backend as backend, wayland_displays
+from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live
 from . import ui_catalog
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
@@ -2137,21 +2137,53 @@ class RiceSpiceWindow:
                                  not powered, expected=powered,
                                  expected_adapter=inventory["adapter"]),
                              lambda _result: self.show_page("bluetooth")), primary=True)
+            if powered:
+                self._button("Scan for nearby devices (6 s)",
+                             lambda: self._background(
+                                 lambda: backend.scan_bluetooth(6),
+                                 lambda _result: self.show_page("bluetooth")))
             self._text("Known devices", css="ricespice-section")
             if not inventory["devices"]:
-                self._text("No known devices. Pairing is handled by a Bluetooth agent.",
+                self._text("No known devices. Click Scan to discover nearby Bluetooth devices.",
                            css="ricespice-note")
             for device in inventory["devices"]:
-                state = "connected" if device["connected"] else "disconnected"
+                if device["connected"]:
+                    state = _("connected")
+                elif device["paired"]:
+                    state = _("disconnected")
+                else:
+                    state = _("not paired")
                 self._text(f"{device['label']} · {state}")
-                if device["paired"] and powered:
-                    self._button("Disconnect" if device["connected"] else "Connect",
-                                 lambda d=device: self._background(
-                                     lambda: backend.set_bluetooth_connection(
-                                         d["address"], not d["connected"],
-                                         expected=d["connected"],
-                                         expected_adapter=inventory["adapter"]),
-                                     lambda _result: self.show_page("bluetooth")))
+                if powered:
+                    row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+                    if device["paired"]:
+                        conn_btn = self.Gtk.Button(
+                            label=_("Disconnect" if device["connected"] else "Connect"))
+                        conn_btn.connect(
+                            "clicked",
+                            lambda _w, d=device: self._background(
+                                lambda: backend.set_bluetooth_connection(
+                                    d["address"], not d["connected"],
+                                    expected=d["connected"],
+                                    expected_adapter=inventory["adapter"]),
+                                lambda _result: self.show_page("bluetooth")))
+                        rem_btn = self.Gtk.Button(label=_("Remove"))
+                        rem_btn.connect(
+                            "clicked",
+                            lambda _w, d=device: self._background(
+                                lambda: backend.remove_bluetooth(d["address"]),
+                                lambda _result: self.show_page("bluetooth")))
+                        row.pack_start(conn_btn, False, False, 0)
+                        row.pack_start(rem_btn, False, False, 0)
+                    else:
+                        pair_btn = self.Gtk.Button(label=_("Pair and connect"))
+                        pair_btn.connect(
+                            "clicked",
+                            lambda _w, d=device: self._background(
+                                lambda: backend.pair_bluetooth(d["address"]),
+                                lambda _result: self.show_page("bluetooth")))
+                        row.pack_start(pair_btn, False, False, 0)
+                    self.content.pack_start(row, False, False, 0)
             self._show_content()
 
         self._background(backend.bluetooth_snapshot, present)
@@ -2929,6 +2961,133 @@ class RiceSpiceWindow:
                         lambda change: self._display_confirmation(change))
 
                 self._button("Try settings on " + output.name, try_change, primary=True)
+
+            self._text("Desktop wallpaper", css="ricespice-section")
+            self._text("Choose a bundled original wallpaper or your own image file. "
+                       "Changes apply immediately to this RiceBowl session and are remembered "
+                       "for future logins without changing XFCE.", css="ricespice-note")
+            wp_override = wallpaper_prefs.load()
+            bundled = wallpaper_prefs.bundled_wallpapers()
+            wp_state = {
+                "path": wp_override["path"] if wp_override else (
+                    str(bundled[0][2]) if bundled else ""),
+                "mode": wp_override["mode"] if wp_override else "fill",
+            }
+            wp_thumb = self.Gtk.Image()
+            wp_thumb.set_halign(self.Gtk.Align.START)
+            wp_path_label = self._label(
+                Path(wp_state["path"]).name if wp_state["path"] else _("Rice default"),
+                css="ricespice-note")
+
+            def _update_wp_thumb(img_path: str):
+                if not img_path or not Path(img_path).is_file():
+                    wp_thumb.clear()
+                    return
+                try:
+                    from gi.repository import GdkPixbuf
+                    pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(img_path, 240, 135, True)
+                    wp_thumb.set_from_pixbuf(pix)
+                except Exception:
+                    wp_thumb.clear()
+
+            _update_wp_thumb(wp_state["path"])
+            self.content.pack_start(wp_thumb, False, False, 4)
+            self.content.pack_start(wp_path_label, False, False, 0)
+
+            wp_combo = self.Gtk.ComboBoxText()
+            wp_combo.get_accessible().set_name(_("Desktop wallpaper"))
+            for _stem, label, path in bundled:
+                wp_combo.append(str(path), label)
+            if wp_state["path"] and not any(str(p) == wp_state["path"] for _, _, p in bundled):
+                wp_combo.append(wp_state["path"], Path(wp_state["path"]).name)
+            if wp_state["path"]:
+                wp_combo.set_active_id(wp_state["path"])
+            self.content.pack_start(wp_combo, False, False, 0)
+
+            def _on_wp_combo_changed(combo):
+                chosen = combo.get_active_id()
+                if chosen:
+                    wp_state["path"] = chosen
+                    wp_path_label.set_text(Path(chosen).name)
+                    _update_wp_thumb(chosen)
+
+            wp_combo.connect("changed", _on_wp_combo_changed)
+
+            wp_mode_combo = self.Gtk.ComboBoxText()
+            wp_mode_combo.get_accessible().set_name(_("Wallpaper position"))
+            wp_mode_labels = (
+                ("fill", _("Fill screen")),
+                ("fit", _("Fit inside screen")),
+                ("stretch", _("Stretch")),
+                ("center", _("Center")),
+                ("tile", _("Tile")),
+            )
+            for mid, mlabel in wp_mode_labels:
+                wp_mode_combo.append(mid, mlabel)
+            wp_mode_combo.set_active_id(wp_state["mode"])
+            self.content.pack_start(wp_mode_combo, False, False, 0)
+
+            def _browse_wallpaper():
+                dialog = self.Gtk.FileChooserDialog(
+                    title=_("Choose wallpaper image"),
+                    transient_for=self.window,
+                    action=self.Gtk.FileChooserAction.OPEN,
+                )
+                dialog.add_buttons(
+                    _("Cancel"), self.Gtk.ResponseType.CANCEL,
+                    _("Open"), self.Gtk.ResponseType.OK,
+                )
+                flt = self.Gtk.FileFilter()
+                flt.set_name(_("Images (PNG, JPEG, WebP)"))
+                for pat in ("*.png", "*.jpg", "*.jpeg", "*.webp", "*.PNG", "*.JPG", "*.JPEG", "*.WEBP"):
+                    flt.add_pattern(pat)
+                dialog.add_filter(flt)
+                chosen = dialog.get_filename() if dialog.run() == self.Gtk.ResponseType.OK else None
+                dialog.destroy()
+                if chosen:
+                    wp_state["path"] = chosen
+                    wp_combo.append(chosen, Path(chosen).name)
+                    wp_combo.set_active_id(chosen)
+                    wp_path_label.set_text(Path(chosen).name)
+                    _update_wp_thumb(chosen)
+
+            def _apply_wallpaper(reset: bool = False):
+                chosen_path = None if reset else (wp_state["path"] or None)
+                chosen_mode = wp_mode_combo.get_active_id() or "fill"
+
+                def work():
+                    wallpaper_prefs.save(chosen_path, chosen_mode)
+                    if os.environ.get("RICEBOWL_DE_LIVE") == "1":
+                        try:
+                            resp = live.request("reload-wallpaper")
+                            if not resp.get("ok"):
+                                return "saved-next-login"
+                            return "applied-live"
+                        except (OSError, ValueError, live.LiveError):
+                            return "saved-next-login"
+                    return "saved-next-login"
+
+                def done(status):
+                    if status == "applied-live":
+                        self._state("Wallpaper applied immediately")
+                    else:
+                        self._state("Wallpaper saved for the next RiceBowl login")
+
+                self._background(work, done)
+
+            wp_actions = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+            browse_btn = self.Gtk.Button(label=_("Browse image…"))
+            browse_btn.connect("clicked", lambda _w: _browse_wallpaper())
+            apply_wp_btn = self.Gtk.Button(label=_("Apply wallpaper now"))
+            apply_wp_btn.get_style_context().add_class("suggested-action")
+            apply_wp_btn.connect("clicked", lambda _w: _apply_wallpaper(False))
+            reset_wp_btn = self.Gtk.Button(label=_("Use rice default"))
+            reset_wp_btn.connect("clicked", lambda _w: _apply_wallpaper(True))
+            wp_actions.pack_start(browse_btn, False, False, 0)
+            wp_actions.pack_start(apply_wp_btn, False, False, 0)
+            wp_actions.pack_start(reset_wp_btn, False, False, 0)
+            self.content.pack_start(wp_actions, False, False, 0)
+
             self._text("Saved monitor layout", css="ricespice-section")
             self._text("Save the current arrangement as a private preset. At every "
                        "RiceBowl login it is re-applied before the panel starts when "
@@ -3027,6 +3186,23 @@ class RiceSpiceWindow:
             notice = getattr(self, "_timezone_notice", None)
             self._timezone_notice = None
             self._state((notice + " · " if notice else "") + "System timezone: " + current)
+            self._text("Date and time", css="ricespice-section")
+            from datetime import datetime
+            clock_label = self._label(
+                datetime.now().strftime("%d.%m.%Y · %H:%M:%S"), css="ricespice-section")
+            self.content.pack_start(clock_label, False, False, 0)
+            calendar = self.Gtk.Calendar()
+            calendar.set_halign(self.Gtk.Align.START)
+            self.content.pack_start(calendar, False, False, 4)
+            tick_gen = self.generation
+
+            def _tick_clock():
+                if self.generation != tick_gen or self.page != "timezone":
+                    return False
+                clock_label.set_text(datetime.now().strftime("%d.%m.%Y · %H:%M:%S"))
+                return True
+
+            self.GLib.timeout_add_seconds(1, _tick_clock)
             self._text("Automatic clock synchronization", css="ricespice-section")
             ntp = snapshot["ntp"]
             if ntp is None:

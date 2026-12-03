@@ -1038,6 +1038,32 @@ class _LiveSwitch:
             old_panel, self.panel = self.panel, new_panel
             _stop_process(old_panel)
             return {**self.status(), "changed": True}
+        if action == "reload-wallpaper":
+            if any(value is not None for value in (token, digest, expected)):
+                raise LiveError("Wallpaper reload takes no change options", code="invalid_live_request")
+            wallpaper_binary = self.which("swaybg")
+            if not wallpaper_binary:
+                raise LiveError("Wallpaper component (swaybg) is unavailable",
+                                code="component_unavailable")
+            from . import wallpaper_prefs
+            default_wp = recipes.wallpaper_path(recipes.load(self.active))
+            chosen_wp, wp_mode = wallpaper_prefs.resolve(default_wp)
+            if not chosen_wp.is_file():
+                raise LiveError("Selected wallpaper image is missing", code="component_unavailable")
+            try:
+                new_wp = self.spawn(
+                    [wallpaper_binary, "--image", str(chosen_wp), "--mode", wp_mode],
+                    env=self.env)
+            except OSError as exc:
+                raise LiveError("Could not start wallpaper renderer",
+                                code="component_failed") from exc
+            time.sleep(0.15)
+            if new_wp.poll() is not None:
+                raise LiveError("Wallpaper renderer exited immediately", code="component_failed")
+            old_wp, self.wallpaper = self.wallpaper, new_wp
+            if old_wp is not None:
+                _stop_process(old_wp)
+            return {**self.status(), "changed": True}
         if expected is not None and expected != self.active:
             raise LiveError("Active rice changed; review again", code="selection_conflict")
         if action == "restore":
@@ -1326,11 +1352,13 @@ def shell(
                         "refusing an unprotected desktop.")
 
             swaybg = which("swaybg")
+            from . import wallpaper_prefs
             from .recipes import load, wallpaper_path
-            wallpaper = wallpaper_path(load(selected or "classic"))
+            wallpaper, wallpaper_mode = wallpaper_prefs.resolve(
+                wallpaper_path(load(selected or "classic")))
             if swaybg and wallpaper.is_file():
                 wallpaper_process = _spawn_optional_process(
-                    "wallpaper", [swaybg, "--image", str(wallpaper), "--mode", "fill"],
+                    "wallpaper", [swaybg, "--image", str(wallpaper), "--mode", wallpaper_mode],
                     env=env, spawn=spawn, background=background)
             elif not swaybg:
                 # The wallpaper is drawn by swaybg, not by RicePlate. Never leave
