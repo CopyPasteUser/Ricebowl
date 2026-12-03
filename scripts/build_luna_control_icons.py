@@ -121,6 +121,21 @@ TASK_BADGES = {
 }
 
 
+# Tasks whose visual identity differs from their parent category object (P2-7):
+# video-display belongs to the Hardware category, whose base is a printer, so
+# it uses a clean monitor base instead of painting a printer behind the badge.
+TASK_BASE_OVERRIDES = {
+    "video-display": '''
+<rect x="6" y="7" width="46" height="35" rx="4" fill="url(#steel)" stroke="#4c6482" stroke-width="2"/>
+<rect x="10" y="11" width="38" height="27" rx="2" fill="url(#screen)" stroke="#2b5a94" stroke-width="1.5"/>
+<path d="M12 14h34v6H12z" fill="#ffffff" opacity=".28"/>
+<path d="M13 31q10-7 18-2t14-3v9H13z" fill="#51b44b" opacity=".88"/>
+<rect x="24" y="42" width="10" height="7" fill="url(#steel)" stroke="#4c6482" stroke-width="1.5"/>
+<rect x="16" y="49" width="26" height="5" rx="2" fill="url(#steel)" stroke="#4c6482" stroke-width="1.5"/>
+''',
+}
+
+
 def _svg(title, artwork):
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
             '<title>RiceBowl XP Control Panel: ' + title + '</title>'
@@ -139,10 +154,11 @@ def generate():
     categories = {name: icon.removeprefix("ricehub-luna-cp-")
                   for name, icon, _tools, _detail in LUNA_CATEGORIES}
     for name, tasks in LUNA_TASKS.items():
-        base = ART[categories[name]]
+        category_base = ART[categories[name]]
         for _label, icon, _tools, _detail in tasks:
             if icon not in TASK_BADGES:
                 raise ValueError("Luna Control Panel badge missing: " + icon)
+            base = TASK_BASE_OVERRIDES.get(icon, category_base)
             badge = ('<circle cx="49" cy="49" r="14" fill="#fffdf0" '
                      'stroke="#9aacc4" stroke-width="1.6"/>' + TASK_BADGES[icon])
             (ICON_DIR / f"ricehub-luna-task-{icon}.svg").write_text(

@@ -99,8 +99,7 @@ LUNA_ICON_FILES = {
     "appearance": "ricehub-luna-cp-appearance.svg",
     "network": "ricehub-luna-cp-network.svg",
     "audio": "ricehub-luna-cp-audio.svg",
-    # The generated video-display SVG depicts a printer; the monitor icon is used.
-    "displays": "ricehub-luna-task-preferences-desktop-wallpaper.svg",
+    "displays": "ricehub-luna-task-video-display.svg",
     "input": "ricehub-luna-task-input-mouse.svg",
     "bluetooth": "ricehub-luna-task-bluetooth.svg",
     "power": "ricehub-luna-task-battery.svg",
@@ -1251,20 +1250,72 @@ class RiceSpiceWindow:
                 notebook.set_current_page(sheet["restore"])
             sheet["restore"] = None
 
-    def _luna_icon(self, key: str, pixels: int):
-        """Load bundled XP-style SVGs; fall back safely if packaging is incomplete."""
+    def _luna_icon_surface(self, key: str, pixels: int, scale: int):
+        """Render a Luna Control Panel icon sharply at `pixels * scale` into a Cairo surface (P2-7)."""
+        from gi.repository import Gdk, GdkPixbuf
+        scale = max(1, int(scale))
+        cache_key = (key, pixels, scale)
+        surface = self._luna_icon_cache.get(cache_key)
+        if surface is not None:
+            return surface
+        filename = LUNA_ICON_FILES[key]
+        asset = LUNA_ICON_DIR / filename
+        target = pixels * scale
+        pixbuf = None
         try:
-            from gi.repository import GdkPixbuf
-            cache_key = (key, pixels)
-            pixbuf = self._luna_icon_cache.get(cache_key)
-            if pixbuf is None:
-                asset = LUNA_ICON_DIR / LUNA_ICON_FILES[key]
-                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-                    str(asset), pixels, pixels, True)
-                self._luna_icon_cache[cache_key] = pixbuf
-            return self.Gtk.Image.new_from_pixbuf(pixbuf)
+            pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                str(asset), target, target, True)
+        except (OSError, self.GLib.Error):
+            # Fallback to bundled fixed-size PNG renditions when librsvg pixbuf loader is absent.
+            theme_root = LUNA_ICON_DIR.parent.parent
+            stem = Path(filename).stem
+            sizes = (16, 24, 32, 48)
+            ordered = [s for s in sizes if s >= target] + [s for s in reversed(sizes) if s < target]
+            for edge in ordered:
+                candidate = theme_root / f"{edge}x{edge}" / "apps" / f"{stem}.png"
+                if candidate.is_file():
+                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                        str(candidate), target, target, True)
+                    break
+        if pixbuf is None:
+            raise OSError(f"Unable to load Luna icon {filename}")
+        try:
+            surface = Gdk.cairo_surface_create_from_pixbuf(pixbuf, scale, None)
+            self._luna_icon_cache[cache_key] = ("surface", surface)
+            return ("surface", surface)
+        except TypeError:
+            # Host lacks python3-gi-cairo: fall back to logical-size pixbuf.
+            if scale > 1:
+                pixbuf = pixbuf.scale_simple(pixels, pixels, GdkPixbuf.InterpType.BILINEAR) or pixbuf
+            self._luna_icon_cache[cache_key] = ("pixbuf", pixbuf)
+            return ("pixbuf", pixbuf)
+
+    def _luna_icon(self, key: str, pixels: int):
+        """Load bundled XP-style icons at native display scale; fall back safely if incomplete."""
+        try:
+            scale = max(1, int(self.window.get_scale_factor()))
+            kind, value = self._luna_icon_surface(key, pixels, scale)
+            image = (
+                self.Gtk.Image.new_from_surface(value)
+                if kind == "surface"
+                else self.Gtk.Image.new_from_pixbuf(value)
+            )
+
+            def _refresh_scale(widget, _param):
+                new_scale = max(1, int(widget.get_scale_factor()))
+                try:
+                    k, v = self._luna_icon_surface(key, pixels, new_scale)
+                    if k == "surface":
+                        widget.set_from_surface(v)
+                    else:
+                        widget.set_from_pixbuf(v)
+                except (KeyError, OSError, ImportError, self.GLib.Error):
+                    pass
+
+            image.connect("notify::scale-factor", _refresh_scale)
+            return image
         except (KeyError, OSError, ImportError, self.GLib.Error):
-            # An unavailable SVG loader cannot block access to system settings.
+            # An unavailable loader cannot block access to system settings.
             return self.Gtk.Image.new_from_icon_name(
                 LUNA_ICONS[key], self.Gtk.IconSize.DIALOG if pixels > 24
                 else self.Gtk.IconSize.MENU)

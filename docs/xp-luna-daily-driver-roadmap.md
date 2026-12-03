@@ -691,6 +691,24 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
   `smoke_sg1_interaction_labwc.sh` stage 5a to test the Luna clock context menu
   across output removal. **Open:** live audio/Wi-Fi slider & list captures on a
   host with PipeWire/NetworkManager; physical-device check (P3-5).
+* P2-7, 2026-12-03: done in software. Icon theme cleanup (`assets/icons/RiceHub-Luna-Icons/`,
+  `scripts/build_luna_control_icons.py`, `scripts/build_luna_icon_pngs.py`,
+  `macrice/de/settings.py`, `components/riceplate-wayland/src/app_icons.rs`):
+  `scalable/places/folder.svg` is now a plain XP-style yellow manila folder
+  without a blue tile (matching `folder-documents.svg`); `ricehub-luna-task-video-display.svg`
+  now uses a dedicated XP monitor base instead of the hardware printer base
+  (`settings.py` and `icon-provenance.json` updated to use it directly);
+  reproducible `scripts/build_luna_icon_pngs.py` rendered 232 fixed-size PNG
+  renditions (`16x16`, `24x24`, `32x32`, `48x48` for `apps` and `places`,
+  declared in `index.theme`); Control Panel `_luna_icon` now renders at
+  `pixels * scale_factor` into a scale-aware Cairo surface (`Gdk.cairo_surface_create_from_pixbuf`)
+  with `notify::scale-factor` refresh and PNG/non-cairo fallbacks so 18 px
+  sidebar icons stay sharp at scale 1.5/2; `app_icons.rs` resolves SVG-only
+  app icons via bounded `rsvg-convert` fallback when no PNG exists (cached).
+  Tested: Rust unit tests (803/803 incl. `svg_only_app_icons_resolve_and_rasterize`),
+  `cargo fmt --check`, and `pytest tests/test_xp_luna.py tests/test_luna_p26_control_panel.py tests/test_luna_appearance.py`
+  (42 passed, 1 skipped). **Open:** Thunar capture and physical-device HiDPI
+  visual check (P3-2).
 
 ### Phase 3: hardware sign-off (owner time, ThinkPad X1 Yoga Gen 2)
 

@@ -25,8 +25,8 @@
    "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
   },
   "displays": {
-   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-preferences-desktop-wallpaper.svg",
-   "sha256": "161b4bce57ced667c36380c893a6600afe53265145c573945320bc7f6cc8f201",
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-video-display.svg",
+   "sha256": "b5de811c962a909891e89541118854047e445524b499b97dbde844980ddc160b",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_luna_control_icons.py",
    "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
@@ -130,6 +130,5 @@
    "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
   }
  },
- "captures": "Real GTK Control Panel (LANG=de_DE.UTF-8) on headless labwc 0.7.1 (pixman), grim full-output; 1024x768@1 and 2560x1440@1.5. Sandbox has no audio server, power-profile service, wlopm or RiceBowl session env, so those tabs show their honest unavailable states.",
- "known_issue": "ricehub-luna-task-video-display.svg (generator output) depicts a printer; Display uses the monitor icon ricehub-luna-task-preferences-desktop-wallpaper.svg instead."
+ "captures": "Real GTK Control Panel (LANG=de_DE.UTF-8) on headless labwc 0.7.1 (pixman), grim full-output; 1024x768@1 and 2560x1440@1.5. Sandbox has no audio server, power-profile service, wlopm or RiceBowl session env, so those tabs show their honest unavailable states."
 }

@@ -158,7 +158,8 @@ pub fn start_icon_in(
     let name = read_icon(desktop_file, None)?;
     let path = if name.starts_with('/') {
         let path = PathBuf::from(&name);
-        (path.extension().is_some_and(|e| e == "png") && path.is_file()).then_some(path)
+        (path.extension().is_some_and(|e| e == "png" || e == "svg") && path.is_file())
+            .then_some(path)
     } else if name.contains('/') || name.contains("..") {
         None
     } else {
@@ -173,8 +174,19 @@ pub fn start_icon_in(
                     .map(|dir| dir.join("pixmaps").join(format!("{name}.png")))
                     .find(|path| path.is_file())
             })
+            .or_else(|| {
+                candidates
+                    .iter()
+                    .find_map(|candidate| theme_svg(candidate, icon_dirs))
+            })
+            .or_else(|| {
+                data_dirs
+                    .iter()
+                    .map(|dir| dir.join("pixmaps").join(format!("{name}.svg")))
+                    .find(|path| path.is_file())
+            })
     }?;
-    let (rgba, n) = decode_png(&path)?;
+    let (rgba, n) = decode_icon(&path, size)?;
     Some(Bitmap {
         size,
         rgba: resample(&rgba, n, size as usize),
@@ -196,6 +208,23 @@ fn theme_png_for(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<PathBuf
                 if path.is_file() {
                     return Some(path);
                 }
+            }
+        }
+    }
+    None
+}
+
+/// Scalable SVG fallback in XDG themes when no PNG rendition exists (P2-7).
+fn theme_svg(name: &str, icon_dirs: &[PathBuf]) -> Option<PathBuf> {
+    for theme in THEMES {
+        for root in icon_dirs {
+            let path = root
+                .join(theme)
+                .join("scalable")
+                .join("apps")
+                .join(format!("{name}.svg"));
+            if path.is_file() {
+                return Some(path);
             }
         }
     }
@@ -293,7 +322,8 @@ pub fn resolve(app_id: &str, data_dirs: &[PathBuf], icon_dirs: &[PathBuf]) -> Op
     let icon = desktop_icon(app_id, data_dirs).unwrap_or_else(|| app_id.to_string());
     if icon.starts_with('/') {
         let path = PathBuf::from(&icon);
-        return (path.extension().is_some_and(|e| e == "png") && path.is_file()).then_some(path);
+        return (path.extension().is_some_and(|e| e == "png" || e == "svg") && path.is_file())
+            .then_some(path);
     }
     if icon.contains('/') || icon.contains("..") || icon.is_empty() {
         return None;
@@ -304,9 +334,21 @@ pub fn resolve(app_id: &str, data_dirs: &[PathBuf], icon_dirs: &[PathBuf]) -> Op
             return Some(path);
         }
     }
-    data_dirs
+    if let Some(path) = data_dirs
         .iter()
         .map(|dir| dir.join("pixmaps").join(format!("{icon}.png")))
+        .find(|path| path.is_file())
+    {
+        return Some(path);
+    }
+    for name in [icon.as_str(), lower.as_str()] {
+        if let Some(path) = theme_svg(name, icon_dirs) {
+            return Some(path);
+        }
+    }
+    data_dirs
+        .iter()
+        .map(|dir| dir.join("pixmaps").join(format!("{icon}.svg")))
         .find(|path| path.is_file())
 }
 
@@ -392,12 +434,42 @@ fn read_icon(path: &Path, wm_class: Option<&str>) -> Option<String> {
 }
 
 pub fn load_png(path: &Path) -> Option<Icon> {
-    let (rgba, n) = decode_png(path)?;
+    let (rgba, n) = decode_icon(path, SIZE * 2)?;
     Some(Icon {
         rgba: downscale(&rgba, n, SIZE as usize),
         rgba_2x: downscale(&rgba, n, SIZE as usize * 2),
         generic: false,
     })
+}
+
+/// Decode a PNG directly, or rasterize a bounded `.svg` at `edge` px via
+/// `rsvg-convert` when installed (P2-7).
+fn decode_icon(path: &Path, edge: u32) -> Option<(Vec<u8>, usize)> {
+    if path.extension().is_some_and(|e| e == "svg") {
+        return render_svg(path, edge.clamp(START_MIN, START_MAX));
+    }
+    decode_png(path)
+}
+
+/// Bounded SVG rasterization via `rsvg-convert`; returns `None` cleanly if the
+/// helper is absent or the file exceeds `MAX_FILE_BYTES`.
+fn render_svg(path: &Path, edge: u32) -> Option<(Vec<u8>, usize)> {
+    let meta = fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
+        return None;
+    }
+    let edge_str = edge.to_string();
+    let output = std::process::Command::new("rsvg-convert")
+        .args(["-w", &edge_str, "-h", &edge_str, "-f", "png"])
+        .arg(path)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() || output.stdout.len() as u64 > MAX_FILE_BYTES {
+        return None;
+    }
+    decode_png_bytes(&output.stdout)
 }
 
 /// Bounded PNG decode to straight-alpha RGBA; `(pixels, side)`.
@@ -406,8 +478,12 @@ fn decode_png(path: &Path) -> Option<(Vec<u8>, usize)> {
     if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
         return None;
     }
-    let file = fs::File::open(path).ok()?;
-    let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
+    let bytes = fs::read(path).ok()?;
+    decode_png_bytes(&bytes)
+}
+
+fn decode_png_bytes(bytes: &[u8]) -> Option<(Vec<u8>, usize)> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().ok()?;
     let info = reader.info();
@@ -753,5 +829,43 @@ mod tests {
         // Out-of-range sizes are refused before any disk access.
         assert!(start_icon(missing, 0).is_none());
         assert!(start_icon(missing, START_MAX + 1).is_none());
+    }
+
+    #[test]
+    fn svg_only_app_icons_resolve_and_rasterize() {
+        let root = temp();
+        let apps = root.join("applications");
+        let svg_dir = root.join("icons/hicolor/scalable/apps");
+        fs::create_dir_all(&apps).unwrap();
+        fs::create_dir_all(&svg_dir).unwrap();
+        let desktop = apps.join("svg-only.desktop");
+        fs::write(&desktop, "[Desktop Entry]\nName=SVG App\nIcon=svg-only\n").unwrap();
+        let svg = svg_dir.join("svg-only.svg");
+        fs::write(
+            &svg,
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#22aa44"/></svg>"##,
+        )
+        .unwrap();
+        let data_dirs = vec![root.clone()];
+        let icon_dirs = vec![root.join("icons")];
+        assert_eq!(
+            resolve("svg-only", &data_dirs, &icon_dirs),
+            Some(svg.clone())
+        );
+        if std::process::Command::new("rsvg-convert")
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success())
+        {
+            let task = load_png(&svg).expect("task SVG rasterized");
+            assert!(!task.generic);
+            assert_eq!(task.rgba.len(), (SIZE * SIZE * 4) as usize);
+            assert!(task.rgba[1] > 140 && task.rgba[3] == 255);
+            let bmp =
+                start_icon_in(&desktop, 32, &data_dirs, &icon_dirs).expect("start SVG rasterized");
+            assert_eq!(bmp.size, 32);
+            assert!(bmp.rgba[1] > 140 && bmp.rgba[3] == 255);
+        }
+        let _ = fs::remove_dir_all(&root);
     }
 }
