@@ -4228,6 +4228,62 @@ impl RicePlate {
             .ok();
     }
 
+    fn tooltip_text(&self, target: panel_tooltip::Target) -> Option<String> {
+        let raw = match target {
+            panel_tooltip::Target::Start | panel_tooltip::Target::Clock => {
+                panel_tooltip::text(target, Local::now().date_naive())
+            }
+            panel_tooltip::Target::Action(index) => {
+                let action = self.recipe.actions.get(index as usize)?;
+                ui_language::t(&action.label).to_owned()
+            }
+            panel_tooltip::Target::Task(index) => {
+                let groups = self.grouped_tasks();
+                let group = groups.get(index)?;
+                if group.members.len() > 1 {
+                    format!("{} ({})", group.label, group.members.len())
+                } else {
+                    group.label.clone()
+                }
+            }
+            panel_tooltip::Target::Status(widget) => match widget {
+                Widget::Audio => match self.system_status.audio {
+                    Audio::Volume(percent) => {
+                        format!("{}: {}%", ui_language::t("Volume"), percent)
+                    }
+                    Audio::Muted => {
+                        format!("{}: {}", ui_language::t("Volume"), ui_language::t("Muted"))
+                    }
+                    Audio::Unavailable => ui_language::t("Volume").to_owned(),
+                },
+                Widget::Network => ui_language::t("Wireless Network Connection").to_owned(),
+                Widget::Battery => match power::Detail::current() {
+                    Some(detail) => format!("{}: {}%", ui_language::t("Battery"), detail.percent),
+                    None => ui_language::t("Battery").to_owned(),
+                },
+                Widget::Bluetooth => ui_language::t("Bluetooth").to_owned(),
+                Widget::Keyboard => match self.layout_state.as_ref() {
+                    Some(state) => format!(
+                        "{}: {}",
+                        ui_language::t("Keyboard layout"),
+                        luna_keyboard::label(&state.active)
+                    ),
+                    None => ui_language::t("Keyboard layout").to_owned(),
+                },
+                _ => return None,
+            },
+            panel_tooltip::Target::Tray(slot) => {
+                if let Some(item) = self.tray_state.item_at(slot) {
+                    item.title.clone()
+                } else {
+                    return None;
+                }
+            }
+        };
+        let clamped = panel_tooltip::clamp_text(raw.trim());
+        (!clamped.is_empty()).then_some(clamped)
+    }
+
     fn show_tooltip(
         &mut self,
         target: panel_tooltip::Target,
@@ -4254,7 +4310,9 @@ impl RicePlate {
         let Some((output_width, output_height)) = self.logical_output_size(&output) else {
             return;
         };
-        let text = panel_tooltip::text(target, Local::now().date_naive());
+        let Some(text) = self.tooltip_text(target) else {
+            return;
+        };
         let width = panel_tooltip::width(
             text_render::rice_text_width(&text, &self.recipe),
             output_width,

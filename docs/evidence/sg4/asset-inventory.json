@@ -15178,8 +15178,8 @@
   },
   {
    "path": "assets/themes/RiceHub-Luna/gtk-3.0/gtk.css",
-   "sha256": "bbe064665be43d44360ddb28f64ac4eded515f3da1d63e66c9acab37f28cf6d0",
-   "size": 8917,
+   "sha256": "b46ff0e9e54279f67ce4a8e14849dd6a5386e2a61bad2bcd1a45bf9d619fafd6",
+   "size": 8108,
    "category": "gtk-theme",
    "rices": [
     "winxp"
@@ -15194,8 +15194,8 @@
   },
   {
    "path": "assets/themes/RiceHub-Luna/gtk-4.0/gtk.css",
-   "sha256": "aa3911b4dbff114dfc8ff0e3ad4281dfd3a27fd772a6cd23cc6115541bc7a936",
-   "size": 3561,
+   "sha256": "2dec45e88e8dff85f92733f8cf3e5fe2a6a83f9e1924c55b730663e6ed61731f",
+   "size": 4131,
    "category": "gtk-theme",
    "rices": [
     "winxp"

@@ -1,8 +1,9 @@
-//! XP Luna taskbar tooltips (Start button, clock). Pure policy only: which
-//! panel target has a tooltip, its text and its geometry. The shell shows one
-//! on a one-shot calloop timer (no polling) and drops it on leave or click.
+//! XP Luna taskbar tooltips (Start button, Quick Launch, Task buttons,
+//! Tray icons, Clock). Pure policy only: which panel target has a tooltip,
+//! its text and its geometry. The shell shows one on a one-shot calloop timer
+//! (no polling) and drops it on leave or click.
 
-use crate::recipe::Hit;
+use crate::recipe::{Hit, Widget};
 use crate::ui_language::Language;
 use chrono::NaiveDate;
 use std::time::Duration;
@@ -11,20 +12,32 @@ use std::time::Duration;
 pub const DELAY: Duration = Duration::from_millis(500);
 pub const HEIGHT: u32 = 22;
 pub const PAD_X: u32 = 6;
-const MAX_TEXT: usize = 64;
+pub const MAX_TEXT: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
     Start,
     Clock,
+    Action(u8),
+    Task(usize),
+    Status(Widget),
+    Tray(usize),
 }
 
 pub fn target(hit: Option<Hit>) -> Option<Target> {
     match hit? {
         Hit::Launcher => Some(Target::Start),
         Hit::Clock => Some(Target::Clock),
-        _ => None,
+        Hit::Action(index) => Some(Target::Action(index)),
+        Hit::Task(index) => Some(Target::Task(index)),
+        Hit::Status(widget) => Some(Target::Status(widget)),
+        Hit::Tray(slot) => Some(Target::Tray(slot)),
+        Hit::PreviousTasks | Hit::NextTasks => None,
     }
+}
+
+pub fn clamp_text(raw: &str) -> String {
+    raw.chars().take(MAX_TEXT).collect()
 }
 
 /// "Monday, November 30, 2026" / "Montag, 30. November 2026": the shell's
@@ -38,13 +51,22 @@ pub fn text(target: Target, today: NaiveDate) -> String {
 }
 
 pub fn text_in(language: Language, target: Target, today: NaiveDate) -> String {
-    match target {
+    let raw = match target {
         Target::Start => language.tr("Click here to begin").to_owned(),
         Target::Clock => clock_text(language, today),
-    }
-    .chars()
-    .take(MAX_TEXT)
-    .collect()
+        Target::Action(_) => String::new(),
+        Target::Task(_) => String::new(),
+        Target::Status(widget) => match widget {
+            Widget::Audio => language.tr("Volume").to_owned(),
+            Widget::Network => language.tr("Wireless Network Connection").to_owned(),
+            Widget::Bluetooth => language.tr("Bluetooth").to_owned(),
+            Widget::Battery => language.tr("Battery").to_owned(),
+            Widget::Keyboard => language.tr("Keyboard layout").to_owned(),
+            _ => String::new(),
+        },
+        Target::Tray(_) => String::new(),
+    };
+    clamp_text(&raw)
 }
 
 /// Surface width for a measured text width, bounded to the output.
@@ -66,11 +88,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_start_and_clock_have_tooltips() {
+    fn start_clock_actions_tasks_and_tray_have_targets() {
         assert_eq!(target(Some(Hit::Launcher)), Some(Target::Start));
         assert_eq!(target(Some(Hit::Clock)), Some(Target::Clock));
-        assert_eq!(target(Some(Hit::Task(0))), None);
-        assert_eq!(target(Some(Hit::Tray(1))), None);
+        assert_eq!(target(Some(Hit::Action(0))), Some(Target::Action(0)));
+        assert_eq!(target(Some(Hit::Task(2))), Some(Target::Task(2)));
+        assert_eq!(
+            target(Some(Hit::Status(Widget::Audio))),
+            Some(Target::Status(Widget::Audio))
+        );
+        assert_eq!(target(Some(Hit::Tray(1))), Some(Target::Tray(1)));
+        assert_eq!(target(Some(Hit::PreviousTasks)), None);
         assert_eq!(target(None), None);
     }
 

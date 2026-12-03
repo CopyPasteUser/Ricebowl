@@ -1,123 +1,72 @@
-/* RiceBowl 0.7: RiceHub-Luna GTK3 theme, original artwork. */
-@define-color theme_bg_color #e9f2ff;
-@define-color theme_fg_color #123c79;
+/* RiceBowl: RiceHub-Luna GTK3 theme (XP-Luna), original artwork. */
+@define-color theme_bg_color #ece9d8;
+@define-color theme_fg_color #1b1b1b;
 @define-color theme_base_color #ffffff;
-@define-color theme_text_color #123c79;
-@define-color theme_selected_bg_color #2265cf;
+@define-color theme_text_color #111111;
+@define-color theme_selected_bg_color #316ac5;
 @define-color theme_selected_fg_color #ffffff;
-@define-color insensitive_fg_color #5075a3;
-@define-color borders #85a8da;
-window, dialog, .background, viewport { color: #123c79; background-color: #e9f2ff; }
-entry, textview text, treeview.view, .view, spinbutton { color: #123c79; background-color: #ffffff; }
-entry, spinbutton, combobox box.linked { border: 1px solid #85a8da; border-radius: 0; padding: 5px; }
-entry:focus { border: 1px solid #2265cf; }
-selection, :selected, row:selected { background: #2265cf; color: #ffffff; }
-button { border: 1px solid #85a8da; border-radius: 0; padding: 5px 12px; background-image: none; background-color: #d1e6fd; color: #123c79; box-shadow: none; }
-button:hover { background-color: #e5f1fb; border-color: #2265cf; }
-button:active, button:checked { background-color: #2265cf; color: #ffffff; }
-button:disabled { color: #5075a3; opacity: .62; }
-headerbar, .titlebar, toolbar { background-image: none; background-color: #d1e6fd; color: #123c79; border-bottom: 1px solid #85a8da; box-shadow: none; }
-headerbar button { border: 0; padding: 4px 8px; }
-menubar, menu, popover, .menu, .popup { background: #d1e6fd; color: #123c79; border: 1px solid #85a8da; }
-menuitem:hover, modelbutton:hover { background: #2265cf; color: #ffffff; }
-notebook header { background: #e9f2ff; border-bottom: 1px solid #85a8da; }
-notebook tab { padding: 7px 12px; border-radius: 0; }
-notebook tab:checked { background: #d1e6fd; border-bottom: 2px solid #2265cf; }
-scrollbar slider { background: #85a8da; border-radius: 0; min-height: 7px; min-width: 7px; }
-scrollbar slider:hover { background: #5075a3; }
-progressbar progress, scale highlight, switch:checked { background: #2265cf; border-radius: 0; }
-tooltip { background: #d1e6fd; color: #123c79; border: 1px solid #85a8da; }
+@define-color insensitive_fg_color #88877e;
+@define-color borders #7f9db9;
 
-/* RiceBowl 0.7 Thunar treatment: scoped to the file manager only. */
-window.thunar toolbar { background-image: linear-gradient(#fff, #c0dbf9 60%, #94bbe9); border-bottom: 2px solid #679bd5; }
-window.thunar .path-bar button { background-image: linear-gradient(#fff, #d5e9ff); border: 1px solid #8bb0d9; border-radius: 5px; }
-window.thunar .sidebar { background-image: linear-gradient(to right, #bdd4f5, #e4f0ff); }
-
-/* RiceBowl 0.9: high-fidelity, Thunar-only era chrome. */
-/* Luna file manager: warm command bar, glossy blue chrome and blue task pane. */
-window.thunar menubar { background-image: linear-gradient(#fff8e8, #e8e0c8); border-bottom: 1px solid #b8b092; color: #202020; padding: 3px 6px; }
-window.thunar toolbar, window.thunar .location-bar { background-image: linear-gradient(to bottom, #fcffff, #d8ebff 45%, #afceef); border-bottom: 2px solid #77a7da; padding: 4px 7px; }
-window.thunar toolbar button { background-image: linear-gradient(#fff, #d4e8fe); color: #17478c; border: 1px solid #a4bfe0; border-radius: 5px; padding: 6px; }
-window.thunar toolbar button:hover { background-image: linear-gradient(#fff, #b7d6ff); border-color: #4b90db; }
-window.thunar .sidebar, window.thunar .shortcuts-pane { background-image: linear-gradient(to right, #b0cafa, #dfedff); color: #163c79; border-right: 1px solid #91b0d8; }
-window.thunar .sidebar .view, window.thunar .shortcuts-pane .view { background: transparent; color: #143e7a; }
-window.thunar .sidebar .view:selected, window.thunar treeview.view:selected { background: #2767cb; color: white; }
-window.thunar .path-bar button, window.thunar .location-bar button { background-image: linear-gradient(#fff, #cce5fb); border: 1px solid #9cbadd; border-radius: 4px; padding: 5px 9px; color: #164481; }
-window.thunar .standard-view, window.thunar .view { background: #fff; }
-window.thunar statusbar { background-image: linear-gradient(#fff8e9, #eae3d1); color: #413a2e; border-top: 1px solid #c6bba1; padding: 3px 6px; }
-
-/* Original RiceBowl Luna GTK3/Thunar chrome. Keep Linux widget semantics. */
-window, dialog, .background, viewport { background-color: #ece9d8; color: #151515; }
-button { background-image: linear-gradient(#ffffff, #e4ecf9 65%, #c4d6ed);
-  border: 1px solid #7f9db9; border-radius: 3px; box-shadow: inset 0 1px #fff;
-  color: #171717; padding: 4px 9px; }
-button:hover { background-image: linear-gradient(#fff, #f5f8e5 60%, #f4d58d);
-  border-color: #d59e37; }
-button:active, button:checked { background-image: linear-gradient(#b9d5f5, #dceafc);
-  color: #15387d; border-color: #316ac5; }
-entry, spinbutton, combobox box.linked { background: #fff; color: #111;
-  border: 1px solid #7f9db9; border-radius: 1px; padding: 3px; }
-entry:focus { border-color: #316ac5; }
-selection, :selected, row:selected, treeview.view:selected { background: #316ac5; color: #fff; }
-menubar, menu, popover, .menu, .popup { background: #fff; color: #111;
-  border: 1px solid #a1a1a1; }
-menuitem:hover, modelbutton:hover { background: #316ac5; color: #fff; }
-headerbar, .titlebar { background-image: linear-gradient(#5798ed, #1453b6);
-  color: #fff; border: 1px solid #2154a0; box-shadow: inset 0 1px #91c6ff; }
-toolbar { background-image: linear-gradient(#ffffff, #f3f1e6);
-  color: #222; border-bottom: 1px solid #c6c4b4; }
-toolbar button { border-color: transparent; background: transparent; box-shadow: none; }
-toolbar button:hover { background: #fff5d9; border-color: #e3ad54; }
-notebook header { background: #ece9d8; border-color: #a7bce1; }
-notebook tab { background-image: linear-gradient(#e9eef9, #d2e2f6);
-  border: 1px solid #94afd6; border-radius: 4px 4px 0 0; padding: 4px 12px; }
-notebook tab:checked { background: #fff; color: #1b3c71; border-bottom: 1px solid #fff; }
-scrollbar slider { background-image: linear-gradient(#e9f3ff, #8cb6ed);
-  border: 1px solid #608fc5; border-radius: 2px; min-width: 11px; min-height: 11px; }
-scrollbar trough { background: #e3edfa; }
-progressbar progress, scale highlight { background-image: linear-gradient(#a6df71, #4da735);
-  border: 1px solid #478b25; border-radius: 1px; }
-tooltip { background: #fffcd9; color: #141414; border: 1px solid #8f8b7d; }
-/* Thunar's real navigation/sidebar remains functional; style visible widgets. */
-thunar toolbar, .thunar toolbar { background-image: linear-gradient(#fff, #e9e9db); }
-thunar treeview.view, .thunar treeview.view { background: #fff; color: #242424; }
-thunar treeview.view:selected, .thunar treeview.view:selected { background: #316ac5; color: #fff; }
-thunar paned separator, .thunar paned separator { background: #acbed8; }
-
-/* RiceBowl Luna controls fidelity v2. */
-/* Use square early-2000s controls, consistent hover/focus and no Windows art. */
+/* Base windows, views, and text inputs */
 window, dialog, .background, viewport { background-color: #ece9d8; color: #1b1b1b; }
+textview text, treeview.view, .view { background-color: #ffffff; color: #151515; }
+treeview.view:focus { outline-color: #316ac5; }
+entry, spinbutton, combobox box.linked { background: #ffffff; color: #111111; border: 1px solid #7f9db9; border-radius: 1px; padding: 3px; }
+entry:focus { border-color: #316ac5; }
+selection, :selected, row:selected, treeview.view:selected { background: #316ac5; color: #ffffff; }
 frame > border { border: 1px solid #a9a89b; border-radius: 1px; }
 frame > label { color: #1e4b91; font-weight: bold; padding: 0 4px; }
-button:focus { outline: 1px dotted #2c4b7e; outline-offset: -5px; }
-button:disabled { background-image: linear-gradient(#f7f5ed, #deded4);
-  color: #88877e; border-color: #b9b7ac; box-shadow: none; opacity: 1; }
-checkbutton, radiobutton { color: #1a1a1a; padding: 3px 2px; }
-checkbutton check, radiobutton radio { background-image: linear-gradient(#fff, #eaf1fa);
-  border: 1px solid #7d9cbc; color: #124d91; min-width: 13px; min-height: 13px;
-  border-radius: 1px; box-shadow: inset 0 1px #fff; }
-radiobutton radio { border-radius: 9px; }
-checkbutton:hover check, radiobutton:hover radio,
-checkbutton:focus check, radiobutton:focus radio { border-color: #e4a143;
-  background-image: linear-gradient(#fff, #fff4d5); }
-checkbutton:disabled, radiobutton:disabled { color: #888; }
-scale trough { background: #f9fafb; border: 1px solid #8a9eb7;
-  border-radius: 2px; min-height: 7px; }
-scale slider { background-image: linear-gradient(#fff, #c3d9f5);
-  border: 1px solid #4979b6; border-radius: 3px; min-width: 13px; min-height: 16px; }
-scale slider:hover { border-color: #dd9e3f;
-  background-image: linear-gradient(#fffef2, #ecd49d); }
-notebook > header > tabs > tab:focus { outline: 1px dotted #244f8b;
-  outline-offset: -3px; }
-menu { border-radius: 0; box-shadow: 2px 3px 4px rgba(35,43,56,.22); }
-menuitem { padding: 3px 9px; min-height: 21px; }
-menuitem:disabled { color: #858585; }
-menuitem:focus { outline: 1px dotted #fff; outline-offset: -3px; }
 separator { background: #b4b8c0; min-height: 1px; min-width: 1px; }
-scrollbar slider { background-image: linear-gradient(#eaf5ff, #9dbfe5);
-  border: 1px solid #6e98c6; border-radius: 1px; }
-scrollbar slider:hover { background-image: linear-gradient(#fff5d9, #e8bf72);
-  border-color: #b78433; }
+
+/* Buttons (XP-Luna bevel with golden hover and blue default/suggested action) */
+button { background-image: linear-gradient(#ffffff, #e4ecf9 65%, #c4d6ed); border: 1px solid #7f9db9; border-radius: 3px; box-shadow: inset 0 1px #ffffff; color: #171717; padding: 4px 9px; }
+button:hover { background-image: linear-gradient(#ffffff, #f5f8e5 60%, #f4d58d); border-color: #d59e37; }
+button:active, button:checked { background-image: linear-gradient(#b9d5f5, #dceafc); color: #15387d; border-color: #316ac5; }
+button:focus { outline: 1px dotted #2c4b7e; outline-offset: -5px; }
+button:disabled { background-image: linear-gradient(#f7f5ed, #deded4); color: #88877e; border-color: #b9b7ac; box-shadow: none; opacity: 1; }
+button.default, button.suggested-action { background-image: linear-gradient(#6aa4f2, #245edb); border-color: #1644a4; color: #ffffff; }
+button.default:hover, button.suggested-action:hover { background-image: linear-gradient(#7eb2f7, #346ee6); border-color: #d59e37; }
+
+/* Headerbar, toolbar, searchbar */
+headerbar, .titlebar { background-image: linear-gradient(#5798ed, #1453b6); color: #ffffff; border: 1px solid #2154a0; box-shadow: inset 0 1px #91c6ff; }
+headerbar button { background-image: linear-gradient(#ffffff, #e4ecf9 65%, #c4d6ed); border: 1px solid #1846b8; border-radius: 3px; color: #151515; padding: 3px 9px; }
+headerbar button:hover { background-image: linear-gradient(#ffffff, #f5f8e5 60%, #f4d58d); border-color: #d59e37; }
+headerbar button.suggested-action { background-image: linear-gradient(#6aa4f2, #245edb); border-color: #1644a4; color: #ffffff; }
+toolbar { background-image: linear-gradient(#ffffff, #f3f1e6); color: #222222; border-bottom: 1px solid #c6c4b4; }
+toolbar button { border-color: transparent; background: transparent; box-shadow: none; }
+toolbar button:hover { background: #fff5d9; border-color: #e3ad54; }
+searchbar { background-color: #ece9d8; border-bottom: 1px solid #c6c4b4; padding: 4px 8px; }
+
+/* Menus and popovers */
+menubar, menu, popover, .menu, .popup { background: #ffffff; color: #111111; border: 1px solid #a1a1a1; }
+menu { border-radius: 0; box-shadow: 2px 3px 4px rgba(35, 43, 56, 0.22); }
+menuitem { padding: 3px 9px; min-height: 21px; }
+menuitem:hover, modelbutton:hover { background: #316ac5; color: #ffffff; }
+menuitem:disabled { color: #858585; }
+menuitem:focus { outline: 1px dotted #ffffff; outline-offset: -3px; }
+
+/* Checkboxes, radios, notebooks, scales, progress, scrollbars, tooltips */
+checkbutton, radiobutton { color: #1a1a1a; padding: 3px 2px; }
+checkbutton check, radiobutton radio { background-image: linear-gradient(#ffffff, #eaf1fa); border: 1px solid #7d9cbc; color: #124d91; min-width: 13px; min-height: 13px; border-radius: 1px; box-shadow: inset 0 1px #ffffff; }
+radiobutton radio { border-radius: 9px; }
+checkbutton:hover check, radiobutton:hover radio, checkbutton:focus check, radiobutton:focus radio { border-color: #e4a143; background-image: linear-gradient(#ffffff, #fff4d5); }
+checkbutton:disabled, radiobutton:disabled { color: #888888; }
+notebook header { background: #ece9d8; border-bottom: 1px solid #a7bce1; }
+notebook tab { background-image: linear-gradient(#e9eef9, #d2e2f6); border: 1px solid #94afd6; border-radius: 4px 4px 0 0; padding: 4px 12px; }
+notebook tab:checked { background: #ffffff; color: #1b3c71; border-bottom: 1px solid #ffffff; }
+notebook > header > tabs > tab:focus { outline: 1px dotted #244f8b; outline-offset: -3px; }
+scrollbar trough { background: #e3edfa; }
+scrollbar slider { background-image: linear-gradient(#eaf5ff, #9dbfe5); border: 1px solid #6e98c6; border-radius: 1px; min-width: 11px; min-height: 11px; }
+scrollbar slider:hover { background-image: linear-gradient(#fff5d9, #e8bf72); border-color: #b78433; }
+scale trough { background: #f9fafb; border: 1px solid #8a9eb7; border-radius: 2px; min-height: 7px; }
+scale slider { background-image: linear-gradient(#ffffff, #c3d9f5); border: 1px solid #4979b6; border-radius: 3px; min-width: 13px; min-height: 16px; }
+scale slider:hover { border-color: #dd9e3f; background-image: linear-gradient(#fffef2, #ecd49d); }
+progressbar progress, scale highlight { background-image: linear-gradient(#a6df71, #4da735); border: 1px solid #478b25; border-radius: 1px; }
+switch:checked { background: #316ac5; border-radius: 1px; }
+tooltip { background: #fffbd0; border: 1px solid #7e796d; border-radius: 0; color: #181818; box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.18); }
+
+/* Lists, scrolled windows, dialogs, actionbars, appchooser */
 list, .list { background-color: #ffffff; color: #151515; }
 list row, .list row { padding: 6px 10px; border-bottom: 1px solid #eef2f8; }
 list row:hover, .list row:hover { background-color: #eef5ff; }
@@ -128,13 +77,17 @@ dialog .dialog-action-box, actionbar { background-color: #ece9d8; border-top: 1p
 appchooserwidget, .appchooser { background-color: #ece9d8; padding: 6px; }
 appchooserwidget treeview.view, appchooserwidget list { background-color: #ffffff; color: #151515; }
 appchooserwidget treeview.view:selected, appchooserwidget list row:selected { background-color: #316ac5; color: #ffffff; }
-headerbar button { background-image: linear-gradient(#ffffff, #e4ecf9 65%, #c4d6ed);
-  border: 1px solid #1846b8; border-radius: 3px; color: #151515; padding: 3px 9px; }
-headerbar button:hover { background-image: linear-gradient(#ffffff, #f5f8e5 60%, #f4d58d);
-  border-color: #d59e37; }
-headerbar button.suggested-action { background-image: linear-gradient(#6aa4f2, #245edb);
-  border-color: #1644a4; color: #ffffff; }
-searchbar { background-color: #ece9d8; border-bottom: 1px solid #c6c4b4; padding: 4px 8px; }
-treeview.view:focus { outline-color: #316ac5; }
-tooltip { background: #fffbd0; border: 1px solid #7e796d; border-radius: 0;
-  color: #181818; box-shadow: 1px 2px 3px rgba(0,0,0,.18); }
+
+/* Thunar XP-Luna chrome (kept after global rules so window.thunar takes precedence) */
+window.thunar menubar { background-image: linear-gradient(#fff8e8, #e8e0c8); border-bottom: 1px solid #b8b092; color: #202020; padding: 3px 6px; }
+window.thunar toolbar, window.thunar .location-bar { background-image: linear-gradient(to bottom, #fcffff, #d8ebff 45%, #afceef); border-bottom: 2px solid #77a7da; padding: 4px 7px; }
+window.thunar toolbar button { background-image: linear-gradient(#ffffff, #d4e8fe); color: #17478c; border: 1px solid #a4bfe0; border-radius: 5px; padding: 6px; }
+window.thunar toolbar button:hover { background-image: linear-gradient(#ffffff, #b7d6ff); border-color: #4b90db; }
+window.thunar .sidebar, window.thunar .shortcuts-pane { background-image: linear-gradient(to right, #b0cafa, #dfedff); color: #163c79; border-right: 1px solid #91b0d8; }
+window.thunar .sidebar .view, window.thunar .shortcuts-pane .view { background: transparent; color: #143e7a; }
+window.thunar .sidebar .view:selected, window.thunar treeview.view:selected { background: #316ac5; color: #ffffff; }
+window.thunar .path-bar button, window.thunar .location-bar button { background-image: linear-gradient(#ffffff, #cce5fb); border: 1px solid #9cbadd; border-radius: 4px; padding: 5px 9px; color: #164481; }
+window.thunar .standard-view, window.thunar .view { background: #ffffff; color: #242424; }
+window.thunar paned separator { background: #acbed8; }
+window.thunar statusbar { background-image: linear-gradient(#fff8e9, #eae3d1); color: #413a2e; border-top: 1px solid #c6bba1; padding: 3px 6px; }
+
