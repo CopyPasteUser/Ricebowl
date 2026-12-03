@@ -35,3 +35,9 @@ status-notifier = "=0.1.1"
 # with their correlated unique D-Bus signal senders, fail closed on ambiguity.
 [patch.crates-io]
 status-notifier = { path = "vendor/status-notifier" }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true

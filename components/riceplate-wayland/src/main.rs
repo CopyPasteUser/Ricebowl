@@ -852,7 +852,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     // is created BEFORE the icons so they stack above it.
     let mut desktop_canvases = Vec::new();
     if recipe.id == "xp-luna-columns" {
-        desktop_canvases.push(new_desktop_canvas(&layer_shell, &compositor, &qh, None));
+        desktop_canvases.push(new_desktop_canvas(
+            &layer_shell,
+            &compositor,
+            viewporter.as_ref(),
+            &qh,
+            None,
+        ));
     }
     // One small Bottom-layer surface per icon.
     let mut icon_layers = Vec::new();
@@ -1161,6 +1167,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         menu_state: MenuState::with_pins_and_recents(saved_menu_pins, saved_menu_recents)
             .with_language(ui_language::Language::from_env()),
         start_fonts: None,
+        start_font_logged: false,
         pending_start_outcome: None,
         start_pointer_consumed: false,
         notification_state: NotificationState::with_language(ui_language::Language::from_env()),
@@ -2030,6 +2037,7 @@ struct DesktopCanvasLayer {
     configured: bool,
     bound_output: Option<wl_output::WlOutput>,
     size: (u32, u32),
+    viewport: Option<WpViewport>,
 }
 
 /// Rubber-band gesture on the empty desktop. Always ends on release, Escape,
@@ -2575,6 +2583,7 @@ struct RicePlate {
     start_pointer_consumed: bool,
     /// LX4 Start faces (Tahoma if installed), loaded on the first Start paint.
     start_fonts: Option<start_fonts::StartFonts>,
+    start_font_logged: bool,
     notification_state: NotificationState,
     notification_sender: Option<mpsc::SyncSender<NotificationRequest>>,
     /// LX3 Turn Off / Log Off results. Created only for a v13 Start menu; a
@@ -5949,7 +5958,9 @@ impl RicePlate {
         if !canvas.configured || width == 0 || height == 0 {
             return;
         }
-        let bytes = (width as usize) * (height as usize) * 4;
+        let use_tiny = band.is_none() && canvas.viewport.is_some();
+        let (buf_w, buf_h) = if use_tiny { (1, 1) } else { (width, height) };
+        let bytes = (buf_w as usize) * (buf_h as usize) * 4;
         if band.is_none() || canvas.pool.is_none() {
             match SlotPool::new(bytes, &self.shm) {
                 Ok(pool) => canvas.pool = Some(pool),
@@ -5963,9 +5974,9 @@ impl RicePlate {
             return;
         };
         let (buffer, pixels) = match pool.create_buffer(
-            width as i32,
-            height as i32,
-            (width * 4) as i32,
+            buf_w as i32,
+            buf_h as i32,
+            (buf_w * 4) as i32,
             wl_shm::Format::Argb8888,
         ) {
             Ok(result) => result,
@@ -5976,9 +5987,18 @@ impl RicePlate {
         };
         if let Some(band) = band {
             paint_rubber_band(pixels, width, height, &band);
+        } else {
+            pixels.fill(0);
+        }
+        if let Some(viewport) = canvas.viewport.as_ref() {
+            if use_tiny {
+                viewport.set_destination(width as i32, height as i32);
+            } else {
+                viewport.set_destination(-1, -1);
+            }
         }
         let surface = canvas.surface.wl_surface();
-        surface.damage_buffer(0, 0, width as i32, height as i32);
+        surface.damage_buffer(0, 0, buf_w as i32, buf_h as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: desktop canvas attach failed: {error}");
             return;
@@ -8698,6 +8718,7 @@ impl RicePlate {
                 self.desktop_canvases.push(new_desktop_canvas(
                     &self.layer_shell,
                     &self.compositor,
+                    self.viewporter.as_ref(),
                     qh,
                     Some(output.clone()),
                 ));
@@ -9231,14 +9252,25 @@ impl RicePlate {
         self.reset_start_menu_size(qh);
         self.sync_menu_ime(ChangeCause::Other);
         app_icons::clear_start_cache();
-        if let Some(fonts) = self.start_fonts.as_mut() {
-            fonts.clear_sized();
-        }
+        self.start_fonts = None;
         for layer in self
             .menu_layer
             .iter_mut()
             .chain(self.menu_mirrors.iter_mut())
         {
+            if let Some((_, viewport)) = layer.scaling.as_ref() {
+                if let Ok(mut tiny) = SlotPool::new(4, &self.shm) {
+                    if let Ok((buffer, pixels)) =
+                        tiny.create_buffer(1, 1, 4, wl_shm::Format::Argb8888)
+                    {
+                        pixels.fill(0);
+                        viewport.set_destination(layer.size.0 as i32, layer.size.1 as i32);
+                        let surface = layer.surface.wl_surface();
+                        surface.damage_buffer(0, 0, 1, 1);
+                        let _ = buffer.attach_to(surface);
+                    }
+                }
+            }
             layer.pool = None;
             layer
                 .surface
@@ -9775,7 +9807,10 @@ impl RicePlate {
                     .as_ref()
                     .and_then(|art| art.font.as_ref()),
             );
-            eprintln!("RicePlate: Start menu face {:?}", fonts.family());
+            if !self.start_font_logged {
+                self.start_font_logged = true;
+                eprintln!("RicePlate: Start menu face {:?}", fonts.family());
+            }
             fonts
         });
         let buffer_scale = if layer.scaling.is_some() {
@@ -16060,12 +16095,15 @@ fn trace_desktop(message: std::fmt::Arguments<'_>) {
 fn new_desktop_canvas(
     layer_shell: &LayerShell,
     compositor: &CompositorState,
+    viewporter: Option<&WpViewporter>,
     qh: &QueueHandle<RicePlate>,
     output: Option<wl_output::WlOutput>,
 ) -> DesktopCanvasLayer {
+    let wl_surface = compositor.create_surface(qh);
+    let viewport = viewporter.map(|vp| vp.get_viewport(&wl_surface, qh, ()));
     let surface = layer_shell.create_layer_surface(
         qh,
-        compositor.create_surface(qh),
+        wl_surface,
         Layer::Bottom,
         Some("riceplate-desktop-canvas"),
         output.as_ref(),
@@ -16081,6 +16119,7 @@ fn new_desktop_canvas(
         configured: false,
         bound_output: output,
         size: (0, 0),
+        viewport,
     }
 }
 
