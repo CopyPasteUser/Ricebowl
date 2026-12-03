@@ -744,8 +744,9 @@ class Context:
 
 
 def step_env(ctx: Context, shim: Path) -> dict[str, str]:
+    cargo_home = os.environ.get("CARGO_HOME") or f"/home/{ctx.runner.user}/.cargo"
     env = {
-        "PATH": f"{shim}:/root/.cargo/bin:{SAFE_BASE_PATH}",
+        "PATH": f"{shim}:{cargo_home}/bin:/root/.cargo/bin:{SAFE_BASE_PATH}",
         # A fresh HOME per run, like a fresh hosted runner: no state shared with the
         # developer's own session or with a concurrent smoke on the same host.
         "HOME": str(ctx.work / "home"),
@@ -760,7 +761,7 @@ def step_env(ctx: Context, shim: Path) -> dict[str, str]:
         "ImageOS": "ubuntu" + read_os_release()["version_id"].split(".")[0],
         "ImageVersion": "local-" + (read_os_release()["version_id"] or "unknown"),
         "RUSTUP_HOME": os.environ.get("RUSTUP_HOME", "/root/.rustup"),
-        "CARGO_HOME": os.environ.get("CARGO_HOME") or f"/home/{ctx.runner.user}/.cargo",
+        "CARGO_HOME": cargo_home,
         "LOCAL_CI": "1",
         "LCI_CACHE": str(ctx.cache),
         "LCI_MAKO_BUILD": str(ctx.cache / f"mako-{MAKO_VERSION}-build"),
