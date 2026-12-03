@@ -60,9 +60,29 @@ def swaylock_argv(locker: str, environment: Mapping[str, str] | None = None) -> 
         luna = False
     if luna:
         argv.append("--indicator-idle-visible")
+        backdrop = _luna_lock_backdrop(env)
+        if backdrop is not None:
+            argv.extend(("--image", str(backdrop), "--scaling", "stretch"))
         for option, value in LUNA_SWAYLOCK_OPTIONS:
             argv.extend((option, value))
     return argv
+
+
+def _luna_lock_backdrop(env: Mapping[str, str]) -> Path | None:
+    """Return owner-private luna-lock.png if present as a regular file, else None."""
+    raw = env.get("RICEBOWL_DE_SESSION_CONFIG", "")
+    config = Path(raw)
+    if not raw or not config.is_absolute() or not config.name.startswith("ricebowl-labwc-"):
+        return None
+    candidate = config / "luna-lock.png"
+    try:
+        info = candidate.lstat()
+        if (os.path.isfile(candidate) and not candidate.is_symlink()
+                and info.st_uid == os.getuid() and 0 < info.st_size <= 2 * 1024 * 1024):
+            return candidate
+    except OSError:
+        return None
+    return None
 
 
 # P0-8: a swaylock that dies while the session is locked leaves a blank,

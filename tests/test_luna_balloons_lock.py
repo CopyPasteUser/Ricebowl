@@ -223,9 +223,17 @@ class SharedSwaylockArgvTests(unittest.TestCase):
     def _config(self, recipe):
         return session._custom_labwc_config(recipe, str(self.runtime))
 
+    def _expected_luna(self, config: Path) -> list[str]:
+        return [
+            *LUNA_SWAYLOCK[:3],
+            "--image", str(config / "luna-lock.png"), "--scaling", "stretch",
+            *LUNA_SWAYLOCK[3:],
+        ]
+
     def test_luna_session_argv_is_exact(self):
-        env = {"RICEBOWL_DE_SESSION_CONFIG": str(self._config(LUNA))}
-        self.assertEqual(lock.swaylock_argv("/usr/bin/swaylock", env), LUNA_SWAYLOCK)
+        config = self._config(LUNA)
+        env = {"RICEBOWL_DE_SESSION_CONFIG": str(config)}
+        self.assertEqual(lock.swaylock_argv("/usr/bin/swaylock", env), self._expected_luna(config))
 
     def test_other_rices_and_doubtful_sessions_keep_default(self):
         classic = self._config(None)
@@ -279,22 +287,24 @@ class SharedSwaylockArgvTests(unittest.TestCase):
         self.assertGreaterEqual(_contrast(colours["--ring-color"], colours["--color"]), 3)
 
     def test_lock_py_and_settings_backend_both_use_the_builder(self):
+        config = self._config(LUNA)
         env = {"RICEBOWL_DE_NESTED": "0", "RICEBOWL_DE_SHELL_CHILD": "1",
                "WAYLAND_DISPLAY": "wayland-test",
-               "RICEBOWL_DE_SESSION_CONFIG": str(self._config(LUNA))}
+               "RICEBOWL_DE_SESSION_CONFIG": str(config)}
+        expected = self._expected_luna(config)
         commands = []
         lock.lock_screen(environment=env, which=lambda _name: "/usr/bin/swaylock",
                          run=lambda command, **_kw: commands.append(list(command))
                          or subprocess.CompletedProcess(command, 0),
                          clear=lambda _op: {"ok": True, "paused": True})
-        self.assertEqual(commands, [LUNA_SWAYLOCK])
+        self.assertEqual(commands, [expected])
         with mock.patch.object(settings_backend.shutil, "which",
                                side_effect=lambda name: "/usr/bin/" + name), \
                 mock.patch.object(settings_backend.subprocess, "run",
                                   return_value=mock.Mock(returncode=0)) as run, \
                 mock.patch.dict(os.environ, env):
             settings_backend.power_action("lock")
-        self.assertEqual(run.call_args.args[0], LUNA_SWAYLOCK)
+        self.assertEqual(run.call_args.args[0], expected)
 
 
 if __name__ == "__main__":

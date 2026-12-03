@@ -170,7 +170,7 @@ def labwc_chrome(recipe: PanelRecipe) -> str | None:
             f"window.inactive.button.unpressed.image.color: {palette.foreground}\n")
 
 
-def _luna_rc_elements() -> tuple[ET.Element, ET.Element]:
+def _luna_rc_elements() -> tuple[ET.Element, ET.Element, ET.Element]:
     theme = ET.Element("theme")
     ET.SubElement(theme, "name").text = LUNA_THEME_NAME
     ET.SubElement(theme, "cornerRadius").text = str(LUNA_CORNER_RADIUS)
@@ -185,7 +185,9 @@ def _luna_rc_elements() -> tuple[ET.Element, ET.Element]:
     switcher = ET.Element("windowSwitcher", show="yes", preview="yes", outlines="yes")
     fields = ET.SubElement(switcher, "fields")
     ET.SubElement(fields, "field", content="title", width="100%")
-    return theme, switcher
+    core = ET.Element("core")
+    ET.SubElement(core, "decoration").text = "server"
+    return theme, switcher, core
 
 
 def _rc_root(source: str) -> ET.Element:
@@ -202,20 +204,21 @@ def _is_owned(element: ET.Element, owned: ET.Element) -> bool:
 
 
 def without_luna_rc(source: str) -> str:
-    """Remove only RiceBowl's exact Luna <theme>/<windowSwitcher>; else unchanged."""
+    """Remove only RiceBowl's exact Luna <theme>/<windowSwitcher>/<core>; else unchanged."""
     root = _rc_root(source)
-    switcher = _luna_rc_elements()[1]
+    _theme, switcher, core = _luna_rc_elements()
     removed = False
     for child in list(root):
-        if (child.tag == "theme" and child.findtext("name") == LUNA_THEME_NAME) or (
-                child.tag == "windowSwitcher" and _is_owned(child, switcher)):
+        if ((child.tag == "theme" and child.findtext("name") == LUNA_THEME_NAME)
+                or (child.tag == "windowSwitcher" and _is_owned(child, switcher))
+                or (child.tag == "core" and _is_owned(child, core))):
             root.remove(child)
             removed = True
     return ET.tostring(root, encoding="unicode") if removed else source
 
 
 def labwc_rc(base: str, recipe: PanelRecipe | None) -> str:
-    """Compile the rice's labwc <theme>/<windowSwitcher> into a private rc.
+    """Compile the rice's labwc <theme>/<windowSwitcher>/<core> into a private rc.
 
     Every rice but XP Luna gets ``base`` back byte for byte, so switching
     away from Luna (or rolling back) restores the earlier rc exactly.
@@ -224,11 +227,12 @@ def labwc_rc(base: str, recipe: PanelRecipe | None) -> str:
         return base
     root = _rc_root(base)
     for child in list(root):
-        if child.tag in ("theme", "windowSwitcher"):
+        if child.tag in ("theme", "windowSwitcher", "core"):
             # A disposable RiceBowl copy of resources/labwc/rc.xml, never
-            # the user's ~/.config/labwc; Luna owns these two sections.
+            # the user's ~/.config/labwc; Luna owns these sections.
             root.remove(child)
-    theme, switcher = _luna_rc_elements()
+    theme, switcher, core = _luna_rc_elements()
+    root.insert(0, core)
     root.insert(0, switcher)
     root.insert(0, theme)
     return ET.tostring(root, encoding="unicode")
@@ -304,6 +308,53 @@ def install_private_theme(config: Path, source: Path | None = None) -> Path:
                 "wb") as writer:
             shutil.copyfileobj(reader, writer)
         os.replace(temporary, target / name)
+    write_luna_lock_backdrop(config / "luna-lock.png")
+    return target
+
+
+def write_luna_lock_backdrop(target: Path, width: int = 320, height: int = 180) -> Path:
+    """Write a small, original XP-welcome-style navy/blue lock backdrop PNG (stdlib only)."""
+    import struct
+    import zlib
+
+    top_end = int(height * 0.13)
+    bot_start = int(height * 0.86)
+    rows = bytearray()
+    for y in range(height):
+        if y < top_end:
+            rgb = (0x00, 0x30, 0x9C)
+        elif y < top_end + 2:
+            rgb = (0x7D, 0xA9, 0xF7)
+        elif y >= bot_start:
+            rgb = (0x00, 0x30, 0x9C)
+        elif y >= bot_start - 2:
+            rgb = (0xE6, 0x8B, 0x2C)
+        else:
+            t = (y - top_end) / max(1, bot_start - top_end)
+            # Soft XP-welcome blue highlight in the upper-middle third
+            glow = max(0.0, 1.0 - abs(t - 0.35) * 2.2)
+            r = int(0x52 + glow * 0x28)
+            g = int(0x76 + glow * 0x2C)
+            b = int(0xD4 + glow * 0x1A)
+            rgb = (min(255, r), min(255, g), min(255, b))
+        rows.append(0)
+        rows.extend(bytes(rgb) * width)
+
+    def _chunk(tag: bytes, payload: bytes) -> bytes:
+        return (struct.pack("!I", len(payload)) + tag + payload
+                + struct.pack("!I", zlib.crc32(tag + payload) & 0xFFFFFFFF))
+
+    ihdr = struct.pack("!IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    png = (b"\x89PNG\r\n\x1a\n"
+           + _chunk(b"IHDR", ihdr)
+           + _chunk(b"IDAT", zlib.compress(bytes(rows), 6))
+           + _chunk(b"IEND", b""))
+    temporary = target.with_name(f".{target.name}.tmp")
+    temporary.unlink(missing_ok=True)
+    with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                           0o600), "wb") as handle:
+        handle.write(png)
+    os.replace(temporary, target)
     return target
 
 

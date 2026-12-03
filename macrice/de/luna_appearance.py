@@ -267,6 +267,7 @@ def dconf_keys(host: Host, *, themes: bool, font: str | None,
     keys = {}
     if themes and host.gtk_theme:
         keys["gtk-theme"] = f"'{GTK_THEME}'"
+        keys["color-scheme"] = "'prefer-light'"
     if themes and host.icon_theme:
         keys["icon-theme"] = f"'{ICON_THEME}'"
     if host.cursor:

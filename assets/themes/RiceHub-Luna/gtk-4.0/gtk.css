@@ -1,0 +1,152 @@
+/* RiceBowl XP Luna GTK4 / libadwaita stylesheet (Milestone 3, original CSS).
+ * Loaded via session-only GTK_THEME=RiceHub-Luna and private XDG_DATA_DIRS;
+ * never modifies ~/.config/gtk-4.0 or system themes.
+ */
+
+@define-color window_bg_color #ece9d8;
+@define-color window_fg_color #151515;
+@define-color view_bg_color #ffffff;
+@define-color view_fg_color #151515;
+@define-color headerbar_bg_color #245edb;
+@define-color headerbar_fg_color #ffffff;
+@define-color headerbar_border_color #1846b8;
+@define-color headerbar_backdrop_color #7a96df;
+@define-color card_bg_color #ffffff;
+@define-color card_fg_color #151515;
+@define-color dialog_bg_color #ece9d8;
+@define-color dialog_fg_color #151515;
+@define-color popover_bg_color #ffffff;
+@define-color popover_fg_color #151515;
+@define-color sidebar_bg_color #d6dff7;
+@define-color sidebar_fg_color #15387d;
+@define-color accent_bg_color #316ac5;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #1e4b91;
+@define-color borders #7f9db9;
+
+window,
+dialog,
+.background {
+  background-color: #ece9d8;
+  color: #151515;
+}
+
+headerbar,
+.titlebar {
+  background-image: linear-gradient(to bottom, #5798ed, #245edb 50%, #1453b6);
+  color: #ffffff;
+  border-bottom: 1px solid #1846b8;
+  box-shadow: inset 0 1px rgba(190, 224, 255, 0.75);
+}
+
+headerbar:backdrop,
+.titlebar:backdrop {
+  background-image: linear-gradient(to bottom, #9ab4ec, #7a96df);
+  color: #e6ecfb;
+}
+
+button {
+  background-image: linear-gradient(to bottom, #ffffff, #e4ecf9 65%, #c4d6ed);
+  border: 1px solid #7f9db9;
+  border-radius: 3px;
+  box-shadow: inset 0 1px #ffffff;
+  color: #171717;
+  padding: 4px 10px;
+}
+
+button:hover {
+  background-image: linear-gradient(to bottom, #ffffff, #f5f8e5 60%, #f4d58d);
+  border-color: #d59e37;
+}
+
+button:active,
+button:checked {
+  background-image: linear-gradient(to bottom, #b9d5f5, #dceafc);
+  color: #15387d;
+  border-color: #316ac5;
+}
+
+button.suggested-action {
+  background-image: linear-gradient(to bottom, #5a94ec, #245edb);
+  border-color: #1644a4;
+  color: #ffffff;
+}
+
+button:disabled {
+  background-image: linear-gradient(to bottom, #f7f5ed, #deded4);
+  color: #88877e;
+  border-color: #b9b7ac;
+  box-shadow: none;
+}
+
+entry,
+textview,
+spinbutton,
+dropdown > button {
+  background-color: #ffffff;
+  color: #111111;
+  border: 1px solid #7f9db9;
+  border-radius: 2px;
+}
+
+entry:focus-within {
+  border-color: #316ac5;
+}
+
+listview > row:selected,
+row:selected,
+selection {
+  background-color: #316ac5;
+  color: #ffffff;
+}
+
+popover > contents {
+  background-color: #ffffff;
+  color: #151515;
+  border: 1px solid #7f9db9;
+  border-radius: 2px;
+}
+
+notebook > header {
+  background-color: #ece9d8;
+  border-bottom: 1px solid #94afd6;
+}
+
+notebook > header > tabs > tab {
+  background-image: linear-gradient(to bottom, #e9eef9, #d2e2f6);
+  border: 1px solid #94afd6;
+  border-radius: 4px 4px 0 0;
+  padding: 4px 12px;
+}
+
+notebook > header > tabs > tab:checked {
+  background-image: none;
+  background-color: #ffffff;
+  color: #1b3c71;
+  border-bottom-color: #ffffff;
+}
+
+scrollbar > range > trough {
+  background-color: #e3edfa;
+}
+
+scrollbar > range > trough > slider {
+  background-image: linear-gradient(to bottom, #e9f3ff, #8cb6ed);
+  border: 1px solid #608fc5;
+  border-radius: 2px;
+  min-width: 11px;
+  min-height: 11px;
+}
+
+progressbar > trough > progress,
+scale > trough > highlight {
+  background-image: linear-gradient(to bottom, #a6df71, #4da735);
+  border: 1px solid #478b25;
+  border-radius: 1px;
+}
+
+tooltip {
+  background-color: #fffcd9;
+  color: #141414;
+  border: 1px solid #8f8b7d;
+}
