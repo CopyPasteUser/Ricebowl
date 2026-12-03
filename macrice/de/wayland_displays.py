@@ -27,10 +27,13 @@ from macrice import display_guard as guard
 _HEADER = re.compile(r'^([^\s]{1,80}) "[^\n]{0,240}"$')
 _MODE = re.compile(r'^\s+(\d{2,5})x(\d{2,5}) px, (\d+(?:\.\d+)?) Hz(?: \(([^)]+)\))?$')
 _SCALE = re.compile(r'^\s*Scale: (\d+(?:\.\d+)?)$')
+_TRANSFORM = re.compile(
+    r'^\s*Transform: (normal|90|180|270|flipped|flipped-90|flipped-180|flipped-270)$')
 _POSITION = re.compile(r'^\s*Position: (-?\d+),(-?\d+)$')
 _PHYSICAL = re.compile(r'^\s*Physical size: (\d{1,5})x(\d{1,5}) mm$')
 _SAFE_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,80}\Z")
-SCALES = (1.0, 1.25, 1.5, 2.0)
+SCALES = (1.0, 1.25, 1.33, 1.5, 1.6, 1.75, 2.0)
+TRANSFORMS = ("normal", "90", "180", "270")
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,23 @@ class Output:
     scale: float
     position: tuple[int, int] = (0, 0)
     physical_mm: tuple[int, int] | None = None  # EDID size; None when unreported
+    transform: str = "normal"
+
+
+def logical_size(mode: str, scale: float, transform: str = "normal") -> tuple[int, int] | None:
+    """Effective logical desktop pixels for a hardware mode, scale and rotation."""
+    if not scale or scale <= 0:
+        return None
+    try:
+        dims = mode.split("@", 1)[0]
+        w_str, h_str = dims.split("x", 1)
+        w, h = int(w_str), int(h_str)
+    except ValueError:
+        return None
+    lw, lh = max(1, round(w / scale)), max(1, round(h / scale))
+    if transform in ("90", "270", "flipped-90", "flipped-270"):
+        return lh, lw
+    return lw, lh
 
 
 def ppi(output: Output) -> float | None:
@@ -84,7 +104,7 @@ def parse(text: str) -> tuple[Output, ...]:
                 raise ValueError("Invalid monitor identity or count")
             current = {"name": match[1], "enabled": False, "scale": None,
                        "modes": [], "current_mode": None, "position": None,
-                       "physical": None}
+                       "physical": None, "transform": "normal"}
             entries.append(current)
             continue
         if current is None:
@@ -98,13 +118,16 @@ def parse(text: str) -> tuple[Output, ...]:
             if not 320 <= w <= 16384 or not 200 <= h <= 16384 or not 20 <= refresh <= 500:
                 raise ValueError("Invalid advertised monitor mode")
             mode = f"{w}x{h}@{match[3]}Hz"
-            if mode in current["modes"] or len(current["modes"]) >= 96:
-                raise ValueError("Duplicate or excessive display modes")
-            current["modes"].append(mode)
+            if mode not in current["modes"]:
+                if len(current["modes"]) >= 96:
+                    raise ValueError("Duplicate or excessive display modes")
+                current["modes"].append(mode)
             if "current" in (match[4] or "").split(", "):
                 current["current_mode"] = mode
         elif match := _SCALE.fullmatch(line):
             current["scale"] = float(match[1])
+        elif match := _TRANSFORM.fullmatch(line):
+            current["transform"] = match[1]
         elif match := _PHYSICAL.fullmatch(line):
             current["physical"] = (int(match[1]), int(match[2]))
         elif match := _POSITION.fullmatch(line):
@@ -119,7 +142,7 @@ def parse(text: str) -> tuple[Output, ...]:
             raise ValueError("Incomplete active monitor inventory")
         outputs.append(Output(entry["name"], entry["current_mode"],
                               tuple(entry["modes"]), entry["scale"], entry["position"],
-                              entry["physical"]))
+                              entry["physical"], entry["transform"]))
     if not outputs or len({out.name for out in outputs}) != len(outputs):
         raise ValueError("No valid enabled monitors returned")
     return tuple(outputs)
@@ -179,7 +202,8 @@ def runtime_root() -> Path:
 
 
 def begin_change(name: str, mode: str, scale: float, *,
-                 position: tuple[int, int] | None = None) -> guard.DisplayChange:
+                 position: tuple[int, int] | None = None,
+                 transform: str | None = None) -> guard.DisplayChange:
     import secrets
 
     original = _validated(name, mode, scale, inventory())
@@ -187,9 +211,12 @@ def begin_change(name: str, mode: str, scale: float, *,
                                  or any(type(value) is not int or abs(value) > 16384
                                         for value in position)):
         raise ValueError("Invalid selected monitor position")
+    if transform is not None and (type(transform) is not str or transform not in TRANSFORMS):
+        raise ValueError("Invalid selected monitor rotation")
     target_position = original.position if position is None else position
-    if ((mode, float(scale), target_position) ==
-            (original.current_mode, original.scale, original.position)):
+    target_transform = original.transform if transform is None else transform
+    if ((mode, float(scale), target_position, target_transform) ==
+            (original.current_mode, original.scale, original.position, original.transform)):
         raise ValueError("Monitor settings are already selected")
     change = guard.DisplayChange(secrets.token_hex(16), runtime_root())
     request = {
@@ -199,6 +226,8 @@ def begin_change(name: str, mode: str, scale: float, *,
     if position is not None:
         request.update(x=position[0], y=position[1],
                        old_x=original.position[0], old_y=original.position[1])
+    if transform is not None:
+        request.update(transform=transform, old_transform=original.transform)
     guard._write_new(guard._request_path(change), request)
     try:
         subprocess.Popen((sys.executable, str(Path(__file__).resolve()), "--worker",
@@ -212,18 +241,23 @@ def begin_change(name: str, mode: str, scale: float, *,
 
 
 def _set(name: str, mode: str, scale: float, position: tuple[int, int] | None = None,
-         environ=None) -> None:
+         environ=None, transform: str | None = None) -> None:
     args = ("--output", name, "--mode", mode, "--scale", str(scale))
     if position is not None:
         args += ("--pos", f"{position[0]},{position[1]}")
+    if transform is not None:
+        args += ("--transform", transform)
     _run(args, environ)
 
 
 def _matches(name: str, mode: str, scale: float,
-             position: tuple[int, int] | None = None) -> bool:
+             position: tuple[int, int] | None = None,
+             transform: str | None = None) -> bool:
     return any(out.name == name and out.current_mode == mode
                and abs(out.scale - scale) < 0.005
-               and (position is None or out.position == position) for out in inventory())
+               and (position is None or out.position == position)
+               and (transform is None or out.transform == transform)
+               for out in inventory())
 
 
 def run_worker(change: guard.DisplayChange) -> int:
@@ -235,16 +269,26 @@ def run_worker(change: guard.DisplayChange) -> int:
     data = json.loads(request.read_text(encoding="utf-8"),
                       object_pairs_hook=guard._unique_record)
     base = {"name", "mode", "scale", "old_mode", "old_scale"}
-    has_position = set(data) == base | {"x", "y", "old_x", "old_y"} if isinstance(data, dict) else False
-    if not isinstance(data, dict) or (set(data) != base and not has_position):
+    pos_keys = {"x", "y", "old_x", "old_y"}
+    rot_keys = {"transform", "old_transform"}
+    valid_sets = (base, base | pos_keys, base | rot_keys, base | pos_keys | rot_keys)
+    if not isinstance(data, dict) or set(data) not in valid_sets:
         raise ValueError("Malformed monitor change request")
+    has_position = pos_keys.issubset(data)
+    has_transform = rot_keys.issubset(data)
     name, mode, scale = data["name"], data["mode"], data["scale"]
     old_mode, old_scale = data["old_mode"], data["old_scale"]
     position = (data["x"], data["y"]) if has_position else None
     old_position = (data["old_x"], data["old_y"]) if has_position else None
+    transform = data["transform"] if has_transform else None
+    old_transform = data["old_transform"] if has_transform else None
     if has_position and (any(type(value) is not int or abs(value) > 16384
                              for value in (*position, *old_position))):
         raise ValueError("Invalid monitor position request")
+    if has_transform and (type(transform) is not str or transform not in TRANSFORMS
+                          or type(old_transform) is not str
+                          or not _TRANSFORM.fullmatch("Transform: " + old_transform)):
+        raise ValueError("Invalid monitor rotation request")
     lock_fd = os.open(change.root / "change.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(lock_fd, "rb") as lock:
         try:
@@ -254,7 +298,8 @@ def run_worker(change: guard.DisplayChange) -> int:
             return 1
         current = _validated(name, mode, scale, inventory())
         if (current.current_mode != old_mode or current.scale != old_scale
-                or (has_position and current.position != old_position)):
+                or (has_position and current.position != old_position)
+                or (has_transform and current.transform != old_transform)):
             guard._write_state(change, "failed", "Monitor changed; no change applied")
             return 1
         if not _SAFE_NAME.fullmatch(name):
@@ -270,9 +315,8 @@ def run_worker(change: guard.DisplayChange) -> int:
         confirmed = False
         try:
             guard._write_state(change, "starting", "Trying new monitor settings")
-            _set(name, mode, scale, position) if has_position else _set(name, mode, scale)
-            verified = (_matches(name, mode, scale, position) if has_position
-                        else _matches(name, mode, scale))
+            _set(name, mode, scale, position, transform=transform)
+            verified = _matches(name, mode, scale, position, transform=transform)
             if not verified:
                 raise RuntimeError("New monitor settings could not be verified")
             guard._write_state(change, "pending", "Confirm within 18 seconds or rollback")
@@ -300,10 +344,9 @@ def run_worker(change: guard.DisplayChange) -> int:
         finally:
             if not confirmed:
                 try:
-                    (_set(name, old_mode, old_scale, old_position) if has_position
-                     else _set(name, old_mode, old_scale))
-                    restored = (_matches(name, old_mode, old_scale, old_position)
-                                if has_position else _matches(name, old_mode, old_scale))
+                    _set(name, old_mode, old_scale, old_position, transform=old_transform)
+                    restored = _matches(name, old_mode, old_scale, old_position,
+                                        transform=old_transform)
                     if not restored:
                         raise RuntimeError("Display rollback could not be verified")
                     guard._write_state(change, "reverted", "Original monitor settings restored")

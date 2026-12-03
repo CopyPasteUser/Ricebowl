@@ -2708,29 +2708,176 @@ class RiceSpiceWindow:
                 self._button("Keep scale 1 and do not suggest again", lambda: self._background(
                     lambda: display_presets.set_hint_state("declined"),
                     lambda _result: self.show_page("displays")))
+            controls: list[dict] = []
+            preview = self.Gtk.DrawingArea()
+            preview.set_size_request(-1, 120)
+
+            def _preview_state():
+                items = []
+                for item in controls:
+                    out = item["output"]
+                    m = item["mode"].get_active_id() or out.current_mode
+                    sc_id = item["scale"].get_active_id()
+                    sc = out.scale if sc_id in (None, "current") else float(sc_id)
+                    tr = item["transform"].get_active_id() or out.transform
+                    if tr == "current":
+                        tr = out.transform
+                    lw, lh = wayland_displays.logical_size(m, sc, tr) or (1280, 720)
+                    px = item["coords"][0].get_value_as_int()
+                    py = item["coords"][1].get_value_as_int()
+                    items.append((out.name, px, py, lw, lh, sc, tr))
+                return items
+
+            def _draw_preview(widget, cr):
+                alloc = widget.get_allocation()
+                w, h = max(1, alloc.width), max(1, alloc.height)
+                # XP-inspired teal/blue backdrop frame
+                cr.set_source_rgb(0.23, 0.43, 0.65)
+                cr.rectangle(0, 0, w, h)
+                cr.fill()
+                cr.set_source_rgb(0.14, 0.27, 0.45)
+                cr.set_line_width(1.0)
+                cr.rectangle(0.5, 0.5, w - 1, h - 1)
+                cr.stroke()
+                items = _preview_state()
+                if not items:
+                    return False
+                min_x = min(it[1] for it in items)
+                min_y = min(it[2] for it in items)
+                max_x = max(it[1] + it[3] for it in items)
+                max_y = max(it[2] + it[4] for it in items)
+                span_x = max(1, max_x - min_x)
+                span_y = max(1, max_y - min_y)
+                pad = 14
+                ratio = min((w - 2 * pad) / span_x, (h - 2 * pad) / span_y)
+                ox = (w - span_x * ratio) / 2.0 - min_x * ratio
+                oy = (h - span_y * ratio) / 2.0 - min_y * ratio
+                for name, px, py, lw, lh, sc, tr in items:
+                    rx, ry = ox + px * ratio, oy + py * ratio
+                    rw, rh = max(44.0, lw * ratio), max(28.0, lh * ratio)
+                    cr.set_source_rgb(0.95, 0.96, 0.99)
+                    cr.rectangle(rx, ry, rw, rh)
+                    cr.fill()
+                    cr.set_source_rgb(0.0, 0.33, 0.90)
+                    cr.set_line_width(2.0)
+                    cr.rectangle(rx + 1, ry + 1, rw - 2, rh - 2)
+                    cr.stroke()
+                    cr.set_source_rgb(0.08, 0.14, 0.24)
+                    cr.select_font_face("Sans", 0, 1)
+                    cr.set_font_size(11.0)
+                    cr.move_to(rx + 6, ry + 16)
+                    cr.show_text(name)
+                    cr.select_font_face("Sans", 0, 0)
+                    cr.set_font_size(10.0)
+                    cr.move_to(rx + 6, ry + 30)
+                    rot_note = f" · {tr}°" if tr not in ("normal", "") else ""
+                    cr.show_text(f"{lw}×{lh} ({sc:g}×{rot_note})")
+                return False
+
+            preview.connect("draw", _draw_preview)
+            self.content.pack_start(preview, False, False, 4)
+
+            if len(outputs) >= 2:
+                arrange = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+
+                def _arrange(horizontal: bool):
+                    offset = 0
+                    for item in controls:
+                        out = item["output"]
+                        m = item["mode"].get_active_id() or out.current_mode
+                        sc_id = item["scale"].get_active_id()
+                        sc = out.scale if sc_id in (None, "current") else float(sc_id)
+                        tr = item["transform"].get_active_id() or out.transform
+                        if tr == "current":
+                            tr = out.transform
+                        lw, lh = wayland_displays.logical_size(m, sc, tr) or (1280, 720)
+                        if horizontal:
+                            item["coords"][0].set_value(offset)
+                            item["coords"][1].set_value(0)
+                            offset += lw
+                        else:
+                            item["coords"][0].set_value(0)
+                            item["coords"][1].set_value(offset)
+                            offset += lh
+                    preview.queue_draw()
+
+                side_btn = self.Gtk.Button(label=_("Arrange side by side"))
+                side_btn.connect("clicked", lambda _w: _arrange(True))
+                stack_btn = self.Gtk.Button(label=_("Arrange stacked"))
+                stack_btn.connect("clicked", lambda _w: _arrange(False))
+                arrange.pack_start(side_btn, False, False, 0)
+                arrange.pack_start(stack_btn, False, False, 0)
+                self.content.pack_start(arrange, False, False, 2)
+
+            rot_labels = (
+                ("normal", _("Landscape (0°)")),
+                ("90", _("Rotated 90°")),
+                ("180", _("Rotated 180°")),
+                ("270", _("Rotated 270°")),
+            )
+
             for output in outputs:
                 self._text(output.name, css="ricespice-section")
                 density = wayland_displays.ppi(output)
-                self._text(f"Current: {output.current_mode}, scale {output.scale:g}, "
-                           f"position {output.position[0]},{output.position[1]}"
+                eff = wayland_displays.logical_size(output.current_mode, output.scale, output.transform)
+                eff_text = f" ({eff[0]}×{eff[1]})" if eff else ""
+                rot_text = f", {output.transform}°" if output.transform != "normal" else ""
+                self._text(f"Current: {output.current_mode}, scale {output.scale:g}{eff_text}"
+                           f"{rot_text}, position {output.position[0]},{output.position[1]}"
                            + (f", about {density:.0f} ppi" if density else ""),
                            css="ricespice-note")
+
+                self._text("Effective resolution and display scale", css="ricespice-note")
+                scale = self.Gtk.ComboBoxText()
+                scale.get_accessible().set_name(output.name + " display scale")
+
+                def _populate_scales(combo, cur_mode, cur_tr, cur_scale, keep_id=None):
+                    selected = keep_id if keep_id is not None else combo.get_active_id()
+                    combo.remove_all()
+                    for factor in wayland_displays.SCALES:
+                        size = wayland_displays.logical_size(cur_mode, factor, cur_tr)
+                        label = (f"{size[0]} × {size[1]} ({factor:g}×)"
+                                 if size else f"{factor:g}×")
+                        combo.append(str(factor), label)
+                    if cur_scale not in wayland_displays.SCALES:
+                        size = wayland_displays.logical_size(cur_mode, cur_scale, cur_tr)
+                        cur_lbl = (f"{size[0]} × {size[1]} ({cur_scale:g}×)"
+                                   if size else _("Keep current ({}×)").format(f"{cur_scale:g}"))
+                        combo.append("current", cur_lbl)
+                    if selected is not None:
+                        combo.set_active_id(selected)
+                    elif cur_scale in wayland_displays.SCALES:
+                        combo.set_active_id(str(cur_scale))
+                    else:
+                        combo.set_active_id("current")
+
+                _populate_scales(scale, output.current_mode, output.transform, output.scale)
+                self.content.pack_start(scale, False, False, 0)
+
+                self._text("Hardware mode and refresh rate", css="ricespice-note")
                 mode = self.Gtk.ComboBoxText()
                 mode.get_accessible().set_name(output.name + " resolution and refresh rate")
                 for choice in output.modes:
                     mode.append(choice, choice)
                 mode.set_active_id(output.current_mode)
                 self.content.pack_start(mode, False, False, 0)
-                scale = self.Gtk.ComboBoxText()
-                scale.get_accessible().set_name(output.name + " display scale")
-                for factor in wayland_displays.SCALES:
-                    scale.append(str(factor), f"{factor:g}×")
-                if output.scale in wayland_displays.SCALES:
-                    scale.set_active_id(str(output.scale))
+                if len(output.modes) == 1:
+                    self._text(
+                        "This panel advertises one native hardware mode. Choose the "
+                        "effective desktop resolution via scaling above for sharp text.",
+                        css="ricespice-note")
+
+                self._text("Orientation", css="ricespice-note")
+                transform = self.Gtk.ComboBoxText()
+                transform.get_accessible().set_name(output.name + " orientation")
+                for tid, tlabel in rot_labels:
+                    transform.append(tid, tlabel)
+                if output.transform in wayland_displays.TRANSFORMS:
+                    transform.set_active_id(output.transform)
                 else:
-                    scale.append("current", _("Keep current ({}×)").format(f"{output.scale:g}"))
-                    scale.set_active_id("current")
-                self.content.pack_start(scale, False, False, 0)
+                    transform.append("current", _("Keep current ({})").format(output.transform))
+                    transform.set_active_id("current")
+                self.content.pack_start(transform, False, False, 0)
 
                 coordinates = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
                 positions = []
@@ -2739,13 +2886,33 @@ class RiceSpiceWindow:
                     spin = self.Gtk.SpinButton.new_with_range(-16384, 16384, 1)
                     spin.set_value(value)
                     spin.get_accessible().set_name(output.name + " position " + label)
+                    spin.connect("value-changed", lambda _w: preview.queue_draw())
                     coordinates.pack_start(spin, False, False, 0)
                     positions.append(spin)
                 self.content.pack_start(coordinates, False, False, 0)
 
-                def try_change(current=output, modes=mode, factors=scale, coords=positions):
+                def _refresh_scale_labels(_w, out=output, m_cb=mode, s_cb=scale, t_cb=transform):
+                    cur_m = m_cb.get_active_id() or out.current_mode
+                    cur_t = t_cb.get_active_id() or out.transform
+                    if cur_t == "current":
+                        cur_t = out.transform
+                    _populate_scales(s_cb, cur_m, cur_t, out.scale, keep_id=s_cb.get_active_id())
+                    preview.queue_draw()
+
+                mode.connect("changed", _refresh_scale_labels)
+                transform.connect("changed", _refresh_scale_labels)
+                scale.connect("changed", lambda _w: preview.queue_draw())
+
+                controls.append({
+                    "output": output, "mode": mode, "scale": scale,
+                    "transform": transform, "coords": positions,
+                })
+
+                def try_change(current=output, modes=mode, factors=scale,
+                               rotations=transform, coords=positions):
                     chosen_mode = modes.get_active_id()
                     chosen_scale = factors.get_active_id()
+                    chosen_rot = rotations.get_active_id()
                     if chosen_mode is None or chosen_scale is None:
                         self._state("Choose a supported mode and scale")
                         return
@@ -2753,10 +2920,12 @@ class RiceSpiceWindow:
                               else float(chosen_scale))
                     target_position = (coords[0].get_value_as_int(),
                                        coords[1].get_value_as_int())
+                    target_rot = (None if chosen_rot in (None, "current", current.transform)
+                                  else chosen_rot)
                     self._background(
                         lambda: wayland_displays.begin_change(
                             current.name, chosen_mode, factor,
-                            position=target_position),
+                            position=target_position, transform=target_rot),
                         lambda change: self._display_confirmation(change))
 
                 self._button("Try settings on " + output.name, try_change, primary=True)
