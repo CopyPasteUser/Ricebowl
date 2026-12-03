@@ -506,7 +506,7 @@ class RiceSpiceWindow:
             Gtk.StyleContext.add_provider_for_screen(
                 Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        self.window = Gtk.Window(title=("Control Panel · RiceBowl Luna" if luna
+        self.window = Gtk.Window(title=(_("Control Panel") if luna
                                         else "RiceSpice · System settings"))
         self.window.set_default_size(960 if luna else 810, 660 if luna else 580)
         self.window.set_size_request(580 if luna else 570, 450 if luna else 400)
@@ -1399,6 +1399,7 @@ class RiceSpiceWindow:
             return
         self._luna_clear_search()
         self._luna_record_route("home", self.luna_view)
+        self.window.set_title(_("Control Panel"))
         self._begin_view("home")
         classic = self.luna_view == "classic"
         self.luna_view_switch.set_label(
@@ -1450,6 +1451,9 @@ class RiceSpiceWindow:
         self._begin_view(name)
         _key, title, description = next(section for section in self.sections
                                         if section[0] == name)
+        if self.luna:
+            sheet = cpl.sheet_for(name)
+            self.window.set_title(_(sheet["title"] if sheet else title))
         self._text(title, css="ricespice-title")
         self._text(description, css="ricespice-desc")
         self._luna_sheet_begin(name)
@@ -2950,7 +2954,7 @@ class RiceSpiceWindow:
                 mode = self.Gtk.ComboBoxText()
                 mode.get_accessible().set_name(output.name + " resolution and refresh rate")
                 for choice in output.modes:
-                    mode.append(choice, choice)
+                    mode.append(choice, wayland_displays.format_mode(choice))
                 mode.set_active_id(output.current_mode)
                 self.content.pack_start(mode, False, False, 0)
                 if len(output.modes) == 1:

@@ -319,26 +319,53 @@ def write_luna_lock_backdrop(target: Path, width: int = 320, height: int = 180) 
 
     top_end = int(height * 0.13)
     bot_start = int(height * 0.86)
+    cx, cy = width // 2, height // 2
+    card_x0, card_x1 = cx + 10, min(width - 14, cx + 116)
+    card_y0, card_y1 = cy - 26, cy + 26
+    avatar_x0, avatar_x1 = card_x0 + 6, card_x0 + 38
+    avatar_y0, avatar_y1 = cy - 16, cy + 16
     rows = bytearray()
     for y in range(height):
-        if y < top_end:
-            rgb = (0x00, 0x30, 0x9C)
-        elif y < top_end + 2:
-            rgb = (0x7D, 0xA9, 0xF7)
-        elif y >= bot_start:
-            rgb = (0x00, 0x30, 0x9C)
-        elif y >= bot_start - 2:
-            rgb = (0xE6, 0x8B, 0x2C)
-        else:
-            t = (y - top_end) / max(1, bot_start - top_end)
-            # Soft XP-welcome blue highlight in the upper-middle third
-            glow = max(0.0, 1.0 - abs(t - 0.35) * 2.2)
-            r = int(0x52 + glow * 0x28)
-            g = int(0x76 + glow * 0x2C)
-            b = int(0xD4 + glow * 0x1A)
-            rgb = (min(255, r), min(255, g), min(255, b))
         rows.append(0)
-        rows.extend(bytes(rgb) * width)
+        if y < top_end:
+            rows.extend(bytes((0x00, 0x30, 0x9C)) * width)
+            continue
+        if y < top_end + 2:
+            rows.extend(bytes((0x7D, 0xA9, 0xF7)) * width)
+            continue
+        if y >= bot_start:
+            rows.extend(bytes((0x00, 0x30, 0x9C)) * width)
+            continue
+        if y >= bot_start - 2:
+            rows.extend(bytes((0xE6, 0x8B, 0x2C)) * width)
+            continue
+        t = (y - top_end) / max(1, bot_start - top_end)
+        glow = max(0.0, 1.0 - abs(t - 0.35) * 2.2)
+        base = (
+            min(255, int(0x52 + glow * 0x28)),
+            min(255, int(0x76 + glow * 0x2C)),
+            min(255, int(0xD4 + glow * 0x1A)),
+        )
+        line = bytearray(bytes(base) * width)
+        # Vertical soft white XP Welcome divider left of center
+        if top_end + 14 <= y <= bot_start - 14:
+            off = cx * 3
+            line[off:off + 3] = bytes((0xB8, 0xCE, 0xF8))
+        # Active XP user tile on the right side
+        if card_y0 <= y <= card_y1:
+            is_border = y in (card_y0, card_y1)
+            for x in range(card_x0, card_x1 + 1):
+                off = x * 3
+                if is_border or x in (card_x0, card_x1):
+                    line[off:off + 3] = bytes((0xD6, 0xE6, 0xFF))
+                elif avatar_x0 <= x <= avatar_x1 and avatar_y0 <= y <= avatar_y1:
+                    if x in (avatar_x0, avatar_x1) or y in (avatar_y0, avatar_y1):
+                        line[off:off + 3] = bytes((0xFF, 0xD2, 0x7A))
+                    else:
+                        line[off:off + 3] = bytes((0x3A, 0x6E, 0xC8))
+                else:
+                    line[off:off + 3] = bytes((0x2B, 0x55, 0xC0))
+        rows.extend(line)
 
     def _chunk(tag: bytes, payload: bytes) -> bytes:
         return (struct.pack("!I", len(payload)) + tag + payload

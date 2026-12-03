@@ -63,6 +63,18 @@ def logical_size(mode: str, scale: float, transform: str = "normal") -> tuple[in
     return lw, lh
 
 
+def format_mode(mode: str) -> str:
+    """Human-readable display mode ('2560 × 1440 · 60 Hz') from raw '2560x1440@60.000000Hz'."""
+    try:
+        dims, hz_part = mode.split("@", 1)
+        w, h = dims.split("x", 1)
+        hz = float(hz_part.removesuffix("Hz"))
+        hz_text = f"{hz:g}" if abs(hz - round(hz)) > 0.05 else f"{round(hz)}"
+        return f"{int(w)} × {int(h)} · {hz_text} Hz"
+    except (ValueError, AttributeError):
+        return mode
+
+
 def ppi(output: Output) -> float | None:
     """Pixels per inch of the current mode on the panel's real width, or None."""
     if not output.physical_mm or output.physical_mm[0] < 20:
