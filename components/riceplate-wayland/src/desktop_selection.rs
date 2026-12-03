@@ -112,9 +112,10 @@ impl Selection {
                     .filter(|old| peers.get(*old).copied().unwrap_or(false))
                     .unwrap_or(icon);
                 self.selected.clear();
-                for index in start.min(icon)..=start.max(icon) {
-                    if peers[index] {
-                        self.selected.insert(index);
+                let low = start.min(icon);
+                for (offset, &peer) in peers[low..=start.max(icon)].iter().enumerate() {
+                    if peer {
+                        self.selected.insert(low + offset);
                     }
                 }
                 self.anchor = Some(start);

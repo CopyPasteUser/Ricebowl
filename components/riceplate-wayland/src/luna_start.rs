@@ -224,10 +224,10 @@ impl Canvas<'_> {
                 }
                 // Scratch pixels are opaque or fully transparent zeros, so
                 // the interpolated value is already premultiplied.
-                for k in 0..3 {
+                for (k, &value) in out.iter().take(3).enumerate() {
                     let dst = f64::from(self.pixels[index + k]);
                     self.pixels[index + k] =
-                        (out[k] + dst * (1.0 - alpha)).round().clamp(0.0, 255.0) as u8;
+                        (value + dst * (1.0 - alpha)).round().clamp(0.0, 255.0) as u8;
                 }
                 self.pixels[index + 3] = 255;
             }

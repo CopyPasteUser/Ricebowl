@@ -214,7 +214,7 @@ fn path(id: &str) -> Option<PathBuf> {
 
 fn apply(raw: &[u8], recipe: &mut PanelStyle) -> Result<OutputPositions, Box<dyn Error>> {
     let saved: Positions = serde_json::from_slice(raw)?;
-    if !matches!(saved.schema_version, 1 | 2 | 3)
+    if !matches!(saved.schema_version, 1..=3)
         || saved.recipe != recipe.id
         || saved.icons.len() != recipe.desktop_icons.len()
         || saved

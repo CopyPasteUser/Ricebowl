@@ -307,7 +307,7 @@ impl State {
     }
 
     pub fn expire(&mut self, now: Instant) -> bool {
-        if !self.deadline.is_some_and(|deadline| deadline <= now) {
+        if self.deadline.is_none_or(|deadline| deadline > now) {
             return false;
         }
         self.current = None;

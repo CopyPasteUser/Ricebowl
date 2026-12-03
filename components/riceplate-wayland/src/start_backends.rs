@@ -205,6 +205,7 @@ pub fn default_terminal(installed: impl Fn(&str) -> bool) -> Option<String> {
 /// Printer state for "Printers and Faxes": shown enabled only when CUPS
 /// reports at least one queue *and* a printer settings tool is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(clippy::enum_variant_names)]
 pub enum Printers {
     /// Not probed yet (the entry is disabled meanwhile).
     #[default]

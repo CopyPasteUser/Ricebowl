@@ -62,7 +62,7 @@ pub fn parse(raw: &[u8]) -> Option<State> {
             .iter()
             .enumerate()
             .all(|(index, code)| !stored.layouts[..index].contains(code));
-    valid.then(|| State {
+    valid.then_some(State {
         active: stored.active,
         layouts: stored.layouts,
     })
@@ -141,7 +141,7 @@ pub fn rows(state: &State, settings_label: String) -> Vec<MenuRow> {
 }
 
 /// The layout code a layout row id selects, if any.
-pub fn code_for_row<'a>(state: &'a State, id: i32) -> Option<&'a str> {
+pub fn code_for_row(state: &State, id: i32) -> Option<&str> {
     let index = usize::try_from(id.checked_sub(ID_LAYOUT_BASE)?).ok()?;
     state.layouts.get(index).map(String::as_str)
 }

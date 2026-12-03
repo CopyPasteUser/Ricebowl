@@ -15,6 +15,7 @@ pub enum Key {
     Previous,
     Stop,
     Bluetooth,
+    WifiToggle,
 }
 
 impl Key {
@@ -24,7 +25,7 @@ impl Key {
             Self::Next => Some("next"),
             Self::Previous => Some("previous"),
             Self::Stop => Some("stop"),
-            Self::MicMute | Self::Bluetooth => None,
+            Self::MicMute | Self::Bluetooth | Self::WifiToggle => None,
         }
     }
 }
@@ -50,6 +51,8 @@ pub enum Outcome {
         state: bluetooth::State,
         error: Option<String>,
     },
+    /// `Some(true)` = Wi-Fi enabled per readback, `Some(false)` = off, `None` = unavailable.
+    Wifi(Option<bool>),
 }
 
 /// `wpctl get-volume` output -> muted flag.
@@ -98,6 +101,27 @@ pub fn run(key: Key) -> Outcome {
         Key::Bluetooth => {
             let (state, error) = bluetooth::toggle();
             Outcome::Bluetooth { state, error }
+        }
+        Key::WifiToggle => {
+            let current = spawn_bounded_with("nmcli", &["radio", "wifi"], true, 64, 3000);
+            let Some((true, state)) = current else {
+                return Outcome::Wifi(None);
+            };
+            let target = if state.trim().eq_ignore_ascii_case("enabled") {
+                "off"
+            } else {
+                "on"
+            };
+            let _ = spawn_bounded_with("nmcli", &["radio", "wifi", target], false, 64, 4000);
+            let after = spawn_bounded_with("nmcli", &["radio", "wifi"], true, 64, 3000);
+            Outcome::Wifi(match after {
+                Some((true, text)) => match text.trim().to_ascii_lowercase().as_str() {
+                    "enabled" => Some(true),
+                    "disabled" => Some(false),
+                    _ => None,
+                },
+                _ => None,
+            })
         }
         transport => {
             let argument = transport.playerctl().unwrap_or("play-pause");
@@ -191,6 +215,17 @@ pub fn notice(outcome: &Outcome, lang: Language) -> Notice {
                 _ => status(title, lang.label("No adapter", "Kein Adapter"), true),
             }
         }
+        Outcome::Wifi(Some(true)) => {
+            status(lang.label("Wi-Fi", "WLAN"), lang.label("On", "Ein"), false)
+        }
+        Outcome::Wifi(Some(false)) => {
+            status(lang.label("Wi-Fi", "WLAN"), lang.label("Off", "Aus"), false)
+        }
+        Outcome::Wifi(None) => status(
+            lang.label("Wi-Fi", "WLAN"),
+            lang.label("Unavailable", "Nicht verfügbar"),
+            true,
+        ),
     }
 }
 

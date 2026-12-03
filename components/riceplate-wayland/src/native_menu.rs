@@ -67,7 +67,8 @@ pub fn fitted_luna_size(output_width: u32, output_height: u32, panel_height: u32
     // Preserve the 20:19 source aspect ratio and the exact logical hit
     // rectangles, but grow the presentation for laptop/desktop-sized outputs.
     // 1024px remains unchanged to protect small/nested workstation layouts.
-    let desired = if output_width >= 1600 && available_width >= 560 && available_height >= 532 {
+
+    if output_width >= 1600 && available_width >= 560 && available_height >= 532 {
         (560, 532)
     } else if output_width >= 1280 && available_width >= 480 && available_height >= 456 {
         (480, 456)
@@ -80,8 +81,7 @@ pub fn fitted_luna_size(output_width: u32, output_height: u32, panel_height: u32
         (360, 342)
     } else {
         return fitted_size(output_width, output_height, panel_height);
-    };
-    desired
+    }
 }
 
 pub fn input_coords(position: (f64, f64), size: (u32, u32)) -> (f64, f64) {
@@ -2904,7 +2904,7 @@ mod tests {
         assert!(crate::recipe::parse(&overflow.to_string(), Some("xp-luna-columns")).is_err());
         // Palette-free column recipes keep the original y geometry and
         // two-actions-per-group validation contract.
-        let mut plain = serde_json::Value::from(overflow);
+        let mut plain = overflow;
         plain["menu"]["groups"][2]["actions"] = serde_json::json!(["lock", "logout"]);
         plain["menu"].as_object_mut().unwrap().remove("colors");
         assert!(crate::recipe::parse(&plain.to_string(), Some("xp-luna-columns")).is_err());

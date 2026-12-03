@@ -1416,7 +1416,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
             }
             compact = Some((responsive.compact_max_width, smaller));
         }
-        (1 | 2 | 3, None, None, None, None) => {}
+        (1..=3, None, None, None, None) => {}
         _ => return Err("Shell menu, desktop, tokens and responsive require schema v4".into()),
     }
     Ok(PanelStyle {

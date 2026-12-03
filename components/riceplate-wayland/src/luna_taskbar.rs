@@ -290,7 +290,7 @@ mod tests {
         )
         .unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
-        assert_eq!(read_private(&path).unwrap().unwrap().auto_hide, true);
+        assert!(read_private(&path).unwrap().unwrap().auto_hide);
         fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
         assert_eq!(read_private(&path).unwrap(), None);
         fs::remove_file(&path).unwrap();

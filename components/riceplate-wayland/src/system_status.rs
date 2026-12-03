@@ -434,6 +434,65 @@ impl AudioWatcher {
     }
 }
 
+/// Event-driven BlueZ D-Bus signal observer (`busctl --system monitor` on
+/// `org.bluez`). Coalesces rapid property/interface bursts into one readback
+/// without polling; child is killed cleanly on drop.
+pub struct BluetoothWatcher {
+    child: Child,
+}
+
+impl BluetoothWatcher {
+    pub fn start(
+        callback: impl Fn(crate::bluetooth::State) -> bool + Send + 'static,
+    ) -> Option<Self> {
+        let mut child = Command::new("busctl")
+            .args([
+                "--system",
+                "monitor",
+                "--match",
+                "type='signal',sender='org.bluez'",
+            ])
+            .env("LC_ALL", "C")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
+        let output = child.stdout.take()?;
+        let (events, pending) = mpsc::sync_channel::<()>(1);
+        thread::spawn(move || {
+            while pending.recv().is_ok() {
+                thread::sleep(Duration::from_millis(120));
+                if !callback(crate::bluetooth::read()) {
+                    break;
+                }
+            }
+        });
+        thread::spawn(move || {
+            for line in BufReader::new(output).lines() {
+                let Ok(line) = line else {
+                    break;
+                };
+                if !line.contains("Type=signal") {
+                    continue;
+                }
+                match events.try_send(()) {
+                    Ok(()) | Err(TrySendError::Full(())) => {}
+                    Err(TrySendError::Disconnected(())) => break,
+                }
+            }
+        });
+        Some(Self { child })
+    }
+}
+
+impl Drop for BluetoothWatcher {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
 impl Drop for AudioWatcher {
     fn drop(&mut self) {
         let _ = self.child.kill();
@@ -776,8 +835,6 @@ mod tests {
         assert_eq!(wheel_volume_action(0, 0.4), None);
         assert_eq!(wheel_volume_action(0, f64::NAN), None);
     }
-
-    use super::*;
 
     #[test]
     fn network_cli_states_do_not_fabricate_internet_connectivity() {

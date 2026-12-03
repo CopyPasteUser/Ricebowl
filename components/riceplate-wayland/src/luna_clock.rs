@@ -59,7 +59,7 @@ fn read_private(path: &Path) -> io::Result<Option<ClockFormat>> {
     if !parent.is_dir() || parent.uid() != uid || parent.permissions().mode() & 0o022 != 0 {
         return Ok(None);
     }
-    let mut file = OpenOptions::new()
+    let file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)?;

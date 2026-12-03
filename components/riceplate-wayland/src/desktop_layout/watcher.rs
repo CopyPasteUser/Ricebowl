@@ -61,7 +61,7 @@ impl State {
     }
 
     fn due(&mut self, now: Instant) -> Option<Refresh> {
-        if !self.pending.is_some_and(|deadline| deadline <= now) {
+        if self.pending.is_none_or(|deadline| deadline > now) {
             return None;
         }
         self.pending = None;

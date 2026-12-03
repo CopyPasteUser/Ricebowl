@@ -357,22 +357,72 @@ pub fn scan_wifi() -> WifiList {
     }
 }
 
+/// Whether `nmcli` error output indicates missing/wrong Wi-Fi secrets so the
+/// tray card should re-prompt for the network key.
+pub fn auth_failure_output(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    [
+        "secrets were required",
+        "no-secrets",
+        "802-11-wireless-security",
+        "authentication",
+        "wrong",
+        "bad password",
+        "invalid psk",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConnectOutcome {
+    Connected,
+    NeedsPassword,
+    Failed(String),
+}
+
+/// Connect using an existing saved profile; detects auth/secrets failure so the
+/// caller can re-prompt for a fresh password instead of dead-ending.
+pub fn connect_saved(ssid: &str, secured: bool) -> ConnectOutcome {
+    if ssid.starts_with('-') {
+        return ConnectOutcome::Failed(t("Use Network Connections for this network").into());
+    }
+    let output = std::process::Command::new(NMCLI)
+        .args(["--wait", "25", "dev", "wifi", "connect", ssid])
+        .env("LC_ALL", "C")
+        .stdin(std::process::Stdio::null())
+        .output();
+    match output {
+        Ok(out) if out.status.success() => ConnectOutcome::Connected,
+        Ok(out) => {
+            let combined = format!(
+                "{}\n{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            if secured && auth_failure_output(&combined) {
+                ConnectOutcome::NeedsPassword
+            } else {
+                ConnectOutcome::Failed(
+                    t("Could not connect (a password may be needed: use Network Connections)")
+                        .into(),
+                )
+            }
+        }
+        Err(_) => ConnectOutcome::Failed(t("NetworkManager did not respond").into()),
+    }
+}
+
 /// Blocking connect/disconnect through NetworkManager. `Err` carries the
 /// reason shown in the popup.
 pub fn change_connection(ssid: &str, connect: bool) -> Result<(), String> {
     if connect {
-        if ssid.starts_with('-') {
-            return Err(t("Use Network Connections for this network").into());
-        }
-        return match run(
-            "nmcli",
-            &["--wait", "25", "dev", "wifi", "connect", ssid],
-            30_000,
-        ) {
-            Some((true, _)) => Ok(()),
-            _ => Err(
-                t("Could not connect (a password may be needed: use Network Connections)").into(),
-            ),
+        return match connect_saved(ssid, false) {
+            ConnectOutcome::Connected => Ok(()),
+            ConnectOutcome::NeedsPassword => {
+                Err(t("Wrong password: enter the network key again").into())
+            }
+            ConnectOutcome::Failed(msg) => Err(msg),
         };
     }
     let device = run("nmcli", &["-t", "-f", "DEVICE,TYPE,STATE", "device"], 6000)
@@ -467,6 +517,11 @@ pub fn connect_secured(ssid: &str, password: &str) -> Result<(), String> {
 pub fn connect_secured_with(program: &str, ssid: &str, password: &str) -> Result<(), String> {
     if ssid.starts_with('-') {
         return Err(t("Use Network Connections for this network").into());
+    }
+    // If a stale profile exists with an outdated/wrong PSK, remove it first so
+    // `nmcli --ask dev wifi connect` prompts for and applies the new key on stdin.
+    if program == NMCLI && saved_profile_exists(ssid) {
+        let _ = run(NMCLI, &["connection", "delete", "id", ssid], 6000);
     }
     let args = secured_connect_args(ssid);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();

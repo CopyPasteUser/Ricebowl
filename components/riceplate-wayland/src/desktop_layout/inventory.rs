@@ -393,13 +393,11 @@ pub fn scan(desktop: &Path) -> io::Result<Snapshot> {
     let pinned = PathBuf::from(format!("/proc/self/fd/{}", root.as_raw_fd()));
     let mut entries = Vec::new();
     let mut truncated = false;
-    let mut inspected = 0;
-    for item in fs::read_dir(&pinned)? {
+    for (inspected, item) in fs::read_dir(&pinned)?.enumerate() {
         if inspected == MAX_INSPECTED {
             truncated = true;
             break;
         }
-        inspected += 1;
         let item = item?;
         let name = item.file_name();
         if name.as_bytes().first() == Some(&b'.') {

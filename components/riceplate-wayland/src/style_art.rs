@@ -160,7 +160,7 @@ fn private_directory() -> Result<PathBuf, Box<dyn Error>> {
 }
 
 fn read_asset(
-    folder: &PathBuf,
+    folder: &std::path::Path,
     id: &str,
     suffix: &str,
     max: usize,
@@ -1091,7 +1091,7 @@ impl FontSprites {
         // clusters, including cross-cluster kerning in the selected face.
         let mut width = 0.0_f32;
         let mut previous: Option<GlyphKey> = None;
-        for (face, letter) in self.resolved_letters(&visual) {
+        for (face, letter) in self.resolved_letters(visual) {
             let font = self.font_for(face);
             if let Some((left_face, left)) = previous {
                 if left_face == face {

@@ -1,5 +1,10 @@
 //! Native RicePlate experiment: an input-capable, idle event-driven layer surface.
 //! No session takeover: launch only inside an already running Wayland session.
+#![allow(dead_code, clippy::too_many_arguments, clippy::type_complexity)]
+#![cfg_attr(
+    test,
+    allow(clippy::field_reassign_with_default, clippy::assertions_on_constants)
+)]
 
 use std::{
     borrow::Cow,
@@ -1143,6 +1148,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         osd_layer,
         osd_state: osd::State::default(),
         audio_watcher: None,
+        bluetooth_watcher: None,
         calendar_mirrors: Vec::new(),
         active_calendar: None,
         preview_secondary_calendar,
@@ -1562,6 +1568,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             if app.audio_watcher.is_none() {
                 eprintln!("RicePop: pactl subscribe unavailable; external volume OSD disabled");
             }
+        }
+        if poll_bluetooth && full_session {
+            let bt_events = sender.clone();
+            app.bluetooth_watcher = system_status::BluetoothWatcher::start(move |state| {
+                bt_events
+                    .send(StatusEvent::Bluetooth { state, error: None })
+                    .is_ok()
+            });
         }
         if full_session {
             // Event-driven backlight: the kernel's uevents wake one sleeping
@@ -2542,6 +2556,7 @@ struct RicePlate {
     osd_layer: Option<OsdLayer>,
     osd_state: osd::State,
     audio_watcher: Option<system_status::AudioWatcher>,
+    bluetooth_watcher: Option<system_status::BluetoothWatcher>,
     calendar_mirrors: Vec<CalendarLayer>,
     active_calendar: Option<wl_surface::WlSurface>,
     preview_secondary_calendar: bool,
@@ -5131,6 +5146,7 @@ impl RicePlate {
             Request::MediaPrevious => self.run_key(media_keys::Key::Previous),
             Request::MediaStop => self.run_key(media_keys::Key::Stop),
             Request::BluetoothToggle => self.run_key(media_keys::Key::Bluetooth),
+            Request::WifiToggle => self.run_key(media_keys::Key::WifiToggle),
             Request::Search => {
                 if !self.menu_state.visible {
                     self.toggle_menu_for_panel(None, qh);
@@ -6425,9 +6441,7 @@ impl RicePlate {
             .iter()
             .enumerate()
             .filter_map(|(index, layer)| {
-                if layer.placed.is_none() {
-                    return None;
-                }
+                layer.placed?;
                 let output = layer
                     .bound_output
                     .as_ref()
@@ -6898,8 +6912,9 @@ impl RicePlate {
                         if let Some(view) =
                             recipe::task_view(&self.recipe, width, groups.len(), offset)
                         {
-                            for index in view.start..(view.start + view.slots).min(groups.len()) {
-                                let group = &groups[index];
+                            let end = (view.start + view.slots).min(groups.len());
+                            for (offset_idx, group) in groups[view.start..end].iter().enumerate() {
+                                let index = view.start + offset_idx;
                                 model.add(
                                     base + 100 + index as u64,
                                     base,
@@ -7242,7 +7257,7 @@ impl RicePlate {
                         recipe::DesktopWidgetKind::Action(action) => (
                             AccessibleRole::Button,
                             self.desktop_action_enabled(action)
-                                .then(|| Target::DesktopWidget(index)),
+                                .then_some(Target::DesktopWidget(index)),
                         ),
                         _ => (AccessibleRole::Status, None),
                     };
@@ -7552,7 +7567,7 @@ impl RicePlate {
                     } else {
                         ControlFeedback::menu_accessibility(
                             action,
-                            &self.menu_state.label(action),
+                            self.menu_state.label(action),
                             &self.system_status,
                             self.control_pending,
                             self.control_result,
@@ -9153,7 +9168,7 @@ impl RicePlate {
                 .chain(self.menu_mirrors.iter())
                 .find(|layer| layer.surface.wl_surface() == &surface)
                 .map(|layer| (layer.size, layer.configured));
-            eprintln!("RicePlate: menu trace show {:?}", geometry);
+            eprintln!("RicePlate: menu trace show {geometry:?}");
         }
         if self.calendar_state.visible {
             self.set_calendar_visible(false, qh);
@@ -9568,10 +9583,10 @@ impl RicePlate {
                 return;
             }
         };
-        if !self
+        if self
             .notification_sender
             .as_ref()
-            .is_some_and(|sender| sender.try_send(request).is_ok())
+            .is_none_or(|sender| sender.try_send(request).is_err())
         {
             self.notification_state
                 .update(revision, Err("RicePop busy or unavailable"));
@@ -10334,9 +10349,7 @@ impl RicePlate {
 
     fn widget_action(&self, index: usize) -> Option<&str> {
         let layer = self.widget_layers.get(index)?;
-        if layer.placed.is_none() {
-            return None;
-        }
+        layer.placed?;
         let widget = self
             .recipe
             .composition
@@ -11696,7 +11709,18 @@ impl RicePlate {
                 let _ = sender.send(StatusEvent::WifiNeedsPassword(net.ssid));
                 return;
             }
-            let result = luna_popups::change_connection(&net.ssid, connecting);
+            let result = if connecting {
+                match luna_popups::connect_saved(&net.ssid, net.secured) {
+                    luna_popups::ConnectOutcome::Connected => Ok(()),
+                    luna_popups::ConnectOutcome::NeedsPassword => {
+                        let _ = sender.send(StatusEvent::WifiNeedsPassword(net.ssid));
+                        return;
+                    }
+                    luna_popups::ConnectOutcome::Failed(msg) => Err(msg),
+                }
+            } else {
+                luna_popups::change_connection(&net.ssid, false)
+            };
             let list = luna_popups::scan_wifi();
             let _ = sender.send(StatusEvent::WifiChanged {
                 connecting,
@@ -12476,7 +12500,7 @@ impl RicePlate {
         }
         let choice = self.tray_menu_state.choice(index);
         match choice {
-            TrayMenuChoice::None => return,
+            TrayMenuChoice::None => (),
             TrayMenuChoice::Open(id) => {
                 if let Some(host) = self.tray_host.as_mut() {
                     if let Err(error) = host.menu_opened(&self.tray_menu_state.bus_name, id) {
@@ -14144,7 +14168,7 @@ fn paint_menu_header_controls(
                 width - 6,
                 height - 8,
                 2,
-                if active { 0xff376_dbe } else { 0xff1b_4f99 },
+                if active { 0xff37_6dbe } else { 0xff1b_4f99 },
             );
             fill_rect(
                 canvas,
@@ -16183,10 +16207,10 @@ fn paint_icon(
     // The generic default is an original, fully vector-rasterized bin.
     // This still works without host icon themes or proprietary XP artwork.
     let native_bin = icon.action == "trash" && custom.is_none();
-    if custom.is_some() {
+    if let Some(pixels) = custom {
         // Transparent 48px artwork sits in the existing, keyboard-reachable
         // 104x88 desktop icon surface. Wayland focus/label stay unchanged.
-        style_art::paint_icon(canvas, width, custom.unwrap(), 28, 4);
+        style_art::paint_icon(canvas, width, pixels, 28, 4);
     } else if matches!(
         icon.action.as_str(),
         "computer" | "documents" | "network" | "internet"
@@ -16658,7 +16682,7 @@ impl CompositorHandler for RicePlate {
     fn surface_leave(
         &mut self,
         _: &Connection,
-        qh: &QueueHandle<Self>,
+        _qh: &QueueHandle<Self>,
         surface: &wl_surface::WlSurface,
         output: &wl_output::WlOutput,
     ) {
@@ -22331,7 +22355,7 @@ mod tests {
 
     #[test]
     fn bluetooth_status_panel_pixels_follow_adapter_power_without_fake_clicks() {
-        let mut data: serde_json::Value = serde_json::from_str(include_str!(
+        let data: serde_json::Value = serde_json::from_str(include_str!(
             "../../../examples/wayland/quick-controls.json"
         ))
         .unwrap();
@@ -22374,16 +22398,14 @@ mod tests {
                 left[offset..offset + 4] != right[offset..offset + 4]
             }))
         );
-        assert!(matches!(
-            recipe::hit(
-                f64::from(indicator.x + indicator.width / 2),
-                width,
-                0,
-                0,
-                &style
-            ),
-            None
-        ));
+        assert!(recipe::hit(
+            f64::from(indicator.x + indicator.width / 2),
+            width,
+            0,
+            0,
+            &style
+        )
+        .is_none());
     }
 
     #[test]
@@ -23031,7 +23053,7 @@ mod tests {
         assert_ne!(start_pixel, style.background);
         assert_eq!(launcher.label, "start");
         let blue = ((height / 2 * width + 115) * 4) as usize;
-        let upper_blue = ((1 * width + 115) * 4) as usize;
+        let upper_blue = ((width + 115) * 4) as usize;
         // Luna uses a graduated blue panel; verify its hue and reflection,
         // not the obsolete flat background pixel.
         assert!(panel[blue] > panel[blue + 1] && panel[blue + 1] > panel[blue + 2]);

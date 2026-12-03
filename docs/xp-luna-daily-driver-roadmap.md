@@ -709,6 +709,29 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
   `cargo fmt --check`, and `pytest tests/test_xp_luna.py tests/test_luna_p26_control_panel.py tests/test_luna_appearance.py`
   (42 passed, 1 skipped). **Open:** Thunar capture and physical-device HiDPI
   visual check (P3-2).
+* Cleanup round, 2026-12-03: done in software. Addressed all 11 open polish
+  items: (1) `RUSTUP_TOOLCHAIN=1.88.0 cargo clippy --all-targets -- -D warnings`
+  passes with 0 warnings/errors; (2) remaining German strings added for backend
+  service errors (`ui_catalog.py`) and localized New Folder / New Text Document
+  file creation names (`luna_desktop_ipc.rs`); (3) `"internet"` desktop icon
+  action allowed in Rust/Python recipe schemas, painted as an original globe in
+  `main.rs`, and added to `xp-luna-columns.json`; (4) "Symbole anordnen nach"
+  submenu offers Name, Größe, Typ and Geändert am for both shortcut and file
+  desktop items; (5) empty-desktop submenus flip left near the right screen edge
+  with mirrored Left/Right navigation; (6) `XF86WLAN`/`XF86RFKill` (`wifi-toggle`
+  with read-back OSD) and `XF86Display` (Display Properties) bound in
+  `luna_hotkeys.py`/`media_keys.rs`; (7) Run dialog `parse_argv` accepts spaces
+  in quoted/escaped program paths; (8) desktop File/Properties menu migrated to
+  shared `xp_menu` 22 px layout without title strip; (9) Wi-Fi saved profile
+  auth failures re-prompt for a fresh password and clear stale profiles before
+  joining; (10) event-driven `BluetoothWatcher` subscribes to `org.bluez` D-Bus
+  signals via `busctl --system monitor`; (11) Rust `"terminal"` launcher honors
+  `xdg-terminals.list` / `mimeapps.list` with `foot` fallback. Tested: Rust
+  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
+  (803/803), `tests/test_luna_hotkeys.py`, `tests/test_luna_p26_control_panel.py`,
+  `tests/test_wayland_xp_luna_v12.py`, `tests/test_creator_layout.py`. **Open:**
+  physical-device verification of Wi-Fi re-auth, BlueZ D-Bus signals and
+  ThinkPad Fn keys (Phase 3).
 
 ### Phase 3: hardware sign-off (owner time, ThinkPad X1 Yoga Gen 2)
 

@@ -36,6 +36,7 @@ pub enum Request {
     MediaPrevious,
     MediaStop,
     BluetoothToggle,
+    WifiToggle,
 }
 
 impl Request {
@@ -58,6 +59,7 @@ impl Request {
             "media-previous" => Some(Self::MediaPrevious),
             "media-stop" => Some(Self::MediaStop),
             "bluetooth-toggle" => Some(Self::BluetoothToggle),
+            "wifi-toggle" => Some(Self::WifiToggle),
             _ => None,
         }
     }
@@ -80,6 +82,7 @@ impl Request {
             Self::MediaPrevious => b"media-previous",
             Self::MediaStop => b"media-stop",
             Self::BluetoothToggle => b"bluetooth-toggle",
+            Self::WifiToggle => b"wifi-toggle",
         }
     }
     pub fn decode(raw: &[u8]) -> Option<Self> {

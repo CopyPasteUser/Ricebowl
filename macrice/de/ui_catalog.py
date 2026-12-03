@@ -679,6 +679,51 @@ GERMAN: dict[str, str] = {
         "Luna-Einstellungen wurden anderswo geändert; vor dem Speichern aktualisieren",
     "Taskbar settings changed elsewhere; reload": "Taskleisteneinstellungen wurden anderswo geändert; neu laden",
     "Unsupported Luna clock format": "Nicht unterstütztes Luna-Uhrzeitformat",
+    # Backend service errors (settings_backend, audio_devices, keyboard_layout).
+    "Not inside a running RiceBowl session": "Nicht innerhalb einer laufenden RiceBowl-Sitzung",
+    "Choose a layout code such as de or us": "Wählen Sie ein Tastaturkürzel wie de oder us",
+    "That keyboard layout is not offered by this system":
+        "Dieses Tastaturlayout wird von diesem System nicht angeboten",
+    "This session has no switchable keyboard layout":
+        "Diese Sitzung hat kein umschaltbares Tastaturlayout",
+    "Cannot read the session keyboard settings":
+        "Die Tastatureinstellungen der Sitzung konnten nicht gelesen werden",
+    "timedatectl is not installed": "timedatectl ist nicht installiert",
+    "System time service is unavailable or timed out":
+        "Der Systemzeitdienst ist nicht verfügbar oder hat nicht rechtzeitig geantwortet",
+    "System time service denied the request or returned invalid data":
+        "Der Systemzeitdienst hat die Anfrage abgelehnt oder ungültige Daten geliefert",
+    "System time service returned invalid data":
+        "Der Systemzeitdienst hat ungültige Daten geliefert",
+    "This system does not offer automatic time synchronization":
+        "Dieses System bietet keine automatische Zeitsynchronisierung",
+    "Automatic time state changed; refresh before applying":
+        "Status der automatischen Uhrzeit geändert; vor dem Übernehmen aktualisieren",
+    "Automatic time is enabled; disable it and refresh first":
+        "Automatische Uhrzeit ist aktiviert; zuerst deaktivieren und aktualisieren",
+    "Choose a supported timezone": "Wählen Sie eine unterstützte Zeitzone",
+    "System timezone changed; refresh before applying":
+        "Systemzeitzone geändert; vor dem Übernehmen aktualisieren",
+    "No supported settings application is installed":
+        "Keine unterstützte Einstellungsanwendung ist installiert",
+    "Could not start the installed settings application":
+        "Die installierte Einstellungsanwendung konnte nicht gestartet werden",
+    "NetworkManager nmcli is not installed": "NetworkManager (nmcli) ist nicht installiert",
+    "NetworkManager is unavailable or timed out":
+        "NetworkManager ist nicht verfügbar oder hat nicht rechtzeitig geantwortet",
+    "NetworkManager denied the request or returned invalid data":
+        "NetworkManager hat die Anfrage abgelehnt oder ungültige Daten geliefert",
+    "NetworkManager returned invalid radio state":
+        "NetworkManager hat einen ungültigen Funkstatus geliefert",
+    "pactl is not installed": "pactl ist nicht installiert",
+    "Audio server is unreachable or timed out":
+        "Der Audiodienst ist nicht erreichbar oder hat nicht rechtzeitig geantwortet",
+    "Audio server rejected the requested operation":
+        "Der Audiodienst hat den angeforderten Vorgang abgelehnt",
+    "Default audio device is unavailable": "Das Standard-Audiogerät ist nicht verfügbar",
+    "Selected audio device is not available": "Das ausgewählte Audiogerät ist nicht verfügbar",
+    "Default audio device changed since review":
+        "Das Standard-Audiogerät wurde seit dem Laden geändert",
 }
 
 # Reviewed literals in Control Panel sources that are never shown as UI text:

@@ -68,7 +68,7 @@ impl Language {
     }
 
     /// The catalog text for an English msgid; unknown text passes through.
-    pub fn tr<'a>(self, msgid: &'a str) -> &'a str {
+    pub fn tr(self, msgid: &str) -> &str {
         match self {
             Self::English => msgid,
             Self::German => german_table().get(msgid).copied().unwrap_or(msgid),
@@ -768,6 +768,10 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Today", "Heute"),
     ("Esc to close", "Esc zum Schließen"),
     ("Esc", "Esc"),
+    (
+        "Wrong password: enter the network key again",
+        "Falsches Passwort: Netzwerkschlüssel erneut eingeben",
+    ),
     ("NetworkManager (nmcli) is not available", "NetworkManager (nmcli) ist nicht verfügbar"),
     ("NetworkManager could not list networks", "NetworkManager konnte keine Netzwerke auflisten"),
     (

@@ -60,16 +60,19 @@ class LunaHotkeyTests(unittest.TestCase):
         for key, request in (("XF86AudioMicMute", "mic-mute"), ("XF86AudioPlay", "media-play-pause"),
                              ("XF86AudioPause", "media-play-pause"), ("XF86AudioNext", "media-next"),
                              ("XF86AudioPrev", "media-previous"), ("XF86AudioStop", "media-stop"),
-                             ("XF86Bluetooth", "bluetooth-toggle")):
+                             ("XF86Bluetooth", "bluetooth-toggle"),
+                             ("XF86WLAN", "wifi-toggle"), ("XF86RFKill", "wifi-toggle")):
             self.assertEqual(commands[key], "riceplate-native --desktop-command " + request)
         self.assertEqual(commands["XF86Tools"], "ricebowl de settings --luna")
+        self.assertEqual(commands["XF86Display"], "ricebowl de settings --luna --page displays")
         self.assertEqual(commands["C-A-k"], "ricebowl de keyboard --cycle")  # P1-5
         self.assertEqual(commands["Print"], "ricebowl de screenshot")  # P1-7 replaces the base bind
         self.assertEqual(set(commands) - set(luna_hotkeys.commands(raw)),
                          {"C-A-d", "C-A-e", "C-A-r", "C-A-l", "C-A-f", "Super_L", "C-Escape", "C-A-Pause",
                           "C-A-Return", "C-A-space", "XF86PowerOff", "A-Print", "XF86AudioMicMute",
                           "XF86AudioPlay", "XF86AudioPause", "XF86AudioNext", "XF86AudioPrev",
-                          "XF86AudioStop", "XF86Bluetooth", "XF86Tools", "C-A-k"}
+                          "XF86AudioStop", "XF86Bluetooth", "XF86WLAN", "XF86RFKill",
+                          "XF86Display", "XF86Tools", "C-A-k"}
                          | ({"C-S-Escape"} if luna_hotkeys.task_manager() else set()))
         self.assertEqual(luna_hotkeys.render(result, True), result)
         # XML serialization deliberately discards the original declaration

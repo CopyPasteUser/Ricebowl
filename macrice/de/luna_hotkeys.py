@@ -67,6 +67,8 @@ _SHORTCUTS = (
     ("XF86AudioPrev", "media-previous"),
     ("XF86AudioStop", "media-stop"),
     ("XF86Bluetooth", "bluetooth-toggle"),
+    ("XF86WLAN", "wifi-toggle"),
+    ("XF86RFKill", "wifi-toggle"),
 )
 # labwc 0.7.1 built-in default binds masked (``None``) for Luna only.
 MASKED_DEFAULTS = ("A-F3", "A-Left", "A-Right", "A-Up", "A-Down", "W-a",
@@ -78,6 +80,7 @@ _MOVED = {"W-l": ("C-A-l", LOCK_COMMAND), "W-Return": ("C-A-Return", "foot"),
 # Base-rc bind Luna replaces on the same key (restored on disable).
 _REPLACED = {"Print": "ricebowl de shot --clipboard"}
 CONTROL_PANEL = "ricebowl de settings --luna"
+DISPLAY_SETTINGS = "ricebowl de settings --luna --page displays"
 # P1-7: Print saves the screen to Bildschirmfotos and copies it; Alt+Print
 # is the window shot (a slurp-picked rectangle on labwc 0.7, see capture.py).
 SCREENSHOT = "ricebowl de screenshot"
@@ -126,6 +129,7 @@ def bindings(which: Callable[[str], str | None] = shutil.which,
     result += [_execute(new, command) for new, command in _MOVED.values()]
     result += [_for_each("C-A-m", "Iconify"), _for_each("C-A-S-m", "Focus"),
                _execute("C-A-Pause", CONTROL_PANEL), _execute("XF86Tools", CONTROL_PANEL),
+               _execute("XF86Display", DISPLAY_SETTINGS),
                _execute("Print", SCREENSHOT), _execute("A-Print", SCREENSHOT_WINDOW),
                _execute(LAYOUT_KEY, LAYOUT_CYCLE)]
     result += [_none(key) for key in MASKED_DEFAULTS]

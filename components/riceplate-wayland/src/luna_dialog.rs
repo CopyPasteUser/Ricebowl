@@ -1716,7 +1716,7 @@ mod tests {
         assert!(dialog.commit_text(&"x".repeat(remaining)));
         assert!(!dialog.commit_text("z"));
         assert_eq!(dialog.input.chars().count(), MAX_INPUT);
-        assert!(dialog.enter("a") == false);
+        assert!(!dialog.enter("a"));
         let mut help = State::new(Kind::Help);
         assert!(!help.commit_text("Japanese 日本語"));
         assert!(help.input.is_empty());
