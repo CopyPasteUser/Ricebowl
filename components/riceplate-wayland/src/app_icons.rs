@@ -123,6 +123,14 @@ thread_local! {
         RefCell::new(HashMap::new());
 }
 
+pub fn clear_start_cache() {
+    START_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        cache.clear();
+        cache.shrink_to_fit();
+    });
+}
+
 /// The `Icon=` of a `.desktop` file rendered at exactly `size` physical
 /// pixels from the best PNG in the XDG icon themes (P1-2): the smallest
 /// theme size that is at least `size` (so it is only ever scaled down), else

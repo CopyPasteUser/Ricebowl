@@ -9196,6 +9196,20 @@ impl RicePlate {
         }
     }
 
+    fn release_heap_pages() {
+        #[cfg(target_env = "gnu")]
+        {
+            unsafe extern "C" {
+                fn malloc_trim(pad: usize) -> std::ffi::c_int;
+            }
+            // SAFETY: `malloc_trim(0)` is a thread-safe glibc hint that returns
+            // freed heap pages to the kernel without affecting live allocations.
+            unsafe {
+                malloc_trim(0);
+            }
+        }
+    }
+
     fn set_menu_visible(&mut self, visible: bool, qh: &QueueHandle<Self>) {
         if visible {
             if let Some(surface) = self
@@ -9216,7 +9230,16 @@ impl RicePlate {
         self.active_menu = None;
         self.reset_start_menu_size(qh);
         self.sync_menu_ime(ChangeCause::Other);
-        for layer in self.menu_layer.iter().chain(self.menu_mirrors.iter()) {
+        app_icons::clear_start_cache();
+        if let Some(fonts) = self.start_fonts.as_mut() {
+            fonts.clear_sized();
+        }
+        for layer in self
+            .menu_layer
+            .iter_mut()
+            .chain(self.menu_mirrors.iter_mut())
+        {
+            layer.pool = None;
             layer
                 .surface
                 .set_keyboard_interactivity(KeyboardInteractivity::None);
@@ -9239,6 +9262,7 @@ impl RicePlate {
         // Pointer Leave happened while Start was covering the taskbar.
         // Reconcile now: waiting for another Leave would pin the panel open.
         self.maybe_collapse_luna_panel(qh);
+        Self::release_heap_pages();
     }
 
     fn show_menu_at(&mut self, surface: wl_surface::WlSurface, qh: &QueueHandle<Self>) {
@@ -10179,9 +10203,10 @@ impl RicePlate {
         self.active_calendar = None;
         for layer in self
             .calendar_layer
-            .iter()
-            .chain(self.calendar_mirrors.iter())
+            .iter_mut()
+            .chain(self.calendar_mirrors.iter_mut())
         {
+            layer.pool = None;
             layer
                 .surface
                 .set_keyboard_interactivity(KeyboardInteractivity::None);
@@ -10300,7 +10325,7 @@ impl RicePlate {
         let surface = layer.surface.wl_surface();
         // Keep the popup's shared-memory allocation lazy during idle sessions.
         if layer.pool.is_none() {
-            let bytes = (calendar::WIDTH * calendar::HEIGHT * 4 * 3) as usize;
+            let bytes = (calendar::WIDTH * calendar::HEIGHT * 4 * 2) as usize;
             match SlotPool::new(bytes, &self.shm) {
                 Ok(pool) => layer.pool = Some(pool),
                 Err(error) => {
@@ -10353,7 +10378,7 @@ impl RicePlate {
             return;
         }
         if layer.pool.is_none() {
-            let bytes = (osd::WIDTH * osd::HEIGHT * 4 * 3) as usize;
+            let bytes = (osd::WIDTH * osd::HEIGHT * 4 * 2) as usize;
             match SlotPool::new(bytes, &self.shm) {
                 Ok(pool) => layer.pool = Some(pool),
                 Err(error) => {
@@ -10398,6 +10423,7 @@ impl RicePlate {
 
     fn hide_osd(&mut self) {
         if let Some(layer) = self.osd_layer.as_mut() {
+            layer.pool = None;
             layer
                 .surface
                 .set_margin(osd_top_margin(&self.recipe), MAX_WIDTH as i32, 0, 0);
@@ -10624,9 +10650,9 @@ impl RicePlate {
         else {
             return;
         };
-        if menu_layer.pool.is_none() {
+        if self.menu_state.visible && menu_layer.pool.is_none() {
             let size = menu_layer.size;
-            let byte_count = (size.0 * size.1 * 4 * 3) as usize;
+            let byte_count = (size.0 * size.1 * 4 * 2) as usize;
             match SlotPool::new(byte_count, &self.shm) {
                 Ok(pool) => menu_layer.pool = Some(pool),
                 Err(error) => {
@@ -12456,9 +12482,10 @@ impl RicePlate {
             self.active_tray_popup = None;
             for layer in self
                 .tray_popup_layer
-                .iter()
-                .chain(self.tray_popup_mirrors.iter())
+                .iter_mut()
+                .chain(self.tray_popup_mirrors.iter_mut())
             {
+                layer.pool = None;
                 layer
                     .surface
                     .set_keyboard_interactivity(KeyboardInteractivity::None);
@@ -12673,7 +12700,7 @@ impl RicePlate {
             return;
         }
         if layer.pool.is_none() {
-            let bytes = (tray::POPUP_WIDTH * tray::POPUP_HEIGHT * 4 * 3) as usize;
+            let bytes = (tray::POPUP_WIDTH * tray::POPUP_HEIGHT * 4 * 2) as usize;
             match SlotPool::new(bytes, &self.shm) {
                 Ok(pool) => layer.pool = Some(pool),
                 Err(error) => {
@@ -17064,7 +17091,7 @@ impl LayerShellHandler for RicePlate {
             }
             let dialog = self.luna_dialog.as_mut().expect("matched Luna dialog");
             if dialog.pool.is_none() {
-                let bytes = (luna_dialog::WIDTH * luna_dialog::HEIGHT * 4 * 3) as usize;
+                let bytes = (luna_dialog::WIDTH * luna_dialog::HEIGHT * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => dialog.pool = Some(pool),
                     Err(error) => {
@@ -17125,7 +17152,7 @@ impl LayerShellHandler for RicePlate {
                 .as_mut()
                 .expect("matched context layer");
             if menu.pool.is_none() {
-                let bytes = (expected.0 * expected.1 * 4 * 3) as usize;
+                let bytes = (expected.0 * expected.1 * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => menu.pool = Some(pool),
                     Err(error) => {
@@ -17150,7 +17177,7 @@ impl LayerShellHandler for RicePlate {
                 return;
             }
             if tip.pool.is_none() {
-                match SlotPool::new((tip.size.0 * tip.size.1 * 4 * 3) as usize, &self.shm) {
+                match SlotPool::new((tip.size.0 * tip.size.1 * 4 * 2) as usize, &self.shm) {
                     Ok(pool) => tip.pool = Some(pool),
                     Err(error) => {
                         eprintln!("RicePlate: tooltip allocation failed: {error}");
@@ -17175,7 +17202,7 @@ impl LayerShellHandler for RicePlate {
             }
             let menu = self.task_menu.as_mut().expect("matched task menu");
             if menu.pool.is_none() {
-                let bytes = (task_menu::WIDTH * task_menu::HEIGHT * 4 * 3) as usize;
+                let bytes = (task_menu::WIDTH * task_menu::HEIGHT * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => menu.pool = Some(pool),
                     Err(error) => {
@@ -17201,7 +17228,7 @@ impl LayerShellHandler for RicePlate {
             }
             let menu = self.file_context.as_mut().expect("matched file context");
             if menu.pool.is_none() {
-                let bytes = (desktop_file_menu::WIDTH * desktop_file_menu::HEIGHT * 4 * 3) as usize;
+                let bytes = (desktop_file_menu::WIDTH * desktop_file_menu::HEIGHT * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => menu.pool = Some(pool),
                     Err(error) => {
@@ -17229,7 +17256,7 @@ impl LayerShellHandler for RicePlate {
             }
             let mirror = &mut self.mirrors[index];
             if (width, height) != (mirror.width, mirror.height) {
-                let byte_count = width as usize * height as usize * 4 * 3;
+                let byte_count = width as usize * height as usize * 4 * 2;
                 match SlotPool::new(byte_count, &self.shm) {
                     Ok(pool) => mirror.pool = Some(pool),
                     Err(error) => {
@@ -17470,7 +17497,7 @@ impl LayerShellHandler for RicePlate {
         if (width, height) != (self.width, self.height) {
             // Three slots permit updates while the compositor is still
             // reading earlier buffers. Allocation stays bounded to 48 MiB.
-            let byte_count = width as usize * height as usize * 4 * 3;
+            let byte_count = width as usize * height as usize * 4 * 2;
             match SlotPool::new(byte_count, &self.shm) {
                 Ok(pool) => self.pool = Some(pool),
                 Err(error) => {

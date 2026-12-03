@@ -1476,22 +1476,42 @@ def shell(
                                             spawn=spawn, background=background)
                 if problem:
                     notices.append(problem)
+                same_bus = (
+                    spawn is subprocess.Popen
+                    and env.get("DBUS_SESSION_BUS_ADDRESS")
+                    == os.environ.get("DBUS_SESSION_BUS_ADDRESS")
+                )
                 if which("gdbus") and which("notify-send"):
-                    _spawn_optional_process(
-                        "low-battery warning",
-                        [sys.executable, str(project_root() / "launcher.py"),
-                         "de", "battery-watch"],
-                        env=env, spawn=spawn, background=background)
+                    if same_bus:
+                        from . import battery_watch
+                        threading.Thread(
+                            target=battery_watch.run,
+                            kwargs={"which": which},
+                            daemon=True,
+                        ).start()
+                    else:
+                        _spawn_optional_process(
+                            "low-battery warning",
+                            [sys.executable, str(project_root() / "launcher.py"),
+                             "de", "battery-watch"],
+                            env=env, spawn=spawn, background=background)
                 else:
                     notices.append("Low-battery warnings are unavailable: install "
                                    "libglib2.0-bin (gdbus) and libnotify-bin (notify-send).")
                 start_drives, drive_notice = session_services.drive_watch(which)
                 if start_drives:
-                    _spawn_optional_process(
-                        "removable-drive watcher",
-                        [sys.executable, str(project_root() / "launcher.py"),
-                         "de", "drive-watch"],
-                        env=env, spawn=spawn, background=background)
+                    if same_bus:
+                        from . import udisks_watch
+                        threading.Thread(
+                            target=udisks_watch.run,
+                            daemon=True,
+                        ).start()
+                    else:
+                        _spawn_optional_process(
+                            "removable-drive watcher",
+                            [sys.executable, str(project_root() / "launcher.py"),
+                             "de", "drive-watch"],
+                            env=env, spawn=spawn, background=background)
                 elif drive_notice:
                     notices.append(drive_notice)
                 if env.get("RICEBOWL_DE_AUTOSTART") != "0":

@@ -170,6 +170,11 @@ impl StartFonts {
             .map_or(&self.regular, |(_, face)| face);
         (face, bold && !real_bold)
     }
+
+    pub fn clear_sized(&mut self) {
+        self.sized.clear();
+        self.sized.shrink_to_fit();
+    }
 }
 
 #[cfg(test)]
