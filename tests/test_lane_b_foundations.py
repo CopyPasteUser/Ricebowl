@@ -175,6 +175,12 @@ class SessionServicesTests(unittest.TestCase):
         self.assertEqual([s[0] for s in services],
                          ["network applet", "Bluetooth applet", "update notifier"])
 
+    def test_native_luna_skips_heavy_legacy_applets(self):
+        services, notices = session_services.plan(
+            lambda n: f"/usr/bin/{n}", bluetooth=True, native_luna=True)
+        self.assertEqual(notices, [])
+        self.assertEqual(services, [])
+
 
 class SafeLogOffTests(unittest.TestCase):
     def test_closers_ask_wait_and_never_kill_silently(self):

@@ -59,7 +59,8 @@ def bluetooth_hardware(root: str = "/sys/class/bluetooth") -> bool:
 
 
 def plan(which: Callable[[str], str | None], *, bluetooth: bool | None = None,
-         is_exec: Callable[[str], bool] = _is_exec
+         is_exec: Callable[[str], bool] = _is_exec,
+         native_luna: bool = False
          ) -> tuple[list[tuple[str, list[str]]], list[str]]:
     """(services to start as (label, argv), honest notices for what is missing)."""
     services: list[tuple[str, list[str]]] = []
@@ -68,6 +69,8 @@ def plan(which: Callable[[str], str | None], *, bluetooth: bool | None = None,
         notices.append("No polkit authentication agent is installed: administrator "
                        "prompts (mounting, power, network settings) cannot be answered. "
                        "Install lxpolkit or policykit-1-gnome.")
+    if native_luna:
+        return services, notices
     if bluetooth is None:
         bluetooth = bluetooth_hardware()
     for label, names, extra, hint, notice in APPLETS:

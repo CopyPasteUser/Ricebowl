@@ -1465,7 +1465,12 @@ def shell(
             if not nested:
                 # Network / Bluetooth / update companions only when installed,
                 # then power-key + lid inhibitor and the UPower battery watcher.
-                services, notices = session_services.plan(which)
+                native_luna = (
+                    panel_mode == "native"
+                    and env.get("RICEBOWL_DE_LEGACY_APPLETS") != "1"
+                )
+                services, notices = session_services.plan(
+                    which, native_luna=native_luna)
                 for label, argv in services:
                     optional_services.append(_OptionalService(
                         label, argv, env=env, spawn=spawn, background=background))
