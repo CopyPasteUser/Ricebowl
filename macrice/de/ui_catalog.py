@@ -650,6 +650,7 @@ GERMAN: dict[str, str] = {
     "Keep these display settings": "Diese Anzeigeeinstellungen beibehalten",
     "Monitor settings kept and saved for future logins":
         "Anzeigeeinstellungen beibehalten und für künftige Anmeldungen gespeichert",
+    "Open Display & Wallpaper settings…": "Anzeige- & Hintergrundbild-Einstellungen öffnen…",
     "Keep this monitor layout": "Diese Bildschirmanordnung beibehalten",
     "Display trial: {}. {}": "Anzeigetest: {}. {}",
     "Monitor trial started. Confirm before the 18-second timeout.":

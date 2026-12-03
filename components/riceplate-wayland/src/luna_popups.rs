@@ -84,7 +84,7 @@ pub fn card_rect(kind: Kind) -> Rect {
     let (w, h) = match kind {
         Kind::Volume => (232, 238),
         Kind::Network => (W as i32, H as i32),
-        Kind::Power => (232, 128),
+        Kind::Power => (232, 168),
         Kind::Bluetooth => (232, 178),
     };
     Rect::new(W as i32 - w, H as i32 - h, w, h)
@@ -95,20 +95,18 @@ pub fn card_rect(kind: Kind) -> Rect {
 const TRACK_TOP: i32 = 38;
 const TRACK_LEN: i32 = 86;
 
-/// Rows every volume card has before its output-device rows: the volume and
-/// brightness sliders; Mute and the Sound link follow the devices.
-const VOLUME_LEADING_ROWS: usize = 2;
+/// Rows every volume card has before its output-device rows: the volume
+/// slider; Mute and the Sound link follow the devices.
+const VOLUME_LEADING_ROWS: usize = 1;
 const SINK_TOP: i32 = 158;
 const SINK_H: i32 = 14;
 
 struct VolumeLayout {
     card: Rect,
     track_x: i32,
-    bright_x: i32,
     track_top: i32,
     track_bottom: i32,
     slider: Rect,
-    bright: Rect,
     mute: Rect,
     link: Rect,
 }
@@ -118,15 +116,17 @@ fn volume_layout() -> VolumeLayout {
     let track_top = card.y + TRACK_TOP;
     VolumeLayout {
         card,
-        track_x: card.x + 58,
-        bright_x: card.x + 174,
+        track_x: card.x + card.w / 2,
         track_top,
         track_bottom: track_top + TRACK_LEN,
-        slider: Rect::new(card.x + 8, track_top - 10, 100, TRACK_LEN + 20),
-        bright: Rect::new(card.x + 124, track_top - 10, 100, TRACK_LEN + 20),
+        slider: Rect::new(card.x + 16, track_top - 10, card.w - 32, TRACK_LEN + 20),
         mute: Rect::new(card.x + 6, card.y + 216, 78, 20),
         link: Rect::new(card.x + 88, card.y + 216, card.w - 94, 20),
     }
+}
+
+fn power_bright_rect(card: Rect) -> Rect {
+    Rect::new(card.x + 12, card.y + 114, card.w - 24, 22)
 }
 
 fn sink_rect(index: usize) -> Rect {
@@ -802,15 +802,7 @@ pub fn volume_rows(
         }
         (_, Some(level)) => tf("Volume {}%", &[&level]),
     };
-    let bright_level = card.shown_brightness();
-    let bright = match bright_level {
-        Some(level) => tf("Brightness {}%", &[&level]),
-        None => t("Brightness unavailable: no backlight device").to_owned(),
-    };
-    let mut rows = vec![
-        action(ID_SLIDER, slider, level.is_some(), false),
-        action(ID_BRIGHT, bright, bright_level.is_some(), false),
-    ];
+    let mut rows = vec![action(ID_SLIDER, slider, level.is_some(), false)];
     for (index, sink) in visible_sinks(card).into_iter().enumerate() {
         rows.push(radio(
             ID_SINK_BASE + index as i32,
@@ -955,11 +947,17 @@ pub fn power_lines(detail: Option<&Detail>) -> Vec<String> {
     ]
 }
 
-pub fn power_rows(detail: Option<&Detail>) -> Vec<MenuRow> {
-    let mut rows: Vec<MenuRow> = power_lines(detail)
+pub fn power_rows(card: &CardState) -> Vec<MenuRow> {
+    let mut rows: Vec<MenuRow> = power_lines(card.power.as_ref())
         .into_iter()
         .map(|line| action(0, line, false, false))
         .collect();
+    let bright_level = card.shown_brightness();
+    let bright = match bright_level {
+        Some(level) => tf("Brightness {}%", &[&level]),
+        None => t("Brightness unavailable: no backlight device").to_owned(),
+    };
+    rows.push(action(ID_BRIGHT, bright, bright_level.is_some(), false));
     rows.push(action(
         ID_POWER_LINK,
         t("Power Options...").into(),
@@ -1022,10 +1020,6 @@ pub fn hit(kind: Kind, rows: usize, first: usize, x: f64, y: f64) -> Hit {
             let sinks = rows.saturating_sub(VOLUME_LEADING_ROWS + 2);
             if layout.slider.contains(x, y) {
                 Hit::Slider(value_at(y, layout.track_top, layout.track_bottom))
-            } else if layout.bright.contains(x, y) {
-                Hit::Brightness(
-                    value_at(y, layout.track_top, layout.track_bottom).max(brightness::MIN_PERCENT),
-                )
             } else if layout.mute.contains(x, y) {
                 Hit::Row(VOLUME_LEADING_ROWS + sinks)
             } else if layout.link.contains(x, y) {
@@ -1059,8 +1053,14 @@ pub fn hit(kind: Kind, rows: usize, first: usize, x: f64, y: f64) -> Hit {
         }
         Kind::Power => {
             let card = card_rect(kind);
+            let bright = power_bright_rect(card);
             let link = Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22);
-            if link.contains(x, y) && rows > 0 {
+            if bright.contains(x, y) {
+                let left = f64::from(bright.x + 6);
+                let right = f64::from(bright.x + bright.w - 6);
+                let frac = ((x - left) / (right - left)).clamp(0.0, 1.0);
+                Hit::Brightness(((frac * 100.0).round() as u16).max(brightness::MIN_PERCENT))
+            } else if link.contains(x, y) && rows > 0 {
                 Hit::Row(rows - 1)
             } else {
                 Hit::Inside
@@ -1447,11 +1447,8 @@ fn paint_volume(pen: &mut Pen, view: &View) {
     frame(pen, layout.card);
     let card = layout.card;
     center_text(pen, layout.track_x, card.y + 9, t("Volume"), INK);
-    center_text(pen, layout.bright_x, card.y + 9, t("Brightness"), INK);
     pen.rect(card.x + 8, card.y + 26, card.w - 16, 1, SHADOW);
     pen.rect(card.x + 8, card.y + 27, card.w - 16, 1, WHITE);
-    pen.rect(card.x + 116, card.y + 32, 1, 102, SHADOW);
-    pen.rect(card.x + 117, card.y + 32, 1, 102, WHITE);
 
     let readout = match (view.volume, view.muted) {
         (None, _) => t("N/A").to_owned(),
@@ -1470,39 +1467,8 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         true,
     );
     if view.volume.is_none() {
-        pen.text(card.x + 20, card.y + 62, t("Audio service"), GRAY);
-        pen.text(card.x + 20, card.y + 76, t("unavailable"), GRAY);
-    }
-
-    let bright = view.state.shown_brightness();
-    let bright_readout = if view.state.brightness_error {
-        t("Change failed").to_owned()
-    } else {
-        bright.map_or_else(|| t("N/A").to_owned(), |level| format!("{level}%"))
-    };
-    center_text(
-        pen,
-        layout.bright_x,
-        readout_y,
-        &bright_readout,
-        if view.state.brightness_error {
-            RED
-        } else {
-            GRAY
-        },
-    );
-    paint_slider(
-        pen,
-        &layout,
-        layout.bright_x,
-        bright,
-        0xffe0_b030,
-        row_selected(view, ID_BRIGHT),
-        false,
-    );
-    if bright.is_none() {
-        center_text(pen, layout.bright_x, card.y + 62, t("No backlight"), GRAY);
-        center_text(pen, layout.bright_x, card.y + 76, t("device found"), GRAY);
+        center_text(pen, layout.track_x, card.y + 62, t("Audio service"), GRAY);
+        center_text(pen, layout.track_x, card.y + 76, t("unavailable"), GRAY);
     }
 
     // Output devices.
@@ -1838,6 +1804,47 @@ fn paint_power(pen: &mut Pen, view: &View) {
             INK,
         );
     }
+    let bright = view.state.shown_brightness();
+    let bright_rect = power_bright_rect(card);
+    pen.rect(card.x + 8, card.y + 92, card.w - 16, 1, SHADOW);
+    pen.rect(card.x + 8, card.y + 93, card.w - 16, 1, WHITE);
+    pen.text(card.x + 10, card.y + 98, t("Brightness"), INK);
+    let bright_readout = if view.state.brightness_error {
+        t("Change failed").to_owned()
+    } else {
+        bright.map_or_else(|| t("N/A").to_owned(), |level| format!("{level}%"))
+    };
+    let ro_w = rice_text_width(&bright_readout, pen.style) as i32;
+    pen.text(
+        card.x + card.w - 12 - ro_w,
+        card.y + 98,
+        &bright_readout,
+        if view.state.brightness_error {
+            RED
+        } else {
+            GRAY
+        },
+    );
+    let bar_y = bright_rect.y + 9;
+    let track_x0 = bright_rect.x + 6;
+    let track_w = (bright_rect.w - 12).max(16);
+    pen.bevel(Rect::new(track_x0, bar_y, track_w, 5), false);
+    if let Some(level) = bright {
+        let fill_w = (track_w - 2) * i32::from(level.min(100)) / 100;
+        pen.rect(track_x0 + 1, bar_y + 1, fill_w, 3, 0xffe0_b030);
+        let thumb_x = (track_x0 + fill_w - 4).clamp(track_x0, track_x0 + track_w - 8);
+        let thumb = Rect::new(thumb_x, bar_y - 5, 8, 15);
+        pen.bevel(thumb, true);
+        if row_selected(view, ID_BRIGHT) {
+            pen.focus_ring(Rect::new(
+                thumb.x - 2,
+                thumb.y - 2,
+                thumb.w + 4,
+                thumb.h + 4,
+            ));
+        }
+    }
+
     let link = Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22);
     pen.link(
         link.x + 2,
@@ -2015,8 +2022,10 @@ mod tests {
         );
         assert!(power_lines(Some(&detail(ChargeState::Full, None)))[2].contains("not applicable"));
         assert!(power_lines(None)[0].contains("unavailable"));
-        let rows = power_rows(None);
+        let empty_power = CardState::new(Kind::Power);
+        let rows = power_rows(&empty_power);
         assert_eq!(rows.last().unwrap().id, ID_POWER_LINK);
+        assert!(rows.iter().any(|row| row.id == ID_BRIGHT && !row.enabled));
         assert!(rows[..rows.len() - 1].iter().all(|row| !row.enabled));
     }
 
@@ -2026,10 +2035,8 @@ mod tests {
         let rows = volume_rows(&SystemStatus::default(), &card, "Mute".into(), false);
         assert_eq!(rows[0].id, ID_SLIDER);
         assert!(!rows[0].enabled && rows[0].label.contains("unavailable"));
-        assert_eq!(rows[1].id, ID_BRIGHT);
-        assert!(!rows[1].enabled && rows[1].label.contains("no backlight"));
-        assert!(!rows[2].enabled, "Mute needs audio");
-        assert!(rows[3].enabled, "the Sound page link always works");
+        assert!(!rows[1].enabled, "Mute needs audio");
+        assert!(rows[2].enabled, "the Sound page link always works");
         let status = SystemStatus {
             audio: Audio::Muted,
             muted_level: Some(37),
@@ -2038,7 +2045,7 @@ mod tests {
         let rows = volume_rows(&status, &card, "Mute".into(), true);
         assert_eq!(rows[0].label, "Volume 37%");
         assert!(matches!(
-            rows[2].kind,
+            rows[1].kind,
             MenuKind::Action { checked: true, .. }
         ));
         let mut dragged = CardState::new(Kind::Volume);
@@ -2050,54 +2057,85 @@ mod tests {
     fn hits_distinguish_slider_checkbox_link_and_outside() {
         let layout = volume_layout();
         let cx = f64::from(layout.track_x);
-        let bx = f64::from(layout.bright_x);
-        assert_eq!(hit(Kind::Volume, 4, 0, 4.0, 4.0), Hit::Outside);
+        assert_eq!(hit(Kind::Volume, 3, 0, 4.0, 4.0), Hit::Outside);
         assert_eq!(
-            hit(Kind::Volume, 4, 0, cx, f64::from(layout.track_top)),
+            hit(Kind::Volume, 3, 0, cx, f64::from(layout.track_top)),
             Hit::Slider(100)
         );
         assert_eq!(
-            hit(Kind::Volume, 4, 0, cx, f64::from(layout.track_bottom)),
+            hit(Kind::Volume, 3, 0, cx, f64::from(layout.track_bottom)),
             Hit::Slider(0)
         );
         assert_eq!(
-            hit(Kind::Volume, 4, 0, bx, f64::from(layout.track_top)),
-            Hit::Brightness(100)
+            hit(
+                Kind::Volume,
+                3,
+                0,
+                f64::from(layout.mute.x + 10),
+                f64::from(layout.mute.y + 5)
+            ),
+            Hit::Row(1)
         );
         assert_eq!(
-            hit(Kind::Volume, 4, 0, bx, f64::from(layout.track_bottom)),
-            Hit::Brightness(1),
-            "the brightness slider never reaches 0 %"
-        );
-        assert_eq!(
-            hit(Kind::Volume, 4, 0, cx, f64::from(layout.mute.y + 5)),
+            hit(
+                Kind::Volume,
+                3,
+                0,
+                f64::from(layout.link.x + 10),
+                f64::from(layout.link.y + 5)
+            ),
             Hit::Row(2)
-        );
-        assert_eq!(
-            hit(Kind::Volume, 4, 0, cx + 60.0, f64::from(layout.link.y + 5)),
-            Hit::Row(3)
         );
         // Two output devices push Mute and the link down by two rows.
         assert_eq!(
-            hit(Kind::Volume, 6, 0, cx, f64::from(layout.mute.y + 5)),
-            Hit::Row(4)
+            hit(
+                Kind::Volume,
+                5,
+                0,
+                f64::from(layout.mute.x + 10),
+                f64::from(layout.mute.y + 5)
+            ),
+            Hit::Row(3)
+        );
+        let p_card = card_rect(Kind::Power);
+        let p_bright = power_bright_rect(p_card);
+        assert_eq!(
+            hit(
+                Kind::Power,
+                5,
+                0,
+                f64::from(p_bright.x + p_bright.w - 6),
+                f64::from(p_bright.y + 10)
+            ),
+            Hit::Brightness(100)
+        );
+        assert_eq!(
+            hit(
+                Kind::Power,
+                5,
+                0,
+                f64::from(p_bright.x + 6),
+                f64::from(p_bright.y + 10)
+            ),
+            Hit::Brightness(1),
+            "the brightness slider never reaches 0 %"
         );
         let second = sink_rect(1);
         assert_eq!(
             hit(
                 Kind::Volume,
-                6,
+                5,
                 0,
                 f64::from(second.x + 20),
                 f64::from(second.y + 5)
             ),
-            Hit::Row(3)
+            Hit::Row(2)
         );
         let third = sink_rect(2);
         assert_eq!(
             hit(
                 Kind::Volume,
-                6,
+                5,
                 0,
                 f64::from(third.x + 20),
                 f64::from(third.y + 5)
@@ -2150,16 +2188,16 @@ mod tests {
         );
         card.sinks = SinkList::Unavailable("Audio service (wpctl/pactl) not responding".into());
         assert!(sink_status_text(&card).unwrap().contains("not responding"));
-        assert_eq!(volume_rows(&status, &card, "Mute".into(), true).len(), 4);
+        assert_eq!(volume_rows(&status, &card, "Mute".into(), true).len(), 3);
         card.sinks = sinks(0, 0);
         assert_eq!(sink_status_text(&card).unwrap(), "No output devices found");
         card.sinks = sinks(2, 6);
         let rows = volume_rows(&status, &card, "Mute".into(), true);
-        assert_eq!(rows.len(), 2 + SINK_SLOTS + 2);
-        assert_eq!(rows[2].id, ID_SINK_BASE);
-        assert!(rows[2].label.ends_with("Out 2, default"));
+        assert_eq!(rows.len(), 1 + SINK_SLOTS + 2);
+        assert_eq!(rows[1].id, ID_SINK_BASE);
+        assert!(rows[1].label.ends_with("Out 2, default"));
         assert!(matches!(
-            rows[2].kind,
+            rows[1].kind,
             MenuKind::Action {
                 checked: true,
                 radio: true
@@ -2186,12 +2224,12 @@ mod tests {
 
     #[test]
     fn brightness_is_a_real_slider_row_and_never_reaches_zero() {
-        let status = SystemStatus::default();
-        let mut card = CardState::new(Kind::Volume);
+        let mut card = CardState::new(Kind::Power);
         card.brightness = Some(60);
-        let rows = volume_rows(&status, &card, "Mute".into(), false);
-        assert_eq!((rows[1].id, rows[1].enabled), (ID_BRIGHT, true));
-        assert_eq!(rows[1].label, "Brightness 60%");
+        let rows = power_rows(&card);
+        let bright_row = rows.iter().find(|r| r.id == ID_BRIGHT).unwrap();
+        assert!(bright_row.enabled);
+        assert_eq!(bright_row.label, "Brightness 60%");
         card.brightness_override = Some(80);
         assert_eq!(card.shown_brightness(), Some(80));
         assert_eq!(brightness_value(2, SliderKey::Down), 1);
@@ -2299,8 +2337,8 @@ mod tests {
         let canvas = render(&view);
         assert_eq!(at(&canvas, 5, 5), 0);
         let layout = volume_layout();
-        let x = layout.bright_x as u32;
-        assert_eq!(at(&canvas, x, (thumb_y(40) + 20) as u32), 0xffe0_b030);
+        let x = layout.track_x as u32;
+        assert_eq!(at(&canvas, x, (thumb_y(70) + 12) as u32), 0xff5b_9bd5);
         let mut bt = CardState::new(Kind::Bluetooth);
         bt.bluetooth = bluetooth::State::Unavailable("No Bluetooth adapter found".into());
         let rows = bluetooth_rows(&bt);
@@ -2444,7 +2482,8 @@ mod tests {
             state: ChargeState::Discharging,
             minutes: Some(95),
         });
-        let rows = power_rows(card.power.as_ref());
+        card.brightness = Some(50);
+        let rows = power_rows(&card);
         let view = View {
             state: &card,
             rows: &rows,
@@ -2459,6 +2498,8 @@ mod tests {
         let power = card_rect(Kind::Power);
         assert_eq!(at(&canvas, 5, 5), 0);
         assert_eq!(at(&canvas, power.x as u32 + 14, power.y as u32 + 45), GREEN);
+        let pb = power_bright_rect(power);
+        assert_eq!(at(&canvas, pb.x as u32 + 20, pb.y as u32 + 11), 0xffe0_b030);
     }
 
     // ---- P0-7: password join, layer, states ------------------------------

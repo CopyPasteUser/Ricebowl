@@ -9,8 +9,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const MAX_APPS: usize = 512;
-const MAX_FILES: usize = 4096;
+pub const MAX_APPS: usize = 1024;
+const MAX_FILES: usize = 8192;
 const MAX_FILE_BYTES: u64 = 64 * 1024;
 const MAX_DEPTH: usize = 3;
 
@@ -147,6 +147,18 @@ pub fn discover() -> Vec<App> {
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
     roots.extend(env::split_paths(&dirs));
+    if let Some(home) = env::var_os("HOME").filter(|value| !value.is_empty()) {
+        let user_flatpak = PathBuf::from(home).join(".local/share/flatpak/exports/share");
+        if !roots.contains(&user_flatpak) {
+            roots.push(user_flatpak);
+        }
+    }
+    for extra in ["/var/lib/flatpak/exports/share", "/var/lib/snapd/desktop"] {
+        let path = PathBuf::from(extra);
+        if !roots.contains(&path) {
+            roots.push(path);
+        }
+    }
     let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()
         .find_map(|key| env::var(key).ok().filter(|value| !value.is_empty()))
@@ -465,6 +477,7 @@ fn executable_exists(value: &str) -> bool {
         return Path::new(value).is_absolute() && is_executable(Path::new(value));
     }
     env::split_paths(&env::var_os("PATH").unwrap_or_default())
+        .chain(std::iter::once(PathBuf::from("/snap/bin")))
         .any(|dir| dir.is_absolute() && is_executable(&dir.join(value)))
 }
 

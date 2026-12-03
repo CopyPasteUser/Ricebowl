@@ -3651,6 +3651,7 @@ class RiceSpiceWindow:
             else:
                 self._text("Rice Creator is not installed. Wallpaper editing is "
                            "unavailable in this session.", css="ricespice-note")
+            self._button("Open Display & Wallpaper settings…", lambda: self.show_page("displays"))
             self._show_content()
 
         try:

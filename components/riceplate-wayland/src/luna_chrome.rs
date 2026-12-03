@@ -861,6 +861,35 @@ pub fn task_button(
         &body,
         1.0,
     );
+    if fw > 8.0 && fh > 8.0 {
+        let top_accent = if pressed {
+            0xff0c_2d7a
+        } else if hovered {
+            0xffff_c458
+        } else {
+            0xff8c_befc
+        };
+        shape(
+            canvas,
+            width,
+            height,
+            (fx + 2.0, fy + 1.5, fw - 4.0, 1.5),
+            Corners::uniform(0.0),
+            &flat(top_accent),
+            1.0,
+        );
+        if pressed {
+            shape(
+                canvas,
+                width,
+                height,
+                (fx + 1.5, fy + 2.0, 1.5, fh - 4.0),
+                Corners::uniform(0.0),
+                &flat(0xff10_3892),
+                1.0,
+            );
+        }
+    }
 }
 
 /// The notification area: a lighter sky-blue shelf with a bevelled left edge.

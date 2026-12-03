@@ -13912,10 +13912,9 @@ fn luna_status_rows(
             ui_language::t("Bluetooth"),
             luna_popups::bluetooth_rows(card),
         )),
-        Widget::Battery if luna_popups::power_popup_available(power) => Some((
-            ui_language::t("Power Meter"),
-            luna_popups::power_rows(card.power.as_ref()),
-        )),
+        Widget::Battery if luna_popups::power_popup_available(power) => {
+            Some((ui_language::t("Power Meter"), luna_popups::power_rows(card)))
+        }
         Widget::Clock => Some((
             ui_language::t("Date and Time"),
             vec![
@@ -22450,8 +22449,8 @@ mod tests {
         .unwrap();
         // Slider and Mute are disabled without audio; the Sound page link is
         // not (it opens settings, which explains the problem).
-        assert!(audio[..3].iter().all(|row| !row.enabled));
-        assert!(audio[3].enabled);
+        assert!(audio[..2].iter().all(|row| !row.enabled));
+        assert!(audio[2].enabled);
         let active = SystemStatus {
             network: system_status::Network::Global,
             audio: Audio::Volume(65),
@@ -22477,14 +22476,9 @@ mod tests {
         )
         .unwrap();
         // The brightness row is disabled without a backlight device (honest).
-        assert!(volume
-            .iter()
-            .filter(|row| row.id != luna_popups::ID_BRIGHT)
-            .all(|row| row.enabled));
+        assert!(volume.iter().all(|row| row.enabled));
         assert_eq!(volume[0].label, "Volume 65%");
-        assert_eq!(volume[1].id, luna_popups::ID_BRIGHT);
-        assert!(!volume[1].enabled);
-        assert_eq!(volume[3].id, 102);
+        assert_eq!(volume[2].id, 102);
         assert!(luna_status_rows(
             Widget::Tray,
             &active,
@@ -22512,6 +22506,9 @@ mod tests {
             })
             .unwrap();
         assert_eq!(title, "Power Meter");
+        assert!(power_rows
+            .iter()
+            .any(|row| row.id == luna_popups::ID_BRIGHT && !row.enabled));
         assert_eq!(power_rows.last().map(|row| row.id), Some(106));
     }
 
@@ -22561,8 +22558,8 @@ mod tests {
         }
         // Only the failed control carries the failure; the others stay ready.
         let audio = rows(Widget::Audio, None, Some((ControlAction::AudioMute, false)));
-        assert_eq!(audio[2].label, "Mute (failed)");
-        assert!(audio[2].enabled, "a failed write stays retryable");
+        assert_eq!(audio[1].label, "Mute (failed)");
+        assert!(audio[1].enabled, "a failed write stays retryable");
         assert_eq!(audio[0].label, "Volume 40%");
         // Unavailable hardware is named and not actionable.
         let missing = SystemStatus::default();
