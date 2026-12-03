@@ -337,6 +337,25 @@ struct MenuResizeBarrier {
     generation: u64,
 }
 
+/// P2-5: XP Luna clock opens Date and Time Properties on a double-click within
+/// 500 ms on the same panel, rather than opening a month panel on single click.
+fn luna_clock_double_click(
+    last: &mut Option<(Instant, Option<usize>)>,
+    now: Instant,
+    mirror: Option<usize>,
+) -> bool {
+    let double = last.is_some_and(|(when, prev)| {
+        prev == mirror && now.saturating_duration_since(when) <= Duration::from_millis(500)
+    });
+    if double {
+        *last = None;
+        true
+    } else {
+        *last = Some((now, mirror));
+        false
+    }
+}
+
 fn clock_now(format: luna_clock::ClockFormat) -> String {
     luna_clock::format_time(Local::now().time(), format)
 }
@@ -1097,6 +1116,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         file_drag: None,
         file_positions_dirty: false,
         file_last_click: None,
+        clock_last_click: None,
         file_launches: Vec::new(),
         app_launches: Vec::new(),
         helper_launches: Vec::new(),
@@ -2488,6 +2508,8 @@ struct RicePlate {
     file_drag: Option<FileIconDrag>,
     file_positions_dirty: bool,
     file_last_click: Option<(desktop_layout::inventory::Key, Instant, (f64, f64))>,
+    /// P2-5: XP Luna clock opens Date and Time on double-click (no flat calendar on single click).
+    clock_last_click: Option<(Instant, Option<usize>)>,
     file_launches: Vec<std::process::Child>,
     /// `gio launch` helpers for Start-menu applications, keyed by action ID so
     /// a failed start can be reported and removed from optimistic recents.
@@ -6806,7 +6828,11 @@ impl RicePlate {
                         base + 2,
                         base,
                         AccessibleRole::Button,
-                        ui_language::tf("Clock {}, open calendar", &[&self.clock]),
+                        if self.recipe.id == "xp-luna-columns" {
+                            ui_language::tf("Clock {}, open Date and Time", &[&self.clock])
+                        } else {
+                            ui_language::tf("Clock {}, open calendar", &[&self.clock])
+                        },
                         Some(Target::Clock),
                     ),
                     Widget::Tasks => {
@@ -7969,7 +7995,13 @@ impl RicePlate {
             }
             Target::PanelAction(action) => self.activate_action(&action, qh),
             Target::Task(index) => self.activate_group(index, ActivationSource::Assistive),
-            Target::Clock => self.toggle_calendar_for_panel(None, qh),
+            Target::Clock => {
+                if self.recipe.id == "xp-luna-columns" {
+                    self.launch_luna_settings("timezone");
+                } else {
+                    self.toggle_calendar_for_panel(None, qh);
+                }
+            }
             Target::Status(widget) => {
                 let source = self.layer.wl_surface().clone();
                 self.open_luna_status_menu(widget, &source, qh);
@@ -8352,6 +8384,8 @@ impl RicePlate {
                     if key == Keysym::Menu {
                         let source = surface.clone();
                         self.open_luna_status_menu(Widget::Clock, &source, qh);
+                    } else if self.recipe.id == "xp-luna-columns" {
+                        self.launch_luna_settings("timezone");
                     } else {
                         self.toggle_calendar_for_panel(mirror, qh);
                     }
@@ -13683,7 +13717,12 @@ fn luna_status_rows(
         Widget::Clock => Some((
             ui_language::t("Date and Time"),
             vec![
-                row(107, "Adjust Date/Time...".into(), true, false),
+                row(
+                    107,
+                    ui_language::t("Adjust Date/Time...").into(),
+                    true,
+                    false,
+                ),
                 row(
                     108,
                     ui_language::t("Taskbar Properties...").into(),
@@ -20279,7 +20318,19 @@ impl RicePlate {
                         }
                         Some(Hit::Clock) => {
                             if button == BTN_LEFT {
-                                self.toggle_calendar_for_panel(mirror_index, qh);
+                                if self.recipe.id == "xp-luna-columns" {
+                                    // P2-5 (D-T5): XP shows a date tooltip on hover and opens
+                                    // Date and Time Properties on double-click (no Win10 month panel).
+                                    if luna_clock_double_click(
+                                        &mut self.clock_last_click,
+                                        Instant::now(),
+                                        mirror_index,
+                                    ) {
+                                        self.launch_luna_settings("timezone");
+                                    }
+                                } else {
+                                    self.toggle_calendar_for_panel(mirror_index, qh);
+                                }
                             }
                         }
                         Some(Hit::Task(index)) => {
@@ -24012,6 +24063,36 @@ mod tests {
         assert!(next_clock_timeout() <= Duration::from_secs(60));
         assert!(!clock_now(luna_clock::ClockFormat::Hour24).is_empty());
         assert!(text_pixel_width("9:07 PM", 1) <= 80);
+    }
+
+    #[test]
+    fn luna_clock_double_click_requires_two_clicks_on_same_panel() {
+        let mut last = None;
+        let t0 = Instant::now();
+        assert!(!luna_clock_double_click(&mut last, t0, None));
+        assert!(luna_clock_double_click(
+            &mut last,
+            t0 + Duration::from_millis(250),
+            None
+        ));
+        // Third click starts a fresh pair.
+        assert!(!luna_clock_double_click(
+            &mut last,
+            t0 + Duration::from_millis(300),
+            None
+        ));
+        // Slow second click does not trigger.
+        assert!(!luna_clock_double_click(
+            &mut last,
+            t0 + Duration::from_millis(900),
+            None
+        ));
+        // Different output mirror does not trigger.
+        assert!(!luna_clock_double_click(
+            &mut last,
+            t0 + Duration::from_millis(1000),
+            Some(0)
+        ));
     }
 
     #[test]

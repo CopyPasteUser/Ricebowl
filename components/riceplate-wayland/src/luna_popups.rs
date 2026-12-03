@@ -1254,7 +1254,68 @@ fn center_text(pen: &mut Pen, center: i32, y: i32, text: &str, color: u32) {
     pen.text(center - width / 2, y, text, color);
 }
 
-/// One vertical slider column (volume or brightness).
+/// Classic XP red beveled close button (16x16) for tray popup title bars (P2-5).
+fn paint_close_button(pen: &mut Pen, x: i32, y: i32) {
+    pen.rect(x, y, 16, 16, 0xff8e_2214);
+    pen.rect(x + 1, y + 1, 14, 14, WHITE);
+    for dy in 2..14 {
+        let color = if dy < 6 {
+            0xffe9_684c
+        } else if dy < 10 {
+            0xffd9_462a
+        } else {
+            0xffc0_2e16
+        };
+        pen.rect(x + 2, y + dy, 12, 1, color);
+    }
+    // Crisp 2 px white cross.
+    for i in 0..6 {
+        pen.rect(x + 4 + i, y + 5 + i, 2, 1, WHITE);
+        pen.rect(x + 10 - i, y + 5 + i, 2, 1, WHITE);
+    }
+}
+
+/// Classic XP Luna push button with dark-blue border, rounded corner cutouts,
+/// warm vertical face and bottom bevel (P2-5).
+fn paint_xp_button(pen: &mut Pen, rect: Rect, label: &str, enabled: bool, focused: bool) {
+    pen.rect(rect.x, rect.y, rect.w, rect.h, FRAME);
+    // Corner pixels match the card beige for a subtle XP rounded edge.
+    for (cx, cy) in [
+        (rect.x, rect.y),
+        (rect.x + rect.w - 1, rect.y),
+        (rect.x, rect.y + rect.h - 1),
+        (rect.x + rect.w - 1, rect.y + rect.h - 1),
+    ] {
+        pen.rect(cx, cy, 1, 1, BEIGE);
+    }
+    let inner_h = (rect.h - 2).max(1);
+    for dy in 0..inner_h {
+        let color = if !enabled {
+            BEIGE
+        } else if dy < 2 {
+            WHITE
+        } else if dy + 2 >= inner_h {
+            0xffd6_d0c4
+        } else if dy * 2 < inner_h {
+            0xfff7_f6f0
+        } else {
+            0xffea_e6dc
+        };
+        pen.rect(rect.x + 1, rect.y + 1 + dy, rect.w - 2, 1, color);
+    }
+    pen.text(
+        rect.x + 10,
+        rect.y + 7,
+        label,
+        if enabled { INK } else { GRAY },
+    );
+    if focused {
+        pen.focus_ring(Rect::new(rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6));
+    }
+}
+
+/// One vertical slider column (volume or brightness). When `volume_wedge` is
+/// true, draws XP's classic tapered volume scale along the left side (P2-5).
 fn paint_slider(
     pen: &mut Pen,
     layout: &VolumeLayout,
@@ -1262,14 +1323,35 @@ fn paint_slider(
     level: Option<u16>,
     fill: u32,
     selected: bool,
+    volume_wedge: bool,
 ) {
     let enabled = level.is_some();
-    // Tick marks every 10 %, longer at 0/50/100 (none without a real level).
-    for step in (0..=10).filter(|_| enabled) {
-        let y = layout.track_bottom - step * TRACK_LEN / 10;
-        let len = if step % 5 == 0 { 8 } else { 5 };
-        pen.rect(track_x - 20, y, len, 1, DARK);
-        pen.rect(track_x + 20 - len, y, len, 1, DARK);
+    if enabled && volume_wedge {
+        // Classic XP tapered volume triangle on the left + tick marks on the right.
+        for step in 0..=10 {
+            let y = layout.track_bottom - step * TRACK_LEN / 10;
+            let len = if step % 5 == 0 { 8 } else { 5 };
+            pen.rect(track_x + 12, y, len, 1, DARK);
+        }
+        let span = TRACK_LEN.max(1);
+        for dy in 0..=span {
+            let y = layout.track_top + dy;
+            let width = ((span - dy) * 11 / span).max(1);
+            let left = track_x - 23;
+            pen.rect(left, y, 1, 1, SHADOW);
+            pen.rect(left + width, y, 1, 1, WHITE);
+            if dy == 0 {
+                pen.rect(left, y, width + 1, 1, SHADOW);
+            }
+        }
+    } else if enabled {
+        // Tick marks every 10 %, longer at 0/50/100 (none without a real level).
+        for step in 0..=10 {
+            let y = layout.track_bottom - step * TRACK_LEN / 10;
+            let len = if step % 5 == 0 { 8 } else { 5 };
+            pen.rect(track_x - 20, y, len, 1, DARK);
+            pen.rect(track_x + 20 - len, y, len, 1, DARK);
+        }
     }
     if enabled {
         pen.bevel(
@@ -1288,7 +1370,9 @@ fn paint_slider(
     );
     let thumb = Rect::new(track_x - 10, thumb_top - 6, 20, 12);
     pen.bevel(thumb, true);
+    pen.rect(thumb.x + 2, thumb.y + 2, thumb.w - 4, 2, WHITE);
     pen.rect(thumb.x + 4, thumb.y + 5, thumb.w - 8, 1, DARK);
+    pen.rect(thumb.x + 4, thumb.y + 6, thumb.w - 8, 1, WHITE);
     if selected {
         pen.focus_ring(Rect::new(
             thumb.x - 2,
@@ -1328,6 +1412,7 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         view.volume,
         if view.muted { SHADOW } else { 0xff5b_9bd5 },
         row_selected(view, ID_SLIDER),
+        true,
     );
     if view.volume.is_none() {
         pen.text(card.x + 20, card.y + 62, t("Audio service"), GRAY);
@@ -1358,6 +1443,7 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         bright,
         0xffe0_b030,
         row_selected(view, ID_BRIGHT),
+        false,
     );
     if bright.is_none() {
         center_text(pen, layout.bright_x, card.y + 62, t("No backlight"), GRAY);
@@ -1429,10 +1515,14 @@ fn paint_volume(pen: &mut Pen, view: &View) {
     if view.selected == mute_index {
         pen.focus_ring(layout.mute);
     }
+    let sound_label = pen.fit(
+        t("Sound settings"),
+        (card.x + card.w - layout.link.x - 10).max(20) as u32,
+    );
     pen.link(
         layout.link.x + 6,
         layout.link.y + 4,
-        t("Sound settings"),
+        &sound_label,
         view.selected == mute_index + 1,
     );
 }
@@ -1444,8 +1534,7 @@ fn paint_bluetooth(pen: &mut Pen, view: &View) {
         Rect::new(card.x + 2, card.y + 2, card.w - 4, 26),
         t("Bluetooth"),
     );
-    pen.rect(card.x + card.w - 26, card.y + 7, 16, 16, 0xffc8_4a2a);
-    pen.text(card.x + card.w - 22, card.y + 10, "x", WHITE);
+    paint_close_button(pen, card.x + card.w - 26, card.y + 7);
     let status = bluetooth_status_text(view.state);
     let color = if view.state.bt_error.is_some() {
         RED
@@ -1470,25 +1559,11 @@ fn paint_bluetooth(pen: &mut Pen, view: &View) {
     }
     let toggle = Rect::new(card.x + 8, card.y + card.h - 54, card.w - 16, 22);
     let enabled = view.rows.first().is_some_and(|row| row.enabled);
-    pen.bevel(toggle, true);
     let label = view
         .rows
         .first()
         .map_or(t("Bluetooth unavailable"), |r| r.label.as_str());
-    pen.text(
-        toggle.x + 10,
-        toggle.y + 7,
-        label,
-        if enabled { INK } else { GRAY },
-    );
-    if view.selected == 0 {
-        pen.focus_ring(Rect::new(
-            toggle.x + 2,
-            toggle.y + 2,
-            toggle.w - 4,
-            toggle.h - 4,
-        ));
-    }
+    paint_xp_button(pen, toggle, label, enabled, view.selected == 0);
     let link = Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22);
     pen.link(
         link.x + 2,
@@ -1515,9 +1590,14 @@ fn bars(pen: &mut Pen, x: i32, y: i32, filled: u8, color: u32) {
 fn paint_network(pen: &mut Pen, view: &View) {
     let card = card_rect(Kind::Network);
     frame(pen, card);
-    pen.title_bar(Rect::new(2, 2, W as i32 - 4, 26), t("Wireless Networks"));
-    pen.rect(W as i32 - 26, 7, 16, 16, 0xffc8_4a2a);
-    pen.text(W as i32 - 22, 10, "x", WHITE);
+    pen.title_bar(
+        Rect::new(2, 2, W as i32 - 4, 26),
+        t("Wireless Network Connection"),
+    );
+    paint_close_button(pen, W as i32 - 26, 7);
+    // Soft Luna info strip beneath the title bar (XP Wireless Network Connection look).
+    pen.rect(2, 28, W as i32 - 4, 15, 0xffdf_eaf8);
+    pen.rect(2, 42, W as i32 - 4, 1, 0xffb4_c9e8);
     let status = pen.fit(&view.network_status, W - 24);
     pen.text(10, 31, &status, if view.wifi_enabled { INK } else { GRAY });
 
@@ -1550,6 +1630,14 @@ fn paint_network(pen: &mut Pen, view: &View) {
         let selected = index == view.selected;
         if selected {
             pen.rect(list.x + 2, top, list.w - 4, NET_ROW_H as i32, SELECT);
+            pen.focus_ring(Rect::new(
+                list.x + 3,
+                top + 1,
+                list.w - 6,
+                NET_ROW_H as i32 - 2,
+            ));
+        } else if index > view.first {
+            pen.rect(list.x + 4, top, list.w - 8, 1, 0xffea_e8dc);
         }
         let ink = if selected { WHITE } else { INK };
         if let Some(net) = net {
@@ -1649,16 +1737,13 @@ fn paint_network_footer(pen: &mut Pen, view: &View) {
         let rect = net_footer(slot);
         let row = view.rows.get(networks + slot as usize);
         let enabled = row.is_some_and(|row| row.enabled);
-        pen.bevel(rect, true);
-        pen.text(
-            rect.x + 10,
-            rect.y + 7,
+        paint_xp_button(
+            pen,
+            rect,
             label,
-            if enabled { INK } else { GRAY },
+            enabled,
+            view.selected == networks + slot as usize,
         );
-        if view.selected == networks + slot as usize {
-            pen.focus_ring(Rect::new(rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4));
-        }
     }
 }
 

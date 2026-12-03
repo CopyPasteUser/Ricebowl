@@ -1488,22 +1488,22 @@ WITNESS
         grim -o "$o1" "$runtime/o1-replug-c.png"
         [ "$(frame_diff "$runtime/o1-base-c.png" "$runtime/o1-replug-c.png")" -lt 400 ] || fail "$1: a ghost surface or missing panel after re-plug"
     }
-    # 5a. calendar
+    # 5a. Luna clock menu (P2-5: single left-click no longer opens the Win10 calendar; right-click opens clock menu)
     l0=$(launches)
-    "$clicker" 1320 748 2732 768 >/dev/null; sleep .8
+    "$clicker" --right-click 1320 748 2732 768 >/dev/null; sleep .8
     grim -o "$o1" "$runtime/o1-cal.png"
-    [ "$(frame_diff "$runtime/o1-base-c.png" "$runtime/o1-cal.png")" -gt 5000 ] || fail "calendar did not open"
+    [ "$(frame_diff "$runtime/o1-base-c.png" "$runtime/o1-cal.png")" -gt 3000 ] || fail "clock menu did not open"
     wlr-randr --output "$o1" --off; sleep 1.5
     wtype -k Right -s 100 -k Down -s 100 -k Return; sleep .4
     plug_o1
-    ghost_free calendar
-    [ "$(launches)" = "$l0" ] || fail "calendar: keys after output removal launched something"
-    "$clicker" 1320 748 2732 768 >/dev/null; sleep .8
+    ghost_free clock-menu
+    [ "$(launches)" = "$l0" ] || fail "clock menu: keys after output removal launched something"
+    "$clicker" --right-click 1320 748 2732 768 >/dev/null; sleep .8
     grim -o "$o1" "$runtime/o1-cal2.png"
-    [ "$(frame_diff "$runtime/o1-base-c.png" "$runtime/o1-cal2.png")" -gt 5000 ] || fail "calendar did not open again after the output returned"
+    [ "$(frame_diff "$runtime/o1-base-c.png" "$runtime/o1-cal2.png")" -gt 3000 ] || fail "clock menu did not open again after the output returned"
     wtype -k Escape; sleep .5
-    ghost_free "calendar after Escape"
-    echo "SG1 luna: calendar across output removal closes, takes no stale key, reopens after re-plug PASS"
+    ghost_free "clock menu after Escape"
+    echo "SG1 luna: clock menu across output removal closes, takes no stale key, reopens after re-plug PASS"
     # 5b. desktop shortcut context menu
     "$clicker" --right-click 75 120 2732 768 >/dev/null; sleep .7
     grim -o "$o1" "$runtime/o1-ctx.png"

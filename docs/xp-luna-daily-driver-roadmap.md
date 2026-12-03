@@ -673,6 +673,24 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
   `luna_chrome.rs` (seal colors/no-red-pane/1.5×/2× sharpness, flat Quick
   Launch rest/hover/press, dotted grip, catalog label) plus real 2× captures
   via `smoke_luna_hidpi.sh` on labwc 0.7.1. **Open:** physical-device check.
+* P2-5, 2026-12-03: done in software. XP Luna tray popups and clock (`luna_popups.rs`,
+  `main.rs`, `ui_language.rs`): volume card paints XP's tapered volume wedge and
+  beveled slider thumb alongside P1-9's brightness slider and output device list,
+  with `"Ton aus"` checkbox and bounded `"Soundeinstellungen"` link; network card
+  uses `"Drahtlose Netzwerkverbindung"` (`"Wireless Network Connection"`), a
+  beveled XP red close button (shared with Bluetooth), a soft Luna info sub-strip,
+  subtle row dividers and selection focus rings, and XP beveled footer buttons
+  (keeping P0-7's password prompt intact). XP Luna clock: hover shows the localized
+  yellow XP date tooltip, single left-click no longer opens the flat month panel,
+  and double-click (<= 500 ms on the same panel, plus keyboard Enter/Space and
+  AT-SPI) opens `"Datum und Uhrzeit"` (`de settings --luna --page timezone`);
+  right-click clock menu `"Datum/Uhrzeit ändern..."` is now localized; non-Luna
+  rices keep their calendar behavior. Tested: Rust unit tests (802/802 incl.
+  `luna_clock_double_click_requires_two_clicks_on_same_panel`), `cargo fmt --check`,
+  and `smoke_luna_tray_popups.sh` on labwc 0.7.1 (captures verified). Updated
+  `smoke_sg1_interaction_labwc.sh` stage 5a to test the Luna clock context menu
+  across output removal. **Open:** live audio/Wi-Fi slider & list captures on a
+  host with PipeWire/NetworkManager; physical-device check (P3-5).
 
 ### Phase 3: hardware sign-off (owner time, ThinkPad X1 Yoga Gen 2)
 
