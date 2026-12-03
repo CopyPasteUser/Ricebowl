@@ -114,10 +114,16 @@ def _declares(role: str, entry: dict[str, str]) -> bool:
     return role == "terminal" and "TerminalEmulator" in _split(entry.get("Categories", ""))
 
 
-def _candidate_rows(role: str, installed: dict[str, dict[str, str]]) -> list[dict[str, str]]:
-    rows = [{"id": i, "name": e.get("Name", i)} for i, e in installed.items()
-            if _declares(role, e)]
-    return sorted(rows, key=lambda row: (row["name"].casefold(), row["id"]))
+def _candidate_rows(role: str, installed: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+    recommended = []
+    other = []
+    for ident, entry in installed.items():
+        row = {"id": ident, "name": entry.get("Name", ident),
+               "recommended": _declares(role, entry)}
+        (recommended if row["recommended"] else other).append(row)
+    recommended.sort(key=lambda row: (row["name"].casefold(), row["id"]))
+    other.sort(key=lambda row: (row["name"].casefold(), row["id"]))
+    return recommended + other
 
 
 def candidates(role: str, env=None, which=shutil.which) -> list[dict[str, str]]:
@@ -268,8 +274,8 @@ def set_default(role: str, ident: str, *, expected: str | None, env=None,
         raise SettingsError("Unknown default-program role")
     label, keys = ROLES[role]
     installed = installed_applications(env, which)
-    if ident not in {row["id"] for row in _candidate_rows(role, installed)}:
-        raise SettingsError(f"{ident} is not an installed {label.lower()}")
+    if ident not in installed:
+        raise SettingsError(f"{ident} is not an installed application")
     if _current(role, installed, env) != expected:
         raise SettingsError(f"The {label.lower()} default changed; refresh and retry")
     mime = config_home(env) / "mimeapps.list"

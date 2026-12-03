@@ -64,8 +64,11 @@ class MimeappsTests(Env):
         browser = next(r for r in default_apps.snapshot(self.env, self.which)["roles"]
                        if r["role"] == "browser")
         self.assertEqual(browser["current"], "firefox.desktop")
-        # lynx is filtered out because its TryExec is missing
-        self.assertEqual([c["id"] for c in browser["candidates"]], ["firefox.desktop"])
+        # lynx is filtered out because its TryExec is missing; recommended Firefox is first
+        self.assertEqual([c["id"] for c in browser["candidates"]],
+                         ["firefox.desktop", "foot.desktop", "thunar.desktop"])
+        self.assertTrue(browser["candidates"][0]["recommended"])
+        self.assertFalse(browser["candidates"][1]["recommended"])
 
     def test_creates_group_and_follows_symlink(self):
         self.apps()
@@ -88,7 +91,8 @@ class MimeappsTests(Env):
             self.set("browser", "firefox.desktop", expected="x.desktop")
         mail = next(r for r in default_apps.snapshot(self.env, self.which)["roles"]
                     if r["role"] == "mail")
-        self.assertEqual((mail["current"], mail["candidates"]), (None, []))
+        self.assertIsNone(mail["current"])
+        self.assertTrue(all(not c["recommended"] for c in mail["candidates"]))
 
     def test_terminal_writes_mimeapps_and_terminal_list(self):
         self.apps()
@@ -125,9 +129,10 @@ class MimeappsTests(Env):
             window.show_page("defaults")
             children = window.content.get_children()
             combos = [c for c in children if isinstance(c, Gtk.ComboBoxText)]
-            self.assertEqual(len(combos), 3)  # no mail client installed
-            texts = [c.get_text() for c in children if isinstance(c, Gtk.Label)]
-            self.assertTrue(any("No e-mail" in t for t in texts))
+            self.assertEqual(len(combos), 4)
+            # Browser combo: recommended Firefox appears before non-MIME Foot
+            combos[0].set_active_id("foot.desktop")
+            self.assertEqual(combos[0].get_active_id(), "foot.desktop")
             combos[0].set_active_id("firefox.desktop")
             button = next(c for c in children if isinstance(c, Gtk.Button)
                           and c.get_label().startswith("Set web"))
@@ -135,6 +140,20 @@ class MimeappsTests(Env):
                                    return_value="Firefox") as setter:
                 button.clicked()
             setter.assert_called_once_with("browser", "firefox.desktop", expected=None)
+
+    def test_any_installed_app_can_be_selected_and_recommended_sort_first(self):
+        self.apps()
+        snap = default_apps.snapshot(self.env, self.which)
+        browser = next(r for r in snap["roles"] if r["role"] == "browser")
+        ids = [c["id"] for c in browser["candidates"]]
+        self.assertEqual(ids[0], "firefox.desktop")
+        self.assertTrue(browser["candidates"][0]["recommended"])
+        self.assertIn("foot.desktop", ids)
+        self.assertFalse(next(c for c in browser["candidates"] if c["id"] == "foot.desktop")["recommended"])
+        self.assertEqual(
+            default_apps.set_default("mail", "foot.desktop", expected=None, env=self.env, which=self.which),
+            "foot",
+        )
 
 
 class AutostartTests(Env):

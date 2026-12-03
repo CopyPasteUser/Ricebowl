@@ -1706,9 +1706,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         let reconnect_timeout = (poll_audio && full_session)
             .then(|| audio_reconnect_after.saturating_duration_since(Instant::now()));
         let sni_timeout = sni_retry.timeout(app.tray_host.is_some(), Instant::now());
-        let backlight_timeout = backlight
-            .as_ref()
-            .map(|_| next_backlight_check.saturating_duration_since(Instant::now()));
+        let backlight_timeout = (backlight.is_some() && app.backlight_listener.is_none())
+            .then(|| next_backlight_check.saturating_duration_since(Instant::now()));
         let timeout = [
             Some(next_clock_timeout()),
             osd_timeout,

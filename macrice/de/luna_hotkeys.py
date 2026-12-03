@@ -43,9 +43,16 @@ LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
 """
 from __future__ import annotations
 
+import json
+import os
+import re
 import shutil
+import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
 
 _COMMAND_PREFIX = "riceplate-native --desktop-command "
 # labwc's documented keybind syntax: W = Super. Do not use recipe-provided
@@ -91,6 +98,183 @@ LAYOUT_CYCLE = "ricebowl de keyboard --cycle"
 # Installed task managers, in order of preference (fixed executable names).
 TASK_MANAGERS = ("gnome-system-monitor", "xfce4-taskmanager", "mate-system-monitor", "lxtask")
 
+# User-configurable session hotkeys: (id, label, default_key, kind, target)
+# kind is "ipc" (RicePlate --desktop-command), "exec" (command string),
+# "foreach" (labwc ForEach action), or "task-manager".
+CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
+    ("start-menu", "Open Start Menu", "C-Escape", "ipc", "start-menu"),
+    ("start-super", "Open Start Menu (Super)", "Super_L", "ipc", "start-menu"),
+    ("show-desktop", "Show Desktop", "C-A-d", "ipc", "show-desktop"),
+    ("explorer", "Open Explorer / Files", "C-A-e", "ipc", "explorer"),
+    ("run", "Run Dialog", "C-A-r", "ipc", "run"),
+    ("search", "Search", "C-A-f", "ipc", "search"),
+    ("lock", "Lock Screen", "C-A-l", "exec", LOCK_COMMAND),
+    ("terminal", "Open Terminal", "C-A-Return", "exec", "foot"),
+    ("launcher", "App Launcher", "C-A-space", "exec", "fuzzel"),
+    ("minimize-all", "Minimize All Windows", "C-A-m", "foreach", "Iconify"),
+    ("restore-all", "Restore Minimized Windows", "C-A-S-m", "foreach", "Focus"),
+    ("control-panel", "Control Panel", "C-A-Pause", "exec", CONTROL_PANEL),
+    ("screenshot", "Screenshot (Screen)", "Print", "exec", SCREENSHOT),
+    ("screenshot-window", "Screenshot (Window)", "A-Print", "exec", SCREENSHOT_WINDOW),
+    ("layout-cycle", "Switch Keyboard Layout", LAYOUT_KEY, "exec", LAYOUT_CYCLE),
+    ("task-manager", "Task Manager", "C-S-Escape", "task-manager", ""),
+)
+_HOTKEY_IDS = {entry[0] for entry in CONFIGURABLE_HOTKEYS}
+_DEFAULT_BY_KEY = {
+    ("ipc", req): hid for hid, _lbl, _def, kind, req in CONFIGURABLE_HOTKEYS if kind == "ipc"
+}
+_VALID_MODS = {"C", "A", "S", "W", "M"}
+_KEYSYM_RE = re.compile(r"^[A-Za-z0-9_]{1,64}$")
+
+
+def validate_labwc_key(key: str) -> str:
+    """Validate and normalize a labwc keybind string (empty = disabled)."""
+    cleaned = key.strip()
+    if not cleaned:
+        return ""
+    parts = cleaned.split("-")
+    mods, keysym = parts[:-1], parts[-1]
+    if not _KEYSYM_RE.fullmatch(keysym):
+        raise ValueError(f"Invalid key name: {cleaned!r}")
+    seen: list[str] = []
+    for mod in mods:
+        up = mod.upper()
+        if up not in _VALID_MODS:
+            raise ValueError(f"Unsupported modifier {mod!r} in {cleaned!r} (use C, A, S, W, M)")
+        if up in seen:
+            raise ValueError(f"Duplicate modifier {up!r} in {cleaned!r}")
+        seen.append(up)
+    return "-".join([*seen, keysym])
+
+
+def hotkeys_path(env: Mapping[str, str] | None = None) -> Path:
+    env = os.environ if env is None else env
+    raw = env.get("XDG_CONFIG_HOME")
+    base = Path(raw) if raw and os.path.isabs(raw) else Path.home() / ".config"
+    return base / "ricebowl" / "hotkeys.json"
+
+
+def load_overrides(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    path = hotkeys_path(env)
+    try:
+        if not path.is_file() or path.stat().st_size > 32_768:
+            return {}
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out: dict[str, str] = {}
+    for hid, raw_key in data.items():
+        if hid in _HOTKEY_IDS and isinstance(raw_key, str):
+            try:
+                out[hid] = validate_labwc_key(raw_key)
+            except ValueError:
+                continue
+    return out
+
+
+def save_overrides(overrides: Mapping[str, str],
+                   env: Mapping[str, str] | None = None) -> Path:
+    normalized: dict[str, str] = {}
+    for hid, _label, default_key, _kind, _target in CONFIGURABLE_HOTKEYS:
+        if hid in overrides:
+            key = validate_labwc_key(overrides[hid])
+            if key != default_key:
+                normalized[hid] = key
+    # Check for conflicts among all active bindings.
+    used: dict[str, str] = {}
+    for hid, label, default_key, _kind, _target in CONFIGURABLE_HOTKEYS:
+        effective = normalized.get(hid, default_key)
+        if not effective:
+            continue
+        if effective in used:
+            raise ValueError(
+                f"Keybind conflict: {effective} is assigned to both "
+                f"{used[effective]} and {label}"
+            )
+        used[effective] = label
+    path = hotkeys_path(env)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".hotkeys-", suffix=".tmp", dir=str(path.parent))
+    try:
+        os.chmod(tmp_name, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(normalized, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+    return path
+
+
+def snapshot(env: Mapping[str, str] | None = None,
+             which: Callable[[str], str | None] = shutil.which) -> list[dict[str, Any]]:
+    overrides = load_overrides(env)
+    has_tm = task_manager(which) is not None
+    rows: list[dict[str, Any]] = []
+    for hid, label, default_key, kind, _target in CONFIGURABLE_HOTKEYS:
+        rows.append({
+            "id": hid,
+            "label": label,
+            "default": default_key,
+            "key": overrides.get(hid, default_key),
+            "available": True if kind != "task-manager" else has_tm,
+        })
+    return rows
+
+
+def apply_live(env: Mapping[str, str] | None = None,
+               which: Callable[[str], str | None] = shutil.which) -> bool:
+    """Re-render the disposable session rc.xml and ask running labwc to reload."""
+    env = os.environ if env is None else env
+    cfg_dir = env.get("RICEBOWL_DE_SESSION_CONFIG")
+    if not cfg_dir:
+        return False
+    rc_path = Path(cfg_dir) / "rc.xml"
+    if not rc_path.is_file():
+        return False
+    from . import energy_policy
+    power_button = "ask"
+    try:
+        power_button = energy_policy.load(env=env).get("power_button", "ask")
+    except Exception:
+        pass
+    overrides = load_overrides(env)
+    updated = render(
+        rc_path.read_text(encoding="utf-8"),
+        enabled=True,
+        which=which,
+        power_button=power_button,
+        overrides=overrides,
+    )
+    rc_path.write_text(updated, encoding="utf-8")
+    labwc_bin = which("labwc")
+    if labwc_bin:
+        subprocess.run(
+            [labwc_bin, "--reconfigure"],
+            env=dict(env),
+            check=False,
+            timeout=4,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    return True
+
+
+def apply_overrides(overrides: Mapping[str, str],
+                    env: Mapping[str, str] | None = None,
+                    which: Callable[[str], str | None] = shutil.which) -> bool:
+    """Validate, persist to ~/.config/ricebowl/hotkeys.json, and reconfigure live labwc."""
+    save_overrides(overrides, env=env)
+    return apply_live(env=env, which=which)
+
 
 def _execute(key: str, command: str) -> ET.Element:
     binding = ET.Element("keybind", key=key)
@@ -123,19 +307,33 @@ def power_key(power_button: str) -> list[ET.Element]:
 
 
 def bindings(which: Callable[[str], str | None] = shutil.which,
-             power_button: str = "ask") -> list[ET.Element]:
+             power_button: str = "ask",
+             overrides: Mapping[str, str] | None = None) -> list[ET.Element]:
     """Every binding the Luna session gets on this host, in a fixed order."""
-    result = [_execute(key, _COMMAND_PREFIX + request) for key, request in _SHORTCUTS]
-    result += [_execute(new, command) for new, command in _MOVED.values()]
-    result += [_for_each("C-A-m", "Iconify"), _for_each("C-A-S-m", "Focus"),
-               _execute("C-A-Pause", CONTROL_PANEL), _execute("XF86Tools", CONTROL_PANEL),
-               _execute("XF86Display", DISPLAY_SETTINGS),
-               _execute("Print", SCREENSHOT), _execute("A-Print", SCREENSHOT_WINDOW),
-               _execute(LAYOUT_KEY, LAYOUT_CYCLE)]
+    if overrides is None:
+        overrides = load_overrides()
+    result: list[ET.Element] = []
+    for key, request in _SHORTCUTS:
+        hid = "start-super" if key == "Super_L" else _DEFAULT_BY_KEY.get(("ipc", request))
+        effective = overrides.get(hid, key) if hid else key
+        if effective:
+            result.append(_execute(effective, _COMMAND_PREFIX + request))
+    for hid, _label, default_key, kind, target in CONFIGURABLE_HOTKEYS:
+        if kind == "ipc":
+            continue
+        effective = overrides.get(hid, default_key)
+        if not effective:
+            continue
+        if kind == "exec":
+            result.append(_execute(effective, target))
+        elif kind == "foreach":
+            result.append(_for_each(effective, target))
+        elif kind == "task-manager":
+            manager = task_manager(which)
+            if manager is not None:
+                result.append(_execute(effective, manager))
+    result += [_execute("XF86Tools", CONTROL_PANEL), _execute("XF86Display", DISPLAY_SETTINGS)]
     result += [_none(key) for key in MASKED_DEFAULTS]
-    manager = task_manager(which)
-    if manager is not None:
-        result.append(_execute("C-S-Escape", manager))
     return result + power_key(power_button)
 
 
@@ -149,9 +347,29 @@ def _normal(element: ET.Element) -> bytes:
     return ET.tostring(copy)
 
 
+_LUNA_COMMANDS = {
+    CONTROL_PANEL,
+    DISPLAY_SETTINGS,
+    SCREENSHOT,
+    SCREENSHOT_WINDOW,
+    LAYOUT_CYCLE,
+    *TASK_MANAGERS,
+}
+
+
+def _is_luna_override(binding: ET.Element) -> bool:
+    for action in binding.findall("action"):
+        if action.get("name") == "Execute":
+            cmd = action.get("command", "")
+            if cmd.startswith(_COMMAND_PREFIX) or cmd in _LUNA_COMMANDS:
+                return True
+    return False
+
+
 def _owned() -> set[bytes]:
     """Every exact binding this module may have written, on any host."""
-    owned = bindings(lambda _name: None)
+    owned = bindings(lambda _name: None, overrides={})
+    owned += bindings(lambda _name: None)
     owned += [_execute("C-S-Escape", name) for name in TASK_MANAGERS]
     for choice in ("ask", "suspend"):
         owned += power_key(choice)
@@ -187,7 +405,7 @@ def _remove_owned(root: ET.Element) -> bool:
     owned = _owned()
     removed = False
     for binding in list(keyboard.findall("keybind")):
-        if _normal(binding) in owned:
+        if _normal(binding) in owned or _is_luna_override(binding):
             keyboard.remove(binding)
             removed = True
     if removed:  # re-key the moved base binds back to their Super keys
@@ -211,7 +429,8 @@ def without_shortcuts(source: str) -> str:
 
 def render(source: str, enabled: bool,
            which: Callable[[str], str | None] = shutil.which,
-           power_button: str = "ask") -> str:
+           power_button: str = "ask",
+           overrides: Mapping[str, str] | None = None) -> str:
     """Compile the Luna bindings into an already private, validated labwc rc.
 
     This is idempotent; any previous RicePlate hotkeys are removed first.
@@ -228,7 +447,7 @@ def render(source: str, enabled: bool,
         for binding in list(keyboard.findall("keybind")):
             if _normal(binding) == _normal(_execute(old, command)):
                 keyboard.remove(binding)  # would fire together with the Super press
-    for element in bindings(which, power_button):
+    for element in bindings(which, power_button, overrides=overrides):
         key = element.get("key")
         for binding in list(keyboard.findall("keybind")):
             if binding.get("key") == key:

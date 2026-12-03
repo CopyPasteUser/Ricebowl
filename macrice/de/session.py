@@ -461,6 +461,21 @@ def start(
         nested=nested)
     env["RICEBOWL_DE_SESSION_CONFIG"] = str(config)
     env["RICEBOWL_DE_LIVE"] = "1"
+    if not nested:
+        try:
+            portal_root = config / "portal-config"
+            portal_dir = portal_root / "xdg-desktop-portal"
+            portal_dir.mkdir(parents=True, exist_ok=True)
+            (portal_dir / "RiceBowl-portals.conf").write_text(
+                "[preferred]\ndefault=gtk\n"
+                "org.freedesktop.impl.portal.ScreenCast=wlr\n"
+                "org.freedesktop.impl.portal.Screenshot=wlr\n",
+                encoding="utf-8",
+            )
+            existing_dirs = env.get("XDG_CONFIG_DIRS") or "/etc/xdg"
+            env["XDG_CONFIG_DIRS"] = f"{portal_root}:{existing_dirs}"
+        except OSError as error:
+            print(f"RiceBowl: portal config unavailable: {error}", file=sys.stderr)
     # P1-5: the layout this session starts with, for the taskbar indicator.
     try:
         keyboard_layout.init_state(config, env)
@@ -1519,6 +1534,18 @@ def shell(
                             env=env, spawn=spawn, background=background)
                 elif drive_notice:
                     notices.append(drive_notice)
+                if mako and spawn is subprocess.Popen and (busctl := which("busctl")):
+                    for _ in range(25):
+                        probe = subprocess.run(
+                            [busctl, "--user", "get-name-owner",
+                             "org.freedesktop.Notifications"],
+                            env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            check=False,
+                        )
+                        if probe.returncode == 0:
+                            break
+                        time.sleep(0.02)
                 if env.get("RICEBOWL_DE_AUTOSTART") != "0":
                     _start_xdg_autostart(env, which=which, spawn=spawn,
                                          background=background)
@@ -1553,6 +1580,12 @@ def shell(
                 if not shutting_down:
                     for service in optional_services:
                         service.check()
+                # Reap short-lived autostart children (e.g. xdg-user-dirs-update)
+                # so they do not linger as <defunct> zombies for the whole login.
+                if background:
+                    background[:] = [
+                        proc for proc in background if proc.poll() is None
+                    ]
 
             def supervised_wait(process: subprocess.Popen[bytes], mode: str) -> int:
                 nonlocal live_controller, native_live_rescue_attempted, idle_guard_failed

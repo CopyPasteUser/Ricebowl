@@ -28,7 +28,8 @@ _OWN = {exe for _label, exes, _args, _hint, _notice in session_services.APPLETS
 _OWN |= set(session_services.POLKIT_AGENTS)
 _OWN |= {"mako", "dunst", "swaync", "xfce4-notifyd", "notify-osd",
          "mate-notification-daemon", "xfsettingsd", "xfdesktop", "tint2", "polybar",
-         "waybar", "lxpanel", "mintupdate", "gnome-software"}
+         "waybar", "lxpanel", "mintupdate", "gnome-software",
+         "macos-control-center", "blueman-tray"}
 _OWN_PATTERNS = ("xfce4-*", "xfce-*", "polkit-*-authentication-agent-1", "*polkit-agent*")
 _FIELD_CODES = set("fFuUdDnNickvm")
 

@@ -795,6 +795,23 @@ GERMAN: dict[str, str] = {
     "Selected audio device is not available": "Das ausgewählte Audiogerät ist nicht verfügbar",
     "Default audio device changed since review":
         "Das Standard-Audiogerät wurde seit dem Laden geändert",
+    "Keyboard shortcuts": "Tastenkürzel",
+    "View, customize or disable session keybinds":
+        "Tastenkürzel der Sitzung anzeigen, anpassen oder deaktivieren",
+    "Filter programs...": "Programme filtern...",
+    "Filter programs": "Programme filtern",
+    "Choose which installed program opens web links, e-mail, folders and the terminal. Recommended programs appear first, followed by all other installed applications. Saved to ~/.config/mimeapps.list; other entries stay.":
+        "Wählen Sie, welches installierte Programm Weblinks, E-Mails, Ordner und das Terminal öffnet. Empfohlene Programme stehen oben, darunter alle übrigen installierten Programme. Gespeichert in ~/.config/mimeapps.list; andere Einträge bleiben erhalten.",
+    "Customize session keyboard shortcuts using labwc key syntax (modifiers C=Ctrl, A=Alt, S=Shift, W=Super, e.g. C-A-e or Super_L; leave empty to disable). Saved to ~/.config/ricebowl/hotkeys.json and applied live without touching ~/.config/labwc.":
+        "Passen Sie die Tastenkürzel der Sitzung in labwc-Syntax an (Modifikatoren C=Strg, A=Alt, S=Umschalt, W=Super, z. B. C-A-e oder Super_L; leer lassen zum Deaktivieren). Gespeichert in ~/.config/ricebowl/hotkeys.json und direkt aktiv, ohne ~/.config/labwc zu verändern.",
+    "Reset": "Zurücksetzen",
+    "Disable": "Deaktivieren",
+    "Save and apply shortcuts": "Tastenkürzel speichern und übernehmen",
+    "Reset all to defaults": "Alle auf Standard zurücksetzen",
+    "Keyboard shortcuts saved and applied to running labwc.":
+        "Tastenkürzel gespeichert und in labwc übernommen.",
+    "Keyboard shortcuts saved to ~/.config/ricebowl/hotkeys.json.":
+        "Tastenkürzel in ~/.config/ricebowl/hotkeys.json gespeichert.",
 }
 
 # Reviewed literals in Control Panel sources that are never shown as UI text:

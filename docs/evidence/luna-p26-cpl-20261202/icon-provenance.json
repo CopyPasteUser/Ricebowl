@@ -38,6 +38,13 @@
    "generated_by": "scripts/build_luna_control_icons.py",
    "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
   },
+  "keybinds": {
+   "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-input-mouse.svg",
+   "sha256": "8ff9df538222a6c0a5a698814f9c4bc8f68552ad549919d84721704d24d362fe",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": "scripts/build_luna_control_icons.py",
+   "licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)"
+  },
   "bluetooth": {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-task-bluetooth.svg",
    "sha256": "135231fee3f22fc017d35cde39bff7428b2a50420aaa0290b58499a06a5b3894",

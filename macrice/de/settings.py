@@ -21,7 +21,7 @@ from macrice.riceware import media
 from . import settings_instance
 from . import touch_settings
 from . import audio_devices, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
-from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
+from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import ui_catalog
 from . import luna_control_panel as cpl
@@ -35,6 +35,7 @@ SECTIONS = (
     ("bluetooth", "Bluetooth", "Adapter and paired devices"),
     ("displays", "Displays", "Monitors, scaling and arrangement"),
     ("input", "Input", "Pointer and keyboard preferences"),
+    ("keybinds", "Keyboard shortcuts", "View, customize or disable session keybinds"),
     ("accessibility", "Accessibility", "Assistive preferences"),
     ("timezone", "Date & time", "System clock and timezone preferences"),
     ("power", "Power & security", "Lock and suspend via system services"),
@@ -56,6 +57,7 @@ LUNA_SECTIONS = (
     ("audio", "Sounds and Audio Devices", "Change the volume and choose speakers or a microphone"),
     ("displays", "Display", "Change the screen resolution and size of items; a trial undoes itself unless you keep it"),
     ("input", "Mouse and Keyboard", "Change how fast the pointer moves and how keys repeat"),
+    ("keybinds", "Keyboard shortcuts", "View, customize or disable session keybinds"),
     ("bluetooth", "Bluetooth Devices", "Connect headsets, phones and other wireless devices"),
     ("power", "Power Options", "Choose when the screen turns off and when the computer stands by"),
     ("timezone", "Date, Time and Regional Options", "Set the time zone and keep the clock correct"),
@@ -76,6 +78,7 @@ LUNA_ICONS = {
     "audio": "audio-card",
     "displays": "video-display",
     "input": "input-mouse",
+    "keybinds": "preferences-desktop-keyboard-shortcuts",
     "bluetooth": "bluetooth",
     "power": "preferences-system-power",
     "timezone": "preferences-system-time",
@@ -101,6 +104,7 @@ LUNA_ICON_FILES = {
     "audio": "ricehub-luna-cp-audio.svg",
     "displays": "ricehub-luna-task-video-display.svg",
     "input": "ricehub-luna-task-input-mouse.svg",
+    "keybinds": "ricehub-luna-task-input-mouse.svg",
     "bluetooth": "ricehub-luna-task-bluetooth.svg",
     "power": "ricehub-luna-task-battery.svg",
     "timezone": "ricehub-luna-task-preferences-system-time.svg",
@@ -124,7 +128,7 @@ LUNA_ICON_DIR = (Path(__file__).resolve().parents[2] /
 # Keep these keys stable: CLI deep links and backend dispatch depend on them.
 LUNA_GROUPS = (
     ("Appearance & desktop", ("appearance", "displays", "taskbar")),
-    ("Hardware & connectivity", ("network", "audio", "bluetooth", "input", "printers")),
+    ("Hardware & connectivity", ("network", "audio", "bluetooth", "input", "keybinds", "printers")),
     ("System & accessibility", ("power", "timezone", "region", "users",
                                 "notifications", "accessibility", "defaults")),
     # XP's "See Also" task box.
@@ -142,7 +146,7 @@ LUNA_CONTROL_CATEGORIES = (
     ("sound", "Sounds, Speech, and Audio Devices", "audio",
      "Playback, recording and notifications", ("audio", "notifications")),
     ("hardware", "Mouse, Keyboard and Other Hardware", "input",
-     "Pointer, keyboard, touchpad and printers", ("input", "printers")),
+     "Pointer, keyboard, touchpad and printers", ("input", "keybinds", "printers")),
     ("maintenance", "Performance and Maintenance", "maintenance",
      "Power, date and time, language and updates",
      ("power", "timezone", "region", "updates", "defaults", "help")),
@@ -1479,6 +1483,8 @@ class RiceSpiceWindow:
             self._printers()
         elif name == "defaults":
             self._defaults()
+        elif name == "keybinds":
+            self._keybinds()
         elif name == "help":
             self._help()
         elif name == "appearance":
@@ -2388,10 +2394,31 @@ class RiceSpiceWindow:
     def _defaults(self):
         self._button("Refresh", lambda: self.show_page("defaults"))
         self._text("Choose which installed program opens web links, e-mail, folders and "
-                   "the terminal. Saved to ~/.config/mimeapps.list; other entries stay.",
+                   "the terminal. Recommended programs appear first, followed by all other "
+                   "installed applications. Saved to ~/.config/mimeapps.list; other entries stay.",
                    css="ricespice-note")
 
+        search = self.Gtk.Entry()
+        search.set_placeholder_text("Filter programs...")
+        search.get_accessible().set_name("Filter programs")
+        self.content.pack_start(search, False, False, 0)
+
         def present(info):
+            role_combos = []
+
+            def populate(combo, candidates, current, query):
+                selected = combo.get_active_id() or current
+                combo.remove_all()
+                needle = query.strip().casefold()
+                for candidate in candidates:
+                    if needle and needle not in candidate["name"].casefold() \
+                            and needle not in candidate["id"].casefold():
+                        continue
+                    prefix = "★ " if candidate.get("recommended") else ""
+                    combo.append(candidate["id"], f"{prefix}{candidate['name']}")
+                if selected:
+                    combo.set_active_id(selected)
+
             for row in info["roles"]:
                 self._text(row["label"], css="ricespice-section")
                 if not row["candidates"]:
@@ -2401,10 +2428,8 @@ class RiceSpiceWindow:
                            css="ricespice-note")
                 combo = self.Gtk.ComboBoxText()
                 combo.get_accessible().set_name(row["label"])
-                for candidate in row["candidates"]:
-                    combo.append(candidate["id"], candidate["name"])
-                if row["current"]:
-                    combo.set_active_id(row["current"])
+                populate(combo, row["candidates"], row["current"], search.get_text())
+                role_combos.append((combo, row["candidates"], row["current"]))
                 self.content.pack_start(combo, False, False, 0)
 
                 def apply(row=row, combo=combo):
@@ -2419,9 +2444,75 @@ class RiceSpiceWindow:
                                       self.show_page("defaults")))
 
                 self._button("Set " + row["label"].lower(), apply, primary=True)
+
+            search.connect(
+                "changed",
+                lambda entry: [
+                    populate(combo, candidates, current, entry.get_text())
+                    for combo, candidates, current in role_combos
+                ],
+            )
             self._show_content()
 
         self._background(default_apps.snapshot, present)
+
+    def _keybinds(self):
+        self._button("Refresh", lambda: self.show_page("keybinds"))
+        self._text(
+            "Customize session keyboard shortcuts using labwc key syntax "
+            "(modifiers C=Ctrl, A=Alt, S=Shift, W=Super, e.g. C-A-e or Super_L; "
+            "leave empty to disable). Saved to ~/.config/ricebowl/hotkeys.json "
+            "and applied live without touching ~/.config/labwc.",
+            css="ricespice-note",
+        )
+        rows = luna_hotkeys.snapshot()
+        entries: dict[str, object] = {}
+        for row in rows:
+            box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            label_text = row["label"]
+            if not row["available"]:
+                label_text += " (not installed)"
+            label = self.Gtk.Label(label=f"{label_text}  [default: {row['default']}]")
+            label.set_xalign(0.0)
+            label.set_hexpand(True)
+            box.pack_start(label, True, True, 0)
+
+            entry = self.Gtk.Entry()
+            entry.set_text(row["key"])
+            entry.set_width_chars(18)
+            entry.get_accessible().set_name(row["label"])
+            entries[row["id"]] = entry
+            box.pack_start(entry, False, False, 0)
+
+            reset_btn = self.Gtk.Button.new_with_label("Reset")
+            reset_btn.connect("clicked", lambda _b, e=entry, d=row["default"]: e.set_text(d))
+            box.pack_start(reset_btn, False, False, 0)
+
+            disable_btn = self.Gtk.Button.new_with_label("Disable")
+            disable_btn.connect("clicked", lambda _b, e=entry: e.set_text(""))
+            box.pack_start(disable_btn, False, False, 0)
+
+            self.content.pack_start(box, False, False, 0)
+
+        def save_and_apply():
+            overrides = {hid: widget.get_text() for hid, widget in entries.items()}
+            try:
+                reconfigured = luna_hotkeys.apply_overrides(overrides)
+            except ValueError as error:
+                self._state(str(error))
+                return
+            if reconfigured:
+                self._state("Keyboard shortcuts saved and applied to running labwc.")
+            else:
+                self._state("Keyboard shortcuts saved to ~/.config/ricebowl/hotkeys.json.")
+
+        def reset_all():
+            for row in rows:
+                entries[row["id"]].set_text(row["default"])
+            save_and_apply()
+
+        self._button("Save and apply shortcuts", save_and_apply, primary=True)
+        self._button("Reset all to defaults", reset_all)
 
     def _users(self):
         self._button("Refresh", lambda: self.show_page("users"))

@@ -229,6 +229,41 @@ class LunaHotkeyTests(unittest.TestCase):
                          "ricebowl de lock")
         self.assertNotIn("Super_L", luna_hotkeys.commands(luna_hotkeys.without_shortcuts(rc)))
 
+    def test_custom_hotkey_overrides_persist_and_apply_live(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cfg = root / "session-cfg"
+            cfg.mkdir()
+            raw = (session.resources() / "labwc/rc.xml").read_text()
+            (cfg / "rc.xml").write_text(raw, encoding="utf-8")
+            env = {
+                "XDG_CONFIG_HOME": str(root / "xdg"),
+                "RICEBOWL_DE_SESSION_CONFIG": str(cfg),
+            }
+            with unittest.mock.patch("macrice.de.luna_hotkeys.subprocess.run") as run_mock:
+                reconfigured = luna_hotkeys.apply_overrides(
+                    {"explorer": "C-A-x", "run": ""},
+                    env=env,
+                    which=lambda name: f"/usr/bin/{name}" if name == "labwc" else None,
+                )
+            self.assertTrue(reconfigured)
+            run_mock.assert_called_once()
+            self.assertEqual(run_mock.call_args[0][0], ["/usr/bin/labwc", "--reconfigure"])
+            cmds = luna_hotkeys.commands((cfg / "rc.xml").read_text(encoding="utf-8"))
+            self.assertEqual(cmds["C-A-x"], "riceplate-native --desktop-command explorer")
+            self.assertNotIn("C-A-e", cmds)
+            self.assertNotIn("C-A-r", cmds)
+
+    def test_hotkey_validation_and_conflict_rejection(self):
+        with tempfile.TemporaryDirectory() as td:
+            env = {"XDG_CONFIG_HOME": td}
+            with self.assertRaises(ValueError):
+                luna_hotkeys.validate_labwc_key("Z-e")
+            with self.assertRaises(ValueError):
+                luna_hotkeys.validate_labwc_key("C-bad key!")
+            with self.assertRaises(ValueError):
+                luna_hotkeys.save_overrides({"explorer": "C-A-r"}, env=env)
+
 
 if __name__ == "__main__":
     unittest.main()
