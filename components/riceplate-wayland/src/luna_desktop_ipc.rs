@@ -366,11 +366,12 @@ fn new_folder_in(dir: &Path) -> io::Result<PathBuf> {
             "Desktop directory is not owned by the user",
         ));
     }
+    let base = crate::ui_language::t("New Folder");
     for attempt in 1..=100 {
         let label = if attempt == 1 {
-            "New Folder".to_owned()
+            base.to_owned()
         } else {
-            format!("New Folder ({attempt})")
+            format!("{base} ({attempt})")
         };
         let name = CString::new(label.as_bytes()).expect("fixed folder label");
         let result = unsafe { libc::mkdirat(parent.as_raw_fd(), name.as_ptr(), 0o700) };
@@ -408,9 +409,10 @@ pub fn new_text_document() -> io::Result<PathBuf> {
     new_text_document_in(&desktop_folder()?)
 }
 
-/// LX6: create an empty, owner-private `New Text Document.txt` (then
-/// ` (2)`...) with `O_CREAT|O_EXCL|O_NOFOLLOW` relative to the pinned Desktop
-/// directory, so a planted symlink or file is never followed or overwritten.
+/// LX6: create an empty, owner-private `New Text Document.txt` (localized in
+/// German to `Neues Textdokument.txt`, then ` (2)`...) with
+/// `O_CREAT|O_EXCL|O_NOFOLLOW` relative to the pinned Desktop directory, so a
+/// planted symlink or file is never followed or overwritten.
 fn new_text_document_in(dir: &Path) -> io::Result<PathBuf> {
     let parent = OpenOptions::new()
         .read(true)
@@ -423,11 +425,12 @@ fn new_text_document_in(dir: &Path) -> io::Result<PathBuf> {
             "Desktop directory is not owned by the user",
         ));
     }
+    let base = crate::ui_language::t("New Text Document");
     for attempt in 1..=100 {
         let label = if attempt == 1 {
-            "New Text Document.txt".to_owned()
+            format!("{base}.txt")
         } else {
-            format!("New Text Document ({attempt}).txt")
+            format!("{base} ({attempt}).txt")
         };
         let name = CString::new(label.as_bytes()).expect("fixed document label");
         let fd = unsafe {

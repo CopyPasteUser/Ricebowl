@@ -1287,7 +1287,8 @@ pub fn parse_argv(raw: &str) -> Result<Vec<String>, &'static str> {
     if (program.contains('/') && !path.is_absolute())
         || program == "."
         || program == ".."
-        || program.bytes().any(|b| b < 0x21 || b == 0x7f)
+        || program.trim().is_empty()
+        || program.bytes().any(|b| b < 0x20 || b == 0x7f)
         || result.len() > MAX_ARGUMENTS
     {
         return Err("Use an executable name or absolute path");

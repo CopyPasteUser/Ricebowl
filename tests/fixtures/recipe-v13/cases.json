@@ -45,7 +45,7 @@
     {"name": "start-content-kind-in-plain-v13-menu", "base": "examples/wayland/xp-luna.json", "ops": [["set", "/schema_version", 13], ["set", "/menu/groups/0/content/0/type", "frequent"]], "valid": false},
     {"name": "quick-launch-internet-in-v12", "base": "examples/wayland/xp-luna.json", "ops": [["set", "/panel/layout/start/2", {"type": "action", "id": "internet", "label": "Internet"}]], "valid": false},
     {"name": "quick-launch-unknown-id", "base": "examples/wayland/xp-luna-columns.json", "ops": [["set", "/panel/layout/start/3", {"type": "action", "id": "browser", "label": "Browser"}]], "valid": false},
-    {"name": "start-action-as-desktop-icon", "base": "examples/wayland/xp-luna-columns.json", "ops": [["set", "/desktop/icons/3/action", "internet"]], "valid": false}
+    {"name": "start-action-as-desktop-icon", "base": "examples/wayland/xp-luna-columns.json", "ops": [["set", "/desktop/icons/3/action", "email"]], "valid": false}
   ],
   "raw_cases": [
     {"name": "duplicate-json-key", "file": "duplicate-key.json", "valid": false,

@@ -44,7 +44,7 @@ DESKTOP_WIDGET_HEIGHT = 96
 ICON_WIDTH = 104
 ICON_HEIGHT = 88
 ICON_ACTIONS = frozenset(("applications", "terminal", "lock", "trash",
-                          "documents", "computer", "network"))
+                          "documents", "computer", "network", "internet"))
 # Schema v13 XP-style Start menu vocabulary. Each entry is a fixed identifier
 # that the native renderer maps to a real backend or an honest unavailable
 # state; a recipe never supplies a command, path, URL or handler name.

@@ -196,6 +196,12 @@
         "action": "trash",
         "x": 24,
         "y": 400
+      },
+      {
+        "label": "Internet",
+        "action": "internet",
+        "x": 24,
+        "y": 504
       }
     ]
   },

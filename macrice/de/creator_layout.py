@@ -151,7 +151,8 @@ def add_layer(manifest: dict[str, Any], kind: str, *,
             raise LayoutError("This rice already has eight desktop shortcuts")
         label = {"applications": "Apps", "terminal": "Terminal",
                  "lock": "Lock", "trash": "Recycle Bin", "documents": "Documents",
-                 "computer": "Computer", "network": "Network"}[action]
+                 "computer": "Computer", "network": "Network",
+                 "internet": "Internet"}[action]
         labels = {icon["label"] for icon in icons}
         if label in labels:
             for number in range(2, recipes.MAX_DESKTOP_ICONS + 2):

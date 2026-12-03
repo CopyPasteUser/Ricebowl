@@ -9410,6 +9410,15 @@ impl RicePlate {
             }
             return;
         }
+        if action == "terminal" {
+            self.menu_state.refresh_apps();
+            if let Some(app) =
+                start_backends::default_terminal(|id| self.menu_state.app_path(id).is_some())
+            {
+                self.launch_installed_app(&app);
+                return;
+            }
+        }
         let (program, args): (&str, &[&str]) = match action {
             "terminal" => ("foot", &[]),
             "settings" => ("ricebowl", &["de", "settings"]),
@@ -16133,6 +16142,7 @@ fn paint_icon(
         "computer" => "PC",
         "documents" => ui_language::t("Docs"),
         "network" => ui_language::t("Net"),
+        "internet" => ui_language::t("Internet"),
         _ => return,
     };
     // The generic default is an original, fully vector-rasterized bin.
@@ -16142,7 +16152,10 @@ fn paint_icon(
         // Transparent 48px artwork sits in the existing, keyboard-reachable
         // 104x88 desktop icon surface. Wayland focus/label stay unchanged.
         style_art::paint_icon(canvas, width, custom.unwrap(), 28, 4);
-    } else if matches!(icon.action.as_str(), "computer" | "documents" | "network") {
+    } else if matches!(
+        icon.action.as_str(),
+        "computer" | "documents" | "network" | "internet"
+    ) {
         // Dedicated original pixel-art silhouettes for fixed XP desktop places.
         // No host icon dependency and no proprietary Windows assets.
         match icon.action.as_str() {
@@ -16170,6 +16183,18 @@ fn paint_icon(
                 fill_rect(canvas, width, height, 49, 22, 8, 4, 0xffe5_c456);
                 fill_rect(canvas, width, height, 49, 36, 5, 8, 0xffe5_c456);
                 fill_rect(canvas, width, height, 40, 42, 26, 4, 0xffe5_c456);
+            }
+            "internet" => {
+                // Original blue-and-green globe silhouette (no browser logo).
+                fill_rounded_rect(canvas, width, height, 31, 8, 42, 42, 21, 0xff1d_569e);
+                fill_rounded_rect(canvas, width, height, 33, 10, 38, 38, 19, 0xff3b_96e8);
+                fill_rounded_rect(canvas, width, height, 36, 13, 14, 10, 5, 0xff96_d6ff);
+                // Continents and latitude/longitude arcs.
+                fill_rounded_rect(canvas, width, height, 39, 22, 12, 14, 4, 0xff56_b45c);
+                fill_rounded_rect(canvas, width, height, 54, 17, 11, 11, 4, 0xff49_a851);
+                fill_rounded_rect(canvas, width, height, 55, 31, 10, 9, 3, 0xff56_b45c);
+                fill_rect(canvas, width, height, 34, 28, 36, 2, 0xffc6_ecff);
+                fill_rect(canvas, width, height, 51, 11, 2, 36, 0xffc6_ecff);
             }
             _ => unreachable!(),
         }

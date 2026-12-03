@@ -150,6 +150,58 @@ pub fn default_handler(
     None
 }
 
+/// Candidate `xdg-terminals.list` files in XDG config order.
+pub fn xdg_terminals_lists() -> Vec<PathBuf> {
+    let home = env::var_os("HOME").map(PathBuf::from);
+    let config_home = env::var_os("XDG_CONFIG_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| home.as_ref().map(|home| home.join(".config")));
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    dirs.extend(config_home.into_iter().filter(|path| path.is_absolute()));
+    dirs.extend(split_dirs(env::var_os("XDG_CONFIG_DIRS"), "/etc/xdg"));
+    dirs.into_iter()
+        .map(|dir| dir.join("xdg-terminals.list"))
+        .take(MAX_LISTS)
+        .collect()
+}
+
+/// Valid `.desktop` IDs listed in an `xdg-terminals.list` file.
+pub fn terminals_in(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| line.split(':').next().unwrap_or("").trim())
+        .filter(|id| {
+            id.len() <= 160
+                && id.ends_with(".desktop")
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        })
+        .take(8)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// First configured default terminal `.desktop` action (`desktop:<id>`) from
+/// `xdg-terminals.list` or `mimeapps.list` (`x-scheme-handler/terminal`) that
+/// `installed` accepts.
+pub fn default_terminal(installed: impl Fn(&str) -> bool) -> Option<String> {
+    for path in xdg_terminals_lists() {
+        let Some(text) = read_small(&path, MAX_LIST_BYTES) else {
+            continue;
+        };
+        if let Some(id) = terminals_in(&text)
+            .into_iter()
+            .find(|id| installed(&format!("desktop:{id}")))
+        {
+            return Some(format!("desktop:{id}"));
+        }
+    }
+    default_handler(&mimeapps_lists(), "x-scheme-handler/terminal", installed)
+}
+
 /// Printer state for "Printers and Faxes": shown enabled only when CUPS
 /// reports at least one queue *and* a printer settings tool is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

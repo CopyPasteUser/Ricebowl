@@ -941,6 +941,7 @@ fn validate_icons(icons: Vec<DesktopIconInput>) -> Result<Vec<DesktopIcon>, Box<
                 "documents",
                 "computer",
                 "network",
+                "internet",
             ]
             .contains(&icon.action.as_str())
             || icon.x > 4096
