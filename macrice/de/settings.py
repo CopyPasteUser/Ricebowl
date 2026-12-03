@@ -22,7 +22,7 @@ from . import settings_instance
 from . import touch_settings
 from . import audio_devices, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_panel_settings, luna_taskbar_settings
-from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live
+from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import ui_catalog
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
@@ -2466,6 +2466,32 @@ class RiceSpiceWindow:
 
     def _help(self):
         """Honest, local help: what the Luna desktop does and where to change it."""
+        self._text("Screenshot tools", css="ricespice-section")
+        caps = daily_tools.screenshot_capabilities()
+        if not caps["full"]:
+            self._text("Install grim (and slurp for regions) to take screenshots.",
+                       css="ricespice-note")
+        else:
+            shot_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+            full_btn = self.Gtk.Button(label=_("Full screenshot (Pictures)"))
+            full_btn.connect("clicked", lambda _w: self._background(
+                lambda: daily_tools.take_screenshot("full", clipboard=False),
+                lambda path: self._state(_("Screenshot saved: {}").format(path))))
+            shot_row.pack_start(full_btn, False, False, 0)
+            if caps["region"]:
+                reg_btn = self.Gtk.Button(label=_("Region screenshot (Pictures)"))
+                reg_btn.connect("clicked", lambda _w: self._background(
+                    lambda: daily_tools.take_screenshot("region", clipboard=False),
+                    lambda path: self._state(_("Screenshot saved: {}").format(path))))
+                shot_row.pack_start(reg_btn, False, False, 0)
+            if caps["clipboard"]:
+                clip_btn = self.Gtk.Button(label=_("Full screenshot to clipboard"))
+                clip_btn.connect("clicked", lambda _w: self._background(
+                    lambda: daily_tools.take_screenshot("full", clipboard=True),
+                    lambda _r: self._state("Screenshot copied to clipboard")))
+                shot_row.pack_start(clip_btn, False, False, 0)
+            self.content.pack_start(shot_row, False, False, 2)
+
         self._text("This is the help that ships with RiceBowl. It is read from this "
                    "computer; no online account or service is needed.", css="ricespice-note")
         self._text("Start menu", css="ricespice-section")
@@ -2527,6 +2553,20 @@ class RiceSpiceWindow:
             else:
                 self._launch_action("Add or change printers…", daily_settings.open_printer_tool,
                                     "{} launch requested")
+
+            self._text("Safely Remove Hardware", css="ricespice-section")
+            drives = daily_tools.removable_drives()
+            if not drives:
+                self._text("No removable USB drives are currently connected.", css="ricespice-note")
+            else:
+                for drive in drives:
+                    mount_note = f" · {drive['mountpoint']}" if drive["mountpoint"] else ""
+                    self._text(f"{drive['label']} ({drive['size']}){mount_note}", css="ricespice-note")
+                    self._button(
+                        _("Safely eject {}").format(drive["label"]),
+                        lambda d=drive: self._background(
+                            lambda: daily_tools.eject_drive(d["path"]),
+                            lambda _msg: self.show_page("printers")))
             self._show_content()
 
         self._background(daily_settings.printers_snapshot, present)
@@ -2586,6 +2626,26 @@ class RiceSpiceWindow:
             launch.set_sensitive(False)
             self._text("No on-screen keyboard is installed (wvkbd, squeekboard "
                        "or onboard).", css="ricespice-note")
+        if wayland_displays._in_session():
+            rot_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+
+            def _quick_rotate(target_transform: str):
+                def work():
+                    outs = wayland_displays.inventory()
+                    first = outs[0]
+                    return wayland_displays.begin_change(
+                        first.name, first.current_mode, first.scale,
+                        position=first.position, transform=target_transform)
+
+                self._background(work, lambda ch: self._display_confirmation(ch))
+
+            btn90 = self.Gtk.Button(label=_("Rotate screen 90° (tablet)"))
+            btn90.connect("clicked", lambda _w: _quick_rotate("90"))
+            btn0 = self.Gtk.Button(label=_("Reset screen to 0°"))
+            btn0.connect("clicked", lambda _w: _quick_rotate("normal"))
+            rot_row.pack_start(btn90, False, False, 0)
+            rot_row.pack_start(btn0, False, False, 0)
+            self.content.pack_start(rot_row, False, False, 2)
 
     def _preferences(self, page: str):
         live = page == "input" and self._live_input()
@@ -2961,6 +3021,33 @@ class RiceSpiceWindow:
                         lambda change: self._display_confirmation(change))
 
                 self._button("Try settings on " + output.name, try_change, primary=True)
+
+            self._text("Night Light", css="ricespice-section")
+            nl = daily_tools.night_light_status()
+            if not nl["available"]:
+                self._text("Install wlsunset or gammastep to enable Night Light.",
+                           css="ricespice-note")
+            else:
+                nl_temp = self.Gtk.ComboBoxText()
+                nl_temp.get_accessible().set_name(_("Night Light color temperature"))
+                for kelvin in daily_tools.NIGHT_LIGHT_TEMPS:
+                    nl_temp.append(str(kelvin), f"{kelvin} K")
+                nl_temp.set_active_id(str(nl["temp_k"]))
+                self.content.pack_start(nl_temp, False, False, 0)
+                nl_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+                nl_on = self.Gtk.Button(label=_("Turn Night Light on"))
+                nl_on.connect("clicked", lambda _w: self._background(
+                    lambda: daily_tools.set_night_light(
+                        True, int(nl_temp.get_active_id() or 4200)),
+                    lambda _st: self.show_page("displays")))
+                nl_off = self.Gtk.Button(label=_("Turn Night Light off"))
+                nl_off.set_sensitive(bool(nl["active"]))
+                nl_off.connect("clicked", lambda _w: self._background(
+                    lambda: daily_tools.set_night_light(False),
+                    lambda _st: self.show_page("displays")))
+                nl_row.pack_start(nl_on, False, False, 0)
+                nl_row.pack_start(nl_off, False, False, 0)
+                self.content.pack_start(nl_row, False, False, 2)
 
             self._text("Desktop wallpaper", css="ricespice-section")
             self._text("Choose a bundled original wallpaper or your own image file. "
