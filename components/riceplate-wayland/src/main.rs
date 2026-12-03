@@ -1168,6 +1168,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             .with_language(ui_language::Language::from_env()),
         start_fonts: None,
         start_font_logged: false,
+        desktop_icon_pool: None,
         pending_start_outcome: None,
         start_pointer_consumed: false,
         notification_state: NotificationState::with_language(ui_language::Language::from_env()),
@@ -2584,6 +2585,7 @@ struct RicePlate {
     /// LX4 Start faces (Tahoma if installed), loaded on the first Start paint.
     start_fonts: Option<start_fonts::StartFonts>,
     start_font_logged: bool,
+    desktop_icon_pool: Option<SlotPool>,
     notification_state: NotificationState,
     notification_sender: Option<mpsc::SyncSender<NotificationRequest>>,
     /// LX3 Turn Off / Log Off results. Created only for a v13 Start menu; a
@@ -3986,14 +3988,27 @@ impl RicePlate {
     }
 
     fn redraw_file_icon(&mut self, index: usize) {
-        let Some(layer) = self.file_layers.get_mut(index) else {
+        let Some(layer) = self.file_layers.get(index) else {
             return;
         };
         if !layer.configured || layer.placed.is_none() {
             return;
         }
         let (width, height) = (recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
-        let Some(pool) = layer.pool.as_mut() else {
+        if self.desktop_icon_pool.is_none() {
+            let bytes = width as usize * height as usize * 4 * 2;
+            match SlotPool::new(bytes, &self.shm) {
+                Ok(pool) => self.desktop_icon_pool = Some(pool),
+                Err(error) => {
+                    eprintln!("RicePlate: XDG file icon allocation refused: {error}");
+                    return;
+                }
+            }
+        }
+        let Some(layer) = self.file_layers.get_mut(index) else {
+            return;
+        };
+        let Some(pool) = self.desktop_icon_pool.as_mut() else {
             return;
         };
         let plan = self
@@ -10467,7 +10482,7 @@ impl RicePlate {
     }
 
     fn redraw_icon(&mut self, index: usize) {
-        let Some(layer) = self.icon_layers.get_mut(index) else {
+        let Some(layer) = self.icon_layers.get(index) else {
             return;
         };
         if !layer.configured || layer.placed.is_none() {
@@ -10475,8 +10490,25 @@ impl RicePlate {
         }
         let width = recipe::ICON_WIDTH;
         let height = recipe::ICON_HEIGHT;
+        if self.desktop_icon_pool.is_none() {
+            let bytes = width as usize * height as usize * 4 * 2;
+            match SlotPool::new(bytes, &self.shm) {
+                Ok(pool) => self.desktop_icon_pool = Some(pool),
+                Err(error) => {
+                    eprintln!("RicePlate: cannot allocate icon memory: {error}");
+                    self.closed = true;
+                    return;
+                }
+            }
+        }
+        let Some(layer) = self.icon_layers.get_mut(index) else {
+            return;
+        };
         let surface = layer.surface.wl_surface();
-        let pool = layer.pool.as_mut().expect("configured icon has pool");
+        let pool = self
+            .desktop_icon_pool
+            .as_mut()
+            .expect("configured icon has pool");
         let plan = self.surface_scales.prepare(surface, (width, height));
         let (buffer, canvas) = match pool.create_buffer(
             plan.buffer.0 as i32,
@@ -17456,17 +17488,6 @@ impl LayerShellHandler for RicePlate {
                 return;
             }
             let icon = &mut self.icon_layers[index];
-            if icon.pool.is_none() {
-                let bytes = recipe::ICON_WIDTH as usize * recipe::ICON_HEIGHT as usize * 4 * 2;
-                match SlotPool::new(bytes, &self.shm) {
-                    Ok(pool) => icon.pool = Some(pool),
-                    Err(error) => {
-                        eprintln!("RicePlate: cannot allocate icon memory: {error}");
-                        self.closed = true;
-                        return;
-                    }
-                }
-            }
             icon.configured = true;
             self.redraw_icon(index);
             return;
@@ -17482,16 +17503,6 @@ impl LayerShellHandler for RicePlate {
                 return;
             }
             let file = &mut self.file_layers[index];
-            if file.pool.is_none() {
-                let bytes = recipe::ICON_WIDTH as usize * recipe::ICON_HEIGHT as usize * 4 * 2;
-                match SlotPool::new(bytes, &self.shm) {
-                    Ok(pool) => file.pool = Some(pool),
-                    Err(error) => {
-                        eprintln!("RicePlate: XDG file icon allocation refused: {error}");
-                        return;
-                    }
-                }
-            }
             file.configured = true;
             self.redraw_file_icon(index);
             return;
