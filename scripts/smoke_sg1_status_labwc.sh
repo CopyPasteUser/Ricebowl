@@ -294,7 +294,7 @@ press() {
         v7:mute) click 1113 22 ;;
         v7:down) click 1173 22 ;;
         v7:up) click 1238 22 ;;
-        luna:wifi) click 1126 753; settle .35; click 1200 582 ;;
+        luna:wifi) click 1126 753; settle .35; click 1200 674 ;;
         luna:mute) click 1155 753; settle .35; click 1200 582 ;;
         luna:down) click 1155 753; settle .35; click 1200 612 ;;
         luna:up) click 1155 753; settle .35; click 1200 642 ;;

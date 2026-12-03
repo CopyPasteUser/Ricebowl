@@ -123,7 +123,7 @@ class SettingsGuiTests(unittest.TestCase):
             Path(directory).chmod(0o700)
             window = settings.RiceSpiceWindow(Gtk, Gdk, GLib)
             self.assertTrue(window.window.get_visible())
-            self.assertEqual(len(window.nav_buttons), 10)
+            self.assertEqual(len(window.nav_buttons), len(settings.SECTIONS))
             for name, _title, _description in settings.SECTIONS:
                 before = window.generation
                 window.show_page(name)

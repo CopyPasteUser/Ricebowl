@@ -15206,7 +15206,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "6fb7c85 2026-12-03"
   },
   {
    "path": "assets/themes/RiceHub-Luna/index.theme",
@@ -19542,7 +19542,7 @@
   },
   {
    "path": "examples/wayland/xp-luna-columns.json",
-   "sha256": "50a70a6c96c3dfcb6b786cde6613e4d350b0adb2e140ed737abe8a28aa3c5e26",
+   "sha256": "21e9cbcf713aabfde5fa83f33db6c21bfc6bea05057f1d4c80806398e49d09e8",
    "size": 5717,
    "category": "recipe-pack",
    "rices": [

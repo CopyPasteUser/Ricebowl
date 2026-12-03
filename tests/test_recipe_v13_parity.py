@@ -186,11 +186,14 @@ class ShippedLunaTests(unittest.TestCase):
         data_v12 = without_bluetooth(data)
         # P1-3 (decision O-7): the classic desktop set; Programs, Terminal
         # and Lock were dropped, the rest of `desktop` is v12.
+        base_icons = [icon for icon in frozen["desktop"]["icons"]
+                      if icon["action"] not in ("applications", "terminal", "lock", "trash")]
         frozen_desktop = {
             **frozen["desktop"],
-            "icons": [icon for icon in frozen["desktop"]["icons"]
-                      if icon["action"] not in ("applications", "terminal", "lock")]
-            + [{"label": "Internet", "action": "internet", "x": 24, "y": 504}],
+            "icons": base_icons + [
+                {"label": "Internet", "action": "internet", "x": 24, "y": 400},
+                {"label": "Recycle Bin", "action": "trash", "x": 24, "y": 504},
+            ],
         }
         self.assertEqual(data_v12["desktop"], frozen_desktop)
         for key in ("components", "colors", "tokens", "appearance",
