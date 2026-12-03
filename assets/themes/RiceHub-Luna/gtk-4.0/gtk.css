@@ -150,3 +150,37 @@ tooltip {
   color: #141414;
   border: 1px solid #8f8b7d;
 }
+
+listview,
+list {
+  background-color: #ffffff;
+  color: #151515;
+}
+
+listview > row,
+list > row {
+  padding: 6px 10px;
+  border-bottom: 1px solid #eef2f8;
+}
+
+listview > row:hover,
+list > row:hover {
+  background-color: #eef5ff;
+}
+
+scrolledwindow {
+  border: 1px solid #7f9db9;
+  background-color: #ffffff;
+}
+
+actionbar > revealer > box {
+  background-color: #ece9d8;
+  border-top: 1px solid #c6c4b4;
+  padding: 6px 10px;
+}
+
+headerbar button {
+  background-image: linear-gradient(to bottom, #ffffff, #e4ecf9 65%, #c4d6ed);
+  border: 1px solid #1846b8;
+  color: #151515;
+}

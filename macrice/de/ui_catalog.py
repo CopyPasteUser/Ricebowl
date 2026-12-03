@@ -642,6 +642,8 @@ GERMAN: dict[str, str] = {
     "Reset screen to 0°": "Bildschirm auf 0° zurücksetzen",
     "Keep scale 1 and do not suggest again": "Skalierung 1 behalten und nicht mehr vorschlagen",
     "Keep these display settings": "Diese Anzeigeeinstellungen beibehalten",
+    "Monitor settings kept and saved for future logins":
+        "Anzeigeeinstellungen beibehalten und für künftige Anmeldungen gespeichert",
     "Keep this monitor layout": "Diese Bildschirmanordnung beibehalten",
     "Display trial: {}. {}": "Anzeigetest: {}. {}",
     "Monitor trial started. Confirm before the 18-second timeout.":

@@ -118,6 +118,23 @@ scrollbar slider { background-image: linear-gradient(#eaf5ff, #9dbfe5);
   border: 1px solid #6e98c6; border-radius: 1px; }
 scrollbar slider:hover { background-image: linear-gradient(#fff5d9, #e8bf72);
   border-color: #b78433; }
+list, .list { background-color: #ffffff; color: #151515; }
+list row, .list row { padding: 6px 10px; border-bottom: 1px solid #eef2f8; }
+list row:hover, .list row:hover { background-color: #eef5ff; }
+list row:selected, .list row:selected { background-color: #316ac5; color: #ffffff; }
+scrolledwindow { border: 1px solid #7f9db9; background-color: #ffffff; }
+dialog .dialog-vbox, messagedialog .dialog-vbox { background-color: #ece9d8; padding: 10px; }
+dialog .dialog-action-box, actionbar { background-color: #ece9d8; border-top: 1px solid #c6c4b4; padding: 6px 10px; }
+appchooserwidget, .appchooser { background-color: #ece9d8; padding: 6px; }
+appchooserwidget treeview.view, appchooserwidget list { background-color: #ffffff; color: #151515; }
+appchooserwidget treeview.view:selected, appchooserwidget list row:selected { background-color: #316ac5; color: #ffffff; }
+headerbar button { background-image: linear-gradient(#ffffff, #e4ecf9 65%, #c4d6ed);
+  border: 1px solid #1846b8; border-radius: 3px; color: #151515; padding: 3px 9px; }
+headerbar button:hover { background-image: linear-gradient(#ffffff, #f5f8e5 60%, #f4d58d);
+  border-color: #d59e37; }
+headerbar button.suggested-action { background-image: linear-gradient(#6aa4f2, #245edb);
+  border-color: #1644a4; color: #ffffff; }
+searchbar { background-color: #ece9d8; border-bottom: 1px solid #c6c4b4; padding: 4px 8px; }
 treeview.view:focus { outline-color: #316ac5; }
 tooltip { background: #fffbd0; border: 1px solid #7e796d; border-radius: 0;
   color: #181818; box-shadow: 1px 2px 3px rgba(0,0,0,.18); }

@@ -3246,6 +3246,22 @@ class RiceSpiceWindow:
             self._state(f"Display trial: {state}. {detail}")
             if state not in ("starting", "pending"):
                 keep_button.set_sensitive(False)
+            if state == "kept":
+                def _persist_layout():
+                    try:
+                        current_saved = display_presets.load()
+                        display_presets.save(
+                            display_presets.from_outputs(wayland_displays.inventory()),
+                            expected=current_saved)
+                        return True
+                    except (OSError, ValueError, RuntimeError):
+                        return False
+
+                def _on_persisted(ok):
+                    if ok:
+                        self._state("Monitor settings kept and saved for future logins")
+
+                self._background(_persist_layout, _on_persisted)
             return state in ("starting", "pending")
 
         self.GLib.timeout_add(240, poll)

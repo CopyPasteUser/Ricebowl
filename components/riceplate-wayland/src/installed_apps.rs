@@ -468,6 +468,148 @@ fn executable_exists(value: &str) -> bool {
         .any(|dir| dir.is_absolute() && is_executable(&dir.join(value)))
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaunchSpec {
+    pub exec_argv: Vec<String>,
+    pub terminal: bool,
+    pub work_dir: Option<PathBuf>,
+    pub desktop_id: String,
+}
+
+/// Parse `[Desktop Entry]` `Exec=`, `Terminal=` and `Path=` for fallback
+/// launching (`Terminal=true` apps via the configured Wayland terminal, or
+/// direct argv spawn when `gio launch` fails). Never invokes a shell.
+pub fn parse_launch_spec(path: &Path) -> Option<LaunchSpec> {
+    let meta = fs::metadata(path).ok()?;
+    if meta.len() > MAX_FILE_BYTES {
+        return None;
+    }
+    let data = fs::read_to_string(path).ok()?;
+    let mut in_section = false;
+    let mut exec_raw: Option<String> = None;
+    let mut terminal = false;
+    let mut work_dir: Option<PathBuf> = None;
+    for line in data.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_section = line == "[Desktop Entry]";
+            continue;
+        }
+        if !in_section {
+            continue;
+        }
+        if let Some(v) = line.strip_prefix("Exec=") {
+            exec_raw = Some(v.trim().to_owned());
+        } else if let Some(v) = line.strip_prefix("Terminal=") {
+            terminal = v.trim().eq_ignore_ascii_case("true");
+        } else if let Some(v) = line.strip_prefix("Path=") {
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                work_dir = Some(PathBuf::from(trimmed));
+            }
+        }
+    }
+    let exec_argv = parse_desktop_exec(exec_raw.as_deref()?)?;
+    let desktop_id = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_owned();
+    Some(LaunchSpec {
+        exec_argv,
+        terminal,
+        work_dir,
+        desktop_id,
+    })
+}
+
+/// Tokenize an XDG `Exec=` value without a shell, unquoting and stripping
+/// XDG field codes (`%f`, `%F`, `%u`, `%U`, `%i`, `%c`, `%k`, etc.).
+pub fn parse_desktop_exec(raw: &str) -> Option<Vec<String>> {
+    let mut tokens = Vec::new();
+    let mut cur = String::new();
+    let mut in_token = false;
+    let mut quote: Option<char> = None;
+    let mut chars = raw.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match quote {
+            Some('"') => {
+                if ch == '\\' {
+                    if let Some(next) = chars.next() {
+                        cur.push(next);
+                    }
+                } else if ch == '"' {
+                    quote = None;
+                } else {
+                    cur.push(ch);
+                }
+            }
+            Some('\'') => {
+                if ch == '\'' {
+                    quote = None;
+                } else {
+                    cur.push(ch);
+                }
+            }
+            Some(_) => unreachable!(),
+            None => {
+                if ch.is_ascii_whitespace() {
+                    if in_token {
+                        tokens.push(std::mem::take(&mut cur));
+                        in_token = false;
+                    }
+                } else if ch == '"' || ch == '\'' {
+                    quote = Some(ch);
+                    in_token = true;
+                } else if ch == '\\' {
+                    in_token = true;
+                    if let Some(next) = chars.next() {
+                        cur.push(next);
+                    }
+                } else {
+                    in_token = true;
+                    cur.push(ch);
+                }
+            }
+        }
+    }
+    if quote.is_some() {
+        return None;
+    }
+    if in_token {
+        tokens.push(cur);
+    }
+    let mut out = Vec::with_capacity(tokens.len());
+    for tok in tokens {
+        if matches!(
+            tok.as_str(),
+            "%f" | "%F"
+                | "%u"
+                | "%U"
+                | "%d"
+                | "%D"
+                | "%n"
+                | "%N"
+                | "%i"
+                | "%c"
+                | "%k"
+                | "%v"
+                | "%m"
+        ) {
+            continue;
+        }
+        let cleaned = tok.replace("%%", "%");
+        if !cleaned.is_empty() {
+            out.push(cleaned);
+        }
+    }
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -732,5 +874,22 @@ mod tests {
         assert!(parse_entry(&data, "", "").is_some());
         assert!(!executable_exists("relative/fake"));
         fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn parse_desktop_exec_strips_field_codes_and_handles_quotes() {
+        assert_eq!(
+            parse_desktop_exec("\"/usr/bin/my app\" --open %U --flag %f"),
+            Some(vec![
+                "/usr/bin/my app".into(),
+                "--open".into(),
+                "--flag".into(),
+            ])
+        );
+        assert_eq!(
+            parse_desktop_exec("htop %%100"),
+            Some(vec!["htop".into(), "%100".into()])
+        );
+        assert_eq!(parse_desktop_exec("\"unterminated"), None);
     }
 }

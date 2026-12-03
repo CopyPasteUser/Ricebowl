@@ -232,6 +232,10 @@ use wayland_client::{
     },
     Connection, Dispatch, QueueHandle,
 };
+use wayland_protocols::wp::cursor_shape::v1::client::{
+    wp_cursor_shape_device_v1::{self, Shape, WpCursorShapeDeviceV1},
+    wp_cursor_shape_manager_v1::{self, WpCursorShapeManagerV1},
+};
 use wayland_protocols::wp::fractional_scale::v1::client::{
     wp_fractional_scale_manager_v1::{self, WpFractionalScaleManagerV1},
     wp_fractional_scale_v1::{self, WpFractionalScaleV1},
@@ -812,6 +816,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let viewporter: Option<WpViewporter> = start_native
         .then(|| globals.bind(&qh, 1..=1, ()).ok())
         .flatten();
+    let cursor_shape_manager: Option<WpCursorShapeManagerV1> = globals.bind(&qh, 1..=1, ()).ok();
     // Core wl_data_device protocol: no clipboard helper process or data-control privilege.
     let clipboard_manager: Option<
         wayland_client::protocol::wl_data_device_manager::WlDataDeviceManager,
@@ -1124,6 +1129,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         clock_last_click: None,
         file_launches: Vec::new(),
         app_launches: Vec::new(),
+        app_launch_fallbacks: std::collections::HashSet::new(),
         helper_launches: Vec::new(),
         file_last_reap: Instant::now(),
         external_launcher: external_launcher::ExternalLauncher::default(),
@@ -1195,6 +1201,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         tray_popup_focused: false,
         control_sender: None,
         pointer: None,
+        cursor_shape_manager,
+        cursor_shape_device: None,
         touch: None,
         touch_tracker: touch_input::Tracker::default(),
         touch_surface: None,
@@ -2528,6 +2536,7 @@ struct RicePlate {
     /// `gio launch` helpers for Start-menu applications, keyed by action ID so
     /// a failed start can be reported and removed from optimistic recents.
     app_launches: Vec<(String, std::process::Child)>,
+    app_launch_fallbacks: std::collections::HashSet<String>,
     /// Fixed-argv helpers whose failure is shown to the user through the
     /// transient notice surface (see `WatchedLaunch`).
     helper_launches: Vec<WatchedLaunch>,
@@ -2601,6 +2610,8 @@ struct RicePlate {
     tray_popup_focused: bool,
     control_sender: Option<mpsc::SyncSender<ControlAction>>,
     pointer: Option<wl_pointer::WlPointer>,
+    cursor_shape_manager: Option<WpCursorShapeManagerV1>,
+    cursor_shape_device: Option<WpCursorShapeDeviceV1>,
     touch: Option<wl_touch::WlTouch>,
     touch_tracker: touch_input::Tracker,
     touch_surface: Option<wl_surface::WlSurface>,
@@ -4033,13 +4044,33 @@ impl RicePlate {
             return;
         }
         let mut changed = false;
+        let mut any_hard_failure = false;
         for (action, detail) in failed {
+            if self.app_launch_fallbacks.insert(action.clone()) {
+                if let Some(path) = self
+                    .menu_state
+                    .app_path(&action)
+                    .map(std::path::Path::to_path_buf)
+                {
+                    if let Some(child) = spawn_desktop_fallback(&path) {
+                        eprintln!(
+                            "RicePlate: gio launch failed ({action}: {detail}); retried via fallback"
+                        );
+                        self.app_launches.push((action, child));
+                        continue;
+                    }
+                }
+            }
+            self.app_launch_fallbacks.remove(&action);
             eprintln!("RicePlate: desktop application launch failed ({action}): {detail}");
             changed |= self.menu_state.forget_app_launch(&action);
+            any_hard_failure = true;
         }
         // The Start menu closed when the entry was activated; without this the
         // failure would be visible only in the log.
-        self.show_failure(osd::Failure::AppStart);
+        if any_hard_failure {
+            self.show_failure(osd::Failure::AppStart);
+        }
         if changed && self.recipe.id == "xp-luna-columns" {
             if let Err(error) = menu_recents::save(&self.recipe.id, self.menu_state.frequency()) {
                 eprintln!("RicePlate: cannot save XP Luna recents: {error}");
@@ -9237,15 +9268,36 @@ impl RicePlate {
     }
 
     /// Launch a discovered installed application by its `desktop:<id>`
-    /// action. GLib handles field codes, DBusActivatable and quoting; the
-    /// Exec line is never interpreted as a shell command.
+    /// action. Terminal=true entries open in the configured Wayland terminal;
+    /// GUI entries use `gio launch` with a non-shell `gtk-launch`/direct-Exec
+    /// fallback when `gio launch` is unavailable or fails.
     fn launch_installed_app(&mut self, action: &str) {
         if let Some(path) = self
             .menu_state
             .app_path(action)
             .map(std::path::Path::to_path_buf)
         {
-            match Command::new("gio").arg("launch").arg(&path).spawn() {
+            self.app_launch_fallbacks.remove(action);
+            let spec = installed_apps::parse_launch_spec(&path);
+            let spawned = if let Some(spec) = spec.as_ref().filter(|s| s.terminal) {
+                self.app_launch_fallbacks.insert(action.to_owned());
+                spawn_terminal_desktop_spec(spec).ok_or_else(|| {
+                    std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        "cannot launch terminal application",
+                    )
+                })
+            } else {
+                Command::new("gio")
+                    .arg("launch")
+                    .arg(&path)
+                    .spawn()
+                    .or_else(|err| {
+                        self.app_launch_fallbacks.insert(action.to_owned());
+                        spawn_desktop_fallback(&path).ok_or(err)
+                    })
+            };
+            match spawned {
                 Ok(child) => {
                     // Gio may exit immediately after activating its target.
                     // Dropping Child without wait would leak a zombie until
@@ -17499,6 +17551,10 @@ impl SeatHandler for RicePlate {
             match self.seats.get_pointer(qh, &seat) {
                 Ok(pointer) => {
                     self.seat_assignments.claim_pointer(seat.clone());
+                    self.cursor_shape_device = self
+                        .cursor_shape_manager
+                        .as_ref()
+                        .map(|manager| manager.get_pointer(&pointer, qh, ()));
                     self.pointer = Some(pointer);
                 }
                 Err(error) => eprintln!("RicePlate: pointer unavailable: {error}"),
@@ -17523,6 +17579,9 @@ impl SeatHandler for RicePlate {
             // not the user moving to another surface.
             if let Some(focus) = self.desktop_keyboard_focus_layer.as_mut() {
                 focus.pointer_leave_was_provisional();
+            }
+            if let Some(device) = self.cursor_shape_device.take() {
+                device.destroy();
             }
             if let Some(pointer) = self.pointer.take() {
                 pointer.release();
@@ -18940,6 +18999,13 @@ impl PointerHandler for RicePlate {
         // Ignore queued events from a released seat's old pointer proxy.
         if self.pointer.as_ref() != Some(pointer) {
             return;
+        }
+        if let Some(device) = &self.cursor_shape_device {
+            for event in events {
+                if let PointerEventKind::Enter { serial } = event.kind {
+                    device.set_shape(serial, Shape::Default);
+                }
+            }
         }
         self.handle_pointer_events(qh, events);
     }
@@ -20676,6 +20742,78 @@ impl Dispatch<WpFractionalScaleManagerV1, ()> for RicePlate {
         _: &QueueHandle<Self>,
     ) {
     }
+}
+
+impl Dispatch<WpCursorShapeManagerV1, ()> for RicePlate {
+    fn event(
+        _: &mut Self,
+        _: &WpCursorShapeManagerV1,
+        _: wp_cursor_shape_manager_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<WpCursorShapeDeviceV1, ()> for RicePlate {
+    fn event(
+        _: &mut Self,
+        _: &WpCursorShapeDeviceV1,
+        _: wp_cursor_shape_device_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+fn spawn_terminal_desktop_spec(spec: &installed_apps::LaunchSpec) -> Option<std::process::Child> {
+    if spec.exec_argv.is_empty() {
+        return None;
+    }
+    for term in [
+        "foot",
+        "x-terminal-emulator",
+        "alacritty",
+        "kitty",
+        "xfce4-terminal",
+        "gnome-terminal",
+        "konsole",
+    ] {
+        let mut cmd = Command::new(term);
+        if term == "gnome-terminal" {
+            cmd.arg("--").args(&spec.exec_argv);
+        } else {
+            cmd.arg("-e").args(&spec.exec_argv);
+        }
+        if let Some(dir) = spec.work_dir.as_ref().filter(|d| d.is_dir()) {
+            cmd.current_dir(dir);
+        }
+        if let Ok(child) = cmd.spawn() {
+            return Some(child);
+        }
+    }
+    None
+}
+
+fn spawn_desktop_fallback(path: &std::path::Path) -> Option<std::process::Child> {
+    let spec = installed_apps::parse_launch_spec(path)?;
+    if spec.terminal {
+        return spawn_terminal_desktop_spec(&spec);
+    }
+    if !spec.desktop_id.is_empty() {
+        if let Ok(child) = Command::new("gtk-launch").arg(&spec.desktop_id).spawn() {
+            return Some(child);
+        }
+    }
+    let (program, args) = spec.exec_argv.split_first()?;
+    let mut cmd = Command::new(program);
+    cmd.args(args);
+    if let Some(dir) = spec.work_dir.as_ref().filter(|d| d.is_dir()) {
+        cmd.current_dir(dir);
+    }
+    cmd.spawn().ok()
 }
 
 impl Dispatch<WpViewporter, ()> for RicePlate {
