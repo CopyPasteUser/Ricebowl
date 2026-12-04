@@ -763,6 +763,9 @@ def step_env(ctx: Context, shim: Path) -> dict[str, str]:
         "RUSTUP_HOME": os.environ.get("RUSTUP_HOME", "/root/.rustup"),
         "CARGO_HOME": cargo_home,
         "LOCAL_CI": "1",
+        # On a desktop host the private HOME would get a gvfsd-fuse mount that makes the
+        # smokes' own `rm -rf` cleanup fail (exit 1 after every assertion passed).
+        "GIO_USE_VFS": "local", "GVFS_DISABLE_FUSE": "1",
         "LCI_CACHE": str(ctx.cache),
         "LCI_MAKO_BUILD": str(ctx.cache / f"mako-{MAKO_VERSION}-build"),
         "LCI_WORKER": ctx.worker,
