@@ -701,7 +701,15 @@ EOF
             done
             [ "$(fz_count "external launcher already active")" -eq 0 ] || {
                 echo "Chrome crashed launcher left the launcher falsely busy" >&2; exit 1; }
-            test -z "$(pgrep -u "$(id -u)" -x fuzzel || :)"
+            # A SIGSEGV-ed child lingers until the host's core-dump handler
+            # (systemd-coredump on desktop hosts) has finished with it: wait for it.
+            count=0
+            while [ "$count" -lt 100 ] && [ -n "$(pgrep -u "$(id -u)" -x fuzzel || :)" ]; do
+                count=$((count + 1))
+                sleep .1
+            done
+            test -z "$(pgrep -u "$(id -u)" -x fuzzel || :)" || {
+                echo "Chrome crashed launcher is still running after 10 s" >&2; exit 1; }
             # 3. Real Fuzzel restored: the same running shell opens it.
             rm -f "$runtime/fz-bin/fuzzel"
             printf '#!/bin/sh\nexec "%s" "$@"\n' "$RICEBOWL_CI_FUZZEL_BIN" >"$runtime/fz-bin/fuzzel"

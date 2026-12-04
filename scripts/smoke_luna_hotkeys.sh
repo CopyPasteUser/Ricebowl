@@ -22,6 +22,13 @@ cat > "$runtime/mock-bin/ricefield" <<'SH'
 printf "%s\n" "$@" > "$XDG_RUNTIME_DIR/explorer-args"
 SH
 chmod 0700 "$runtime/mock-bin/ricefield"
+# With GVfs installed (desktop hosts) My Computer is `gio open computer:///`; record that
+# too so the check does not depend on which backend the host has (never opens a window).
+cat > "$runtime/mock-bin/gio" <<'SH'
+#!/bin/sh
+printf "%s\n" "$@" > "$XDG_RUNTIME_DIR/explorer-args"
+SH
+chmod 0700 "$runtime/mock-bin/gio"
 # LX8: record (never run) the Control Panel, a task manager and bemenu-run.
 for tool in ricebowl gnome-system-monitor bemenu-run; do
     cat > "$runtime/mock-bin/$tool" <<SH
@@ -225,9 +232,12 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageChops
 runtime, artifact = map(Path, sys.argv[1:])
-assert (runtime / "explorer-args").read_text().splitlines() == [
-    "--theme", "xp-luna", "--separate-window", "/"
-], "Ctrl+Alt+E must navigate only to the fixed Computer location"
+# RicePlate uses GVfs' drive view when that backend is installed (P1-6), else RiceField at /.
+expected = (["open", "computer:///"]
+            if Path("/usr/share/gvfs/mounts/computer.mount").is_file()
+            else ["--theme", "xp-luna", "--separate-window", "/"])
+assert (runtime / "explorer-args").read_text().splitlines() == expected, \
+    "Ctrl+Alt+E must navigate only to the fixed Computer location"
 before = Image.open(artifact / "xp-luna-hotkeys-before.png").convert("RGB")
 after = Image.open(artifact / "xp-luna-hotkeys-run.png").convert("RGB")
 assert before.size == after.size == (1366, 768)
