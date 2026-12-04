@@ -69,6 +69,15 @@ Use the [Wayland setup guide](WAYLAND.md) to check prerequisites and try a
 many behaviors, but **physical login, suspend/resume, device integration,
 mixed-DPI and accessibility acceptance remain open**.
 
+**XP Luna status (4 December 2026):** the software scope of the "Luna 1.0
+Release Candidate" is implemented and tested in software (local CI receipts in
+`docs/evidence/local-ci/`). **Nothing is signed off on real hardware**: login,
+HiDPI, input, power, connectivity, app theming and soak (P3-1..P3-7) are
+*NOT RUN* in the [acceptance record](docs/xp-luna-first-acceptance.md).
+Alt+Tab stays labwc's text list, title bars have no gradient, and no
+performance or battery figure is claimed without a measurement
+([details](docs/xp-luna-daily-driver-roadmap.md#9-luna-10-release-candidate-status-and-evidence-2026-12-04)).
+
 [**See Wayland screenshots**](screenshots/wayland/README.md) ·
 [Feature parity](WAYLAND_XP_LUNA_PARITY.md) ·
 [Engineering status](DESKTOP_ENVIRONMENT_STATUS.md) ·

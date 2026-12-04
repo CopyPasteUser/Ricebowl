@@ -810,3 +810,46 @@ Completed and pushed on `main` following the priority order **(1) full functiona
   - **AP-1 (P2-9 XP `Alt+Tab` icon grid):** Deferred on `labwc 0.7.1` to preserve reliable compositor-owned `Alt+Tab` switching (Priority 1).
   - **Phase 3 (`P3-1`..`P3-7`):** Physical ThinkPad X1 Yoga Gen 2 sign-off remains open and is never inferred from CI.
 
+
+## 9. Luna 1.0 Release Candidate: status and evidence (2026-12-04)
+
+Name to use: **"Luna 1.0 Release Candidate"**, not "Luna 1.0". The stable name
+needs P3-1..P3-7 below to be PASS on the ThinkPad.
+
+**Software state.** P0 (8/8), P1 (11/11) and P2-1..P2-8 are implemented
+(P2-9, the Alt+Tab icon grid, is deliberately deferred). This says "implemented
+and tested in software", not "works on the laptop".
+
+**Local CI (exact commit).** @@CI@@
+
+**Measured** (headless labwc 0.7.1, no hardware; see §1, P0-1 and P2-1 status
+lines for method and dates): settled PSS of the shell processes after login,
+the PSS change at scale 2 and 1.5, and Tahoma versus Liberation Sans in
+`riceplate-native`. No other number in this repository is a measurement.
+
+**Not measured, so no figure is claimed:** startup time, idle CPU, wake-ups,
+interaction latency, battery drain versus XFCE, anything on real hardware.
+P3-7 is the first place these will be recorded.
+
+**Software-tested only (never run on the device):** login and the way back to
+XFCE, HiDPI sharpness at 2560×1440, AltGr/TrackPoint/touch/pen input, suspend,
+lid and lock, Wi-Fi/Bluetooth/USB/output devices, and Firefox, LibreOffice,
+Thunar, GTK4 and Qt window behaviour. The Wi-Fi re-query, Bluetooth signals,
+Fn keys and similar paths run against fakes or the compositor smokes, not
+against the laptop's radios and keys.
+
+**Open gaps found while preparing this status:**
+
+* The new *Keyboard shortcuts* page has unit coverage only; it is not part of
+  the compositor GUI smoke yet.
+* Screen dimming behind Turn Off / Log Off is an approximation of XP, not a
+  copy: it is an overlay surface, not a palette fade.
+* Dialog (P2-3), menu (P2-4) and Mako 1.8/1.11 balloon (P2-8) smokes depend on
+  the compositor steps of the local CI receipt above; Sound and Wi-Fi popup,
+  Thunar, touch and pen captures were not yet made.
+
+**Platform differences that are not bugs** (details in §4): Alt+Tab stays
+labwc's text list; titlebars are a flat colour with no gradient and no app icon;
+CSD apps (GTK4/libadwaita, browsers) keep their own decorations; windows are
+not re-fitted after a scale change; the Super key is press-fired on labwc 0.7.1
+(O-2 (a)).

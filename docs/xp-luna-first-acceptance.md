@@ -7,10 +7,11 @@ installed and selectable. Never change the default login session implicitly.
 
 ## 0. Source and software baseline
 
-Record the exact tested Git commit and review the recent `main` CI:
-`Tests`, `Native RicePlate prototype` (including headless labwc), and,
-where applicable, `Wayland session preview`. A green PR head alone is not
-accepted as a post-merge test. Capture the workflow URLs in the human notes.
+Record the exact tested Git commit and the **local CI receipt** for that SHA
+(`docs/evidence/local-ci/<sha12>/summary.md`, produced by
+`scripts/local_ci.sh`; hosted GitHub Actions are not used, see
+[de-integration-governance.md](de-integration-governance.md)). A receipt for a
+different commit is not accepted. Note any step that is BLOCKED or FAIL.
 
 From your normal XFCE session, without changing defaults:
 
@@ -91,6 +92,35 @@ loss, incorrect cross-display action target, input focus deadlock or failure
 to return to XFCE. Preserve logs, reproduce safely, revert the changed
 optional preview, and open a focused issue with the exact tested commit.
 Never disable locking or weaken assertions to get a green result.
+
+## 2b. Luna 1.0 hardware sign-off (P3-1..P3-7)
+
+Owner-run on the ThinkPad X1 Yoga 2nd gen (Mint/Ubuntu 24.04, labwc 0.7.1,
+SDDM). Fill one row per item: **PASS / FAIL / NOT RUN**, date, tested commit,
+`ricebowl-wayland-app de check --json` output reference and `grim` frames.
+Nothing is inferred from CI. Until every row is PASS the name is
+"Luna 1.0 Release Candidate", never "Luna 1.0".
+
+Per run, from a terminal inside the native session:
+
+```bash
+git -C ~/Ricebowl rev-parse HEAD
+ricebowl-wayland-app de check --json > ~/luna-p3/check.json
+grim ~/luna-p3/$(date +%Y%m%d-%H%M%S)-<item>.png
+```
+
+| WP | What to do on the device | Result | Date | Commit | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| P3-1 Login | SDDM lists the session; first login reaches Luna; log off and on again keeps Luna; return to XFCE | NOT RUN | | | |
+| P3-2 HiDPI | 2560×1440 at the chosen scale is sharp in shell and apps; external monitor at a different scale | NOT RUN | | | |
+| P3-3 Input | German layout incl. AltGr (€, @, \|); TrackPoint and middle-button scroll; touchpad; touchscreen tap/long-press; pen | NOT RUN | | | |
+| P3-4 Power | Suspend/resume, lid, power-key dialog, low-battery warning, idle lock/screen off, locker relaunch | NOT RUN | | | |
+| P3-5 Connectivity | Wi-Fi join with password, re-auth and re-query; Bluetooth pairing and audio; output switching; USB stick safe removal; printer | NOT RUN | | | |
+| P3-6 Apps | Firefox (deb and snap), LibreOffice, Thunar, a GTK4 app, a Qt app: theming and save prompt on log off | NOT RUN | | | |
+| P3-7 Soak | 8 h use: PSS/CPU at idle, battery drain versus XFCE, no stuck popups | NOT RUN | | | |
+
+Stop criteria are the ones in §2. A FAIL becomes a small, focused package in
+[the roadmap](xp-luna-daily-driver-roadmap.md) with the commit that fixes it.
 
 ## 3. What actually counts as acceptance
 
