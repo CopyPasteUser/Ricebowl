@@ -248,7 +248,7 @@ class WaylandMonitorTests(unittest.TestCase):
             state = {"mode": "1920x1080@60.000000Hz", "scale": 1.0}
             operations = []
 
-            def apply(name, mode, scale):
+            def apply(name, mode, scale, *_a, **_kw):
                 operations.append((name, mode, scale))
                 state.update(mode=mode, scale=scale)
 
@@ -275,11 +275,11 @@ class WaylandMonitorTests(unittest.TestCase):
             })
             applied = []
 
-            def apply(_name, mode, scale):
+            def apply(_name, mode, scale, *_a, **_kw):
                 applied.append((mode, scale))
                 display_guard._write_new(display_guard._keep_path(change), {"keep": True})
 
-            def matched(_name, mode, scale):
+            def matched(_name, mode, scale, *_a, **_kw):
                 return (mode, scale) == applied[-1]
 
             original = wayland_displays.parse(SAMPLE_MONITORS)
@@ -298,7 +298,7 @@ class WaylandMonitorTests(unittest.TestCase):
                 "old_mode": "1920x1080@60.000000Hz", "old_scale": 1.0,
             })
 
-            def apply(_name, _mode, _scale):
+            def apply(_name, _mode, _scale, *_a, **_kw):
                 display_guard._write_new(display_guard._keep_path(change), {"keep": True})
 
             with mock.patch("macrice.de.wayland_displays.inventory",
@@ -336,7 +336,7 @@ class WaylandMonitorTests(unittest.TestCase):
             position = [0, 0]
             commands = []
 
-            def apply(name, mode, scale, target):
+            def apply(name, mode, scale, target, **_kw):
                 commands.append((name, mode, scale, target))
                 position[:] = target
 

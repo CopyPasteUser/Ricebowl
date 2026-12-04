@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from . import assets, recipes, review
+from .trusted_source import writable_by_others
 
 
 PACK_VERSION = 4
@@ -233,7 +234,7 @@ def _read_owned_file(path: Path, *, suffix: str, limit: int,
         with os.fdopen(fd, "rb") as stream:
             meta = os.fstat(stream.fileno())
             if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid()
-                    or meta.st_mode & 0o022 or meta.st_size > limit
+                    or writable_by_others(meta) or meta.st_size > limit
                     or (owner_private and meta.st_mode & 0o077)):
                 raise PackError("Input is unsafe, unowned or too large", code="invalid_input")
             payload = stream.read(limit + 1)

@@ -75,6 +75,10 @@ class WaylandSessionTests(unittest.TestCase):
         patcher = mock.patch("macrice.de.autostart.plan", return_value=([], []))
         patcher.start()
         self.addCleanup(patcher.stop)
+        # Nor let the host's installed polkit agents (libexec fallback) leak in.
+        patcher = mock.patch("macrice.de.session_services.POLKIT_DIRS", ())
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.env = {"XDG_RUNTIME_DIR": self.runtime.name, "DBUS_SESSION_BUS_ADDRESS": "unix:path=test"}
         self.tools = {name: f"/usr/bin/{name}" for name in
                       (*session.REQUIRED_TOOLS, "dbus-run-session", "swayidle")}

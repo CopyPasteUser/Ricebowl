@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from .trusted_source import writable_by_others
 
 
 MAX_RECIPE_BYTES = 64 * 1024
@@ -895,7 +896,7 @@ def _read_import_source(source: Path) -> bytes:
     """Read a bounded, owner-controlled data file once, without following links.
 
     Unlike an active recipe, an offline import may be world-readable (0644).
-    Group/world-writable files and files owned by another user are rejected.
+    World-writable files, group-writable files of a shared group and files owned by another user are rejected.
     """
     if not source.is_absolute() or source.suffix != ".json":
         raise RecipeError("Import requires an absolute .json file path")
@@ -904,7 +905,7 @@ def _read_import_source(source: Path) -> bytes:
         with os.fdopen(fd, "rb") as file:
             meta = os.fstat(file.fileno())
             if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid()
-                    or meta.st_mode & 0o022):
+                    or writable_by_others(meta)):
                 raise RecipeError("Import source must be an owner-controlled regular file")
             if meta.st_size > MAX_RECIPE_BYTES:
                 raise RecipeError("RicePlate recipe exceeds the 64 KiB limit")

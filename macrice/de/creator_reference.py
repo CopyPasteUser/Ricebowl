@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import creator_workspace, recipes, visual_qa
+from .trusted_source import writable_by_others
 
 MAX_PNG_BYTES = 64 * 1024 * 1024
 MAX_PIXELS = 16_777_216
@@ -101,7 +102,7 @@ def _source_bytes(source: Path) -> bytes:
         with os.fdopen(descriptor, "rb") as stream:
             info = os.fstat(stream.fileno())
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
-                    or info.st_mode & 0o022 or info.st_size > MAX_PNG_BYTES):
+                    or writable_by_others(info) or info.st_size > MAX_PNG_BYTES):
                 raise ReferenceError("Screenshot must be an owner-controlled PNG within 64 MiB")
             return stream.read(MAX_PNG_BYTES + 1)
     except OSError as exc:

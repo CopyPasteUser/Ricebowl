@@ -21,7 +21,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         self.assertEqual(set(keys), {
             "network", "audio", "notifications", "bluetooth", "displays", "input",
             "accessibility", "timezone", "power", "appearance",
-            "region", "users", "updates", "printers", "defaults",
+            "region", "users", "updates", "printers", "defaults", "keybinds",
         })
         self.assertEqual(set(backend.EXTERNAL_PAGES), {
             "connections", "displays", "input", "accessibility", "timezone",
@@ -308,6 +308,24 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         page._show_content = lambda: None
         page.show_page = lambda _page: None
         page._background = lambda work, done: done(work())
+
+        class Button:
+            def __init__(self, label=""):
+                self.label = label
+
+            def connect(self, _signal, callback):
+                operations.setdefault(self.label, lambda: callback(self))
+
+        class Box:
+            def __init__(self, **_kw):
+                pass
+
+            def pack_start(self, *_args):
+                pass
+
+        page.Gtk = SimpleNamespace(
+            Box=Box, Button=Button, Orientation=SimpleNamespace(HORIZONTAL=0))
+        page.content = Box()
         with mock.patch.object(backend, "bluetooth_snapshot", return_value=current), \
              mock.patch.object(backend, "set_bluetooth_connection",
                                return_value=current) as connect, \

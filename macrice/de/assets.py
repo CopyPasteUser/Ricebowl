@@ -13,6 +13,7 @@ import stat
 import struct
 import zlib
 from pathlib import Path
+from .trusted_source import writable_by_others
 
 
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
@@ -125,7 +126,7 @@ def _read_owned_png(source: Path, *, owner_private: bool = False) -> bytes:
         with os.fdopen(descriptor, "rb") as stream:
             info = os.fstat(stream.fileno())
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
-                    or info.st_mode & 0o022 or info.st_size > MAX_IMAGE_BYTES
+                    or writable_by_others(info) or info.st_size > MAX_IMAGE_BYTES
                     or (owner_private and info.st_mode & 0o077)):
                 raise AssetError("Wallpaper must be an owner-controlled regular file")
             data = stream.read(MAX_IMAGE_BYTES + 1)

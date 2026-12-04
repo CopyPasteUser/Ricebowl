@@ -49,7 +49,9 @@ class SettingsGuiSmokeContract(unittest.TestCase):
                 {key for key, _title, _desc in settings.SECTIONS}
         # Lane S daily pages are covered by tests/test_lane_s_daily_settings.py
         # with per-backend fakes; they are not yet in the compositor fixture.
-        pages -= {"region", "users", "updates", "printers", "defaults", "help"}
+        # "keybinds" (Keyboard shortcuts) is covered by tests/test_luna_hotkeys.py and the
+        # category model test only; it has no compositor smoke yet (open item).
+        pages -= {"region", "users", "updates", "printers", "defaults", "help", "keybinds"}
         self.assertEqual(set(table), pages,
                          "a RiceSpice page was added or removed: update the GUI smoke")
         for page, spec in table.items():

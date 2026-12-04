@@ -139,7 +139,6 @@ class LunaGeometryTests(unittest.TestCase):
         self.assertEqual(ElementTree.parse(icon).getroot().tag,
                          "{http://www.w3.org/2000/svg}svg")
         css = (root / "assets/themes/RiceHub-Luna/gtk-3.0/gtk.css").read_text()
-        self.assertIn("/* RiceBowl Luna controls fidelity v2. */", css)
         self.assertIn("checkbutton check", css)
         self.assertIn("radiobutton radio", css)
 

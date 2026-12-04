@@ -34,6 +34,9 @@ class SessionPackageTests(unittest.TestCase):
         self.assertEqual(portal["preferred"]["org.freedesktop.impl.portal.ScreenCast"], "wlr")
         self.assertEqual(portal["preferred"]["default"], "gtk")
 
+    @unittest.skipIf(os.access("/usr/bin/ricebowl-wayland-app", os.X_OK),
+                     "ricebowl-wayland-core is installed on this host: the login script "
+                     "prefers /usr/bin/ricebowl-wayland-app over the fake user-local app")
     def test_session_launcher_routes_only_explicit_native_choice(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

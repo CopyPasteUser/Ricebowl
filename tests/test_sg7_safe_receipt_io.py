@@ -17,6 +17,10 @@ class SG7SafeReceiptIOTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.receipt = self.root / "sample.json"
         self.receipt.write_bytes(b'{"ok":true}')
+        # Kernel timestamps are coarse (~4 ms): age the file so a rewrite in the test
+        # always changes mtime and the check is not timing-dependent.
+        past = self.receipt.stat().st_mtime - 3600
+        os.utime(self.receipt, (past, past))
 
     def test_regular_bytes_are_read_verbatim(self):
         self.assertEqual(read_regular_bytes(self.receipt, limit=1024), b'{"ok":true}')

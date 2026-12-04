@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import assets, pack, recipes
+from .trusted_source import writable_by_others
 
 
 ICON_ID = re.compile(r"icon-[0-9a-f]{64}\Z")
@@ -226,7 +227,7 @@ def import_asset(source: Path, *, kind: str, label: str,
             if (not stat.S_ISREG(info.st_mode)
                     or (info.st_uid != os.geteuid()
                         and not (kind == "font" and importable_font_source(source)))
-                    or info.st_mode & 0o022 or info.st_size > maximum):
+                    or writable_by_others(info) or info.st_size > maximum):
                 raise StyleAssetError("Asset must be an owner-controlled regular file within limits")
             data = stream.read(maximum + 1)
     except OSError as exc:
