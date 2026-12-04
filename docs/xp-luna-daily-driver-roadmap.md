@@ -226,7 +226,7 @@ Legend: **W** works (software path exists, headless test where noted) ·
 | Release-only Super (tap Super = Start, Super+key = shortcut) | [26] | no `onRelease`; binds fire on press | release binds exist in newer upstream labwc (verify the first version before relying on it) | No: a global key-release watcher needs evdev access (`input` group), a security regression | keep Ctrl+Esc; mask conflicting defaults now (P0-3); decide the labwc path (O-2) |
 | Title gradient, button size/spacing | [08] | one flat colour, fixed 26 px slots | newer upstream labwc added Openbox-style gradients and button geometry keys (verify version) | No (labwc draws SSD) | accept flat title until a newer labwc is available |
 | App icon in the titlebar | [08] | not available | newer upstream has a window-icon button (verify) | No | accept |
-| Alt+Tab icon grid | [10] | text list only | newer upstream adds icon/thumbnail styles (verify) | **Yes**: bind A-Tab to a RicePlate switcher (layer surface with exclusive keyboard, foreign-toplevel list, activate on Alt release from `wl_keyboard.modifiers`) | P2-9 |
+| Alt+Tab icon grid | [10] | text list only | newer upstream adds icon/thumbnail styles (verify) | **Yes**: bind A-Tab to a RicePlate switcher (layer surface with exclusive keyboard, foreign-toplevel list, activate on Alt release from `wl_keyboard.modifiers`) | **P2-9 deferred (2026-12-03)**: Alt+Tab stays labwc's compositor-owned text list so switching stays reliable |
 | Window move/size from the task menu | [09] | no foreign-toplevel move/size | — | No | keep omitted |
 | Taskbar flash (urgency) | — | no urgency in `zwlr_foreign_toplevel` | — | No | document |
 | Output scale at login | [20] | no output config in rc.xml | newer labwc reads no output config either; kanshi/wlr-randr is the usual tool | **Yes**: apply the saved exact-match layout with `wlr-randr` before the panel starts | P0-2 |
@@ -234,6 +234,8 @@ Legend: **W** works (software path exists, headless test where noted) ·
 | XP lock screen | [18] | swaylock options only | — | Yes, but a new ext-session-lock client is security-critical | O-10 |
 | Switch User | [13] | — | — | needs a display-manager API; SDDM offers none we can rely on | keep omitted |
 | CSD apps (GTK4, libadwaita, browsers) | [07] | cannot be styled | same | No | document; Firefox "title bar" option gives SSD |
+| Title-bar gradient (XP Luna blue gradient) | [08] | flat colour only | newer upstream only (verify) | No | documented limit, no gradient claimed |
+| Windows after an output scale change | — | windows keep their logical size and position; labwc does not re-fit them | — | Not without a custom window manager | documented limit: move/resize a window that ends up off-screen (Super model: see O-2, press-fired on 0.7.1) |
 
 Ubuntu 24.04 ships labwc 0.7.1 on wlroots 0.17. Newer labwc releases need a
 newer wlroots, so an upgrade means packaging labwc **and** wlroots for 24.04.
