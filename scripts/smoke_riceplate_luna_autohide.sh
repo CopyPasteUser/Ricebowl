@@ -106,10 +106,16 @@ def changed(first, second):
     a, b = (frames[name].crop((0, 728, 1024, 765)) for name in (first, second))
     diff = ImageChops.difference(a, b)
     return sum(any(pixel) for pixel in diff.getdata())
+def taskbar_blue(name):
+    # Count XP taskbar blue in the bar rows. Comparing against the hidden frame also saw the
+    # desktop surface that appears behind it once Start was used (dark grey, not the bar).
+    crop = frames[name].crop((0, 732, 1024, 763))
+    return sum(1 for r, g, b in crop.getdata() if b > r + 60 and b > g + 30)
 expanded = changed("hidden", "visible")
 menu_stays = changed("hidden", "menu-open")
-collapsed = changed("hidden", "menu-closed")
-print(f"Real Luna taskbar changed pixels: reveal={expanded} menu-open={menu_stays} dismissed={collapsed}")
+collapsed = taskbar_blue("menu-closed")
+assert taskbar_blue("hidden") < 1000, "baseline hidden frame still shows the taskbar"
+print(f"Real Luna taskbar changed pixels: reveal={expanded} menu-open={menu_stays} dismissed-blue={collapsed}")
 assert expanded > 3000, "Taskbar did not expand after real pointer Enter"
 assert menu_stays > 3000, "Start popup incorrectly collapsed the taskbar"
 assert collapsed < 1000, "Closing Start left the auto-hidden taskbar expanded"
