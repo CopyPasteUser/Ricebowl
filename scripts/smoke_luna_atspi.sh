@@ -517,7 +517,8 @@ dbus-run-session -- sh -eu -c '
     open_rename() {
         # Real secondary click, then the real pointer click on the Rename item.
         open_file_context
-        "$clicker" "$((menu_x + 24))" "$((menu_y + 111))" 1366 768
+        # XP file context menu rows: Rename +58, Trash +80, Properties +111.
+        "$clicker" "$((menu_x + 24))" "$((menu_y + 58))" 1366 768
     }
     open_rename_atspi() {
         # Same context menu, but the Rename item is invoked through the public
