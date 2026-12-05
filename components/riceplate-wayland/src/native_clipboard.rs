@@ -210,6 +210,16 @@ impl Clipboard {
         }
     }
 
+    /// Hand a drag offer to `dnd` at `wl_data_device.enter`. It leaves the
+    /// clipboard bookkeeping for good, so a selection change can never destroy
+    /// an offer that is mid-drag. Returns the MIME types it announced.
+    pub fn take_drag_offer(&mut self, offer: &WlDataOffer) -> Vec<String> {
+        match self.offers.iter().position(|(proxy, _)| proxy == offer) {
+            Some(index) if self.selected.as_ref() != Some(offer) => self.offers.remove(index).1,
+            _ => Vec::new(),
+        }
+    }
+
     fn offer(&mut self, offer: WlDataOffer) {
         // Drag offers are not clipboard selections; do not accumulate them.
         if self.offers.len() >= 16 {
@@ -271,7 +281,19 @@ impl Dispatch<WlDataDevice, ()> for RicePlate {
         match event {
             wl_data_device::Event::DataOffer { id } => state.clipboard.offer(id),
             wl_data_device::Event::Selection { id } => state.clipboard.select(id),
-            _ => {} // ignore drag/drop; never interpret dropped data as text
+            // Drag and drop is a separate path (`dnd`): dropped data is never
+            // interpreted as clipboard text and never touches `offers`.
+            wl_data_device::Event::Enter {
+                serial,
+                surface,
+                x,
+                y,
+                id,
+            } => state.dnd_enter(serial, &surface, id, x, y),
+            wl_data_device::Event::Motion { x, y, .. } => state.dnd_motion(x, y),
+            wl_data_device::Event::Leave => state.dnd_leave(),
+            wl_data_device::Event::Drop => state.dnd_drop(),
+            _ => {}
         }
     }
 
@@ -292,17 +314,24 @@ impl Dispatch<WlDataOffer, ()> for RicePlate {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let wl_data_offer::Event::Offer { mime_type } = event {
-            if let Some((_, types)) = state
-                .clipboard
-                .offers
-                .iter_mut()
-                .find(|(proxy, _)| proxy == offer)
-            {
-                if types.len() < 16 && mime_type.len() < 128 {
-                    types.push(mime_type);
+        match event {
+            wl_data_offer::Event::Offer { mime_type } => {
+                if let Some((_, types)) = state
+                    .clipboard
+                    .offers
+                    .iter_mut()
+                    .find(|(proxy, _)| proxy == offer)
+                {
+                    if types.len() < 16 && mime_type.len() < 128 {
+                        types.push(mime_type);
+                    }
                 }
             }
+            // The compositor's negotiated drag action for the offer `dnd` owns.
+            wl_data_offer::Event::Action {
+                dnd_action: wayland_client::WEnum::Value(action),
+            } if state.dnd.owns(offer) => state.dnd.set_action(offer, action),
+            _ => {}
         }
     }
 }
