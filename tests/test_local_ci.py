@@ -93,6 +93,37 @@ class LogindStateDirTests(unittest.TestCase):
         self.assertEqual(names, ["seats", "sessions", "users", "machines"])
         self.assertEqual(created, made)
 
+    def test_render_node_access_is_a_noop_for_non_root(self):
+        with mock.patch.object(lci.os, "geteuid", return_value=1000):
+            self.assertEqual(lci.ensure_render_node_access("rbdev"), [])
+
+    def test_render_node_group_is_added_only_when_the_node_is_not_world_accessible(self):
+        import grp
+        import stat
+        node = "/dev/dri/renderD128"
+        char = stat.S_IFCHR
+
+        def fake_stat(mode):
+            return mock.Mock(st_mode=char | mode, st_gid=992)
+
+        ran = []
+        run = lambda argv, **kw: (ran.append(argv), mock.Mock(returncode=0))[1]
+        with mock.patch.object(lci.os, "geteuid", return_value=0), \
+                mock.patch("glob.glob", return_value=[node]), \
+                mock.patch.object(lci.os, "stat", return_value=fake_stat(0o660)), \
+                mock.patch.object(grp, "getgrgid", side_effect=KeyError), \
+                mock.patch.object(lci.subprocess, "run", run):
+            self.assertEqual(lci.ensure_render_node_access("rbdev"), ["rbrender992"])
+        self.assertEqual(ran[0][:3], ["groupadd", "-g", "992"])
+        self.assertEqual(ran[1], ["usermod", "-aG", "rbrender992", "rbdev"])
+        ran.clear()
+        with mock.patch.object(lci.os, "geteuid", return_value=0), \
+                mock.patch("glob.glob", return_value=[node]), \
+                mock.patch.object(lci.os, "stat", return_value=fake_stat(0o666)), \
+                mock.patch.object(lci.subprocess, "run", run):
+            self.assertEqual(lci.ensure_render_node_access("rbdev"), [])
+        self.assertEqual(ran, [])
+
 
 class CatalogTests(unittest.TestCase):
     def test_ids_unique_scripts_exist_and_parse(self):

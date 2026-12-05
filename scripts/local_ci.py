@@ -830,6 +830,42 @@ def ensure_logind_state_dirs() -> list[str]:
     return created
 
 
+def ensure_render_node_access(user: str) -> list[str]:
+    """Let the unprivileged CI user open a bound-in DRM render node.
+
+    `systemd-nspawn --bind=/dev/dri` shows the host's /dev/dri/renderD* with
+    the host's numeric group (typically `render`, root:992 mode 0660), a gid the
+    container does not know, so rbdev cannot open it and portal-gpu-frame
+    reports BLOCKED although the device is there.  As root, add the user to a
+    container-local group with that gid.  Only the container's /etc/group
+    changes; no device node is created, no permission on the node is changed,
+    nothing happens when no render node is bound or it is already accessible.
+    Returns the group names the user was added to."""
+    if os.geteuid() != 0:
+        return []
+    import glob
+    import grp
+    import stat
+    added: list[str] = []
+    for node in sorted(glob.glob("/dev/dri/renderD*")):
+        try:
+            info = os.stat(node)
+        except OSError:
+            continue
+        if not stat.S_ISCHR(info.st_mode) or info.st_mode & 0o006 == 0o006:
+            continue
+        try:
+            name = grp.getgrgid(info.st_gid).gr_name
+        except KeyError:
+            name = f"rbrender{info.st_gid}"
+            if subprocess.run(["groupadd", "-g", str(info.st_gid), name],
+                              capture_output=True).returncode != 0:
+                continue
+        if subprocess.run(["usermod", "-aG", name, user], capture_output=True).returncode == 0:
+            added.append(name)
+    return added
+
+
 def terminate_group(proc: subprocess.Popen, grace: float = 5.0) -> None:
     try:
         os.killpg(proc.pid, signal.SIGTERM)
@@ -932,6 +968,7 @@ def execute(args: argparse.Namespace, repo: str, sha: str, commit_date: str, out
     ids, auto = select_steps(args.steps)
     install_proxy_ca()
     ensure_logind_state_dirs()
+    ensure_render_node_access(args.user)
     # A fixed work path, like the hosted runners' fixed checkout path: the
     # clone's absolute path ends up in build outputs (e.g. Rust panic
     # locations in riceplate-native), so a random temp directory would make
