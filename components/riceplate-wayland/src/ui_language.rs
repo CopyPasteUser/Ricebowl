@@ -371,6 +371,11 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("No recent documents", "Keine zuletzt verwendeten Dokumente"),
     ("No Pictures folder", "Kein Ordner „Eigene Bilder“"),
     ("No Music folder", "Kein Ordner „Eigene Musik“"),
+    ("No folder", "Kein Ordner"),
+    ("Checking…", "Prüfe…"),
+    ("No service", "Kein Dienst"),
+    ("No printers", "Keine"),
+    ("No tool", "Kein Tool"),
     ("No web browser installed", "Kein Webbrowser installiert"),
     ("No e-mail app installed", "Kein E-Mail-Programm installiert"),
     (

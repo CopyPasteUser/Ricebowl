@@ -66,6 +66,24 @@ Do not use Turn Off / Restart for real until Stand By and Lock behave.
 ## 6. If something fails
 Stop on: unlock bypass, frozen input, lost files, no way back to XFCE. Keep logs
 (`journalctl --user -b`, the QA folder), return to XFCE, and open an issue with the commit
-(`ricebowl-wayland-app de check --json` prints the build info). Known platform differences:
+(`ricebowl-wayland-app de check --json` prints the build info).
+
+Collect one file for the issue (works from XFCE too, changes nothing):
+```bash
+ricebowl-wayland-app de support-bundle --out "$HOME/ricebowl-support-$(date +%Y%m%d-%H%M).json"
+```
+It writes a new owner-only (0600) JSON file and never overwrites an existing one. It holds
+a redacted excerpt of this boot's `journalctl --user` lines from RiceBowl components
+(RicePlate, RicePop, RiceSpice, labwc, Mako), the `de check --json` report, versions
+(RiceBowl, Python, kernel, distribution, labwc, installed `ricebowl-*` packages) and the
+active and previous rice id. If `journalctl` or a user journal is missing, the log section
+says so and stays empty. It **refuses** to include passwords, Wi-Fi passwords or keys,
+tokens, the contents of your home directory (no file listing, no config folders, documents or
+keyrings), clipboard or notification history and screenshots; the promise is written into the
+file. Lines that look like they carry a secret are withheld whole, and the home path, your
+account name, the host name, Wi-Fi network names, e-mail, MAC and IP addresses are masked.
+Redaction is best-effort: open the file and read it before you attach it. The only
+user-state read is the rice selection (one id), through the same read-only call as
+`de recipe-current`. Known platform differences:
 flat titlebar colour, text-only Alt+Tab, GTK4/libadwaita apps keep their default look,
 Tahoma only if `fonts-wine` is installed, Win+Shift+M restores all minimized windows.

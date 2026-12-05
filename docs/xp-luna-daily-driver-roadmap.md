@@ -909,20 +909,39 @@ guess. Items marked *owner* need a repository-owner decision.
    input-transparent by design). The volume and brightness level notices keep
    their stripe-and-bar layout because the SG3 RicePop driver reads those
    pixels. Captures: same evidence directory.
-4. **Control Panel reads like a form, not an XP property sheet (M).** Full-width
-   combos, stacked greyed buttons, an almost empty Display page, the task pane
-   clipped at 768 px height, developer wording in the subtitle
-   (`settings.py:552`, `ui_catalog.py:104`).
+4. **Control Panel reads like a form, not an XP property sheet (M), partly
+   fixed 5 December.** Fixed: the developer-style subtitle ("Real Linux
+   settings ...") is now plain wording, German and English through
+   `ui_catalog` ("Pick a task below. Changes are applied after you confirm
+   them." / "Wählen Sie unten eine Aufgabe. ..."), and it wraps. The task pane
+   was re-checked at 1366x768 (window 738 px high, English and German): the
+   pane scrolls, nothing is cut, "Datum, Uhrzeit und Regionaleinstellungen"
+   wraps to two lines and is reachable with Tab (test
+   `test_gtk_task_pane_scrolls_and_never_clips_at_768_height`). Still open: the
+   German pane is 16 px wider than the English one (the "Zur klassischen Ansicht
+   wechseln" button does not wrap), full-width combos, stacked greyed
+   buttons, an almost empty Display page.
 5. **Dialogs (S-M):** lowercase "x" close glyph in Turn Off; the dim overlay is
    not visible in the captures although `luna_dim.rs` exists; disabled button
    reasons only on hover.
-6. **Disabled Start entries give no reason (S):** My Pictures, My Music,
-   Printers and Faxes; a non-XP "Notifications" row; most MFU items share one
-   generic glyph.
+6. **Disabled Start entries give no reason (S), partly fixed 5 December.**
+   My Pictures, My Music and Printers and Faxes now carry a short, honest
+   note on their own row (no hover): "No folder" / "Kein Ordner" for a
+   missing Pictures or Music folder; for printers "Checking...", "No service",
+   "No printers" or "No tool" (German "Prüfe...", "Kein Dienst", "Keine",
+   "Kein Tool"), following the real printing probe. It is painted small and
+   grey at the right end of the row, the label keeps priority and the German
+   labels still fit (tests `disabled_*` in `luna_start.rs`); the long reason
+   stays in the notice and AT-SPI. Capture (English, clean container, no
+   Pictures/Music folder, no printing service):
+   `docs/evidence/luna-start-disabled-reasons-20261205/`. Still open: a non-XP "Notifications" row and
+   most MFU items sharing one generic glyph.
 7. **Lock screen is a blue field with a ring (S)**, no user tile or hint; no
    capture of the silhouette AP-7 claims.
-8. **Typography (S):** `settings.py:264,389` ask for Liberation Sans before
-   Tahoma, so Tahoma is not used by the Control Panel.
+8. **Typography (S), fixed 5 December.** The Control Panel and the Luna
+   dialogs now ask for `"Tahoma", "Liberation Sans", sans-serif`, so Tahoma is
+   used when installed (`fonts-wine`) and Liberation Sans remains the fallback
+   (it is also what the Tahoma alias resolves to without `fonts-wine`).
 9. **Not seen at all:** hover/pressed states of the taskbar, focus rings in the
    Control Panel, the cursor theme, real login/logout and startup sounds, tray
    popups with real audio and Wi-Fi state, touch behaviour.
@@ -968,10 +987,24 @@ guess. Items marked *owner* need a repository-owner decision.
 20. **Accessibility (L).** No contrast or reduced-motion handling in the
     native shell; "high contrast" only sets `GTK_THEME`; Orca and IME
     acceptance open (`docs/sg5-text-input-atspi-acceptance.md:67`).
-21. **No first-run guidance (M):** nothing tells a first-login user about
-    Start, the Control Panel or the way back to XFCE.
-22. **No session log or support-bundle command (S-M);** docs point at
-    `journalctl`.
+21. **No first-run guidance (M), fixed in software 5 December.** After the first
+    full Luna login `macrice/de/first_run.py` sends one balloon through the
+    session's own `notify-send`/Mako path: how to open Start and the Control
+    Panel, and how to return to XFCE (Start > Log Off, then Xfce Session at the
+    login screen), in German or English. The once-flag
+    `$XDG_STATE_HOME/ricebowl/first-run-hint.json` (0600) is written only after
+    the notification service accepted it; without `notify-send` or a notification
+    service the text goes to stderr, nothing is flagged and the next login tries
+    again. Nested previews and other rices never show it. Physical login check
+    still open.
+22. **No session log or support-bundle command (S-M), fixed 5 December.**
+    `ricebowl-wayland-app de support-bundle --out FILE` writes one new owner-only
+    JSON file: a redacted excerpt of this boot's `journalctl --user` lines for
+    RiceBowl components, `de check --json`, versions, and the active rice id.
+    It refuses to include secrets, Wi-Fi passwords or home-directory contents
+    and masks the home path, account and host name, SSIDs, e-mail, MAC and IP
+    addresses (best-effort; documented in `docs/laptop-trial-plan.md` section 6).
+    No persistent session log file was added; the journal remains the log.
 23. **Language coverage (S-M).** German and English only; session notices are
     English-only (`session_services.py:69,81`); Rust has no literal-scan test
     like `tests/test_de_ui_catalog.py:70`.

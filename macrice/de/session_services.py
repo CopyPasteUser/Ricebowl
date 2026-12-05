@@ -107,7 +107,7 @@ def drive_watch(which: Callable[[str], str | None],
 _NOTICE_STATE = "setup-notice.json"
 
 
-def _state_file(*, create: bool) -> Path | None:
+def _state_file(*, create: bool, name: str = _NOTICE_STATE) -> Path | None:
     configured = os.environ.get("XDG_STATE_HOME")
     root = Path(configured) if configured else Path.home() / ".local" / "state"
     if not root.is_absolute():
@@ -123,7 +123,7 @@ def _state_file(*, create: bool) -> Path | None:
     if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid()
             or info.st_mode & 0o022):
         return None
-    return directory / _NOTICE_STATE
+    return directory / name
 
 
 def _read_seen(path: Path) -> set[str]:

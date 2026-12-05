@@ -1795,6 +1795,9 @@ def shell(
             def start_auto_trial_once():
                 nonlocal automatic_trial_attempted
                 _login_scale_hint(env, which, spawn)
+                from . import first_run
+                first_run.show_once(env, which, spawn,
+                                    luna=first_run.is_luna(env.get("RICEBOWL_DE_RECIPE")))
                 if automatic_trial_attempted:
                     return
                 automatic_trial_attempted = True

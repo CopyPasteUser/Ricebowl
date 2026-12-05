@@ -51,7 +51,12 @@ pub(crate) fn text_face(
 /// Faces the painter will ask for at `size`; call before `paint`.
 pub fn prepare_fonts(fonts: &mut StartFonts, size: (u32, u32)) {
     let s = scale(size) as f32;
-    for (bold, px) in [(false, TEXT_PX), (true, NAME_PX), (false, SMALL_PX)] {
+    for (bold, px) in [
+        (false, TEXT_PX),
+        (true, NAME_PX),
+        (false, SMALL_PX),
+        (false, HINT_PX),
+    ] {
         fonts.prepare(bold, px * s);
     }
 }
@@ -640,6 +645,42 @@ fn disabled_color(style: &PanelStyle) -> u32 {
     }
 }
 
+/// Gap between a disabled row's label and its right-aligned reason.
+const HINT_GAP: u32 = 3;
+/// A reason narrower than this would be an ellipsis alone: omit it instead.
+const MIN_HINT_ROOM: u32 = 14;
+/// Reason text size: smaller than the label so the longest German pair
+/// ("Drucker und Faxgeräte" + "Kein Dienst") still shares a 174 px row.
+const HINT_PX: f32 = 8.0;
+
+/// Short on-row reason for a disabled right-column entry (msgid, English).
+/// The long form stays in `MenuState::unavailable_reason` (notice, AT-SPI);
+/// this one is what fits beside the label without hover. Entries whose
+/// reason is not known (or that are enabled) return `None`: nothing is
+/// guessed.
+pub(crate) fn disabled_hint(state: &MenuState, action: &str) -> Option<&'static str> {
+    use crate::start_backends::Printers;
+    match action {
+        "pictures" | "music" => state.unavailable_reason(action).map(|_| "No folder"),
+        "printers" => match state.printers() {
+            Printers::Available => None,
+            Printers::Unknown => Some("Checking…"),
+            Printers::NoCups => Some("No service"),
+            Printers::NoPrinters => Some("No printers"),
+            Printers::NoSettingsTool => Some("No tool"),
+        },
+        _ => None,
+    }
+}
+
+/// Logical width of a reason's text, rounded up.
+fn hint_room(c: &Canvas<'_>, fonts: &StartFonts, hint: &str) -> u32 {
+    let size = HINT_PX * c.s as f32;
+    let (face, synthetic) = text_face(fonts, false, HINT_PX, size);
+    let wide = face.measure_text(hint) + u32::from(synthetic);
+    (f64::from(wide) / c.s).ceil() as u32
+}
+
 fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight: bool) {
     let (menu, state, fonts) = (input.menu, input.state, input.fonts);
     let Some(start) = menu.start.as_ref() else {
@@ -766,6 +807,10 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
                     // Only My Recent Documents cascades; the rest act.
                     let arrow = tile.action == "recent-documents";
                     let (text_x, width, _) = label_box(tile, section.kind, first_right_group);
+                    // A disabled entry says why on the row itself (no hover
+                    // needed): a short, right-aligned note in the same grey.
+                    // The label keeps priority; the note shrinks (with an
+                    // ellipsis) rather than overlap it.
                     c.text(
                         fonts,
                         text_x,
@@ -776,6 +821,31 @@ fn tiles(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette, highlight
                         first_right_group,
                         fg,
                     );
+                    if let Some(msgid) = (!available)
+                        .then(|| disabled_hint(state, tile.action))
+                        .flatten()
+                    {
+                        let hint = state.language.tr(msgid);
+                        let (lface, lsyn) =
+                            text_face(fonts, first_right_group, TEXT_PX, TEXT_PX * c.s as f32);
+                        let label_w = (f64::from(lface.measure_text(label) + u32::from(lsyn)) / c.s)
+                            .ceil() as u32;
+                        let spare = width.saturating_sub(label_w + HINT_GAP);
+                        let wanted = hint_room(c, fonts, hint);
+                        let room = wanted.min(spare);
+                        if room >= MIN_HINT_ROOM {
+                            c.text(
+                                fonts,
+                                text_x + width - room,
+                                ty + th / 2.0,
+                                room,
+                                hint,
+                                HINT_PX,
+                                false,
+                                fg,
+                            );
+                        }
+                    }
                     if arrow {
                         submenu_arrow(c, tile.x + tile.width - 9, tile.y + tile.height / 2, fg);
                     }
@@ -1744,5 +1814,130 @@ mod tests {
             .find(|entry| entry.0 == "recent-documents")
             .unwrap();
         assert_eq!(recent.1, "Zuletzt verwendete Dokumente");
+    }
+
+    /// Item 6 of the daily-driver audit: a disabled right-column entry says
+    /// why on its own row, honestly per cause, never for an enabled one.
+    #[test]
+    fn disabled_entries_carry_an_honest_reason_hint() {
+        use crate::start_backends::Printers;
+        let mut state = state_with(Vec::new());
+        state.set_places([true, true]);
+        state.set_start_backends([None, None], Printers::Available);
+        for action in ["pictures", "music", "printers", "documents", "settings"] {
+            assert_eq!(disabled_hint(&state, action), None, "{action} is enabled");
+        }
+        state.set_places([false, true]);
+        assert_eq!(disabled_hint(&state, "pictures"), Some("No folder"));
+        assert_eq!(disabled_hint(&state, "music"), None);
+        for (printers, hint) in [
+            (Printers::Unknown, "Checking…"),
+            (Printers::NoCups, "No service"),
+            (Printers::NoPrinters, "No printers"),
+            (Printers::NoSettingsTool, "No tool"),
+        ] {
+            state.set_start_backends([None, None], printers);
+            assert_eq!(disabled_hint(&state, "printers"), Some(hint));
+        }
+        // Entries with a reason of their own elsewhere (pinned Internet) or no
+        // reason at all get no right-column hint.
+        assert_eq!(disabled_hint(&state, "internet"), None);
+        // Every hint has a German form.
+        for hint in [
+            "No folder",
+            "Checking…",
+            "No service",
+            "No printers",
+            "No tool",
+        ] {
+            assert_ne!(
+                crate::ui_language::Language::German.tr(hint),
+                hint,
+                "{hint}"
+            );
+        }
+    }
+
+    /// The reason is painted on the row without hover: the right half of the
+    /// My Pictures and Printers rows gains ink only when they are disabled.
+    #[test]
+    fn disabled_reason_is_painted_on_the_row_without_hover() {
+        use crate::start_backends::Printers;
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        let size = (400, 380);
+        let s = scale(size);
+        let mut ok = state_with(Vec::new());
+        ok.set_places([true, true]);
+        ok.set_start_backends([None, None], Printers::Available);
+        let mut off = state_with(Vec::new());
+        off.set_places([false, false]);
+        off.set_start_backends([None, None], Printers::NoCups);
+        let (a, b) = (render(&ok, size), render(&off, size));
+        for action in ["pictures", "music", "printers"] {
+            let tile = tile_of(&off, menu, action);
+            let x0 = ((f64::from(tile.x + tile.width) - 52.0) * s) as u32;
+            let x1 = (f64::from(tile.x + tile.width - 3) * s) as u32;
+            let y0 = (f64::from(tile.y + 2) * s) as u32;
+            let y1 = (f64::from(tile.y + tile.height - 2) * s) as u32;
+            // Left of x0 only the (identical) label is painted, so any
+            // difference right of it is the reason.
+            let changed = (y0..y1)
+                .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+                .filter(|&(x, y)| pixel(&a, size.0, x, y) != pixel(&b, size.0, x, y))
+                .count();
+            assert!(changed > 20, "{action}: {changed} px of reason ink");
+        }
+    }
+
+    /// Label and reason share the row without overlap or an ellipsis, in
+    /// English and German, at every Luna Start size.
+    #[test]
+    fn disabled_label_and_reason_fit_one_row() {
+        use crate::start_backends::Printers;
+        let style = luna();
+        let menu = style.menu.as_ref().unwrap();
+        for language in [
+            crate::ui_language::Language::English,
+            crate::ui_language::Language::German,
+        ] {
+            for printers in [
+                Printers::Unknown,
+                Printers::NoCups,
+                Printers::NoPrinters,
+                Printers::NoSettingsTool,
+            ] {
+                let mut state = state_with(Vec::new());
+                state.language = language;
+                state.set_places([false, false]);
+                state.set_start_backends([None, None], printers);
+                for size in [(400, 380), (480, 456), (560, 532), (600, 570)] {
+                    let s = scale(size);
+                    let mut fonts = StartFonts::from_sources(None);
+                    prepare_fonts(&mut fonts, size);
+                    let canvas = Canvas {
+                        pixels: &mut [],
+                        w: size.0,
+                        h: size.1,
+                        s,
+                    };
+                    for (action, label, room, _bold) in start_label_boxes(&state, menu) {
+                        let Some(hint) = disabled_hint(&state, action) else {
+                            continue;
+                        };
+                        let hint = state.language.tr(hint);
+                        let (face, syn) = text_face(&fonts, false, TEXT_PX, TEXT_PX * s as f32);
+                        let label_w = (f64::from(face.measure_text(label) + u32::from(syn)) / s)
+                            .ceil() as u32;
+                        let reason_w = hint_room(&canvas, &fonts, hint);
+                        assert!(
+                            label_w + HINT_GAP + reason_w <= room,
+                            "{language:?} {size:?} {action}: {label:?} ({label_w}) + {hint:?} \
+                             ({reason_w}) exceed the {room} px row"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

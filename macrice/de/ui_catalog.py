@@ -101,8 +101,8 @@ GERMAN: dict[str, str] = {
     "RiceSpice · System settings": "RiceSpice · Systemeinstellungen",
     "RiceSpice {} settings": "RiceSpice – {}",
     "Choose a Control Panel task": "Wählen Sie eine Aufgabe der Systemsteuerung",
-    "Real Linux settings · changes are applied only when confirmed":
-        "Echte Linux-Einstellungen · Änderungen gelten erst nach Bestätigung",
+    "Pick a task below. Changes are applied after you confirm them.":
+        "Wählen Sie unten eine Aufgabe. Änderungen werden erst nach Ihrer Bestätigung übernommen.",
     "Back to previous Control Panel view": "Zurück zur vorherigen Ansicht",
     "◀ Back": "◀ Zurück",
     "Forward ▶": "Weiter ▶",

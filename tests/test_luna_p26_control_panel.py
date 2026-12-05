@@ -147,3 +147,55 @@ def test_gtk_power_page_is_a_property_sheet_with_ac_and_battery_columns(monkeypa
         assert not header.get_parent().get_children()[1].get_reveal_child()
     finally:
         window.window.destroy()
+
+
+def test_header_subtitle_is_plain_xp_wording_in_both_languages():
+    english = "Pick a task below. Changes are applied after you confirm them."
+    assert english in (ROOT / "macrice/de/settings.py").read_text()
+    german = ui_catalog.translate(english, "de")
+    assert german != english and "Wählen Sie" in german
+    for text in (english, german):
+        assert not any(word in text for word in ("Linux", "Real ", "Echte", "backend"))
+    assert "Real Linux settings" not in ui_catalog.GERMAN
+
+
+def test_control_panel_fonts_prefer_tahoma_with_liberation_fallback():
+    css = settings.LUNA_CSS.decode()
+    assert '"Liberation Sans", "Tahoma"' not in css
+    assert css.count('font-family: "Tahoma", "Liberation Sans", sans-serif;') == 2
+
+
+@pytest.mark.parametrize("lang", ["en_US.UTF-8", "de_DE.UTF-8"])
+def test_gtk_task_pane_scrolls_and_never_clips_at_768_height(monkeypatch, tmp_path, lang):
+    Gtk, Gdk, GLib = _gtk()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    for name in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LANG", lang)
+    window = settings.RiceSpiceWindow(Gtk, Gdk, GLib, page="timezone", luna=True)
+    try:
+        # A 1366x768 output minus the 30 px taskbar.
+        window.window.resize(960, 738)
+        _pump(GLib, 300)
+        scroller = window.nav_buttons["timezone"].get_ancestor(Gtk.ScrolledWindow)
+        adjustment = scroller.get_vadjustment()
+        assert scroller.get_allocated_height() <= 738
+        # Content is taller than the pane, so it scrolls instead of being cut.
+        assert adjustment.get_upper() > adjustment.get_page_size()
+        assert scroller.get_policy()[1] == Gtk.PolicyType.AUTOMATIC
+        for key in ("timezone", "region", "help"):
+            button = window.nav_buttons[key]
+            label = button.get_child().get_children()[1]
+            # Long names (German "Datum, Uhrzeit und Regionaleinstellungen") wrap,
+            # they are never ellipsized or cut.
+            assert label.get_line_wrap() and not label.get_layout().is_ellipsized()
+            button.grab_focus()
+            _pump(GLib)
+            _ok, y = button.translate_coordinates(scroller, 0, 0)
+            assert 0 <= y and y + button.get_allocated_height() <= scroller.get_allocated_height(), key
+        wrapped = window.nav_buttons["timezone"].get_child().get_children()[1]
+        assert wrapped.get_layout().get_line_count() == 2
+        if lang.startswith("de"):
+            assert wrapped.get_label() == "Datum, Uhrzeit und Regionaleinstellungen"
+    finally:
+        window.window.destroy()

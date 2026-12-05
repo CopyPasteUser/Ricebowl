@@ -85,7 +85,7 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "power",
-        "energy", "battery-watch", "screenshot", "drive-watch", "computer", "keyboard"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "drive-watch", "computer", "keyboard"))
     de.add_argument("--layout", metavar="CODE",
                     help="de keyboard: switch this session to a layout such as de or us")
     de.add_argument("--cycle", action="store_true",
@@ -101,6 +101,8 @@ def parser() -> argparse.ArgumentParser:
                     help="de energy: screen_off_s, suspend_idle_s (seconds, 0 = never), "
                          "lid (suspend|nothing), power_button (ask|suspend|nothing)")
     de.add_argument("--json", action="store_true", help="Read-only machine-readable preflight")
+    de.add_argument("--out", type=Path, metavar="FILE",
+                    help="de support-bundle: NEW absolute file for the redacted support bundle")
     de.add_argument("--nested", action="store_true",
                     help="Explicitly test a separate labwc session inside an active desktop")
     de.add_argument("--recipe", help="RicePlate recipe: built-in/imported ID or an owner-private absolute JSON path")
@@ -236,6 +238,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "de":
             if args.action != "settings" and (args.page is not None or args.luna):
                 raise ValueError("--page and --luna only apply to de settings")
+            if args.action != "support-bundle" and args.out is not None:
+                raise ValueError("--out only applies to de support-bundle")
             if args.action != "review" and args.compare is not None:
                 raise ValueError("--compare only applies to de review")
             if args.action not in ("draft-check", "draft-edit") and args.edit is not None:
@@ -1178,6 +1182,22 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Created private draft for {result['recipe_id']} ({len(result['changes'])} changes)")
                     print(f"Review/preview: ricebowl de review --recipe {shlex.quote(str(args.output))}")
                     print("Not applied or selected; the original recipe remains unchanged")
+                return 0
+            if args.action == "support-bundle":
+                if args.nested or args.recipe or args.panel != "waybar":
+                    raise ValueError("de support-bundle accepts only --out and --json")
+                if args.out is None:
+                    raise ValueError("de support-bundle requires --out FILE")
+                from .de import support_bundle
+                try:
+                    summary = support_bundle.create(args.out)
+                except support_bundle.BundleError as exc:
+                    print(f"RiceBowl: {exc}", file=sys.stderr)
+                    return 1
+                if args.json:
+                    print(json.dumps(summary, indent=2))
+                else:
+                    support_bundle.main_summary(summary)
                 return 0
             if args.action == "recipes":
                 if args.nested or args.panel != "waybar":

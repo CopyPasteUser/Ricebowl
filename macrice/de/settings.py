@@ -261,7 +261,7 @@ CSS = b"""
 LUNA_CSS = b"""
 .ricespice-luna.ricespice-window {
   background: #f8f8f5; color: #202636;
-  font-family: "Liberation Sans", "Tahoma", sans-serif; font-size: 12px;
+  font-family: "Tahoma", "Liberation Sans", sans-serif; font-size: 12px;
 }
 .ricespice-luna .luna-header {
   /* XP Explorer content banner, never a second window-manager caption. */
@@ -386,7 +386,7 @@ LUNA_CSS = b"""
    its main content box. Reuse the era widgets without drawing a titlebar. */
 .luna-owned-dialog {
   background-color: #ece9d8; color: #1d2531;
-  font-family: "Liberation Sans", "Tahoma", sans-serif; font-size: 12px;
+  font-family: "Tahoma", "Liberation Sans", sans-serif; font-size: 12px;
 }
 .luna-owned-dialog button {
   background-image: linear-gradient(to bottom, #fffefd, #e5e3d8);
@@ -549,7 +549,8 @@ class RiceSpiceWindow:
             title = Gtk.Label(label="Choose a Control Panel task", xalign=0)
             title.get_style_context().add_class("luna-header-title")
             header.pack_start(title, False, False, 0)
-            subtitle = Gtk.Label(label="Real Linux settings · changes are applied only when confirmed", xalign=0)
+            subtitle = Gtk.Label(label="Pick a task below. Changes are applied after you confirm them.", xalign=0)
+            subtitle.set_line_wrap(True)  # the German sentence is longer; never clipped
             subtitle.get_style_context().add_class("luna-header-subtitle")
             header.pack_start(subtitle, False, False, 0)
             root.pack_start(header, False, False, 0)
