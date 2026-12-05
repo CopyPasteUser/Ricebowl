@@ -124,6 +124,9 @@ enum StatusEvent {
         state: SystemStatus,
     },
     ObservedAudio(SystemStatus),
+    /// The volume card's write was read back and holds: the card shows the value,
+    /// so a stale "Change failed" notice from an earlier write is withdrawn.
+    VolumeHeld(SystemStatus),
     /// Output devices read for the volume card.
     Sinks(system_status::SinkList),
     SinkChanged {
@@ -1468,7 +1471,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
                 if let channel::Event::Msg(message) = event {
                     let control_completed = matches!(&message, StatusEvent::Control { .. });
-                    let observed_audio = matches!(&message, StatusEvent::ObservedAudio(_));
+                    let observed_audio = matches!(
+                        &message,
+                        StatusEvent::ObservedAudio(_) | StatusEvent::VolumeHeld(_)
+                    );
                     let status = match message {
                         StatusEvent::Wifi(list) => {
                             app.apply_wifi_list(list, None);
@@ -1518,6 +1524,16 @@ fn main() -> Result<(), Box<dyn Error>> {
                         StatusEvent::WorkerStopped => {
                             revoke_status_owner(app, &redraw_qh);
                             return;
+                        }
+                        StatusEvent::VolumeHeld(observed) => {
+                            app.osd_state.note_control_audio(&observed.audio);
+                            if app.osd_state.dismiss_failure() {
+                                app.hide_osd();
+                            }
+                            let mut updated = app.system_status.clone();
+                            updated.audio = observed.audio;
+                            updated.muted_level = observed.muted_level;
+                            updated
                         }
                         StatusEvent::ObservedAudio(observed) => {
                             if app
@@ -11949,15 +11965,13 @@ impl RicePlate {
             self.volume_writer = Some(luna_popups::VolumeWriter::start(move |ok| {
                 let observed = SystemStatus::read(false, true, false);
                 // Exit status 0 is not enough: the read-back must hold what was asked for.
-                let held = observed
-                    .volume_level()
-                    .is_some_and(|level| {
-                        let wanted = requested.load(std::sync::atomic::Ordering::SeqCst);
-                        level.abs_diff(wanted) <= 1
-                    });
+                let held = observed.volume_level().is_some_and(|level| {
+                    let wanted = requested.load(std::sync::atomic::Ordering::SeqCst);
+                    level.abs_diff(wanted) <= 1
+                });
                 let ok = ok && held;
                 if ok {
-                    let _ = sender.send(StatusEvent::ObservedAudio(observed));
+                    let _ = sender.send(StatusEvent::VolumeHeld(observed));
                 } else {
                     // A refused wpctl write must be visible: the volume OSD says "Change
                     // failed" and the card falls back to the real (unchanged) level.

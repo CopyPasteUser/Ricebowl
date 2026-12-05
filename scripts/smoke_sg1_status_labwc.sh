@@ -158,8 +158,8 @@ case "$*" in
         printf 'Volume: %d.%02d%s\n' $((vol / 100)) $((vol % 100)) "$([ "$mute" = 1 ] && echo ' [MUTED]')"
         exit 0 ;;
     "set-mute @DEFAULT_AUDIO_SINK@ toggle") op=mute ;;
-    "set-volume @DEFAULT_AUDIO_SINK@ 5%+ --limit 1.0") op=up ;;
-    "set-volume @DEFAULT_AUDIO_SINK@ 5%-") op=down ;;
+    "set-volume @DEFAULT_AUDIO_SINK@ 2%+ --limit 1.0") op=up ;;
+    "set-volume @DEFAULT_AUDIO_SINK@ 2%-") op=down ;;
     "set-volume @DEFAULT_AUDIO_SINK@ "[0-9]*"% --limit 1.0") op=set; target=${3%\%} ;;
     *) exit 64 ;;
 esac
@@ -171,8 +171,8 @@ case "$(cat "$d/mode")" in
 esac
 case $op in
     mute) if [ "$mute" = 1 ]; then echo 0; else echo 1; fi >"$d/mute" ;;
-    up) echo $((vol + 5)) >"$d/volume" ;;
-    down) echo $((vol - 5)) >"$d/volume" ;;
+    up) echo $((vol + 2)) >"$d/volume" ;;
+    down) echo $((vol - 2)) >"$d/volume" ;;
     set) echo "$target" >"$d/volume" ;;
 esac
 SG1_WPCTL
@@ -349,7 +349,8 @@ ui() {
 osd_hash() { region_hash 1102 16 248 68; }
 
 # ---- scenario helpers -----------------------------------------------------
-vstep() { if [ "$rice" = luna ]; then echo 2; else echo 5; fi; }
+# One step is VOLUME_STEP_PERCENT (2) for every rice.
+vstep() { echo 2; }
 argv_for() {
     case $1 in
         wifi)
@@ -358,9 +359,9 @@ argv_for() {
         mute) echo 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle' ;;
         # Luna: the XP volume card slider writes an absolute value, 2 % per arrow key.
         up) if [ "$rice" = luna ]; then echo "wpctl set-volume @DEFAULT_AUDIO_SINK@ $(($(cat "$state/volume") + 2))% --limit 1.0"
-            else echo 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ --limit 1.0'; fi ;;
+            else echo 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ --limit 1.0'; fi ;;
         down) if [ "$rice" = luna ]; then echo "wpctl set-volume @DEFAULT_AUDIO_SINK@ $(($(cat "$state/volume") - 2))% --limit 1.0"
-            else echo 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-'; fi ;;
+            else echo 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-'; fi ;;
     esac
 }
 wait_mutation() {
@@ -402,6 +403,27 @@ inert() {
     "$1" "$2"
     settle .8
     [ "$(wc -l <"$receipts")" -eq "$lines" ] || fail "$3: click on a disabled control reached a provider"
+}
+# Restored tool, not yet re-read by the control path. v7 buttons reach no provider at
+# all. A Luna status card re-reads its own list/level when it opens (reads only), and
+# the volume card then trusts the fresh read: its Mute row is live and ONE click applies
+# exactly one correct toggle. The Wi-Fi card stays N/A (no mutation) until the worker
+# re-reads. So for Luna: no mutation, or (card re-read) exactly the one expected argv.
+inert_restored() {
+    if [ "$rice" = luna ]; then
+        muts=$(mutations)
+        "$1" "$2"
+        settle .8
+        keys -k Escape
+        settle .3
+        got=$(mutations)
+        [ "$got" -eq "$muts" ] || {
+            [ "$got" -eq $((muts + 1)) ] && [ "$4" = "$(mutation_lines | tail -n 1)" ] ||
+                fail "$3: click on a stale N/A control mutated hardware"
+        }
+    else
+        inert "$1" "$2" "$3"
+    fi
 }
 changed() { [ "$1" != "$2" ] || fail "$3: visible state did not change"; }
 same() { [ "$1" = "$2" ] || fail "$3: visible state changed without a provider change"; }
@@ -520,8 +542,13 @@ error_phase() {
                 ;;
             luna)
                 eval "failed_osd=\$fail_$control"
+                # A good card write shows no OSD of its own (the card shows the value) and
+                # withdraws the stale failure OSD as soon as the read-back holds.
+                n=0
+                osd_now=$(osd_hash)
+                while [ "$osd_now" != "$base_osd" ] && [ "$n" -lt 20 ]; do n=$((n + 1)); sleep .1; osd_now=$(osd_hash); done
                 changed "$osd_now" "$failed_osd" "$control while muted must not show 'Change failed'"
-                changed "$osd_now" "$base_osd" "$control while muted must show the (muted) volume OSD"
+                same "$osd_now" "$base_osd" "$control while muted: no OSD is left after the good write"
                 ;;
         esac
         pass "volume $control while muted: error is one failed attempt; a good write is applied, the sink stays muted (no implicit unmute)"
@@ -587,6 +614,30 @@ slow_phase() {
     [ "$rice" != v7 ] || changed "$(vis wifi)" "$pending" "completed Wi-Fi vs pending"
     pass "pending Wi-Fi (slow nmcli): repeat + cross-control clicks refused, exactly one mutation, completes once"
 
+    if [ "$rice" = luna ]; then
+        # The XP volume card is a slider, not a one-shot button: while a slow write
+        # is pending, further arrow keys are COALESCED into the newest value (never
+        # a burst, never dropped silently): exactly one more write with the final
+        # level, and the provider ends at that level.
+        before=$(mutations)
+        volume_before=$(cat "$state/volume")
+        press up
+        wait_mutation "$before"
+        expect_last_mutation "wpctl set-volume @DEFAULT_AUDIO_SINK@ $((volume_before + 2))% --limit 1.0" "pending volume first write"
+        keys -k Right -k Right -k Left
+        final=$((volume_before + 4))
+        n=0
+        while [ "$(cat "$state/volume")" != "$final" ] && [ "$n" -lt 100 ]; do n=$((n + 1)); sleep .1; done
+        settle 1
+        [ "$(mutations)" -eq $((before + 2)) ] || fail "pending volume: slider writes were not coalesced into one follow-up write"
+        expect_last_mutation "wpctl set-volume @DEFAULT_AUDIO_SINK@ $final% --limit 1.0" "pending volume coalesced write"
+        expect_provider "volume=$final"
+        keys -k Escape
+        settle .4
+        pass "pending volume (slow wpctl, slider): keys while pending coalesce into one follow-up write with the final level"
+        set_mode ok
+        return 0
+    fi
     before=$(mutations)
     argv=$(argv_for up)
     volume_before=$(cat "$state/volume")
@@ -648,8 +699,11 @@ unavailable_phase() {
     attempt up press "audio while nmcli is missing"
     pass "nmcli missing: no mutation, Wi-Fi disabled (N/A), repeat clicks inert, audio unaffected"
     install_shims
-    inert press wifi "restored nmcli not yet re-read"
-    attempt down press "audio completion re-reads nmcli"
+    inert_restored press wifi "restored nmcli not yet re-read"
+    # The re-read is done by the control worker. A Luna volume SLIDER write goes through
+    # its own coalescing writer and only refreshes audio, so Luna uses Mute (a control).
+    if [ "$rice" = luna ]; then attempt mute press "audio completion re-reads nmcli"
+    else attempt down press "audio completion re-reads nmcli"; fi
     changed "$(vis wifi)" "$gone_w" "Wi-Fi after nmcli returned and was re-read"
     attempt wifi press "recovery after nmcli returned"
     pass "nmcli returned: stale N/A stays inert (no fake enable) until re-read, then one click applies exactly one mutation"
@@ -667,7 +721,7 @@ unavailable_phase() {
     attempt wifi press "Wi-Fi while wpctl is missing"
     pass "wpctl missing: no mutation, audio controls disabled (N/A), repeat clicks inert, Wi-Fi unaffected"
     install_shims
-    inert press mute "restored wpctl not yet re-read"
+    inert_restored press mute "restored wpctl not yet re-read" "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
     attempt wifi press "Wi-Fi completion re-reads wpctl"
     attempt mute press "recovery after wpctl returned"
     pass "wpctl returned: re-read by the next completed control, then one click applies exactly one mutation"
