@@ -639,8 +639,13 @@ class Preflight:
             probe = ["docker", "info", "--format", "{{.ServerVersion}}"]
             reason = "docker daemon not reachable by the CI user (BLOCKED, never faked)"
         elif token == "drm":
-            probe = ["sh", "-c", "ls /dev/dri/renderD* >/dev/null 2>&1"]
-            reason = "no DRM render node (/dev/dri/renderD*)"
+            # Must really open the node read-write as the CI user: a node that
+            # is merely visible (nspawn --bind=/dev/dri without a device-cgroup
+            # allow, or a foreign gid) fails with EPERM/EACCES at open time.
+            probe = ["sh", "-c",
+                     'for n in /dev/dri/renderD*; do [ -c "$n" ] && ( : <> "$n" ) 2>/dev/null && exit 0; done; exit 1']
+            reason = ("no DRM render node the CI user can open read-write (/dev/dri/renderD*; "
+                      "in an nspawn root add --bind=/dev/dri --property='DeviceAllow=char-drm rw')")
         elif kind == "cmd":
             probe = ["sh", "-c", f'command -v "{arg}" >/dev/null']
             reason = f"missing command: {arg}"
