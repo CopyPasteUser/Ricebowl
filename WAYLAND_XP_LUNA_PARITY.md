@@ -13,7 +13,7 @@ Wayland uses upstream labwc plus RicePlate. Original/licensed art only.
 | Help and Support | GTK Help Center with multiple pages | **Native Help window** for implemented Wayland shortcuts and capabilities | Dedicated interactive XP-style Help Center |
 | Run | X11 Run dialog | **Native bounded Run dialog** using literal argv, no shell, with Unicode-safe caret editing (Left/Right/Home/End/Backspace/Delete) and proportional-font-aware horizontal input scrolling | No XDG app-name completion, IME integration or device keyboard QA |
 | Recent programs and Start pins | Private favorites and history | Private persisted XP program recents; validated action pins | Reorderable Start favorites, browser/mail slots |
-| Recent documents | Actual recent-file submenu | Not implemented | Recent-file provenance/privacy and file opener |
+| Recent documents | Actual recent-file submenu | Start "My Recent Documents" flyout read from the shared XDG `recently-used.xbel` (`recent_documents.rs`), opened with `gio open` and no shell | Physical-device QA |
 | Desktop | XFCE-managed desktop with shortcuts | Seven native shortcuts with double-click, drag/multi-select, shortcut context, and private labwc background menu with real Arrange/New Folder/Refresh/Properties actions | File-backed dynamic icons, fuller New submenu, physical input QA |
 | File manager / Explorer | Styled Thunar with real file operations | Gio opens the registered file manager | RiceField/Explorer structural integration |
 | Window decorations | XFWM Luna borders/buttons | labwc-managed decoration/theme support | Cannot skin all Wayland CSD windows |

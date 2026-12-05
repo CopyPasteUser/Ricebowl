@@ -922,9 +922,10 @@ guess. Items marked *owner* need a repository-owner decision.
     `check_release_contract.py:55-62` lets any later docs/evidence commit void
     the sign-off. `.github/release-signoff-1.0.json` is still `pending`;
     P3-1..P3-7 are NOT RUN.
-17. **No notification daemon in package dependencies (S).** `mako-notifier` is
-    in no `Depends`/`Recommends` (`packaging/wayland/control:7-8`); `session.py`
-    skips it silently, and session notices go out through `notify-send`.
+17. **No notification daemon in package dependencies (S).** *Fixed 5 December:*
+    `mako-notifier` is now a `Recommends` of `ricebowl-wayland-session`
+    (`packaging/wayland/control`). It is not a `Depends`: `session.py` skips an
+    absent Mako and the session still starts, with no balloons.
 18. **Packaging unverified at HEAD (M).** `pkg-docker-install`,
     `pkg-upgrade-rollback`, `mint-compat` BLOCKED (no Docker daemon); no
     prebuilt .deb or apt repo; the XFCE installer has no uninstall.
@@ -943,10 +944,12 @@ guess. Items marked *owner* need a repository-owner decision.
     like `tests/test_de_ui_catalog.py:70`.
 24. **Mockup-to-rice guide is scattered (M)** across `WAYLAND_SESSION.md`
     (lines 521, 676, 740, 1972); `RICEBOWL_DE_ROADMAP.md:2257` is still open.
+    *5 December:* `docs/mockup-to-rice.md` now links the existing material in
+    workflow order; it adds no new feature.
 25. **Security docs and fuzzing (S-M).** No robustness test for pack
     font/PNG parsing; `SECURITY.md` has no Wayland or rice-pack threat model.
 
-*Stale documents to correct (S)*: `docs/luna-daily-driver-audit.md` (says
+*Stale documents to correct (S), corrected 5 December with a dated note or a fixed claim (`DESKTOP_ENVIRONMENT_STATUS.md` stays a dated snapshot):* `docs/luna-daily-driver-audit.md` (says
 Luna is unreachable on first run), `docs/laptop-trial-plan.md:44-45`,
 `WAYLAND_XP_LUNA_PARITY.md:16` (Recent documents "not implemented"),
 `DESKTOP_ENVIRONMENT_STATUS.md` (10 November), `WAYLAND_SESSION.md:2103-2116`

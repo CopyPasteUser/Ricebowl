@@ -19,6 +19,13 @@ The physical trial in `docs/laptop-trial-plan.md` has not happened.
 have no exact-main receipt. They include the desktop pointer/grid work and
 `5a8528fb` (keyboard layout, bare Super).
 
+> **Update, 5 December 2026.** This is a 30 November snapshot and parts of it
+> are superseded. In particular, the full native login now starts XP Luna when
+> no recipe has been selected (`FIRST_LOGIN_RECIPE`, `default_luna_applies` in
+> `macrice/de/session.py`; a saved choice, even "classic", wins), so the
+> findings below that say Luna is unreachable on first run no longer apply.
+> The current plan and open list are in `docs/xp-luna-daily-driver-roadmap.md`.
+
 Cost scale: **S** ≤ 1 day, **M** 2–5 days, **L** > 1 week. Each estimate
 includes unit tests and a headless labwc smoke where the governance contract
 needs one.

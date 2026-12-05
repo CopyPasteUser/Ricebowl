@@ -1,5 +1,36 @@
 # RiceBowl changelog
 
+## Unreleased — native XP Luna Wayland session and local CI (12 November to 5 December 2026)
+
+Summary from `git log` (more than 550 commits). Everything here is opt-in, in the
+labwc/Wayland session; XFCE/X11 is unchanged. No release is claimed:
+`.github/release-signoff-1.0.json` is still `pending`, and physical-device
+acceptance (P3) is not done.
+
+- **XP Luna native shell.** Two-column Start menu with pins, All Programs,
+  search and flyouts; taskbar with task menus, tooltips and tray popups
+  (volume, Wi-Fi, power, Bluetooth); desktop icons on a grid with pointer
+  behaviour; XP-style dialogs, balloons, lock screen and Control Panel pages
+  (Language/Region, User Accounts, Updates, Printers, Power); German and
+  English catalogs; scale-aware rendering. The full native login now starts XP
+  Luna when no rice has been selected.
+- **Session behaviour.** Bare Super opens Start and Super combinations moved to
+  Ctrl+Alt; session keyboard layout, energy policy, safe Log Off/Turn Off
+  that asks windows to close, lock re-launch, screenshots, USB balloons,
+  default programs, XDG autostart, touch gestures and a Wi-Fi password prompt.
+- **Creator/RicePack and Wayland lanes (SG1-SG7).** Reviewed Creator export,
+  byte-pinned RicePack review and offline import preflight, adapter hardening
+  for audio, network, time and Bluetooth with honest failure states, tray and
+  keyboard fixes, and native/session package migration checks.
+- **Local CI.** `scripts/local_ci.sh` replaces hosted Actions as the evidence
+  source (owner decision, 27 November); receipts are under
+  `docs/evidence/local-ci/`. The newest receipt for `25ecfa33` has failures and
+  blocked steps and is not a complete pass.
+- **Docs and packaging.** XP Luna daily-driver audit and roadmap, mockup-to-rice
+  guide, and `mako-notifier` added to the session package's `Recommends`.
+  Platform limits (labwc 0.7: Alt+Tab list, flat titlebars, no re-fit after a
+  scale change) are documented, not fixed.
+
 ## Unreleased — per-login Wayland resource attribution (11 November 2026)
 
 - Add `performance desktop --wayland-session [--json]` to sample only known

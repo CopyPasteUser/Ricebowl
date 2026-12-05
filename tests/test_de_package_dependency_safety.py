@@ -27,6 +27,10 @@ class WaylandPackagePolicyTests(unittest.TestCase):
         self.assertNotIn("swaylock", recommended)
         self.assertNotIn("swayidle", recommended)
         self.assertIn("swaybg", recommended)
+        # Notices still work without the daemon being installed (the session
+        # skips it and names what is missing), so it is recommended, not required.
+        self.assertIn("mako-notifier", recommended)
+        self.assertNotIn("mako-notifier", required)
         self.assertNotIn("xfce4-session", required)
 
     def test_luna_appearance_packages_are_optional_and_never_change_defaults(self):

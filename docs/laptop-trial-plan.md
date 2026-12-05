@@ -44,8 +44,9 @@ sudo apt install ./dist/ricebowl-wayland-core_*.deb ./dist/ricebowl-wayland-sess
 ricebowl-wayland-app de creator-status --json
 ```
 Log out → in the login screen pick **RiceBowl (Native Wayland Preview)** (session selector icon) →
-log in. The Luna rice is selected with `ricebowl de` / Creator staging (see `WAYLAND_SESSION.md`,
-"Reviewed next-login staging"). Your normal XFCE entry stays the default.
+log in. With no saved rice selection the full native login starts XP Luna; a rice you chose
+earlier (via `ricebowl de` / Creator staging, see `WAYLAND_SESSION.md`, "Reviewed next-login
+staging") is kept. Your normal XFCE entry stays the default.
 
 ## 4. What to test, in order (30–60 min)
 Login, Start menu (search, All Programs, Recent Documents, Internet/E-mail defaults), taskbar

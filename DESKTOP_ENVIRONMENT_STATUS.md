@@ -2,6 +2,10 @@
 
 **As of 10 November 2026 · Experimental, opt-in · Not ready for 1.0**
 
+> This page is a snapshot of 10 November 2026 and is not maintained feature by
+> feature. Later native XP Luna work is summarised in `CHANGELOG.md`; its
+> current state and open items are in `docs/xp-luna-daily-driver-roadmap.md`.
+
 RiceBowl's target is a lightweight **floating Wayland desktop based on upstream
 labwc**, with a reusable recipe engine capable of distinct OS-inspired designs
 and AI-assisted original desktop mockups. The proven XFCE/X11 rices remain the

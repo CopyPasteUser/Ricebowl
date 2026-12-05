@@ -190,6 +190,13 @@ and hardware checklist remains fully enforced.
 
 ## Exact-source GitHub CI gate for release artifacts
 
+> **Status, 5 December 2026.** This gate (`scripts/check_release_workflows.py`)
+> still requires completed hosted GitHub Actions runs and is unchanged. Since
+> the owner decision of 27 November (`docs/de-integration-governance.md`) hosted
+> Actions are not run, and a local CI receipt under `docs/evidence/local-ci/`
+> does not satisfy this script. Releasing therefore needs an owner decision on
+> the gate; `.github/release-signoff-1.0.json` is still `pending`.
+
 The `v1.0.0-rc.N` / `v1.0.0` source-artifact workflow now requires
 successful, completed exact-SHA **main-branch** runs for all four canonical
 workflows: Tests (`ci.yml`, requires a main `push`), Native RicePlate

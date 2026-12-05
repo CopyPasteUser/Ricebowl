@@ -2110,10 +2110,14 @@ Nothing changes the XFCE path, Waybar default or the optional session package.
 | Alt + F4 | Close the focused window (labwc default) |
 | Desktop right-click | labwc root menu, including Exit |
 
-Until RicePlate is native, Waybar provides the taskbar, clock, tray and
-available system indicators. Only one panel is started. A terminated panel
-requests a clean labwc exit instead of leaving the user on an empty desktop.
-The temporary shell does not use XFCE's panel or XFDesktop.
+These are the base labwc keys of the Waybar session. The XP Luna rice (native
+login default) re-keys the Super combinations to Ctrl+Alt+Return, Ctrl+Alt+Space
+and Ctrl+Alt+L and lets a bare Super press open Start (`macrice/de/luna_hotkeys.py`).
+
+In the Waybar session, Waybar provides the taskbar, clock, tray and available
+system indicators; in the native session RicePlate does. Only one panel is
+started. A terminated panel requests a clean labwc exit instead of leaving the
+user on an empty desktop. Neither session uses XFCE's panel or XFDesktop.
 
 ## Session boundaries and recovery
 

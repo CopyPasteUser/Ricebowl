@@ -104,7 +104,7 @@ done
 # session starts without them and says what is missing; never silently).
 recommends=$(dpkg-deb -f "${files[1]}" Recommends)
 for tool in brightnessctl grim slurp wlr-randr wlopm network-manager-gnome \
-        libglib2.0-bin libnotify-bin "lxpolkit | policykit-1-gnome"; do
+        libglib2.0-bin libnotify-bin mako-notifier "lxpolkit | policykit-1-gnome"; do
     if ! grep -q -F -- "$tool" <<< "$recommends"; then
         echo "Session package does not recommend runtime tool: $tool" >&2
         exit 1
