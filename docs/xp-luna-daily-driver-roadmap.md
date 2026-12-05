@@ -986,6 +986,9 @@ guess. Items marked *owner* need a repository-owner decision.
     finished. (e) **No real file-manager (Thunar, Nautilus, Dolphin), no GTK
     or Qt source, no physical-device or multi-monitor check** was done; only
     the synthetic clients above.
+    Open: the three drop-target notices (`DropNotHere`, `DropOpen`, `PinItem`)
+    are proven through the RicePlate log line in `smoke_luna_dnd.sh`, not yet
+    by pixels and AT-SPI like the other failure notices in the SG1 smoke.
 11. **No input-method environment for apps (M).** No ibus/fcitx5 and no
     `GTK_IM_MODULE`/`QT_IM_MODULE`/`XMODIFIERS`; only RicePlate's own dialogs
     handle IME.

@@ -178,7 +178,7 @@ class InteractionSmokeContractTests(unittest.TestCase):
         # new category fails here until the smoke genuinely exercises it.
         declared = int(re.search(r"ALL: \[Self; (\d+)\]", osd).group(1))
         self.assertEqual(len(variants), declared, variants)
-        self.assertEqual(len(variants), 10, variants)
+        self.assertEqual(len(variants), 13, variants)
         for variant in variants:
             self.assertIn(f"osd::Failure::{variant}", main + dnd, variant)
         english = {
@@ -186,8 +186,17 @@ class InteractionSmokeContractTests(unittest.TestCase):
                 r'Self::(\w+) => \(\s*lang\.label\("([^"]+)", "[^"]+"\),\s*'
                 r'lang\.label\("([^"]+)", "[^"]+"\),', osd)}
         self.assertEqual(set(english), set(variants))
+        # The three notices of the drop targets are raised only by dnd_wayland.rs
+        # and are proven by smoke_luna_dnd.sh through the RicePlate log line
+        # ("dnd failure notice"), not yet by pixels + AT-SPI. That is a known gap
+        # (roadmap section 9, item 10): do not add a variant here without it.
+        log_only = {"DropNotHere", "DropOpen", "PinItem"}
+        dnd_smoke = (ROOT / "scripts/smoke_luna_dnd.sh").read_text(encoding="utf-8")
+        for variant in log_only:
+            self.assertIn(f"osd::Failure::{variant}", dnd, variant)
+        self.assertIn("dnd failure notice", dnd_smoke)
         for variant, text in english.items():
-            if variant != "Command":
+            if variant != "Command" and variant not in log_only:
                 self.assertIn(f"'{text}'", self.source, f"{variant}: {text}")
         # DropFiles is raised by the desktop drag-and-drop path (a refused
         # payload, a payload that cannot be read, a failing copy helper), and the
