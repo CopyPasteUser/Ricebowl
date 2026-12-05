@@ -139,7 +139,7 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     # (white, as in smoke_luna_start_menu.sh) instead of a surface-resize trace.
     pixel_at() { grim -g "$1,$2 1x1" -t ppm - | tail -c 3 | od -An -tx1 | tr -d "[:space:]"; }
     # The category column is bottom-anchored at the All Programs tile, over the right half of the menu.
-    cat_x=$((mw / 2)); cat_y=$((top + 8 * mh / 10))
+    cat_x=$((mw / 2)); cat_y=$((top + 88 * mh / 100))
     [ "$(pixel_at $cat_x $cat_y)" != ffffff ] || fail "All Programs opened without the hover delay"
     sleep 0.9
     [ "$(pixel_at $cat_x $cat_y)" = ffffff ] || fail "All Programs did not open after the hover delay"
@@ -182,9 +182,11 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
         "$clicker" "$1" "$2" 1024 768 >/dev/null
         sleep 0.8
     done
-    grep -q "^gio launch .*applications/lanec-notes.desktop" "$runtime/calls" \
-        || fail "double-click on lanec-notes.desktop launched nothing"
+    # Only two file icons fit in the first desktop column at 1024x768 (the classic icon set
+    # takes five slots): one installed launcher (starts once) and the unknown one (never runs).
+    grep -q "^gio launch .*applications/lanec-" "$runtime/calls" \
+        || fail "double-click on an installed launcher launched nothing"
     ! grep -q "zz-foreign" "$runtime/calls" || fail "an unknown launcher was executed"
-    [ "$(grep -c "lanec-notes.desktop" "$runtime/calls")" -eq 1 ] || fail "launcher started more than once"
+    [ "$(grep -c "^gio launch" "$runtime/calls")" -eq 1 ] || fail "launcher started more than once or not at all"
     echo "pin-launch ($tag): hover delay, pin/unpin persisted, restart restores, installed launcher double-click PASS"
 ' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$root"

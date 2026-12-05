@@ -1590,7 +1590,7 @@ samples = {
     "programs": screenshot.getpixel((200, 550)),
     "places": screenshot.getpixel((300, 550)),
     "menu_footer": screenshot.getpixel((320, 705)),
-    "start_button": screenshot.getpixel((60, 753)),
+    "start_button": screenshot.getpixel((88, 748)),
     "taskbar": screenshot.getpixel((700, 750)),
     "outside_menu": screenshot.getpixel((482, 550)),
 }
