@@ -73,7 +73,7 @@ PAGES = {
         unavail="Unavailable or denied: BlueZ is not running", absent="Turn Bluetooth off"),
     "displays": dict(
         control="Save current layout as preset", typed=False,
-        base="Current: 1920x1080@60.000Hz, scale 1, position 0,0", done=None,
+        base="Current: 1920x1080@60.000Hz, scale 1 (1920×1080), position 0,0", done=None,
         unavail="Saved monitor layout unavailable: Unsafe monitor preset file",
         absent="Save current layout as preset"),
     "input": dict(
@@ -96,8 +96,8 @@ PAGES = {
         unavail="Unavailable or denied: Power profile provider unavailable; refresh",
         absent="Apply energy profile"),
     "appearance": dict(
-        control="Restore previous next-login rice", typed=False, base="Next-login rice: classic",
-        done="Next-login rice: chrome",
+        control="Restore previous next-login rice", typed=False, base="Next login: Classic",
+        done="Next login: Chrome",
         unavail="Rice selection unavailable: rice selection store unreadable",
         absent="Restore previous next-login rice"),
     "taskbar": dict(
@@ -250,8 +250,16 @@ def app(page: str, luna: bool, state: str) -> None:
             else:
                 selection["previous"], selection["current"] = selection["current"], chosen
         return guard("change_selection", apply, denied)
+    def appearance_model(environ=None):
+        # The page reads one model of the saved selection; serve the fixture's.
+        current, previous = current_selection()
+        return {"running": None, "running_text": "no RiceBowl rice (not in a RiceBowl Wayland session)",
+                "saved": current, "saved_or_classic": current, "previous": previous,
+                "next_login": current, "next_login_text": settings._rice_label(current),
+                "choices": [(t, settings._rice_label(t)) for t in ("classic", "chrome")]}
     patches += [mock.patch.object(settings.recipes, "current_selection", current_selection),
-                mock.patch.object(settings.recipes, "change_selection", change_selection)]
+                mock.patch.object(settings.recipes, "change_selection", change_selection),
+                mock.patch.object(settings, "appearance_model", appearance_model)]
 
     # --- taskbar (Luna) ----------------------------------------------------------
     from macrice.de import luna_panel_settings, luna_taskbar_settings
@@ -384,28 +392,43 @@ def find(role: str, name: str | None = None, prefix: str | None = None,
     return found
 
 
+def reveal(node) -> bool:
+    """Scroll the page until ``node`` is on screen: drag the page's scroll bar (an
+    AT-SPI Value) in steps, as a user would (GTK3 has no AT-SPI scrollTo)."""
+    if showing(node):
+        return True
+    for bar in find("scroll bar"):
+        value = bar.queryValue()
+        if value.maximumValue <= value.minimumValue:
+            continue
+        step = max((value.maximumValue - value.minimumValue) / 12, 1)
+        position = value.minimumValue
+        while position <= value.maximumValue + step and not showing(node):
+            value.currentValue = min(position, value.maximumValue)
+            time.sleep(0.15)
+            position += step
+        if showing(node):
+            time.sleep(0.4)
+            return True
+    return showing(node)
+
+
 def label_with(text: str):
-    matches = [n for n in find("label") if (n.name or "") == text]
-    return matches[0] if len(matches) == 1 else None
+    matches = [n for n in find("label", visible=False) if (n.name or "") == text]
+    if len(matches) != 1:
+        return None
+    return matches[0] if reveal(matches[0]) else None
 
 
 def button(name: str):
     """The one push button of that name, scrolled into view if the page is taller
-    than the window (the Notifications DND switch sits at the very bottom)."""
+    than the window (the Notifications DND switch sits at the very bottom, the Luna
+    taskbar save buttons sit above its trailing "Related controls")."""
     matches = find("push button", name, visible=False)
     if len(matches) != 1:
         return None
     node = matches[0]
-    if not showing(node):
-        # GTK3 does not implement AT-SPI scrollTo: drive the page's scroll bar (an
-        # AT-SPI Value) to its end, which is what a user dragging it would do.
-        for bar in find("scroll bar"):
-            value = bar.queryValue()
-            if value.maximumValue > value.minimumValue:
-                value.currentValue = value.maximumValue
-        deadline = time.monotonic() + 3
-        while not showing(node) and time.monotonic() < deadline:
-            time.sleep(0.1)
+    reveal(node)
     return node if showing(node) else None
 
 
@@ -415,8 +438,24 @@ def sensitive(node) -> bool:
 
 def press(node) -> None:
     """A real compositor pointer click at the centre of a widget."""
+    if not showing(node):
+        reveal(node)
+    time.sleep(0.4)  # let a scroll settle so the extents below are the painted ones
     box = node.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
     x, y = box.x + box.width // 2, box.y + box.height // 2
+    # A widget can be "showing" with only its top edge above the fixed status strip
+    # that sits under the scrolled page: its centre would then be painted over by
+    # the strip. Scroll on until the click point is inside the page's viewport.
+    panes = [p.queryComponent().getExtents(pyatspi.WINDOW_COORDS) for p in find("scroll pane")]
+    page = max(panes, key=lambda r: r.width * r.height, default=None)
+    if page is not None and not (page.y <= y < page.y + page.height):
+        for bar in find("scroll bar"):
+            value = bar.queryValue()
+            if value.maximumValue > value.minimumValue:
+                value.currentValue = value.maximumValue
+        time.sleep(0.4)
+        box = node.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
+        x, y = box.x + box.width // 2, box.y + box.height // 2
     require(0 <= x < WIDTH and 0 <= y < HEIGHT, "widget %r is off screen at %d,%d" % (node.name, x, y))
     subprocess.run([CLICKER, str(x), str(y), str(WIDTH), str(HEIGHT)], check=True,
                    timeout=10, stdout=subprocess.DEVNULL)

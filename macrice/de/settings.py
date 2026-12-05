@@ -591,15 +591,17 @@ class RiceSpiceWindow:
         navigation = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         navigation.set_size_request(210 if luna else 215, -1)
         navigation.get_style_context().add_class("ricespice-nav")
+        # The navigation list scrolls in both variants: an unscrolled column of
+        # every section forced the plain window taller than a 1366x768 output.
+        nav_scroll = Gtk.ScrolledWindow()
+        nav_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         if luna:
-            nav_scroll = Gtk.ScrolledWindow()
-            nav_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
             nav_scroll.set_size_request(216, -1)
             nav_scroll.get_style_context().add_class("luna-side-scroll")
-            nav_scroll.add(navigation)
-            body.pack_start(nav_scroll, False, False, 0)
         else:
-            body.pack_start(navigation, False, False, 0)
+            navigation.set_vexpand(True)  # keep the dark column full height when short
+        nav_scroll.add(navigation)
+        body.pack_start(nav_scroll, False, False, 0)
 
         self.luna_view_switch = None
         self.luna_taskboxes = {}
