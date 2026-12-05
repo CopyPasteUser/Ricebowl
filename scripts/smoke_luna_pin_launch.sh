@@ -137,7 +137,7 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     sleep 0.15
     # The category column no longer grows the surface (P1-2), so look at its pixels
     # (white, as in smoke_luna_start_menu.sh) instead of a surface-resize trace.
-    pixel_at() { grim -g "$1,$2 1x1" -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \n'; }
+    pixel_at() { grim -g "$1,$2 1x1" -t ppm - | tail -c 3 | od -An -tx1 | tr -d "[:space:]"; }
     cat_x=$((200 * mh / 304)); cat_y=$((top + 186 * mh / 304))
     [ "$(pixel_at $cat_x $cat_y)" != ffffff ] || fail "All Programs opened without the hover delay"
     sleep 0.9
