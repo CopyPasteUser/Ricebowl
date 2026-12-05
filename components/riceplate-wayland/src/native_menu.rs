@@ -2243,7 +2243,14 @@ impl MenuState {
         match self.hover_pending {
             Some((cascade, due)) if now >= due && self.visible => {
                 self.hover_pending = None;
-                Some(cascade)
+                // A click, key or AT-SPI action may have opened this cascade
+                // since the hover began. Opening it again would reset the
+                // editable All Programs filter and erase committed IME text.
+                let open = match cascade {
+                    Cascade::Programs => self.start.programs && self.view == View::Programs,
+                    Cascade::Recent => self.start.recent,
+                };
+                (!open).then_some(cascade)
             }
             _ => None,
         }
@@ -4781,6 +4788,34 @@ mod tests {
         // Closing the menu drops a pending open.
         state.close();
         assert_eq!(state.hover_deadline(), None);
+    }
+
+    #[test]
+    fn hover_due_after_the_cascade_was_clicked_open_keeps_the_typed_filter() {
+        // Regression: the hover delay armed by the pointer resting on All
+        // Programs outlived a click that opened the same cascade; when it
+        // fired after an input method committed text, the reopen cleared
+        // the filter (`show_programs` resets the query).
+        let t0 = Instant::now();
+        let mut state = MenuState::default();
+        state.open();
+        assert!(state.hover_cascade_anchor(Some(Cascade::Programs), t0));
+        state.show_programs_cascade_pointer();
+        let mut pending = Pending::default();
+        pending.commit(Some("日本界".into()));
+        assert!(state.apply_ime(&pending));
+        assert_eq!(state.search, "日本界");
+        assert_eq!(state.take_hover_due(t0 + CASCADE_OPEN_DELAY), None);
+        assert_eq!(state.hover_deadline(), None, "the stale hover is consumed");
+        assert_eq!(state.search, "日本界");
+        assert_eq!(state.displayed_query(), "日本界");
+        // An unopened cascade still opens when its delay elapses.
+        state.back();
+        assert!(state.hover_cascade_anchor(Some(Cascade::Programs), t0));
+        assert_eq!(
+            state.take_hover_due(t0 + CASCADE_OPEN_DELAY),
+            Some(Cascade::Programs)
+        );
     }
 
     #[test]
