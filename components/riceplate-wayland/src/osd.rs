@@ -29,11 +29,12 @@ pub enum Failure {
     OpenFile,
     NewFolder,
     NewDocument,
+    DropFiles,
 }
 
 impl Failure {
     #[cfg(test)]
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::AppStart,
         Self::Launcher,
         Self::Settings,
@@ -43,6 +44,7 @@ impl Failure {
         Self::OpenFile,
         Self::NewFolder,
         Self::NewDocument,
+        Self::DropFiles,
     ];
 
     fn notice(self, lang: Language) -> Notice {
@@ -82,6 +84,10 @@ impl Failure {
             Self::NewDocument => (
                 lang.label("Desktop", "Desktop"),
                 lang.label("Could not create document", "Dokument nicht erstellt"),
+            ),
+            Self::DropFiles => (
+                lang.label("Desktop", "Desktop"),
+                lang.label("Could not copy items", "Ablegen fehlgeschlagen"),
             ),
         };
         Notice {

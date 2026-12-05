@@ -32,6 +32,8 @@ mod desktop_file_menu;
 mod desktop_layout;
 mod desktop_pointer;
 mod desktop_selection;
+mod dnd;
+mod dnd_wayland;
 mod external_launcher;
 mod frame_scheduler;
 mod icon_positions;
@@ -1121,6 +1123,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         text_input_manager,
         native_ime: None,
         clipboard: native_clipboard::Clipboard::new(clipboard_manager),
+        dnd: dnd_wayland::DropTarget::default(),
         shm,
         layer,
         mirrors: Vec::new(),
@@ -1764,6 +1767,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.clipboard
                 .paste_pending()
                 .then_some(Duration::from_millis(16)),
+            app.dnd.reading().then_some(Duration::from_millis(16)),
         ]
         .into_iter()
         .flatten()
@@ -1779,6 +1783,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         app.process_touch_timer(&qh);
         app.process_clipboard_paste(&qh);
+        app.process_dnd();
         app.process_menu_hover(&qh);
         app.escalate_menu_keyboard();
         // Only a genuinely unbound primary needs a mirror after the bounded
@@ -2546,6 +2551,8 @@ struct RicePlate {
     text_input_manager: Option<ZwpTextInputManagerV3>,
     native_ime: Option<NativeIme>,
     clipboard: native_clipboard::Clipboard,
+    /// Drag-and-drop onto the desktop canvas; independent of the clipboard.
+    dnd: dnd_wayland::DropTarget,
     layer: LayerSurface,
     mirrors: Vec<PanelMirror>,
     icon_layers: Vec<IconLayer>,
@@ -17976,6 +17983,7 @@ impl SeatHandler for RicePlate {
                 ime.input.destroy();
             }
             self.clipboard.detach();
+            self.dnd.cancel();
             if let Some(keyboard) = self.keyboard.take() {
                 keyboard.release();
             }
