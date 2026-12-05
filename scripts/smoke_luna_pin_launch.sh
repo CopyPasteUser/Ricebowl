@@ -135,9 +135,13 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     open_start
     "$clicker" --move-only $((60 * mw / 320)) $((top + 256 * mh / 304)) 1024 768 >/dev/null
     sleep 0.15
-    [ "$(count_log "menu trace start cascade")" -eq 0 ] || fail "All Programs opened without the hover delay"
+    # The category column no longer grows the surface (P1-2), so look at its pixels
+    # (white, as in smoke_luna_start_menu.sh) instead of a surface-resize trace.
+    pixel_at() { grim -g "$1,$2 1x1" -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \n'; }
+    cat_x=$((200 * mh / 304)); cat_y=$((top + 186 * mh / 304))
+    [ "$(pixel_at $cat_x $cat_y)" != ffffff ] || fail "All Programs opened without the hover delay"
     sleep 0.9
-    [ "$(count_log "menu trace start cascade")" -ge 1 ] || fail "All Programs did not open after the hover delay"
+    [ "$(pixel_at $cat_x $cat_y)" = ffffff ] || fail "All Programs did not open after the hover delay"
     close_start
 
     # ---- Pin: Down, Down reaches the first Frequent app; F2 pins it.

@@ -20,7 +20,7 @@ libpango1.0-dev libpipewire-0.3-dev libpixman-1-dev libpng-dev librsvg2-common
 libspa-0.2-dev libsystemd-dev libwayland-dev libwlroots-dev libxkbcommon-dev libxml2-dev
 mako-notifier meson ninja-build pipewire pipewire-bin pkg-config procps pulseaudio
 pulseaudio-utils python3-cairo python3-gi python3-gi-cairo python3-gst-1.0 python3-pil
-python3-pyatspi swaybg swaylock thunar waybar wayland-protocols wayland-utils wireplumber
+python3-pyatspi python3-pytest python3-yaml swaybg swaylock thunar waybar wayland-protocols wayland-utils wireplumber
 wl-clipboard wlr-randr wtype xclip xdg-desktop-portal xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr xdotool xfconf xfwm4 xterm xvfb xwayland
 swayidle libgdk-pixbuf-2.0-dev scdoc git rsync python3.12-venv xfonts-base x11-utils gdb

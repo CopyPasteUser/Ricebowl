@@ -166,9 +166,9 @@ dbus-run-session -- sh -eu -c '
         grim "$out/$name-tooltip.png"
         away
 
-        # ---- Tray: the volume icon, right-anchored like at 1024 px (x = width - 210).
-        click $((lw - 210)) $((lh - 15))
-        wait_log "Luna status card Some(Volume)" 1 "tray volume icon did not open its card at logical $((lw - 210))"
+        # ---- Tray: the volume icon, right-anchored (x = width - 283: network, volume, battery, clock).
+        click $((lw - 283)) $((lh - 15))
+        wait_log "Luna status card Some(Volume)" 1 "tray volume icon did not open its card at logical $((lw - 283))"
         sleep 0.8
         grim "$out/$name-tray-volume.png"
         click $((lw / 2)) $((lh / 2))

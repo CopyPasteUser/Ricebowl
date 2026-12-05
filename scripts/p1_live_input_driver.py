@@ -96,8 +96,8 @@ def main() -> int:
         check("open window re-pointed to the second page", spin(lambda: panel.page == "audio", 3),
               panel.page)
         check("still exactly one Control Panel",
-              sum(1 for w in Gtk.Window.list_toplevels()
-                  if (w.get_title() or "").startswith("Control Panel")) == 1)
+              # Window titles follow the open applet since AP-6, so count visible windows.
+              sum(1 for w in Gtk.Window.list_toplevels() if w.get_visible()) == 1)
 
         # --- P1-4: repeat rate changes without leaving the session ---------
         before = repeat_info()

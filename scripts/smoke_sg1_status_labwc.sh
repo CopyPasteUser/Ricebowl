@@ -294,10 +294,10 @@ press() {
         v7:mute) click 1113 22 ;;
         v7:down) click 1173 22 ;;
         v7:up) click 1238 22 ;;
-        luna:wifi) click 1126 753; settle .35; click 1200 674 ;;
-        luna:mute) click 1155 753; settle .35; click 1200 582 ;;
-        luna:down) click 1155 753; settle .35; click 1200 612 ;;
-        luna:up) click 1155 753; settle .35; click 1200 642 ;;
+        luna:wifi) click 1054 753; settle .35; click 1213 674 ;;
+        luna:mute) click 1083 753; settle .35; click 1200 582 ;;
+        luna:down) click 1083 753; settle .35; click 1200 612 ;;
+        luna:up) click 1083 753; settle .35; click 1200 642 ;;
         *) fail "unknown press $rice:$1" ;;
     esac
 }
@@ -307,10 +307,10 @@ press() {
 press_keys() {
     case "$rice:$1" in
         v7:*) keys -k Return ;;
-        luna:wifi) click 1126 753; settle .35; keys -k Return ;;
-        luna:mute) click 1155 753; settle .35; keys -k Return ;;
-        luna:down) click 1155 753; settle .35; keys -k Down -k Return ;;
-        luna:up) click 1155 753; settle .35; keys -k Down -k Down -k Return ;;
+        luna:wifi) click 1054 753; settle .35; keys -k Return ;;
+        luna:mute) click 1083 753; settle .35; keys -k Return ;;
+        luna:down) click 1083 753; settle .35; keys -k Down -k Return ;;
+        luna:up) click 1083 753; settle .35; keys -k Down -k Down -k Return ;;
         *) fail "unknown press_keys $rice:$1" ;;
     esac
 }
@@ -327,7 +327,7 @@ vis() {
         v7:down) park; region_hash 1147 7 53 30 ;;
         v7:up) park; region_hash 1211 7 53 30 ;;
         luna:wifi|luna:mute|luna:down|luna:up)
-            case $1 in wifi) icon=1126 ;; *) icon=1155 ;; esac
+            case $1 in wifi) icon=1054 ;; *) icon=1083 ;; esac
             click "$icon" 753; settle .5
             hash=$(region_hash 1070 490 290 240)
             keys -k Escape; settle .3
@@ -702,7 +702,7 @@ focus_phase() {
     renew_keyboard_seat   # a stale disconnected wtype keyboard starves layer clients (WP0.1)
     idle=$(region_hash 1070 490 290 240)
     before=$(mutations)
-    click 1155 753
+    click 1083 753
     settle .6
     [ "$(region_hash 1070 490 290 240)" != "$idle" ] || fail "volume status menu did not open before the focus theft"
     WAYLAND_DISPLAY=wayland-0 "$probe" overlay exclusive >"$runtime/status-thief.log" 2>&1 &

@@ -85,7 +85,11 @@ def digest(*roots: Path) -> dict[str, str]:
     result = {}
     for root in roots:
         for path in sorted(root.rglob("*")):
-            if "ricebowl" in path.relative_to(root).parts:
+            parts = path.relative_to(root).parts
+            if "ricebowl" in parts:
+                continue
+            # fontconfig regenerates its cache in a fresh HOME on first use; it is not user data.
+            if parts[:2] == (".cache", "fontconfig"):
                 continue
             if path.is_symlink():
                 result[str(path)] = "link:" + os.readlink(path)

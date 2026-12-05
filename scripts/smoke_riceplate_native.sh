@@ -648,6 +648,12 @@ dbus-run-session -- sh -eu -s -- "$source_root" "$runtime" "$native" "$clicker" 
                 n=$(grep -c started "$runtime/fz-crash.log" 2>/dev/null || :)
                 echo "${n:-0}"
             }
+            # The previous shell's fuzzel may still be shutting down: let it exit first.
+            count=0
+            while [ "$count" -lt 100 ] && [ -n "$(pgrep -u "$(id -u)" -x fuzzel || :)" ]; do
+                count=$((count + 1))
+                sleep .1
+            done
             # 1. Fuzzel binary absent: each click reports ENOENT, nothing is
             # started, no launcher is ever considered busy, shell stays up.
             for attempt in 1 2; do
@@ -1256,7 +1262,7 @@ PY
                 tail -n 50 "$runtime/plate-$label.log" >&2
                 exit 1
             }
-            WAYLAND_DISPLAY=wayland-0 wtype -d 120 p \
+            WAYLAND_DISPLAY=wayland-0 wtype -d 120 i \
                 > "$runtime/luna-shortcut-wtype.log" 2>&1 || {
                 echo "Typing via connected virtual keyboard failed" >&2
                 cat "$runtime/luna-shortcut-wtype.log" >&2
@@ -1284,13 +1290,13 @@ from PIL import Image, ImageChops
 import sys
 with Image.open(sys.argv[1]) as before, Image.open(sys.argv[2]) as after:
     assert before.size == after.size == (1366, 768)
-    # Programs is the original, visible (136, 88) shortcut. The scan must
+    # Internet (typed 'i') is the only shortcut with that initial in the classic desktop set. The scan must
     # alter its actual native icon selection outline, not another widget.
-    region = (136, 88, 240, 176)
+    region = (8, 298, 112, 388)
     a, b = [im.convert("RGB").crop(region) for im in (before, after)]
     diff = ImageChops.difference(a, b)
     changed = sum(max(px) > 18 for px in diff.getdata())
-    assert changed > 170, f"Programs was not selected by compositor keyboard: {changed}"
+    assert changed > 170, f"Internet was not selected by compositor keyboard: {changed}"
 PY
             test ! -e "$runtime/trash-gio.log" || {
                 echo "Shortcut prefix incorrectly launched the selected application" >&2
@@ -1354,7 +1360,7 @@ PY
             }
             sleep 0.25
             WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/luna-shortcut-escaped.png"
-            WAYLAND_DISPLAY=wayland-0 wtype -d 120 -k F13 p
+            WAYLAND_DISPLAY=wayland-0 wtype -d 120 -k F13 i
             sleep 0.25
             WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/luna-shortcut-post-escape.png"
             /usr/bin/python3 - "$runtime/luna-shortcut-escaped.png" \
@@ -1362,7 +1368,7 @@ PY
 from PIL import Image, ImageChops
 import sys
 with Image.open(sys.argv[1]) as a, Image.open(sys.argv[2]) as b:
-    rect = (136, 88, 240, 176)
+    rect = (8, 298, 112, 388)
     pixels = ImageChops.difference(a.convert("RGB").crop(rect),
                                    b.convert("RGB").crop(rect))
     assert not pixels.getbbox(), "Stale keyboard lease selected icon after Escape"
@@ -1418,7 +1424,7 @@ PY
                 fi
                 before_prefix=$(grep -Fc "RicePlate: Luna shortcut prefix selected index=" \
                     "$runtime/plate-$label.log" || :)
-                WAYLAND_DISPLAY=wayland-0 wtype -d 120 p \
+                WAYLAND_DISPLAY=wayland-0 wtype -d 120 i \
                     >"$runtime/luna-stress-$stress_round-keys.log" 2>&1 || {
                     echo "Luna focus stress: compositor keyboard typing failed" >&2
                     exit 1
