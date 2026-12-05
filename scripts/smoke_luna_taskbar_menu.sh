@@ -205,10 +205,12 @@ dbus-run-session -- sh -eu -c '
     sleep 0.8
     grim "$out/xp-luna-desktop-menu-$(printf %s "$version" | sed "s/[^0-9.]//g").png"
     cp "$out/xp-luna-desktop-menu-$(printf %s "$version" | sed "s/[^0-9.]//g").png" "$runtime/desktop-menu.png"
-    # Rows are 28 px from y+36: Arrange, Refresh, New Folder, New Text Document.
-    "$clicker" --move-only 760 406 1024 768 >/dev/null; sleep 0.3
+    # XP desktop menu (P2-4): Arrange Icons By, Refresh, New >, Properties. Hovering New opens
+    # its cascade beside the menu (left of it near the right screen edge): Folder, Text Document.
+    "$clicker" --move-only 760 370 1024 768 >/dev/null; sleep 1.0
     grim "$out/xp-luna-desktop-new-$(printf %s "$version" | sed "s/[^0-9.]//g").png"
-    "$clicker" 760 406 1024 768 >/dev/null
+    "$clicker" --move-only 640 370 1024 768 >/dev/null; sleep 0.3
+    "$clicker" 600 370 1024 768 >/dev/null
     count=0
     while [ ! -d "$XDG_DESKTOP_DIR/New Folder" ] && [ "$count" -lt 40 ]; do
         count=$((count + 1)); sleep 0.1
@@ -220,8 +222,10 @@ dbus-run-session -- sh -eu -c '
     "$clicker" --move-only 700 300 1024 768 >/dev/null; sleep 0.3
     "$clicker" --right-click 700 300 1024 768 >/dev/null
     sleep 0.8
-    "$clicker" --move-only 760 434 1024 768 >/dev/null; sleep 0.3
-    "$clicker" 760 434 1024 768 >/dev/null
+    "$clicker" --move-only 760 370 1024 768 >/dev/null; sleep 1.0
+    "$clicker" --move-only 640 370 1024 768 >/dev/null; sleep 0.3
+    "$clicker" --move-only 620 392 1024 768 >/dev/null; sleep 0.3
+    "$clicker" 620 392 1024 768 >/dev/null
     count=0
     while [ ! -f "$XDG_DESKTOP_DIR/New Text Document.txt" ] && [ "$count" -lt 40 ]; do
         count=$((count + 1)); sleep 0.1
