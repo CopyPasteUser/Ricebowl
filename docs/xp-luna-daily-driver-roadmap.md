@@ -861,6 +861,98 @@ against the laptop's radios and keys.
   the compositor steps of the local CI receipt above; Sound and Wi-Fi popup,
   Thunar, touch and pen captures were not yet made.
 
+**Audit of what still feels unfinished (5 December 2026, read-only code and
+capture review, nothing run on the laptop).** Ranked; S/M/L is a rough effort
+guess. Items marked *owner* need a repository-owner decision.
+
+*Experience and polish*
+
+1. **HiDPI softness (L).** Only the Start menu renders at native scale on a
+   2560x1440 panel; the rest is an upscaled 1x buffer
+   (`docs/evidence/luna-p01-hidpi-20261201/`). Never checked on the laptop.
+2. **Tray popups are not Luna (M).** The volume card is beige with
+   "Lautstaerke / Helligkeit" columns XP never had; the Wi-Fi popup is a bare
+   list with a cut-off unavailable message; Bluetooth and the other balloons use
+   two different styles (`docs/evidence/luna-p11-german-20261202/`).
+3. **Balloons are rounded tooltips (M):** no icon, close mark or tail to the
+   tray in the captures seen.
+4. **Control Panel reads like a form, not an XP property sheet (M).** Full-width
+   combos, stacked greyed buttons, an almost empty Display page, the task pane
+   clipped at 768 px height, developer wording in the subtitle
+   (`settings.py:552`, `ui_catalog.py:104`).
+5. **Dialogs (S-M):** lowercase "x" close glyph in Turn Off; the dim overlay is
+   not visible in the captures although `luna_dim.rs` exists; disabled button
+   reasons only on hover.
+6. **Disabled Start entries give no reason (S):** My Pictures, My Music,
+   Printers and Faxes; a non-XP "Notifications" row; most MFU items share one
+   generic glyph.
+7. **Lock screen is a blue field with a ring (S)**, no user tile or hint; no
+   capture of the silhouette AP-7 claims.
+8. **Typography (S):** `settings.py:264,389` ask for Liberation Sans before
+   Tahoma, so Tahoma is not used by the Control Panel.
+9. **Not seen at all:** hover/pressed states of the taskbar, focus rings in the
+   Control Panel, the cursor theme, real login/logout and startup sounds, tray
+   popups with real audio and Wi-Fi state, touch behaviour.
+
+*Functionality*
+
+10. **No drag and drop from other apps (L).** `native_clipboard.rs:274` ignores
+    DnD events; a file from Thunar cannot be dropped onto the desktop, taskbar,
+    Quick Launch or Recycle Bin, and nothing can be dragged out. Only
+    icon-to-icon moves on the desktop work. Probably the biggest "feels
+    unfinished" cause.
+11. **No input-method environment for apps (M).** No ibus/fcitx5 and no
+    `GTK_IM_MODULE`/`QT_IM_MODULE`/`XMODIFIERS`; only RicePlate's own dialogs
+    handle IME.
+12. **No keyboard window snapping (S-M).** `luna_hotkeys.py:81-82` masks
+    Super+arrows without a replacement; the Luna `rc.xml` has no snapping
+    section.
+13. **No notification history (M).** A missed balloon is gone; Mako history is
+    only a read-only CLI bridge (`catalog.py:375`).
+14. **No taskbar window previews (M); Switch User absent by design (M);**
+    minimize/maximize animations are a labwc 0.7 platform limit.
+15. **Hard-wired helpers (S).** `foot`/`fuzzel` are bound directly and are hard
+    dependencies; no terminal default; `wlopm`, `slurp`, `wl-clipboard`,
+    `wlr-randr` and others are only `Recommends`. Alt+Print needs `slurp`.
+
+*Release and robustness*
+
+16. **The release gate cannot accept local-CI evidence (M, owner).**
+    `scripts/check_release_workflows.py:20-27` requires hosted Actions runs;
+    `check_release_contract.py:55-62` lets any later docs/evidence commit void
+    the sign-off. `.github/release-signoff-1.0.json` is still `pending`;
+    P3-1..P3-7 are NOT RUN.
+17. **No notification daemon in package dependencies (S).** `mako-notifier` is
+    in no `Depends`/`Recommends` (`packaging/wayland/control:7-8`); `session.py`
+    skips it silently, and session notices go out through `notify-send`.
+18. **Packaging unverified at HEAD (M).** `pkg-docker-install`,
+    `pkg-upgrade-rollback`, `mint-compat` BLOCKED (no Docker daemon); no
+    prebuilt .deb or apt repo; the XFCE installer has no uninstall.
+19. **Performance mostly unmeasured (M).** Startup, interaction latency and
+    battery have no harness; the soak harness is headless and not in any
+    workflow.
+20. **Accessibility (L).** No contrast or reduced-motion handling in the
+    native shell; "high contrast" only sets `GTK_THEME`; Orca and IME
+    acceptance open (`docs/sg5-text-input-atspi-acceptance.md:67`).
+21. **No first-run guidance (M):** nothing tells a first-login user about
+    Start, the Control Panel or the way back to XFCE.
+22. **No session log or support-bundle command (S-M);** docs point at
+    `journalctl`.
+23. **Language coverage (S-M).** German and English only; session notices are
+    English-only (`session_services.py:69,81`); Rust has no literal-scan test
+    like `tests/test_de_ui_catalog.py:70`.
+24. **Mockup-to-rice guide is scattered (M)** across `WAYLAND_SESSION.md`
+    (lines 521, 676, 740, 1972); `RICEBOWL_DE_ROADMAP.md:2257` is still open.
+25. **Security docs and fuzzing (S-M).** No robustness test for pack
+    font/PNG parsing; `SECURITY.md` has no Wayland or rice-pack threat model.
+
+*Stale documents to correct (S)*: `docs/luna-daily-driver-audit.md` (says
+Luna is unreachable on first run), `docs/laptop-trial-plan.md:44-45`,
+`WAYLAND_XP_LUNA_PARITY.md:16` (Recent documents "not implemented"),
+`DESKTOP_ENVIRONMENT_STATUS.md` (10 November), `WAYLAND_SESSION.md:2103-2116`
+(Waybar-era), `CHANGELOG.md` (nothing since 11 November),
+`RELEASE_1_0_GATES.md:166-190` (hosted attestation).
+
 **Platform differences that are not bugs** (details in §4): Alt+Tab stays
 labwc's text list; titlebars are a flat colour with no gradient and no app icon;
 CSD apps (GTK4/libadwaita, browsers) keep their own decorations; windows are
