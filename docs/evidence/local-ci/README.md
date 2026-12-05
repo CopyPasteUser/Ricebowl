@@ -145,6 +145,24 @@ and the frame probe timed out. Every strict assertion is unchanged; the
 container's PipeWire/WirePlumber/GStreamer stack is sufficient (receipt:
 real `PORTAL_FRAME_OK` 1280x720 BGRx frame, `PORTAL_STRICT_OK`).
 
+Container notes (nspawn root without systemd):
+
+- `portal-strict-frame` needs the empty `/run/systemd/{seats,sessions,users,machines}`
+  directories: WirePlumber 0.4's logind monitor fails with ENOENT without them and
+  the private session manager exits ("PORTAL_SETUP_FAIL: private WirePlumber
+  session manager exited"). Hosted runners boot systemd, which creates them;
+  `local_ci.py` creates them as root only when `/run/systemd/system` is absent.
+- `portal-gpu-frame` needs a render node the CI user can really open. With
+  `systemd-nspawn --bind=/dev/dri` also pass `--property='DeviceAllow=char-drm rw'`
+  (without it the open fails with EPERM although the node is visible; the `drm`
+  preflight now opens it read-write and reports BLOCKED). `local_ci.py` adds the CI
+  user to a container-local group with the node's gid. With a real i915 node the
+  step's forced-software Mesa environment is refused by libEGL (labwc never starts),
+  and without it the real-GPU ScreenCast stream does not deliver a frame in the
+  container (PipeWire "target not found"): the step stays FAIL there, honestly. It
+  is dispatch-only and never gates `complete`; a real-GPU result is hardware
+  evidence to be recorded separately.
+
 Workflow steps that are **not** translated (and why) are printed by `--list`
 and enforced by `tests/test_local_ci.py`: apt installs and apt-mirror rewrites,
 the hosted GitHub Release creation, sigstore attestations, the SG6 compare/attest
