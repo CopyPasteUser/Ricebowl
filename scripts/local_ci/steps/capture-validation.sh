@@ -246,9 +246,22 @@ for suffix, width, height in (
     regions = {region['id']: region for region in report['regions']}
     assert not report['layout_issues'], (suffix, report['layout_issues'])
     assert regions['desktop']['changed_pixels'] > 10000, (suffix, regions)
-    # Only the menu should appear. Clock ticks may change a few
-    # panel glyphs between the two real-time captures.
-    assert regions['panel']['changed_pixel_ratio'] < 0.03, (suffix, regions)
+    # Only the menu should appear. Clock ticks may change a few panel glyphs
+    # between the two real-time captures. The Start button itself legitimately
+    # changes (pressed state, and the pointer arrow when the menu was opened by a
+    # click), which is up to 4% of a 1024 px panel on its own; so the rest of the
+    # taskbar (right of the 130 logical px Start cluster) must stay under 3%.
+    # In a scale-125 capture the same cluster is 1.25x wider and taller.
+    factor = 1.25 if suffix == 'scale-125' else 1
+    taskbar_box = (round(130 * factor), height - round(30 * factor), width, height)
+    with Image.open(before) as closed_image, Image.open(after) as opened_image:
+        closed_bar = closed_image.convert('RGB').crop(taskbar_box)
+        opened_bar = opened_image.convert('RGB').crop(taskbar_box)
+        bar_changed = sum(
+            max(abs(x - y) for x, y in zip(a, b)) > 24
+            for a, b in zip(closed_bar.getdata(), opened_bar.getdata()))
+    assert bar_changed < 0.03 * closed_bar.width * closed_bar.height, \
+        (suffix, bar_changed, regions['panel'])
     visual_reviews.append({
         'geometry': suffix,
         'reference': before.name,
