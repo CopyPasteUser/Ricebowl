@@ -37,6 +37,7 @@ expected = {
     'appearance-v10': (1366, 768, 1),
     'xp-luna-columns': (1366, 768, 1),
     'xp-luna-default-icons': (1366, 768, 1),
+    'xp-luna-original-icons': (1366, 768, 1),
     'xp-luna-columns-menu': (1366, 768, 1),
     'xp-luna-font-menu': (1366, 768, 1),
     'xp-luna-columns-calendar': (1366, 768, 1),
@@ -125,16 +126,19 @@ with Image.open(directory / 'xp-luna-columns.png') as closed_image, \
     menu_pixels = sum(a != b for a, b in zip(closed.getdata(), opened.getdata()))
     assert menu_pixels > 10000, \
         f'Native Luna menu missing after output configure: {menu_pixels}'
-with Image.open(directory / 'xp-luna-default-icons.png') as original_image, \
-     Image.open(directory / 'xp-luna-columns.png') as luna_image:
-    # Compare the actual Programs shortcut (second desktop column).
-    # The first shortcut now opens My Computer and intentionally has
-    # the same native artwork in both variants. Programs alone changes
-    # from default to original Luna artwork; keep the pixel threshold.
-    region = (164, 92, 212, 140)
-    original = original_image.convert('RGB').crop(region)
+with Image.open(directory / 'xp-luna-default-icons.png') as default_image, \
+     Image.open(directory / 'xp-luna-original-icons.png') as luna_image:
+    # artwork.icons only skins a desktop icon whose action is applications,
+    # terminal or lock, and the shipped Luna desktop has none, so the smoke
+    # adds one Programs icon (action applications) to the shipped recipe in both
+    # variants; they differ only in builtin versus original builtin-luna
+    # artwork, and share the Luna shell (same recipe id). Keep the threshold.
+    # Programs is the sixth icon of the single desktop column (the 112x96 grid
+    # puts it at y=488); the region below contains no other desktop element.
+    region = (0, 480, 130, 590)
+    default = default_image.convert('RGB').crop(region)
     luna = luna_image.convert('RGB').crop(region)
-    icon_changed = sum(a != b for a, b in zip(original.getdata(), luna.getdata()))
+    icon_changed = sum(a != b for a, b in zip(default.getdata(), luna.getdata()))
 assert icon_changed > 600, \
     f'Original Luna pictogram not visible on real compositor: {icon_changed}'
 with Image.open(directory / 'xp-luna-columns-menu.png') as base_image, \

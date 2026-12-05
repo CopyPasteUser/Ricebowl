@@ -33,8 +33,9 @@ provider="$root/scripts/fixtures/sg1_sni_provider.py"
 for command in dbus-run-session labwc wlr-randr wtype grim foot gdbus timeout ps; do
     command -v "$command" >/dev/null || { echo "Missing $command" >&2; exit 77; }
 done
-test -x "$native" && test -x "$clicker" && test -x "$probe" || {
-    echo "Build riceplate-native, riceplate_focus_probe and wayland_pointer_click first" >&2
+dnd_bin="$root/components/riceplate-wayland/target/release/examples/wayland_dnd_source"
+test -x "$native" && test -x "$clicker" && test -x "$probe" && test -x "$dnd_bin" || {
+    echo "Build riceplate-native, riceplate_focus_probe, wayland_pointer_click and wayland_dnd_source first" >&2
     exit 77
 }
 /usr/bin/python3 -c 'import gi; from gi.repository import Gio, GLib; from PIL import Image; import pyatspi' || exit 77
@@ -58,14 +59,14 @@ chmod 0600 "$runtime/luna.json"
 export XDG_CONFIG_HOME="$runtime/config"
 mkdir -m 0700 "$XDG_CONFIG_HOME"
 
-compositor= plate= keyboard_keeper= client= provider_pid= thief=
+compositor= plate= keyboard_keeper= client= provider_pid= thief= dnd_src=
 cleanup() {
     # Gallery aid: SG1I_KEEP_DIR also keeps the real frames of a passing run.
     [ -z "${SG1I_KEEP_DIR:-}" ] || cp "$runtime"/*.png "$SG1I_KEEP_DIR"/ 2>/dev/null || :
-    for pid in "$thief" "$provider_pid" "$client" "$plate" "$keyboard_keeper" "$compositor"; do
+    for pid in "$dnd_src" "$thief" "$provider_pid" "$client" "$plate" "$keyboard_keeper" "$compositor"; do
         [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
     done
-    for pid in "$thief" "$provider_pid" "$client" "$plate" "$keyboard_keeper" "$compositor"; do
+    for pid in "$dnd_src" "$thief" "$provider_pid" "$client" "$plate" "$keyboard_keeper" "$compositor"; do
         [ -z "$pid" ] || wait "$pid" 2>/dev/null || :
     done
 }
@@ -655,12 +656,21 @@ notice_probe() { timeout -k 2s 25s /usr/bin/python3 "$root/scripts/sg1_notice_pr
 # The notice is the 248x70 overlay at the top right of a 1366-wide output.
 notice_changed() { region_changed "$1" "$2" 1102 16 248 70; }
 notice_accent() {
+    # Prints a count >= 200 when the notice carries the error accent. A plain
+    # panel paints a 4 px error stripe down its left edge; the XP Luna balloon
+    # paints a 2 px error-red border (the top edge is sampled) AND a red "!"
+    # icon (a status balloon has a black border and a blue "i", so it never
+    # counts).
     /usr/bin/python3 - "$1" <<'PY'
 from PIL import Image
 import sys
+STRIPE, BALLOON = (178, 48, 46), (204, 0, 0)
 with Image.open(sys.argv[1]) as im:
-    bar = im.convert("RGB").crop((1102, 16, 1106, 86))
-    print(sum(1 for p in bar.getdata() if p == (178, 48, 46)))
+    rgb = im.convert("RGB")
+    stripe = sum(1 for p in rgb.crop((1102, 16, 1106, 86)).getdata() if p == STRIPE)
+    border = sum(1 for p in rgb.crop((1110, 16, 1342, 18)).getdata() if p == BALLOON)
+    icon = sum(1 for p in rgb.crop((1114, 37, 1142, 65)).getdata() if p == BALLOON)
+    print(stripe if stripe >= 200 else (border if icon >= 150 else 0))
 PY
 }
 # expect_notice "Exact text" BASELINE.png: painted (error accent) AND exposed
@@ -714,6 +724,33 @@ start_full() {
 start_search() {
     "$clicker" 35 748 1366 768 >/dev/null; sleep .3
     wtype -k slash -d 50 "$1" -s 350 -k Return
+}
+drag_no=0
+# notice_drag EXPECT URI...: a separate wayland_dnd_source window starts a real
+# text/uri-list drag (compositor press serial) and the wlr virtual pointer drops
+# it on the empty Luna desktop; EXPECT is how the source must see it end
+# (finished once the drop was taken, cancelled when it was refused).
+notice_drag() {
+    expect=$1; shift
+    drag_no=$((drag_no + 1)); dlog=$runtime/dnd-src-$drag_no.log
+    "$clicker" --move-only 1300 10 1366 768 >/dev/null; sleep .3
+    "$dnd_bin" --actions copy "$@" >"$dlog" 2>&1 &
+    dnd_src=$!
+    wait_count "$dlog" 'dnd-source: ready' 1 100 || fail "drop: the source window never became ready"
+    # Window placement is the compositor policy: probe until the pointer is in it.
+    px= py=
+    for point in "683 384" "400 250" "300 200" "800 300" "200 120"; do
+        set -- $point
+        "$clicker" --move-only "$1" "$2" 1366 768 >/dev/null; sleep .35
+        if grep -qF 'pointer-enter' "$dlog"; then px=$1 py=$2; break; fi
+    done
+    [ -n "$px" ] || fail "drop: the pointer never entered the source window"
+    WAYLAND_CLICK_DRAG_HOLD_MS=800 "$clicker" --drag-to 1000 600 "$px" "$py" 1366 768 \
+        >"$runtime/dnd-drag-$drag_no.log" 2>&1 || fail "drop: the virtual pointer drag failed"
+    wait_count "$dlog" 'dnd-source: drag-started' 1 50 || fail "drop: the source never started a drag"
+    wait_count "$dlog" "dnd-source: $expect" 1 100 || fail "drop: the source did not see the drop $expect"
+    wait "$dnd_src" 2>/dev/null || :
+    dnd_src=
 }
 stage_notices() {
     set_mode 1366x768
@@ -832,6 +869,42 @@ WITNESS
     kill -0 "$plate" || fail "luna: RicePlate died"
     stop_plate
     echo "SG1 luna: failed app launch and failed Settings provider show a generic pixel + AT-SPI alert notice, Escape dismisses, no replay; Run keeps its dialog with a visible notice for a missing/denied program and runs a valid one once PASS"
+
+    # ---- Luna: a failed drop onto the desktop canvas (DropFiles) ------------
+    # A real, separate Wayland client starts a text/uri-list drag and the
+    # virtual pointer carries it onto the empty desktop. (a) A refused payload
+    # (a symlink) and (b) a copy helper that exits 1 each raise the generic
+    # notice, painted and exposed to AT-SPI, and clear; (c) a copy that
+    # succeeds raises none. Nothing is replayed.
+    mkdir -m 0700 "$runtime/drop-src"
+    printf secret >"$runtime/drop-src/target.txt"
+    ln -s "$runtime/drop-src/target.txt" "$runtime/drop-src/link.txt"
+    printf hello >"$runtime/drop-src/report.txt"
+    log=$runtime/plate-notice-luna-drop.log
+    echo ok >"$SG1I_GIO_MODE"
+    : >"$SG1I_GIO_LOG"
+    renew_keyboard_seat
+    start_full "$runtime/luna.json" "$log" "PATH=$runtime/shims:$PATH" RICEBOWL_DE_TRACE_DND=1
+    grim "$runtime/notice-base-drop.png"
+    notice_probe absent 4 >/dev/null || fail "luna: an alert is exposed before any drop"
+    notice_drag cancelled "file://$runtime/drop-src/link.txt"
+    wait_count "$log" 'dropped files refused: Symlink' 1 40 || fail "luna: the refused symlink drop was not logged"
+    expect_notice 'Desktop: Could not copy items' "$runtime/notice-base-drop.png"
+    [ "$(count_lines "$SG1I_GIO_LOG" 'gio copy')" = 0 ] || fail "luna: a refused drop still ran a copy"
+    expect_notice_clears "$runtime/notice-base-drop.png"
+    echo fail >"$SG1I_GIO_MODE"
+    notice_drag finished "file://$runtime/drop-src/report.txt"
+    wait_count "$SG1I_GIO_LOG" 'gio copy -- ' 1 40 || fail "luna: the drop never reached the copy helper"
+    expect_notice 'Desktop: Could not copy items' "$runtime/notice-base-drop.png"
+    [ "$(count_lines "$SG1I_GIO_LOG" 'gio copy')" = 1 ] || fail "luna: a failed copy was replayed"
+    expect_notice_clears "$runtime/notice-base-drop.png"
+    echo ok >"$SG1I_GIO_MODE"
+    notice_drag finished "file://$runtime/drop-src/report.txt"
+    wait_count "$SG1I_GIO_LOG" 'gio copy -- ' 2 40 || fail "luna: the recovered drop never reached the copy helper"
+    expect_no_notice "$runtime/notice-base-drop.png"
+    kill -0 "$plate" || fail "luna: RicePlate died on a failed drop"
+    stop_plate
+    echo "SG1 luna: a refused drop and a failing copy show the generic Desktop notice (pixels + AT-SPI alert) and clear, a working drop shows none PASS"
 
     # ---- Luna with providers absent (spawn error): same notice -------------
     log=$runtime/plate-notice-luna-absent.log

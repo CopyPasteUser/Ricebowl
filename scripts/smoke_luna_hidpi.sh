@@ -17,7 +17,7 @@ native="$root/components/riceplate-wayland/target/release/riceplate-native"
 clicker="$root/components/riceplate-wayland/target/release/examples/wayland_pointer_click"
 test -x "$native" && test -x "$clicker" || { echo 'Build native RicePlate first' >&2; exit 1; }
 labwc_bin=${LABWC_BIN:-$(command -v labwc)} || { echo 'labwc is required' >&2; exit 1; }
-for tool in grim wlr-randr wtype foot; do
+for tool in grim wlr-randr wtype foot cc; do
     command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 1; }
 done
 out=${1:-"$root/dist/riceplate-native-preview"}
@@ -30,6 +30,12 @@ export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
 export RICEBOWL_DE_NESTED=0 RICEBOWL_DE_TRACE_TRAY=1 RICEBOWL_DE_TRACE_WINDOWS=1
 export RICEBOWL_DE_TRACE_MENU=1 RICEBOWL_DE_TRACE_DESKTOP=1 RICEBOWL_DE_TRACE_SCALE=1
 export RICEBOWL_DE_TRACE_ICONS=1
+# The taskbar clock shows the same digits in every capture and on every run: the
+# edge sharpness of a clock string at a fractional scale depends on its glyphs
+# (measured 72-88% of the 1x reference over the day for the very same
+# renderer), so a live clock would make the gate depend on the time of day. Only
+# the RicePlate process gets the frozen wall clock (10:30 AM, 2026-12-05 UTC).
+cc -shared -fPIC -o "$runtime/fixed_clock.so" "$root/scripts/fixed_clock_shim.c" -ldl
 cp "$root/examples/wayland/xp-luna-columns.json" "$runtime/luna.json"
 chmod 0600 "$runtime/luna.json"
 python3 - "$root" "$runtime" <<'PY'
@@ -91,7 +97,8 @@ dbus-run-session -- sh -eu -c '
 
     start_plate() {
         : > "$runtime/native.log"
-        "$native" --recipe "$runtime/luna.json" >>"$runtime/native.log" 2>&1 &
+        env LD_PRELOAD="$runtime/fixed_clock.so" TZ=UTC RICEBOWL_TEST_FIXED_EPOCH=1796466600 \
+            "$native" --recipe "$runtime/luna.json" >>"$runtime/native.log" 2>&1 &
         plate=$!
         n=0
         until [ -S "$runtime/riceplate-luna-desktop.sock" ] && [ "$(count_log "desktop layout icons=")" -ge 1 ]; do

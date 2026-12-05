@@ -171,11 +171,16 @@ class InteractionSmokeContractTests(unittest.TestCase):
         src = ROOT / "components/riceplate-wayland/src"
         osd = (src / "osd.rs").read_text(encoding="utf-8")
         main = (src / "main.rs").read_text(encoding="utf-8")
+        dnd = (src / "dnd_wayland.rs").read_text(encoding="utf-8")
         variants = re.findall(r"^\s+(\w+),$", osd[osd.index("pub enum Failure {"):
                                                   osd.index("impl Failure {")], re.M)
-        self.assertEqual(len(variants), 9, variants)
+        # The enum, the test-only ALL table and this contract move together: a
+        # new category fails here until the smoke genuinely exercises it.
+        declared = int(re.search(r"ALL: \[Self; (\d+)\]", osd).group(1))
+        self.assertEqual(len(variants), declared, variants)
+        self.assertEqual(len(variants), 10, variants)
         for variant in variants:
-            self.assertIn(f"osd::Failure::{variant}", main, variant)
+            self.assertIn(f"osd::Failure::{variant}", main + dnd, variant)
         english = {
             m[0]: f"{m[1]}: {m[2]}" for m in re.findall(
                 r'Self::(\w+) => \(\s*lang\.label\("([^"]+)", "[^"]+"\),\s*'
@@ -184,6 +189,21 @@ class InteractionSmokeContractTests(unittest.TestCase):
         for variant, text in english.items():
             if variant != "Command":
                 self.assertIn(f"'{text}'", self.source, f"{variant}: {text}")
+        # DropFiles is raised by the desktop drag-and-drop path (a refused
+        # payload, a payload that cannot be read, a failing copy helper), and the
+        # smoke drives all of it with a real separate drag-source client: a
+        # refused symlink drop and a failing copy each paint the notice and
+        # expose the alert, and a working copy raises none.
+        self.assertGreaterEqual(dnd.count("osd::Failure::DropFiles"), 3)
+        for needle in ('wayland_dnd_source', 'notice_drag cancelled "file://',
+                       'notice_drag finished "file://', "dropped files refused: Symlink",
+                       "gio copy -- ", "'Desktop: Could not copy items'",
+                       "expect_no_notice"):
+            self.assertIn(needle, self.source, needle)
+        # The accent check must accept the plain stripe AND the Luna balloon's
+        # error-red border plus red icon, and never a black-bordered status balloon.
+        self.assertIn("STRIPE, BALLOON = (178, 48, 46), (204, 0, 0)", self.source)
+        self.assertIn("0xffcc_0000", main)
         # The surface is the AT-SPI alert the probe looks for, never a log line.
         self.assertIn("AccessibleRole::Alert", main)
         self.assertIn("pyatspi.ROLE_NOTIFICATION",

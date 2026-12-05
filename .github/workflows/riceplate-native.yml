@@ -319,6 +319,8 @@ jobs:
             --example wayland_pointer_click
           cargo build --locked --release --manifest-path components/riceplate-wayland/Cargo.toml \
             --example wayland_ime_v2_client
+          cargo build --locked --release --manifest-path components/riceplate-wayland/Cargo.toml \
+            --example wayland_dnd_source
           sh -n scripts/smoke_riceplate_native.sh
           sh -n scripts/smoke_sg1_sni_labwc.sh
           sh -n scripts/smoke_sg1_window_recovery_labwc.sh

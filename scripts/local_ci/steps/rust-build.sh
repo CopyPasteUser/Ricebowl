@@ -7,3 +7,5 @@ cargo build --locked --release --manifest-path components/riceplate-wayland/Carg
   --example wayland_pointer_click
 cargo build --locked --release --manifest-path components/riceplate-wayland/Cargo.toml \
   --example wayland_ime_v2_client
+cargo build --locked --release --manifest-path components/riceplate-wayland/Cargo.toml \
+  --example wayland_dnd_source

@@ -9,7 +9,9 @@
     reference (85% at an integer scale; 75% at a fractional one, where
     glyphs rasterized at e.g. 19.5 px have more partial-coverage edges than
     13 px ones) or not clearly (1.5x) above the 1x reference upscaled the way
-    the compositor would upscale a 1x buffer.
+    the compositor would upscale a 1x buffer. The clock string itself moves the
+    ratio (72-88% over a day at 1.5x), so smoke_luna_hidpi.sh freezes the
+    RicePlate wall clock; the thresholds are not relaxed.
 ``changed BEFORE AFTER SCALE X Y W H``
     The logical rectangle (in physical pixels at SCALE) changed.
 """
