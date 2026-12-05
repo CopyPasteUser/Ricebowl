@@ -820,8 +820,8 @@ needs P3-1..P3-7 below to be PASS on the ThinkPad.
 (P2-9, the Alt+Tab icon grid, is deliberately deferred). This says "implemented
 and tested in software", not "works on the laptop".
 
-**Local CI (exact commit).** Receipt `docs/evidence/local-ci/835f86417a64/` (commit `835f8641`, 5 December 2026):
-**86 PASS, 2 FAIL, 3 BLOCKED, `complete=false`.** Run in a clean Ubuntu 24.04
+**Local CI (exact commit).** Receipt `docs/evidence/local-ci/a8f2f7f8e055/` (commit `a8f2f7f8`, 5 December 2026):
+**87 PASS, 2 FAIL, 3 BLOCKED of 92 steps, `complete=false`.** Run in a clean Ubuntu 24.04
 systemd-nspawn root (debootstrap + `scripts/local_ci/provision*.sh`) on the
 ThinkPad, because the Docker daemon is not available and a desktop host
 contaminates the compositor smokes (GVfs, `systemd-coredump`, a live X0).
@@ -830,9 +830,8 @@ daemon). FAIL, open work: `creator-handoff-render` (visual references need the
 repository owner's re-approval, not re-approved here) and `portal-gpu-frame`
 (on the real i915 render node the ScreenCast stream delivers no frame; the step
 is dispatch-only and does not gate `complete`). History: `7f96d2b4` 52 PASS /
-22 FAIL / 17 BLOCKED, `f6a62e17` 72/15/4, `25ecfa33` 81/7/3, `835f8641` 86/2/3.
-The `luna-hidpi` clock check depended on the digits on screen (72-88 % at
-scale 1.5); the smoke now freezes the wall clock with a test-only preload shim.
+22 FAIL / 17 BLOCKED, `f6a62e17` 72/15/4, `25ecfa33` 81/7/3, `835f8641` 86/2/3,
+`a8f2f7f8` 87/2/3 (the new `luna-dnd` step is the 92nd).
 This is **not** a complete receipt and not a release approval.
 
 **Measured** (headless labwc 0.7.1, no hardware; see §1, P0-1 and P2-1 status
