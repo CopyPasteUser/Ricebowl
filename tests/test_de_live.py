@@ -322,6 +322,34 @@ class LiveRiceTests(unittest.TestCase):
         self.assertEqual(recipes.current_selection(), ("classic", "chrome"))
         self.assertIsNone(live_recovery.read())
 
+    def test_state_less_first_login_rice_is_the_persisted_rollback_target(self):
+        """A profile with no saved selection reads as classic, but the session started on
+        another rice (the first-login default): its next-login undo must name that rice."""
+        env = dict(self.env, RICEBOWL_DE_RECIPE="chrome", RICEBOWL_DE_NESTED="0")
+        self.assertIsNone(recipes.selected_recipe())
+        wallpaper = FakeProcess()
+        controller = _LiveSwitch(
+            env=env, mode="native", which=self.tools.get,
+            spawn=lambda command, **kwargs: FakeProcess(), cleanup=self.cleanup_stack,
+            initial_panel=FakeProcess(), initial_wallpaper=wallpaper,
+            background=[wallpaper], frame_readiness=False)
+        self.assertEqual(controller.implicit_selection, "chrome")
+        self.assertEqual(recipes.current_selection(), ("classic", None))   # nothing written yet
+        with mock.patch.object(controller, "_reconfigure"):
+            changed = controller.handle({"action": "apply", "recipe": "classic",
+                                         "sha256": staging._hash("classic"), "expected": "chrome"})
+            self.assertEqual((changed["active"], changed["previous"]), ("classic", "chrome"))
+            self.assertEqual(recipes.current_selection(), ("classic", "chrome"))
+            restored = controller.handle({"action": "restore", "recipe": None, "sha256": None,
+                                          "expected": "classic"})
+        self.assertEqual((restored["active"], restored["previous"]), ("chrome", "classic"))
+        self.assertEqual(recipes.current_selection(), ("chrome", "classic"))
+
+    def test_state_less_classic_login_keeps_classic_as_the_rollback_target(self):
+        self.assertEqual(self.controller.implicit_selection, "classic")
+        self.change("apply", "chrome", staging._hash("chrome"))
+        self.assertEqual(recipes.current_selection(), ("chrome", "classic"))
+
     def test_process_killed_after_selection_write_is_recovered_at_next_login(self):
         original = recipes._selection_snapshot()
         genuine = recipes.change_selection

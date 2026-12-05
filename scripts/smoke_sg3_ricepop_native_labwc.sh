@@ -19,8 +19,12 @@
 #           fullscreen GTK window beneath), rendered-text/localization matrix.
 #   luna-de       fresh Luna panel started with LC_ALL=de_DE.UTF-8: German OSD labels
 #                 (volume and brightness).
-#   luna-nofonts  fresh Luna panel with RICEBOWL_SYSTEM_FONT_FALLBACK=0: the
-#                 visible '?' replacement for scripts without a system font.
+#   luna-nofonts  fresh Luna panel with RICEBOWL_SYSTEM_FONT_FALLBACK=0 on the bundled
+#                 Liberation face (RICEBOWL_START_FONT=liberation): the visible '?'
+#                 replacement for scripts without a system font. The installed Wine
+#                 Tahoma (fonts-wine) is the Luna primary face and itself covers
+#                 Arabic, so it is opted out here; otherwise Arabic would draw real
+#                 glyphs and the phase would not prove the fallback kill switch.
 #   (A panel restart inside one compositor session stops receiving keyboard
 #   focus after the first replacement, hence one compositor per variant.)
 #   chrome  Centered minimal shelf: no native inbox by design; volume OSD and
@@ -32,7 +36,7 @@ mode=${1:-luna}
 case "$mode" in
     luna|chrome) rice=$mode; plate_env="" ;;
     luna-de) rice=luna; plate_env="LC_ALL=de_DE.UTF-8" ;;
-    luna-nofonts) rice=luna; plate_env="RICEBOWL_SYSTEM_FONT_FALLBACK=0" ;;
+    luna-nofonts) rice=luna; plate_env="RICEBOWL_SYSTEM_FONT_FALLBACK=0 RICEBOWL_START_FONT=liberation" ;;
     *) echo "usage: $0 [luna|chrome|luna-de|luna-nofonts]" >&2; exit 2 ;;
 esac
 export SG3_MODE=$mode SG3_PLATE_ENV=$plate_env

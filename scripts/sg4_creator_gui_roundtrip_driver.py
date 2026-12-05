@@ -896,6 +896,8 @@ def profile_files() -> dict[str, str]:
     files = {}
     for path in sorted(base.rglob("*")):
         relative = str(path.relative_to(base))
+        if relative.startswith("home/.cache/fontconfig"):
+            continue        # regenerable cache of any text rendering in a clean container, not state
         if path.is_symlink():
             files[relative] = "symlink:" + os.readlink(path)
         elif path.is_file():
@@ -910,8 +912,32 @@ def owned_runtime_entries(runtime_dir: Path) -> list[str]:
                   if p.name.startswith(("ricebowl", "wayland-")))
 
 
+# A fresh full login (no saved selection) comes up on the first-login default, XP Luna
+# (macrice.de.session.FIRST_LOGIN_RECIPE); it is the baseline the login phases apply from and
+# restore to. The nested classic baseline of the apply phase is unaffected.
+BASE = "xp-luna-columns"
 LOGIN_STATE = RUNTIME / "login-state.json"
 LOGIN_PROFILE_FILES = ("config/ricebowl/recipes/.active-recipe", "config/ricebowl/recipes/.active-recipe.lock")
+
+
+# The XP Luna baseline is not a static picture: a RicePop balloon (the honest "administrator
+# prompts cannot be answered" notice) floats above the tray for a few seconds, the clock ticks and
+# the window button of the open Creator toggles its focus frame. Compare the taskbar itself and
+# blank exactly those two spots (the window-button list and the clock) in both frames.
+BASELINE_BOX = (0, APPLY_H - 30, APPLY_W, APPLY_H)
+BASELINE_MASKS = ((200, APPLY_H - 30, 380, APPLY_H), (APPLY_W - 80, APPLY_H - 30, APPLY_W, APPLY_H))
+
+
+def baseline_strip_changed(before) -> float:
+    from PIL import ImageDraw
+    after = shot("strip")
+    frames = []
+    for frame in (before, after):
+        frame = frame.copy()
+        for box in BASELINE_MASKS:
+            ImageDraw.Draw(frame).rectangle(box, fill=(0, 0, 0))
+        frames.append(frame)
+    return changed_fraction(frames[0], frames[1], BASELINE_BOX)
 
 
 def login_prologue() -> tuple[int, dict, dict]:
@@ -994,10 +1020,10 @@ def residue_check(files_before: dict, *, rice: str | None) -> None:
 def login_roundtrip() -> None:
     """Session 1: install, apply and restore through the real Creator, then log out."""
     session_pid, status, pids_before = login_prologue()
-    require(status["active"] == "classic" and not status["can_restore"], "fresh login: %r" % status)
+    require(status["active"] == BASE and not status["can_restore"], "fresh login: %r" % status)
     runtime_dir = Path(os.environ["XDG_RUNTIME_DIR"])
     selection_before = backend("session", "print(json.dumps(recipes.current_selection()))")
-    require(selection_before == ["classic", None], "fresh login selection is not classic: %r" % selection_before)
+    require(selection_before == ["classic", None], "fresh login has a saved selection: %r" % selection_before)  # state-less
     files_before = profile_files()
     require(owned_runtime_entries(runtime_dir), "no session runtime entries before the Creator")
 
@@ -1025,7 +1051,7 @@ def login_roundtrip() -> None:
 
     open_wayland_menu("Apply in Wayland…")
     dialog, detail = live_dialog("Apply this saved rice to Wayland?")
-    require(rice_id in detail and "Current rice: classic" in detail
+    require(rice_id in detail and "Current rice: %s" % BASE in detail
             and "The choice also persists for the next login." in detail and "nested" not in detail,
             "the apply dialog does not describe a persisting full-login apply: %r" % detail)
     act(one("push button", "Apply live", under=dialog), closes=True)
@@ -1033,7 +1059,7 @@ def login_roundtrip() -> None:
                     "apply status", 120, 0.5)
     require(done.startswith("Active Wayland rice: %s." % rice_id), "apply failed in the GUI: " + done)
     st = wait_active(rice_id, "supervisor on the applied rice")
-    require(st["previous"] == "classic" and st["panel"] == "native" and st["next_login_persisted"] is True,
+    require(st["previous"] == BASE and st["panel"] == "native" and st["next_login_persisted"] is True,
             "supervisor state after apply: %r" % st)
     time.sleep(1.0)
     now = runtime_processes()
@@ -1046,24 +1072,24 @@ def login_roundtrip() -> None:
                 k: named(now, k) for k in ("labwc", "mako", "swayidle")})
     require(len(named(now, "swaybg")) == 1 and named(now, "swaybg") != pids_before["swaybg"],
             "the wallpaper process was not replaced exactly once")
-    require(strip_changed(classic_panel) > 0.02, "the panel pixels equal classic after the apply")
+    require(baseline_strip_changed(classic_panel) > 0.02, "the panel pixels equal first-login after the apply")
     persisted = backend("session", "print(json.dumps(recipes.current_selection()))")
-    require(persisted == [rice_id, "classic"],
+    require(persisted == [rice_id, BASE],
             "the full-login apply did not persist the next-login selection: %r" % persisted)
     passed("login[roundtrip]: Creator Apply in Wayland (dialog says the choice persists for the next login) -> "
-           "%r; supervisor active=%s previous=classic; one new riceplate-native and one new swaybg, "
-           "labwc/Mako/swayidle pids unchanged; panel pixels differ from classic; next-login selection "
+           "%r; supervisor active=%s previous=first-login; one new riceplate-native and one new swaybg, "
+           "labwc/Mako/swayidle pids unchanged; panel pixels differ from first-login; next-login selection "
            "now %r" % (done[:48], rice_id, persisted))
 
     # --- restore through the GUI ---------------------------------------------------------------------
     open_wayland_menu("Restore previous rice…")
     dialog, detail = live_dialog("Restore the previous Wayland rice?")
-    require("Current: %s" % rice_id in detail and "Restore: classic" in detail, "restore dialog: %r" % detail)
+    require("Current: %s" % rice_id in detail and "Restore: %s" % BASE in detail, "restore dialog: %r" % detail)
     act(one("push button", "Restore live", under=dialog), closes=True)
-    restored = wait_for(lambda: label_text("Active Wayland rice: classic")
+    restored = wait_for(lambda: label_text("Active Wayland rice: %s" % BASE)
                         or label_text("Live change not confirmed"), "restore status", 120, 0.5)
-    require(restored.startswith("Active Wayland rice: classic."), "restore failed in the GUI: " + restored)
-    wait_active("classic", "supervisor on classic after restore")
+    require(restored.startswith("Active Wayland rice: %s." % BASE), "restore failed in the GUI: " + restored)
+    wait_active(BASE, "supervisor on first-login after restore")
     wait_for(lambda: native_shells(recipe_path) == 0, "the applied rice's native shell ends on restore", 30)
     time.sleep(1.0)
     now = runtime_processes()
@@ -1071,11 +1097,11 @@ def login_roundtrip() -> None:
             and named(now, "labwc") == pids_before["labwc"],
             "restore left a duplicate shell/wallpaper or restarted labwc: %r" % {
                 k: named(now, k) for k in ("riceplate-nativ", "swaybg", "labwc")})
-    require(strip_changed(classic_panel) < 0.02, "the restored panel differs from the original classic panel")
+    require(baseline_strip_changed(classic_panel) < 0.02, "the restored panel differs from the original first-login panel")
     selection_after = backend("session", "print(json.dumps(recipes.current_selection()))")
-    require(selection_after[0] == "classic", "the restore did not persist classic for the next login: %r" % selection_after)
-    passed("login[roundtrip]: Creator Restore previous rice -> %r; supervisor classic, native shell of %s gone, "
-           "one riceplate-native and one swaybg, panel pixels equal the original classic panel; next-login "
+    require(selection_after[0] == BASE, "the restore did not persist first-login for the next login: %r" % selection_after)
+    passed("login[roundtrip]: Creator Restore previous rice -> %r; supervisor first-login, native shell of %s gone, "
+           "one riceplate-native and one swaybg, panel pixels equal the original first-login panel; next-login "
            "selection back to %r (previous pointer %r kept for a rollback)" % (
                restored[:40], rice_id, selection_after[0], selection_after[1]))
     stop_creator()
@@ -1085,7 +1111,7 @@ def login_roundtrip() -> None:
     residue_check(files_before, rice=rice_id)
     passed("login[roundtrip]: logout (labwc --exit) ends the login: no labwc/riceplate-native/swaybg/Mako/"
            "swayidle process, no ricebowl-* or wayland-0 runtime entry; the profile holds only the installed rice, "
-           "its draft and the selection state (classic)")
+           "its draft and the selection state (first-login)")
 
 
 def login_persist() -> None:
@@ -1093,7 +1119,7 @@ def login_persist() -> None:
     session_pid, status, _pids = login_prologue()
     state = live_state()
     rice_id, recipe_path = state["rice_id"], state["recipe_path"]
-    require(status["active"] == "classic", "the next login after a restore is not classic: %r" % status)
+    require(status["active"] == BASE, "the next login after a restore is not first-login: %r" % status)
     require(native_shells(recipe_path) == 0, "a native shell of the installed rice is running before the apply")
     start_creator("session")
     act(one("push button", prefix=state["draft_name"]))          # reopen the saved draft
@@ -1112,7 +1138,7 @@ def login_persist() -> None:
     time.sleep(1.5)
     shot("login-applied")
     selection = backend("session", "print(json.dumps(recipes.current_selection()))")
-    require(selection == [rice_id, "classic"], "selection after the second apply: %r" % selection)
+    require(selection == [rice_id, BASE], "selection after the second apply: %r" % selection)
     logout(session_pid)
     require(not session_processes() and not owned_runtime_entries(Path(os.environ["XDG_RUNTIME_DIR"])),
             "residue after the logout of the applied session")
@@ -1125,8 +1151,8 @@ def login_relogin() -> None:
     session_pid, status, pids_before = login_prologue()
     state = live_state()
     rice_id, recipe_path = state["rice_id"], state["recipe_path"]
-    require(status["active"] == rice_id and status["previous"] == "classic" and status["can_restore"],
-            "the next login did not start on the applied rice with a classic rollback: %r" % status)
+    require(status["active"] == rice_id and status["previous"] == BASE and status["can_restore"],
+            "the next login did not start on the applied rice with a first-login rollback: %r" % status)
     time.sleep(1.5)
     require(native_shells(recipe_path) == 1 and len(named(runtime_processes(), "riceplate-nativ")) == 1,
             "the next login does not run exactly one native shell of %s" % rice_id)
@@ -1134,7 +1160,7 @@ def login_relogin() -> None:
     require(changed_fraction(saved_shot("login-applied"), applied_now,
                              (0, APPLY_H - 64, APPLY_W, APPLY_H)) < 0.02,
             "the next login's panel differs from the live-applied panel")
-    passed("login[relogin]: the next login starts on %s (supervisor active=%s previous=classic can_restore), "
+    passed("login[relogin]: the next login starts on %s (supervisor active=%s previous=first-login can_restore), "
            "exactly one native shell on that recipe, panel pixels equal the live-applied panel of the previous "
            "login" % (rice_id, rice_id))
     files_before = profile_files()
@@ -1143,22 +1169,22 @@ def login_relogin() -> None:
     classic_panel = saved_shot("login-classic")
     open_wayland_menu("Restore previous rice…")
     dialog, detail = live_dialog("Restore the previous Wayland rice?")
-    require("Current: %s" % rice_id in detail and "Restore: classic" in detail, "restore dialog: %r" % detail)
+    require("Current: %s" % rice_id in detail and "Restore: %s" % BASE in detail, "restore dialog: %r" % detail)
     act(one("push button", "Restore live", under=dialog), closes=True)
-    restored = wait_for(lambda: label_text("Active Wayland rice: classic")
+    restored = wait_for(lambda: label_text("Active Wayland rice: %s" % BASE)
                         or label_text("Live change not confirmed"), "restore status", 120, 0.5)
-    require(restored.startswith("Active Wayland rice: classic."), "restore failed in the GUI: " + restored)
-    wait_active("classic", "supervisor on classic after restore")
+    require(restored.startswith("Active Wayland rice: %s." % BASE), "restore failed in the GUI: " + restored)
+    wait_active(BASE, "supervisor on first-login after restore")
     wait_for(lambda: native_shells(recipe_path) == 0, "the applied rice's native shell ends on restore", 30)
     time.sleep(1.0)
-    require(strip_changed(classic_panel) < 0.02, "the restored panel differs from the original classic panel")
+    require(baseline_strip_changed(classic_panel) < 0.02, "the restored panel differs from the original first-login panel")
     selection = backend("session", "print(json.dumps(recipes.current_selection()))")
-    require(selection[0] == "classic", "the restore did not persist classic: %r" % selection)
+    require(selection[0] == BASE, "the restore did not persist first-login: %r" % selection)
     stop_creator()
     logout(session_pid)
     residue_check(files_before, rice=rice_id)
-    passed("login[relogin]: Creator Restore in the next login -> classic, native shell gone, panel pixels equal "
-           "the original classic panel; next-login selection %r; after the logout no process, no runtime entry "
+    passed("login[relogin]: Creator Restore in the next login -> first-login, native shell gone, panel pixels equal "
+           "the original first-login panel; next-login selection %r; after the logout no process, no runtime entry "
            "and no profile change beyond the selection state" % (selection[0],))
 
 

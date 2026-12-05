@@ -811,6 +811,16 @@ class _LiveSwitch:
             # A damaged saved selection must not kill the live supervisor too;
             # future applies still fail closed at the normal selection preflight.
             self.expected_selection, previous = self.active, None
+        # A state-less profile reads as classic, but a first full login really
+        # runs XP Luna: that, not classic, is the rice a later live apply and
+        # its next-login Restore must return to.
+        self.implicit_selection = "classic"
+        if not self.nested and self.active != "classic":
+            try:
+                if recipes.selected_recipe() is None:
+                    self.implicit_selection = self.active
+            except recipes.RecipeError:
+                pass
         if self.expected_selection == self.active and previous:
             try:
                 # On a fresh login, accept only a previously pinned private
@@ -1183,9 +1193,13 @@ class _LiveSwitch:
                 profile_original = self.profile.commit(prepared_profiles)
             if not self.nested:
                 selection_attempted = True
-                recipes.change_selection(token, expected_active=self.expected_selection,
-                                         expected_semantic_sha256=digest,
-                                         expected_selection_state=selection_before)
+                recipes.change_selection(
+                    token,
+                    expected_active=(self.implicit_selection if selection_before is None
+                                     else self.expected_selection),
+                    expected_semantic_sha256=digest,
+                    expected_selection_state=selection_before,
+                    implicit_active=self.implicit_selection)
             # A freshly painted candidate may crash during labwc reconfigure,
             # profile commit or durable preference writes. Recheck both owned
             # processes before publishing the new active recipe, otherwise a
@@ -1234,7 +1248,8 @@ class _LiveSwitch:
                     recovery_errors.append(f"labwc: {restore_error}")
             if selection_attempted and not isinstance(exc, recipes.SelectionStateConflict):
                 try:
-                    recipes._restore_failed_live_selection(token, digest, selection_before)
+                    recipes._restore_failed_live_selection(
+                        token, digest, selection_before, self.implicit_selection)
                 except (recipes.RecipeError, OSError) as restore_error:
                     recovery_errors.append(f"selection: {restore_error}")
             if not recovery_errors and pending_recovery is not None:

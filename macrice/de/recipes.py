@@ -1089,7 +1089,8 @@ def _selection_snapshot() -> dict[str, Any] | None:
 
 
 def _restore_failed_live_selection(token: str, digest: str,
-                                   before: dict[str, Any] | None) -> bool:
+                                   before: dict[str, Any] | None,
+                                   implicit_active: str = "classic") -> bool:
     """Undo only our completed selection write after a later durability error.
 
     A concurrent Creator stage must win: never overwrite any state other than
@@ -1107,7 +1108,7 @@ def _restore_failed_live_selection(token: str, digest: str,
         current = _read_selection(directory)
         if current == before:
             return False  # Selection write failed before the atomic replacement.
-        original = before["active"] if before else "classic"
+        original = before["active"] if before else implicit_active
         expected = {"schema_version": 2, "active": token, "previous": original,
                     "active_sha256": digest,
                     "previous_sha256": before.get("active_sha256") if before else None}
@@ -1161,8 +1162,13 @@ def change_selection(token: str | None = None, *, restore: bool = False,
                      expected_active: str | None = None,
                      expected_semantic_sha256: str | None = None,
                      expected_selection_state: dict[str, Any] | None | object =
-                     _UNGUARDED_SELECTION) -> tuple[str, str]:
+                     _UNGUARDED_SELECTION,
+                     implicit_active: str = "classic") -> tuple[str, str]:
     """Change only the *next* Wayland session's recipe, with one-level undo.
+
+    ``implicit_active`` is what a state-less profile means to the caller: the
+    rice that session really started on (the first-login default is XP Luna),
+    so the one-level undo points at it rather than at a rice the user never ran.
 
     The active compositor and every XFCE setting remain untouched. The
     collection lock serializes concurrent authors before reading/writing.
@@ -1192,7 +1198,7 @@ def change_selection(token: str | None = None, *, restore: bool = False,
             # Includes undo history and both pinned hashes, not only active ID.
             # This is known to happen before writing anything in this call.
             raise SelectionStateConflict("Next-login selection state changed during review")
-        active = state["active"] if state else "classic"
+        active = state["active"] if state else implicit_active
         if expected_active is not None and active != expected_active:
             raise SelectionConflict("Next-login rice selection changed; review the current state")
         if restore:
