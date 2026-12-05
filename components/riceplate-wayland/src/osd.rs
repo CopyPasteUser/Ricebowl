@@ -87,7 +87,7 @@ impl Failure {
             ),
             Self::DropFiles => (
                 lang.label("Desktop", "Desktop"),
-                lang.label("Could not copy dropped files", "Ablegen fehlgeschlagen"),
+                lang.label("Could not copy items", "Ablegen fehlgeschlagen"),
             ),
         };
         Notice {
