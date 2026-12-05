@@ -806,6 +806,30 @@ def install_proxy_ca() -> None:
             return
 
 
+def ensure_logind_state_dirs() -> list[str]:
+    """Create the empty systemd-logind state directories in a container without systemd.
+
+    WirePlumber 0.4 (Ubuntu 24.04) starts a logind monitor that fails with
+    ENOENT when /run/systemd/{seats,sessions,users,machines} are missing and
+    then quits, so the private session manager of portal-strict-frame cannot
+    run in a reaping-init nspawn root (hosted runners boot systemd, which
+    creates them).  Only done as root, only when systemd is not PID 1's
+    manager (no /run/systemd/system), never on a systemd host.  Returns the
+    directories created."""
+    if os.geteuid() != 0 or Path("/run/systemd/system").exists():
+        return []
+    created = []
+    for name in ("seats", "sessions", "users", "machines"):
+        path = Path("/run/systemd") / name
+        if not path.exists():
+            try:
+                path.mkdir(parents=True, mode=0o755)
+                created.append(str(path))
+            except OSError:
+                pass
+    return created
+
+
 def terminate_group(proc: subprocess.Popen, grace: float = 5.0) -> None:
     try:
         os.killpg(proc.pid, signal.SIGTERM)
@@ -907,6 +931,7 @@ WORK_DIR_NAME = "rbci-work"
 def execute(args: argparse.Namespace, repo: str, sha: str, commit_date: str, out: Path) -> int:
     ids, auto = select_steps(args.steps)
     install_proxy_ca()
+    ensure_logind_state_dirs()
     # A fixed work path, like the hosted runners' fixed checkout path: the
     # clone's absolute path ends up in build outputs (e.g. Rust panic
     # locations in riceplate-native), so a random temp directory would make

@@ -1245,6 +1245,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         icon_position_dirty: false,
         icon_outputs,
         menu_focused: false,
+        menu_focus_deadline: None,
         seat_assignments: seat_routing::SeatAssignments::default(),
         primary_output: None,
         primary_output_seen: false,
@@ -1740,6 +1741,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.desktop_keyboard_focus_lease
                 .pending_deadline()
                 .map(|at| at.saturating_duration_since(Instant::now())),
+            app.menu_focus_deadline
+                .map(|at| at.saturating_duration_since(Instant::now())),
             app.primary_output_handoff
                 .deadline()
                 .map(|at| at.saturating_duration_since(Instant::now())),
@@ -1777,6 +1780,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         app.process_touch_timer(&qh);
         app.process_clipboard_paste(&qh);
         app.process_menu_hover(&qh);
+        app.escalate_menu_keyboard();
         // Only a genuinely unbound primary needs a mirror after the bounded
         // leave/enter handoff. Avoid creating and immediately destroying
         // focusable mirror panels during ordinary compositor reconfiguration.
@@ -2676,6 +2680,9 @@ struct RicePlate {
     icon_position_dirty: bool,
     icon_outputs: icon_positions::OutputPositions,
     menu_focused: bool,
+    /// Keyboard-opened Start menu: when to check that the compositor gave it
+    /// the keyboard (see `input_core::menu_needs_exclusive_keyboard`).
+    menu_focus_deadline: Option<Instant>,
     seat_assignments: seat_routing::SeatAssignments<wl_seat::WlSeat>,
     primary_output: Option<wl_output::WlOutput>,
     primary_output_seen: bool,
@@ -5268,7 +5275,10 @@ impl RicePlate {
             Request::Explorer => self.activate_action("computer", qh),
             // LX8: Ctrl+Esc toggles the real Start menu; Ctrl+Alt+F opens it on
             // its existing Find view (apps and actions; no file search).
-            Request::StartMenu => self.toggle_menu_for_panel(None, qh),
+            Request::StartMenu => {
+                self.toggle_menu_for_panel(None, qh);
+                self.arm_menu_focus_check();
+            }
             // Power button: the real Turn Off dialog, never an immediate power off.
             Request::TurnOff => self.activate_action("turn-off", qh),
             Request::MicMute => self.run_key(media_keys::Key::MicMute),
@@ -5281,6 +5291,7 @@ impl RicePlate {
             Request::Search => {
                 if !self.menu_state.visible {
                     self.toggle_menu_for_panel(None, qh);
+                    self.arm_menu_focus_check();
                 }
                 if self.menu_state.visible {
                     self.menu_state.start_search();
@@ -9281,6 +9292,7 @@ impl RicePlate {
         self.menu_state.close();
         self.notification_state.close();
         self.menu_focused = false;
+        self.menu_focus_deadline = None;
         self.active_menu = None;
         self.reset_start_menu_size(qh);
         self.sync_menu_ime(ChangeCause::Other);
@@ -9386,6 +9398,48 @@ impl RicePlate {
             layer.surface.commit();
         }
         self.redraw_menu(qh);
+    }
+
+    /// A keyboard shortcut opened (or toggled) the Start menu: check shortly
+    /// that the compositor really gave it the keyboard.
+    fn arm_menu_focus_check(&mut self) {
+        self.menu_focus_deadline = (self.menu_state.visible && !self.menu_focused)
+            .then(|| Instant::now() + input_core::MENU_FOCUS_GRACE);
+    }
+
+    /// labwc >= 0.7.2 did not focus the keyboard-opened menu: take an
+    /// Exclusive grab. It lasts until the menu closes (`set_menu_visible`
+    /// commits `None`); a downgrade to OnDemand would drop the focus again.
+    fn escalate_menu_keyboard(&mut self) {
+        let deadline = self.menu_focus_deadline;
+        let now = Instant::now();
+        if deadline.is_some_and(|due| now >= due) {
+            // One check per keyboard open, whatever its outcome (and no
+            // zero-length wakeups once it has passed).
+            self.menu_focus_deadline = None;
+        }
+        if !input_core::menu_needs_exclusive_keyboard(
+            self.menu_state.visible,
+            self.menu_focused,
+            deadline,
+            now,
+        ) {
+            return;
+        }
+        let Some(active) = self.active_menu.clone() else {
+            return;
+        };
+        if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+            eprintln!("RicePlate: menu trace keyboard not granted, requesting Exclusive");
+        }
+        for layer in self.menu_layer.iter().chain(self.menu_mirrors.iter()) {
+            if layer.surface.wl_surface() == &active {
+                layer
+                    .surface
+                    .set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+                layer.surface.commit();
+            }
+        }
     }
 
     fn toggle_menu_for_panel(&mut self, mirror: Option<usize>, qh: &QueueHandle<Self>) {

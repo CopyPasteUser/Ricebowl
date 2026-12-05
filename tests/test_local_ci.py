@@ -75,6 +75,25 @@ def make_receipt(statuses: dict[str, str], tree_clean: bool = True) -> dict:
     }
 
 
+class LogindStateDirTests(unittest.TestCase):
+    def test_not_root_or_systemd_host_creates_nothing(self):
+        with mock.patch.object(lci.os, "geteuid", return_value=1000):
+            self.assertEqual(lci.ensure_logind_state_dirs(), [])
+        with mock.patch.object(lci.os, "geteuid", return_value=0), \
+                mock.patch.object(lci.Path, "exists", return_value=True):
+            self.assertEqual(lci.ensure_logind_state_dirs(), [])
+
+    def test_container_without_systemd_gets_the_four_empty_dirs(self):
+        made = []
+        with mock.patch.object(lci.os, "geteuid", return_value=0), \
+                mock.patch.object(lci.Path, "exists", return_value=False), \
+                mock.patch.object(lci.Path, "mkdir", lambda self, **kw: made.append(str(self))):
+            created = lci.ensure_logind_state_dirs()
+        names = [Path(p).name for p in created]
+        self.assertEqual(names, ["seats", "sessions", "users", "machines"])
+        self.assertEqual(created, made)
+
+
 class CatalogTests(unittest.TestCase):
     def test_ids_unique_scripts_exist_and_parse(self):
         ids = [s.id for s in lci.CATALOG]

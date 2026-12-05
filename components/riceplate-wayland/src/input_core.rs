@@ -187,6 +187,28 @@ pub(crate) fn expiry_after_pointer_leave(original: Instant, now: Instant) -> Ins
     original.min(now + POINTER_LEAVE_GRACE)
 }
 
+/// How long a Start menu opened from the keyboard waits for the compositor to
+/// hand it the keyboard on its own before asking for an Exclusive grab.
+pub(crate) const MENU_FOCUS_GRACE: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// A Start menu opened by a keyboard shortcut (Super, Ctrl+Esc) has the
+/// keyboard only if the compositor gave it: labwc 0.7.1 does when an OnDemand
+/// layer surface changes interactivity, 0.7.2 honours OnDemand only for a
+/// pointer press on the surface, so the next key would still reach the focused
+/// application. Once the grace period has passed with the menu visible and
+/// without a wl_keyboard.enter, the menu must ask for Exclusive (an
+/// Exclusive -> OnDemand downgrade would drop the focus again, so it stays
+/// Exclusive until the menu closes). A compositor that already granted focus
+/// is never touched.
+pub(crate) fn menu_needs_exclusive_keyboard(
+    visible: bool,
+    focused: bool,
+    deadline: Option<Instant>,
+    now: Instant,
+) -> bool {
+    visible && !focused && deadline.is_some_and(|due| now >= due)
+}
+
 /// Opt-in desktop focus intent. This is not a Wayland focus request:
 /// only a compositor wl_keyboard.enter can confirm ownership. In particular,
 /// Bottom-layer OnDemand surfaces may never receive focus on labwc.
@@ -505,6 +527,20 @@ mod tests {
         // A lease about to expire anyway is never extended by a leave.
         let soon = now + std::time::Duration::from_millis(40);
         assert_eq!(expiry_after_pointer_leave(soon, now), soon);
+    }
+
+    #[test]
+    fn keyboard_opened_menu_escalates_only_when_the_compositor_did_not_focus_it() {
+        let now = Instant::now();
+        let due = Some(now + MENU_FOCUS_GRACE);
+        // Not yet due, already focused (0.7.1), hidden, or no keyboard open.
+        assert!(!menu_needs_exclusive_keyboard(true, false, due, now));
+        let later = now + MENU_FOCUS_GRACE;
+        assert!(!menu_needs_exclusive_keyboard(true, true, due, later));
+        assert!(!menu_needs_exclusive_keyboard(false, false, due, later));
+        assert!(!menu_needs_exclusive_keyboard(true, false, None, later));
+        // Due, visible and without keyboard focus (labwc 0.7.2).
+        assert!(menu_needs_exclusive_keyboard(true, false, due, later));
     }
 
     #[test]
