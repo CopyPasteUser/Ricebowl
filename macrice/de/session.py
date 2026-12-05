@@ -538,6 +538,25 @@ FIRST_LOGIN_RECIPE = "xp-luna-columns"
 # Logout grace for the supervisor's SIGTERM, and bounded wait at login for a
 # previous session's supervisor that still owns a live-switch journal.
 _SHUTDOWN_GRACE_TICKS, _SHUTDOWN_GRACE_STEP = 20, 0.1
+
+
+def _compositor_reachable(env: Mapping[str, str]) -> bool | None:
+    """Whether this session's Wayland socket accepts a connection (None: unknown)."""
+    import socket
+    runtime, display = env.get("XDG_RUNTIME_DIR"), env.get("WAYLAND_DISPLAY")
+    if not runtime or not display:
+        return None
+    path = display if os.path.isabs(display) else os.path.join(runtime, display)
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            probe.settimeout(0.5)
+            probe.connect(path)
+    except (FileNotFoundError, ConnectionRefusedError):
+        return False
+    except OSError:
+        return None
+    return True
+    return False
 _RECOVERY_WAIT_TICKS, _RECOVERY_WAIT_STEP = 50, 0.2
 
 
@@ -1576,6 +1595,7 @@ def shell(
 
             native_live_rescue_attempted = False
             idle_guard_failed = False
+            compositor_ended = False
 
             def check_optional_services() -> None:
                 if not shutting_down:
@@ -1589,7 +1609,7 @@ def shell(
                     ]
 
             def supervised_wait(process: subprocess.Popen[bytes], mode: str) -> int:
-                nonlocal live_controller, native_live_rescue_attempted, idle_guard_failed
+                nonlocal live_controller, native_live_rescue_attempted, idle_guard_failed, compositor_ended
                 if env.get("RICEBOWL_DE_LIVE") != "1":
                     result, idle_guard_failed = _wait_with_idle_guard(
                         process, idle_process, check_optional_services)
@@ -1644,6 +1664,15 @@ def shell(
                         except (RecipeError, OSError, ValueError, TypeError) as error:
                             print(f"RiceBowl: initial output layout unavailable: {error}",
                                   file=sys.stderr)
+                    # A panel that dies because labwc itself ended (nested preview
+                    # closing, `labwc --exit`) is a finished session, not a crash:
+                    # no SIGTERM is sent then, and a restore/rescue has no
+                    # compositor to run on. Only judged if it was reachable now.
+                    compositor_seen = _compositor_reachable(env) is True
+
+                    def compositor_gone() -> bool:
+                        return compositor_seen and _compositor_reachable(env) is False
+
                     with listen(env) as listener:
                         auto_restore_attempted = False
                         rescue_attempted = False
@@ -1688,10 +1717,14 @@ def shell(
                                 # journal behind, so the next login would start
                                 # the safe classic rice instead of the saved one.
                                 for _ in range(_SHUTDOWN_GRACE_TICKS):
-                                    if shutting_down:
+                                    if shutting_down or compositor_gone():
                                         break
                                     time.sleep(_SHUTDOWN_GRACE_STEP)
-                                if shutting_down:
+                                if shutting_down or compositor_gone():
+                                    compositor_ended = not shutting_down
+                                    # No SIGTERM is sent when only the compositor
+                                    # ends (nested preview, `labwc --exit`): the
+                                    # session is over, not the panel crashed.
                                     break
                                 if not auto_restore_attempted and live_controller.previous is not None:
                                     auto_restore_attempted = True
@@ -1770,7 +1803,7 @@ def shell(
                         start_auto_trial_once()
                         status = supervised_wait(panel, "native")
                         if (status == 0 or shutting_down or native_live_rescue_attempted
-                                or idle_guard_failed):
+                                or idle_guard_failed or compositor_ended):
                             return status
                         print(f"RicePlate native exited with status {status}; restoring Waybar.",
                               file=sys.stderr)

@@ -1048,5 +1048,20 @@ class LogoutThenLoginTests(unittest.TestCase):
         self.assertEqual(len(sleeps), 2)
 
 
+class CompositorReachableTests(unittest.TestCase):
+    def test_reachable_gone_and_unknown(self):
+        import socket
+        with tempfile.TemporaryDirectory() as runtime:
+            env = {"XDG_RUNTIME_DIR": runtime, "WAYLAND_DISPLAY": "wayland-0"}
+            self.assertIs(session._compositor_reachable({}), None)
+            self.assertIs(session._compositor_reachable(env), False)  # no socket yet
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(os.path.join(runtime, "wayland-0"))
+            listener.listen(1)
+            self.assertIs(session._compositor_reachable(env), True)
+            listener.close()  # socket file left behind, nobody listening
+            self.assertIs(session._compositor_reachable(env), False)
+
+
 if __name__ == "__main__":
     unittest.main()

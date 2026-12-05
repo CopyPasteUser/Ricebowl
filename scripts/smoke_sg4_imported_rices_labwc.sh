@@ -247,9 +247,12 @@ enable_accessibility() {
         variant:boolean:true >/dev/null || fail "could not enable accessibility"
 }
 # Digest of every file under a profile directory (content + relative name).
+# fontconfig's cache is a regenerable artefact of any text rendering, written to
+# the private HOME when the system cache is not pre-built (a clean container); it
+# is not session state, so it is left out.
 tree_digest() {
-    (cd "$1" && find . \( -type f -o -type l \) -print0 | sort -z | xargs -0 -r sha256sum \
-        | sha256sum | cut -d' ' -f1)
+    (cd "$1" && find . -path ./.cache/fontconfig -prune -o \( -type f -o -type l \) -print0 \
+        | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1)
 }
 profile_digest() { echo "$(tree_digest "$HOME")/$(tree_digest "$XDG_CONFIG_HOME")/$(tree_digest "$XDG_STATE_HOME")"; }
 # alive NAME: live (non-zombie) process of this user with that comm name.
