@@ -820,23 +820,20 @@ needs P3-1..P3-7 below to be PASS on the ThinkPad.
 (P2-9, the Alt+Tab icon grid, is deliberately deferred). This says "implemented
 and tested in software", not "works on the laptop".
 
-**Local CI (exact commit).** Receipt `docs/evidence/local-ci/f6a62e1754b8/` (commit `f6a62e17`, 5 December 2026):
-**72 PASS, 15 FAIL, 4 BLOCKED, `complete=false`.** Run in a clean Ubuntu 24.04
+**Local CI (exact commit).** Receipt `docs/evidence/local-ci/25ecfa331046/` (commit `25ecfa33`, 5 December 2026):
+**81 PASS, 7 FAIL, 3 BLOCKED, `complete=false`.** Run in a clean Ubuntu 24.04
 systemd-nspawn root (debootstrap + `scripts/local_ci/provision*.sh`) on the
 ThinkPad, because the Docker daemon is not available and a desktop host
 contaminates the compositor smokes (GVfs, `systemd-coredump`, a live X0).
 BLOCKED: `pkg-docker-install`, `pkg-upgrade-rollback`, `mint-compat` (no Docker
-daemon) and `capture-validation` (needs `native-smoke`). FAIL, open work:
-`native-smoke` (Help expectation predates the Control Panel Help page),
-`luna-autohide`, `luna-taskbar-menu`, `luna-hotkeys` (labwc 0.7.2 run),
-`sg1-status` (Luna volume phase predates the XP volume card),
-`sg1-interaction`, `sg2-settings-gui`, `sg3-ricepop`, `sg4-imported-rices`,
-`sg4-creator-gui-roundtrip`, `sg5-atspi`, `x11-gallery` (XFCE path, ChromeOS
-popup 4 px too tall), `creator-handoff-render` (visual references need the
-owner's re-approval), `portal-strict-frame` and `portal-gpu-frame` (no isolated
-portal/GPU session in the container). The first run on `7f96d2b4` had 52 PASS,
-22 FAIL, 17 BLOCKED; the Python suite is green since `d8e3201a`. This is **not** a
-complete receipt and not a release approval.
+daemon). FAIL, open work: `sg3-ricepop` (Arabic-without-fonts ink check in
+this container), `sg4-creator-gui-roundtrip`, `capture-validation`,
+`luna-hotkeys` (labwc 0.7.2 run: Super then a letter), `creator-handoff-render`
+(visual references need the owner's re-approval), `portal-strict-frame`
+(private WirePlumber session manager exits) and `portal-gpu-frame` (no DRM
+render node in the container). The previous run on `f6a62e17` had 72 PASS,
+15 FAIL, 4 BLOCKED; the first run on `7f96d2b4` 52 PASS, 22 FAIL, 17 BLOCKED.
+This is **not** a complete receipt and not a release approval.
 
 **Measured** (headless labwc 0.7.1, no hardware; see §1, P0-1 and P2-1 status
 lines for method and dates): settled PSS of the shell processes after login,
