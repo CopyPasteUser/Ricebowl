@@ -180,6 +180,13 @@ if [ "$#" -eq 5 ] && [ "$1" = de ] && [ "$2" = settings ] \
     printf '%s\n' "$@" >"$RICEBOWL_CI_STATUS_LOG"
     exit 0
 fi
+# Start menu Help and Support opens the Control Panel Help page; record the
+# exact argv next to the stub dir instead of starting a GUI.
+if [ "$#" -eq 5 ] && [ "$1" = de ] && [ "$2" = settings ] \
+    && [ "$3" = --luna ] && [ "$4" = --page ] && [ "$5" = help ]; then
+    printf '%s\n' "$@" >"$(dirname "$0")/../help-argv.log"
+    exit 0
+fi
 [ "$#" -eq 4 ] && [ "$1" = de ] && [ "$2" = clip ] \
     && [ "$3" = --clip-op ] && [ "$4" = gui ] || exit 64
 # The wrapper shell becomes this Python process. Record the actual PID
@@ -1632,15 +1639,23 @@ PY
             luna_parity_y() {
                 printf "%s\n" "$((768 - 30 - parity_menu_height + $1 * parity_menu_height / 304))"
             }
-            # The v13 right column places Help at logical y196..214.
+            # The XP right column places Help and Support at logical y196..214.
+            rm -f "$runtime/help-argv.log"
             WAYLAND_DISPLAY=wayland-0 "$clicker" "$(luna_parity_x 210)" "$(luna_parity_y 205)" 1366 768
             sleep 0.35
             WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xp-luna-parity-help.png"
             cp "$runtime/xp-luna-parity-help.png" \
                "$source_root/dist/riceplate-native-preview/xp-luna-parity-help.png"
-            # The 448x232 overlay is centered at (459,253) above the 30 px taskbar. Close uses
-            # its actual on-screen button and must return keyboard ownership.
-            WAYLAND_DISPLAY=wayland-0 "$clicker" 759 455 1366 768
+            # Help and Support now opens the Control Panel Help page, not a
+            # native dialog: the stub must have received exactly that argv.
+            help_tries=0
+            while [ ! -s "$runtime/help-argv.log" ] && [ "$help_tries" -lt 30 ]; do
+                help_tries=$((help_tries + 1)); sleep 0.1
+            done
+            [ "$(tr '\n' ' ' <"$runtime/help-argv.log" 2>/dev/null)" = "de settings --luna --page help " ] || {
+                echo "Help and Support did not open the Control Panel Help page" >&2
+                exit 1
+            }
             sleep 0.25
             WAYLAND_DISPLAY=wayland-0 "$clicker" 35 748 1366 768
             sleep 0.25
@@ -1766,7 +1781,8 @@ region = (459, 253, 907, 485)
 def changed(a, b):
     delta = ImageChops.difference(images[a].crop(region), images[b].crop(region))
     return sum(1 for r, g, b in delta.getdata() if max(r, g, b) > 18)
-assert changed("start", "help") > 5000, "Help did not open a real Wayland dialog"
+# Help and Support is the Control Panel Help page (argv checked above), so the
+# frame only has to show the Start menu closed; it is no native dialog.
 assert changed("start", "run") > 5000, "Run did not open a real Wayland dialog"
 assert changed("help", "run") > 1500, "Run and Help must have distinct real UI"
 assert changed("run", "run-empty") > 80, "Empty Run input must show a visible error"
@@ -2186,9 +2202,11 @@ PY
     WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xdg-file-context.png"
     cp "$runtime/xdg-file-context.png" \
         "$source_root/dist/riceplate-native-preview/xdg-file-context.png"
+    # XP context menu rows (PAD 3, ROW 22, separator 9 above Properties):
+    # Rename +58, Trash +80, Properties +111, Back +163.
     # Row 5: read-only properties of the real, descriptor-validated file.
     WAYLAND_DISPLAY=wayland-0 "$clicker" \
-        "$((menu_x + 24))" "$((menu_y + 168))" 1366 768
+        "$((menu_x + 24))" "$((menu_y + 111))" 1366 768
     sleep 0.25
     WAYLAND_DISPLAY=wayland-0 grim - > "$runtime/xdg-file-properties.png"
     cp "$runtime/xdg-file-properties.png" \
@@ -2203,11 +2221,11 @@ with Image.open(sys.argv[1]) as a, Image.open(sys.argv[2]) as b:
     assert changed > 500, f"Properties did not appear on the real compositor: {changed}"
 PY
     WAYLAND_DISPLAY=wayland-0 "$clicker" \
-        "$((menu_x + 24))" "$((menu_y + 204))" 1366 768
+        "$((menu_x + 40))" "$((menu_y + 163))" 1366 768
     sleep 0.12
     # Row 3: opens an actual modal file-name editor; no shell or static mock.
     WAYLAND_DISPLAY=wayland-0 "$clicker" \
-        "$((menu_x + 24))" "$((menu_y + 111))" 1366 768
+        "$((menu_x + 24))" "$((menu_y + 58))" 1366 768
     sleep 0.35
     test -f "$runtime/file-home/Desktop/05-context.txt"
     test ! -e "$runtime/full-gio.log"
@@ -2245,7 +2263,7 @@ PY
     set -- $origin
     menu_x=$1
     menu_y=$2
-    WAYLAND_DISPLAY=wayland-0 "$clicker" "$((menu_x + 24))" "$((menu_y + 141))" 1366 768
+    WAYLAND_DISPLAY=wayland-0 "$clicker" "$((menu_x + 24))" "$((menu_y + 80))" 1366 768
     sleep 0.25
     test ! -e "$runtime/full-gio.log" || {
         echo "Trash was invoked before separate user confirmation" >&2
@@ -2265,7 +2283,7 @@ PY
         "$runtime/file-plate.log" | tail -n 1)
     test -n "$origin"
     set -- $origin
-    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(($1 + 24))" "$(($2 + 141))" 1366 768
+    WAYLAND_DISPLAY=wayland-0 "$clicker" "$(($1 + 24))" "$(($2 + 80))" 1366 768
     sleep 0.2
     WAYLAND_DISPLAY=wayland-0 "$clicker" 759 450 1366 768
     count=0
