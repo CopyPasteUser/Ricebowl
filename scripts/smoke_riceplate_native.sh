@@ -1532,8 +1532,23 @@ PY
             # exactly the documented theme/separate-window argv and the
             # fixed root path. No spurious Gio call is permitted.
             rm -f "$runtime/trash-gio.log" "$runtime/ricefield-argv.log"
-            WAYLAND_DISPLAY=wayland-0 "$clicker" 68 125 1366 768
-            WAYLAND_DISPLAY=wayland-0 "$clicker" 68 125 1366 768
+            # My Computer is the first icon of the classic desktop set (logical 60,40).
+            WAYLAND_DISPLAY=wayland-0 "$clicker" 60 40 1366 768
+            WAYLAND_DISPLAY=wayland-0 "$clicker" 60 40 1366 768
+            if [ -f /usr/share/gvfs/mounts/computer.mount ]; then
+                # GVfs installed: RicePlate opens its drive view through gio (P1-6).
+                count=0
+                while [ ! -s "$runtime/trash-gio.log" ] && [ "$count" -lt 25 ]; do
+                    count=$((count + 1))
+                    sleep 0.1
+                done
+                expected=$(printf "%s\\n" open computer:///)
+                actual=$(cat "$runtime/trash-gio.log" 2>/dev/null || :)
+                if [ "$actual" != "$expected" ]; then
+                    echo "Luna My Computer did not dispatch gio open computer:///" >&2
+                    exit 1
+                fi
+            else
             count=0
             while [ ! -s "$runtime/ricefield-argv.log" ] && [ "$count" -lt 25 ]; do
                 count=$((count + 1))
@@ -1544,6 +1559,7 @@ PY
             if [ "$actual" != "$expected" ] || [ -e "$runtime/trash-gio.log" ]; then
                 echo "Luna My Computer did not dispatch exact RiceField XP argv" >&2
                 exit 1
+            fi
             fi
             kill -0 "$plate"
             echo "Verified My Computer real pointer dispatch to RiceField XP theme"

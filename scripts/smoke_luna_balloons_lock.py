@@ -154,13 +154,17 @@ def lock(base: Path, artifacts: Path, name: str, recipe: object | None, caller: 
         image = Image.open(shot).convert("RGB")
         counts = Counter(pixels(image))
         total = image.width * image.height
-        result = {"caller": caller, "luna_px": counts[LUNA_LOCK],
+        # The Luna backdrop is a glow gradient since the XP-welcome card (milestone 3): count
+        # pixels inside its blue band instead of one exact colour.
+        luna_px = sum(n for (r, g, b), n in counts.items()
+                      if 0x50 <= r <= 0x7c and 0x74 <= g <= 0xa4 and 0xd0 <= b <= 0xf0)
+        result = {"caller": caller, "luna_px": luna_px,
                   "inside_px": counts[LOCK_INSIDE], "white_px": counts[WHITE], "total": total}
         if recipe is None:
-            assert counts[LUNA_LOCK] == 0, f"classic got the Luna lock: {result}"
+            assert luna_px == 0, f"classic got the Luna lock: {result}"
             assert counts[WHITE] > total // 2, f"default white lock missing: {result}"
         else:
-            assert counts[LUNA_LOCK] > total // 2, f"Luna blue lock missing: {result}"
+            assert luna_px > total // 2, f"Luna blue lock missing: {result}"
             assert counts[LOCK_INSIDE] > 1500, f"indicator inside missing: {result}"
             assert counts[WHITE] > 400, f"white indicator ring missing: {result}"
         return result
