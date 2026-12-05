@@ -1201,6 +1201,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         hide_nm_applet,
         luna_card: None,
         volume_writer: None,
+        volume_requested: std::sync::Arc::new(std::sync::atomic::AtomicU16::new(0)),
         brightness_writer: None,
         backlight_listener: None,
         backlight_level: None,
@@ -2611,6 +2612,8 @@ struct RicePlate {
     hide_nm_applet: bool,
     luna_card: Option<luna_popups::CardState>,
     volume_writer: Option<luna_popups::VolumeWriter>,
+    /// Newest value the slider asked for; the writer thread verifies the read-back against it.
+    volume_requested: std::sync::Arc<std::sync::atomic::AtomicU16>,
     brightness_writer: Option<luna_popups::VolumeWriter>,
     /// Kernel backlight uevents (no polling); `None` keeps the slow fixture poll.
     backlight_listener: Option<brightness::UeventListener>,
@@ -11942,15 +11945,38 @@ impl RicePlate {
             let Some(sender) = self.status_sender.clone() else {
                 return;
             };
-            self.volume_writer = Some(luna_popups::VolumeWriter::start(move |_ok| {
-                let _ = sender.send(StatusEvent::ObservedAudio(SystemStatus::read(
-                    false, true, false,
-                )));
+            let requested = self.volume_requested.clone();
+            self.volume_writer = Some(luna_popups::VolumeWriter::start(move |ok| {
+                let observed = SystemStatus::read(false, true, false);
+                // Exit status 0 is not enough: the read-back must hold what was asked for.
+                let held = observed
+                    .volume_level()
+                    .is_some_and(|level| {
+                        let wanted = requested.load(std::sync::atomic::Ordering::SeqCst);
+                        level.abs_diff(wanted) <= 1
+                    });
+                let ok = ok && held;
+                if ok {
+                    let _ = sender.send(StatusEvent::ObservedAudio(observed));
+                } else {
+                    // A refused wpctl write must be visible: the volume OSD says "Change
+                    // failed" and the card falls back to the real (unchanged) level.
+                    let _ = sender.send(StatusEvent::Control {
+                        action: ControlAction::AudioUp,
+                        success: false,
+                        state: observed,
+                    });
+                    let _ = sender.send(StatusEvent::ObservedAudio(SystemStatus::read(
+                        false, true, false,
+                    )));
+                }
             }));
         }
         if let Some(card) = self.luna_card.as_mut() {
             card.volume_override = Some(level);
         }
+        self.volume_requested
+            .store(level, std::sync::atomic::Ordering::SeqCst);
         if let Some(writer) = self.volume_writer.as_ref() {
             writer.set(level);
         }

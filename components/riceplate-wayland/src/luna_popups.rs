@@ -1758,10 +1758,16 @@ fn paint_network_footer(pen: &mut Pen, view: &View) {
         let rect = net_footer(slot);
         let row = view.rows.get(networks + slot as usize);
         let enabled = row.is_some_and(|row| row.enabled);
+        // The row carries the honest state word (" (applying)", " (failed)"); a static caption
+        // would hide a failed toggle. Fall back to the caption when the row has no label.
+        let shown = row
+            .map(|row| row.label.as_str())
+            .filter(|text| !text.is_empty())
+            .unwrap_or(label);
         paint_xp_button(
             pen,
             rect,
-            label,
+            shown,
             enabled,
             view.selected == networks + slot as usize,
         );

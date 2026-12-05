@@ -349,6 +349,7 @@ ui() {
 osd_hash() { region_hash 1102 16 248 68; }
 
 # ---- scenario helpers -----------------------------------------------------
+vstep() { if [ "$rice" = luna ]; then echo 2; else echo 5; fi; }
 argv_for() {
     case $1 in
         wifi)
@@ -461,7 +462,7 @@ success_phase() {
 
     vu0=$(ui up)
     attempt up press "success volume up"
-    expect_provider volume=55
+    expect_provider "volume=$((50 + $(vstep)))"
     [ "$rice" != v7 ] || changed "$(vis up)" "$vu0" "success volume up"
     attempt down press "success volume down"
     expect_provider volume=50
@@ -510,7 +511,7 @@ error_phase() {
         assert_failed_visible "$control" "error $control (muted)" "$prior"
         set_mode ok
         attempt "$control" press "recovery $control (muted)"
-        if [ "$control" = up ]; then expect_provider volume=55 mute=1; else expect_provider volume=50 mute=1; fi
+        if [ "$control" = up ]; then expect_provider "volume=$((50 + $(vstep)))" mute=1; else expect_provider volume=50 mute=1; fi
         case "$rice" in
             v7)
                 applied=$(vis "$control")
@@ -597,7 +598,7 @@ slow_phase() {
     settle 1
     [ "$(mutations)" -eq $((before + 1)) ] || fail "pending volume: a second/other click produced an extra mutation"
     expect_last_mutation "$argv" "pending volume up"
-    expect_provider "volume=$((volume_before + 5))"
+    expect_provider "volume=$((volume_before + $(vstep)))"
     pass "pending volume (slow wpctl): repeat + cross-control clicks refused, exactly one mutation"
     set_mode ok
 }
