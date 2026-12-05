@@ -6282,14 +6282,17 @@ def run(argv: list[str] | None = None, *, profile: str = "aero") -> int:
                 # child's natural height; the 1998 icon view can be taller
                 # than a hard-coded utility-window size after font scaling.
                 desired_height = max(desired_height, self._control_natural_height())
-            height = min(desired_height, max(0, rect.height - panel_height - 16))
-            if width < 235 or height < 250:
-                self._error("The display is too small for " + ("Action Center." if ten else "Control Panel."))
-                return
             if profile == "chromeos":
                 self.chrome_quick_show_home()
                 self.chrome_quick_clock.set_text(
                     GLib.DateTime.new_now_local().format("%a, %d %b · %H:%M"))
+                # GTK grows a utility window past a too-small request (fonts, theme), which
+                # pushed its bottom edge under the shelf: size it to its own minimum first.
+                desired_height = max(desired_height, self.actions.get_preferred_height()[0])
+            height = min(desired_height, max(0, rect.height - panel_height - 16))
+            if width < 235 or height < 250:
+                self._error("The display is too small for " + ("Action Center." if ten else "Control Panel."))
+                return
             self.actions.resize(width, height)
             margin = 10 if profile == "chromeos" else 0 if ten else 8
             self.actions.move(rect.x + rect.width - width - margin,
