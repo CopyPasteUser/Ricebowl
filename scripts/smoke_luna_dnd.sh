@@ -11,7 +11,19 @@
 #  * a symlink, a traversal URI, a remote-host URI and a MIME type other than
 #    text/uri-list are refused: nothing is created and the failure is reported
 #    on the existing desktop notice path;
-#  * a move action negotiated by the source moves the file.
+#  * a move action negotiated by the source moves the file;
+#  * (WP-A step 1-4) a drop on the Recycle Bin icon opens the SAME separate
+#    trash confirmation (Return trashes through gio, Escape keeps the file, an
+#    unwritable folder is refused before any dialog); a drop on a folder icon
+#    copies into that folder without overwriting; a drop on a file icon or any
+#    other shortcut is refused with a notice; a drop on a task button runs
+#    gio launch DESKTOP FILE for the installed app (refused when the app is
+#    unknown or takes no files); a .desktop file dropped on Start or the empty
+#    taskbar is pinned to the Start Pinned list (an unknown one or a non-desktop
+#    file is refused); and dragging a Desktop file icon into the taskbar band
+#    starts a real wl_data_source drag whose text/uri-list a separate sink
+#    client receives (Escape cancels it, the icon stays in its cell, and a
+#    dragged .desktop launcher dropped on Start is pinned).
 # Disposable HOME/XDG/runtime; only processes started here are stopped; every
 # phase is bounded by timeout. Usage: smoke_luna_dnd.sh [OUTDIR]
 set -eu
@@ -20,7 +32,8 @@ target="$root/components/riceplate-wayland/target/release"
 native="$target/riceplate-native"
 clicker="$target/examples/wayland_pointer_click"
 source_bin="$target/examples/wayland_dnd_source"
-test -x "$native" && test -x "$clicker" && test -x "$source_bin" || {
+sink_bin="$target/examples/wayland_dnd_sink"
+test -x "$native" && test -x "$clicker" && test -x "$source_bin" && test -x "$sink_bin" || {
     echo 'Build native RicePlate and its examples first' >&2
     exit 1
 }
@@ -33,11 +46,27 @@ mkdir -p "$out"
 runtime=$(mktemp -d -t ricebowl-luna-dnd-XXXXXXXX)
 chmod 0700 "$runtime"
 mkdir -m 0700 "$runtime/config" "$runtime/home" "$runtime/home/Desktop" "$runtime/home/src"
+# Installed-app fixtures (discovered through XDG_DATA_HOME-less ~/.local/share).
+# The launcher records its arguments, so a drop on a task button is observable.
+apps="$runtime/home/.local/share/applications"
+mkdir -p "$apps"
+launch_log="$runtime/launched.log"
+cat > "$runtime/dnd-launcher.sh" <<LAUNCHER
+#!/bin/sh
+printf '%s\n' "\$@" >> "$launch_log"
+LAUNCHER
+chmod 0755 "$runtime/dnd-launcher.sh"
+printf '[Desktop Entry]\nType=Application\nName=DnD Source\nExec=%s %%F\n' "$runtime/dnd-launcher.sh" > "$runtime/source-files.desktop"
+printf '[Desktop Entry]\nType=Application\nName=DnD Source\nExec=%s\n' "$runtime/dnd-launcher.sh" > "$runtime/source-nofiles.desktop"
+cp "$runtime/source-nofiles.desktop" "$apps/ricebowl-dnd-source.desktop"
+for id in pinme pinout pinvia; do
+    printf '[Desktop Entry]\nType=Application\nName=Pin %s\nExec=%s\n' "$id" "$runtime/dnd-launcher.sh" > "$apps/$id.desktop"
+done
 printf 'XDG_DESKTOP_DIR="%s/home/Desktop"\n' "$runtime" > "$runtime/config/user-dirs.dirs"
 export XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config" HOME="$runtime/home"
 export XDG_DESKTOP_DIR="$runtime/home/Desktop"
 export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
-export RICEBOWL_DE_NESTED=0 RICEBOWL_DE_TRACE_DESKTOP=1 RICEBOWL_DE_TRACE_DND=1
+export RICEBOWL_DE_NESTED=0 RICEBOWL_DE_TRACE_DESKTOP=1 RICEBOWL_DE_TRACE_DND=1 RICEBOWL_DE_TRACE_FILES=1
 cp "$root/examples/wayland/xp-luna-columns.json" "$runtime/luna.json"
 chmod 0600 "$runtime/luna.json"
 python3 - "$root" "$runtime" <<'PY'
@@ -52,14 +81,16 @@ config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=Tr
 PY
 config=$(cat "$runtime/config-path")
 
-timeout -k 5s 240s dbus-run-session -- sh -eu -c '
-    config=$1; runtime=$2; native=$3; out=$4; clicker=$5; labwc_bin=$6; source_bin=$7
+timeout -k 5s 420s dbus-run-session -- sh -eu -c '
+    config=$1; runtime=$2; native=$3; out=$4; clicker=$5; labwc_bin=$6; source_bin=$7; sink_bin=$8; root=$9
+    apps="$runtime/home/.local/share/applications"; launch_log="$runtime/launched.log"
+    sink=
     compositor=; plate=; keeper=; held=; src=
     cleanup() {
-        for pid in "$src" "$held" "$keeper" "$plate" "$compositor"; do
+        for pid in "$sink" "$src" "$held" "$keeper" "$plate" "$compositor"; do
             if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; fi
         done
-        for pid in "$src" "$held" "$keeper" "$plate" "$compositor"; do
+        for pid in "$sink" "$src" "$held" "$keeper" "$plate" "$compositor"; do
             if [ -n "$pid" ]; then wait "$pid" 2>/dev/null || :; fi
         done
         rm -r -- "$runtime"
@@ -70,6 +101,7 @@ timeout -k 5s 240s dbus-run-session -- sh -eu -c '
         echo "dnd ($tag): $1" >&2
         sed -n "1,80p" "$runtime/native.log" >&2 || :
         for f in "$runtime"/src-*.log; do echo "--- $f" >&2; sed -n "1,30p" "$f" >&2 || :; done
+        for f in "$runtime"/sink-*.log; do echo "--- $f" >&2; sed -n "1,30p" "$f" >&2 || :; done
         cp "$runtime/native.log" "$out/xp-luna-dnd-failure.log" 2>/dev/null || :
         exit 1
     }
@@ -118,7 +150,20 @@ timeout -k 5s 240s dbus-run-session -- sh -eu -c '
     printf move-me > "$srcdir/move.txt"
     printf other > "$srcdir/other.txt"
 
-    # drag_case EXPECT_END ARGS...  EXPECT_END is finished or cancelled.
+    drop_to="900 650"
+    lay() { python3 "$root/scripts/luna_desktop_layout_check.py" "$@" || fail "layout model: $*"; }
+    # The Desktop files drawn after the latest inventory refresh, as "X Y KIND"
+    # lines (the file layers are not reported in the shortcut layout trace).
+    files_now() {
+        awk "/XDG inventory refreshed/{buf=\"\"; next} /XDG mapped/{buf=buf \$0 \"\\n\"} END{printf \"%s\", buf}" "$runtime/native.log" \
+            | sed -n "s/.*XDG mapped x=\([0-9]*\) y=\([0-9]*\) kind=\(.*\)/\1 \2 \3/p"
+    }
+    # center_of KIND: pointer position over the first drawn Desktop item of KIND.
+    center_of() {
+        files_now | awk -v kind="$1" "\$3 == kind {print \$1 + 52, \$2 + 44; exit}"
+    }
+    # drag_case EXPECT_END ARGS...  EXPECT_END is finished or cancelled; the
+    # drop point is $drop_to (default: an empty part of the desktop).
     drag_case() {
         expect=$1; shift
         case_no=$((case_no + 1)); slog="$runtime/src-$case_no.log"
@@ -135,7 +180,14 @@ timeout -k 5s 240s dbus-run-session -- sh -eu -c '
             if grep -q "pointer-enter" "$slog"; then px=$1; py=$2; break; fi
         done
         [ -n "$px" ] || fail "pointer never entered the source window (case $case_no)"
-        WAYLAND_CLICK_DRAG_HOLD_MS=800 "$clicker" --drag-to 900 650 "$px" "$py" 1024 768 >"$runtime/drag-$case_no.log" 2>&1 &
+        # The drop point must not lie under the source window itself.
+        ex=$(sed -n "s/.*pointer-enter \([0-9]*\) \([0-9]*\)/\1/p" "$slog" | sed -n 1p)
+        ey=$(sed -n "s/.*pointer-enter \([0-9]*\) \([0-9]*\)/\2/p" "$slog" | sed -n 1p)
+        set -- $drop_to
+        if [ "$1" -ge $((px - ex)) ] && [ "$1" -lt $((px - ex + 480)) ] && [ "$2" -ge $((py - ey)) ] && [ "$2" -lt $((py - ey + 320)) ]; then
+            fail "drop point $drop_to lies under the source window at $((px - ex)),$((py - ey)) (case $case_no)"
+        fi
+        WAYLAND_CLICK_DRAG_HOLD_MS=800 "$clicker" --drag-to $drop_to "$px" "$py" 1024 768 >"$runtime/drag-$case_no.log" 2>&1 &
         held=$!
         wait "$held" || fail "virtual pointer drag failed (case $case_no)"; held=
         n=0
@@ -199,8 +251,188 @@ timeout -k 5s 240s dbus-run-session -- sh -eu -c '
     n=0; while [ -e "$srcdir/move.txt" ] && [ "$n" -lt 30 ]; do n=$((n + 1)); sleep 0.1; done
     [ ! -e "$srcdir/move.txt" ] || fail "move left the source behind"
 
+    # ---- 6. Recycle Bin: the SAME separate confirmation, then gio trash.
+    log="$runtime/native.log"
+    printf trash-me > "$srcdir/trashme.txt"
+    printf keep-me > "$srcdir/keepme.txt"
+    drop_to=$(lay center "$log" 4)
+    drag_case finished --actions copy "file://$srcdir/trashme.txt"
+    grep -q "dnd-source: target text/uri-list" "$runtime/src-$case_no.log" || fail "the Recycle Bin did not accept text/uri-list"
+    wait_log "dnd bin: confirmation open" 1 "no trash confirmation after a drop on the Recycle Bin"
+    [ -f "$srcdir/trashme.txt" ] || fail "the file was trashed before the user confirmed"
+    wtype -k Return
+    n=0; while [ -e "$srcdir/trashme.txt" ] && [ "$n" -lt 50 ]; do n=$((n + 1)); sleep 0.1; done
+    [ ! -e "$srcdir/trashme.txt" ] || fail "the confirmed drop was not trashed"
+    [ "$(cat "$HOME/.local/share/Trash/files/trashme.txt" 2>/dev/null)" = trash-me ] || fail "the file is not in the Trash"
+    # Escape on the confirmation keeps the file.
+    drag_case finished --actions copy "file://$srcdir/keepme.txt"
+    wait_log "dnd bin: confirmation open" 2 "no second trash confirmation"
+    wtype -k Escape
+    sleep 1.5
+    [ "$(cat "$srcdir/keepme.txt" 2>/dev/null)" = keep-me ] || fail "cancelling the confirmation lost the file"
+    # A folder this user cannot modify is refused before any dialog opens.
+    mkdir "$runtime/home/ro"; printf locked > "$runtime/home/ro/locked.txt"; chmod 0500 "$runtime/home/ro"
+    drag_case cancelled --actions copy "file://$runtime/home/ro/locked.txt"
+    wait_log "dnd refused: Folder is not writable" 1 "an unwritable folder was not refused"
+    chmod 0700 "$runtime/home/ro"
+    [ -f "$runtime/home/ro/locked.txt" ] || fail "a refused trash lost the file"
+    [ "$(count_log "dnd bin: confirmation open")" -eq 2 ] || fail "a refused trash still opened a dialog"
+
+    # ---- 7. Folder icon, file icon and other shortcuts.
+    mkdir "$desk/0-Stuff"
+    printf other-two > "$srcdir/moveme.txt"
+    sleep 2.5
+    drop_to=$(center_of Directory)
+    [ -n "$drop_to" ] || fail "the Desktop folder was never drawn"
+    drag_case finished --actions copy "file://$srcdir/other.txt"
+    wait_log "target=folder" 1 "no drop target on the folder icon (is it the first Desktop item?)"
+    n=0; while [ ! -f "$desk/0-Stuff/other.txt" ] && [ "$n" -lt 50 ]; do n=$((n + 1)); sleep 0.1; done
+    [ "$(cat "$desk/0-Stuff/other.txt" 2>/dev/null)" = other ] || fail "the folder icon did not receive the file"
+    [ -f "$srcdir/other.txt" ] || fail "a copy into the folder removed the source"
+    printf edited > "$desk/0-Stuff/other.txt"
+    drag_case finished --actions copy "file://$srcdir/other.txt"
+    n=0; while [ ! -f "$desk/0-Stuff/other (2).txt" ] && [ "$n" -lt 50 ]; do n=$((n + 1)); sleep 0.1; done
+    [ "$(cat "$desk/0-Stuff/other (2).txt" 2>/dev/null)" = other ] || fail "a second drop on the folder did not get a unique name"
+    [ "$(cat "$desk/0-Stuff/other.txt")" = edited ] || fail "a drop on the folder overwrote a file"
+    drag_case finished --actions move "file://$srcdir/moveme.txt"
+    n=0; while [ ! -f "$desk/0-Stuff/moveme.txt" ] && [ "$n" -lt 50 ]; do n=$((n + 1)); sleep 0.1; done
+    [ "$(cat "$desk/0-Stuff/moveme.txt" 2>/dev/null)" = other-two ] || fail "a move into the folder did not arrive"
+    n=0; while [ -e "$srcdir/moveme.txt" ] && [ "$n" -lt 30 ]; do n=$((n + 1)); sleep 0.1; done
+    [ ! -e "$srcdir/moveme.txt" ] || fail "a move into the folder left the source"
+    # The same hostile-URI policy as the canvas applies on a folder icon.
+    before=$(ls "$desk/0-Stuff" | wc -l)
+    drag_case cancelled --actions copy "file://$srcdir/link.txt"
+    wait_log "dnd refused: Symlink" 2 "a symlink dropped on a folder was not refused"
+    drag_case cancelled --actions copy "file://$srcdir/../src/other.txt"
+    wait_log "dnd refused: Traversal" 2 "a traversal URI dropped on a folder was not refused"
+    [ "$(ls "$desk/0-Stuff" | wc -l)" -eq "$before" ] || fail "a refused drop created files in the folder"
+    # A file icon and another shortcut accept the wire drop only to refuse it.
+    refusals=$(count_log "dnd drop refused: nothing can be dropped here")
+    drop_to=$(center_of File)
+    [ -n "$drop_to" ] || fail "no Desktop file icon was drawn"
+    drag_case cancelled --actions copy "file://$srcdir/other.txt"
+    wait_log "target=refused" 1 "no refused target on a file icon"
+    drop_to=$(lay center "$log" 0)
+    drag_case cancelled --actions copy "file://$srcdir/other.txt"
+    wait_log "dnd drop refused: nothing can be dropped here" $((refusals + 2)) "a drop on a file icon or shortcut was not refused with a notice"
+    [ ! -e "$desk/other.txt" ] || fail "a refused drop on an icon created a file"
+
+    # ---- 8. Taskbar: task button opens with the app, Start/taskbar pin.
+    printf open-me > "$srcdir/open-me.txt"
+    drop_to="282 753"
+    drag_case cancelled --actions copy "file://$srcdir/open-me.txt"
+    wait_log "dnd refused: NotFileApp" 1 "an app that takes no files was launched or not refused"
+    [ ! -s "$launch_log" ] || fail "an app without a file field code was launched"
+    cp "$runtime/source-files.desktop" "$apps/ricebowl-dnd-source.desktop"
+    drag_case finished --actions copy "file://$srcdir/open-me.txt"
+    wait_file "$launch_log" "open-me.txt" "gio launch did not hand the dropped file to the application"
+    grep -q "$srcdir/open-me.txt" "$launch_log" || fail "the launcher did not receive the full file path"
+    drag_case cancelled --actions copy --app-id no-such-app "file://$srcdir/open-me.txt"
+    wait_log "dnd refused: NoApplication" 1 "a task button with no installed app was not refused"
+    # Only a regular canonical file is ever handed to an app.
+    drag_case cancelled --actions copy "file://$srcdir/link.txt"
+    wait_log "dnd refused: Symlink" 3 "a symlink dropped on a task button was not refused"
+    [ "$(grep -c . "$launch_log")" -eq 1 ] || fail "a refused drop still launched the app"
+
+    pins="$XDG_CONFIG_HOME/ricebowl/native-menu-pins/xp-luna-columns.json"
+    for id in pinme pinout unknown; do
+        printf "[Desktop Entry]\nType=Application\nName=X\nExec=/bin/false\n" > "$srcdir/$id.desktop"
+    done
+    drop_to="30 753"
+    drag_case finished --actions copy "file://$srcdir/pinme.desktop"
+    wait_file "$pins" "desktop:pinme.desktop" "a .desktop file dropped on Start was not pinned"
+    drag_case finished --actions copy "file://$srcdir/pinme.desktop"
+    [ "$(grep -o "desktop:pinme.desktop" "$pins" | wc -l)" -eq 1 ] || fail "a second drop pinned a duplicate"
+    drop_to="30 753"
+    drag_case cancelled --actions copy "file://$srcdir/unknown.desktop"
+    wait_log "dnd refused: NotAnInstalledApp" 1 "an unknown .desktop file was not refused"
+    drag_case cancelled --actions copy "file://$srcdir/other.txt"
+    wait_log "dnd refused: NotDesktopFile" 1 "a plain file dropped on Start was not refused"
+    ! grep -q "unknown.desktop\|other.txt" "$pins" || fail "a refused drop changed the pins"
+    # The tray area (the clock) is not a target and Quick Launch is a fixed list.
+    drop_to="985 753"
+    drag_case cancelled --actions copy "file://$srcdir/pinme.desktop"
+    wait_log "target=none .* verdict=Decline" 1 "the tray area was a drop target"
+
+    # ---- 9. Drag a Desktop file icon out: a separate sink client receives it.
+    # A launcher file is the only DesktopFile kind drawn, so its icon is found
+    # unambiguously (cells of the other files shift as names are added).
+    printf "[Desktop Entry]\nType=Application\nName=Out\nExec=/bin/false\n" > "$desk/outbound.desktop"
+    sleep 2.5
+    cell=$(center_of DesktopFile)
+    [ -n "$cell" ] || fail "the dragged launcher was never drawn"
+    # Where the launcher was last drawn (x y of its cell).
+    last_cell() { sed -n "s/.*XDG mapped x=\([0-9]*\) y=\([0-9]*\) kind=DesktopFile.*/\1 \2/p" "$runtime/native.log" | tail -n 1; }
+    home_cell=$(last_cell)
+    "$sink_bin" >"$runtime/sink-1.log" 2>&1 &
+    sink=$!
+    wait_file "$runtime/sink-1.log" "dnd-sink: ready" "the sink never mapped"
+    "$clicker" --move-only 600 300 1024 768 >/dev/null; sleep 0.3
+    WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 900 753 $cell 1024 768 >"$runtime/drag-out-1.log" 2>&1 &
+    held=$!
+    wait "$held" || fail "virtual pointer drag-out failed"; held=
+    wait_file "$runtime/sink-1.log" "dnd-sink: finished" "the sink never received the dragged file"
+    grep -q "dnd-sink: enter .*text/uri-list" "$runtime/sink-1.log" || fail "the sink did not see text/uri-list offered"
+    grep -q "dnd-sink: payload file://$desk/outbound.desktop" "$runtime/sink-1.log" || fail "the sink payload is not the dragged file URI"
+    wait_log "dnd drag out " 1 "RicePlate did not start a drag out"
+    [ -f "$desk/outbound.desktop" ] || fail "a drag out (Copy only) removed the file"
+    [ "$(last_cell)" = "$home_cell" ] || fail "the dragged icon did not return to its cell ($(last_cell) vs $home_cell)"
+    wait "$sink" 2>/dev/null || :; sink=
+    # Cancelling a drag out: a sink that declines gets no drop, the source
+    # learns it was cancelled, the icon stays and no failure is shown.
+    fails=$(count_log "dnd failure notice")
+    "$sink_bin" --decline >"$runtime/sink-2.log" 2>&1 &
+    sink=$!
+    wait_file "$runtime/sink-2.log" "dnd-sink: ready" "the declining sink never mapped"
+    "$clicker" --move-only 600 300 1024 768 >/dev/null; sleep 0.3
+    WAYLAND_CLICK_DRAG_HOLD_MS=1000 "$clicker" --drag-to 900 753 $cell 1024 768 >"$runtime/drag-out-2.log" 2>&1 &
+    held=$!
+    wait "$held" || fail "virtual pointer drag-out (decline) failed"; held=
+    sleep 1
+    grep -q "dnd-sink: enter" "$runtime/sink-2.log" || fail "the declining sink never saw the drag"
+    ! grep -q "dnd-sink: payload\|dnd-sink: drop" "$runtime/sink-2.log" || fail "a declined drag out still dropped"
+    [ "$(last_cell)" = "$home_cell" ] || fail "a declined drag out left the icon moved ($(last_cell) vs $home_cell)"
+    [ "$(count_log "dnd failure notice")" -eq "$fails" ] || fail "cancelling a drag out showed a failure notice"
+    kill "$sink" 2>/dev/null || :; wait "$sink" 2>/dev/null || :; sink=
+    # Escape: labwc 0.7.x gives a drag source no key events, so it may not
+    # cancel; probe and report only, never claim it works.
+    "$sink_bin" >"$runtime/sink-3.log" 2>&1 &
+    sink=$!
+    wait_file "$runtime/sink-3.log" "dnd-sink: ready" "the escape sink never mapped"
+    "$clicker" --move-only 600 300 1024 768 >/dev/null; sleep 0.3
+    WAYLAND_CLICK_DRAG_HOLD_MS=3000 "$clicker" --drag-to 900 753 $cell 1024 768 >"$runtime/drag-out-4.log" 2>&1 &
+    held=$!
+    wait_file "$runtime/sink-3.log" "dnd-sink: enter" "the escape drag never reached the sink"
+    wtype -k Escape
+    wait "$held" || fail "virtual pointer drag-out (escape) failed"; held=
+    sleep 1
+    if grep -q "dnd-sink: leave" "$runtime/sink-3.log" && ! grep -q "dnd-sink: payload" "$runtime/sink-3.log"; then
+        escape_result="Escape cancels a drag out on this labwc"
+    else
+        escape_result="Escape does not cancel a drag out on this labwc (platform limit)"
+    fi
+    echo "dnd ($tag): $escape_result"
+    kill "$sink" 2>/dev/null || :; wait "$sink" 2>/dev/null || :; sink=
+    # A dragged .desktop launcher dropped on the empty taskbar is pinned (drag
+    # out -> Pins); then the Pinned budget is full and the next pin is refused.
+    rm "$desk/outbound.desktop"
+    printf "[Desktop Entry]\nType=Application\nName=Via\nExec=/bin/false\n" > "$desk/pinvia.desktop"
+    sleep 2.5
+    cell=$(center_of DesktopFile)
+    [ -n "$cell" ] || fail "the dragged launcher was never drawn"
+    WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 600 753 $cell 1024 768 >"$runtime/drag-out-3.log" 2>&1 &
+    held=$!
+    wait "$held" || fail "virtual pointer drag-out (pin) failed"; held=
+    wait_file "$pins" "desktop:pinvia.desktop" "a dragged .desktop launcher dropped on Start was not pinned"
+    [ -f "$desk/pinvia.desktop" ] || fail "pinning a dragged launcher removed it"
+    drop_to="30 753"
+    drag_case cancelled --actions copy "file://$srcdir/pinout.desktop"
+    wait_log "dnd refused: Full" 1 "a pin beyond the Start Pinned budget was not refused"
+    ! grep -q "pinout.desktop" "$pins" || fail "a refused pin was saved"
+
     kill -0 "$plate" 2>/dev/null || fail "RicePlate died during drag and drop"
     grep -E "dnd " "$runtime/native.log" > "$out/xp-luna-dnd-$tag.log" || :
+    for f in "$runtime"/sink-*.log; do { echo "--- $(basename "$f")"; cat "$f"; } >> "$out/xp-luna-dnd-$tag.log" 2>/dev/null || :; done
     for f in "$runtime"/src-*.log; do { echo "--- $(basename "$f")"; cat "$f"; } >> "$out/xp-luna-dnd-$tag.log"; done
-    echo "dnd ($tag): enter/motion/drop, copy, no-overwrite, refusals, MIME decline, move PASS"
-' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$source_bin"
+    echo "dnd ($tag): enter/motion/drop, copy, no-overwrite, refusals, MIME decline, move, Recycle Bin confirm/cancel/refuse, folder and file icons, task-button launch, Start/taskbar pin, drag out (sink, decline cancel, pin, budget) PASS"
+' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$source_bin" "$sink_bin" "$root"

@@ -2718,19 +2718,35 @@ daemon or duplication of RicePlate/RiceSpice/RicePop responsibilities.
   data and bounded timeouts, without touching the user's login clipboard.
   This is not sign-off for rich MIME, drag-and-drop, sandboxed Flatpaks,
   portals, password managers or physical-device clipboard interaction.
-- [x] **Drag-and-drop from other Wayland apps onto the native Luna desktop
-  (WP-A step 0, spike proven).** A separate `wayland_dnd_source` example client
+- [x] **Drag-and-drop between other Wayland apps and the native Luna
+  desktop (WP-A steps 0-4).** A separate `wayland_dnd_source` example client
   starts a real `wl_data_device.start_drag` from a virtual-pointer press on
-  headless labwc; RicePlate's desktop canvas receives Enter/Motion/Drop and the
-  `text/uri-list` payload (`src/dnd.rs` policy and offer tracking, separate from
+  headless labwc; RicePlate receives Enter/Motion/Drop and the `text/uri-list`
+  payload (`src/dnd.rs` policy, target model and offer tracking, separate from
   the clipboard path; `src/dnd_wayland.rs` glue). Only `file://` canonical
   regular files are accepted (symlinks, traversal, remote hosts, other MIME
-  types and over-cap payloads are refused with the existing desktop notice);
-  files are copied (or moved when the source negotiates Move) into the Desktop
-  with `gio`, never overwriting. `scripts/smoke_luna_dnd.sh` covers it. Not done:
-  drops on icon surfaces, taskbar/Recycle Bin targets, drag-out, Shift
-  detection by the target (the protocol gives none; the source decides Move),
-  directories, and any physical-device or real file-manager source check.
+  types and over-cap payloads are refused with the existing desktop notice).
+  Targets: the empty desktop and a **folder icon** copy (or move, when the
+  source negotiates Move) with `gio`, never overwriting; the **Recycle Bin**
+  icon opens the existing separate trash confirmation and runs `gio trash`
+  only after it (new `prepare_trash_paths` / `trash_paths_confirmed`, the
+  source is only offered Copy); a **task button** runs `gio launch
+  <desktop-file> <file>` for the installed app (new `app_for_app_id` in
+  `installed_apps.rs`; no match or an app without a file field code is
+  refused); a **`.desktop` file on Start or the empty taskbar** is pinned
+  through `menu_pins::save`; a **file icon or other shortcut** is refused with
+  a notice. **Drag out:** moving a Desktop file icon into the taskbar band
+  starts a `wl_data_source` drag (`text/uri-list`, Copy only, press serial)
+  received by the separate `wayland_dnd_sink` example (layer-shell), also onto
+  Start/taskbar for pinning. `scripts/smoke_luna_dnd.sh` (local-CI step
+  `luna-dnd`) covers all of it on labwc 0.7.1 and 0.7.2. Not done: **Escape
+  does not cancel a drag out** (labwc 0.7.x gives the source no key events);
+  a drag out starts only in the taskbar band, not over application windows
+  (owner decision: make the icon reorder a self-drop); Quick Launch is a
+  fixed list, so no user Quick Launch model exists (owner decision);
+  directories cannot be dropped; Shift detection by the target (the source
+  decides Move); and any real file-manager source, GTK/Qt toolkit source,
+  physical-device or multi-monitor check.
 - [x] Exercise real headless **Screenshot and ScreenCast portal requests** on
   the disposable labwc D-Bus/PipeWire session. Verify an actual PNG and
   ScreenCast CreateSession/SelectSources. On this pixman CI runner, Start

@@ -399,6 +399,122 @@ pub fn trash_confirmed(
     Ok(prepare_trash(snapshot, desktop, entry)?.spawn()?.1)
 }
 
+/// The Desktop folder entry `entry` stands for, as an absolute path, only
+/// when it is still the same real directory (device and inode, never a
+/// symlink) this user owns and can write into. Unlike `pin` it ignores the
+/// directory's modification stamp: dropping into a folder changes that stamp
+/// itself (the inventory watches the Desktop, not its subfolders), so a second
+/// drop must not be refused as "stale". Used for a drop onto a folder icon.
+pub fn verified_directory(
+    snapshot: &Snapshot,
+    desktop: &Path,
+    entry: &Entry,
+) -> Result<PathBuf, ActionError> {
+    if entry.kind != Kind::Directory {
+        return Err(ActionError::Disabled("Not a folder"));
+    }
+    if snapshot.status != Status::Available
+        || !snapshot
+            .entries
+            .iter()
+            .any(|candidate| candidate.key == entry.key && candidate.kind == entry.kind)
+    {
+        return Err(ActionError::Stale(
+            "Entry no longer belongs to this snapshot",
+        ));
+    }
+    let name = valid_name(&entry.key.name)?;
+    let root = inventory::open_owned_directory(desktop)?;
+    let root_info = root.metadata()?;
+    if Some(root_info.dev()) != snapshot.device || Some(root_info.ino()) != snapshot.inode {
+        return Err(ActionError::Stale("XDG Desktop directory changed"));
+    }
+    let raw = unsafe {
+        libc::openat(
+            root.as_raw_fd(),
+            name.as_ptr(),
+            libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+        )
+    };
+    if raw == -1 {
+        return Err(ActionError::Io(io::Error::last_os_error()));
+    }
+    let folder = unsafe { File::from_raw_fd(raw) };
+    let info = folder.metadata()?;
+    if !info.is_dir() || info.dev() != entry.key.device || info.ino() != entry.key.inode {
+        return Err(ActionError::Stale("Folder replaced since inventory"));
+    }
+    if info.uid() != unsafe { libc::geteuid() } {
+        return Err(ActionError::Disabled("Entry belongs to another user"));
+    }
+    let writable = unsafe {
+        libc::faccessat(
+            root.as_raw_fd(),
+            name.as_ptr(),
+            libc::R_OK | libc::W_OK | libc::X_OK,
+            libc::AT_EACCESS | libc::AT_SYMLINK_NOFOLLOW,
+        )
+    };
+    if writable != 0 {
+        return Err(ActionError::Disabled("Folder is not writable"));
+    }
+    verify_root(&root, desktop)?;
+    Ok(desktop.join(&entry.key.name))
+}
+
+/// The absolute path of a Desktop entry that may be dragged out to another
+/// application: a regular file, a folder or a `.desktop` data file (offered
+/// as a plain file, never executed). A symlink is never offered, and the
+/// entry must still match the live inventory and be owned by this user.
+pub fn verified_drag_source(
+    snapshot: &Snapshot,
+    desktop: &Path,
+    entry: &Entry,
+) -> Result<PathBuf, ActionError> {
+    if entry.kind == Kind::Symlink {
+        return Err(ActionError::Disabled("Symlinks are not dragged out"));
+    }
+    verified_path(snapshot, desktop, entry, true)
+}
+
+/// The same inert, fixed-argv trash plan for files that are NOT inventory
+/// entries: paths another application dropped on the Recycle Bin. Each must
+/// still be a canonical regular file (no symlinked component) in a directory
+/// this user can modify, checked again immediately before the helper starts.
+/// Like `prepare_trash` this is not an atomic inode transaction, and a UI
+/// must show the separate confirmation before `trash_paths_confirmed`.
+pub fn prepare_trash_paths(paths: &[PathBuf]) -> Result<LaunchPlan, ActionError> {
+    if paths.is_empty() || paths.len() > crate::dnd::MAX_URIS {
+        return Err(ActionError::Disabled("Nothing to move to the Recycle Bin"));
+    }
+    let mut arguments = vec![OsString::from("trash"), OsString::from("--")];
+    for path in paths {
+        crate::dnd::verify_source(path).map_err(|refusal| match refusal {
+            crate::dnd::Refusal::Missing => ActionError::Stale("Dropped file disappeared"),
+            _ => ActionError::Disabled("Untrusted item cannot be trashed"),
+        })?;
+        let parent = path
+            .parent()
+            .ok_or(ActionError::Disabled("Untrusted item cannot be trashed"))?;
+        let parent = CString::new(parent.as_os_str().as_bytes())
+            .map_err(|_| ActionError::Disabled("Untrusted item cannot be trashed"))?;
+        let writable = unsafe { libc::access(parent.as_ptr(), libc::W_OK | libc::X_OK) };
+        if writable != 0 {
+            return Err(ActionError::Disabled("Folder is not writable"));
+        }
+        arguments.push(path.as_os_str().to_owned());
+    }
+    Ok(LaunchPlan {
+        preferred: command(Backend::Gio, "gio", arguments),
+        fallback: None,
+    })
+}
+
+/// Called strictly after an explicit, separate user confirmation.
+pub fn trash_paths_confirmed(paths: &[PathBuf]) -> Result<Child, ActionError> {
+    Ok(prepare_trash_paths(paths)?.spawn()?.1)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Properties {
     pub name: OsString,
@@ -697,6 +813,98 @@ mod tests {
         assert!(prepare_trash(&before, &f.0, f.entry(&before, "link")).is_err());
         fs::remove_file(f.0.join("safe.txt")).unwrap();
         assert!(prepare_trash(&before, &f.0, file).is_err());
+    }
+
+    #[test]
+    fn dropped_paths_trash_plan_is_fixed_argv_and_revalidated() {
+        let outside = std::env::temp_dir().join(format!("rb-trashp-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&outside);
+        fs::create_dir_all(&outside).unwrap();
+        let outside = fs::canonicalize(&outside).unwrap();
+        let file = outside.join("-rf $(touch HACK).txt");
+        fs::write(&file, b"keep").unwrap();
+        let plan = prepare_trash_paths(&[file.clone()]).unwrap();
+        assert_eq!(plan.preferred.program, "gio");
+        assert_eq!(
+            plan.preferred.arguments,
+            vec![
+                OsString::from("trash"),
+                OsString::from("--"),
+                file.clone().into_os_string()
+            ]
+        );
+        assert!(plan.fallback.is_none());
+        assert!(file.exists(), "preparation must not mutate");
+        // Symlinks, directories, missing files and a link-reached path are refused.
+        let link = outside.join("link");
+        symlink(&file, &link).unwrap();
+        assert!(prepare_trash_paths(&[link]).is_err());
+        assert!(prepare_trash_paths(&[outside.clone()]).is_err());
+        assert!(matches!(
+            prepare_trash_paths(&[outside.join("gone")]),
+            Err(ActionError::Stale(_))
+        ));
+        assert!(prepare_trash_paths(&[]).is_err());
+        // One bad path refuses the whole batch.
+        assert!(prepare_trash_paths(&[file.clone(), outside.join("gone")]).is_err());
+        // The confirmation window can be long: a file removed meanwhile is
+        // refused again at confirm time instead of reaching gio.
+        fs::remove_file(&file).unwrap();
+        assert!(matches!(
+            trash_paths_confirmed(&[file]),
+            Err(ActionError::Stale(_))
+        ));
+        let _ = fs::remove_dir_all(outside);
+    }
+
+    #[test]
+    fn trash_of_a_read_only_directory_is_refused_before_the_dialog() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("rb-trashro-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let dir = fs::canonicalize(&dir).unwrap();
+        let file = dir.join("locked.txt");
+        fs::write(&file, b"x").unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o500)).unwrap();
+        let result = prepare_trash_paths(&[file]);
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+        if unsafe { libc::geteuid() } != 0 {
+            assert!(matches!(result, Err(ActionError::Disabled(_))));
+        }
+    }
+
+    #[test]
+    fn folder_drop_target_must_be_a_verified_real_directory() {
+        let f = Fixture::new();
+        fs::create_dir(f.0.join("Folder")).unwrap();
+        fs::write(f.0.join("note.txt"), b"x").unwrap();
+        symlink("Folder", f.0.join("link")).unwrap();
+        let snap = f.snap();
+        let folder = f.entry(&snap, "Folder");
+        assert_eq!(
+            verified_directory(&snap, &f.0, folder).unwrap(),
+            f.0.join("Folder")
+        );
+        assert!(verified_directory(&snap, &f.0, f.entry(&snap, "note.txt")).is_err());
+        assert!(verified_directory(&snap, &f.0, f.entry(&snap, "link")).is_err());
+        // Drag-out: files, folders and launcher data files, never a symlink.
+        assert_eq!(
+            verified_drag_source(&snap, &f.0, f.entry(&snap, "note.txt")).unwrap(),
+            f.0.join("note.txt")
+        );
+        assert_eq!(
+            verified_drag_source(&snap, &f.0, folder).unwrap(),
+            f.0.join("Folder")
+        );
+        assert!(verified_drag_source(&snap, &f.0, f.entry(&snap, "link")).is_err());
+        // Dropping into the folder changes its own stamp; it stays a target.
+        fs::write(f.0.join("Folder").join("dropped.txt"), b"x").unwrap();
+        assert!(verified_directory(&snap, &f.0, folder).is_ok());
+        // A folder that was replaced after the inventory is stale, not a target.
+        fs::remove_dir_all(f.0.join("Folder")).unwrap();
+        assert!(verified_directory(&snap, &f.0, folder).is_err());
     }
 
     #[test]

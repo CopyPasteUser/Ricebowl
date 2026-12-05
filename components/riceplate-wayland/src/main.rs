@@ -1156,6 +1156,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         settings_pid: None,
         file_context_focused: false,
         file_dialog_target: None,
+        drop_trash: None,
         desktop_keyboard_focus_lease: input_core::DesktopFocusLease::default(),
         widget_layers,
         menu_layer,
@@ -1783,7 +1784,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         app.process_touch_timer(&qh);
         app.process_clipboard_paste(&qh);
-        app.process_dnd();
+        app.process_dnd(&qh);
         app.process_menu_hover(&qh);
         app.escalate_menu_keyboard();
         // Only a genuinely unbound primary needs a mirror after the bounded
@@ -2096,6 +2097,10 @@ struct FileIconDrag {
     source_output: wl_output::WlOutput,
     anchor: (f64, f64),
     started: (u32, u32),
+    /// The compositor's serial of the press that began this drag: the only
+    /// thing that authorises a drag out to another application. 0 for a
+    /// synthesized (touch) press, which never starts one.
+    press_serial: u32,
     moved: bool,
     original_positions: desktop_layout::file_state::FilePositions,
 }
@@ -2590,6 +2595,9 @@ struct RicePlate {
     /// pid of the Luna settings window we started (single window per login).
     settings_pid: Option<u32>,
     file_dialog_target: Option<desktop_layout::inventory::Key>,
+    /// Files another application dropped on the Recycle Bin, waiting on the
+    /// same separate confirmation dialog the Desktop's own Trash uses.
+    drop_trash: Option<Vec<std::path::PathBuf>>,
     desktop_keyboard_focus_lease:
         input_core::DesktopFocusLease<wl_seat::WlSeat, wl_output::WlOutput, wl_surface::WlSurface>,
     widget_layers: Vec<DesktopWidgetLayer>,
@@ -4838,6 +4846,29 @@ impl RicePlate {
         self.redraw_luna_dialog();
     }
 
+    /// Ask whether to move files dropped on the Recycle Bin to Trash: the
+    /// same `FileTrash` confirmation as for a Desktop file, showing the name
+    /// (or the count). False when the dialog could not open.
+    fn open_drop_trash_dialog(
+        &mut self,
+        paths: Vec<std::path::PathBuf>,
+        qh: &QueueHandle<Self>,
+    ) -> bool {
+        self.close_file_context();
+        self.close_desktop_keyboard_focus();
+        self.open_luna_dialog(luna_dialog::Kind::FileTrash, qh);
+        let Some(dialog) = self.luna_dialog.as_mut() else {
+            return false;
+        };
+        if dialog.state.kind != luna_dialog::Kind::FileTrash {
+            return false;
+        }
+        dialog.state.input = dnd::trash_label(&paths);
+        self.drop_trash = Some(paths);
+        self.redraw_luna_dialog();
+        true
+    }
+
     fn redraw_file_context(&mut self) {
         let Some(menu) = self.file_context.as_mut() else {
             return;
@@ -5552,6 +5583,7 @@ impl RicePlate {
         self.luna_dialog = None;
         self.luna_dialog_focused = false;
         self.file_dialog_target = None;
+        self.drop_trash = None;
         self.close_luna_dim();
     }
 
@@ -5805,6 +5837,14 @@ impl RicePlate {
                 return;
             }
             let result = (|| {
+                if kind == luna_dialog::Kind::FileTrash {
+                    if let Some(paths) = self.drop_trash.as_ref() {
+                        // Files dropped on the Recycle Bin: re-verified now,
+                        // after the confirmation, then the same watched
+                        // `gio trash` as for a Desktop file.
+                        return desktop_layout::actions::trash_paths_confirmed(paths).map(Some);
+                    }
+                }
                 let key = self.file_dialog_target.as_ref().ok_or(
                     desktop_layout::actions::ActionError::Stale("No selected file"),
                 )?;
@@ -6214,6 +6254,12 @@ impl RicePlate {
     /// and put everything back where it was. True when something was active.
     fn cancel_desktop_gestures(&mut self) -> bool {
         let mut active = false;
+        if self.dnd.cancel_drag_out() {
+            // The drag out was abandoned: the icon is already back at its
+            // saved cell, so there is nothing to restore.
+            trace_desktop(format_args!("drag out cancelled"));
+            active = true;
+        }
         if self.rubber_band.is_some() {
             self.end_rubber_band(true);
             active = true;
@@ -20189,7 +20235,9 @@ impl RicePlate {
                 let key = self.file_layers[index].entry.key.clone();
                 match event.kind {
                     PointerEventKind::Press {
-                        button: BTN_LEFT, ..
+                        button: BTN_LEFT,
+                        serial: press_serial,
+                        ..
                     } => {
                         if self.file_drag.is_some() {
                             self.restore_file_drag(qh);
@@ -20250,6 +20298,7 @@ impl RicePlate {
                                     source_output: output,
                                     anchor: event.position,
                                     started,
+                                    press_serial,
                                     moved: false,
                                     original_positions: self.file_positions.clone(),
                                 })
@@ -20333,6 +20382,11 @@ impl RicePlate {
                                     self.restore_file_drag(qh);
                                 }
                             }
+                        }
+                        if moved {
+                            // Into the taskbar band the reorder becomes a drag
+                            // out of the desktop (no-op everywhere else).
+                            self.maybe_begin_drag_out(index, desired, qh);
                         }
                     }
                     PointerEventKind::Release {

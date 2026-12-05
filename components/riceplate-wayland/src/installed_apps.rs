@@ -481,6 +481,112 @@ fn executable_exists(value: &str) -> bool {
         .any(|dir| dir.is_absolute() && is_executable(&dir.join(value)))
 }
 
+/// The installed application a toplevel `app_id` belongs to, for a file
+/// dropped on its task button. The `app_id` is only ever *compared* (it comes
+/// from an untrusted window), never used to build a path. Order: the exact
+/// desktop-file ID (`foot` -> `foot.desktop`), the same ignoring case, a
+/// reverse-DNS ID ending in the `app_id` (`org.gnome.Nautilus.desktop` for
+/// `nautilus`), then a `StartupWMClass=` match. None when nothing installed
+/// matches: the caller reports that honestly instead of guessing.
+pub fn app_for_app_id<'a>(apps: &'a [App], app_id: &str) -> Option<&'a App> {
+    let wanted = app_id.trim();
+    if wanted.is_empty() || wanted.len() > 128 || wanted.contains(['/', '\0']) {
+        return None;
+    }
+    let lower = wanted.to_lowercase();
+    let id_of = |app: &'a App| app.action.strip_prefix("desktop:").map(str::to_owned);
+    let by_id = |matches: &dyn Fn(&str) -> bool| {
+        apps.iter()
+            .find(|app| id_of(app).is_some_and(|id| matches(&id)))
+    };
+    by_id(&|id| id == format!("{wanted}.desktop"))
+        .or_else(|| by_id(&|id| id.to_lowercase() == format!("{lower}.desktop")))
+        .or_else(|| {
+            by_id(&|id| {
+                let stem = id.strip_suffix(".desktop").unwrap_or(id).to_lowercase();
+                stem.matches('.').count() >= 2
+                    && stem.rsplit_once('.').is_some_and(|(_, last)| last == lower)
+            })
+        })
+        .or_else(|| {
+            apps.iter()
+                .find(|app| startup_wm_class(&app.path).is_some_and(|c| c.to_lowercase() == lower))
+        })
+}
+
+/// The installed application whose desktop-file ID is `file`'s name: a
+/// `.desktop` file dropped on the Start button pins that installed entry.
+/// Decision D7 applies: only the ID is compared, the dropped file's own
+/// contents (Exec and all) are never read or executed.
+pub fn app_for_desktop_file<'a>(apps: &'a [App], file: &Path) -> Option<&'a App> {
+    let name = file.file_name()?.to_str()?;
+    if !name.ends_with(".desktop") {
+        return None;
+    }
+    let action = format!("desktop:{name}");
+    apps.iter().find(|app| app.action == action)
+}
+
+fn desktop_entry_fields(path: &Path) -> Option<HashMap<String, String>> {
+    let meta = fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
+        return None;
+    }
+    let data = fs::read_to_string(path).ok()?;
+    let mut in_section = false;
+    let mut fields = HashMap::new();
+    for line in data.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_section = line == "[Desktop Entry]";
+        } else if in_section {
+            if let Some((key, value)) = line.split_once('=') {
+                fields
+                    .entry(key.trim().to_owned())
+                    .or_insert_with(|| value.trim().to_owned());
+            }
+        }
+    }
+    Some(fields)
+}
+
+fn startup_wm_class(path: &Path) -> Option<String> {
+    desktop_entry_fields(path)?
+        .remove("StartupWMClass")
+        .filter(|class| !class.is_empty())
+}
+
+/// Does launching this entry with file arguments mean anything? Only an
+/// `Exec=` that carries a file or URL field code (`%f %F %u %U`) takes files,
+/// and a `Terminal=true` entry is not handled here. A false answer means a
+/// drop on that task button is refused instead of launching the app blind.
+pub fn accepts_files(path: &Path) -> bool {
+    let Some(fields) = desktop_entry_fields(path) else {
+        return false;
+    };
+    if fields
+        .get("Terminal")
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"))
+    {
+        return false;
+    }
+    fields
+        .get("Exec")
+        .is_some_and(|exec| exec_takes_files(exec))
+}
+
+fn exec_takes_files(exec: &str) -> bool {
+    let mut chars = exec.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '%' {
+            if let Some('f' | 'F' | 'u' | 'U') = chars.next() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchSpec {
     pub exec_argv: Vec<String>,
@@ -904,5 +1010,114 @@ mod tests {
             Some(vec!["htop".into(), "%100".into()])
         );
         assert_eq!(parse_desktop_exec("\"unterminated"), None);
+    }
+
+    fn app_at(id: &str, path: &str) -> App {
+        App {
+            action: format!("desktop:{id}"),
+            name: id.into(),
+            search_text: id.into(),
+            path: path.into(),
+            category: Category::Other,
+        }
+    }
+
+    #[test]
+    fn app_id_resolves_through_id_case_reverse_dns_then_wm_class() {
+        let dir = env::temp_dir().join(format!("rb-appid-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let fox = dir.join("org.mozilla.firefox.desktop");
+        fs::write(
+            &fox,
+            "[Desktop Entry]\nType=Application\nName=Fox\nExec=fox %u\nStartupWMClass=Navigator\n",
+        )
+        .unwrap();
+        let apps = vec![
+            app_at("foot.desktop", "/nonexistent/foot.desktop"),
+            app_at("Gimp.desktop", "/nonexistent/Gimp.desktop"),
+            app_at(
+                "org.gnome.Nautilus.desktop",
+                "/nonexistent/org.gnome.Nautilus.desktop",
+            ),
+            app_at("org.mozilla.firefox.desktop", fox.to_str().unwrap()),
+        ];
+        let find = |id: &str| app_for_app_id(&apps, id).map(|app| app.action.as_str());
+        assert_eq!(find("foot"), Some("desktop:foot.desktop"));
+        assert_eq!(find("gimp"), Some("desktop:Gimp.desktop"));
+        assert_eq!(find("nautilus"), Some("desktop:org.gnome.Nautilus.desktop"));
+        assert_eq!(
+            find("navigator"),
+            Some("desktop:org.mozilla.firefox.desktop")
+        );
+        assert_eq!(find("firefox"), Some("desktop:org.mozilla.firefox.desktop"));
+        // No match, or something that must never reach a lookup: None.
+        assert_eq!(find("unknown-app"), None);
+        assert_eq!(find(""), None);
+        assert_eq!(find("  "), None);
+        assert_eq!(find("../foot"), None);
+        assert_eq!(find("org"), None, "a reverse-DNS prefix is not an app id");
+        assert_eq!(find(&"a".repeat(200)), None);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn dropped_desktop_files_match_an_installed_id_only_by_name() {
+        let apps = vec![app_at(
+            "firefox.desktop",
+            "/usr/share/applications/firefox.desktop",
+        )];
+        let find = |p: &str| app_for_desktop_file(&apps, Path::new(p)).map(|a| a.action.as_str());
+        assert_eq!(
+            find("/usr/share/applications/firefox.desktop"),
+            Some("desktop:firefox.desktop")
+        );
+        // The ID is the name: a copy elsewhere maps to the installed entry,
+        // and its (possibly hostile) contents are never consulted.
+        assert_eq!(
+            find("/tmp/x/firefox.desktop"),
+            Some("desktop:firefox.desktop")
+        );
+        assert_eq!(find("/tmp/x/evil.desktop"), None);
+        assert_eq!(find("/tmp/x/firefox.txt"), None);
+        assert_eq!(find("/tmp/x/firefox"), None);
+    }
+
+    #[test]
+    fn only_a_file_or_url_field_code_means_the_app_takes_files() {
+        assert!(exec_takes_files("foot %F"));
+        assert!(exec_takes_files("viewer --new-window %u"));
+        assert!(exec_takes_files("a %f"));
+        assert!(exec_takes_files("a %U"));
+        assert!(!exec_takes_files("htop"));
+        assert!(!exec_takes_files("app --icon %i --name %c"));
+        assert!(!exec_takes_files("app 100%%f"), "%% is a literal percent");
+        assert!(!exec_takes_files("app trailing%"));
+        let dir = env::temp_dir().join(format!("rb-acceptsfiles-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, body: &str| {
+            let path = dir.join(name);
+            fs::write(&path, body).unwrap();
+            path
+        };
+        assert!(accepts_files(&write(
+            "a.desktop",
+            "[Desktop Entry]\nType=Application\nName=A\nExec=a %F\n"
+        )));
+        assert!(!accepts_files(&write(
+            "b.desktop",
+            "[Desktop Entry]\nType=Application\nName=B\nExec=b\n"
+        )));
+        assert!(!accepts_files(&write(
+            "c.desktop",
+            "[Desktop Entry]\nType=Application\nName=C\nExec=c %F\nTerminal=true\n"
+        )));
+        assert!(!accepts_files(&write(
+            "d.desktop",
+            "[Other]\nExec=d %F\n[Desktop Entry]\nName=D\n"
+        )));
+        assert!(!accepts_files(&dir.join("missing.desktop")));
+        let _ = fs::remove_dir_all(dir);
     }
 }
