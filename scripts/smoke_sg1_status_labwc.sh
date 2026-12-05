@@ -160,6 +160,7 @@ case "$*" in
     "set-mute @DEFAULT_AUDIO_SINK@ toggle") op=mute ;;
     "set-volume @DEFAULT_AUDIO_SINK@ 5%+ --limit 1.0") op=up ;;
     "set-volume @DEFAULT_AUDIO_SINK@ 5%-") op=down ;;
+    "set-volume @DEFAULT_AUDIO_SINK@ "[0-9]*"% --limit 1.0") op=set; target=${3%\%} ;;
     *) exit 64 ;;
 esac
 case "$(cat "$d/mode")" in
@@ -172,6 +173,7 @@ case $op in
     mute) if [ "$mute" = 1 ]; then echo 0; else echo 1; fi >"$d/mute" ;;
     up) echo $((vol + 5)) >"$d/volume" ;;
     down) echo $((vol - 5)) >"$d/volume" ;;
+    set) echo "$target" >"$d/volume" ;;
 esac
 SG1_WPCTL
     chmod 0700 "$runtime/bin/nmcli" "$runtime/bin/wpctl"
@@ -295,9 +297,9 @@ press() {
         v7:down) click 1173 22 ;;
         v7:up) click 1238 22 ;;
         luna:wifi) click 1054 753; settle .35; click 1213 674 ;;
-        luna:mute) click 1083 753; settle .35; click 1200 582 ;;
-        luna:down) click 1083 753; settle .35; click 1200 612 ;;
-        luna:up) click 1083 753; settle .35; click 1200 642 ;;
+        luna:mute) click 1083 753; settle .35; click 1145 718 ;;
+        luna:down) click 1083 753; settle .35; keys -k Left ;;
+        luna:up) click 1083 753; settle .35; keys -k Right ;;
         *) fail "unknown press $rice:$1" ;;
     esac
 }
@@ -308,9 +310,10 @@ press_keys() {
     case "$rice:$1" in
         v7:*) keys -k Return ;;
         luna:wifi) click 1054 753; settle .35; keys -k Return ;;
-        luna:mute) click 1083 753; settle .35; keys -k Return ;;
-        luna:down) click 1083 753; settle .35; keys -k Down -k Return ;;
-        luna:up) click 1083 753; settle .35; keys -k Down -k Down -k Return ;;
+        # The card selects its slider first: Down reaches Mute, Left/Right move the slider.
+        luna:mute) click 1083 753; settle .35; keys -k Down -k Return ;;
+        luna:down) click 1083 753; settle .35; keys -k Left ;;
+        luna:up) click 1083 753; settle .35; keys -k Right ;;
         *) fail "unknown press_keys $rice:$1" ;;
     esac
 }
@@ -352,8 +355,11 @@ argv_for() {
             if [ "$(cat "$state/wifi")" = enabled ]; then echo 'nmcli --wait 3 radio wifi off'
             else echo 'nmcli --wait 3 radio wifi on'; fi ;;
         mute) echo 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle' ;;
-        up) echo 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ --limit 1.0' ;;
-        down) echo 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-' ;;
+        # Luna: the XP volume card slider writes an absolute value, 2 % per arrow key.
+        up) if [ "$rice" = luna ]; then echo "wpctl set-volume @DEFAULT_AUDIO_SINK@ $(($(cat "$state/volume") + 2))% --limit 1.0"
+            else echo 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ --limit 1.0'; fi ;;
+        down) if [ "$rice" = luna ]; then echo "wpctl set-volume @DEFAULT_AUDIO_SINK@ $(($(cat "$state/volume") - 2))% --limit 1.0"
+            else echo 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-'; fi ;;
     esac
 }
 wait_mutation() {
