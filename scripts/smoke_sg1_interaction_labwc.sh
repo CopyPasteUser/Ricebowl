@@ -799,7 +799,10 @@ echo ran >>"$runtime/run-ok.log"
 WITNESS
     chmod 0700 "$runtime/run-ok"
     printf '#!/bin/sh\necho ran >>"%s/run-denied.log"\n' "$runtime" >"$runtime/run-denied"
-    chmod 0600 "$runtime/run-denied"
+    # P2-3: Run opens an absolute non-executable *file* as a document (gio
+    # open), so a denied program needs an exec bit it cannot use: other-only
+    # execute makes execve fail with EACCES for the owner.
+    chmod 0001 "$runtime/run-denied"
     rm -f "$runtime/run-ok.log" "$runtime/run-denied.log"
     renew_keyboard_seat
     "$clicker" 35 748 1366 768 >/dev/null; sleep .7
