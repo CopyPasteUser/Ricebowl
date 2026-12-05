@@ -1,15 +1,21 @@
 #!/bin/sh
 # XP Luna tray popups: real labwc + virtual pointer.
 #  * clicking the tray volume icon opens the XP volume popup (beige card with
-#    slider, Mute checkbox and Sound link) in the bottom-right corner;
+#    slider, output device list, Mute checkbox and Sound link) in the
+#    bottom-right corner; brightness is NOT on this card any more, it lives in
+#    the power card (opened from the battery icon, checked when the session
+#    has a battery);
 #  * a click outside the card dismisses it;
-#  * clicking the network icon opens the Wi-Fi list popup (blue title bar);
-#  * P1-9: the volume card also carries the brightness column and the output
-#    device list; Fn keys (mic mute, media) answer with a notice built from the
+#  * clicking the network icon opens the Wi-Fi list popup (blue title bar, a
+#    two-line status strip and, with no adapter, an explanation in the list);
+#  * P1-9: Fn keys (mic mute, media) answer with a notice built from the
 #    read-back state ("Microphone: Unavailable" / "Media: ..." when the
-#    disposable session has no audio service or player: never a faked state);
+#    disposable session has no audio service or player: never a faked state).
+#    On Luna that notice is a yellow balloon-style card (checked below);
 #  * with no NetworkManager / WirePlumber in the disposable session the popups
 #    must say so (state is read from the real services, never invented).
+# The tray icons sit 72 px further right when the session has no battery (the
+# battery item is hidden then), so the click targets follow /sys/class/power_supply.
 # Only processes started here are stopped; HOME/XDG are a temp dir, no host
 # config is touched. Usage: smoke_luna_tray_popups.sh [OUTDIR]  (labwc in PATH)
 set -eu
@@ -92,8 +98,18 @@ dbus-run-session -- sh -eu -c '
     sleep 1.5
     grim "$runtime/closed.png"; cp "$runtime/closed.png" "$out/xp-luna-panel-closed.png"
 
-    # Tray icons, logical px on the 1024x768 output (volume left of battery/tray/clock).
-    vx=${VOLUME_X:-814}; nx=${NETWORK_X:-786}; iy=753
+    # Tray icons, logical px on the 1024x768 output (network, volume, battery, clock).
+    has_battery=0
+    for supply in /sys/class/power_supply/*; do
+        if [ "$(cat "$supply/type" 2>/dev/null || :)" = Battery ] \
+            && [ "$(cat "$supply/scope" 2>/dev/null || :)" != Device ]; then has_battery=1; fi
+    done
+    if [ "$has_battery" = 1 ]; then
+        vx=${VOLUME_X:-742}; nx=${NETWORK_X:-712}; bx=${BATTERY_X:-772}
+    else
+        vx=${VOLUME_X:-814}; nx=${NETWORK_X:-786}; bx=
+    fi
+    iy=753
     "$clicker" --move-only 400 300 1024 768 >/dev/null; sleep 0.2
     "$clicker" "$vx" "$iy" 1024 768 >/dev/null
     wait_log "Luna status card Some(Volume)" 1 "clicking the volume icon opened no popup"
@@ -118,5 +134,13 @@ dbus-run-session -- sh -eu -c '
     wait_log "Luna status card Some(Network)" 1 "clicking the network icon opened no popup"
     sleep 1.2
     grim "$out/xp-luna-network-popup.png"
-    python3 "$root/scripts/luna_tray_popups_check.py" "$runtime" "$out"
+    if [ -n "$bx" ]; then
+        "$clicker" --move-only 400 300 1024 768 >/dev/null; sleep 0.2
+        "$clicker" 400 300 1024 768 >/dev/null; sleep 0.5
+        "$clicker" "$bx" "$iy" 1024 768 >/dev/null
+        wait_log "Luna status card Some(Power)" 1 "clicking the battery icon opened no popup"
+        sleep 0.8
+        grim "$out/xp-luna-power-popup.png"
+    fi
+    python3 "$root/scripts/luna_tray_popups_check.py" "$runtime" "$out" "$has_battery"
 ' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$root"

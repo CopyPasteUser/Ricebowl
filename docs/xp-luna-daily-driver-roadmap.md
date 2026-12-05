@@ -858,11 +858,14 @@ against the laptop's radios and keys.
 * Screen dimming behind Turn Off / Log Off is an approximation of XP, not a
   copy: it is an overlay surface, not a palette fade.
 * Dialog (P2-3), menu (P2-4) and Mako 1.8/1.11 balloon (P2-8) smokes depend on
-  the compositor steps of the local CI receipt above; Sound and Wi-Fi popup,
-  Thunar, touch and pen captures were not yet made.
+  the compositor steps of the local CI receipt above; Thunar, touch and pen
+  captures were not yet made. Sound, Wi-Fi, power popup and Fn-key notice
+  captures were made on 5 December (`docs/evidence/luna-tray-popups-20261205/`,
+  unavailable states only: no WirePlumber or NetworkManager in the container).
 
 **Audit of what still feels unfinished (5 December 2026, read-only code and
-capture review, nothing run on the laptop).** Ranked; S/M/L is a rough effort
+capture review, nothing run on the laptop; items 2 and 3 were re-checked in the
+clean container the same day and corrected below).** Ranked; S/M/L is a rough effort
 guess. Items marked *owner* need a repository-owner decision.
 
 *Experience and polish*
@@ -870,12 +873,42 @@ guess. Items marked *owner* need a repository-owner decision.
 1. **HiDPI softness (L).** Only the Start menu renders at native scale on a
    2560x1440 panel; the rest is an upscaled 1x buffer
    (`docs/evidence/luna-p01-hidpi-20261201/`). Never checked on the laptop.
-2. **Tray popups are not Luna (M).** The volume card is beige with
-   "Lautstaerke / Helligkeit" columns XP never had; the Wi-Fi popup is a bare
-   list with a cut-off unavailable message; Bluetooth and the other balloons use
-   two different styles (`docs/evidence/luna-p11-german-20261202/`).
-3. **Balloons are rounded tooltips (M):** no icon, close mark or tail to the
-   tray in the captures seen.
+2. **Tray popups (M), corrected and partly fixed 5 December.** The "beige
+   two-column volume card" came from stale captures
+   (`docs/evidence/luna-p11-german-20261202/`, now removed): at HEAD the
+   brightness slider already lives in the Power card, and the volume card is
+   the XP shape (title, vertical slider with tick scale, Mute checkbox, Sound
+   link) plus an output-device list. Fixed now: the Wi-Fi card's status line
+   wraps to two lines instead of being clipped, an empty list explains itself
+   (no adapter, Wi-Fi off, scanning, nothing in range) instead of a blank white
+   box, each network row carries signal bars, a padlock and the words
+   Secured / Open network, the row state words "(unavailable)", "(applying)",
+   "(failed)" are translated, and the volume card was re-spaced so four output
+   devices no longer touch the rule above Mute. Tests: no card text is elided
+   in English or German (`card_texts_fit_whole_in_english_and_german`). Still
+   open: the captures show the unavailable states only, because the clean
+   container has no WirePlumber or NetworkManager; a populated card on real
+   audio/Wi-Fi state and a greyed disabled slider are not done; physical check.
+   Captures: `docs/evidence/luna-tray-popups-20261205/` (English and German
+   volume, Wi-Fi, power, Fn-key notice, plus the Mako balloon; the two stale
+   P11 popup captures were deleted). The pixel smokes that click tray icons
+   (`smoke_luna_tray_popups.sh`, `smoke_luna_balloon.sh`,
+   `smoke_sg1_status_labwc.sh`, `smoke_luna_hidpi.sh`) now follow whether the
+   host has a battery, because the icons sit 72 px further right without one;
+   the old fixed offsets made the tray-popup smoke open the wrong card.
+3. **Balloons (M), corrected and partly fixed 5 December.** Two different
+   things were mixed up. The Mako balloon already has the XP fill, border,
+   rounded corners, bold title, the sender's icon when it sends one, 10 s timeout and a red 2 px critical
+   border; Mako cannot draw a close mark or a speech-bubble tail, so those stay
+   a documented platform limit (a click dismisses it). The blue "Bluetooth
+   balloon" in the audit was RicePop's own status notice (`osd.rs`, fed by
+   `media_keys.rs` for Fn keys and by failures), not Mako. On Luna it now
+   draws as a balloon-style card: pale-yellow fill, dark border (red 2 px for a
+   failure, as Mako's critical style), round "i" or "!" icon and a bold title,
+   with wrapped text that is never cut. It has no tail and no close mark (it is
+   input-transparent by design). The volume and brightness level notices keep
+   their stripe-and-bar layout because the SG3 RicePop driver reads those
+   pixels. Captures: same evidence directory.
 4. **Control Panel reads like a form, not an XP property sheet (M).** Full-width
    combos, stacked greyed buttons, an almost empty Display page, the task pane
    clipped at 768 px height, developer wording in the subtitle

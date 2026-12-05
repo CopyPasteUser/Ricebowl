@@ -12902,7 +12902,7 @@ impl RicePlate {
                 volume,
                 muted: self.system_status.audio == Audio::Muted,
                 network_status: luna_popups::network_status_text(&self.system_status, card),
-                wifi_enabled: self.system_status.wifi == system_status::WifiRadio::Enabled,
+                wifi_radio: self.system_status.wifi,
             };
             raster::with_paint_scale(plan.scale120, || {
                 luna_popups::paint(canvas, &self.recipe, &view)
@@ -13728,9 +13728,117 @@ fn paint_panel_pointer(
 
 const OSD_ALERT_ACCENT: u32 = 0xffb2_302e;
 
+/// Colours of the Luna status balloon; the fill, border colour and widths are
+/// the ones `notification_prefs.LUNA_BALLOON` / `LUNA_CRITICAL` give Mako.
+const BALLOON_FILL: u32 = 0xffff_ffe1;
+const BALLOON_BORDER: u32 = 0xff00_0000;
+const BALLOON_ALERT_BORDER: u32 = 0xffcc_0000;
+const BALLOON_INFO_ICON: u32 = 0xff2f_6fd0;
+const BALLOON_INFO_RING: u32 = 0xff12_3f8f;
+
+/// Luna's transient status notice (Fn-key results, failures) in the look of
+/// the XP balloon tip the session's Mako config draws: pale-yellow fill, dark
+/// border, an icon and a bold title. It is a notice surface in the corner, not
+/// a speech bubble: it has no tail to a tray icon and no close mark, and a
+/// click goes through it (the surface takes no input), so neither is drawn.
+fn paint_osd_balloon(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
+    let (width, height) = (osd::WIDTH, osd::HEIGHT);
+    for pixel in canvas.chunks_exact_mut(4) {
+        pixel.copy_from_slice(&0_u32.to_le_bytes());
+    }
+    let (border_color, border) = if notice.alert {
+        (BALLOON_ALERT_BORDER, 2)
+    } else {
+        (BALLOON_BORDER, 1)
+    };
+    fill_rounded_rect(canvas, width, height, 0, 0, width, height, 6, border_color);
+    fill_rounded_rect(
+        canvas,
+        width,
+        height,
+        border,
+        border,
+        width - 2 * border,
+        height - 2 * border,
+        6 - border.min(5),
+        BALLOON_FILL,
+    );
+    // Round icon, 28 px: blue "i" for a status, red "!" for a failure.
+    let (icon_x, icon_y, icon) = (12_u32, (height - 28) / 2, 28_u32);
+    let (ring, face) = if notice.alert {
+        (0xff8e_1a10, BALLOON_ALERT_BORDER)
+    } else {
+        (BALLOON_INFO_RING, BALLOON_INFO_ICON)
+    };
+    fill_rounded_rect(canvas, width, height, icon_x, icon_y, icon, icon, 14, ring);
+    fill_rounded_rect(
+        canvas,
+        width,
+        height,
+        icon_x + 2,
+        icon_y + 2,
+        icon - 4,
+        icon - 4,
+        12,
+        face,
+    );
+    let white = 0xffff_ffff;
+    let cx = icon_x + icon / 2 - 1;
+    if notice.alert {
+        fill_rect(canvas, width, height, cx, icon_y + 6, 3, 10, white);
+        fill_rect(canvas, width, height, cx, icon_y + 19, 3, 3, white);
+    } else {
+        fill_rect(canvas, width, height, cx, icon_y + 6, 3, 3, white);
+        fill_rect(canvas, width, height, cx, icon_y + 11, 3, 11, white);
+    }
+    // Text: a bold title and up to two wrapped lines, never cut off silently.
+    let text_x = icon_x + icon + 10;
+    let available = width - text_x - 12;
+    let title = fit_rice_text(notice.title, available, style);
+    let lines = text_render::wrap_rice_text(&notice.value, available, 2, style);
+    let top = if lines.len() > 1 { 9 } else { 15 };
+    for dx in 0..2 {
+        draw_rice_text(
+            canvas,
+            width,
+            height,
+            text_x + dx,
+            top,
+            &title,
+            BALLOON_BORDER,
+            style,
+        );
+    }
+    for (index, line) in lines.iter().enumerate() {
+        draw_rice_text(
+            canvas,
+            width,
+            height,
+            text_x,
+            top + 18 + index as u32 * 14,
+            line,
+            BALLOON_BORDER,
+            style,
+        );
+    }
+}
+
 fn paint_osd(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
     let width = osd::WIDTH;
     let height = osd::HEIGHT;
+    // Luna status notices (no level bar) are balloons. The volume and
+    // brightness bar notices keep their stripe + bar layout, which the SG3
+    // RicePop driver reads back pixel for pixel.
+    if style.id == "xp-luna-columns"
+        && notice.fill.is_none()
+        && style
+            .native_art
+            .as_ref()
+            .is_some_and(|art| art.font.is_some())
+    {
+        paint_osd_balloon(canvas, style, notice);
+        return;
+    }
     // Opaque, theme-consistent background; no compositor blur dependency.
     for pixel in canvas.chunks_exact_mut(4) {
         pixel.copy_from_slice(&style.background.to_le_bytes());
@@ -14012,7 +14120,7 @@ fn luna_control_row(
         id,
         label: match state {
             ControlFeedback::Ready => label.to_owned(),
-            other => format!("{label} ({})", other.accessibility_label()),
+            other => format!("{label} ({})", ui_language::t(other.accessibility_label())),
         },
         enabled: action.available(status) && state.is_actionable(),
         kind: tray::MenuKind::Action {

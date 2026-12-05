@@ -792,9 +792,36 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("{} requires a network key", "{} erfordert einen Netzwerkschlüssel"),
     (
         "No Wi-Fi adapter or NetworkManager not running",
-        "Kein WLAN-Adapter oder NetworkManager läuft nicht",
+        "Kein WLAN-Adapter oder NetworkManager nicht aktiv",
     ),
     ("Wi-Fi is turned off", "WLAN ist ausgeschaltet"),
+    ("No networks to show", "Keine Netzwerke zum Anzeigen"),
+    (
+        "Connect a Wi-Fi adapter or start NetworkManager, then open this window again.",
+        "Schließen Sie einen WLAN-Adapter an oder starten Sie NetworkManager und öffnen Sie dieses Fenster erneut.",
+    ),
+    (
+        "Use the button below to turn Wi-Fi on.",
+        "Schalten Sie WLAN mit der Schaltfläche unten ein.",
+    ),
+    ("Scanning...", "Suche läuft..."),
+    (
+        "Networks in range will appear here.",
+        "Netzwerke in Reichweite erscheinen hier.",
+    ),
+    (
+        "The scan did not finish. Close and reopen this window to try again.",
+        "Die Suche wurde nicht beendet. Fenster schließen und erneut öffnen.",
+    ),
+    (
+        "No wireless network was found nearby.",
+        "In der Nähe wurde kein drahtloses Netzwerk gefunden.",
+    ),
+    ("Secured", "Gesichert"),
+    ("Open network", "Offenes Netz"),
+    ("applying", "wird angewendet"),
+    ("busy", "beschäftigt"),
+    ("failed", "fehlgeschlagen"),
     ("Connecting to {}...", "Verbindung mit {} wird hergestellt..."),
     ("Disconnecting from {}...", "Verbindung mit {} wird getrennt..."),
     ("Scanning for wireless networks...", "Suche nach drahtlosen Netzwerken..."),

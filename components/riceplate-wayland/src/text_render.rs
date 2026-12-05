@@ -109,6 +109,52 @@ pub(crate) fn fit_rice_text(label: &str, available: u32, style: &PanelStyle) -> 
     clipped
 }
 
+/// Break `text` at spaces into at most `max_lines` lines that each fit
+/// `available` pixels. A word wider than a line is elided, and so is the last
+/// line when the text still does not fit, so nothing is ever cut silently or
+/// drawn outside its box.
+pub(crate) fn wrap_rice_text(
+    text: &str,
+    available: u32,
+    max_lines: usize,
+    style: &PanelStyle,
+) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    if max_lines == 0 {
+        return lines;
+    }
+    let mut words = text.split_whitespace().peekable();
+    while words.peek().is_some() {
+        if lines.len() + 1 == max_lines {
+            // The last permitted line takes everything that is left.
+            let rest = words.collect::<Vec<_>>().join(" ");
+            lines.push(fit_rice_text(&rest, available, style));
+            return lines;
+        }
+        let mut line = String::new();
+        while let Some(word) = words.peek() {
+            let candidate = if line.is_empty() {
+                (*word).to_owned()
+            } else {
+                format!("{line} {word}")
+            };
+            if rice_text_width(&candidate, style) <= available {
+                line = candidate;
+                words.next();
+            } else {
+                break;
+            }
+        }
+        if line.is_empty() {
+            // A single word wider than the line.
+            let word = words.next().unwrap_or_default();
+            line = fit_rice_text(word, available, style);
+        }
+        lines.push(line);
+    }
+    lines
+}
+
 /// Fit a label into a historical menu budget of `cells` bitmap cells (8 px x
 /// font scale each). Every menu/popup/desktop surface that used to hard-cut
 /// with `.chars().take(n)` goes through this ONE helper so overflow always
@@ -328,6 +374,28 @@ pub(crate) fn draw_bitmap_text_dir(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wrapping_breaks_at_spaces_and_never_exceeds_its_box() {
+        let style = crate::recipe::load("classic").unwrap();
+        let cell = |text: &str| rice_text_width(text, &style);
+        // 8 px cells: 80 px hold ten characters.
+        assert_eq!(wrap_rice_text("short", 80, 2, &style), ["short"]);
+        assert_eq!(
+            wrap_rice_text("aaaa bbbb cccc", 80, 2, &style),
+            ["aaaa bbbb", "cccc"]
+        );
+        // The last permitted line is elided instead of overflowing.
+        let long = wrap_rice_text("aaaa bbbb cccc dddd eeee ffff", 80, 2, &style);
+        assert_eq!(long.len(), 2);
+        assert!(long[1].ends_with('…'), "{long:?}");
+        assert!(long.iter().all(|line| cell(line) <= 80), "{long:?}");
+        // A single over-long word is elided, never drawn past the edge.
+        let word = wrap_rice_text("Nummernschildverwaltung", 80, 3, &style);
+        assert!(word.iter().all(|line| cell(line) <= 80), "{word:?}");
+        assert!(wrap_rice_text("", 80, 2, &style).is_empty());
+        assert!(wrap_rice_text("x", 80, 0, &style).is_empty());
+    }
 
     #[test]
     fn rtl_bitmap_raster_follows_unicode_runs_without_split_clusters() {

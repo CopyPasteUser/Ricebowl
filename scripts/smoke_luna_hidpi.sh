@@ -166,9 +166,15 @@ dbus-run-session -- sh -eu -c '
         grim "$out/$name-tooltip.png"
         away
 
-        # ---- Tray: the volume icon, right-anchored (x = width - 283: network, volume, battery, clock).
-        click $((lw - 283)) $((lh - 15))
-        wait_log "Luna status card Some(Volume)" 1 "tray volume icon did not open its card at logical $((lw - 283))"
+        # ---- Tray: the volume icon, right-anchored (x = width - 283: network, volume, battery,
+        # clock; 72 px further right, width - 211, when the host has no battery item).
+        tray_off=211
+        for supply in /sys/class/power_supply/*; do
+            if [ "$(cat "$supply/type" 2>/dev/null || :)" = Battery ] \
+                && [ "$(cat "$supply/scope" 2>/dev/null || :)" != Device ]; then tray_off=283; fi
+        done
+        click $((lw - tray_off)) $((lh - 15))
+        wait_log "Luna status card Some(Volume)" 1 "tray volume icon did not open its card at logical $((lw - tray_off))"
         sleep 0.8
         grim "$out/$name-tray-volume.png"
         click $((lw / 2)) $((lh / 2))

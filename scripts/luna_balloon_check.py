@@ -8,7 +8,7 @@ from PIL import Image
 out = Path(sys.argv[1])
 BALLOON = (0xFF, 0xFF, 0xE1)
 REGION = (600, 300, 1024, 735)  # above the taskbar, right half
-CARD = (889, 553, 1016, 730)  # painted volume card (luna_popups volume_layout), inside the 288x240 popup surface
+CARD = (784, 492, 1016, 730)  # the whole painted volume card (luna_popups card_rect(Volume)), bottom-right of the 288x240 popup surface
 
 
 def count(name, color, box=REGION):

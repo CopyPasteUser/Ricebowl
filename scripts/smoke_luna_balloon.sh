@@ -88,7 +88,13 @@ dbus-run-session -- sh -eu -c '
     grim "$out/xp-luna-balloon-shown.png"
     # Open the volume card over the balloon.
     "$clicker" --move-only 400 300 1024 768 >/dev/null; sleep 0.2
-    "$clicker" "${VOLUME_X:-814}" 753 1024 768 >/dev/null
+    # The tray icons sit 72 px further right when the session has no battery.
+    volume_x=814
+    for supply in /sys/class/power_supply/*; do
+        if [ "$(cat "$supply/type" 2>/dev/null || :)" = Battery ] \
+            && [ "$(cat "$supply/scope" 2>/dev/null || :)" != Device ]; then volume_x=742; fi
+    done
+    "$clicker" "${VOLUME_X:-$volume_x}" 753 1024 768 >/dev/null
     sleep 1
     grim "$out/xp-luna-balloon-under-volume.png"
     "$clicker" --move-only 740 520 1024 768 >/dev/null; sleep 0.2

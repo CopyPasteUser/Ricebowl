@@ -195,6 +195,14 @@ MUTATION='^(nmcli --wait 3 radio wifi (on|off)|wpctl set-(mute|volume) .*)$'
 mutations() { grep -Ec "$MUTATION" "$receipts" || :; }
 mutation_lines() { grep -E "$MUTATION" "$receipts" || :; }
 settle() { sleep "${1:-.8}"; }
+# Luna tray icon x at 1366 px. The tray sits 72 px further right when the host has no
+# system battery (the battery item is hidden then, LX5), so the targets follow sysfs.
+has_battery=0
+for supply in /sys/class/power_supply/*; do
+    if [ "$(cat "$supply/type" 2>/dev/null || :)" = Battery ] \
+        && [ "$(cat "$supply/scope" 2>/dev/null || :)" != Device ]; then has_battery=1; fi
+done
+if [ "$has_battery" = 1 ]; then luna_net_x=1054 luna_vol_x=1083; else luna_net_x=1126 luna_vol_x=1155; fi
 # Wait (bounded) for $1 mutations, then give a replay time to show up.
 expect_mutations() {
     want=$1
@@ -296,10 +304,10 @@ press() {
         v7:mute) click 1113 22 ;;
         v7:down) click 1173 22 ;;
         v7:up) click 1238 22 ;;
-        luna:wifi) click 1054 753; settle .35; click 1213 674 ;;
-        luna:mute) click 1083 753; settle .35; click 1145 718 ;;
-        luna:down) click 1083 753; settle .35; keys -k Left ;;
-        luna:up) click 1083 753; settle .35; keys -k Right ;;
+        luna:wifi) click "$luna_net_x" 753; settle .35; click 1213 674 ;;
+        luna:mute) click "$luna_vol_x" 753; settle .35; click 1145 718 ;;
+        luna:down) click "$luna_vol_x" 753; settle .35; keys -k Left ;;
+        luna:up) click "$luna_vol_x" 753; settle .35; keys -k Right ;;
         *) fail "unknown press $rice:$1" ;;
     esac
 }
@@ -309,11 +317,11 @@ press() {
 press_keys() {
     case "$rice:$1" in
         v7:*) keys -k Return ;;
-        luna:wifi) click 1054 753; settle .35; keys -k Return ;;
+        luna:wifi) click "$luna_net_x" 753; settle .35; keys -k Return ;;
         # The card selects its slider first: Down reaches Mute, Left/Right move the slider.
-        luna:mute) click 1083 753; settle .35; keys -k Down -k Return ;;
-        luna:down) click 1083 753; settle .35; keys -k Left ;;
-        luna:up) click 1083 753; settle .35; keys -k Right ;;
+        luna:mute) click "$luna_vol_x" 753; settle .35; keys -k Down -k Return ;;
+        luna:down) click "$luna_vol_x" 753; settle .35; keys -k Left ;;
+        luna:up) click "$luna_vol_x" 753; settle .35; keys -k Right ;;
         *) fail "unknown press_keys $rice:$1" ;;
     esac
 }
@@ -330,7 +338,7 @@ vis() {
         v7:down) park; region_hash 1147 7 53 30 ;;
         v7:up) park; region_hash 1211 7 53 30 ;;
         luna:wifi|luna:mute|luna:down|luna:up)
-            case $1 in wifi) icon=1054 ;; *) icon=1083 ;; esac
+            case $1 in wifi) icon=$luna_net_x ;; *) icon=$luna_vol_x ;; esac
             click "$icon" 753; settle .5
             hash=$(region_hash 1070 490 290 240)
             keys -k Escape; settle .3
@@ -734,6 +742,10 @@ battery_phase() {
     # volume icon, 30 px taskbar) and Escape reach no provider and open
     # nothing. The read-only Power Meter menu on a machine WITH a battery is
     # not reachable here and stays a physical-device check.
+    if [ "$has_battery" = 1 ]; then
+        pass "this host has a system battery: the no-battery phase does not apply (Power Meter: smoke_luna_tray_popups.sh)"
+        return 0
+    fi
     park
     keys -k Escape        # the previous phase may leave a status menu open
     settle .6
@@ -763,7 +775,7 @@ focus_phase() {
     renew_keyboard_seat   # a stale disconnected wtype keyboard starves layer clients (WP0.1)
     idle=$(region_hash 1070 490 290 240)
     before=$(mutations)
-    click 1083 753
+    click "$luna_vol_x" 753
     settle .6
     [ "$(region_hash 1070 490 290 240)" != "$idle" ] || fail "volume status menu did not open before the focus theft"
     WAYLAND_DISPLAY=wayland-0 "$probe" overlay exclusive >"$runtime/status-thief.log" 2>&1 &

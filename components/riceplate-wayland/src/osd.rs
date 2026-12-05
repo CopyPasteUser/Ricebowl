@@ -484,6 +484,112 @@ mod tests {
         assert_eq!(state.current.as_ref().unwrap().fill, Some(37));
         assert!(state.expire(now + LIFETIME));
     }
+    fn luna_style() -> crate::recipe::PanelStyle {
+        let mut style = crate::recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        style.native_art = Some(
+            crate::style_art::load(style.artwork.as_ref().unwrap(), style.font_scale).unwrap(),
+        );
+        style
+    }
+
+    fn pixel(canvas: &[u8], x: u32, y: u32) -> u32 {
+        let offset = ((y * WIDTH + x) * 4) as usize;
+        u32::from_le_bytes(canvas[offset..offset + 4].try_into().unwrap())
+    }
+
+    /// Luna status notices (Fn keys, failures) look like the XP balloon the
+    /// session's Mako draws: yellow fill, dark border (red and thicker for a
+    /// failure), an icon and the text. No tail and no close mark are painted.
+    #[test]
+    fn luna_status_notice_is_a_balloon_that_keeps_its_text_inside() {
+        let style = luna_style();
+        let paint = |notice: &Notice| {
+            let mut canvas = vec![0xff_u8; (WIDTH * HEIGHT * 4) as usize];
+            crate::paint_osd(&mut canvas, &style, notice);
+            canvas
+        };
+        let status = Notice {
+            title: "Bluetooth",
+            value: "Off".into(),
+            fill: None,
+            alert: false,
+        };
+        let canvas = paint(&status);
+        assert_eq!(pixel(&canvas, 0, 0), 0, "rounded corner stays transparent");
+        assert_eq!(pixel(&canvas, WIDTH / 2, 0), crate::BALLOON_BORDER);
+        assert_eq!(pixel(&canvas, WIDTH / 2, HEIGHT - 1), crate::BALLOON_BORDER);
+        assert_eq!(pixel(&canvas, WIDTH - 8, HEIGHT / 2), crate::BALLOON_FILL);
+        assert_eq!(
+            pixel(&canvas, 26, HEIGHT / 2 - 12),
+            crate::BALLOON_INFO_ICON
+        );
+        let alert = paint(&Notice {
+            alert: true,
+            ..status.clone()
+        });
+        assert_eq!(pixel(&alert, WIDTH / 2, 0), crate::BALLOON_ALERT_BORDER);
+        assert_eq!(pixel(&alert, WIDTH / 2, 1), crate::BALLOON_ALERT_BORDER);
+        assert_eq!(pixel(&alert, WIDTH / 2, 2), crate::BALLOON_FILL);
+        assert_ne!(canvas, alert);
+        // A level notice keeps the stripe and bar layout SG3 reads back.
+        let level = paint(&Notice {
+            title: "Volume",
+            value: "68%".into(),
+            fill: Some(68),
+            alert: false,
+        });
+        assert_eq!(pixel(&level, 1, 30), style.active);
+        assert_ne!(pixel(&level, WIDTH - 8, HEIGHT / 2), crate::BALLOON_FILL);
+        // Every fixed notice, in both languages, stays whole inside the balloon.
+        let available = WIDTH - 50 - 12;
+        for language in [Language::English, Language::German] {
+            let mut notices: Vec<Notice> = Failure::ALL
+                .iter()
+                .map(|failure| failure.notice(language))
+                .collect();
+            for outcome in [
+                crate::media_keys::Outcome::Mic(Some(true)),
+                crate::media_keys::Outcome::Mic(None),
+                crate::media_keys::Outcome::MediaToolMissing,
+                crate::media_keys::Outcome::MediaNoPlayer,
+                crate::media_keys::Outcome::Wifi(None),
+                crate::media_keys::Outcome::Bluetooth {
+                    state: crate::bluetooth::State::Unavailable("x".into()),
+                    error: Some("x".into()),
+                },
+            ] {
+                notices.push(crate::media_keys::notice(&outcome, language));
+            }
+            notices.push(Notice::from_audio(&Audio::Unavailable, language));
+            for notice in notices {
+                let lines = crate::text_render::wrap_rice_text(&notice.value, available, 2, &style);
+                assert!(
+                    lines.iter().all(|line| !line.ends_with('…')),
+                    "{:?} was elided: {lines:?}",
+                    notice.value
+                );
+                assert!(
+                    crate::text_render::rice_text_width(notice.title, &style) <= available,
+                    "{:?}",
+                    notice.title
+                );
+                let canvas = paint(&notice);
+                for y in 8..HEIGHT - 8 {
+                    assert_eq!(
+                        pixel(&canvas, WIDTH - 8, y),
+                        crate::BALLOON_FILL,
+                        "{:?} reaches the right margin",
+                        notice.value
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn failure_notices_are_generic_alerts_with_a_bounded_lifetime() {
         let now = Instant::now();

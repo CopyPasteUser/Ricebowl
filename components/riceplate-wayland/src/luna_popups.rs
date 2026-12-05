@@ -13,7 +13,7 @@ use crate::{
     raster::fill_rect,
     recipe::PanelStyle,
     system_status::{self, Audio, Sink, SinkList, SystemStatus, WifiRadio},
-    text_render::rice_text_width,
+    text_render::{rice_text_width, wrap_rice_text},
     tray::{self, MenuKind, MenuRow},
 };
 use smithay_client_toolkit::shell::wlr_layer::Layer;
@@ -46,8 +46,11 @@ pub const ID_WIFI_BASE: i32 = 200;
 pub const MAX_NETWORKS: usize = 12;
 /// Wi-Fi rows visible at once; the two footer buttons are always visible.
 pub const NET_WINDOW: usize = 5;
-const NET_ROW_TOP: u32 = 44;
-const NET_ROW_H: u32 = 24;
+/// Status strip under the title bar: two 12 px lines (y 28..56) so a long
+/// reason wraps instead of being cut; the list starts below it.
+const NET_STRIP_H: i32 = 28;
+const NET_ROW_TOP: u32 = 58;
+const NET_ROW_H: u32 = 22;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -93,12 +96,13 @@ pub fn card_rect(kind: Kind) -> Rect {
 // ---- volume slider -------------------------------------------------------
 
 const TRACK_TOP: i32 = 38;
-const TRACK_LEN: i32 = 86;
+const TRACK_LEN: i32 = 80;
 
 /// Rows every volume card has before its output-device rows: the volume
 /// slider; Mute and the Sound link follow the devices.
 const VOLUME_LEADING_ROWS: usize = 1;
-const SINK_TOP: i32 = 158;
+/// Four device rows end at 152 + 4 * 14 = 208, clear of the rule above Mute (212).
+const SINK_TOP: i32 = 152;
 const SINK_H: i32 = 14;
 
 struct VolumeLayout {
@@ -726,6 +730,35 @@ pub fn network_status_text(status: &SystemStatus, card: &CardState) -> String {
     }
 }
 
+/// Heading and hint for an empty Wi-Fi list; both follow the real radio and
+/// scan state, nothing is shown that was not read.
+pub fn network_empty_state(radio: WifiRadio, card: &CardState) -> (String, String) {
+    let heading = t("No networks to show");
+    match (radio, &card.wifi) {
+        (WifiRadio::Unavailable, _) => (
+            heading.into(),
+            t("Connect a Wi-Fi adapter or start NetworkManager, then open this window again.")
+                .into(),
+        ),
+        (WifiRadio::Disabled, _) => (
+            heading.into(),
+            t("Use the button below to turn Wi-Fi on.").into(),
+        ),
+        (_, WifiList::Loading) => (
+            t("Scanning...").into(),
+            t("Networks in range will appear here.").into(),
+        ),
+        (_, WifiList::Unavailable(_)) => (
+            heading.into(),
+            t("The scan did not finish. Close and reopen this window to try again.").into(),
+        ),
+        (_, WifiList::Ready(_)) => (
+            heading.into(),
+            t("No wireless network was found nearby.").into(),
+        ),
+    }
+}
+
 fn action(id: i32, label: String, enabled: bool, checked: bool) -> MenuRow {
     MenuRow {
         id,
@@ -1280,7 +1313,7 @@ pub struct View<'a> {
     pub volume: Option<u16>,
     pub muted: bool,
     pub network_status: String,
-    pub wifi_enabled: bool,
+    pub wifi_radio: WifiRadio,
 }
 
 pub fn paint(canvas: &mut [u8], style: &PanelStyle, view: &View) {
@@ -1472,9 +1505,9 @@ fn paint_volume(pen: &mut Pen, view: &View) {
     }
 
     // Output devices.
-    pen.rect(card.x + 8, card.y + 142, card.w - 16, 1, SHADOW);
-    pen.rect(card.x + 8, card.y + 143, card.w - 16, 1, WHITE);
-    pen.text(card.x + 10, card.y + 146, t("Output device"), INK);
+    pen.rect(card.x + 8, card.y + SINK_TOP - 16, card.w - 16, 1, SHADOW);
+    pen.rect(card.x + 8, card.y + SINK_TOP - 15, card.w - 16, 1, WHITE);
+    pen.text(card.x + 10, card.y + SINK_TOP - 12, t("Output device"), INK);
     let sinks = visible_sinks(view.state);
     for (index, sink) in sinks.iter().enumerate() {
         let rect = sink_rect(index);
@@ -1617,10 +1650,14 @@ fn paint_network(pen: &mut Pen, view: &View) {
     );
     paint_close_button(pen, W as i32 - 26, 7);
     // Soft Luna info strip beneath the title bar (XP Wireless Network Connection look).
-    pen.rect(2, 28, W as i32 - 4, 15, 0xffdf_eaf8);
-    pen.rect(2, 42, W as i32 - 4, 1, 0xffb4_c9e8);
-    let status = pen.fit(&view.network_status, W - 24);
-    pen.text(10, 31, &status, if view.wifi_enabled { INK } else { GRAY });
+    // The line wraps to a second row; only a reason longer than two lines is elided.
+    pen.rect(2, 28, W as i32 - 4, NET_STRIP_H - 1, 0xffdf_eaf8);
+    pen.rect(2, 28 + NET_STRIP_H - 1, W as i32 - 4, 1, 0xffb4_c9e8);
+    let status_lines = wrap_rice_text(&view.network_status, W - 24, 2, pen.style);
+    let first_y = if status_lines.len() < 2 { 36 } else { 30 };
+    for (index, line) in status_lines.iter().enumerate() {
+        pen.text(10, first_y + index as i32 * 12, line, INK);
+    }
 
     let networks = view.rows.len().saturating_sub(2);
     let list = Rect::new(
@@ -1662,47 +1699,47 @@ fn paint_network(pen: &mut Pen, view: &View) {
         }
         let ink = if selected { WHITE } else { INK };
         if let Some(net) = net {
+            // Signal glyph (bars), padlock for a protected network, then the
+            // name and, on the right, the state or the security class in words.
             bars(
                 pen,
                 14,
-                top + 5,
+                top + 4,
                 signal_bars(net.signal),
                 if selected { WHITE } else { GREEN },
             );
             if net.secured {
                 // Padlock: shackle above a body.
-                pen.rect(41, top + 6, 1, 3, ink);
-                pen.rect(45, top + 6, 1, 3, ink);
-                pen.rect(41, top + 6, 5, 1, ink);
-                pen.rect(40, top + 9, 7, 6, ink);
+                pen.rect(41, top + 5, 1, 3, ink);
+                pen.rect(45, top + 5, 1, 3, ink);
+                pen.rect(41, top + 5, 5, 1, ink);
+                pen.rect(40, top + 8, 7, 6, ink);
             }
-            let right = if net.active {
-                t("Connected")
-            } else if selected {
-                t("Connect")
-            } else {
-                ""
+            let right = match (net.active, selected, net.secured) {
+                (true, true, _) => t("Disconnect"),
+                (true, false, _) => t("Connected"),
+                (false, true, _) => t("Connect"),
+                (false, false, true) => t("Secured"),
+                (false, false, false) => t("Open network"),
             };
-            let right = if net.active && selected {
-                t("Disconnect")
+            let right_color = if selected {
+                WHITE
+            } else if net.active {
+                GREEN
             } else {
-                right
+                DARK
             };
-            let ssid = pen.fit(&net.ssid, W - 12 - 56 - 96);
-            pen.text(56, top + 7, &ssid, if row.enabled { ink } else { GRAY });
-            pen.text_right(
-                W as i32 - 16,
-                top + 7,
-                right,
-                if selected {
-                    WHITE
-                } else if net.active {
-                    GREEN
-                } else {
-                    GRAY
-                },
+            let right_width = rice_text_width(right, pen.style) as i32;
+            let ssid = pen.fit(
+                &net.ssid,
+                (W as i32 - 12 - 56 - right_width - 20).max(24) as u32,
             );
+            pen.text(56, top + 6, &ssid, if row.enabled { ink } else { GRAY });
+            pen.text_right(W as i32 - 16, top + 6, right, right_color);
         }
+    }
+    if networks == 0 {
+        paint_network_empty(pen, view, list);
     }
     if networks > NET_WINDOW {
         let track = Rect::new(list.x + list.w - 7, list.y + 2, 5, list.h - 4);
@@ -1719,6 +1756,23 @@ fn paint_network(pen: &mut Pen, view: &View) {
         );
     }
     paint_network_footer(pen, view);
+}
+
+/// The list is empty: say why in the list itself (a blank white box reads as
+/// a broken window), with the real state of the radio or the scan.
+fn paint_network_empty(pen: &mut Pen, view: &View, list: Rect) {
+    let (heading, hint) = network_empty_state(view.wifi_radio, view.state);
+    let width = (list.w - 24).max(40) as u32;
+    let hint_lines = wrap_rice_text(&hint, width, 4, pen.style);
+    let total = 14 + 4 + hint_lines.len() as i32 * 13;
+    let mut y = list.y + ((list.h - total) / 2).max(4);
+    let heading = pen.fit(&heading, width);
+    center_text(pen, list.x + list.w / 2, y, &heading, INK);
+    y += 18;
+    for line in &hint_lines {
+        center_text(pen, list.x + list.w / 2, y, line, DARK);
+        y += 13;
+    }
 }
 
 fn paint_password(pen: &mut Pen, list: Rect, prompt: &PasswordPrompt) {
@@ -1747,7 +1801,7 @@ fn paint_network_footer(pen: &mut Pen, view: &View) {
     for (slot, label) in [
         (
             0_u32,
-            if view.wifi_enabled {
+            if view.wifi_radio == WifiRadio::Enabled {
                 t("Turn Wi-Fi off")
             } else {
                 t("Turn Wi-Fi on")
@@ -2338,7 +2392,7 @@ mod tests {
             volume: Some(70),
             muted: false,
             network_status: String::new(),
-            wifi_enabled: false,
+            wifi_radio: WifiRadio::Disabled,
         };
         let canvas = render(&view);
         assert_eq!(at(&canvas, 5, 5), 0);
@@ -2356,7 +2410,7 @@ mod tests {
             volume: None,
             muted: false,
             network_status: String::new(),
-            wifi_enabled: false,
+            wifi_radio: WifiRadio::Disabled,
         };
         let canvas = render(&view);
         assert_eq!(at(&canvas, 5, 5), 0);
@@ -2444,7 +2498,7 @@ mod tests {
             volume: Some(70),
             muted: false,
             network_status: String::new(),
-            wifi_enabled: true,
+            wifi_radio: WifiRadio::Enabled,
         };
         let canvas = render(&view);
         assert_eq!(at(&canvas, 5, 5), 0, "outside the card stays transparent");
@@ -2475,7 +2529,7 @@ mod tests {
             volume: None,
             muted: false,
             network_status: network_status_text(&status, &card),
-            wifi_enabled: true,
+            wifi_radio: WifiRadio::Enabled,
         };
         let canvas = render(&view);
         // Selected row 1 is highlighted, row 0 (connected) shows green bars.
@@ -2498,7 +2552,7 @@ mod tests {
             volume: None,
             muted: false,
             network_status: String::new(),
-            wifi_enabled: false,
+            wifi_radio: WifiRadio::Disabled,
         };
         let canvas = render(&view);
         let power = card_rect(Kind::Power);
@@ -2506,6 +2560,191 @@ mod tests {
         assert_eq!(at(&canvas, power.x as u32 + 14, power.y as u32 + 45), GREEN);
         let pb = power_bright_rect(power);
         assert_eq!(at(&canvas, pb.x as u32 + 20, pb.y as u32 + 11), 0xffe0_b030);
+    }
+
+    /// Every fixed line the Luna cards can show fits its box whole, in both
+    /// languages: the status strip wraps to two lines and nothing is elided
+    /// into an ellipsis (a cut-off "unavailable" reason was the P11 defect).
+    #[test]
+    fn card_texts_fit_whole_in_english_and_german() {
+        use crate::ui_language::{set_test_session, Language};
+        let mut style = luna();
+        style.native_art = Some(
+            crate::style_art::load(style.artwork.as_ref().unwrap(), style.font_scale).unwrap(),
+        );
+        assert!(
+            style
+                .native_art
+                .as_ref()
+                .is_some_and(|art| art.font.is_some()),
+            "the widths below are only meaningful with the Luna face"
+        );
+        let whole = |text: &str, width: u32, lines: usize, what: &str| {
+            let wrapped = wrap_rice_text(text, width, lines, &style);
+            assert!(
+                !wrapped.is_empty() && wrapped.iter().all(|line| !line.ends_with('…')),
+                "{what}: {text:?} was elided: {wrapped:?}"
+            );
+            assert!(
+                wrapped
+                    .iter()
+                    .all(|line| rice_text_width(line, &style) <= width),
+                "{what}: {text:?} overflows: {wrapped:?}"
+            );
+        };
+        for language in [Language::English, Language::German] {
+            set_test_session(language);
+            let strip = W - 24;
+            let mut card = CardState::new(Kind::Network);
+            let mut states = Vec::new();
+            for radio in [
+                WifiRadio::Unavailable,
+                WifiRadio::Disabled,
+                WifiRadio::Enabled,
+            ] {
+                let status = SystemStatus {
+                    wifi: radio,
+                    ..SystemStatus::default()
+                };
+                for list in [
+                    WifiList::Loading,
+                    WifiList::Ready(Vec::new()),
+                    WifiList::Ready(vec![net("A", true, false)]),
+                    WifiList::Ready(vec![net("A", true, false), net("B", false, false)]),
+                ] {
+                    card.wifi = list;
+                    states.push((status.clone(), card.wifi.clone()));
+                    whole(&network_status_text(&status, &card), strip, 2, "strip");
+                    let (heading, hint) = network_empty_state(radio, &card);
+                    whole(&heading, strip, 1, "empty heading");
+                    whole(&hint, strip, 4, "empty hint");
+                }
+            }
+            for text in [
+                t("Connecting to {}..."),
+                t("Disconnecting from {}..."),
+                t("{} requires a network key"),
+            ] {
+                whole(&text.replace("{}", "Heimnetz-5G"), strip, 2, "busy strip");
+            }
+            for text in [
+                t("Connected"),
+                t("Connect"),
+                t("Disconnect"),
+                t("Secured"),
+                t("Open network"),
+            ] {
+                whole(text, 100, 1, "row state");
+            }
+            for text in [
+                t("Turn Wi-Fi off"),
+                t("Turn Wi-Fi on"),
+                t("Network Connections..."),
+            ] {
+                whole(
+                    &format!("{text} ({})", t("unavailable")),
+                    W - 36,
+                    1,
+                    "footer",
+                );
+                whole(&format!("{text} ({})", t("applying")), W - 36, 1, "footer");
+            }
+            // Volume, Bluetooth and power cards (232 px wide, 10 px margins).
+            let card_width = 232 - 20;
+            for text in [
+                t("Audio service"),
+                t("unavailable"),
+                t("Output device"),
+                t("Mute"),
+                t("Switching output device..."),
+                t("Reading output devices..."),
+                t("No output devices found"),
+                t("Bluetooth is turned off"),
+                t("No devices connected"),
+                t("Reading Bluetooth adapter..."),
+                t("Changing Bluetooth state..."),
+            ] {
+                whole(text, card_width, 1, "card line");
+            }
+            whole(t("Sound settings"), card_width - 90, 1, "sound link");
+            assert!(!states.is_empty());
+        }
+        set_test_session(Language::English);
+    }
+
+    #[test]
+    fn empty_wifi_list_names_the_real_state() {
+        let mut card = CardState::new(Kind::Network);
+        let (heading, hint) = network_empty_state(WifiRadio::Unavailable, &card);
+        assert_eq!(heading, "No networks to show");
+        assert!(hint.contains("NetworkManager"), "{hint}");
+        let (_, hint) = network_empty_state(WifiRadio::Disabled, &card);
+        assert!(hint.contains("turn Wi-Fi on"), "{hint}");
+        let (heading, _) = network_empty_state(WifiRadio::Enabled, &card);
+        assert_eq!(
+            heading, "Scanning...",
+            "a scan in progress is not 'nothing'"
+        );
+        card.wifi = WifiList::Ready(Vec::new());
+        let (heading, hint) = network_empty_state(WifiRadio::Enabled, &card);
+        assert_eq!(heading, "No networks to show");
+        assert!(hint.contains("nearby"), "{hint}");
+        card.wifi = WifiList::Unavailable("nmcli failed".into());
+        let (_, hint) = network_empty_state(WifiRadio::Enabled, &card);
+        assert!(hint.contains("did not finish"), "{hint}");
+    }
+
+    #[test]
+    fn empty_and_populated_wifi_lists_paint_text_and_state_words() {
+        let ink_in = |canvas: &[u8], x0: u32, x1: u32, y0: u32, y1: u32| {
+            (y0..y1)
+                .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+                .filter(|&(x, y)| matches!(at(canvas, x, y), 0xff00_0000 | DARK_PX))
+                .count()
+        };
+        const DARK_PX: u32 = DARK;
+        let status = SystemStatus {
+            wifi: WifiRadio::Unavailable,
+            ..SystemStatus::default()
+        };
+        let card = CardState::new(Kind::Network);
+        let rows = vec![
+            action(
+                ID_NET_TOGGLE,
+                "Turn Wi-Fi on (unavailable)".into(),
+                false,
+                false,
+            ),
+            action(ID_NET_LINK, "Network Connections...".into(), true, false),
+        ];
+        let view = View {
+            state: &card,
+            rows: &rows,
+            selected: 1,
+            first: 0,
+            volume: None,
+            muted: false,
+            network_status: network_status_text(&status, &card),
+            wifi_radio: WifiRadio::Unavailable,
+        };
+        let canvas = render(&view);
+        let list = NET_ROW_TOP + 2;
+        assert!(
+            ink_in(
+                &canvas,
+                20,
+                W - 20,
+                list,
+                list + NET_WINDOW as u32 * NET_ROW_H - 4
+            ) > 150,
+            "an empty list explains itself instead of showing a blank box"
+        );
+        // The status strip keeps clear of its separator line (y 55) and of the list.
+        assert_eq!(at(&canvas, 100, 55), 0xffb4_c9e8);
+        let below_text = (10..W - 10)
+            .filter(|&x| at(&canvas, x, 54) == INK || at(&canvas, x, 54) == DARK)
+            .count();
+        assert_eq!(below_text, 0, "strip text reaches the separator");
     }
 
     // ---- P0-7: password join, layer, states ------------------------------
