@@ -115,6 +115,19 @@ pub const ACTION_TOP: u32 = 108;
 pub const ACTION_HEIGHT: u32 = 42;
 pub const VISIBLE_ACTIONS: usize = 4;
 pub const MAX_PINS: usize = 8;
+
+/// What pinning an app dropped on the Start button did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PinOutcome {
+    Pinned,
+    AlreadyPinned,
+    /// No discovered installed app has that desktop-file ID.
+    NotInstalled,
+    /// The Pinned area is at its recipe budget.
+    Full,
+    /// This menu has no Start Pinned area.
+    Unsupported,
+}
 // A small output gets a real, full-resolution list instead of a downscaled
 // 320x304 bitmap. The smallest outputs still use the existing proportional
 // fit: below this bound even a single readable row cannot be guaranteed.
@@ -1655,6 +1668,27 @@ impl MenuState {
         self.start = StartFlyout::default();
         self.clear_search();
         true
+    }
+
+    /// Pin one discovered installed app (`desktop:<id>`) without involving a
+    /// menu selection: a `.desktop` file dropped on the Start button. Same
+    /// rules and limits as `toggle_pin`, but it only ever adds.
+    pub fn pin_installed_app(&mut self, menu: &NativeMenu, action: &str) -> PinOutcome {
+        let Some(start) = menu.start.as_ref() else {
+            return PinOutcome::Unsupported;
+        };
+        if !action.starts_with("desktop:") || !self.apps.iter().any(|app| app.action == action) {
+            return PinOutcome::NotInstalled;
+        }
+        if self.pins.iter().any(|item| item == action) {
+            return PinOutcome::AlreadyPinned;
+        }
+        if self.pins.len() >= MAX_PINS || start.pinned.len() + self.pins.len() >= start.pinned_limit
+        {
+            return PinOutcome::Full;
+        }
+        self.pins.push(action.to_owned());
+        PinOutcome::Pinned
     }
 
     pub fn toggle_pin(&mut self, menu: &NativeMenu) -> bool {
@@ -4731,6 +4765,49 @@ mod tests {
         // An uninstalled pin is hidden, not shown as a dead row.
         state.pins.push("desktop:gone.desktop".into());
         assert_eq!(state.start_pinned_actions(start).len(), before);
+    }
+
+    #[test]
+    fn a_dropped_desktop_file_pins_only_a_discovered_app_within_the_budget() {
+        let style = v13_luna();
+        let luna = style.menu.as_ref().unwrap();
+        let start = luna.start.as_ref().unwrap();
+        let mut state = MenuState::default();
+        state.replace_apps(demo_apps(3));
+        let id = state.apps[0].action.clone();
+        assert_eq!(state.pin_installed_app(luna, &id), PinOutcome::Pinned);
+        assert_eq!(state.pins, [id.clone()]);
+        assert_eq!(
+            state.pin_installed_app(luna, &id),
+            PinOutcome::AlreadyPinned
+        );
+        assert_eq!(state.pins.len(), 1, "no duplicate");
+        assert_eq!(
+            state.pin_installed_app(luna, "desktop:gone.desktop"),
+            PinOutcome::NotInstalled
+        );
+        assert_eq!(
+            state.pin_installed_app(luna, "terminal"),
+            PinOutcome::NotInstalled,
+            "a recipe action is not an installed app"
+        );
+        // The recipe's Pinned budget is a hard limit.
+        state.pins.clear();
+        let free = start.pinned_limit.saturating_sub(start.pinned.len());
+        state.replace_apps(demo_apps(free + 2));
+        let ids: Vec<String> = state.apps.iter().map(|app| app.action.clone()).collect();
+        for id in ids.iter().take(free.min(MAX_PINS)) {
+            assert_eq!(state.pin_installed_app(luna, id), PinOutcome::Pinned);
+        }
+        assert_eq!(state.pin_installed_app(luna, &ids[free]), PinOutcome::Full);
+        // A classic (non-Start) menu has no Pinned area to add to.
+        let mut classic = MenuState::default();
+        classic.replace_apps(demo_apps(1));
+        let id = classic.apps[0].action.clone();
+        assert_eq!(
+            classic.pin_installed_app(&menu(), &id),
+            PinOutcome::Unsupported
+        );
     }
 
     #[test]

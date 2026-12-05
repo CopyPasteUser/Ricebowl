@@ -7,7 +7,8 @@
 //! and never run by the desktop session.
 //!
 //! Usage: `wayland_dnd_source [--actions copy|move|both] [--also-offer MIME]...
-//! [--no-uri-list] URI_LINE...` (each URI_LINE becomes one CRLF-terminated line
+//! [--no-uri-list] [--app-id ID] URI_LINE...` (`--app-id` names the window's
+//! task button, default `ricebowl-dnd-source`; each URI_LINE becomes one CRLF-terminated line
 //! of the `text/uri-list` payload; the literal payload is sent as given, so
 //! malformed lines can be exercised).
 //!
@@ -273,6 +274,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut actions = wl_data_device_manager::DndAction::Copy;
     let mut mimes: Vec<String> = vec!["text/uri-list".to_owned()];
     let mut lines: Vec<String> = Vec::new();
+    let mut app_id = String::from("ricebowl-dnd-source");
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -289,6 +291,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
             "--also-offer" => mimes.push(args.next().ok_or("--also-offer needs a MIME type")?),
             "--no-uri-list" => mimes.retain(|mime| mime != "text/uri-list"),
+            "--app-id" => app_id = args.next().ok_or("--app-id needs an application id")?,
             _ => lines.push(arg),
         }
     }
@@ -311,7 +314,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let xdg = base.get_xdg_surface(&surface, &qh, ());
     let toplevel = xdg.get_toplevel(&qh, ());
     toplevel.set_title("RiceBowl DnD source".to_owned());
-    toplevel.set_app_id("ricebowl-dnd-source".to_owned());
+    toplevel.set_app_id(app_id);
     surface.commit();
 
     let mut client = Client {

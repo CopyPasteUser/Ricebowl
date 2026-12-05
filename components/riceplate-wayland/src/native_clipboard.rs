@@ -123,6 +123,24 @@ impl Clipboard {
         true
     }
 
+    /// Start a drag of `text/uri-list` (Copy only) from `origin`, authorised
+    /// by the compositor's pointer-button press `serial`. The caller owns the
+    /// returned source until the compositor reports the drag finished or
+    /// cancelled. Its events carry `DragOutData`, never the clipboard's `()`.
+    pub fn start_drag(
+        &self,
+        origin: &wl_surface::WlSurface,
+        serial: u32,
+        qh: &QueueHandle<RicePlate>,
+    ) -> Option<WlDataSource> {
+        let (manager, device) = (self.manager.as_ref()?, self.device.as_ref()?);
+        let source = manager.create_data_source(qh, crate::dnd_wayland::DragOutData);
+        source.offer(crate::dnd::ACCEPTED_MIME.to_owned());
+        source.set_actions(wl_data_device_manager::DndAction::Copy);
+        device.start_drag(Some(&source), origin, None, serial);
+        Some(source)
+    }
+
     pub fn cancel_paste(&mut self) {
         self.pending = None;
     }

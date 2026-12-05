@@ -30,11 +30,18 @@ pub enum Failure {
     NewFolder,
     NewDocument,
     DropFiles,
+    /// A drop on something that cannot take files (a file icon, ...).
+    DropNotHere,
+    /// A drop on a task button whose application cannot be found or does
+    /// not open files.
+    DropOpen,
+    /// A `.desktop` file dropped on Start that could not be pinned.
+    PinItem,
 }
 
 impl Failure {
     #[cfg(test)]
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 13] = [
         Self::AppStart,
         Self::Launcher,
         Self::Settings,
@@ -45,6 +52,9 @@ impl Failure {
         Self::NewFolder,
         Self::NewDocument,
         Self::DropFiles,
+        Self::DropNotHere,
+        Self::DropOpen,
+        Self::PinItem,
     ];
 
     fn notice(self, lang: Language) -> Notice {
@@ -88,6 +98,18 @@ impl Failure {
             Self::DropFiles => (
                 lang.label("Desktop", "Desktop"),
                 lang.label("Could not copy items", "Ablegen fehlgeschlagen"),
+            ),
+            Self::DropNotHere => (
+                lang.label("Desktop", "Desktop"),
+                lang.label("Cannot drop files here", "Hier nicht ablegbar"),
+            ),
+            Self::DropOpen => (
+                lang.label("Application", "Anwendung"),
+                lang.label("Cannot open files", "Öffnen nicht möglich"),
+            ),
+            Self::PinItem => (
+                lang.label("Start menu", "Startmenü"),
+                lang.label("Could not pin item", "Anheften fehlgeschlagen"),
             ),
         };
         Notice {

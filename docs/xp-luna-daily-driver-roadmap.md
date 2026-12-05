@@ -948,11 +948,44 @@ guess. Items marked *owner* need a repository-owner decision.
 
 *Functionality*
 
-10. **No drag and drop from other apps (L).** `native_clipboard.rs:274` ignores
-    DnD events; a file from Thunar cannot be dropped onto the desktop, taskbar,
-    Quick Launch or Recycle Bin, and nothing can be dragged out. Only
-    icon-to-icon moves on the desktop work. Probably the biggest "feels
-    unfinished" cause.
+10. **Drag and drop from/to other apps (L) - mostly done, 5 December
+    (WP-A, `dnd.rs`, `dnd_wayland.rs`, `smoke_luna_dnd.sh`, local-CI step
+    `luna-dnd`).** Works, proven on headless labwc 0.7.1 and the 0.7.2 pin with
+    a separate source client, a separate layer-shell sink client and the
+    virtual pointer: a `text/uri-list` drop on the empty desktop copies (or
+    moves, when the source negotiates Move) into the Desktop, never
+    overwriting; on a **folder icon** the same into that folder; on the
+    **Recycle Bin** it opens the existing separate trash confirmation (Enter
+    runs `gio trash`, Escape keeps the file, an unwritable folder is refused
+    before any dialog; the source is only ever told Copy so it cannot delete
+    its original before the answer); on a **file icon or any other shortcut**
+    it is refused with a notice; on a **task button** it runs
+    `gio launch <desktop-file> <file>` for the installed app of that
+    `app_id` (refused when no installed app matches or its `Exec=` has no
+    file field code); a **`.desktop` file on Start or the empty taskbar** pins
+    the installed app with that ID to the Start Pinned list (contents never
+    read; refused when unknown or the Pinned budget is full); and dragging a
+    **Desktop file icon into the taskbar band** starts a real `wl_data_source`
+    drag (Copy only, press serial) that the sink received; the icon stays in
+    its cell. The hostile-URI policy is unchanged (traversal, symlinks,
+    remote hosts, wrong MIME, byte/URI caps). **Not done / not verified:**
+    (a) **Escape does not cancel a drag out** on labwc 0.7.1 or 0.7.2 (the
+    wlroots drag grab gives a source no key events; probed by the smoke);
+    dropping on a declining target or back on the desktop cancels instead.
+    (b) A drag out starts **only in the taskbar band**: dragging a Desktop
+    icon onto an application *window* (for example Thunar) is not supported,
+    because the icon reorder owns the pointer over the desktop and labwc
+    exposes no window geometry; supporting it needs the owner decision to let
+    the reorder become a self-drop (an architecture change). Dropping a file
+    icon onto the Recycle Bin icon by the internal reorder does not trash it
+    either. (c) **Quick Launch is a fixed recipe list: no user Quick Launch
+    model was invented**; a drop there is not a target. Whether Quick Launch
+    should become user-editable is an owner decision. (d) Directories cannot
+    be dropped (only regular files); Shift/Ask are not detected by the target
+    (the source decides Move); a Move source sees "finished" before gio has
+    finished. (e) **No real file-manager (Thunar, Nautilus, Dolphin), no GTK
+    or Qt source, no physical-device or multi-monitor check** was done; only
+    the synthetic clients above.
 11. **No input-method environment for apps (M).** No ibus/fcitx5 and no
     `GTK_IM_MODULE`/`QT_IM_MODULE`/`XMODIFIERS`; only RicePlate's own dialogs
     handle IME.
