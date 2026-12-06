@@ -172,10 +172,12 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "taskbar": {
         "title": "Taskbar and Start Menu Properties",
-        "tabs": (("taskbar", "Taskbar"), ("clock", "Clock"), ("related", "Related")),
+        # Clock and behavior share the first tab (like XP's Taskbar tab): an
+        # "unavailable" message of either must not sit on a tab nobody opened.
+        "tabs": (("taskbar", "Taskbar"), ("related", "Related")),
         "sections": {
             "Taskbar behavior": "taskbar",
-            "Clock": "clock",
+            "Clock": "taskbar",
             "Related controls": "related",
         },
     },

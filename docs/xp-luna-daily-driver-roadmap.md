@@ -719,7 +719,7 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
   Password), Automatic Updates (Updates / Install), Printers and Faxes (Printers /
   Hardware), Default Programs (Web and e-mail / Files and terminal), Keyboard
   Shortcuts, Help and Support (Start menu / Tools and settings), Taskbar and Start
-  Menu (Taskbar / Clock / Related) and Accessibility (Display / Screen reader),
+  Menu (Taskbar, with the clock group and the behavior group / Related) and Accessibility (Display / Screen reader),
   each with group boxes and the OK / Cancel / Apply row. Every control is still the
   real service-backed control of the page (same widgets, regrouped): the Wi-Fi and
   Bluetooth toggles read and write the real radio state with the stale-state

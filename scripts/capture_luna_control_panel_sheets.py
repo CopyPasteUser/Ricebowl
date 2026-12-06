@@ -42,7 +42,7 @@ PAGES_FRAMES = (
     ("defaults", 0), ("defaults", 1),
     ("keybinds", 0),
     ("help", 0), ("help", 1),
-    ("taskbar", 0), ("taskbar", 1), ("taskbar", 2),
+    ("taskbar", 0), ("taskbar", 1),
     ("accessibility", 0), ("accessibility", 1),
     ("power", 0), ("input", 0),
 )
