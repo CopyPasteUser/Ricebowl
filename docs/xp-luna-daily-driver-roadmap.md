@@ -106,8 +106,8 @@ users notice every day, **F** = fidelity detail.
 | ID | Sev | Frame | Defect | XP / expected | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | D-H1 | B | [20] | At login the 2560×1440 panel runs at scale 1: 30 px taskbar ≈ 3.6 mm high on a 14" panel, desktop labels ≈ 1 mm | XP at 96 dpi: 30 px ≈ 8 mm | labwc 0.7.1 has no output config; the only scale restore is the opt-in `auto_trial` with an 18 s confirm dialog at every login (`macrice/de/session.py:85-115`, `display_presets.py:66-69`) |
-| D-H2 | B | [21], [22] | Scale 2: taskbar text, clock, Start button, Quick Launch, desktop icons and labels are upscaled 1× buffers (soft edges). Start menu and GTK windows are sharp, so the blur is obvious | Every shell surface sharp at the output scale | Only the Start surface binds `wp_fractional_scale_v1`/`wp_viewporter` (`components/riceplate-wayland/src/main.rs:730-741`, `8987-9003`); `scale_factor_changed` is a no-op (`main.rs:14866-14873`) |
-| D-H3 | B | [23], [24] | Scale 1.5: same softness, plus label shadows smear; Turn Off dialog soft | as above | as above |
+| D-H2 | B (stale, re-scoped 6 December) | [21], [22] | Captured before P0-1 (1 December). At HEAD every shell surface except the two below binds `wp_fractional_scale_v1` + `wp_viewporter` through `SurfaceScales` and attaches a `ceil(logical x scale)` buffer: taskbar and output mirrors, desktop icons, files and widgets, tooltip, task/desktop/file menus, tray cards, calendar, OSD, Luna dialogs (`main.rs` `redraw_*` call `surface_scales.prepare`/`apply`; `redraw_scaled_surface` repaints on a new preference). Still soft at scale 2 (compositor upscales a 1x buffer): the empty-desktop rubber-band canvas and the 8x8 keyboard-focus marker (1x buffers, being fixed in a follow-up step of this series), and icon art, which is rasterised once at 48 px (Luna pictograms, `style_art.rs`) or 16/24/32 px theme art and resampled bilinearly (`raster.rs` `blit_rgba_px`): edges are crisp but detail is soft at 2x (open, P1-2). The Start menu keeps its own scale path (`layer.scale120`, native since LX4) next to `SurfaceScales`; it is sharp but not yet unified | Every shell surface sharp at the output scale | Local CI `luna-hidpi` PASS at 2 and 1.5 on labwc 0.7.1 (receipt `docs/evidence/local-ci/a8f2f7f8e055/`): clock edge metric 106/95 vs 111 at 1x (old upscaled buffer 41/54), desktop label 198/206 vs 194. Headless pixman at 2560x1440; **not measured on the real 2560x1440 panel** (P3-2) |
+| D-H3 | B (stale, re-scoped 6 December) | [23], [24] | Scale 1.5: same state as D-H2. Label shadows and the Turn Off dialog are painted at the 1.5 buffer now (glyphs are re-rasterised at the scaled size); the soft items listed under D-H2 apply equally. At 1.5 glyph edges have more partial coverage than at 1x, so the smoke's floor is 75% of the 1x edge metric there (85% at 2) | as above | as above; fractional scale 1.25 is covered by unit tests only until the smoke gains a 1.25 case |
 | D-H4 | P | [23] | After a scale change an open window extends under the taskbar | windows stay inside the work area | labwc 0.7 does not re-clamp on output change; RicePlate cannot move windows (no protocol) |
 | D-H5 | P | [16] | Display page shows `1280x800@60.000000Hz`, the connector name `HEADLESS-1`, scale presets 1/1.25/1.5/2 only, X/Y spin boxes | XP "Display Properties ▸ Settings": monitor picture, slider, "1280 by 800 pixels" | `macrice/de/settings.py:2178-2250`, `wayland_displays.py:32` |
 
@@ -869,9 +869,18 @@ guess. Items marked *owner* need a repository-owner decision.
 
 *Experience and polish*
 
-1. **HiDPI softness (L).** Only the Start menu renders at native scale on a
-   2560x1440 panel; the rest is an upscaled 1x buffer
-   (`docs/evidence/luna-p01-hidpi-20261201/`). Never checked on the laptop.
+1. **HiDPI softness (M), corrected 6 December.** The earlier "only the Start
+   menu renders at native scale" is stale (written from the 1 December
+   pre-P0-1 captures): all shell surfaces except the two listed here bind
+   `wp_fractional_scale_v1` + `wp_viewporter` and paint at the output scale
+   (code and the `luna-hidpi` receipt, see D-H2). What is still soft: the
+   empty-desktop rubber-band canvas and the 8x8 keyboard-focus marker (1x
+   buffers; being fixed), and icon art (48 px / 16 px sources resampled
+   bilinearly, so detail is soft at 2x; P1-2). The Start menu has its own
+   scale path next to `SurfaceScales` (cleanup, not a visible defect).
+   Unmeasured: everything above is headless pixman at 2560x1440 on labwc
+   0.7.1; the real panel (and the 0.7.2 pin for this step) has not been
+   checked (P3-2).
 2. **Tray popups (M), corrected and partly fixed 5 December.** The "beige
    two-column volume card" came from stale captures
    (`docs/evidence/luna-p11-german-20261202/`, now removed): at HEAD the
