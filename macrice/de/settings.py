@@ -334,7 +334,7 @@ LUNA_CSS = b"""
 }
 .ricespice-luna .ricespice-nav button:checked {
   background-image: linear-gradient(to bottom, #4a83d3, #2e63b3);
-  color: #ffffff; border-color: #1a4a95; font-weight: bold;
+  color: #ffffff; border-color: #1a4a95;
 }
 .ricespice-luna .ricespice-content { padding: 16px 19px; background: #ffffff; }
 .ricespice-luna .ricespice-title {

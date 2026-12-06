@@ -710,6 +710,62 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
   no real audio or power-profile service here (tabs show honest denied or
   unavailable states); German window minimum width 695 px on Date and Time;
   Alt+letter mnemonics are not added; physical-device check not done.
+  (Superseded on the same day for pages, mnemonics and German words by the
+  second pass below.)
+* P2-6 (second property-sheet pass), 2026-12-06: done in software, physical-device
+  check open. (1) **Every page is a property sheet now** (all 18 Luna Control
+  Panel pages): Network (Wireless / Connections / Advanced), Bluetooth (Devices /
+  Options), Notifications (General / Appearance), User Accounts (Account /
+  Password), Automatic Updates (Updates / Install), Printers and Faxes (Printers /
+  Hardware), Default Programs (Web and e-mail / Files and terminal), Keyboard
+  Shortcuts, Help and Support (Start menu / Tools and settings), Taskbar and Start
+  Menu (Taskbar / Clock / Related) and Accessibility (Display / Screen reader),
+  each with group boxes and the OK / Cancel / Apply row. Every control is still the
+  real service-backed control of the page (same widgets, regrouped): the Wi-Fi and
+  Bluetooth toggles read and write the real radio state with the stale-state
+  guard, the default-printer drop-down starts on the real default, the shortcut
+  entries show the saved keys, unavailable and denied states still show their
+  reason. Where a page has one save (default printer, keyboard shortcuts,
+  notification appearance, accessibility) it is the sheet's Apply: disabled until
+  something changed, and OK commits only a changed page and then closes; a page of
+  single-button commands (Network, Bluetooth, Users, Updates, Default Programs,
+  Help, Taskbar) shows the disabled "Apply" with the same honest tooltip. A group
+  box now lives and dies with its heading (the notification inbox replaces part of
+  its page). (2) **Alt+letter mnemonics** on every sheet's tab labels and OK /
+  Cancel / Apply-place button, planned together per sheet and language so a letter
+  never reaches two controls (`cpl.with_mnemonics`: first free word-initial ASCII
+  letter, then any free letter; OK, Cancel and the commit first, then the tabs; the
+  letters follow the translated labels, so German differs from English). The
+  underline sits in the button's own label (`Gtk.Button.get_label()` still returns
+  the plain text); GTK decides when it is drawn (it showed in every capture, also
+  where the script asked for it hidden, so "hidden until Alt" is not verified). In-page command
+  buttons (Refresh, Connect, Set as default ...), the task pane and modal dialogs
+  keep no mnemonic on purpose. (3) **German backend words:** `Discharging`,
+  `Charging`, `Fully charged`, printer queue states, saved-profile types
+  (`802-11-wireless` -> "WLAN"), `connected`/`disconnected`, `enabled`, the
+  keyboard-shortcut names, the remaining untranslated notes and about 150 messages
+  of `settings_backend`, `hardware_status`, `energy_policy` and `preferences` are in
+  `ui_catalog` (`ui_catalog_backend.py`); the catalog string-table test now also
+  scans `settings_backend.py`, `energy_policy.py` and `hardware_status.py`. English
+  stays byte-identical, except that a Wi-Fi network without security reads "Open
+  (no password)" instead of "Open". (3b) The selected task-pane entry is no longer bold (two CSS rules): bold is wider, and a long
+  German word ("Internetverbindungen", "Standardprogramme") pushed the pane to 220-229 px
+  on that page; it is 216 px on every page now. (4) The flaky
+  `test_gtk_task_pane_scrolls_and_never_clips_at_768_height` waits for the
+  resize, the allocation and the scroll-to-focus result (a real condition, up to
+  10 s) instead of pumping 200 main-loop turns (the original failure could not be
+  reproduced here, 0 of about 30 runs even with 8 busy loops; after the change 15 of
+  15 runs pass under the same load, so this removes the race by construction rather
+  than by a before/after reproduction). Tests:
+  `tests/test_luna_control_panel_pages.py` (60: every page as a sheet in English
+  and German, real state kept, commit/OK/Cancel, unique mnemonics on seven sheets
+  in both languages and for every possible commit label of every sheet, real
+  `mnemonic_activate` of Alt+letter, no English word left on any German page, the
+  battery and printer words, shortcut names, the 216 px task pane on every page in both languages). Captures and method:
+  `docs/evidence/luna-control-panel-pages-20261206/`. Open: modal dialogs (Wi-Fi
+  password, enterprise profile, VPN import, confirmations) were not touched: no
+  mnemonics, and their German was not re-checked; the in-page command buttons have no mnemonic; the
+  Display page is still short; physical-device check not done.
 * P2-3, 2026-12-02: done in software, captures open. Turn Off/Log Off map a
   `riceplate-luna-dim` overlay first (`luna_dim.rs`): a translucent neutral-grey
   scrim fading in over 4 steps, no keyboard, empty input region, destroyed with
@@ -969,6 +1025,14 @@ pin a German session. **Not verified:** the Luna look after the `MUTED` grey
 change was not compared with a capture (only the contrast number and the smokes
 above), the reduced-motion path was unit-tested but not run under labwc, and
 nothing was tried with Orca or on the laptop.
+
+**6 December 2026 (Control Panel property sheets, second pass; software only).**
+All 18 Luna Control Panel pages are now property sheets; Alt+letter mnemonics, German
+backend state words and the flaky task-pane test are done (P2-6 second-pass line in
+§5 has the detail, `docs/evidence/luna-control-panel-pages-20261206/` the captures
+and what was not verified). This is a software result on headless labwc in the
+nspawn root; nothing was checked on the ThinkPad, with a screen reader or with
+Alt-key use on real keyboards.
 
 **Local CI (exact commit).** Receipt `docs/evidence/local-ci/fbc098adb05d/` (commit `fbc098ad`, 6 December 2026):
 **87 PASS, 2 FAIL, 3 BLOCKED of 92 steps, `complete=false`.** Run in a clean Ubuntu 24.04
