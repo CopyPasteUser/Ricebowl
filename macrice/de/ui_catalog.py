@@ -844,6 +844,21 @@ GERMAN: dict[str, str] = {
         "Tastenkürzel gespeichert und in labwc übernommen.",
     "Keyboard shortcuts saved to ~/.config/ricebowl/hotkeys.json.":
         "Tastenkürzel in ~/.config/ricebowl/hotkeys.json gespeichert.",
+    # Luna lock screen (lock_scene.py draws these into the backdrop; swaylock's
+    # own ring words "Wrong", "Verifying" and "Caps Lock" are fixed English).
+    "Computer locked": "Computer gesperrt",
+    "Type your password and press Enter.": "Kennwort eingeben und Eingabetaste drücken.",
+    "Your programs are still running.": "Ihre Programme laufen weiter.",
+    "Enter unlocks, Esc clears what you typed. A wrong password and Caps Lock are shown in the ring.":
+        "Eingabetaste entsperrt, Esc löscht die Eingabe. Falsches Kennwort und Feststelltaste zeigt der Ring.",
+    "User": "Benutzer",
+    "Screen not locked": "Bildschirm nicht gesperrt",
+    "swaylock is unavailable; screen not locked":
+        "swaylock ist nicht verfügbar; der Bildschirm wurde nicht gesperrt",
+    "swaylock failed; screen lock not confirmed":
+        "swaylock ist fehlgeschlagen; die Sperre wurde nicht bestätigt",
+    "Screen locking is available only in a full RiceBowl Wayland session":
+        "Das Sperren ist nur in einer vollständigen RiceBowl-Wayland-Sitzung möglich",
 }
 
 # Reviewed literals in Control Panel sources that are never shown as UI text:

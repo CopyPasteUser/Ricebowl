@@ -32,8 +32,6 @@ import smoke_luna_window_chrome as chrome  # noqa: E402
 
 from macrice.de import recipes, session  # noqa: E402
 
-LUNA_LOCK = (0x5a, 0x7e, 0xdc)
-
 
 def log(message: str) -> None:
     print(f"[luna-locker] {message}", flush=True)
@@ -83,7 +81,11 @@ def daemon_of(pids: list[int]) -> int:
 def locked(client: dict[str, str], path: Path) -> int:
     chrome.capture(client, path)
     image = Image.open(path).convert("RGB")
-    return Counter(pixels(image))[LUNA_LOCK] * 100 // (image.width * image.height)
+    # The Luna lock is a shaded blue field (welcome scene) between two navy bands:
+    # count the field's blues rather than one exact colour.
+    blue = sum(n for (r, g, b), n in Counter(pixels(image)).items()
+               if 0x40 <= r <= 0x90 and 0x60 <= g <= 0xb0 and b >= 0xc0)
+    return blue * 100 // (image.width * image.height)
 
 
 def main() -> int:

@@ -7,6 +7,11 @@
   border and black text in the bottom-right corner, above the taskbar; the
   running Mako must use the private config ``render_session`` produced.
   Classic must show no Luna balloon and keep the shipped Mako config.
+* ``welcome`` (LX7 lock scene) real swaylock at 1366x768 with a ~/.face avatar and at
+  2560x1440 with the generated placeholder: the capture must show the per-output
+  scene PNG named in swaylock's own argv (account display name, avatar under the
+  indicator ring, state line), and a wrong password typed through a virtual
+  keyboard must turn the ring red and keep the session locked.
 * ``lock``    a headless labwc running the session's private Luna config;
   ``lock.lock_screen`` and ``settings_backend.power_action("lock")`` (two
   separate compositors) each run the shared argv builder's real swaylock
@@ -40,7 +45,9 @@ from macrice.de import notification_prefs, recipes, session  # noqa: E402
 
 BALLOON = (0xff, 0xff, 0xe1)
 LUNA_LOCK = (0x5a, 0x7e, 0xdc)
-LOCK_INSIDE = (0x2b, 0x55, 0xc0)
+LOCK_LINE = (0x1c, 0x3f, 0x94)
+WRONG_INSIDE = (0xc4, 0x40, 0x2b)
+AVATAR = (0xd6, 0x42, 0x1e)
 WHITE = (255, 255, 255)
 
 
@@ -159,14 +166,153 @@ def lock(base: Path, artifacts: Path, name: str, recipe: object | None, caller: 
         luna_px = sum(n for (r, g, b), n in counts.items()
                       if 0x50 <= r <= 0x7c and 0x74 <= g <= 0xa4 and 0xd0 <= b <= 0xf0)
         result = {"caller": caller, "luna_px": luna_px,
-                  "inside_px": counts[LOCK_INSIDE], "white_px": counts[WHITE], "total": total}
+                  "line_px": counts[LOCK_LINE], "white_px": counts[WHITE], "total": total}
         if recipe is None:
             assert luna_px == 0, f"classic got the Luna lock: {result}"
             assert counts[WHITE] > total // 2, f"default white lock missing: {result}"
         else:
             assert luna_px > total // 2, f"Luna blue lock missing: {result}"
-            assert counts[LOCK_INSIDE] > 1500, f"indicator inside missing: {result}"
+            assert counts[LOCK_LINE] > 150, f"indicator ring outline missing: {result}"
             assert counts[WHITE] > 400, f"white indicator ring missing: {result}"
+        return result
+    finally:
+        compositor.close()
+
+
+def swaylock_argv(runtime: Path) -> list[str]:
+    """argv of the swaylock this smoke started (private runtime dir in its environ)."""
+    best: list[str] = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if (entry / "comm").read_text().strip() != "swaylock":
+                continue
+            if f"XDG_RUNTIME_DIR={runtime}".encode() not in (entry / "environ").read_bytes():
+                continue
+            argv = [os.fsdecode(item) for item in
+                    (entry / "cmdline").read_bytes().rstrip(b"\0").split(b"\0")]
+        except OSError:
+            continue
+        if len(argv) > len(best):
+            best = argv
+    return best
+
+
+def option(argv: list[str], name: str) -> str:
+    return argv[argv.index(name) + 1]
+
+
+def scene_png(argv: list[str]) -> Path:
+    # swaylock splits "OUTPUT:PATH" in place, so /proc shows OUTPUT and PATH as two words.
+    scene = [argv[index + 2] for index, value in enumerate(argv[:-2])
+             if value == "--image" and not argv[index + 1].startswith("/")]
+    assert scene, f"swaylock was not given a per-output scene image: {argv}"
+    return Path(scene[0])
+
+
+def welcome(base: Path, artifacts: Path, name: str, width: int, height: int,
+            avatar: bool, typing: bool) -> dict:
+    from macrice.de import lock_scene
+
+    runtime = chrome.fresh_runtime(base, f"welcome-{name}")
+    env = chrome.session_env(runtime)
+    home = runtime / "home"
+    home.mkdir(mode=0o700)
+    if avatar:
+        face = home / ".face"
+        Image.new("RGB", (96, 96), AVATAR).save(face, "PNG")
+        face.chmod(0o600)
+    env["HOME"] = str(home)
+    luna = recipes.parse((ROOT / "examples/wayland/xp-luna-columns.json").read_bytes())
+    config = session._custom_labwc_config(luna, str(runtime))
+    env.update({"RICEBOWL_DE_SESSION_CONFIG": str(config), "RICEBOWL_DE_NESTED": "0",
+                "RICEBOWL_DE_SHELL_CHILD": "1"})
+    compositor = chrome.Compositor(runtime, f"welcome-{name}")
+    try:
+        process = compositor.spawn([shutil.which("labwc"), "--config-dir", str(config)], env)
+        compositor.wait_socket(process, runtime / "wayland-0")
+        client = {**env, "WAYLAND_DISPLAY": "wayland-0"}
+        chrome.prepare_output(client)
+        output = chrome.wayland(client, "wlr-randr").stdout.decode().split()[0]
+        chrome.wayland(client, "wlr-randr", "--output", output, "--custom-mode",
+                       f"{width}x{height}@60Hz", "--scale", "1")
+        time.sleep(0.5)
+        started = time.monotonic()
+        locked = subprocess.run(
+            [sys.executable, "-c", "from macrice.de import lock; print(lock.lock_screen())"],
+            env=client, cwd=ROOT, capture_output=True, text=True, timeout=30, check=False)
+        took = time.monotonic() - started
+        assert locked.returncode == 0, f"did not lock: {locked.stderr[-800:]}"
+        time.sleep(1.0)
+        argv = swaylock_argv(runtime)
+        png = scene_png(argv)
+        radius = int(option(argv, "--indicator-radius"))
+        thickness = int(option(argv, "--indicator-thickness"))
+        cx, cy = int(option(argv, "--indicator-x-position")), int(
+            option(argv, "--indicator-y-position"))
+        shot = artifacts / f"lock-welcome-{name}-idle.png"
+        chrome.capture(client, shot)
+        image = Image.open(shot).convert("RGB")
+        assert image.size == (width, height), image.size
+        expected = Image.open(png).convert("RGB")
+        assert expected.size == (width, height), (expected.size, png)
+        # swaylock shows exactly the scene it was given, except under its indicator.
+        box = radius + thickness + 8
+        total = count = 0
+        for y in range(0, height, 3):
+            for x in range(0, width, 3):
+                if abs(x - cx) <= box and abs(y - cy) <= box:
+                    continue
+                total += sum(abs(a - b) for a, b in zip(image.getpixel((x, y)),
+                                                        expected.getpixel((x, y))))
+                count += 1
+        mean_diff = total / (3 * count)
+        assert mean_diff < 3.0, f"capture differs from the scene PNG (mean {mean_diff:.2f})"
+        # The scene carries the real account name (same renderer, same account).
+        account = lock_scene.display_name(env, "User")
+        picture = lock_scene.decode_avatar((home / ".face").read_bytes()) if avatar else None
+        redo = lock_scene.render(lock_scene.load_scene(), name=account, avatar=picture,
+                                 logical=(width, height), factor=1, kind="split", radius=radius,
+                                 thickness=thickness, center=(cx, cy))
+        assert redo.tobytes() == expected.tobytes(), "scene PNG does not show the account name"
+        centre = image.getpixel((cx, cy))
+        if avatar:
+            assert all(abs(a - b) <= 4 for a, b in zip(centre, AVATAR)), f"avatar: {centre}"
+        else:
+            assert not all(abs(a - b) <= 8 for a, b in zip(centre, AVATAR)), centre
+        text_zone = image.crop((cx + radius + 10, cy - height // 18, cx + radius + width // 4,
+                                cy + height // 10))
+        bright = sum(1 for pixel in pixels(text_zone) if min(pixel) > 235)
+        assert bright > 150, f"no account/state text right of the avatar ({bright})"
+        result = {"name": name, "size": [width, height], "account": account,
+                  "avatar": "face" if avatar else "generated", "mean_diff": round(mean_diff, 3),
+                  "lock_seconds": round(took, 2), "ring": [cx, cy, radius, thickness],
+                  "scene": png.name}
+        if typing:
+            subprocess.run(["wtype", "xx"], env=client, check=True, timeout=10)
+            time.sleep(0.6)
+            chrome.capture(client, artifacts / f"lock-welcome-{name}-typing.png")
+            subprocess.run(["wtype", "-k", "Return"], env=client, check=True, timeout=10)
+            wrong = 0
+            for attempt in range(30):  # PAM's failure delay makes this take a few seconds
+                time.sleep(0.5)
+                probe = artifacts / f"lock-welcome-{name}-probe.png"
+                chrome.capture(client, probe)
+                wrong = Counter(pixels(Image.open(probe).convert("RGB")))[WRONG_INSIDE]
+                if wrong > 3000:
+                    probe.replace(artifacts / f"lock-welcome-{name}-wrong.png")
+                    break
+            (artifacts / f"lock-welcome-{name}-probe.png").unlink(missing_ok=True)
+            assert wrong > 3000, "a wrong password never turned the ring red"
+            assert swaylock_argv(runtime), "swaylock is gone after a WRONG password"
+            result["wrong_password_ring_px"] = wrong
+            time.sleep(4.0)  # the ring returns to idle; the session must stay locked
+            after = artifacts / f"lock-welcome-{name}-after-wrong.png"
+            chrome.capture(client, after)
+            assert Counter(pixels(Image.open(after).convert("RGB")))[LOCK_LINE] > 150, \
+                "the lock screen is no longer shown after a wrong password"
+            assert swaylock_argv(runtime), "swaylock exited after a wrong password"
         return result
     finally:
         compositor.close()
@@ -189,6 +335,11 @@ def main() -> int:
                                  ("classic", None, "lock.py")):
         report["locks"].append(lock(base, artifacts, name, recipe, caller))
         log(f"lock {name}: {report['locks'][-1]}")
+    report["welcome"] = []
+    for name, width, height, avatar, typing in (("1366x768-avatar", 1366, 768, True, True),
+                                                ("2560x1440-generated", 2560, 1440, False, False)):
+        report["welcome"].append(welcome(base, artifacts, name, width, height, avatar, typing))
+        log(f"welcome {name}: {report['welcome'][-1]}")
     (artifacts / "lx7-balloons-lock.json").write_text(json.dumps(report, indent=2) + "\n")
     log(f"PASS on {version}")
     return 0

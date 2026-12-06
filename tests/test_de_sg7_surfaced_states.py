@@ -15,6 +15,7 @@ class LockActionProviderAbsentTests(unittest.TestCase):
         # RicePlate reports any non-zero helper exit as "Command: Could not run".
         with mock.patch.object(lock, "lock_screen", side_effect=lock.ScreenLockError(
                 "swaylock is unavailable; screen not locked")), \
+                mock.patch.object(lock, "announce_failure"), \
                 redirect_stderr(io.StringIO()) as err:
             code = cli(["de", "lock"])
         self.assertNotEqual(code, 0)

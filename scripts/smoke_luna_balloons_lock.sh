@@ -12,7 +12,7 @@ test -x "$native_dir/riceplate-native" || { echo 'Build riceplate-native first' 
 PATH="$native_dir:$PATH"
 export PATH
 for executable in labwc swaybg wlr-randr dbus-run-session riceplate-native mako busctl \
-    notify-send swaylock grim; do
+    notify-send swaylock grim wtype; do
     command -v "$executable" >/dev/null || { echo "Missing test dependency: $executable" >&2; exit 1; }
 done
 runtime=$(mktemp -d)
