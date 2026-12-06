@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "xp-luna-welcome-lock",
+  "provenance": "Original RiceBowl artwork drawn by macrice/de/lock_scene.py from the numbers below. No Microsoft logo, bitmap, font or wording is used; the palette is generic Luna-style blues and orange.",
+  "colors": {
+    "field": "5a7edc",
+    "glow": "9dc0fb",
+    "top_band": "00309c",
+    "top_edge": "7da9f7",
+    "bottom_band": "00309c",
+    "bottom_edge": "e68b2c",
+    "divider": "c9daff",
+    "text": "ffffff",
+    "text_shadow": "1c3f94",
+    "muted": "d6e4ff",
+    "avatar_placeholder": "3a6ec8",
+    "avatar_figure": "e8f0ff",
+    "wordmark_bowl": "ffffff",
+    "wordmark_rice": "fff4d6",
+    "halo": "ffffff"
+  },
+  "layout": {
+    "top_band": 0.1,
+    "bottom_band": 0.12,
+    "ring_radius": 0.085,
+    "ring_min": 48,
+    "ring_max": 96,
+    "ring_thickness_ratio": 0.09,
+    "divider_x": 0.5,
+    "tile_offset": 0.06,
+    "name_size": 0.03,
+    "state_size": 0.022,
+    "hint_size": 0.019,
+    "wordmark_size": 0.055,
+    "wordmark_bowl": 0.1
+  },
+  "strings": {
+    "state": "Computer locked",
+    "prompt": "Type your password and press Enter.",
+    "left": "Your programs are still running.",
+    "footer": "Enter unlocks, Esc clears what you typed. A wrong password and Caps Lock are shown in the ring.",
+    "name_fallback": "User"
+  }
+}

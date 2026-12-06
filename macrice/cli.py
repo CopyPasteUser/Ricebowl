@@ -1048,8 +1048,12 @@ def main(argv: list[str] | None = None) -> int:
             if args.action == "lock":
                 if args.nested or args.recipe or args.panel != "waybar" or args.json:
                     raise ValueError("de lock is a full-session action; no preview or JSON output")
-                from .de.lock import lock_screen
-                result = lock_screen()
+                from .de.lock import ScreenLockError, announce_failure, lock_screen
+                try:
+                    result = lock_screen()
+                except ScreenLockError as exc:
+                    announce_failure(str(exc))  # visible notice; exit status unchanged
+                    raise
                 if not result["riceclip_cleared"] and not result["riceclip_inactive"]:
                     print("RiceBowl: screen locked, but RiceClip cleanup was not confirmed",
                           file=sys.stderr)

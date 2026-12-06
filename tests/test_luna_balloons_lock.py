@@ -53,6 +53,10 @@ LUNA_SWAYLOCK = [
     "--line-ver-color", "1c3f94", "--text-ver-color", "ffffff",
     "--inside-wrong-color", "c4402b", "--ring-wrong-color", "ffffff",
     "--line-wrong-color", "1c3f94", "--text-wrong-color", "ffffff",
+    "--indicator-caps-lock", "--inside-caps-lock-color", "b45309",
+    "--ring-caps-lock-color", "f7a933", "--line-caps-lock-color", "1c3f94",
+    "--text-caps-lock-color", "ffffff", "--caps-lock-key-hl-color", "ffd27a",
+    "--caps-lock-bs-hl-color", "c4402b",
     "--font", "Tahoma",
 ]
 
@@ -219,6 +223,10 @@ class SharedSwaylockArgvTests(unittest.TestCase):
         self.runtime = Path(self._runtime.name)
         self.runtime.chmod(0o700)
         self.addCleanup(self._runtime.cleanup)
+        # These tests pin the static-backdrop argv; the welcome scene has its own tests.
+        patcher = mock.patch.object(lock.lock_scene, "prepare", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _config(self, recipe):
         return session._custom_labwc_config(recipe, str(self.runtime))
@@ -280,7 +288,8 @@ class SharedSwaylockArgvTests(unittest.TestCase):
         for inside, text in (("inside-color", "text-color"),
                              ("inside-ver-color", "text-ver-color"),
                              ("inside-wrong-color", "text-wrong-color"),
-                             ("inside-clear-color", "text-clear-color")):
+                             ("inside-clear-color", "text-clear-color"),
+                             ("inside-caps-lock-color", "text-caps-lock-color")):
             with self.subTest(state=inside):
                 self.assertGreaterEqual(_contrast(colours["--" + inside],
                                                   colours["--" + text]), 4.5)

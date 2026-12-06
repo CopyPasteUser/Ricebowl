@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from . import clip
+from . import clip, lock_scene
 
 
 class ScreenLockError(RuntimeError):
@@ -39,8 +39,20 @@ LUNA_SWAYLOCK_OPTIONS = (
     ("--line-ver-color", "1c3f94"), ("--text-ver-color", "ffffff"),
     ("--inside-wrong-color", "c4402b"), ("--ring-wrong-color", "ffffff"),
     ("--line-wrong-color", "1c3f94"), ("--text-wrong-color", "ffffff"),
+    # Caps Lock is detected by swaylock itself (xkb state): orange ring and an
+    # opaque orange centre reading "Caps Lock", never a guess from our side.
+    ("--indicator-caps-lock", None),
+    ("--inside-caps-lock-color", "b45309"), ("--ring-caps-lock-color", "f7a933"),
+    ("--line-caps-lock-color", "1c3f94"), ("--text-caps-lock-color", "ffffff"),
+    ("--caps-lock-key-hl-color", "ffd27a"), ("--caps-lock-bs-hl-color", "c4402b"),
     ("--font", "Tahoma"),
 )
+
+# Welcome scene (lock_scene.py): the avatar is part of the backdrop and sits
+# under swaylock's ring, so the idle/typing centre must be see-through. The
+# states that carry text ("Verifying", "Wrong", "Caps Lock", "Cleared") keep an
+# opaque centre so their wording stays readable.
+LUNA_WELCOME_OVERRIDES = {"--inside-color": "00000000"}
 
 
 def swaylock_argv(locker: str, environment: Mapping[str, str] | None = None) -> list[str]:
@@ -62,9 +74,24 @@ def swaylock_argv(locker: str, environment: Mapping[str, str] | None = None) -> 
         argv.append("--indicator-idle-visible")
         backdrop = _luna_lock_backdrop(env)
         if backdrop is not None:
-            argv.extend(("--image", str(backdrop), "--scaling", "stretch"))
+            argv.extend(("--image", str(backdrop)))
+        scene = lock_scene.prepare(env)  # None on any problem: static backdrop only
+        if scene is not None:
+            for output, path in scene.images:
+                argv.extend(("--image", f"{output}:{path}"))
+        if backdrop is not None or scene is not None:
+            argv.extend(("--scaling", "stretch"))
+        overrides = LUNA_WELCOME_OVERRIDES if scene is not None else {}
         for option, value in LUNA_SWAYLOCK_OPTIONS:
-            argv.extend((option, value))
+            argv.append(option)
+            if value is not None:
+                argv.append(overrides.get(option, value))
+        if scene is not None:
+            argv.extend(("--indicator-radius", str(scene.radius),
+                         "--indicator-thickness", str(scene.thickness)))
+            if scene.center is not None:
+                argv.extend(("--indicator-x-position", str(scene.center[0]),
+                             "--indicator-y-position", str(scene.center[1])))
     return argv
 
 
@@ -213,6 +240,33 @@ def supervised_lock(argv: list[str], *, timeout: float = 20.0) -> None:
         if guard.poll() is None:
             guard.terminate()
         raise subprocess.SubprocessError("swaylock did not confirm the lock")
+
+
+def announce_failure(reason: str, *, environment: Mapping[str, str] | None = None,
+                     which: Callable[[str], str | None] = shutil.which,
+                     run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> bool:
+    """Tell the user, visibly, that the screen was NOT locked (best effort).
+
+    ``ricebowl de lock`` otherwise reports only on stderr, which an idle-lock
+    run from swayidle or a panel click never shows. This never claims a lock
+    and never affects the exit status: the caller re-raises the real error.
+    """
+    from . import ui_catalog
+
+    env = dict(os.environ if environment is None else environment)
+    notifier = which("notify-send")
+    if not notifier or not env.get("WAYLAND_DISPLAY"):
+        return False
+    language = ui_catalog.language(env)
+    try:
+        run([notifier, "--app-name=RiceBowl", "--urgency=critical", "--expire-time=0",
+             ui_catalog.translate("Screen not locked", language),
+             ui_catalog.translate(reason, language)],
+            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
 
 
 def lock_screen(
