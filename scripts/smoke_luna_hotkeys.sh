@@ -223,6 +223,18 @@ dbus-run-session -- sh -eu -c '
     WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -M shift -k m -m shift -m alt -m ctrl
     sleep 0.8
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-restored.png"
+    # Keyboard snapping (roadmap audit item 12): Ctrl+Alt+arrows are labwc
+    # SnapToEdge on the same real magenta window; the Python half below checks
+    # where its pixels ended up. No tool is mocked, labwc itself resizes it.
+    for dir in Left Right Up Down; do
+        WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k "$dir" -m alt -m ctrl
+        sleep 1.2
+        WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-snap-$dir.png"
+    done
+    grep -qi "unknown action\|invalid action\|no such action\|not a valid action" \
+        "$runtime/labwc.log" && {
+        echo "labwc rejected an action in the generated rc.xml" >&2
+        sed -n "1,60p" "$runtime/labwc.log" >&2; exit 1; }
     kill "$window" 2>/dev/null || :
     kill -0 "$plate"
 ' sh "$config" "$runtime" "$native" "$artifact" "$root"
@@ -276,6 +288,26 @@ window, minimized, restored = (magenta(shot(name)) for name in
 assert window > 20000, f"test window not visible ({window} px)"
 assert minimized < 50, f"Ctrl+Alt+M did not minimize the window ({minimized} px)"
 assert restored > 20000, f"Super+Shift+M did not restore the window ({restored} px)"
+
+
+def magenta_box(image):
+    px = image.load()
+    xs, ys = [], []
+    for y in range(image.size[1]):
+        for x in range(image.size[0]):
+            if px[x, y] == (255, 0, 255):
+                xs.append(x)
+                ys.append(y)
+    assert xs, "snapped test window not visible"
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+snap = {name: magenta_box(shot(f"snap-{name}")) for name in ("Left", "Right", "Up", "Down")}
+assert snap["Left"][2] < 700, f"Ctrl+Alt+Left did not snap to the left half: {snap['Left']}"
+assert snap["Right"][0] > 660, f"Ctrl+Alt+Right did not snap to the right half: {snap['Right']}"
+assert snap["Up"][3] < 400, f"Ctrl+Alt+Up did not snap to the top half: {snap['Up']}"
+assert snap["Down"][1] > 340, f"Ctrl+Alt+Down did not snap to the bottom half: {snap['Down']}"
+print(f"Keyboard snapping on real labwc: {snap}")
 p03_start, p03_typed = shot("p03-start"), shot("p03-typed")
 typed = differing(p03_start, p03_typed, menu_box)
 assert typed > 30, f"Start search did not change after Super then l ({typed} px)"

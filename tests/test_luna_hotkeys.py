@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import unittest.mock
 import xml.etree.ElementTree as ET
 
 from macrice.de import luna_hotkeys, recipes, session
@@ -177,6 +178,87 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertEqual(luna_hotkeys.render(raw, False), raw)
         # Idempotent.
         self.assertEqual(luna_hotkeys.render(compiled, True, which=self.NO_TOOLS), compiled)
+
+    def test_keyboard_snapping_binds_snap_to_edge_and_rolls_back(self):
+        raw = (session.resources() / "labwc/rc.xml").read_text()
+        compiled = luna_hotkeys.render(raw, True, which=self.NO_TOOLS)
+        root = ET.fromstring(compiled)
+        got = {}
+        for node in root.find("keyboard").findall("keybind"):
+            for action in node.findall("action"):
+                if action.get("name") == "SnapToEdge":
+                    got[node.get("key")] = action.get("direction")
+        self.assertEqual(got, {"C-A-Left": "left", "C-A-Right": "right",
+                               "C-A-Up": "up", "C-A-Down": "down"})
+        # No clash: unique keys, none shared with a baseline or other Luna bind.
+        keys = [n.get("key") for n in root.find("keyboard").findall("keybind")]
+        self.assertEqual(len(keys), len(set(keys)))
+        # The masked Super+arrows stay masked (press-fired Super) and the
+        # session writes no <snapping> section (drag snapping stays default).
+        for key in ("W-Left", "W-Right", "W-Up", "W-Down"):
+            self.assertEqual(luna_hotkeys.actions(compiled)[key], ["None"])
+        self.assertIsNone(root.find("snapping"))
+        # Idempotent, and rollback removes exactly the snap binds.
+        self.assertEqual(luna_hotkeys.render(compiled, True, which=self.NO_TOOLS), compiled)
+        restored = luna_hotkeys.without_shortcuts(compiled)
+        self.assertEqual(luna_hotkeys.actions(restored), luna_hotkeys.actions(raw))
+        self.assertNotIn("C-A-Left", luna_hotkeys.actions(restored))
+
+    def test_keyboard_snapping_listed_in_shortcuts_page_data(self):
+        with tempfile.TemporaryDirectory() as td:
+            rows = {r["id"]: r for r in luna_hotkeys.snapshot({"XDG_CONFIG_HOME": td})}
+        for hid, key in (("snap-left", "C-A-Left"), ("snap-right", "C-A-Right"),
+                         ("snap-up", "C-A-Up"), ("snap-down", "C-A-Down")):
+            self.assertEqual(rows[hid]["key"], key)
+            self.assertEqual(rows[hid]["default"], key)
+            self.assertTrue(rows[hid]["available"])
+            self.assertTrue(rows[hid]["label"].startswith("Snap Window"))
+
+    def test_keyboard_snapping_user_override_and_disable(self):
+        raw = (session.resources() / "labwc/rc.xml").read_text()
+        rc = luna_hotkeys.render(raw, True, which=self.NO_TOOLS,
+                                 overrides={"snap-left": "C-A-h", "snap-up": ""})
+        actions = luna_hotkeys.actions(rc)
+        self.assertEqual(actions["C-A-h"], ["SnapToEdge"])
+        self.assertNotIn("C-A-Left", actions)
+        self.assertNotIn("C-A-Up", actions)
+        self.assertEqual(actions["C-A-Right"], ["SnapToEdge"])
+        with tempfile.TemporaryDirectory() as td:
+            env = {"XDG_CONFIG_HOME": td}
+            with self.assertRaises(ValueError):  # C-A-Right is Snap Right's key
+                luna_hotkeys.save_overrides({"snap-left": "C-A-Right"}, env=env)
+            with self.assertRaises(ValueError):
+                luna_hotkeys.save_overrides({"snap-left": "C-A-Left Right"}, env=env)
+
+    def test_keyboard_snapping_malformed_inputs_fail_closed(self):
+        raw = (session.resources() / "labwc/rc.xml").read_text()
+        # Hostile hotkeys.json entries are dropped, never turned into binds.
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "ricebowl" / "hotkeys.json"
+            path.parent.mkdir()
+            for body in ('{"snap-left": 5, "snap-up": "C-A-bad key!", "snap-down": ["x"],'
+                         ' "snap-evil": "C-A-z"}', "[1,2]", "{not json", ""):
+                path.write_text(body)
+                got = luna_hotkeys.load_overrides({"XDG_CONFIG_HOME": td})
+                self.assertEqual(got, {}, body)
+            path.write_text('{"snap-left": "C-A-h"}')
+            self.assertEqual(luna_hotkeys.load_overrides({"XDG_CONFIG_HOME": td}),
+                             {"snap-left": "C-A-h"})
+        # The direction is never taken from data: only the four fixed values.
+        with self.assertRaises(ValueError):
+            luna_hotkeys._snap("C-A-x", "../../etc")
+        # A malformed or oversized rc.xml is refused outright.
+        for broken in ("<labwc_config><keyboard>", "<other/>", "",
+                       "<labwc_config>" + " " * 70_000 + "</labwc_config>"):
+            with self.assertRaises((ValueError, ET.ParseError), msg=broken[:30]):
+                luna_hotkeys.render(broken, True, which=self.NO_TOOLS)
+        # A user's own SnapToEdge on another key survives enable and disable.
+        root = ET.fromstring(raw)
+        user = ET.SubElement(root.find("keyboard"), "keybind", key="C-A-q")
+        ET.SubElement(user, "action", name="SnapToEdge", direction="left")
+        custom = ET.tostring(root, encoding="unicode")
+        self.assertEqual(luna_hotkeys.actions(luna_hotkeys.without_shortcuts(
+            luna_hotkeys.render(custom, True, which=self.NO_TOOLS)))["C-A-q"], ["SnapToEdge"])
 
     def test_task_manager_only_when_installed(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()

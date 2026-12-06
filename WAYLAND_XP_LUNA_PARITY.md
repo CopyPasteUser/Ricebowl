@@ -351,6 +351,7 @@ labwc keyboard map for the XP-era Super/Windows-key combinations:
 | Ctrl+Alt+D | Toggle RicePlate Show Desktop | Shares the real taskbar restoration list; does not invent a second compositor window-state model |
 | Ctrl+Alt+E | Open My Computer | Uses the existing RiceField-then-Gio local navigation fallback |
 | Ctrl+Alt+R | Open native Run | Uses the existing explicit Run dialog with argv-only execution, not a shell |
+| Ctrl+Alt+Left / Right / Up / Down | Snap the focused window to the left / right / top / bottom half of its output | labwc `SnapToEdge` (labwc 0.7.1), no RicePlate involvement; replaces the masked Super+arrows. Some terminals and editors use Ctrl+Alt+arrows themselves: rebind or disable them on the Keyboard shortcuts page |
 
 The session compiler only enables these fixed, allowlisted IPC commands for
 a full native XP Luna session. Nested previews, Waybar and all other rices

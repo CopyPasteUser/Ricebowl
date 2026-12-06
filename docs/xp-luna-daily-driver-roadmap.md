@@ -1011,9 +1011,19 @@ guess. Items marked *owner* need a repository-owner decision.
 11. **No input-method environment for apps (M).** No ibus/fcitx5 and no
     `GTK_IM_MODULE`/`QT_IM_MODULE`/`XMODIFIERS`; only RicePlate's own dialogs
     handle IME.
-12. **No keyboard window snapping (S-M).** `luna_hotkeys.py:81-82` masks
-    Super+arrows without a replacement; the Luna `rc.xml` has no snapping
-    section.
+12. **Keyboard window snapping (S-M), fixed in software 6 December.**
+    Ctrl+Alt+Left/Right/Up/Down are labwc `SnapToEdge` binds (half the output;
+    labwc 0.7.1 supports left/right/up/down/center, only the first four are
+    bound) in `luna_hotkeys.py`, listed and rebindable on the Keyboard
+    shortcuts page, removed again when Luna is disabled. Super+arrows stay
+    masked (bare Super opens Start on press). No `<snapping>` section is
+    written: labwc 0.7.1 has one, but its options (`range`, `topMaximize`,
+    `notifyClient`) only tune drag-to-edge snapping, so the default stays.
+    Tests: `tests/test_luna_hotkeys.py` (rc content, no key clash, rollback,
+    overrides, malformed hotkeys.json and rc.xml); `smoke_luna_hotkeys.sh` now
+    sends the four chords to a real foot window under real labwc and checks
+    where its pixels land. Not done: a "center" bind, a physical keyboard
+    check, and apps that use Ctrl+Alt+arrows themselves (rebind).
 13. **No notification history (M).** A missed balloon is gone; Mako history is
     only a read-only CLI bridge (`catalog.py:375`).
 14. **No taskbar window previews (M); Switch User absent by design (M);**

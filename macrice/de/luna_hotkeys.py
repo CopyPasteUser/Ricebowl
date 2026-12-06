@@ -34,6 +34,13 @@ LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
   read-back state; a missing playerctl/microphone/adapter is shown as such.
   XF86Tools opens the Control Panel. Volume and brightness keys keep the base
   rc bindings (their OSD comes from the sink and backlight events).
+* Keyboard window snapping: labwc ``SnapToEdge`` on Ctrl+Alt+Left/Right/Up/Down
+  (half the output, labwc 0.7.1 action ``direction`` left/right/up/down). It
+  replaces the masked Super+arrows (the press-fired bare Super would otherwise
+  open Start first) and clashes with no labwc default or other Luna bind. No
+  ``<snapping>`` rc section is written: its options only tune drag-to-edge
+  snapping, which stays at labwc's default (range 1 px, i.e. effectively only
+  a drag to the very output edge).
 * A-F3: labwc's default ``bemenu-run`` is masked with ``None`` (dead without
   bemenu; XP has no Alt+F3 binding).
 * P0-3: labwc defaults that steal application keys (Alt+Arrows is browser
@@ -100,7 +107,8 @@ TASK_MANAGERS = ("gnome-system-monitor", "xfce4-taskmanager", "mate-system-monit
 
 # User-configurable session hotkeys: (id, label, default_key, kind, target)
 # kind is "ipc" (RicePlate --desktop-command), "exec" (command string),
-# "foreach" (labwc ForEach action), or "task-manager".
+# "foreach" (labwc ForEach action), "snap" (labwc SnapToEdge direction) or
+# "task-manager".
 CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
     ("start-menu", "Open Start Menu", "C-Escape", "ipc", "start-menu"),
     ("start-super", "Open Start Menu (Super)", "Super_L", "ipc", "start-menu"),
@@ -118,7 +126,13 @@ CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
     ("screenshot-window", "Screenshot (Window)", "A-Print", "exec", SCREENSHOT_WINDOW),
     ("layout-cycle", "Switch Keyboard Layout", LAYOUT_KEY, "exec", LAYOUT_CYCLE),
     ("task-manager", "Task Manager", "C-S-Escape", "task-manager", ""),
+    ("snap-left", "Snap Window to Left Half", "C-A-Left", "snap", "left"),
+    ("snap-right", "Snap Window to Right Half", "C-A-Right", "snap", "right"),
+    ("snap-up", "Snap Window to Top Half", "C-A-Up", "snap", "up"),
+    ("snap-down", "Snap Window to Bottom Half", "C-A-Down", "snap", "down"),
 )
+# labwc 0.7.1 SnapToEdge directions we bind (never an arbitrary string).
+SNAP_DIRECTIONS = ("left", "right", "up", "down")
 _HOTKEY_IDS = {entry[0] for entry in CONFIGURABLE_HOTKEYS}
 _DEFAULT_BY_KEY = {
     ("ipc", req): hid for hid, _lbl, _def, kind, req in CONFIGURABLE_HOTKEYS if kind == "ipc"
@@ -289,6 +303,14 @@ def _for_each(key: str, action: str) -> ET.Element:
     return binding
 
 
+def _snap(key: str, direction: str) -> ET.Element:
+    if direction not in SNAP_DIRECTIONS:
+        raise ValueError(f"Unsupported SnapToEdge direction: {direction!r}")
+    binding = ET.Element("keybind", key=key)
+    ET.SubElement(binding, "action", name="SnapToEdge", direction=direction)
+    return binding
+
+
 def _none(key: str) -> ET.Element:
     binding = ET.Element("keybind", key=key)
     ET.SubElement(binding, "action", name="None")
@@ -328,6 +350,8 @@ def bindings(which: Callable[[str], str | None] = shutil.which,
             result.append(_execute(effective, target))
         elif kind == "foreach":
             result.append(_for_each(effective, target))
+        elif kind == "snap":
+            result.append(_snap(effective, target))
         elif kind == "task-manager":
             manager = task_manager(which)
             if manager is not None:
