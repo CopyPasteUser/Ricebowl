@@ -1,0 +1,256 @@
+{
+  "lang": "en_US.UTF-8",
+  "frames": {
+    "en-2560x1440-s1.5-power-0.png": {
+      "tabs": [
+        "Power Schemes",
+        "Advanced"
+      ],
+      "title": "Power Options Properties",
+      "combo_widths": [
+        118,
+        98,
+        118,
+        98,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Save power options for next login"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-power-1.png": {
+      "tabs": [
+        "Power Schemes",
+        "Advanced"
+      ],
+      "title": "Power Options Properties",
+      "combo_widths": [
+        200,
+        200,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Save power options for next login"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-input-0.png": {
+      "tabs": [
+        "Pointer Options",
+        "Device Settings",
+        "Keyboard"
+      ],
+      "title": "Mouse Properties",
+      "combo_widths": [
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Save for next RiceBowl login"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-input-1.png": {
+      "tabs": [
+        "Pointer Options",
+        "Device Settings",
+        "Keyboard"
+      ],
+      "title": "Mouse Properties",
+      "combo_widths": [
+        200,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Save for next RiceBowl login"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-input-2.png": {
+      "tabs": [
+        "Pointer Options",
+        "Device Settings",
+        "Keyboard"
+      ],
+      "title": "Mouse Properties",
+      "combo_widths": [
+        200,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Save for next RiceBowl login"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-displays-0.png": {
+      "tabs": [
+        "Settings",
+        "Desktop",
+        "Saved layout"
+      ],
+      "title": "Display Properties",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Apply"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-audio-0.png": {
+      "tabs": [
+        "Volume",
+        "Audio",
+        "Media"
+      ],
+      "title": "Sounds and Audio Devices Properties",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Apply"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 592,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-audio-1.png": {
+      "tabs": [
+        "Volume",
+        "Audio",
+        "Media"
+      ],
+      "title": "Sounds and Audio Devices Properties",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Apply"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 592,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-timezone-0.png": {
+      "tabs": [
+        "Date & Time",
+        "Time Zone"
+      ],
+      "title": "Date and Time Properties",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Apply"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 624,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-region-0.png": {
+      "tabs": [
+        "Regional Options",
+        "Languages"
+      ],
+      "title": "Regional and Language Options",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Apply"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 622,
+      "task_pane_width": 216
+    },
+    "en-2560x1440-s1.5-appearance-0.png": {
+      "tabs": [
+        "Themes",
+        "Options"
+      ],
+      "title": "Themes and Appearance",
+      "combo_widths": [
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Cancel",
+        "Apply"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 582,
+      "task_pane_width": 216
+    }
+  },
+  "task_pane_width": 216,
+  "window_size": [
+    1706,
+    935
+  ]
+}

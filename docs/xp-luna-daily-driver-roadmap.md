@@ -649,6 +649,35 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
   1.8/1.11). Documented platform limits: Mako has no separate close button and
   no speech-bubble tail, so neither is faked.
 * P2-6, 2026-12-02: done in software. Luna-only Control Panel look (`macrice/de/luna_control_panel.py`, CSS loaded into the app's own provider only when the Luna rice is active): blue gradient task pane with collapsible boxes (toggle-button headers with chevron; "Systemsteuerung", the three page groups, "Siehe auch"), category view with "oder wählen Sie ein Systemsteuerungssymbol", property sheets with tabs for Anzeige (Einstellungen/Gespeicherte Anordnung), Sounds (Lautstärke/Audio/Medien), Maus (Zeigeroptionen/Geräteeinstellungen/Tastatur) and Energieoptionen (Energieschemas/Erweitert) that regroup the same service-backed controls; Energieschemas shows a "Netzbetrieb"/"Akku" grid on the real `energy_policy` AC/battery fields; plain-language subtitles for every page; page icons re-mapped to bundled original RiceBowl SVGs (provenance: `docs/evidence/luna-p26-cpl-20261202/icon-provenance.json`). P1-1 open drop-down values (idle times, custom, power profiles, clock formats, Keep current, On/Off) and "◀ Back"/breadcrumbs now German. Tests: `tests/test_luna_p26_control_panel.py` (tab assignment, CSS scoping, catalog, power fields, GTK power sheet on headless labwc). Captures (real GTK on headless labwc 0.7.1, German) at 1024x768 and 2560x1440@1.5: `docs/evidence/luna-p26-cpl-20261202/`. Open: sandbox has no audio/power-profile service or wlopm (tabs show honest unavailable states); `ricehub-luna-task-video-display.svg` depicts a printer (Display uses the monitor icon); 18 px nav icons are blurry at scale 1.5 (pixbuf not scale-aware); backend-only English errors remain; physical-device check not done.
+* P2-6 (property-sheet pass), 2026-12-06: done in software, physical-device check
+  open. On the seven sheet pages (Display, Sounds, Mouse, Power, Date and Time,
+  Appearance, Regional) every section heading is now an XP group box (a labelled
+  frame, blue title) inside its tab, each tab scrolls inside a fixed-size sheet,
+  and an XP button row sits under the sheet: OK, Cancel and the page's own
+  commit in the Apply place. Honest semantics: the commit ("Apply" on live input,
+  otherwise "Save for next RiceBowl login" / "Save power options for next
+  login") stays disabled until a control of the page changed; OK commits only a
+  changed page and then closes the sheet (a refused or failed commit keeps it
+  open and shows the real error in the status strip); Cancel and Esc close
+  without committing and say in the tooltip that settings already applied stay
+  applied; a page whose settings apply through their own buttons (Display,
+  Sounds, Date and Time, Appearance, Regional) shows a disabled "Apply" whose
+  tooltip says so. Nothing is applied implicitly. Also: the task pane is 216 px
+  in English and German; combos no longer stretch; consecutive command buttons
+  share a row; Power gets a "Lock or stand by now" group. Tahoma-first font
+  unchanged (`"Tahoma", "Liberation Sans", sans-serif`, Liberation Sans when
+  Tahoma is not installed, as here). All rules are `.ricespice-luna`-scoped;
+  non-Luna windows and the XFCE/X11 path are untouched. Tests:
+  `tests/test_luna_control_panel_sheet.py` (17: group boxes, commit/OK/Cancel/Esc,
+  failed commit, disabled Apply tips, keyboard reach, widths, German wrap, plain
+  window unchanged) plus the updated `tests/test_luna_p26_control_panel.py`;
+  `scripts/smoke_luna_settings_labwc.sh` passes. Captures (real GTK on headless
+  labwc 0.7.x, grim, English and German at 1024x768, 1366x768, 2560x1440@1.5)
+  and measurements: `docs/evidence/luna-control-panel-20261206/`. Open: the
+  other (non-sheet) pages keep the flat Explorer-style form with section rules;
+  no real audio or power-profile service here (tabs show honest denied or
+  unavailable states); German window minimum width 695 px on Date and Time;
+  Alt+letter mnemonics are not added; physical-device check not done.
 * P2-3, 2026-12-02: done in software, captures open. Turn Off/Log Off map a
   `riceplate-luna-dim` overlay first (`luna_dim.rs`): a translucent neutral-grey
   scrim fading in over 4 steps, no keyboard, empty input region, destroyed with
@@ -952,10 +981,13 @@ guess. Items marked *owner* need a repository-owner decision.
    was re-checked at 1366x768 (window 738 px high, English and German): the
    pane scrolls, nothing is cut, "Datum, Uhrzeit und Regionaleinstellungen"
    wraps to two lines and is reachable with Tab (test
-   `test_gtk_task_pane_scrolls_and_never_clips_at_768_height`). Still open: the
-   German pane is 16 px wider than the English one (the "Zur klassischen Ansicht
-   wechseln" button does not wrap), full-width combos, stacked greyed
-   buttons, an almost empty Display page.
+   `test_gtk_task_pane_scrolls_and_never_clips_at_768_height`). Fixed 6
+   December: the task pane is 216 px in English and German (caption and box
+   headings wrap), drop-downs keep their natural width (at least 200 px, never
+   across the pane), the stacked touch commands share one wrapping row, and the
+   seven property-sheet pages have group boxes and an OK / Cancel / Apply row
+   (see the 6 December P2-6 status line). Still open: an almost empty Display
+   page.
 5. **Dialogs (S-M):** lowercase "x" close glyph in Turn Off; the dim overlay is
    not visible in the captures although `luna_dim.rs` exists; disabled button
    reasons only on hover.

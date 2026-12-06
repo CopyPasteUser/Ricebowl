@@ -223,6 +223,21 @@ GERMAN: dict[str, str] = {
     "Apply": "Übernehmen",
     "Apply ": "Übernehmen: ",
     "Cancel": "Abbrechen",
+    "Lock or stand by now": "Jetzt sperren oder in Standby",
+    "Close this page. Pending changes are applied first; settings that "
+    "were applied earlier stay applied.":
+        "Diese Seite schließen. Ausstehende Änderungen werden zuvor übernommen; "
+        "bereits übernommene Einstellungen bleiben bestehen.",
+    "Close this page without applying pending changes. Settings that "
+    "were already applied stay applied.":
+        "Diese Seite schließen, ohne ausstehende Änderungen zu übernehmen. "
+        "Bereits übernommene Einstellungen bleiben bestehen.",
+    "Nothing to apply here: each setting on this page takes effect "
+    "when you change it or press its own button.":
+        "Hier gibt es nichts zu übernehmen: Jede Einstellung dieser Seite "
+        "wirkt, sobald Sie sie ändern oder ihre eigene Schaltfläche drücken.",
+    "Nothing to apply yet: change a setting first.":
+        "Noch nichts zu übernehmen: Ändern Sie zuerst eine Einstellung.",
     "Connect": "Verbinden",
     "Connect ": "Verbinden: ",
     "Disconnect": "Trennen",

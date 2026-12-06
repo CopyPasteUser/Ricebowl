@@ -1,0 +1,256 @@
+{
+  "lang": "de_DE.UTF-8",
+  "frames": {
+    "de-1024x768-s1-power-0.png": {
+      "tabs": [
+        "Energieschemas",
+        "Erweitert"
+      ],
+      "title": "Eigenschaften von Energieoptionen",
+      "combo_widths": [
+        99,
+        99,
+        99,
+        99,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Energieoptionen für die nächste Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-power-1.png": {
+      "tabs": [
+        "Energieschemas",
+        "Erweitert"
+      ],
+      "title": "Eigenschaften von Energieoptionen",
+      "combo_widths": [
+        200,
+        200,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Energieoptionen für die nächste Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-input-0.png": {
+      "tabs": [
+        "Zeigeroptionen",
+        "Geräteeinstellungen",
+        "Tastatur"
+      ],
+      "title": "Eigenschaften von Maus",
+      "combo_widths": [
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Für die nächste RiceBowl-Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-input-1.png": {
+      "tabs": [
+        "Zeigeroptionen",
+        "Geräteeinstellungen",
+        "Tastatur"
+      ],
+      "title": "Eigenschaften von Maus",
+      "combo_widths": [
+        200,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Für die nächste RiceBowl-Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-input-2.png": {
+      "tabs": [
+        "Zeigeroptionen",
+        "Geräteeinstellungen",
+        "Tastatur"
+      ],
+      "title": "Eigenschaften von Maus",
+      "combo_widths": [
+        200,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Für die nächste RiceBowl-Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-displays-0.png": {
+      "tabs": [
+        "Einstellungen",
+        "Desktop",
+        "Gespeicherte Anordnung"
+      ],
+      "title": "Eigenschaften von Anzeige",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-audio-0.png": {
+      "tabs": [
+        "Lautstärke",
+        "Audio",
+        "Medien"
+      ],
+      "title": "Eigenschaften von Sounds und Audiogeräte",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 597,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-audio-1.png": {
+      "tabs": [
+        "Lautstärke",
+        "Audio",
+        "Medien"
+      ],
+      "title": "Eigenschaften von Sounds und Audiogeräte",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 597,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-timezone-0.png": {
+      "tabs": [
+        "Datum und Uhrzeit",
+        "Zeitzone"
+      ],
+      "title": "Eigenschaften von Datum und Uhrzeit",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 695,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-region-0.png": {
+      "tabs": [
+        "Regionale Einstellungen",
+        "Sprachen"
+      ],
+      "title": "Regions- und Sprachoptionen",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 625,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-appearance-0.png": {
+      "tabs": [
+        "Designs",
+        "Optionen"
+      ],
+      "title": "Designs und Darstellung",
+      "combo_widths": [
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 597,
+      "task_pane_width": 216
+    }
+  },
+  "task_pane_width": 216,
+  "window_size": [
+    1024,
+    743
+  ]
+}
