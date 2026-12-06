@@ -169,7 +169,7 @@ users notice every day, **F** = fidelity detail.
 | D-W5 | F | [10] | Alt+Tab is a text list with a raised preview window | XP: 32 px icon grid, title underneath (platform limit, §4) |
 | D-W6 | F | [07], [08] | Flat title colour, generic window-menu glyph instead of the app icon | platform limit on labwc 0.7 (§4) |
 | D-W7 | P | [07] | RiceHub-Luna folder icons sit inside blue rounded tiles in Thunar | plain yellow folders |
-| D-W8 | F | [18] | Lock screen is a blue field with a swaylock ring: no user tile, name, clock or hint | XP "Welcome" style user tile |
+| D-W8 | F (re-scoped 6 December) | [18] | Lock screen is a blue field with a swaylock ring: no user tile, name, clock or hint. **Fixed in software 6 December (P2-10 status line):** account name and avatar tile, "Computer locked" line, key hints, ring over the avatar; still no clock | XP "Welcome" style user tile |
 
 ### 2.7 Control Panel (GTK) versus shell
 
@@ -231,7 +231,7 @@ Legend: **W** works (software path exists, headless test where noted) ·
 | Taskbar flash (urgency) | — | no urgency in `zwlr_foreign_toplevel` | — | No | document |
 | Output scale at login | [20] | no output config in rc.xml | newer labwc reads no output config either; kanshi/wlr-randr is the usual tool | **Yes**: apply the saved exact-match layout with `wlr-randr` before the panel starts | P0-2 |
 | Screen dim behind Turn Off | [12] | — | — | **Yes**: an overlay layer surface | P2-3 |
-| XP lock screen | [18] | swaylock options only | — | Yes, but a new ext-session-lock client is security-critical | O-10 |
+| XP lock screen | [18] | swaylock options plus a rendered per-output backdrop (6 December, P2-10); no clock | — | Yes, but a new ext-session-lock client is security-critical | O-10 (swaylock kept) |
 | Switch User | [13] | — | — | needs a display-manager API; SDDM offers none we can rely on | keep omitted |
 | CSD apps (GTK4, libadwaita, browsers) | [07] | cannot be styled | same | No | document; Firefox "title bar" option gives SSD |
 | Title-bar gradient (XP Luna blue gradient) | [08] | flat colour only | newer upstream only (verify) | No | documented limit, no gradient claimed |
@@ -640,7 +640,7 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
 | **P2-7 Icon theme cleanup** | A | M | — | Plain XP-style folder icons (no blue tile), PNG renditions 16/24/32/48 for task and Start icons | asset inventory; Thunar capture |
 | **P2-8 Balloon look** | S + A | S | P0-6 | icon, close button, critical style; tail only if Mako supports it (else documented) | Mako 1.8/1.11 smoke |
 | **P2-9 Alt+Tab grid** | U (+R glue) | M | P0-1 | RicePlate switcher bound to Alt+Tab (helper path in §4) | smoke: Alt held, Tab cycles, release activates; labwc OSD remains the fallback |
-| **P2-10 Lock screen look** | S | M/L | O-10 | Either richer swaylock args (user name, clock via a wrapper) or a reviewed native locker | lock smoke; security review |
+| **P2-10 Lock screen look** | S | M/L | O-10 | **Richer swaylock chosen (O-10 stands, no native locker, so no security review was needed):** per-output backdrop with the real account name and avatar, state line and key hints, swaylock's ring over the avatar (status line below). A clock is not drawn: a static image cannot tick and a wrapper that redraws it would be a resident process | lock smoke (`luna-balloons-lock`, now with a real wrong-password check) |
 
 * P2-8, 2026-12-02: done in software, Mako smoke on 1.8/1.11 open. Luna balloons
   now show the app icon at the left (`icons=1`, `max-icon-size=32`), close on
@@ -713,6 +713,56 @@ split by file owner), then P1-3, P1-5, P1-8, P1-9, P1-10, P1-11.
   `smoke_sg1_interaction_labwc.sh` stage 5a to test the Luna clock context menu
   across output removal. **Open:** live audio/Wi-Fi slider & list captures on a
   host with PipeWire/NetworkManager; physical-device check (P3-5).
+* P2-10, 2026-12-06: done in software for the picture, keyboard path and
+  failure notice; **not on the laptop**. The Luna lock is still real swaylock
+  (ext-session-lock, PAM, the P0-8 guard); no password, PAM or unlock code was
+  added and no option that weakens it (`--ignore-empty-password`,
+  `--no-unlock-indicator`, `--disable-caps-lock-text`) is passed. New
+  `macrice/de/lock_scene.py` plus validated data `macrice/de/resources/luna_lock_scene.json`
+  (version 1; colours, fractions and string keys, malformed files rejected) render one
+  PNG per active output (`wlr-randr`, 2 s cap) into the session's private
+  0700 config directory, cached by content and pruned: **account display name**
+  (GECOS first field, else login name), **avatar** from `~/.face` /
+  `~/.face.icon` (regular, non-symlink, owner-only, <= 1 MiB, PNG/JPEG, <= 4096 px) or the
+  AccountsService icon, else a **generated original silhouette**; an honest static
+  "Computer locked / Type your password and press Enter." line, "Your programs are
+  still running.", and a footer naming the keys (Enter unlocks, Esc clears) and
+  where state shows. swaylock's own ring is placed over the avatar
+  (`--indicator-x/y-position`, radius from the output height, 48 to 96 px), so the
+  live states are swaylock's truth, not drawn by us: typing segments, "Verifying"
+  (green), "Wrong" (red), "Cleared" and, new, **Caps Lock** (orange, from swaylock's xkb
+  state via `--indicator-caps-lock`). The centre is see-through while idle or typing so the
+  avatar shows and opaque in the states that carry words. Identical outputs get the XP
+  split layout (wordmark left of a divider, tile right); differing outputs get a centred
+  layout (swaylock's one global ring position cannot suit two sizes). The image is rendered
+  at `logical x ceil(scale)` pixels, so it is not resampled by swaylock. Unavailable
+  locker: `ricebowl de lock` (idle, Start, Ctrl+Alt+L) now also posts a critical
+  notification "Screen not locked: swaylock is unavailable; screen not locked" (German
+  catalog entries added) in addition to the non-zero exit; it never claims a lock. Any
+  failure (no Pillow, no `wlr-randr`, bad scene data, unwritable dir) returns to the
+  previous static backdrop. Tests: `tests/test_lock_scene.py` (38: scene validation,
+  identity and avatar hardening, output planning, pixel-exact sizes at 1366x768, 2560x1440
+  and 1707x960@2, long names, cache/prune, fallbacks, argv, nothing-weakened, failure
+  notice), existing lock tests updated, `scripts/smoke_luna_balloons_lock.py` gained a
+  `welcome` phase (real swaylock at 1366x768 with a `~/.face` avatar and 2560x1440 with the
+  placeholder: capture equals the scene PNG named in swaylock's own argv outside the ring,
+  avatar colour at the ring centre, text right of the avatar, a **wrong password typed
+  through a virtual keyboard turns the ring red and the session stays locked**) and the
+  stale exact-colour check of `smoke_luna_locker.py` (relaunch still passes) was replaced.
+  Local CI step `luna-balloons-lock` PASS on labwc 0.7.1 and the 0.7.2 pin at `57febc1f`.
+  Real captures (method in its README): `docs/evidence/luna-lock-20261206/`. Measured in the
+  headless container (not a laptop): the first lock of a session renders the scene, 0.26 to
+  0.56 s to a confirmed lock at scale 1 (1366x768 and 2560x1440) and 0.67 to 1.06 s at
+  scale 1.5 on 2560x1440 (two runs; about 0.1 to 0.4 s of it is rendering on the dev host);
+  later locks in the same session reuse the cache. Single runs, no statistics. **Not verified:** Caps Lock ring in a
+  compositor (`wtype` cannot set a lock modifier; the options are asserted in argv only),
+  keyboard layout display (`-k` not enabled), the ring wording in German (swaylock's
+  "Wrong"/"Verifying"/"Caps Lock" are fixed English), right-to-left or CJK names (no font
+  fallback check), more than two outputs or a hot-plug while locked (a new output gets the
+  static backdrop), rotated outputs, a real fractional-scale panel and the ThinkPad
+  (P3-2). **Open:** no clock or date on the lock screen, no Switch User / Turn Off buttons
+  (the locker is deliberately only a password field), avatar changes apply at the next
+  lock only.
 * P2-7, 2026-12-03: done in software. Icon theme cleanup (`assets/icons/RiceHub-Luna-Icons/`,
   `scripts/build_luna_control_icons.py`, `scripts/build_luna_icon_pngs.py`,
   `macrice/de/settings.py`, `components/riceplate-wayland/src/app_icons.rs`):
@@ -971,8 +1021,11 @@ guess. Items marked *owner* need a repository-owner decision.
    Pictures/Music folder, no printing service):
    `docs/evidence/luna-start-disabled-reasons-20261205/`. Still open: a non-XP "Notifications" row and
    most MFU items sharing one generic glyph.
-7. **Lock screen is a blue field with a ring (S)**, no user tile or hint; no
-   capture of the silhouette AP-7 claims.
+7. **Lock screen is a blue field with a ring (S), fixed 6 December.** The
+   capture that showed no user tile or hint and the unverified silhouette AP-7
+   claimed are replaced by a per-output Welcome scene with the real account
+   name and avatar; real captures at 1366x768 and 2560x1440 are in
+   `docs/evidence/luna-lock-20261206/` (P2-10 status line, no clock yet).
 8. **Typography (S), fixed 5 December.** The Control Panel and the Luna
    dialogs now ask for `"Tahoma", "Liberation Sans", sans-serif`, so Tahoma is
    used when installed (`fonts-wine`) and Liberation Sans remains the fallback
