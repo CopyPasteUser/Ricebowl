@@ -160,6 +160,29 @@ for mode in 1024x768:1 1366x768:1 1920x1080:1 1920x1080:1.25; do
         grep -q "menu trace preferred scale 150/120" "$runtime/native.log"             || fail "Start did not render at the preferred 1.25 scale"
     fi
     echo "LX4 capture $name: menu ${mw}x${mh} at logical ${lw}x${lh} ($version)"
+    # Start toggles: a second click on the Start button closes the open menu
+    # and does not reopen it. The seat needs a keyboard for this to matter, so
+    # a virtual one is held for a few seconds (labwc then enters the menu, the
+    # focused layer, with the keyboard). On labwc 0.7.2 a press on the taskbar
+    # moves the keyboard to the taskbar BEFORE the button event
+    # (wl_keyboard.leave on the menu, then the press), and the menu must not
+    # treat that leave and that press as two requests ("close", then
+    # "toggle"). Counts of the real trace lines.
+    wtype -k F13 -s 6000 -k F13 >/dev/null 2>&1 &
+    keeper=$!
+    sleep 0.8
+    shows=$(grep -c "menu trace show" "$runtime/native.log" || :)
+    hides=$(grep -c "menu trace hide" "$runtime/native.log" || :)
+    "$clicker" --move-only 30 "$((lh - 12))" "$lw" "$lh" >/dev/null; sleep 0.2
+    "$clicker" 30 "$((lh - 12))" "$lw" "$lh" >/dev/null
+    sleep 0.8
+    nshows=$(grep -c "menu trace show" "$runtime/native.log" || :)
+    nhides=$(grep -c "menu trace hide" "$runtime/native.log" || :)
+    kill "$keeper" 2>/dev/null || :; wait "$keeper" 2>/dev/null || :
+    [ "$nhides" -eq "$((hides + 1))" ] && [ "$nshows" -eq "$shows" ] \
+        || fail "a second click on Start did not toggle it closed at $mode (shows $shows -> $nshows, hides $hides -> $nhides; close-then-toggle race)"
+    echo "LX4: Start toggles closed on a second click at $mode ($version) PASS"
+    open_start "$lw" "$lh"
     if [ "$mode" = 1024x768:1 ]; then
         # P1-2: opened with the pointer, no tile is pre-highlighted (the
         # first pinned row, logical y 58..88, is not the selection blue).

@@ -187,6 +187,22 @@ pub(crate) fn expiry_after_pointer_leave(original: Instant, now: Instant) -> Ins
     original.min(now + POINTER_LEAVE_GRACE)
 }
 
+/// How long after a compositor `wl_keyboard.leave` closed the Start menu a
+/// pointer press still counts as the click that caused that leave.
+pub(crate) const FOCUS_DISMISSAL_PRESS_WINDOW: Duration = Duration::from_millis(150);
+
+/// labwc >= 0.7.2 gives a pressed on-demand layer surface (the taskbar) the
+/// keyboard BEFORE it delivers the button, so a click on Start while the menu
+/// holds the keyboard arrives as `leave` (the menu closes itself), `enter`
+/// (taskbar) and then the press. Handled as a toggle, that press would reopen
+/// the menu the same click just closed. The press that follows a focus-loss
+/// dismissal within `FOCUS_DISMISSAL_PRESS_WINDOW` is the closing click: it
+/// must not toggle again. labwc 0.7.1 never moves the keyboard on a press, so
+/// no dismissal precedes the press there and Start toggles normally.
+pub(crate) fn press_ends_focus_dismissal(dismissed: Option<Instant>, now: Instant) -> bool {
+    dismissed.is_some_and(|at| now.saturating_duration_since(at) <= FOCUS_DISMISSAL_PRESS_WINDOW)
+}
+
 /// How long a Start menu opened from the keyboard waits for the compositor to
 /// hand it the keyboard on its own before asking for an Exclusive grab.
 pub(crate) const MENU_FOCUS_GRACE: std::time::Duration = std::time::Duration::from_millis(250);
@@ -527,6 +543,25 @@ mod tests {
         // A lease about to expire anyway is never extended by a leave.
         let soon = now + std::time::Duration::from_millis(40);
         assert_eq!(expiry_after_pointer_leave(soon, now), soon);
+    }
+
+    #[test]
+    fn press_after_a_focus_dismissal_is_the_closing_click_not_a_toggle() {
+        let now = Instant::now();
+        // No dismissal: Start toggles as usual (labwc 0.7.1, keyboard-less seat).
+        assert!(!press_ends_focus_dismissal(None, now));
+        // leave then press in the same dispatch (microseconds to a frame).
+        assert!(press_ends_focus_dismissal(Some(now), now));
+        assert!(press_ends_focus_dismissal(
+            Some(now),
+            now + FOCUS_DISMISSAL_PRESS_WINDOW
+        ));
+        // A later, unrelated click on Start (a human cannot do this in time
+        // after losing focus elsewhere) opens the menu.
+        assert!(!press_ends_focus_dismissal(
+            Some(now),
+            now + FOCUS_DISMISSAL_PRESS_WINDOW + Duration::from_millis(1)
+        ));
     }
 
     #[test]

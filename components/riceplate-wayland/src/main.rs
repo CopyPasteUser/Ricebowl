@@ -1244,6 +1244,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         icon_outputs,
         menu_focused: false,
         menu_focus_deadline: None,
+        menu_focus_dismissed_at: None,
         seat_assignments: seat_routing::SeatAssignments::default(),
         primary_output: None,
         primary_output_seen: false,
@@ -2682,6 +2683,10 @@ struct RicePlate {
     /// Keyboard-opened Start menu: when to check that the compositor gave it
     /// the keyboard (see `input_core::menu_needs_exclusive_keyboard`).
     menu_focus_deadline: Option<Instant>,
+    /// When a compositor `wl_keyboard.leave` last closed the Start menu: the
+    /// pointer press right behind it is the closing click, not a toggle (see
+    /// `input_core::press_ends_focus_dismissal`).
+    menu_focus_dismissed_at: Option<Instant>,
     seat_assignments: seat_routing::SeatAssignments<wl_seat::WlSeat>,
     primary_output: Option<wl_output::WlOutput>,
     primary_output_seen: bool,
@@ -18417,6 +18422,7 @@ impl KeyboardHandler for RicePlate {
             self.close_task_menu();
         }
         if self.active_menu.as_ref() == Some(surface) && self.menu_focused {
+            self.menu_focus_dismissed_at = Some(Instant::now());
             self.set_menu_visible(false, qh);
         }
         if self.active_calendar.as_ref() == Some(surface) && self.calendar_focused {
@@ -20957,7 +20963,22 @@ impl RicePlate {
                                 self.focused_target = Some(KeyboardTarget::Launcher);
                                 self.request_redraw(qh);
                             }
-                            self.activate_launcher(mirror_index, qh);
+                            // labwc >= 0.7.2 moved the keyboard to this taskbar
+                            // before the press, which already closed the Start
+                            // menu (keyboard leave): that was this click.
+                            let closing_click = input_core::press_ends_focus_dismissal(
+                                self.menu_focus_dismissed_at.take(),
+                                Instant::now(),
+                            );
+                            if closing_click {
+                                if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+                                    eprintln!(
+                                        "RicePlate: menu trace Start press ends a focus dismissal"
+                                    );
+                                }
+                            } else {
+                                self.activate_launcher(mirror_index, qh);
+                            }
                             if self.menu_state.visible {
                                 // Opened by the pointer: no pre-highlight.
                                 self.menu_state.hide_selection();

@@ -355,6 +355,38 @@ Status (lane R):
   measurement of theme-icon task buttons or SNI icons, and the real
   2560x1440 panel.
 
+* 2026-12-06 **`luna-hidpi` and Start toggle on labwc 0.7.2: root cause and
+  fix.** The failure was neither the scale nor a leave "right after opening".
+  `WAYLAND_DEBUG=1` traces of `riceplate-native` under 0.7.2 and 0.7.1 show
+  that Start opens and keeps the keyboard (`wl_keyboard.enter` on the menu) on
+  both. The difference is the second click on the Start button: 0.7.2 gives
+  the pressed on-demand taskbar the keyboard BEFORE it sends the button
+  (`leave(menu)`, `enter(taskbar)`, then `button`); 0.7.1 does not move the
+  keyboard on a press at all. RicePlate closes the menu on a keyboard leave
+  and then handled the press as a toggle, so the click that should close Start
+  closed and immediately reopened it (trace: `menu trace hide`, then `Luna
+  pointer button`, then `menu trace show`), and the tooltip step never saw a
+  closed Start. Cause on the compositor side: labwc 0.7.2 NEWS "Overhaul the
+  logic for giving keyboard focus to layer-shell clients" (PR #1599) and
+  `cursor_button_press()` calling `layer_try_set_focus()` for a press on a
+  layer surface with keyboard interactivity (read in the pinned source). It is
+  not caused by the Exclusive fallback of commit 398995f2 (that is armed only
+  for a keyboard-opened menu; no `requesting Exclusive` line appears in these
+  runs) and not by the scale. Fix (RicePlate, `input_core::
+  press_ends_focus_dismissal`, `main.rs` Start press): a Start press within
+  150 ms of a compositor focus-loss dismissal of the menu is the closing
+  click and does not toggle again. Regression gate: `luna-start-menu` now
+  holds a virtual keyboard (without one the seat has no keyboard focus and the
+  race cannot happen, which is why that smoke never saw it) and asserts that a
+  second click on Start closes and does not reopen it at all four modes; it
+  fails on the unfixed binary under 0.7.2 (shows 1 -> 2) and passes on 0.7.1
+  and 0.7.2 after the fix. Gates, clean-container (nspawn `rbci`, scratch
+  clone, no receipt committed): `luna-hidpi` PASS on 0.7.1 and on the 0.7.2
+  pin at scales 2, 1.5 and 1.25; `luna-start-menu` PASS on both;
+  `luna-hotkeys` completes on both. Not covered: the same leave-then-toggle
+  order for other panel toggles (calendar on non-Luna rices, tray overflow
+  popup) is not changed or tested; no physical-device check.
+
 Status (lane U):
 Status (lane U):
 
