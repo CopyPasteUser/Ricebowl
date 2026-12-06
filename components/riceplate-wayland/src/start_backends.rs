@@ -219,6 +219,8 @@ pub enum Printers {
 impl Printers {
     pub fn reason(self) -> &'static str {
         match self {
+            // English msgids: the menu notice and AT-SPI text translate them at
+            // paint time (`ui_language`), so the state keeps the stable English.
             Printers::Unknown => "Checking printers",
             Printers::NoCups => "No printing service (CUPS) found",
             Printers::NoPrinters => "No printers found",

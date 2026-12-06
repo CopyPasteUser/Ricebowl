@@ -112,9 +112,9 @@ impl ControlAction {
             Self::WifiToggle => status.wifi.label().into(),
             Self::BluetoothToggle => status.bluetooth.label().into(),
             Self::AudioMute => match status.audio {
-                Audio::Muted => "Muted".into(),
-                Audio::Unavailable => "N/A".into(),
-                Audio::Volume(_) => "On".into(),
+                Audio::Muted => crate::ui_language::t("Muted").into(),
+                Audio::Unavailable => crate::ui_language::t("N/A").into(),
+                Audio::Volume(_) => crate::ui_language::t("On").into(),
             },
             Self::AudioUp | Self::AudioDown => status.audio.label(),
         }
@@ -172,9 +172,9 @@ impl WifiRadio {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Enabled => "On",
-            Self::Disabled => "Off",
-            Self::Unavailable => "N/A",
+            Self::Enabled => crate::ui_language::t("On"),
+            Self::Disabled => crate::ui_language::t("Off"),
+            Self::Unavailable => crate::ui_language::t("N/A"),
         }
     }
 }
@@ -208,9 +208,9 @@ impl BluetoothRadio {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Enabled => "On",
-            Self::Disabled => "Off",
-            Self::Unavailable => "N/A",
+            Self::Enabled => crate::ui_language::t("On"),
+            Self::Disabled => crate::ui_language::t("Off"),
+            Self::Unavailable => crate::ui_language::t("N/A"),
         }
     }
 }
@@ -227,11 +227,11 @@ pub enum Network {
 impl Network {
     pub fn label(&self) -> &'static str {
         match self {
-            Self::Global => "Net",
-            Self::Local => "Local",
-            Self::Connecting => "Wait",
-            Self::Offline => "Off",
-            Self::Unavailable => "N/A",
+            Self::Global => crate::ui_language::t("Net"),
+            Self::Local => crate::ui_language::t("Local"),
+            Self::Connecting => crate::ui_language::t("Wait"),
+            Self::Offline => crate::ui_language::t("Off"),
+            Self::Unavailable => crate::ui_language::t("N/A"),
         }
     }
 
@@ -258,8 +258,8 @@ impl Audio {
     pub fn label(&self) -> String {
         match self {
             Self::Volume(value) => format!("{value}%"),
-            Self::Muted => "Mute".into(),
-            Self::Unavailable => "N/A".into(),
+            Self::Muted => crate::ui_language::t("Mute").into(),
+            Self::Unavailable => crate::ui_language::t("N/A").into(),
         }
     }
 
@@ -795,11 +795,11 @@ pub fn set_default_sink_args(
 /// re-reads the list so the card shows what the server really holds.
 pub fn set_default_sink(backend: SinkBackend, sink: &Sink) -> Result<(), String> {
     let (program, args) = set_default_sink_args(backend, sink)
-        .ok_or_else(|| "Output device not selectable".to_owned())?;
+        .ok_or_else(|| crate::ui_language::t("Output device not selectable").to_owned())?;
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match spawn_bounded_with(program, &args, false, 256, 3000) {
         Some((true, _)) => Ok(()),
-        Some((false, _)) => Err("Audio service refused the change".into()),
+        Some((false, _)) => Err(crate::ui_language::t("Audio service refused the change").into()),
         None => Err(crate::ui_language::t("Audio service not responding").into()),
     }
 }

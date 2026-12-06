@@ -14,6 +14,8 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterable
 
+from . import session_text
+
 DEVICE = "/org/freedesktop/UPower/devices/DisplayDevice"
 _LEVEL = re.compile(r"'WarningLevel':\s*<uint32\s+(\d+)>")
 _MESSAGES = {
@@ -59,7 +61,8 @@ def run(which: Callable[[str], str | None] = shutil.which,
     try:
         for urgency, title, body in notifications(process.stdout):
             notify([send, "--app-name=RiceBowl", f"--urgency={urgency}",
-                    "--icon=battery-caution", title, body])
+                    "--icon=battery-caution",
+                    session_text.tr(title), session_text.tr(body)])
     finally:
         process.terminate()
     print("RiceBowl: UPower monitor ended; low-battery warning stopped", file=sys.stderr)

@@ -18,6 +18,8 @@ import time
 import zlib
 from pathlib import Path
 
+from . import session_text
+
 MAX_CAPTURE_BYTES = 64 * 1024 * 1024
 MAX_DIMENSION = 8192
 MAX_PIXELS = 16_777_216
@@ -164,7 +166,8 @@ def copy_to_clipboard(*, mode: str = "full", monitor: str | None = None) -> dict
 # P1-7: the Print / Alt+Print screenshot keys (Luna session)
 # ---------------------------------------------------------------------------
 
-FOLDER_NAME = "Bildschirmfotos"
+FOLDER_NAME = "Screenshots"  # msgid: "Bildschirmfotos" in a German session (session_text)
+FILE_STEM = "Screenshot"  # msgid: "Bildschirmfoto" in a German session
 _USER_DIRS = re.compile(r'^XDG_PICTURES_DIR=(?:"([^"\n]*)"|(\S+))\s*$', re.MULTILINE)
 # Opens the picture only after the balloon's Open action was chosen.
 _BALLOON_SCRIPT = (
@@ -195,21 +198,23 @@ def pictures_dir(environ: dict[str, str] | None = None) -> Path | None:
 
 def screenshot_path(now: time.struct_time | None = None,
                     environ: dict[str, str] | None = None) -> Path:
-    """A fresh ``Bildschirmfoto <date> <time>[ (n)].png`` in the screenshot folder."""
+    """A fresh ``Bildschirmfoto <date> <time>[ (n)].png`` in the screenshot folder
+    (``Screenshots`` / ``Screenshot ...`` in an English session)."""
     base = pictures_dir(environ)
     if base is None:
         raise CaptureError("invalid_capture_request")
-    folder = base / FOLDER_NAME
+    folder = base / session_text.tr(FOLDER_NAME, environ)
+    stem = session_text.tr(FILE_STEM, environ)
     try:
         folder.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         raise CaptureError("invalid_capture_request") from exc
     stamp = time.strftime("%Y-%m-%d %H.%M.%S", now or time.localtime())
-    candidate = folder / f"Bildschirmfoto {stamp}.png"
+    candidate = folder / f"{stem} {stamp}.png"
     number = 1
     while os.path.lexists(candidate):
         number += 1
-        candidate = folder / f"Bildschirmfoto {stamp} ({number}).png"
+        candidate = folder / f"{stem} {stamp} ({number}).png"
     return candidate
 
 
@@ -227,7 +232,7 @@ def balloon(title: str, body: str, *, open_file: Path | None = None, icon: str =
     if open_file is None:
         argv += [title, body]
     else:
-        argv += ["--wait", "--action=open=Öffnen", title, body]
+        argv += ["--wait", f"--action=open={session_text.tr('Open')}", title, body]
         argv = ["sh", "-c", _BALLOON_SCRIPT, "sh", str(open_file), *argv]
     try:
         popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -251,12 +256,13 @@ def _copy_file(path: Path) -> bool:
     return True
 
 
-_GERMAN_ERRORS = {
-    "capture_unavailable": "Es wird eine Wayland-Sitzung und grim benötigt.",
-    "capture_failed": "Der Bildschirm konnte nicht aufgenommen werden.",
-    "selection_unavailable": "Die Fensterauswahl benötigt slurp (nicht installiert).",
-    "invalid_selection": "Die Auswahl war ungültig.",
-    "invalid_capture_request": "Der Ordner Bildschirmfotos kann nicht angelegt werden.",
+# English msgids; session_text.tr gives the session language at the balloon.
+_BALLOON_ERRORS = {
+    "capture_unavailable": "A Wayland session and grim are required.",
+    "capture_failed": "The screen could not be captured.",
+    "selection_unavailable": "Window selection needs slurp (not installed).",
+    "invalid_selection": "The selection was not valid.",
+    "invalid_capture_request": "The Screenshots folder cannot be created.",
 }
 
 
@@ -274,15 +280,16 @@ def take_screenshot(*, window: bool = False, environ: dict[str, str] | None = No
         if exc.code == "selection_cancelled":
             return 3
         print(f"RiceBowl: screenshot failed: {exc}", file=sys.stderr)
-        balloon("Bildschirmfoto nicht gespeichert",
-                _GERMAN_ERRORS.get(exc.code, "Die Aufnahme ist fehlgeschlagen."),
+        balloon(session_text.tr("Screenshot not saved", environ),
+                session_text.tr(_BALLOON_ERRORS.get(exc.code, "The capture failed."), environ),
                 icon="dialog-error", urgency="critical")
         return 2
     copied = _copy_file(target)
-    body = f"{target.name}\nOrdner: {target.parent}"
-    body += ("\nAuch in der Zwischenablage." if copied else
-             "\nNicht in die Zwischenablage kopiert (wl-clipboard fehlt oder Fehler).")
-    balloon("Bildschirmfoto gespeichert", body, open_file=target)
+    body = f"{target.name}\n{session_text.trf('Folder: {folder}', environ, folder=target.parent)}"
+    body += "\n" + session_text.tr(
+        "Also copied to the clipboard." if copied else
+        "Not copied to the clipboard (wl-clipboard missing or error).", environ)
+    balloon(session_text.tr("Screenshot saved", environ), body, open_file=target)
     print(f"RiceBowl: screenshot {report['path']} ({report['width']}x{report['height']})",
           file=sys.stderr)
     return 0

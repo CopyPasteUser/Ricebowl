@@ -1,6 +1,6 @@
 #!/bin/sh
 # P1-7: Print on real labwc (headless) must save a PNG under
-# $XDG_PICTURES_DIR/Bildschirmfotos, put the same picture on the Wayland
+# $XDG_PICTURES_DIR/Bildschirmfotos (German session), put the same picture on the Wayland
 # clipboard and ask for a balloon with an Open action. The real Luna rc.xml
 # comes from the session code; HOME/XDG are a temp dir (no real ~/.config);
 # only processes started here are stopped. notify-send is a recording shim:
@@ -19,6 +19,10 @@ mkdir -p "$runtime/home/Bilder"
 export HOME="$runtime/home" XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config"
 export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
 export RICEBOWL_DE_NESTED=0
+# The folder, file and balloon wording follow the session language
+# (macrice/de/session_text.py); this smoke asserts the German session.
+unset LC_ALL LC_MESSAGES
+export LANGUAGE=de
 printf 'XDG_PICTURES_DIR="$HOME/Bilder"\n' > "$runtime/config/user-dirs.dirs"
 # The Luna bind runs "ricebowl de screenshot"; make that command the real CLI.
 cat > "$runtime/mock-bin/ricebowl" <<SH

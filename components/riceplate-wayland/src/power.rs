@@ -24,8 +24,8 @@ impl PowerStatus {
 
     pub fn label(&self) -> String {
         match self {
-            Self::NotPresent => "N/A".into(),
-            Self::Unknown => "BAT ?".into(),
+            Self::NotPresent => crate::ui_language::t("N/A").into(),
+            Self::Unknown => crate::ui_language::t("BAT ?").into(),
             Self::Battery { percent, charging } if *charging => format!("{percent}%+"),
             Self::Battery { percent, .. } => format!("{percent}%"),
         }

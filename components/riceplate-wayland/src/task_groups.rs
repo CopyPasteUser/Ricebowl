@@ -54,7 +54,7 @@ pub fn task_label(title: &str, app_id: &str) -> String {
         title
     };
     let label = if label.trim().is_empty() {
-        "Window"
+        crate::ui_language::t("Window")
     } else {
         label
     };

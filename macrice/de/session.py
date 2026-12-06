@@ -19,7 +19,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import NoReturn
 
-from . import riceprofile
+from . import riceprofile, session_text
 
 
 REQUIRED_TOOLS = ("labwc", "waybar", "foot", "fuzzel", "swaylock")
@@ -141,6 +141,17 @@ def _apply_saved_displays(env: Mapping[str, str]) -> bool:
     return False
 
 
+def _setup_notice_argv(notify_send: str, lines: list[str],
+                       env: Mapping[str, str]) -> list[str]:
+    """The "RiceBowl setup" balloon in the session language.
+
+    Only the display text is translated: the English lines stay the state key
+    of ``session_services.unseen_notices`` and the stderr log.
+    """
+    return [notify_send, "--app-name=RiceBowl", session_text.tr("RiceBowl setup", env),
+            "\n".join(session_text.tr(line, env) for line in lines)]
+
+
 def _login_scale_hint(env: Mapping[str, str], which: Callable[[str], str | None],
                       spawn: Callable[..., subprocess.Popen[bytes]]) -> None:
     """One-time suggestion (never applied) for a >= 180 ppi panel left at scale < 1.5."""
@@ -156,9 +167,12 @@ def _login_scale_hint(env: Mapping[str, str], which: Callable[[str], str | None]
             return
         display_presets.set_hint_state("suggested")  # first login only
         name, scale = hint
-        spawn([which("notify-send"), "--app-name=RiceBowl", "Small text on this screen?",
-               f"{name} is a high-density panel. Try a {scale:g}x scale in "
-               "Control Panel > Display; it is reverted unless you confirm."],
+        spawn([which("notify-send"), "--app-name=RiceBowl",
+               session_text.tr("Small text on this screen?", env),
+               session_text.trf(
+                   "{name} is a high-density panel. Try a {scale}x scale in Control "
+                   "Panel > Display; it is reverted unless you confirm.",
+                   env, name=name, scale=f"{scale:g}")],
               env=dict(env), stdin=subprocess.DEVNULL)
     except Exception as exc:  # a hint must never affect the session
         print(f"RiceBowl: display scale hint skipped: {exc}", file=sys.stderr)
@@ -1613,8 +1627,8 @@ def shell(
                 if balloon_notices and which("notify-send"):
                     _spawn_optional_process(
                         "setup notice",
-                        [which("notify-send"), "--app-name=RiceBowl", "RiceBowl setup",
-                         "\n".join(balloon_notices)], env=env, spawn=spawn,
+                        _setup_notice_argv(which("notify-send"), balloon_notices, env),
+                        env=env, spawn=spawn,
                         background=background)
 
             shutting_down = False

@@ -11,6 +11,12 @@ from unittest import mock
 from macrice.de import capture, drive_view, luna_hotkeys, session_services, udisks_watch
 from macrice.de.capture import CaptureError
 
+# The session language comes from LC_ALL > LC_MESSAGES > LANGUAGE > LANG; pin it so
+# the German balloon wording is asserted under a German session and the English
+# msgids under an English one, whatever the machine running the tests uses.
+GERMAN = {"LC_ALL": "de_DE.UTF-8"}
+ENGLISH = {"LC_ALL": "en_US.UTF-8"}
+
 PATH = "/org/freedesktop/UDisks2/block_devices/sdb1"
 DRIVE = "/org/freedesktop/UDisks2/drives/Vendor_Stick"
 SIGNAL = ("/org/freedesktop/UDisks2: org.freedesktop.DBus.ObjectManager.InterfacesAdded "
@@ -19,6 +25,11 @@ SIGNAL = ("/org/freedesktop/UDisks2: org.freedesktop.DBus.ObjectManager.Interfac
 
 
 class ScreenshotTests(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, GERMAN)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_folder_comes_from_user_dirs_with_pictures_fallback(self):
         with tempfile.TemporaryDirectory() as home:
             env = {"HOME": home, "XDG_CONFIG_HOME": home + "/cfg"}
@@ -33,8 +44,11 @@ class ScreenshotTests(unittest.TestCase):
 
     def test_names_are_dated_and_never_collide(self):
         with tempfile.TemporaryDirectory() as home:
-            env = {"HOME": home}
+            env = {"HOME": home, **GERMAN}
             moment = time.strptime("2026-12-01 09:08:07", "%Y-%m-%d %H:%M:%S")
+            english = capture.screenshot_path(moment, {"HOME": home, **ENGLISH})
+            self.assertEqual(english, Path(home) / "Pictures/Screenshots"
+                             / "Screenshot 2026-12-01 09.08.07.png")
             first = capture.screenshot_path(moment, env)
             self.assertEqual(first, Path(home) / "Pictures/Bildschirmfotos"
                              / "Bildschirmfoto 2026-12-01 09.08.07.png")
@@ -42,7 +56,7 @@ class ScreenshotTests(unittest.TestCase):
             second = capture.screenshot_path(moment, env)
             self.assertEqual(second.name, "Bildschirmfoto 2026-12-01 09.08.07 (2).png")
 
-    def _take(self, window=False, clipboard=True, error=None):
+    def _take(self, window=False, clipboard=True, error=None, language=GERMAN):
         sent = []
         with tempfile.TemporaryDirectory() as home:
             def fake_capture(path, mode="full", monitor=None):
@@ -54,7 +68,7 @@ class ScreenshotTests(unittest.TestCase):
                     mock.patch.object(capture, "_copy_file", return_value=clipboard) as copy, \
                     mock.patch.object(capture, "balloon",
                                       lambda *a, **k: sent.append((a, k))):
-                code = capture.take_screenshot(window=window, environ={"HOME": home})
+                code = capture.take_screenshot(window=window, environ={"HOME": home, **language})
             files = sorted(Path(home).rglob("*.png"))
         return code, sent, files, copy
 
@@ -67,6 +81,18 @@ class ScreenshotTests(unittest.TestCase):
         self.assertEqual(title, "Bildschirmfoto gespeichert")
         self.assertIn("Zwischenablage", body)
         self.assertEqual(kwargs["open_file"].name, files[0].name)
+
+    def test_english_session_gets_english_balloons(self):
+        _code, sent, files, _copy = self._take(language=ENGLISH)
+        (title, body), _kwargs = sent[0]
+        self.assertEqual(title, "Screenshot saved")
+        self.assertIn("Folder:", body)
+        self.assertIn("Also copied to the clipboard.", body)
+        self.assertEqual(files[0].parent.name, "Screenshots")
+        _code, failed, _files, _copy = self._take(error="selection_unavailable",
+                                                  language=ENGLISH)
+        self.assertEqual(failed[0][0][0], "Screenshot not saved")
+        self.assertIn("needs slurp", failed[0][0][1])
 
     def test_clipboard_failure_is_stated_not_hidden(self):
         _code, sent, _files, _copy = self._take(clipboard=False)
@@ -98,6 +124,12 @@ class ScreenshotTests(unittest.TestCase):
         self.assertIn("--wait", argv)
         self.assertIn("--action=open=Öffnen", argv)
         self.assertTrue(kwargs["start_new_session"])
+        calls.clear()
+        with mock.patch("shutil.which", return_value="/usr/bin/notify-send"), \
+                mock.patch.dict(os.environ, ENGLISH):
+            capture.balloon("T", "B", open_file=Path("/tmp/a.png"),
+                            popen=lambda argv, **k: calls.append((argv, k)))
+        self.assertIn("--action=open=Open", calls[0][0])
 
     def test_luna_binds_print_keys(self):
         commands = luna_hotkeys.commands(luna_hotkeys.render(
@@ -147,6 +179,23 @@ def run_watch(bus, choice):
 
 
 class UdisksTests(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, GERMAN)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_english_session_gets_english_balloons_and_decimal_point(self):
+        props = stick()
+        props[(PATH, "Block")]["Size"] = 12_500_000_000
+        props[(PATH, "Filesystem")] = {"MountPoints": ["/media/user/STICK"]}
+        with mock.patch.dict(os.environ, ENGLISH):
+            bus = FakeBus([("added", PATH, [udisks_watch.SERVICE + ".Filesystem"])], props)
+            shown, _opened = run_watch(bus, "eject")
+            self.assertEqual(shown[0], ("Removable drive detected", "STICK (12.5 GB)",
+                                        ["open=Open", "eject=Eject"]))
+            self.assertEqual(shown[-1][1], "STICK can now be removed.")
+            self.assertEqual(udisks_watch.size_text(5), "5 B")
+        self.assertEqual(udisks_watch.size_text(12_500_000_000), "12,5 GB")
     def test_gdbus_lines_become_events_without_polling(self):
         events = list(udisks_watch.parse_signals(["noise", SIGNAL, SIGNAL.replace(
             "InterfacesAdded", "InterfacesRemoved")]))

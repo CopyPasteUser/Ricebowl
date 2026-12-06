@@ -312,7 +312,7 @@ impl Model {
             .iter()
             .all(|element| ids.contains(&element.parent) && element.parent != element.id));
         let mut root = Node::new(Role::Window);
-        root.set_label("RiceBowl desktop");
+        root.set_label(crate::ui_language::t("RiceBowl desktop"));
         root.set_children(children.remove(&ROOT).unwrap_or_default());
         let mut nodes = Vec::with_capacity(self.elements.len() + 1);
         nodes.push((NodeId(ROOT), root));

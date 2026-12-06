@@ -3,7 +3,7 @@
 One resident process blocks on ``gdbus monitor`` for the udisks2
 ``InterfacesAdded`` / ``InterfacesRemoved`` signals. A newly plugged USB stick
 or card (a filesystem on a removable drive; never a system or hidden volume)
-gets one balloon "Wechseldatenträger erkannt" with Open and Eject. Open mounts
+gets one balloon "Removable drive detected" (German: "Wechseldatenträger erkannt") with Open and Eject. Open mounts
 through udisks when needed and then opens the folder; Eject unmounts and asks
 the drive to eject or power off, and reports a refusal (busy, denied) as is.
 
@@ -24,12 +24,14 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from . import session_text
+
 SERVICE = "org.freedesktop.UDisks2"
 ROOT = "/org/freedesktop/UDisks2"
 _SIGNAL = re.compile(r"ObjectManager\.(InterfacesAdded|InterfacesRemoved) \(objectpath "
                      r"'(/org/freedesktop/UDisks2/block_devices/[A-Za-z0-9_]+)'")
 _INTERFACE = re.compile(r"org\.freedesktop\.UDisks2\.[A-Za-z]+")
-TITLE = "Wechseldatenträger erkannt"
+TITLE = "Removable drive detected"  # msgid; shown through session_text.tr
 
 
 class BusError(RuntimeError):
@@ -131,7 +133,8 @@ def describe(bus: Bus, path: str) -> Volume | None:
         filesystem = bus.get_all(path, SERVICE + ".Filesystem")
     except BusError:
         return None
-    label = str(block.get("IdLabel") or "") or str(drive.get("Model") or "") or "Wechseldatenträger"
+    label = str(block.get("IdLabel") or "") or str(drive.get("Model") or "") \
+        or session_text.tr("Removable drive")
     return Volume(path, label, int(block.get("Size") or 0), drive_path,
                   tuple(str(item) for item in filesystem.get("MountPoints", []) if item))
 
@@ -142,7 +145,7 @@ def size_text(size: int) -> str:
     value = float(size)
     for unit in ("B", "KB", "MB", "GB", "TB"):
         if value < 1000 or unit == "TB":
-            text = f"{value:.1f}".replace(".", ",").removesuffix(",0") \
+            text = session_text.decimal(f"{value:.1f}").removesuffix(session_text.decimal(".0")) \
                 if unit != "B" and value < 100 else f"{value:.0f}"
             return f"{text} {unit}"
         value /= 1000
@@ -162,7 +165,7 @@ def open_volume(bus: Bus, volume: Volume, opener: Callable[[str], object]) -> st
 
 
 def eject_volume(bus: Bus, volume: Volume) -> str:
-    """Unmount, then eject or power off the drive. Returns what happened, in German."""
+    """Unmount, then eject or power off the drive. Returns what happened, in the session language."""
     current = describe(bus, volume.path)
     if current is not None and current.mountpoints:
         bus.call(volume.path, SERVICE + ".Filesystem", "Unmount")
@@ -172,7 +175,7 @@ def eject_volume(bus: Bus, volume: Volume) -> str:
             bus.call(volume.drive, SERVICE + ".Drive", "Eject")
         elif drive.get("CanPowerOff"):
             bus.call(volume.drive, SERVICE + ".Drive", "PowerOff")
-    return f"{volume.label} kann jetzt entfernt werden."
+    return session_text.trf("{label} can now be removed.", label=volume.label)
 
 
 def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
@@ -196,15 +199,16 @@ def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
 
     def balloon(volume: Volume) -> None:
         body = volume.label + (f" ({size_text(volume.size)})" if volume.size else "")
-        choice = notify(TITLE, body, ["open=Öffnen", "eject=Auswerfen"])
+        choice = notify(session_text.tr(TITLE), body,
+                        [f"open={session_text.tr('Open')}", f"eject={session_text.tr('Eject')}"])
         try:
             if choice == "open":
                 open_volume(bus, volume, opener)
             elif choice == "eject":
-                say("Wechseldatenträger", eject_volume(bus, volume))
+                say(session_text.tr("Removable drive"), eject_volume(bus, volume))
         except (BusError, OSError, IndexError, TypeError) as exc:
-            action = "Öffnen" if choice == "open" else "Auswerfen"
-            say("Wechseldatenträger", f"{action} fehlgeschlagen: {exc}")
+            template = "Open failed: {error}" if choice == "open" else "Eject failed: {error}"
+            say(session_text.tr("Removable drive"), session_text.trf(template, error=exc))
 
     seen: set[str] = set()
     for kind, path, interfaces in bus.signals():
@@ -248,7 +252,7 @@ def run(which: Callable[[str], str | None] = shutil.which,
             subprocess.Popen([which("xdg-open"), point], stdin=subprocess.DEVNULL,
                              start_new_session=True)
         else:
-            raise OSError("weder gio noch xdg-open ist installiert")
+            raise OSError(session_text.tr("Neither gio nor xdg-open is installed"))
 
     watch(GdbusBus(gdbus, busctl, popen), notify, opener)
     print("RiceBowl: udisks2 monitor ended (udisks2 not running or unreachable); "

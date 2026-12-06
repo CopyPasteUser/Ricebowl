@@ -888,6 +888,34 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Network status service is not running", "Netzwerkstatusdienst läuft nicht"),
     ("Wi-Fi change", "WLAN-Änderung"),
     ("Bluetooth change", "Bluetooth-Änderung"),
+    // Status words, generic-panel controls and fallbacks (language-coverage audit).
+    ("mute", "Stummschaltung"),
+    ("volume change", "Lautstärkeänderung"),
+    ("ready", "bereit"),
+    ("Busy", "Beschäftigt"),
+    ("Unavailable", "Nicht verfügbar"),
+    ("Action failed", "Aktion fehlgeschlagen"),
+    ("Failed", "Fehlgeschlagen"),
+    ("Output device not selectable", "Ausgabegerät nicht wählbar"),
+    ("Audio service refused the change", "Der Audiodienst hat die Änderung abgelehnt"),
+    ("On", "Ein"),
+    ("Off", "Aus"),
+    ("Local", "Lokal"),
+    ("Wait", "Warten"),
+    ("BAT ?", "Akku ?"),
+    ("N/A: {label}", "n. v.: {label}"),
+    ("Unnamed program", "Unbenanntes Programm"),
+    ("Window", "Fenster"),
+    ("RiceBowl desktop", "RiceBowl-Desktop"),
+    ("Unnamed device", "Unbenanntes Gerät"),
+    ("Not a Bluetooth adapter", "Kein Bluetooth-Adapter"),
+    ("Bluetooth could not be turned on (blocked or refused)", "Bluetooth konnte nicht eingeschaltet werden (blockiert oder abgelehnt)"),
+    ("Bluetooth could not be turned off", "Bluetooth konnte nicht ausgeschaltet werden"),
+    ("Bluetooth did not change state", "Bluetooth hat den Zustand nicht gewechselt"),
+    ("Checking printers", "Drucker werden geprüft"),
+    ("No printing service (CUPS) found", "Kein Druckdienst (CUPS) gefunden"),
+    ("No printers found", "Keine Drucker gefunden"),
+    ("No printer settings tool installed", "Kein Programm für Druckereinstellungen installiert"),
     ("Tray icons ({})", "Infobereichsymbole ({})"),
     ("Next >", "Weiter >"),
     ("First page", "Erste Seite"),
@@ -1047,6 +1075,49 @@ mod tests {
         assert_eq!(fill("{ not a hole", &[]), "{ not a hole");
     }
 
+    /// Language-coverage audit: status words, fallbacks and printer reasons
+    /// that were English in a German session now reach the screen in German,
+    /// and stay the stable English msgids in an English one.
+    #[test]
+    fn status_words_and_fallbacks_follow_the_session_language() {
+        use crate::power::PowerStatus;
+        use crate::start_backends::Printers;
+        use crate::system_status::{Audio, BluetoothRadio, Network, WifiRadio};
+        set_test_session(Language::German);
+        assert_eq!(Network::Local.label(), "Lokal");
+        assert_eq!(Network::Connecting.label(), "Warten");
+        assert_eq!(Network::Offline.label(), "Aus");
+        assert_eq!(WifiRadio::Enabled.label(), "Ein");
+        assert_eq!(BluetoothRadio::Disabled.label(), "Aus");
+        assert_eq!(Audio::Muted.label(), "Ton aus");
+        assert_eq!(Audio::Unavailable.label(), "n. v.");
+        assert_eq!(Audio::Volume(40).label(), "40%");
+        assert_eq!(PowerStatus::Unknown.label(), "Akku ?");
+        assert_eq!(
+            crate::window_close::display_name("", ""),
+            "Unbenanntes Programm"
+        );
+        assert_eq!(crate::task_groups::task_label("", ""), "Fenster");
+        // The start-menu notice keeps the English msgid and is translated at paint time.
+        for (reason, german) in [
+            (Printers::Unknown, "Drucker werden geprüft"),
+            (Printers::NoCups, "Kein Druckdienst (CUPS) gefunden"),
+            (Printers::NoPrinters, "Keine Drucker gefunden"),
+            (
+                Printers::NoSettingsTool,
+                "Kein Programm für Druckereinstellungen installiert",
+            ),
+        ] {
+            assert_eq!(Language::German.tr(reason.reason()), german);
+        }
+        set_test_session(Language::English);
+        assert_eq!(Network::Local.label(), "Local");
+        assert_eq!(WifiRadio::Enabled.label(), "On");
+        assert_eq!(Audio::Muted.label(), "Mute");
+        assert_eq!(crate::window_close::display_name("", ""), "Unnamed program");
+        assert_eq!(crate::task_groups::task_label("", ""), "Window");
+    }
+
     /// The catalog is really wired: each Luna boundary speaks German in a
     /// German session (D-L1 … D-L6), and English stays byte-identical.
     #[test]
@@ -1132,6 +1203,97 @@ mod tests {
             ("power.rs", include_str!("power.rs")),
             ("main.rs", include_str!("main.rs")),
         ];
+        let missing = missing_literals(SOURCES);
+        assert!(
+            missing.is_empty(),
+            "English UI literals without a German catalog entry:\n{}",
+            missing.join("\n")
+        );
+    }
+
+    /// Source files that are checked by `no_english_literal_in_luna_ui_paths_under_german`
+    /// (listed there with `include_str!`) or reviewed as never drawing UI text.
+    /// Every OTHER file in `src/` is scanned automatically, so a new module with
+    /// an untranslated user-visible literal fails here without anyone having to
+    /// remember to add it to a list. Reasons are per file:
+    const REVIEWED_NO_UI_TEXT: &[(&str, &str)] = &[
+        ("ui_language.rs", "the catalog itself"),
+        ("recipe.rs", "recipe validation errors go to stderr / `de` CLI, never a shell surface"),
+        ("luna_desktop_ipc.rs", "socket/directory safety errors for the local IPC"),
+        ("menu_pins.rs", "private-file safety errors written to stderr"),
+        ("menu_recents.rs", "private-file safety errors written to stderr"),
+        ("icon_positions.rs", "private-file safety errors written to stderr"),
+        ("output_watch.rs", "opt-in guard message on stderr"),
+        ("installed_apps.rs", "XDG .desktop keys and category ids"),
+        ("ricepop.rs", "fixed failure literals of the notification host; ricepop_text::ERRORS translates them and ricepop_text has its own coverage test"),
+        ("style_art.rs", "private asset validation errors on stderr"),
+        ("ricepop_text.rs", "carries its own English/German pairs and ERRORS table, with a coverage test of its own"),
+        ("brightness.rs", "errors dropped by the caller; the card shows only a generic failed state"),
+    ];
+
+    #[test]
+    fn no_english_literal_in_the_rest_of_the_shell_under_german() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let linted_by_the_explicit_list = [
+            "luna_popups.rs",
+            "luna_start.rs",
+            "luna_dialog.rs",
+            "task_menu.rs",
+            "desktop_context.rs",
+            "desktop_file_menu.rs",
+            "panel_tooltip.rs",
+            "overlay_renderer.rs",
+            "native_menu.rs",
+            "power.rs",
+            "main.rs",
+        ];
+        let mut files = Vec::new();
+        for entry in std::fs::read_dir(&dir).expect("src directory") {
+            let path = entry.expect("directory entry").path();
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_owned();
+            if path.extension().is_some_and(|e| e == "rs")
+                && !linted_by_the_explicit_list.contains(&name.as_str())
+                && !REVIEWED_NO_UI_TEXT.iter().any(|(file, _)| *file == name)
+            {
+                files.push((
+                    name,
+                    std::fs::read_to_string(&path).expect("readable source"),
+                ));
+            }
+        }
+        assert!(
+            files.len() >= 10,
+            "source scan found only {} files",
+            files.len()
+        );
+        let borrowed: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(n, s)| (n.as_str(), s.as_str()))
+            .collect();
+        let missing = missing_literals(&borrowed);
+        assert!(
+            missing.is_empty(),
+            "English UI literals without a German catalog entry (translate them through \
+             ui_language, or review the file into REVIEWED_NO_UI_TEXT / the literal into \
+             NOT_UI):\n{}",
+            missing.join("\n")
+        );
+        // The exclusion list must not rot: every reviewed file still exists.
+        for (file, _reason) in REVIEWED_NO_UI_TEXT {
+            assert!(
+                dir.join(file).exists(),
+                "reviewed file {file} no longer exists"
+            );
+        }
+    }
+
+    /// UI-looking literals in `sources` that are neither catalogued, German,
+    /// an `(english, german)` pair nor a reviewed non-UI string.
+    fn missing_literals(sources: &[(&str, &str)]) -> Vec<String> {
         // Reviewed literals that are never shown as shell UI text: protocol
         // values, XDG directory names, internal errors and the fixed sample
         // notifications of the developer preview.
@@ -1173,6 +1335,22 @@ mod tests {
             "Device",
             "Full",
             "PC",
+            // Process output and D-Bus names parsed, never shown.
+            "Volume:",
+            "Volume: ",
+            "Playing",
+            "Paused",
+            "Stopped",
+            "Powered:",
+            "Sinks:",
+            "Powered",
+            "Alias",
+            "Address",
+            "GetManagedObjects",
+            "Accelerometer orientation changed:",
+            "RicePlate",
+            "RiceHub-Luna-Icons",
+            "Adwaita",
         ];
         let german: std::collections::HashSet<&str> = CATALOG
             .iter()
@@ -1204,7 +1382,7 @@ mod tests {
             }))
             .collect();
         let mut missing = Vec::new();
-        for (file, source) in SOURCES {
+        for (file, source) in sources {
             for (line_no, line, literal) in ui_literals(source) {
                 let ok = german_table().contains_key(literal.as_str())
                     || german.contains(literal.as_str())
@@ -1218,11 +1396,7 @@ mod tests {
                 }
             }
         }
-        assert!(
-            missing.is_empty(),
-            "English UI literals without a German catalog entry:\n{}",
-            missing.join("\n")
-        );
+        missing
     }
 
     /// UI-looking literals outside `#[cfg(test)]` modules and comments.

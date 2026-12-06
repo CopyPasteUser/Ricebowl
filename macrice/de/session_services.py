@@ -99,8 +99,7 @@ def drive_watch(which: Callable[[str], str | None],
         ("systemd (busctl)", bool(which("busctl"))),
         ("libnotify-bin (notify-send)", bool(which("notify-send")))) if not present]
     if missing:
-        return False, ("Removable-drive balloons are unavailable: install "
-                       + ", ".join(missing) + ".")
+        return False, f"Removable-drive balloons are unavailable: install {', '.join(missing)}."
     return True, None
 
 
