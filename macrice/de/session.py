@@ -453,6 +453,16 @@ def start(
     # Follow the system keyboard layout (session environment only).
     from . import keyboard_layout
     keyboard_layout.apply(env)
+    # Input-method variables for apps: only with an installed, chosen or
+    # autostarted fcitx5/ibus; a nested preview never sets them.
+    from . import input_method
+    if nested:
+        for key in (input_method.MARKER, input_method.MARKER_START):
+            env.pop(key, None)
+    else:
+        im_plan = input_method.apply(env, which)
+        if im_plan.notice:
+            print(f"RiceBowl: {im_plan.notice}", file=sys.stderr)
     # Always use the marked, disposable config in this opt-in session. Live
     # profile switches must never edit the system or the user's labwc files.
     config = _custom_labwc_config(
@@ -1511,6 +1521,16 @@ def shell(
                     if service.process is not None:
                         optional_services.append(service)
                         break
+
+            if not nested:
+                from . import input_method
+                im_daemon = input_method.daemon_to_start(env, which)
+                if im_daemon is not None:
+                    im_service = _OptionalService(
+                        im_daemon[0], im_daemon[1], env=env, spawn=spawn,
+                        background=background)
+                    if im_service.process is not None:
+                        optional_services.append(im_service)
 
             if not nested:
                 # Network / Bluetooth / update companions only when installed,

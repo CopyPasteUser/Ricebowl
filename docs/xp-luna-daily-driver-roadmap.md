@@ -1008,9 +1008,22 @@ guess. Items marked *owner* need a repository-owner decision.
     installed app that takes no files (`NotFileApp`) and a full Pinned list
     (`Full`) still reach the same notice texts but are asserted only by the
     log lines in `smoke_luna_dnd.sh`.
-11. **No input-method environment for apps (M).** No ibus/fcitx5 and no
-    `GTK_IM_MODULE`/`QT_IM_MODULE`/`XMODIFIERS`; only RicePlate's own dialogs
-    handle IME.
+11. **Input-method environment for apps (M), fixed in software 6 December
+    (mechanism only).** `macrice/de/input_method.py` exports
+    `GTK_IM_MODULE`, `QT_IM_MODULE` and `XMODIFIERS` (fcitx5: `fcitx`,
+    `@im=fcitx`; IBus: `ibus`, `@im=ibus`) to a full login only when the
+    daemon (`fcitx5` or `ibus-daemon`) is installed AND the user picked it in
+    Control Panel, Language and Regional Settings (`~/.config/ricebowl/
+    input-method.json`) or already starts it from an XDG autostart entry. With
+    a setting and no autostart entry the session starts the daemon (supervised,
+    one retry); with an autostart entry it does not start a second one. No
+    daemon, "None", nothing chosen, a nested preview or a malformed file:
+    nothing is set. Variables the user exported themselves are kept. Tests:
+    `tests/test_input_method.py`, the supervisor case in `test_de_session.py`,
+    the Region page in `test_de_settings_gui.py`. Not done: a real fcitx5 or
+    IBus engine was never run against this session (stock labwc 0.7.1 has no
+    input-method-v2, so apps depend on these variables and the daemon's
+    D-Bus frontend); no physical check; IME in apps is not claimed to work.
 12. **Keyboard window snapping (S-M), fixed in software 6 December.**
     Ctrl+Alt+Left/Right/Up/Down are labwc `SnapToEdge` binds (half the output;
     labwc 0.7.1 supports left/right/up/down/center, only the first four are

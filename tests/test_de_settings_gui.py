@@ -49,6 +49,53 @@ class SettingsGuiTests(unittest.TestCase):
             GLib.timeout_add(30, lambda: (window.window.destroy(), False)[1])
             Gtk.main()
 
+    def test_region_page_saves_the_input_method_choice_honestly(self):
+        try:
+            Gtk, Gdk, GLib = settings._gtk_modules()
+        except (ImportError, ValueError):
+            self.skipTest("GTK introspection typelib is not installed")
+        if not Gtk.init_check([])[0]:
+            self.skipTest("GTK display is unavailable")
+        info = {"system_locale": "LANG=C", "session_locale": "", "layout": "us",
+                "variant": "", "console_keymap": "us"}
+        with tempfile.TemporaryDirectory() as home, \
+             mock.patch.dict("os.environ", {"XDG_CONFIG_HOME": home,
+                                            "XDG_CONFIG_DIRS": home + "/none"}), \
+             mock.patch("macrice.de.input_method.shutil.which",
+                        side_effect=lambda n: "/usr/bin/fcitx5" if n == "fcitx5" else None), \
+             mock.patch("macrice.de.daily_settings.region_snapshot", return_value=info), \
+             mock.patch("macrice.de.daily_settings.keyboard_layouts", return_value=["us"]):
+            window = settings.RiceSpiceWindow(Gtk, Gdk, GLib)
+            window._background = lambda work, done: done(work())
+            window.show_page("region")
+            labels = []
+
+            def walk(widget):
+                if isinstance(widget, Gtk.Label):
+                    labels.append(widget.get_label())
+                if isinstance(widget, Gtk.Container):
+                    for child in widget.get_children():
+                        walk(child)
+
+            walk(window.content)
+            self.assertIn("This session: programs are not told about an input method.", labels)
+            combo = next(child for child in window.content.get_children()
+                         if isinstance(child, Gtk.ComboBoxText)
+                         and child.get_accessible().get_name() == "Input method")
+            self.assertEqual(combo.get_active_id(), "auto")
+            texts = [row[0] for row in combo.get_model()]
+            self.assertIn("IBus (not installed)", texts)
+            self.assertIn("fcitx5", texts)
+            combo.set_active_id("fcitx5")
+            save = next(child for child in window.content.get_children()
+                        if isinstance(child, Gtk.Button)
+                        and child.get_label() == "Save input method")
+            save.clicked()
+            from macrice.de import input_method
+            self.assertEqual(input_method.load_choice(), "fcitx5")
+            GLib.timeout_add(30, lambda: (window.window.destroy(), False)[1])
+            Gtk.main()
+
     def test_login_monitor_confirmation_is_visible_and_explicit(self):
         try:
             Gtk, _Gdk, GLib = settings._gtk_modules()

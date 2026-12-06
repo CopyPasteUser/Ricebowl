@@ -568,6 +568,28 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(commands[-1][0], "/usr/bin/waybar")
         self.assertTrue(all(process.terminated for process in processes))
 
+    def test_full_session_starts_the_input_method_daemon_only_when_planned(self):
+        from macrice.de import input_method
+        for marker, expect in (({input_method.MARKER: "ibus",
+                                 input_method.MARKER_START: "1"}, True),
+                               ({input_method.MARKER: "ibus"}, False), ({}, False)):
+            commands = []
+
+            def spawn(command, **_kwargs):
+                commands.append(command)
+                return _FakeProcess()
+
+            choices = {**self.tools, "ibus-daemon": "/usr/bin/ibus-daemon",
+                       "swayidle": "/usr/bin/swayidle"}
+            env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
+                   "WAYLAND_DISPLAY": "wayland-0", "XDG_RUNTIME_DIR": self.runtime.name,
+                   **marker}
+            with mock.patch("macrice.de.session.signal.signal"), \
+                 mock.patch("macrice.de.notification_prefs.load_optional", return_value=None):
+                self.assertEqual(session.shell(environment=env, which=choices.get,
+                                               spawn=spawn), 0)
+            self.assertEqual(["/usr/bin/ibus-daemon", "--xim"] in commands, expect, marker)
+
     def test_full_session_starts_before_sleep_lock_listener(self):
         commands = []
         def spawn(command, **_kwargs):

@@ -25,7 +25,7 @@ from collections.abc import Mapping
 _SAME = frozenset({
     "Bluetooth", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
-    "Input", "Audio", "Display", "Desktop", "Updates", "E-Mail", "Sound", "Pause",
+    "Input", "Audio", "Display", "Desktop", "Updates", "E-Mail", "Sound", "Pause", "IBus",
 })
 
 GERMAN: dict[str, str] = {
@@ -796,6 +796,23 @@ GERMAN: dict[str, str] = {
     "Default audio device changed since review":
         "Das Standard-Audiogerät wurde seit dem Laden geändert",
     "Keyboard shortcuts": "Tastenkürzel",
+    "Input method for typing other scripts": "Eingabemethode für andere Schriften",
+    "Input method": "Eingabemethode",
+    "Automatic (only what you start at login)": "Automatisch (nur, was Sie beim Anmelden starten)",
+    "None": "Keine",
+    "Save input method": "Eingabemethode speichern",
+    "Select an input method first": "Wählen Sie zuerst eine Eingabemethode aus",
+    "Input method saved; applies at next login":
+        "Eingabemethode gespeichert; gilt ab der nächsten Anmeldung",
+    "No input-method program (fcitx5 or IBus) is installed, so programs are not told "
+    "about one. Install fcitx5 or ibus to type Chinese, Japanese or Korean.":
+        "Es ist kein Eingabemethodenprogramm (fcitx5 oder IBus) installiert, daher wird "
+        "Programmen keines gemeldet. Installieren Sie fcitx5 oder ibus, um Chinesisch, "
+        "Japanisch oder Koreanisch zu schreiben.",
+    "Applies at the next login. The chosen program is started with the session unless "
+    "you already start it from Startup applications.":
+        "Gilt ab der nächsten Anmeldung. Das gewählte Programm wird mit der Sitzung "
+        "gestartet, sofern Sie es nicht schon über die Autostart-Programme starten.",
     "View, customize or disable session keybinds":
         "Tastenkürzel der Sitzung anzeigen, anpassen oder deaktivieren",
     "Filter programs...": "Programme filtern...",

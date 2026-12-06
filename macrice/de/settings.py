@@ -23,7 +23,7 @@ from . import touch_settings
 from . import audio_devices, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import ui_catalog
+from . import input_method, ui_catalog
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -2317,6 +2317,7 @@ class RiceSpiceWindow:
                        "language needs installed language packs and is not done here.",
                        css="ricespice-note")
             self._session_layout(layouts)
+            self._input_method()
             self._text("System-wide keyboard layout (all sessions)", css="ricespice-section")
             self._text(f"Current layout: {info['layout']}"
                        + (f" ({info['variant']})" if info["variant"] else "")
@@ -2392,6 +2393,50 @@ class RiceSpiceWindow:
         self._text("Applies now and ends with this session; nothing else is changed. "
                    "The taskbar indicator shows the active layout.", css="ricespice-note")
         self._text("Switch key: Ctrl+Alt+K cycles {}".format(", ".join(state["layouts"])),
+                   css="ricespice-note")
+
+    def _input_method(self):
+        """Audit item 11: pick the input-method framework apps are told about."""
+        self._text("Input method for typing other scripts", css="ricespice-section")
+        facts = input_method.snapshot()
+        have = facts["installed"]
+        if not any(have.values()):
+            self._text("No input-method program (fcitx5 or IBus) is installed, so "
+                       "programs are not told about one. Install fcitx5 or ibus to "
+                       "type Chinese, Japanese or Korean.", css="ricespice-note")
+        combo = self.Gtk.ComboBoxText()
+        combo.get_accessible().set_name("Input method")
+        names = {"auto": "Automatic (only what you start at login)", "none": "None",
+                 "fcitx5": "fcitx5", "ibus": "IBus"}
+        for key, name in names.items():
+            suffix = "" if key in ("auto", "none") or have[key] else " (not installed)"
+            combo.append(key, _(name) + _(suffix) if suffix else _(name))
+        combo.set_active_id(facts["choice"])
+        self.content.pack_start(combo, False, False, 0)
+
+        def apply():
+            chosen = combo.get_active_id()
+            if chosen is None:
+                self._state("Select an input method first")
+                return
+            try:
+                input_method.save_choice(chosen)
+            except (OSError, ValueError) as error:
+                self._state(str(error))
+                return
+            self._state("Input method saved; applies at next login")
+
+        self._button("Save input method", apply, primary=True)
+        if facts["active"]:
+            self._text("This session: programs are told to use {}.".format(facts["active"]),
+                       css="ricespice-note")
+        else:
+            self._text("This session: programs are not told about an input method.",
+                       css="ricespice-note")
+        if facts["notice"]:
+            self._text(facts["notice"], css="ricespice-note")
+        self._text("Applies at the next login. The chosen program is started with the "
+                   "session unless you already start it from Startup applications.",
                    css="ricespice-note")
 
     def _defaults(self):
