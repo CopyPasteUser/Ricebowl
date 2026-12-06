@@ -161,6 +161,22 @@ where
         }
     }
 
+    /// For a buffer that is the logical size 1:1 (a state painted without
+    /// the output scale, like the resampled "fit" Start states): drop any
+    /// viewport destination or buffer scale an earlier scaled buffer set.
+    pub fn apply_unscaled(&self, surface: &WlSurface) {
+        if !self.enabled {
+            return;
+        }
+        let Some(entry) = self.entries.iter().find(|entry| &entry.surface == surface) else {
+            return;
+        };
+        match entry.objects.as_ref() {
+            Some((_, viewport)) => viewport.set_destination(-1, -1),
+            None => surface.set_buffer_scale(1),
+        }
+    }
+
     /// `wp_fractional_scale_v1.preferred_scale`; true when a tracked
     /// surface must be repainted.
     pub fn preferred(&mut self, surface: &WlSurface, scale120: u32) -> bool {
