@@ -388,6 +388,34 @@ pub fn quick_launch(
     };
     let (ix, iy) = (bx + 3.0 + shift, by + 3.0 + shift);
     let area = (ix - 1.0, iy - 1.0, ix + 18.0, iy + 18.0);
+    // P1-2: at a fractional buffer scale the glyph is authored on half-pixel
+    // logical coordinates (0.5, 1.1, 1.6), which land on odd fractions of a
+    // physical pixel (1.5x: 0.75, 1.65, 2.4) and blur every rectangle edge
+    // over two pixels (measured 59-74% of the 1x edge metric). `grid` moves
+    // each rectangle's edges onto the physical pixel grid; at 1x it is the
+    // identity, so the original pixels are unchanged.
+    let factor = paint_factor();
+    let grid = move |(x, y, w, h): (f32, f32, f32, f32)| {
+        if factor == 1.0 {
+            return (x, y, w, h);
+        }
+        let snap = |v: f32| (v * factor).round() / factor;
+        let (x0, y0) = (snap(x), snap(y));
+        let (x1, y1) = (
+            snap(x + w).max(x0 + 1.0 / factor),
+            snap(y + h).max(y0 + 1.0 / factor),
+        );
+        (x0, y0, x1 - x0, y1 - y0)
+    };
+    // The same for stroke widths and outline thicknesses: a whole number of
+    // physical pixels (at least one) at a fractional scale.
+    let ring = move |w: f32| {
+        if factor == 1.0 {
+            w
+        } else {
+            (w * factor).round().max(1.0) / factor
+        }
+    };
     let solid = |color: u32| move |_: f32, _: f32| gradient(&flat(color), 0.0);
     let vertical = |stops: &'static [(f32, u32)], top: f32, span: f32| {
         move |_: f32, y: f32| gradient(stops, (y - top) / span)
@@ -395,14 +423,14 @@ pub fn quick_launch(
     match id {
         "applications" => {
             // Manila folder: tab, back, front flap.
-            let tab = (ix + 1.0, iy + 2.0, 6.0, 4.0);
-            let body = (ix + 0.5, iy + 4.0, 15.0, 10.5);
+            let tab = grid((ix + 1.0, iy + 2.0, 6.0, 4.0));
+            let body = grid((ix + 0.5, iy + 4.0, 15.0, 10.5));
             sdf_fill(
                 canvas,
                 width,
                 height,
                 area,
-                |x, y| rounded(x, y, tab, 1.2).min(rounded(x, y, body, 1.2)) - 0.7,
+                |x, y| rounded(x, y, tab, 1.2).min(rounded(x, y, body, 1.2)) - ring(0.7),
                 solid(0xff9a_6b12),
                 1.0,
             );
@@ -426,7 +454,7 @@ pub fn quick_launch(
                 1.0,
             );
             const FRONT: &[(f32, u32)] = &[(0.0, 0xffff_eaa6), (1.0, 0xfff2_c556)];
-            let flap = (ix + 0.5, iy + 6.5, 15.0, 8.0);
+            let flap = grid((ix + 0.5, iy + 6.5, 15.0, 8.0));
             sdf_fill(
                 canvas,
                 width,
@@ -438,13 +466,13 @@ pub fn quick_launch(
             );
         }
         "terminal" => {
-            let frame = (ix + 0.5, iy + 1.5, 15.0, 13.0);
+            let frame = grid((ix + 0.5, iy + 1.5, 15.0, 13.0));
             sdf_fill(
                 canvas,
                 width,
                 height,
                 area,
-                |x, y| rounded(x, y, frame, 1.5) - 0.6,
+                |x, y| rounded(x, y, frame, 1.5) - ring(0.6),
                 solid(0xff23_3a5e),
                 1.0,
             );
@@ -458,7 +486,7 @@ pub fn quick_launch(
                 vertical(TITLE, iy + 1.5, 3.0),
                 1.0,
             );
-            let screen = (ix + 1.5, iy + 4.5, 13.0, 9.0);
+            let screen = grid((ix + 1.5, iy + 4.5, 13.0, 9.0));
             sdf_fill(
                 canvas,
                 width,
@@ -468,34 +496,39 @@ pub fn quick_launch(
                 solid(0xff0d_1b30),
                 1.0,
             );
-            let prompt = |x: f32, y: f32| {
-                segment(x, y, (ix + 3.5, iy + 6.5), (ix + 6.0, iy + 9.0), 0.6)
-                    .min(segment(
-                        x,
-                        y,
-                        (ix + 6.0, iy + 9.0),
-                        (ix + 3.5, iy + 11.5),
-                        0.6,
-                    ))
-                    .min(segment(
-                        x,
-                        y,
-                        (ix + 7.5, iy + 11.5),
-                        (ix + 11.5, iy + 11.5),
-                        0.55,
-                    ))
-            };
+            // The prompt: two chevron strokes of a whole number of physical
+            // pixels, and an underline whose edges sit on the pixel grid.
+            let stroke = ring(1.2) / 2.0;
+            let underline = grid((ix + 6.95, iy + 10.95, 5.1, 1.1));
+            let prompt =
+                |x: f32, y: f32| {
+                    let chevron =
+                        segment(x, y, (ix + 3.5, iy + 6.5), (ix + 6.0, iy + 9.0), stroke).min(
+                            segment(x, y, (ix + 6.0, iy + 9.0), (ix + 3.5, iy + 11.5), stroke),
+                        );
+                    if factor == 1.0 {
+                        chevron.min(segment(
+                            x,
+                            y,
+                            (ix + 7.5, iy + 11.5),
+                            (ix + 11.5, iy + 11.5),
+                            0.55,
+                        ))
+                    } else {
+                        chevron.min(rounded(x, y, underline, 0.3))
+                    }
+                };
             sdf_fill(canvas, width, height, area, prompt, solid(0xffd8_f4ff), 1.0);
         }
         "show-desktop" => {
             // Monitor showing a small desktop with a task strip.
-            let frame = (ix + 0.5, iy + 1.0, 15.0, 11.0);
+            let frame = grid((ix + 0.5, iy + 1.0, 15.0, 11.0));
             sdf_fill(
                 canvas,
                 width,
                 height,
                 area,
-                |x, y| rounded(x, y, frame, 1.5) - 0.6,
+                |x, y| rounded(x, y, frame, 1.5) - ring(0.6),
                 solid(0xff3a_4a66),
                 1.0,
             );
@@ -510,7 +543,7 @@ pub fn quick_launch(
             );
             const SKY: &[(f32, u32)] =
                 &[(0.0, 0xff7c_c4ff), (0.7, 0xff3a_86dc), (1.0, 0xff3f_9a3a)];
-            let screen = (ix + 2.0, iy + 2.5, 12.0, 8.0);
+            let screen = grid((ix + 2.0, iy + 2.5, 12.0, 8.0));
             sdf_fill(
                 canvas,
                 width,
@@ -520,7 +553,7 @@ pub fn quick_launch(
                 vertical(SKY, iy + 2.5, 8.0),
                 1.0,
             );
-            let strip = (ix + 2.0, iy + 9.4, 12.0, 1.1);
+            let strip = grid((ix + 2.0, iy + 9.4, 12.0, 1.1));
             sdf_fill(
                 canvas,
                 width,
@@ -530,14 +563,9 @@ pub fn quick_launch(
                 solid(0xff24_5edc),
                 1.0,
             );
-            let stand = |x: f32, y: f32| {
-                rounded(x, y, (ix + 6.5, iy + 12.0, 3.0, 2.0), 0.3).min(rounded(
-                    x,
-                    y,
-                    (ix + 4.0, iy + 13.6, 8.0, 1.6),
-                    0.7,
-                ))
-            };
+            let post = grid((ix + 6.5, iy + 12.0, 3.0, 2.0));
+            let foot = grid((ix + 4.0, iy + 13.6, 8.0, 1.6));
+            let stand = |x: f32, y: f32| rounded(x, y, post, 0.3).min(rounded(x, y, foot, 0.7));
             sdf_fill(canvas, width, height, area, stand, solid(0xff8e_9bb0), 1.0);
         }
         _ => {}

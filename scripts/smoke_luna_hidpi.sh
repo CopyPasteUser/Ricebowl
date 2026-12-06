@@ -8,9 +8,9 @@
 #    SAME logical pointer coordinates as at scale 1 (hit geometry is logical);
 #  * taskbar clock and desktop label edges are at least as sharp as the 1x
 #    reference (scripts/luna_hidpi_check.py), i.e. not an upscaled buffer;
-#    a desktop icon pictogram, the tray volume card text and the Turn Off
-#    dialog title get the same check against 1x captures of the same icon,
-#    card and dialog.
+#    a desktop icon pictogram, the three Quick Launch glyphs, the tray volume
+#    card text and the Turn Off dialog title get the same check against 1x
+#    captures of the same icon, taskbar, card and dialog.
 # Captures go to OUTDIR. Only processes started here are stopped; HOME/XDG
 # are a temp dir, no host config is touched.
 # Usage: smoke_luna_hidpi.sh [OUTDIR]   (labwc from PATH or LABWC_BIN)
@@ -168,6 +168,7 @@ dbus-run-session -- sh -eu -c '
         grim "$runtime/idle.png"; cp "$runtime/idle.png" "$out/$name-desktop.png"
         check sharp "$runtime/ref-1x.png" "$runtime/idle.png" "$scale" "$lw" "$lh" "$ix" "$iy"
         check sharp-region icon "$runtime/ref-1x.png" "$runtime/idle.png" "$scale" "$lw" "$lh" "$ix" "$iy"
+        check sharp-region quick "$runtime/ref-1x.png" "$runtime/idle.png" "$scale" "$lw" "$lh"
 
         # ---- Desktop: a left click on the first icon selects it, at logical coordinates.
         click $((ix + 52)) $((iy + 44))

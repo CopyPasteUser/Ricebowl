@@ -972,12 +972,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::None);
-        let scaling = menu_scaling(
-            fractional_manager.as_ref(),
-            viewporter.as_ref(),
-            surface.wl_surface(),
-            &qh,
-        );
         surface.commit();
         MenuLayer {
             surface,
@@ -986,8 +980,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             resize: MenuResize::default(),
             output: None,
             size: (native_menu::WIDTH, native_menu::HEIGHT),
-            scale120: 120,
-            scaling,
         }
     });
     let preview_secondary_menu = preview_menu
@@ -1290,6 +1282,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         accessibility: None,
     };
     app.reload_touch_prefs();
+    // The Start surface shares the shell's output-scale registry (like every
+    // other surface); tracked from creation so its first paint already uses
+    // the compositor's preference.
+    if let Some(menu) = app.menu_layer.as_ref() {
+        let (surface, size) = (menu.surface.wl_surface().clone(), menu.size);
+        app.surface_scales.prepare(&surface, size);
+    }
     if app.recipe.id == "xp-luna-columns" {
         app.arm_live_prefs(&event_loop.handle());
     }
@@ -2462,10 +2461,6 @@ struct MenuLayer {
     resize: MenuResize,
     output: Option<wl_output::WlOutput>,
     size: (u32, u32),
-    /// LX4 native Start: compositor-preferred scale (120 = 1.0) and the
-    /// viewport that maps the larger buffer back to `size`.
-    scale120: u32,
-    scaling: Option<(WpFractionalScaleV1, WpViewport)>,
 }
 
 impl MenuLayer {
@@ -2493,19 +2488,6 @@ impl MenuLayer {
             self.resize.barrier = None;
         }
     }
-}
-
-fn menu_scaling(
-    fractional: Option<&WpFractionalScaleManagerV1>,
-    viewporter: Option<&WpViewporter>,
-    surface: &wl_surface::WlSurface,
-    qh: &QueueHandle<RicePlate>,
-) -> Option<(WpFractionalScaleV1, WpViewport)> {
-    let (fractional, viewporter) = (fractional?, viewporter?);
-    Some((
-        fractional.get_fractional_scale(surface, qh, surface.clone()),
-        viewporter.get_viewport(surface, qh, ()),
-    ))
 }
 
 struct CalendarLayer {
@@ -9015,13 +8997,13 @@ impl RicePlate {
                 );
                 surface.set_exclusive_zone(-1);
                 surface.set_keyboard_interactivity(KeyboardInteractivity::None);
-                let scaling = menu_scaling(
-                    self.fractional_manager.as_ref(),
-                    self.viewporter.as_ref(),
-                    surface.wl_surface(),
-                    qh,
-                );
                 surface.commit();
+                // Tracked from creation so the compositor's preference for
+                // this Start surface is known before its first paint.
+                self.surface_scales.prepare(
+                    surface.wl_surface(),
+                    (native_menu::WIDTH, native_menu::HEIGHT),
+                );
                 self.menu_mirrors.push(MenuLayer {
                     surface,
                     pool: None,
@@ -9029,8 +9011,6 @@ impl RicePlate {
                     resize: MenuResize::default(),
                     output: Some(output.clone()),
                     size: (native_menu::WIDTH, native_menu::HEIGHT),
-                    scale120: 120,
-                    scaling,
                 });
             }
         }
@@ -9404,7 +9384,7 @@ impl RicePlate {
             .iter_mut()
             .chain(self.menu_mirrors.iter_mut())
         {
-            if let Some((_, viewport)) = layer.scaling.as_ref() {
+            if let Some(viewport) = self.surface_scales.viewport(layer.surface.wl_surface()) {
                 if let Ok(mut tiny) = SlotPool::new(4, &self.shm) {
                     if let Ok((buffer, pixels)) =
                         tiny.create_buffer(1, 1, 4, wl_shm::Format::Argb8888)
@@ -9988,6 +9968,9 @@ impl RicePlate {
         let size = native_menu::start_surface_size((base_width, layer.size.1), wanted, available);
         let granted = (f64::from(size.0) / luna_start::scale(size)).floor() as u32;
         self.menu_state.set_start_viewport(granted);
+        // The buffer the faces are prepared for: the shell-wide output scale
+        // of this surface (`SurfaceScales`), like every other surface.
+        let font_buffer = self.surface_scales.prepare(&active, size).buffer;
         let fonts = self.start_fonts.get_or_insert_with(|| {
             let fonts = start_fonts::StartFonts::load(
                 self.recipe
@@ -10001,18 +9984,7 @@ impl RicePlate {
             }
             fonts
         });
-        let buffer_scale = if layer.scaling.is_some() {
-            layer.scale120
-        } else {
-            120
-        };
-        luna_start::prepare_fonts(
-            fonts,
-            (
-                (size.0 * buffer_scale).div_ceil(120),
-                (size.1 * buffer_scale).div_ceil(120),
-            ),
-        );
+        luna_start::prepare_fonts(fonts, font_buffer);
         if size != layer.size && layer.configured {
             if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
                 eprintln!(
@@ -10284,34 +10256,24 @@ impl RicePlate {
             && menu.presentation == recipe::MenuPresentation::Columns
             && !self.notification_state.open
             && !native_menu::compact_layout(layer.size);
-        // LX4: a native Start buffer at the preferred fractional scale,
-        // mapped back to its logical size; every other state stays 1:1.
-        // P0-1: RicePop and the other logical menu states are painted at the
-        // same scale through the raster primitives; only the resampled
-        // "fit" state of odd sizes stays 1:1.
+        // LX4/P0-1: the native Start (and the logical RicePop/compact menu
+        // states) are painted at this surface's output scale from the shared
+        // `SurfaceScales` registry, mapped back to the logical size. Only the
+        // resampled "fit" state of odd sizes stays 1:1.
         let logical_state = native_menu::compact_layout(layer.size)
             || layer.size == (native_menu::WIDTH, native_menu::HEIGHT);
-        let fractional =
-            (native_start || logical_state) && layer.scale120 != 120 && layer.scaling.is_some();
-        let state_scale = if fractional && !native_start {
-            layer.scale120
+        let plan = self.surface_scales.prepare(surface, layer.size);
+        let scaled = native_start || logical_state;
+        let state_scale = if scaled && !native_start {
+            plan.scale120
         } else {
             raster::UNIT_SCALE
         };
-        let (width, height) = if fractional {
-            (
-                (layer.size.0 * layer.scale120).div_ceil(120),
-                (layer.size.1 * layer.scale120).div_ceil(120),
-            )
+        let (width, height) = if scaled { plan.buffer } else { layer.size };
+        if scaled {
+            self.surface_scales.apply(surface, layer.size, plan);
         } else {
-            layer.size
-        };
-        if let Some((_, viewport)) = layer.scaling.as_ref() {
-            if fractional {
-                viewport.set_destination(layer.size.0 as i32, layer.size.1 as i32);
-            } else {
-                viewport.set_destination(-1, -1);
-            }
+            self.surface_scales.apply_unscaled(surface);
         }
         let (buffer, canvas) = match pool.create_buffer(
             width as i32,
@@ -13047,6 +13009,10 @@ impl RicePlate {
             self.redraw_file_icon(index);
         } else if let Some(index) = self.widget_layers.iter().position(|l| is(&l.surface)) {
             self.redraw_widget(index);
+        } else if self.menu_state.visible && self.active_menu.as_ref() == Some(surface) {
+            // The Start / RicePop surface that is open now; a hidden one
+            // paints at its new scale when it is next shown.
+            self.redraw_menu(qh);
         } else if self.tooltip.as_ref().is_some_and(|l| is(&l.surface)) {
             self.redraw_tooltip();
         } else if self.task_menu.as_ref().is_some_and(|l| is(&l.surface)) {
@@ -21390,22 +21356,13 @@ impl Dispatch<WpFractionalScaleV1, wl_surface::WlSurface> for RicePlate {
         } else {
             120
         };
-        let mut changed = false;
-        for layer in state
+        let menu_surface = state
             .menu_layer
-            .iter_mut()
-            .chain(state.menu_mirrors.iter_mut())
-        {
-            if layer.surface.wl_surface() == surface && layer.scale120 != scale {
-                layer.scale120 = scale;
-                changed = true;
-            }
-        }
-        if changed && std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
+            .iter()
+            .chain(state.menu_mirrors.iter())
+            .any(|layer| layer.surface.wl_surface() == surface);
+        if menu_surface && std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
             eprintln!("RicePlate: menu trace preferred scale {scale}/120");
-        }
-        if changed && state.menu_state.visible && state.active_menu.as_ref() == Some(surface) {
-            state.redraw_menu(qh);
         }
         if state.surface_scales.preferred(surface, scale) {
             if std::env::var_os("RICEBOWL_DE_TRACE_SCALE").is_some() {
@@ -22188,6 +22145,7 @@ mod tests {
                     width: 1,
                     height: 1,
                     argb: vec![255, 33, 88, 199],
+                    larger: None,
                 }),
                 is_menu: false,
                 needs_attention: false,

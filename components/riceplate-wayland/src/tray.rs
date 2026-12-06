@@ -671,6 +671,10 @@ pub struct Icon {
     pub width: u32,
     pub height: u32,
     pub argb: Vec<u8>,
+    /// The item's largest valid pixmap when it is bigger than the one chosen
+    /// for the 20 px tile, used instead of it on a surface painted at a
+    /// buffer scale that needs more than `width` pixels (P1-2).
+    pub larger: Option<Box<Icon>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -767,9 +771,8 @@ impl State {
 }
 
 fn choose_pixmap(pixmaps: &[Pixmap]) -> Option<Icon> {
-    pixmaps
-        .iter()
-        .filter_map(|pixmap| {
+    let valid = || {
+        pixmaps.iter().filter_map(|pixmap| {
             let [w, h] = pixmap.dimensions;
             if !(1..=64).contains(&w)
                 || !(1..=64).contains(&h)
@@ -781,14 +784,24 @@ fn choose_pixmap(pixmaps: &[Pixmap]) -> Option<Icon> {
                 width: w as u32,
                 height: h as u32,
                 argb: pixmap.image_data.clone(),
+                larger: None,
             })
         })
-        .min_by_key(|icon| {
-            (
-                icon.width.abs_diff(20) + icon.height.abs_diff(20),
-                icon.width * icon.height,
-            )
-        })
+    };
+    let mut best = valid().min_by_key(|icon| {
+        (
+            icon.width.abs_diff(20) + icon.height.abs_diff(20),
+            icon.width * icon.height,
+        )
+    })?;
+    // Keep the largest alternative for a scaled buffer: at 2x the 20 px tile
+    // is 40 physical pixels, which a 22 px pixmap can only blur (at most
+    // 64 x 64 x 4 bytes more per item).
+    best.larger = valid()
+        .filter(|icon| icon.width > best.width && icon.height > best.height)
+        .max_by_key(|icon| icon.width * icon.height)
+        .map(Box::new);
+    Some(best)
 }
 
 /// Copy a bounded ARGB32 (network-order) icon into an opaque 20x20 tile.
@@ -808,6 +821,12 @@ pub fn paint_icon(
         let s = |v: u32| crate::raster::scale_len(v, scale);
         let (width, height) = (s(canvas_width), s(canvas_height));
         let rect = crate::raster::scaled_rect(x, y, 20, 20);
+        // P1-2: a bigger pixmap when the tile needs more pixels than the
+        // chosen one has.
+        let icon = match icon.larger.as_deref() {
+            Some(larger) if icon.width < rect.2.max(rect.3) => larger,
+            _ => icon,
+        };
         if icon.argb.len() < (icon.width * icon.height * 4) as usize {
             return;
         }
@@ -972,6 +991,39 @@ mod tests {
         assert!((137..=139).contains(&canvas[0]));
         assert!((156..=158).contains(&canvas[1]));
         assert!((227..=229).contains(&canvas[2]));
+    }
+
+    /// P1-2: the pixmap nearest 20 px stays the 1x choice (unchanged), but a
+    /// bigger one of the same item is used on a scaled buffer instead of
+    /// stretching the small one.
+    #[test]
+    fn scaled_tile_uses_the_items_larger_pixmap() {
+        let flat = |edge: u32, argb: [u8; 4]| Pixmap {
+            dimensions: [edge as i32, edge as i32],
+            image_data: argb.repeat((edge * edge) as usize),
+        };
+        let icon = choose_pixmap(&[
+            flat(48, [255, 0, 200, 0]),
+            flat(22, [255, 200, 0, 0]),
+            flat(32, [255, 0, 0, 200]),
+        ])
+        .unwrap();
+        assert_eq!(icon.width, 22);
+        assert_eq!(icon.larger.as_ref().map(|large| large.width), Some(48));
+        assert!(icon.larger.as_ref().unwrap().larger.is_none());
+        // 1x: the 22 px pixmap (red); 2x: a 40 px tile from the 48 px one (green).
+        let mut one = vec![0_u8; 20 * 20 * 4];
+        paint_icon(&mut one, 20, 20, 0, 0, &icon);
+        assert_eq!(&one[..3], &[0, 0, 200]);
+        let mut two = vec![0_u8; 40 * 40 * 4];
+        crate::raster::with_paint_scale(240, || paint_icon(&mut two, 20, 20, 0, 0, &icon));
+        assert_eq!(&two[..3], &[0, 200, 0]);
+        // A lone pixmap has nothing larger and still paints at the scale.
+        let lone = choose_pixmap(&[flat(22, [255, 200, 0, 0])]).unwrap();
+        assert!(lone.larger.is_none());
+        let mut lone_scaled = vec![0_u8; 40 * 40 * 4];
+        crate::raster::with_paint_scale(240, || paint_icon(&mut lone_scaled, 20, 20, 0, 0, &lone));
+        assert_eq!(&lone_scaled[..3], &[0, 0, 200]);
     }
 
     #[test]

@@ -25,7 +25,11 @@ const SHAPED_LAYOUT_LIMIT: usize = 96;
 /// Largest face: a 15 px label at 4x buffer scale still fits.
 const MAX_FACE_PX: f32 = 64.0;
 
-pub struct IconPixels(pub Vec<u8>);
+/// A 48 x 48 straight-alpha RGBA icon. `.1` names an original procedural
+/// pictogram ([`LUNA_PICTOGRAMS`] index) that can be re-rasterized at any
+/// buffer scale instead of resampling the 48 px bitmap (P1-2); creator PNG
+/// artwork has no vector source and stays a resampled bitmap.
+pub struct IconPixels(pub Vec<u8>, pub Option<usize>);
 
 struct Glyph {
     width: u32,
@@ -208,7 +212,7 @@ fn icon_png(data: &[u8]) -> Result<IconPixels, Box<dyn Error>> {
         return Err("Unexpected decoded icon size".into());
     }
     pixels.truncate(frame.buffer_size());
-    Ok(IconPixels(pixels))
+    Ok(IconPixels(pixels, None))
 }
 
 fn font_glyphs(
@@ -381,64 +385,83 @@ pub fn load(selection: &ArtworkSelection, scale: u32) -> Result<LoadedArtwork, B
     Ok(LoadedArtwork { font, icons })
 }
 
-/// Original 48px Luna-inspired pictograms. Rasterized once at start-up; no
-/// image decoder, external asset or Microsoft artwork is needed at runtime.
-fn luna_icon(kind: usize) -> IconPixels {
-    fn rect(pixels: &mut [u8], x: usize, y: usize, w: usize, h: usize, color: [u8; 4]) {
-        for row in y..(y + h).min(48) {
-            for col in x..(x + w).min(48) {
-                let at = (row * 48 + col) * 4;
+/// One axis-aligned rectangle of a procedural pictogram on its 48 x 48 grid:
+/// `(x, y, w, h, [r, g, b, a])`. Later rectangles replace earlier ones.
+type PictogramRect = (u32, u32, u32, u32, [u8; 4]);
+
+/// Original 48px Luna-inspired pictograms as data. No image decoder,
+/// external asset or Microsoft artwork is involved. The 1x bitmap and every
+/// buffer scale are rasterized from the same rectangles.
+const LUNA_PICTOGRAMS: [&[PictogramRect]; 3] = [
+    // Applications: warm document folder with a blue file tab.
+    &[
+        (7, 39, 35, 3, [15, 40, 70, 100]),
+        (12, 8, 24, 27, [25, 62, 125, 255]),
+        (15, 11, 18, 20, [232, 245, 255, 255]),
+        (17, 16, 14, 2, [62, 123, 190, 255]),
+        (17, 21, 10, 2, [103, 155, 204, 255]),
+        (6, 16, 20, 6, [164, 91, 23, 255]),
+        (8, 14, 17, 6, [245, 188, 70, 255]),
+        (5, 20, 38, 21, [174, 102, 26, 255]),
+        (7, 22, 34, 15, [244, 183, 57, 255]),
+        (9, 23, 30, 3, [255, 224, 128, 255]),
+        (9, 36, 30, 2, [208, 136, 35, 255]),
+    ],
+    // Terminal: shaded CRT with an actual prompt glyph.
+    &[
+        (5, 8, 38, 29, [30, 47, 70, 255]),
+        (7, 10, 34, 24, [145, 167, 186, 255]),
+        (9, 12, 30, 19, [13, 43, 70, 255]),
+        (10, 13, 28, 2, [27, 86, 114, 255]),
+        (14, 19, 3, 3, [165, 241, 222, 255]),
+        (17, 22, 3, 3, [165, 241, 222, 255]),
+        (14, 25, 3, 3, [165, 241, 222, 255]),
+        (22, 26, 10, 2, [165, 241, 222, 255]),
+        (20, 37, 8, 4, [94, 116, 140, 255]),
+        (13, 41, 22, 3, [43, 63, 88, 255]),
+    ],
+    // Lock: silver shackle and original brass body/keyhole.
+    &[
+        (14, 12, 5, 17, [64, 79, 94, 255]),
+        (17, 7, 15, 5, [88, 106, 126, 255]),
+        (29, 12, 5, 17, [64, 79, 94, 255]),
+        (16, 13, 2, 12, [203, 220, 230, 255]),
+        (19, 9, 11, 2, [203, 220, 230, 255]),
+        (31, 13, 2, 12, [203, 220, 230, 255]),
+        (9, 24, 30, 19, [119, 75, 23, 255]),
+        (11, 25, 26, 16, [223, 166, 51, 255]),
+        (12, 26, 24, 3, [255, 214, 115, 255]),
+        (12, 39, 24, 2, [169, 106, 24, 255]),
+        (22, 30, 5, 5, [69, 51, 31, 255]),
+        (23, 34, 3, 5, [69, 51, 31, 255]),
+    ],
+];
+
+/// Rasterize pictogram `kind` onto a `side` x `side` RGBA square (`side` =
+/// 48 x scale). Edges are the same `ceil(v x scale)` the shell uses for every
+/// rectangle, so adjacent rectangles tile without seams and each edge is a
+/// whole pixel at any scale.
+fn rasterize_pictogram(kind: usize, scale120: u32) -> (Vec<u8>, u32) {
+    let side = crate::raster::scale_len(48, scale120);
+    let mut pixels = vec![0_u8; (side * side * 4) as usize];
+    let edge = |v: u32| crate::raster::scale_len(v.min(48), scale120).min(side);
+    for &(x, y, w, h, color) in LUNA_PICTOGRAMS[kind.min(2)] {
+        for row in edge(y)..edge(y + h) {
+            for col in edge(x)..edge(x + w) {
+                let at = ((row * side + col) * 4) as usize;
                 pixels[at..at + 4].copy_from_slice(&color);
             }
         }
     }
-    let mut pixels = vec![0; 48 * 48 * 4];
-    let p = &mut pixels;
-    match kind {
-        0 => {
-            // Applications: warm document folder with a blue file tab.
-            rect(p, 7, 39, 35, 3, [15, 40, 70, 100]);
-            rect(p, 12, 8, 24, 27, [25, 62, 125, 255]);
-            rect(p, 15, 11, 18, 20, [232, 245, 255, 255]);
-            rect(p, 17, 16, 14, 2, [62, 123, 190, 255]);
-            rect(p, 17, 21, 10, 2, [103, 155, 204, 255]);
-            rect(p, 6, 16, 20, 6, [164, 91, 23, 255]);
-            rect(p, 8, 14, 17, 6, [245, 188, 70, 255]);
-            rect(p, 5, 20, 38, 21, [174, 102, 26, 255]);
-            rect(p, 7, 22, 34, 15, [244, 183, 57, 255]);
-            rect(p, 9, 23, 30, 3, [255, 224, 128, 255]);
-            rect(p, 9, 36, 30, 2, [208, 136, 35, 255]);
-        }
-        1 => {
-            // Terminal: shaded CRT with an actual prompt glyph.
-            rect(p, 5, 8, 38, 29, [30, 47, 70, 255]);
-            rect(p, 7, 10, 34, 24, [145, 167, 186, 255]);
-            rect(p, 9, 12, 30, 19, [13, 43, 70, 255]);
-            rect(p, 10, 13, 28, 2, [27, 86, 114, 255]);
-            rect(p, 14, 19, 3, 3, [165, 241, 222, 255]);
-            rect(p, 17, 22, 3, 3, [165, 241, 222, 255]);
-            rect(p, 14, 25, 3, 3, [165, 241, 222, 255]);
-            rect(p, 22, 26, 10, 2, [165, 241, 222, 255]);
-            rect(p, 20, 37, 8, 4, [94, 116, 140, 255]);
-            rect(p, 13, 41, 22, 3, [43, 63, 88, 255]);
-        }
-        _ => {
-            // Lock: silver shackle and original brass body/keyhole.
-            rect(p, 14, 12, 5, 17, [64, 79, 94, 255]);
-            rect(p, 17, 7, 15, 5, [88, 106, 126, 255]);
-            rect(p, 29, 12, 5, 17, [64, 79, 94, 255]);
-            rect(p, 16, 13, 2, 12, [203, 220, 230, 255]);
-            rect(p, 19, 9, 11, 2, [203, 220, 230, 255]);
-            rect(p, 31, 13, 2, 12, [203, 220, 230, 255]);
-            rect(p, 9, 24, 30, 19, [119, 75, 23, 255]);
-            rect(p, 11, 25, 26, 16, [223, 166, 51, 255]);
-            rect(p, 12, 26, 24, 3, [255, 214, 115, 255]);
-            rect(p, 12, 39, 24, 2, [169, 106, 24, 255]);
-            rect(p, 22, 30, 5, 5, [69, 51, 31, 255]);
-            rect(p, 23, 34, 3, 5, [69, 51, 31, 255]);
-        }
-    }
-    IconPixels(pixels)
+    (pixels, side)
+}
+
+fn luna_icon(kind: usize) -> IconPixels {
+    let kind = kind.min(2);
+    IconPixels(
+        rasterize_pictogram(kind, crate::raster::UNIT_SCALE).0,
+        Some(kind),
+    )
 }
 
 /// Composite a non-premultiplied source RGBA pixel into Wayland ARGB8888.
@@ -457,6 +480,40 @@ fn blend_pixel(canvas: &mut [u8], index: usize, r: u8, g: u8, b: u8, a: u8) {
     let alpha = u32::from(a) + (old >> 24) * prior / 255;
     canvas[index..index + 4]
         .copy_from_slice(&(alpha << 24 | red << 16 | green << 8 | blue).to_le_bytes());
+}
+
+/// Source-over a `side` x `side` straight-alpha RGBA square onto the
+/// physical canvas at `(x, y)`, clipped to the buffer.
+fn composite_square(
+    canvas: &mut [u8],
+    (width, rows): (u32, u32),
+    (x, y): (u32, u32),
+    pixels: &[u8],
+    side: u32,
+) {
+    for row in 0..side {
+        let Some(dst_y) = y.checked_add(row).filter(|dst| *dst < rows) else {
+            continue;
+        };
+        for col in 0..side {
+            let Some(dst_x) = x.checked_add(col).filter(|dst| *dst < width) else {
+                continue;
+            };
+            let src = ((row * side + col) * 4) as usize;
+            let dst = ((dst_y * width + dst_x) * 4) as usize;
+            if dst + 4 > canvas.len() {
+                continue;
+            }
+            blend_pixel(
+                canvas,
+                dst,
+                pixels[src],
+                pixels[src + 1],
+                pixels[src + 2],
+                pixels[src + 3],
+            );
+        }
+    }
 }
 
 pub fn paint_icon(canvas: &mut [u8], canvas_width: u32, asset: &IconPixels, at_x: u32, at_y: u32) {
@@ -479,6 +536,14 @@ pub fn paint_icon(canvas: &mut [u8], canvas_width: u32, asset: &IconPixels, at_x
             (canvas.len() / 4 / width as usize) as u32
         };
         let rect = crate::raster::scaled_rect(at_x, at_y, 48, 48);
+        if let Some(kind) = asset.1 {
+            // P1-2: an original procedural pictogram is re-rasterized at
+            // the physical size from its rectangles instead of resampling
+            // the 48 px bitmap, so its edges stay whole pixels.
+            let (pixels, side) = rasterize_pictogram(kind, scale);
+            composite_square(canvas, (width, rows), (rect.0, rect.1), &pixels, side);
+            return;
+        }
         crate::raster::blit_rgba_px(canvas, (width, rows), rect, (48, 48), |x, y| {
             let at = ((y * 48 + x) * 4) as usize;
             [
@@ -1849,6 +1914,70 @@ mod tests {
         }
     }
 
+    /// The procedural pictograms moved from `rect()` calls to data: the 1x
+    /// bitmaps are byte-identical to the former output (digests taken from
+    /// the previous implementation).
+    #[test]
+    fn luna_pictogram_bitmaps_are_unchanged_at_one_to_one() {
+        let expected = [
+            "513dda85d1ea998534a86e4e4bc217900053a98698d705f1baf8c309d1a924d6",
+            "441afe1f111c8e05b4f38a7e7d2712550c65b5893247e4713a60ea3b0715a823",
+            "d6359ad78b001d931a12802590f92dbe7b469e40e4cd5ff09d7cf26007248a95",
+        ];
+        for (kind, digest) in expected.iter().enumerate() {
+            assert_eq!(hex_digest(&luna_icon(kind).0), *digest, "pictogram {kind}");
+        }
+    }
+
+    /// P1-2: at a buffer scale the pictogram is rasterized from its
+    /// rectangles at the physical size: only the original palette (plus the
+    /// untouched background) appears, i.e. no resampling blends. A bilinear
+    /// resample of the 48 px bitmap produces many intermediate colours.
+    #[test]
+    fn luna_pictograms_rasterize_at_physical_size_without_blended_colours() {
+        for scale in [150_u32, 180, 240] {
+            for (kind, rects) in LUNA_PICTOGRAMS.iter().enumerate() {
+                let icon = luna_icon(kind);
+                let palette: std::collections::BTreeSet<[u8; 4]> =
+                    rects.iter().map(|r| r.4).collect();
+                let side = crate::raster::scale_len(48, scale);
+                let (width, height) = (
+                    crate::raster::scale_len(104, scale),
+                    crate::raster::scale_len(88, scale),
+                );
+                let mut canvas = vec![0_u8; (width * height * 4) as usize];
+                crate::raster::with_paint_scale(scale, || {
+                    paint_icon(&mut canvas, 104, &icon, 28, 4);
+                });
+                let mut colours = std::collections::BTreeSet::new();
+                let mut inked = 0;
+                for pixel in canvas.chunks_exact(4) {
+                    if pixel[3] != 0 {
+                        inked += 1;
+                    }
+                    colours.insert([pixel[2], pixel[1], pixel[0], pixel[3]]);
+                }
+                assert!(inked > (side * side) / 4, "pictogram {kind} at {scale}");
+                // Opaque rectangles keep their exact colour; the one
+                // translucent shadow (alpha 100) is the only blended entry.
+                let extra: Vec<_> = colours
+                    .iter()
+                    .filter(|c| **c != [0, 0, 0, 0] && !palette.contains(*c))
+                    .collect();
+                assert!(extra.len() <= 1, "pictogram {kind} at {scale}: {extra:?}");
+                // The ink lies inside the scaled 48 px tile.
+                let first = crate::raster::scale_len(28, scale);
+                let last = crate::raster::scale_len(28 + 48, scale);
+                for (index, pixel) in canvas.chunks_exact(4).enumerate() {
+                    let x = index as u32 % width;
+                    if pixel[3] != 0 {
+                        assert!(x >= first && x < last, "ink outside the tile at {x}");
+                    }
+                }
+            }
+        }
+    }
+
     /// P0-1: at a paint scale the face is re-rasterized (not stretched):
     /// logical position and measure, ink spanning ~scale x the 1x ink.
     #[test]
@@ -2127,7 +2256,7 @@ mod tests {
 
     #[test]
     fn partially_visible_icons_are_clipped_safely_on_small_hotplug_outputs() {
-        let opaque = IconPixels(vec![255_u8; 48 * 48 * 4]);
+        let opaque = IconPixels(vec![255_u8; 48 * 48 * 4], None);
         let mut buffer = vec![0_u8; 24 * 16 * 4];
         paint_icon(&mut buffer, 24, &opaque, 20, 14);
         let changed = buffer.chunks_exact(4).filter(|pixel| pixel[3] > 0).count();
@@ -2140,7 +2269,7 @@ mod tests {
         assert_eq!(buffer, before);
         // Malformed buffers/assets must never expose an unchecked pixel read.
         paint_icon(&mut buffer, 0, &opaque, 0, 0);
-        paint_icon(&mut buffer, 24, &IconPixels(vec![255; 3]), 0, 0);
+        paint_icon(&mut buffer, 24, &IconPixels(vec![255; 3], None), 0, 0);
         assert_eq!(buffer, before);
         let mut tiny = vec![0_u8; 4]; // one 1x1 pixel
         paint_icon(&mut tiny, 1, &opaque, 0, 0);
@@ -2150,7 +2279,7 @@ mod tests {
     #[test]
     fn transparent_icon_preserves_background_and_opaque_pixels_replace() {
         let mut canvas = vec![0_u8; 104 * 88 * 4];
-        let mut icon = IconPixels(vec![0_u8; 48 * 48 * 4]);
+        let mut icon = IconPixels(vec![0_u8; 48 * 48 * 4], None);
         icon.0[0..4].copy_from_slice(&[200, 100, 50, 255]);
         paint_icon(&mut canvas, 104, &icon, 28, 4);
         let pixel = ((4 * 104 + 28) * 4) as usize;

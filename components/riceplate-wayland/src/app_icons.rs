@@ -7,6 +7,11 @@
 //! ships); files and dimensions are size-capped and results live in a small
 //! bounded cache, so a hostile `.desktop` or theme cannot grow memory or stall
 //! the panel.
+//!
+//! P1-2: at a buffer scale above 1 the task button asks for the icon at its
+//! PHYSICAL size (`ceil(16 x scale)`): the smallest theme PNG that is at least
+//! that large (never upscaled when one exists), else a scalable SVG rendered
+//! at exactly that size, cached per (icon, size) in a small bounded map.
 
 use std::{
     cell::RefCell,
@@ -26,17 +31,26 @@ const CACHE_LIMIT: usize = 64;
 const THEMES: [&str; 3] = ["RiceHub-Luna-Icons", "hicolor", "Adwaita"];
 const SIZES: [u32; 6] = [16, 22, 24, 32, 48, 64];
 
-/// Straight-alpha 16 x 16 RGBA pixels, plus a 32 x 32 copy from the same
-/// source for task buttons painted at a buffer scale above 1 (P0-1).
+/// Straight-alpha 16 x 16 RGBA pixels, plus the key to look the same icon up
+/// again at another size for a buffer scale above 1 (P1-2).
 pub struct Icon {
     pub rgba: Vec<u8>,
-    pub rgba_2x: Vec<u8>,
     pub generic: bool,
+    /// The `app_id` this icon was resolved for; `None` for the generic glyph
+    /// and for icons loaded straight from a file.
+    key: Option<String>,
 }
 
 thread_local! {
     static CACHE: RefCell<HashMap<String, Rc<Icon>>> = RefCell::new(HashMap::new());
+    /// Task icons at a physical edge for a scaled buffer (P1-2).
+    static SIZED_CACHE: RefCell<HashMap<(String, u32), Rc<Bitmap>>> =
+        RefCell::new(HashMap::new());
 }
+
+/// Largest physical edge a task icon is cached at (4x of 16 px).
+const SIZED_MAX: u32 = 64;
+const SIZED_CACHE_LIMIT: usize = 64;
 
 /// Cached icon for a toplevel `app_id`; never fails (generic fallback).
 pub fn task_icon(app_id: &str) -> Rc<Icon> {
@@ -49,10 +63,13 @@ pub fn task_icon(app_id: &str) -> Rc<Icon> {
         // Fixed-shape receipt for smokes: the resolved theme file, if any.
         eprintln!("RicePlate: task icon app_id={key} source={path:?}");
     }
-    let icon = Rc::new(
-        path.and_then(|path| load_png(&path))
-            .unwrap_or_else(generic),
-    );
+    let mut icon = path
+        .and_then(|path| load_png(&path))
+        .unwrap_or_else(generic);
+    if !icon.generic {
+        icon.key = Some(key.clone());
+    }
+    let icon = Rc::new(icon);
     CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         if cache.len() >= CACHE_LIMIT {
@@ -64,8 +81,9 @@ pub fn task_icon(app_id: &str) -> Rc<Icon> {
 }
 
 /// Blend into a Wayland ARGB8888 (little-endian B,G,R,A) canvas.
-/// `canvas_width`, `x` and `y` are logical; at a non-1 paint scale the
-/// 32 px copy is resampled onto the physical 16 x 16 logical tile.
+/// `canvas_width`, `x` and `y` are logical; at a non-1 paint scale the icon
+/// is the one rendered at the physical `ceil(16 x scale)` edge (not the 16 px
+/// bitmap resampled), placed on the scaled logical tile.
 pub fn blit(canvas: &mut [u8], canvas_width: u32, x: u32, y: u32, icon: &Icon) {
     let scale = crate::raster::paint_scale();
     if scale != crate::raster::UNIT_SCALE {
@@ -75,13 +93,24 @@ pub fn blit(canvas: &mut [u8], canvas_width: u32, x: u32, y: u32, icon: &Icon) {
         } else {
             (canvas.len() / 4 / width as usize) as u32
         };
-        let n = SIZE * 2;
+        let edge = crate::raster::scale_len(SIZE, scale);
+        let bitmap = sized_icon(icon, edge);
         let rect = crate::raster::scaled_rect(x, y, SIZE, SIZE);
-        crate::raster::blit_rgba_px(canvas, (width, rows), rect, (n, n), |sx, sy| {
-            let at = ((sy * n + sx) * 4) as usize;
-            let p = &icon.rgba_2x[at..at + 4];
-            [p[0], p[1], p[2], p[3]]
-        });
+        let n = bitmap.size;
+        // One source pixel per destination pixel: the blit is a plain copy.
+        crate::raster::blit_rgba_px(
+            canvas,
+            (width, rows),
+            (rect.0, rect.1, n, n),
+            (n, n),
+            |sx, sy| {
+                let at = ((sy * n + sx) * 4) as usize;
+                bitmap
+                    .rgba
+                    .get(at..at + 4)
+                    .map_or([0; 4], |p| [p[0], p[1], p[2], p[3]])
+            },
+        );
         return;
     }
     for row in 0..SIZE {
@@ -102,6 +131,63 @@ pub fn blit(canvas: &mut [u8], canvas_width: u32, x: u32, y: u32, icon: &Icon) {
             }
             canvas[dst + 3] = 255;
         }
+    }
+}
+
+/// The task icon at exactly `edge` physical pixels (P1-2), from the best
+/// rendition for that size; the generic glyph is drawn natively at `edge`.
+fn sized_icon(icon: &Icon, edge: u32) -> Rc<Bitmap> {
+    let edge = edge.clamp(SIZE, SIZED_MAX);
+    let Some(key) = icon.key.as_deref() else {
+        return Rc::new(sized_fallback(icon, edge));
+    };
+    let key = (key.to_string(), edge);
+    if let Some(hit) = SIZED_CACHE.with(|cache| cache.borrow().get(&key).cloned()) {
+        return hit;
+    }
+    let found = render_sized(icon, &key.0, edge, &data_dirs(), &icon_dirs());
+    let found = Rc::new(found);
+    SIZED_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= SIZED_CACHE_LIMIT {
+            cache.clear();
+        }
+        cache.insert(key, found.clone());
+    });
+    found
+}
+
+/// [`sized_icon`] over explicit roots (unit-testable).
+fn render_sized(
+    icon: &Icon,
+    app_id: &str,
+    edge: u32,
+    data_dirs: &[PathBuf],
+    icon_dirs: &[PathBuf],
+) -> Bitmap {
+    resolve_sized(app_id, edge, data_dirs, icon_dirs)
+        .and_then(|path| {
+            let (rgba, n) = decode_icon(&path, edge)?;
+            Some(Bitmap {
+                size: edge,
+                rgba: resample(&rgba, n, edge as usize),
+            })
+        })
+        .unwrap_or_else(|| sized_fallback(icon, edge))
+}
+
+/// What to draw when no larger rendition exists: the generic glyph natively
+/// at `edge`, or the 16 px bitmap enlarged smoothly.
+fn sized_fallback(icon: &Icon, edge: u32) -> Bitmap {
+    if icon.generic {
+        return Bitmap {
+            size: edge,
+            rgba: generic_pixels(edge as usize),
+        };
+    }
+    Bitmap {
+        size: edge,
+        rgba: resample(&icon.rgba, SIZE as usize, edge as usize),
     }
 }
 
@@ -203,6 +289,11 @@ pub fn start_icon_in(
 
 /// Theme PNG whose edge is closest to `size` without upscaling when possible.
 fn theme_png_for(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<PathBuf> {
+    theme_png_sized(name, icon_dirs, size).map(|(path, _)| path)
+}
+
+/// [`theme_png_for`] plus the edge of the PNG found.
+fn theme_png_sized(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<(PathBuf, u32)> {
     let mut order: Vec<u32> = SIZES.iter().copied().filter(|s| *s >= size).collect();
     order.extend(SIZES.iter().rev().copied().filter(|s| *s < size));
     for theme in THEMES {
@@ -214,7 +305,7 @@ fn theme_png_for(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<PathBuf
                     .join("apps")
                     .join(format!("{name}.png"));
                 if path.is_file() {
-                    return Some(path);
+                    return Some((path, *edge));
                 }
             }
         }
@@ -321,8 +412,23 @@ fn icon_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// Pure resolution over explicit roots (unit-testable).
+/// Pure resolution over explicit roots (unit-testable), for the 16 px task
+/// button at a buffer scale of 1.
 pub fn resolve(app_id: &str, data_dirs: &[PathBuf], icon_dirs: &[PathBuf]) -> Option<PathBuf> {
+    resolve_sized(app_id, SIZE, data_dirs, icon_dirs)
+}
+
+/// [`resolve`] for an icon that will be shown `size` physical pixels wide
+/// (P1-2): a theme PNG at least that large wins (the smallest such one, so it
+/// is only ever scaled down); when the theme only ships smaller PNGs a
+/// scalable SVG, rendered at exactly `size`, is preferred to enlarging them.
+/// At `size <= 16` this is the original smallest-first order.
+pub fn resolve_sized(
+    app_id: &str,
+    size: u32,
+    data_dirs: &[PathBuf],
+    icon_dirs: &[PathBuf],
+) -> Option<PathBuf> {
     let app_id = app_id.trim();
     if app_id.is_empty() || app_id.contains('/') || app_id.contains("..") {
         return None;
@@ -338,7 +444,12 @@ pub fn resolve(app_id: &str, data_dirs: &[PathBuf], icon_dirs: &[PathBuf]) -> Op
     }
     let lower = icon.to_lowercase();
     for name in [icon.as_str(), lower.as_str()] {
-        if let Some(path) = theme_png(name, icon_dirs) {
+        if let Some((path, edge)) = theme_png_sized(name, icon_dirs, size) {
+            if edge < size {
+                if let Some(svg) = theme_svg(name, icon_dirs) {
+                    return Some(svg);
+                }
+            }
             return Some(path);
         }
     }
@@ -358,24 +469,6 @@ pub fn resolve(app_id: &str, data_dirs: &[PathBuf], icon_dirs: &[PathBuf]) -> Op
         .iter()
         .map(|dir| dir.join("pixmaps").join(format!("{icon}.svg")))
         .find(|path| path.is_file())
-}
-
-fn theme_png(name: &str, icon_dirs: &[PathBuf]) -> Option<PathBuf> {
-    for theme in THEMES {
-        for size in SIZES {
-            for root in icon_dirs {
-                let path = root
-                    .join(theme)
-                    .join(format!("{size}x{size}"))
-                    .join("apps")
-                    .join(format!("{name}.png"));
-                if path.is_file() {
-                    return Some(path);
-                }
-            }
-        }
-    }
-    None
 }
 
 fn desktop_icon(app_id: &str, data_dirs: &[PathBuf]) -> Option<String> {
@@ -445,8 +538,8 @@ pub fn load_png(path: &Path) -> Option<Icon> {
     let (rgba, n) = decode_icon(path, SIZE * 2)?;
     Some(Icon {
         rgba: downscale(&rgba, n, SIZE as usize),
-        rgba_2x: downscale(&rgba, n, SIZE as usize * 2),
         generic: false,
+        key: None,
     })
 }
 
@@ -561,22 +654,24 @@ fn downscale(rgba: &[u8], n: usize, s: usize) -> Vec<u8> {
 /// Original generic application glyph: a small window frame.
 pub fn generic() -> Icon {
     Icon {
-        rgba: generic_pixels(1),
-        rgba_2x: generic_pixels(2),
+        rgba: generic_pixels(SIZE as usize),
         generic: true,
+        key: None,
     }
 }
 
-/// The generic glyph drawn natively at `k` times 16 px (not resampled).
-fn generic_pixels(k: usize) -> Vec<u8> {
-    let s = SIZE as usize * k;
+/// The generic glyph drawn natively on an `s` x `s` square (not resampled):
+/// a window frame laid out on the 16 px grid, edges at `ceil(v x s / 16)`,
+/// so `s` = 16 and 32 give exactly the former 1x and 2x pixels.
+fn generic_pixels(s: usize) -> Vec<u8> {
+    let e = |v: usize| (v * s).div_ceil(SIZE as usize);
     let mut rgba = vec![0_u8; s * s * 4];
-    for y in k..s - k {
-        for x in k..s - k {
-            let edge = x < 2 * k || y < 2 * k || x >= s - 2 * k || y >= s - 2 * k;
+    for y in e(1)..s.saturating_sub(e(1)) {
+        for x in e(1)..s.saturating_sub(e(1)) {
+            let edge = x < e(2) || y < e(2) || x >= s - e(2) || y >= s - e(2);
             let color: [u8; 4] = if edge {
                 [0x1c, 0x3f, 0x95, 255]
-            } else if y < 5 * k {
+            } else if y < e(5) {
                 [0x3a, 0x6e, 0xe0, 255]
             } else {
                 [0xf4, 0xf4, 0xee, 255]
@@ -695,7 +790,7 @@ mod tests {
         assert!(load_png(&junk).is_none());
         assert!(generic().generic);
         assert_eq!(generic().rgba.len(), 16 * 16 * 4);
-        assert_eq!(generic().rgba_2x.len(), 32 * 32 * 4);
+        assert_eq!(generic_pixels(32).len(), 32 * 32 * 4);
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -713,6 +808,141 @@ mod tests {
         blit(&mut canvas, 40, 4, 2, &generic());
         let at = ((2 + 1) * 40 + 4 + 1) * 4;
         assert_eq!(&canvas[at..at + 4], &[0x95, 0x3f, 0x1c, 255]);
+    }
+
+    #[test]
+    fn generic_glyph_is_unchanged_at_one_and_two_times_and_native_between() {
+        // The former `generic_pixels(k)` for k = 1, 2.
+        let old = |k: usize| {
+            let s = 16 * k;
+            let mut rgba = vec![0_u8; s * s * 4];
+            for y in k..s - k {
+                for x in k..s - k {
+                    let edge = x < 2 * k || y < 2 * k || x >= s - 2 * k || y >= s - 2 * k;
+                    let color: [u8; 4] = if edge {
+                        [0x1c, 0x3f, 0x95, 255]
+                    } else if y < 5 * k {
+                        [0x3a, 0x6e, 0xe0, 255]
+                    } else {
+                        [0xf4, 0xf4, 0xee, 255]
+                    };
+                    rgba[(y * s + x) * 4..][..4].copy_from_slice(&color);
+                }
+            }
+            rgba
+        };
+        assert_eq!(generic_pixels(16), old(1));
+        assert_eq!(generic_pixels(32), old(2));
+        // 24 px (scale 1.5): drawn natively, only the three original colours.
+        let colours: std::collections::BTreeSet<[u8; 4]> = generic_pixels(24)
+            .chunks_exact(4)
+            .map(|p| [p[0], p[1], p[2], p[3]])
+            .collect();
+        assert_eq!(colours.len(), 4, "{colours:?}"); // 3 colours + transparent
+    }
+
+    #[test]
+    fn scaled_task_icons_ask_for_the_smallest_png_at_least_the_physical_size() {
+        let root = temp();
+        let data = vec![root.join("share")];
+        let icons = vec![root.join("share/icons")];
+        for (edge, shade) in [(16_u32, 16_u8), (32, 32), (48, 48)] {
+            write_png(
+                &root.join(format!("share/icons/hicolor/{edge}x{edge}/apps/demo.png")),
+                edge,
+                [shade, 0, 0, 255],
+            );
+        }
+        let pick = |size| {
+            resolve_sized("demo", size, &data, &icons)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        };
+        // 1x: the 16 px file exactly as before; 1.5x: 24 px wanted -> 32;
+        // 2x -> 32; 3x: 48 px wanted -> 48 (never upscaled from a smaller file).
+        assert!(pick(16).contains("16x16"));
+        assert!(pick(20).contains("32x32"));
+        assert!(pick(24).contains("32x32"));
+        assert!(pick(32).contains("32x32"));
+        assert!(pick(48).contains("48x48"));
+        assert_eq!(
+            resolve("demo", &data, &icons),
+            resolve_sized("demo", SIZE, &data, &icons)
+        );
+        // The rendered bitmap is exactly the physical edge, area-averaged down.
+        let generic = generic();
+        let bitmap = render_sized(&generic, "demo", 24, &data, &icons);
+        assert_eq!((bitmap.size, bitmap.rgba.len()), (24, 24 * 24 * 4));
+        assert_eq!(&bitmap.rgba[..4], &[32, 0, 0, 255]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_scalable_svg_beats_enlarging_a_small_png() {
+        let root = temp();
+        let data = vec![root.join("share")];
+        let icons = vec![root.join("share/icons")];
+        write_png(
+            &root.join("share/icons/hicolor/16x16/apps/demo.png"),
+            16,
+            [9, 9, 9, 255],
+        );
+        // Only a 16 px PNG: used at every size (nothing better exists).
+        assert!(resolve_sized("demo", 32, &data, &icons)
+            .unwrap()
+            .to_string_lossy()
+            .ends_with("demo.png"));
+        let svg = root.join("share/icons/hicolor/scalable/apps/demo.svg");
+        fs::create_dir_all(svg.parent().unwrap()).unwrap();
+        fs::write(&svg, "<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
+        // At 1x the PNG still wins (unchanged order); larger sizes use the SVG.
+        assert!(resolve_sized("demo", 16, &data, &icons)
+            .unwrap()
+            .to_string_lossy()
+            .ends_with("demo.png"));
+        assert_eq!(resolve_sized("demo", 24, &data, &icons), Some(svg.clone()));
+        assert_eq!(resolve_sized("demo", 32, &data, &icons), Some(svg));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn scaled_blit_copies_the_physical_size_icon_without_resampling() {
+        let mut canvas = vec![0xff_u8; 60 * 30 * 4];
+        crate::raster::with_paint_scale(180, || blit(&mut canvas, 40, 4, 2, &generic()));
+        // Physical tile at ceil(4 x 1.5) = 6, ceil(2 x 1.5) = 3, 24 x 24.
+        let glyph = generic_pixels(24);
+        for (row, col) in [(2_usize, 2_usize), (10, 10), (23, 23), (4, 12)] {
+            let at = ((3 + row) * 60 + 6 + col) * 4;
+            let src = (row * 24 + col) * 4;
+            if glyph[src + 3] == 255 {
+                assert_eq!(
+                    (canvas[at + 2], canvas[at + 1], canvas[at]),
+                    (glyph[src], glyph[src + 1], glyph[src + 2]),
+                    "{row},{col}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn sized_cache_is_bounded() {
+        let icon = Icon {
+            rgba: vec![0; (SIZE * SIZE * 4) as usize],
+            generic: false,
+            key: None,
+        };
+        for index in 0..(SIZED_CACHE_LIMIT * 2 + 3) {
+            let named = Icon {
+                key: Some(format!("no-such-app-{index}")),
+                rgba: icon.rgba.clone(),
+                generic: false,
+            };
+            let _ = sized_icon(&named, 24);
+        }
+        SIZED_CACHE.with(|cache| assert!(cache.borrow().len() <= SIZED_CACHE_LIMIT));
+        // Edges are clamped, so a huge scale cannot ask for a huge bitmap.
+        assert_eq!(sized_icon(&icon, 4000).size, SIZED_MAX);
     }
 
     fn entry(root: &Path, icon: &str) -> PathBuf {
