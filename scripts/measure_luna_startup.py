@@ -382,6 +382,7 @@ def one_run(index: int, args: argparse.Namespace, release_dir: Path, keep: Path 
             "window_s": round(elapsed, 2),
             "processes": len(last),
             "idle_cpu_percent_of_one_core": round(100 * total_ticks / CLK_TCK / elapsed, 2),
+            "cpu_resolution_percent": round(100 / CLK_TCK / elapsed, 3),
             "pss_total_kib_median": int(statistics.median(pss_totals)) if pss_totals else None,
             "pss_total_kib_min": min(pss_totals) if pss_totals else None,
             "pss_total_kib_max": max(pss_totals) if pss_totals else None,
@@ -464,7 +465,9 @@ def main(argv: list[str] | None = None) -> int:
                            "with fork+setsid+fork, so the panel and wallpaper processes are "
                            "neither descendants nor in the launcher's session)",
             "idle_cpu": "sum over the session's process set of utime+stime deltas across the "
-                        "window, as a percentage of one core; processes that started or exited "
+                        "window, as a percentage of one core, from /proc tick counters "
+                        "(resolution is 1/CLK_TCK s, see cpu_resolution_percent; a 0.0 means "
+                        "below that, not exactly zero); processes that started or exited "
                         "in the window are excluded",
             "pss": "Pss from /proc/PID/smaps_rollup, summed over the process set at 5 points across "
                    "the window",
