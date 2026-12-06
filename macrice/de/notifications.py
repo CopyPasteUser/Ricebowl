@@ -356,6 +356,13 @@ def _read_mako(action: str, *, include_actions: bool = False
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise NotificationBridgeError("Wayland notification host is unreachable") from exc
     if process.returncode:
+        if (b"Unknown method" in process.stderr[:2048]
+                or b"UnknownMethod" in process.stderr[:2048]):
+            # An older Mako that predates this D-Bus method: a capability fact,
+            # not a transient failure. Callers that can degrade honestly say so.
+            raise NotificationBridgeError(
+                "This Mako version does not offer " + action,
+                "mako_method_unsupported")
         raise NotificationBridgeError("Mako notification inventory is unavailable")
     return _busctl_records(process.stdout, include_actions=include_actions)
 
@@ -397,6 +404,94 @@ def inspect_owned() -> dict[str, Any]:
     # operate on a recycled notification ID from the new service instance.
     snapshot["owner_pid"] = host[1]
     return snapshot
+
+
+def _dnd_probe() -> dict[str, Any]:
+    """Read Do Not Disturb truthfully, or say exactly why it cannot be known.
+
+    Never raises: the tray card must still show notifications when Mako's mode
+    inventory is missing, unreachable or not owned by a full RiceBowl login.
+    ``enabled`` is None whenever the state is not verified.
+    """
+    try:
+        command, pid = _owned_mako()
+        enabled = _DND_MODE in _modes(command)
+        if _owned_mako() != (command, pid):
+            raise NotificationBridgeError("Notification owner changed",
+                                          "dnd_host_unverified")
+    except NotificationBridgeError as error:
+        return {"supported": False, "enabled": None, "code": error.code}
+    return {"supported": True, "enabled": enabled, "code": None}
+
+
+def inspect_card() -> dict[str, Any]:
+    """One bounded, on-open read for the Luna tray card (no polling, no writes).
+
+    The active list and Do Not Disturb are always read; the history list only
+    when this Mako has it. A Mako without ``ListHistory`` yields
+    ``history_supported: false`` instead of an error, so the card can say so.
+    """
+    host = _mutation_host()
+    active, active_truncated = _read_mako("ListNotifications")
+    try:
+        history, history_truncated = _read_mako("ListHistory")
+        history_supported = True
+    except NotificationBridgeError as error:
+        if error.code != "mako_method_unsupported":
+            raise
+        history, history_truncated, history_supported = [], False, False
+    dnd = _dnd_probe()
+    if _mutation_host() != host:
+        raise NotificationBridgeError(
+            "RicePop notification host changed while reading the card",
+            "notification_host_changed")
+    return {"ok": True, "backend": "mako", "owner_pid": host[1],
+            "active": active, "history": history,
+            "history_supported": history_supported,
+            "truncated": active_truncated or history_truncated,
+            "do_not_disturb": dnd, "read_only": True,
+            "mutates_active_desktop": False,
+            "source_contains_private_messages": True}
+
+
+def dismiss_all(*, expected_owner_pid: int | None = None) -> dict[str, Any]:
+    """Close every currently active notification (they move to Mako history).
+
+    This is the honest meaning of "Clear" on Mako: it has no way to erase its
+    history, so only the active list is cleared. The host is verified before
+    and after the single ``makoctl dismiss --all``; the result reports how many
+    were active and how many remain (one may have arrived meanwhile).
+    """
+    command, pid = _mutation_host()
+    _verify_snapshot_owner(expected_owner_pid, pid)
+    before, before_truncated = _read_mako("ListNotifications")
+    if before:
+        if _mutation_host() != (command, pid):
+            raise NotificationBridgeError(
+                "RicePop notification host changed before clearing",
+                "notification_host_changed")
+        try:
+            outcome = subprocess.run([command, "dismiss", "--all"],
+                                     capture_output=True, timeout=3, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise NotificationBridgeError(
+                "Clearing notifications may have worked; outcome unknown; refresh",
+                "notification_outcome_unknown") from exc
+        if outcome.returncode:
+            raise NotificationBridgeError(
+                "Clearing notifications was not confirmed; refresh before retrying",
+                "notification_outcome_unknown")
+    try:
+        remaining, remaining_truncated = _read_mako("ListNotifications")
+    except NotificationBridgeError as exc:
+        raise NotificationBridgeError(
+            "Clearing notifications could not be verified; refresh",
+            "notification_outcome_unknown") from exc
+    return {"ok": True, "backend": "mako",
+            "cleared": max(0, len(before) - len(remaining)),
+            "remaining": len(remaining), "more_than_listed": before_truncated
+            or remaining_truncated, "mutates_active_desktop": bool(before),
+            "actions_replayed": False, "history_erased": False}
 
 
 def _fresh_active(*, include_actions: bool = False) -> list[dict[str, Any]]:
@@ -582,9 +677,11 @@ def invoke(notification_id: int, action_key: str, *,
 
 
 def invalid(error: NotificationBridgeError, *, attempted_dismiss: bool = False,
-            attempted_invoke: bool = False, attempted_dnd: bool = False) -> dict[str, Any]:
+            attempted_invoke: bool = False, attempted_dnd: bool = False,
+            attempted_clear: bool = False) -> dict[str, Any]:
     return {"ok": False, "backend": "mako", "active": [], "history": [],
-            "read_only": not (attempted_dismiss or attempted_invoke or attempted_dnd),
+            "read_only": not (attempted_dismiss or attempted_invoke or attempted_dnd
+                              or attempted_clear),
             "dismissed": False, "invoked": False, "do_not_disturb": None,
             # False booleans mean unconfirmed, not definitely unchanged.
             # Native/UI consumers must distinguish lost reply from a denied

@@ -80,6 +80,7 @@ pub fn background(
                         | Widget::Battery
                         | Widget::Bluetooth
                         | Widget::Keyboard
+                        | Widget::Notifications
                         | Widget::Tray
                         | Widget::Clock
                 )
@@ -144,6 +145,7 @@ pub fn background(
                     | Widget::Battery
                     | Widget::Bluetooth
                     | Widget::Keyboard
+                    | Widget::Notifications
                     | Widget::Tray
                     | Widget::Clock
             )
@@ -720,6 +722,23 @@ pub fn status_icon(
             fill_rect(canvas, width, height, left + 9, top + 11, 2, 1, shine);
             fill_rect(canvas, width, height, left + 6, top + 5, 2, 1, shine);
             fill_rect(canvas, width, height, left + 6, top + 10, 2, 1, shine);
+        }
+        Widget::Notifications => {
+            // Original brass bell: knob, dome, wide flare and clapper. It
+            // carries no state of its own, so it never claims "new messages".
+            let dark = 0xff6b_4300;
+            let gold = 0xffff_c93c;
+            let glint = 0xffff_eba8;
+            fill_rect(canvas, width, height, left + 8, top, 2, 1, dark);
+            fill_rect(canvas, width, height, left + 6, top + 1, 6, 3, dark);
+            fill_rect(canvas, width, height, left + 7, top + 2, 4, 2, gold);
+            fill_rect(canvas, width, height, left + 4, top + 4, 10, 7, dark);
+            fill_rect(canvas, width, height, left + 5, top + 4, 8, 6, gold);
+            fill_rect(canvas, width, height, left + 6, top + 4, 1, 5, glint);
+            fill_rect(canvas, width, height, left + 2, top + 11, 14, 2, dark);
+            fill_rect(canvas, width, height, left + 3, top + 11, 12, 1, gold);
+            fill_rect(canvas, width, height, left + 7, top + 13, 4, 2, dark);
+            fill_rect(canvas, width, height, left + 8, top + 13, 2, 1, gold);
         }
         _ => return,
     }

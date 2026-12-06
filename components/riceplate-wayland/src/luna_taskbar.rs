@@ -187,6 +187,44 @@ pub fn insert_keyboard_indicator(recipe: &mut crate::recipe::PanelStyle) {
     }
 }
 
+/// Add the notification-area bell: the leftmost icon, so every existing icon
+/// keeps its distance from the clock. Only a Luna recipe that has a Start
+/// "Notifications" row gets it (the card links to that center); idempotent.
+pub fn insert_notifications_icon(recipe: &mut crate::recipe::PanelStyle) {
+    use crate::recipe::Widget;
+    fn insert(sections: &mut [Vec<Widget>; 3]) {
+        if sections
+            .iter()
+            .flatten()
+            .any(|w| *w == Widget::Notifications)
+        {
+            return;
+        }
+        for section in sections.iter_mut() {
+            let at = section.iter().position(|widget| {
+                matches!(
+                    widget,
+                    Widget::Network
+                        | Widget::Audio
+                        | Widget::Battery
+                        | Widget::Bluetooth
+                        | Widget::Keyboard
+                        | Widget::Tray
+                        | Widget::Clock
+                )
+            });
+            if let Some(at) = at {
+                section.insert(at, Widget::Notifications);
+                return;
+            }
+        }
+    }
+    insert(&mut recipe.sections);
+    if let Some((_, sections)) = recipe.compact.as_mut() {
+        insert(sections);
+    }
+}
+
 /// Whether a NUL-separated `/proc/<pid>/cmdline` is our Luna settings window
 /// (`... de settings --luna ...`). Zombies and recycled pids have an empty or
 /// different command line, so they never block a new window.

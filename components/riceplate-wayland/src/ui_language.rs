@@ -854,6 +854,78 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("No output devices found", "Keine Ausgabegeräte gefunden"),
     ("Changing Bluetooth state...", "Bluetooth-Status wird geändert..."),
     ("Reading Bluetooth adapter...", "Bluetooth-Adapter wird gelesen..."),
+    // Notification-area card (luna_notifications / luna_popups).
+    ("Reading notifications...", "Benachrichtigungen werden gelesen..."),
+    ("No new notifications", "Keine neuen Benachrichtigungen"),
+    ("1 new notification", "1 neue Benachrichtigung"),
+    ("{} new notifications", "{} neue Benachrichtigungen"),
+    (
+        "History is not available in this Mako version",
+        "Der Verlauf ist in dieser Mako-Version nicht verfügbar",
+    ),
+    (
+        "1 earlier notification in history",
+        "1 frühere Benachrichtigung im Verlauf",
+    ),
+    (
+        "{} earlier notifications in history",
+        "{} frühere Benachrichtigungen im Verlauf",
+    ),
+    (
+        "Do Not Disturb needs a full RiceBowl login",
+        "Nicht stören erfordert eine vollständige RiceBowl-Anmeldung",
+    ),
+    (
+        "Do Not Disturb: notification service not verified",
+        "Nicht stören: Benachrichtigungsdienst nicht überprüft",
+    ),
+    (
+        "Do Not Disturb state could not be read",
+        "Nicht-stören-Status konnte nicht gelesen werden",
+    ),
+    ("Do Not Disturb", "Nicht stören"),
+    ("Do Not Disturb unavailable", "Nicht stören nicht verfügbar"),
+    ("Clear all ({})", "Alle löschen ({})"),
+    ("Clear all", "Alle löschen"),
+    ("Notification Center...", "Benachrichtigungscenter..."),
+    ("Notification Center", "Benachrichtigungscenter"),
+    (
+        "No RiceBowl notification service found",
+        "Kein RiceBowl-Benachrichtigungsdienst gefunden",
+    ),
+    (
+        "Notification service is not reachable",
+        "Benachrichtigungsdienst nicht erreichbar",
+    ),
+    (
+        "Notification service sent unreadable data",
+        "Benachrichtigungsdienst lieferte unlesbare Daten",
+    ),
+    (
+        "Notification service restarted; open again",
+        "Benachrichtigungsdienst neu gestartet; erneut öffnen",
+    ),
+    (
+        "Notifications could not be read",
+        "Benachrichtigungen konnten nicht gelesen werden",
+    ),
+    ("RiceBowl command not found", "RiceBowl-Befehl nicht gefunden"),
+    (
+        "Do Not Disturb changed meanwhile; check again",
+        "Nicht stören wurde zwischenzeitlich geändert; erneut prüfen",
+    ),
+    (
+        "The change was not confirmed; check again",
+        "Die Änderung wurde nicht bestätigt; erneut prüfen",
+    ),
+    (
+        "Do Not Disturb could not be changed",
+        "Nicht stören konnte nicht geändert werden",
+    ),
+    (
+        "Notifications could not be cleared",
+        "Benachrichtigungen konnten nicht gelöscht werden",
+    ),
     ("Bluetooth is turned off", "Bluetooth ist ausgeschaltet"),
     ("No devices connected", "Keine Geräte verbunden"),
     ("1 device connected", "1 Gerät verbunden"),

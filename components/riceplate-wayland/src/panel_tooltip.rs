@@ -62,6 +62,7 @@ pub fn text_in(language: Language, target: Target, today: NaiveDate) -> String {
             Widget::Bluetooth => language.tr("Bluetooth").to_owned(),
             Widget::Battery => language.tr("Battery").to_owned(),
             Widget::Keyboard => language.tr("Keyboard layout").to_owned(),
+            Widget::Notifications => language.tr("Notifications").to_owned(),
             _ => String::new(),
         },
         Target::Tray(_) => String::new(),

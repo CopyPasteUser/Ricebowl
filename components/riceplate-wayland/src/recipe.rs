@@ -229,6 +229,8 @@ pub enum Widget {
     Bluetooth,
     /// XP Luna keyboard-layout indicator; injected by the shell, never by a recipe.
     Keyboard,
+    /// XP Luna notification-area bell; injected by the shell, never by a recipe.
+    Notifications,
     Tray,
     Gap(u32),
     Divider(u32),
@@ -1510,7 +1512,11 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
         }
         // XP's notification area uses tightly packed 16px status glyphs,
         // whereas the other recipes intentionally retain readable labels.
-        Widget::Network | Widget::Audio | Widget::Bluetooth | Widget::Keyboard
+        Widget::Network
+        | Widget::Audio
+        | Widget::Bluetooth
+        | Widget::Keyboard
+        | Widget::Notifications
             if style.id == "xp-luna-columns" =>
         {
             28
@@ -1520,7 +1526,8 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
         | Widget::Network
         | Widget::Audio
         | Widget::Bluetooth
-        | Widget::Keyboard => 64 * style.font_scale,
+        | Widget::Keyboard
+        | Widget::Notifications => 64 * style.font_scale,
         Widget::Tray => crate::tray::WIDTH,
         Widget::Tasks => tasks as u32 * style.widths[1],
         Widget::Gap(width) => width,
@@ -1763,6 +1770,7 @@ pub fn hit(
             | Widget::Audio
             | Widget::Bluetooth
             | Widget::Keyboard
+            | Widget::Notifications
                 if style.id == "xp-luna-columns" =>
             {
                 Some(Hit::Status(item.widget))
@@ -1771,7 +1779,8 @@ pub fn hit(
             | Widget::Network
             | Widget::Audio
             | Widget::Bluetooth
-            | Widget::Keyboard => None,
+            | Widget::Keyboard
+            | Widget::Notifications => None,
             Widget::Gap(_) | Widget::Divider(_) | Widget::Label(_) => None,
         };
     }

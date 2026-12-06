@@ -9,6 +9,7 @@
 use crate::ui_language::{t, tf};
 use crate::{
     bluetooth, brightness,
+    luna_notifications::{self, Dnd, DndReason},
     power::{ChargeState, Detail},
     raster::fill_rect,
     recipe::PanelStyle,
@@ -38,6 +39,11 @@ pub const ID_BRIGHT: i32 = 111;
 pub const ID_BT_TOGGLE: i32 = 120;
 pub const ID_BT_LINK: i32 = 121;
 pub const ID_BT_DEVICE_BASE: i32 = 130;
+/// Notification card: the three controls and the information rows before them.
+pub const ID_NOTIF_DND: i32 = 140;
+pub const ID_NOTIF_CLEAR: i32 = 141;
+pub const ID_NOTIF_CENTER: i32 = 142;
+pub const ID_NOTIF_ITEM_BASE: i32 = 150;
 /// Output-device rows: `ID_SINK_BASE + index`.
 pub const ID_SINK_BASE: i32 = 300;
 /// Output devices visible in the volume card (the default one comes first).
@@ -58,6 +64,7 @@ pub enum Kind {
     Network,
     Power,
     Bluetooth,
+    Notifications,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,6 +96,7 @@ pub fn card_rect(kind: Kind) -> Rect {
         Kind::Network => (W as i32, H as i32),
         Kind::Power => (232, 168),
         Kind::Bluetooth => (232, 178),
+        Kind::Notifications => (232, 240),
     };
     Rect::new(W as i32 - w, H as i32 - h, w, h)
 }
@@ -664,6 +672,11 @@ pub struct CardState {
     pub bluetooth: bluetooth::State,
     pub bt_busy: bool,
     pub bt_error: Option<String>,
+    /// Notification card: the last read of Mako, an in-flight change and the
+    /// reason the last change failed (both msgids).
+    pub notifications: luna_notifications::State,
+    pub notif_busy: bool,
+    pub notif_error: Option<&'static str>,
 }
 
 impl CardState {
@@ -686,6 +699,9 @@ impl CardState {
             bluetooth: bluetooth::State::Loading,
             bt_busy: false,
             bt_error: None,
+            notifications: luna_notifications::State::Loading,
+            notif_busy: false,
+            notif_error: None,
         }
     }
 
@@ -950,6 +966,147 @@ pub fn bluetooth_rows(card: &CardState) -> Vec<MenuRow> {
     rows
 }
 
+// ---- Notifications card -----------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Normal,
+    Muted,
+    Alert,
+}
+
+/// The first status line: what the card knows about the notification host.
+pub fn notifications_headline(card: &CardState) -> (String, Tone) {
+    use luna_notifications::State;
+    if let Some(error) = card.notif_error {
+        return (t(error).into(), Tone::Alert);
+    }
+    if card.notif_busy {
+        return (t("Applying...").into(), Tone::Muted);
+    }
+    match &card.notifications {
+        State::Loading => (t("Reading notifications...").into(), Tone::Muted),
+        State::Unavailable(reason) => (t(reason).into(), Tone::Muted),
+        State::Failed(reason) => (t(reason).into(), Tone::Alert),
+        State::Ready(ready) => {
+            let count = if ready.truncated {
+                format!("{}+", ready.active_count)
+            } else {
+                ready.active_count.to_string()
+            };
+            let text = match ready.active_count {
+                0 => t("No new notifications").into(),
+                1 if !ready.truncated => t("1 new notification").into(),
+                _ => tf("{} new notifications", &[&count]),
+            };
+            (text, Tone::Normal)
+        }
+    }
+}
+
+/// History line: how many earlier notifications Mako still holds, or that
+/// this Mako cannot list its history at all.
+pub fn notifications_history_line(card: &CardState) -> Option<String> {
+    let ready = card.notifications.ready()?;
+    if !ready.history_supported {
+        return Some(t("History is not available in this Mako version").into());
+    }
+    (ready.history_count > 0).then(|| {
+        if ready.history_count == 1 {
+            t("1 earlier notification in history").into()
+        } else {
+            tf(
+                "{} earlier notifications in history",
+                &[&ready.history_count],
+            )
+        }
+    })
+}
+
+/// Why Do Not Disturb cannot be shown or changed (only when Mako did not
+/// report its mode).
+pub fn notifications_dnd_note(card: &CardState) -> Option<String> {
+    match card.notifications.ready()?.dnd {
+        Dnd::Unavailable(DndReason::NoFullSession) => {
+            Some(t("Do Not Disturb needs a full RiceBowl login").into())
+        }
+        Dnd::Unavailable(DndReason::HostUnverified) => {
+            Some(t("Do Not Disturb: notification service not verified").into())
+        }
+        Dnd::Unavailable(DndReason::Unknown) => {
+            Some(t("Do Not Disturb state could not be read").into())
+        }
+        Dnd::On | Dnd::Off => None,
+    }
+}
+
+/// Every status line of the card in reading order, for assistive technology
+/// (the painter draws the same three sources).
+pub fn notifications_status_lines(card: &CardState) -> Vec<String> {
+    let mut lines = vec![notifications_headline(card).0];
+    lines.extend(notifications_history_line(card));
+    lines.extend(notifications_dnd_note(card));
+    lines
+}
+
+/// Rows: the newest notifications (information only), then Do Not Disturb,
+/// Clear all and the link to the full notification center.
+pub fn notifications_rows(card: &CardState) -> Vec<MenuRow> {
+    let ready = card.notifications.ready();
+    let mut rows: Vec<MenuRow> = ready
+        .map(|ready| ready.recent.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            action(
+                ID_NOTIF_ITEM_BASE + index as i32,
+                item.label(),
+                false,
+                false,
+            )
+        })
+        .collect();
+    let idle = !card.notif_busy;
+    let (dnd_label, dnd_enabled, dnd_checked) = match ready.map(|ready| ready.dnd) {
+        Some(Dnd::On) => (t("Do Not Disturb"), idle, true),
+        Some(Dnd::Off) => (t("Do Not Disturb"), idle, false),
+        _ => (t("Do Not Disturb unavailable"), false, false),
+    };
+    rows.push(action(
+        ID_NOTIF_DND,
+        dnd_label.into(),
+        dnd_enabled,
+        dnd_checked,
+    ));
+    let active = ready.map_or(0, |ready| ready.active_count);
+    rows.push(action(
+        ID_NOTIF_CLEAR,
+        if active > 0 {
+            tf("Clear all ({})", &[&active])
+        } else {
+            t("Clear all").into()
+        },
+        active > 0 && idle,
+        false,
+    ));
+    rows.push(action(
+        ID_NOTIF_CENTER,
+        t("Notification Center...").into(),
+        true,
+        false,
+    ));
+    rows
+}
+
+fn notifications_buttons(card: Rect) -> [Rect; 3] {
+    [
+        Rect::new(card.x + 8, card.y + card.h - 84, card.w - 16, 22),
+        Rect::new(card.x + 8, card.y + card.h - 58, card.w - 16, 22),
+        Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22),
+    ]
+}
+
 /// "2 hr 14 min" / "45 min".
 pub fn format_minutes(minutes: u32) -> String {
     if minutes >= 60 {
@@ -1082,6 +1239,21 @@ pub fn hit(kind: Kind, rows: usize, first: usize, x: f64, y: f64) -> Hit {
                 Hit::Row(rows - 1)
             } else {
                 Hit::Inside
+            }
+        }
+        Kind::Notifications => {
+            let card = card_rect(kind);
+            if y < f64::from(card.y + 28) {
+                return if x >= f64::from(card.x + card.w - 32) {
+                    Hit::Close
+                } else {
+                    Hit::Inside
+                };
+            }
+            let buttons = notifications_buttons(card);
+            match buttons.iter().position(|button| button.contains(x, y)) {
+                Some(slot) if rows >= 3 => Hit::Row(rows - 3 + slot),
+                _ => Hit::Inside,
             }
         }
         Kind::Power => {
@@ -1331,6 +1503,7 @@ pub fn paint(canvas: &mut [u8], style: &PanelStyle, view: &View) {
         Kind::Network => paint_network(&mut pen, view),
         Kind::Power => paint_power(&mut pen, view),
         Kind::Bluetooth => paint_bluetooth(&mut pen, view),
+        Kind::Notifications => paint_notifications(&mut pen, view),
     }
 }
 
@@ -1628,6 +1801,90 @@ fn paint_bluetooth(pen: &mut Pen, view: &View) {
         link.x + 2,
         link.y + 5,
         t("Bluetooth Settings"),
+        view.selected + 1 == view.rows.len(),
+    );
+}
+
+fn paint_notifications(pen: &mut Pen, view: &View) {
+    let card = card_rect(Kind::Notifications);
+    frame(pen, card);
+    pen.title_bar(
+        Rect::new(card.x + 2, card.y + 2, card.w - 4, 26),
+        t("Notifications"),
+    );
+    paint_close_button(pen, card.x + card.w - 26, card.y + 7);
+    let width = (card.w - 20) as u32;
+    let tone_color = |tone| match tone {
+        Tone::Normal => INK,
+        Tone::Muted => MUTED,
+        Tone::Alert => RED,
+    };
+    let mut y = card.y + 34;
+    let (headline, tone) = notifications_headline(view.state);
+    for line in wrap_rice_text(&headline, width, 2, pen.style) {
+        pen.text(card.x + 10, y, &line, tone_color(tone));
+        y += 12;
+    }
+    if let Some(history) = notifications_history_line(view.state) {
+        for line in wrap_rice_text(&history, width, 2, pen.style) {
+            pen.text(card.x + 10, y, &line, MUTED);
+            y += 12;
+        }
+    }
+    if let Some(note) = notifications_dnd_note(view.state) {
+        for line in wrap_rice_text(&note, width, 2, pen.style) {
+            pen.text(card.x + 10, y, &line, MUTED);
+            y += 12;
+        }
+    }
+    let ready = view.state.notifications.ready();
+    let earlier = ready.is_some_and(|ready| !ready.recent_active);
+    // Fixed 96 unless a long status wrapped further down (<= 108 keeps the
+    // three rows clear of the buttons at card.h - 84).
+    let list_top = (y + 2).clamp(card.y + 96, card.y + 108);
+    let controls = view.rows.len().saturating_sub(3);
+    for (index, row) in view.rows.iter().take(controls).enumerate() {
+        let row_y = list_top + index as i32 * 16;
+        pen.rect(
+            card.x + 12,
+            row_y + 3,
+            4,
+            4,
+            if earlier { GRAY } else { GREEN },
+        );
+        let label = pen.fit(&row.label, (card.w - 36) as u32);
+        pen.text(
+            card.x + 22,
+            row_y,
+            &label,
+            if earlier { MUTED } else { INK },
+        );
+    }
+    let [dnd, clear, link] = notifications_buttons(card);
+    if let [dnd_row, clear_row, _] = &view.rows[controls..] {
+        paint_xp_button(pen, dnd, "", dnd_row.enabled, view.selected == controls);
+        let checked = matches!(dnd_row.kind, MenuKind::Action { checked: true, .. });
+        pen.checkbox(dnd.x + 8, dnd.y + 4, checked, dnd_row.enabled);
+        let label = pen.fit(&dnd_row.label, (dnd.w - 34) as u32);
+        pen.text(
+            dnd.x + 28,
+            dnd.y + 7,
+            &label,
+            if dnd_row.enabled { INK } else { GRAY },
+        );
+        let clear_label = pen.fit(&clear_row.label, (clear.w - 20) as u32);
+        paint_xp_button(
+            pen,
+            clear,
+            &clear_label,
+            clear_row.enabled,
+            view.selected == controls + 1,
+        );
+    }
+    pen.link(
+        link.x + 2,
+        link.y + 5,
+        t("Notification Center"),
         view.selected + 1 == view.rows.len(),
     );
 }
@@ -2421,6 +2678,285 @@ mod tests {
         assert_eq!(at(&canvas, 5, 5), 0);
         let c = card_rect(Kind::Bluetooth);
         assert_ne!(at(&canvas, c.x as u32 + 3, c.y as u32 + 3), 0);
+    }
+
+    fn ready_notifications(
+        active: usize,
+        history: usize,
+        dnd: Dnd,
+        history_supported: bool,
+    ) -> luna_notifications::State {
+        let item = |name: &str| luna_notifications::Item {
+            app: "make".into(),
+            summary: name.into(),
+        };
+        luna_notifications::State::Ready(luna_notifications::Ready {
+            owner_pid: 4242,
+            active_count: active,
+            history_count: history,
+            history_supported,
+            truncated: false,
+            recent: (0..if active > 0 { active } else { history }
+                .min(luna_notifications::RECENT_ROWS))
+                .map(|n| item(&format!("job {n}")))
+                .collect(),
+            recent_active: active > 0,
+            dnd,
+        })
+    }
+
+    #[test]
+    fn notifications_card_states_are_honest_and_rows_follow_the_host() {
+        let mut card = CardState::new(Kind::Notifications);
+        // Loading: nothing is claimed, nothing can be changed.
+        assert_eq!(
+            notifications_headline(&card),
+            ("Reading notifications...".into(), Tone::Muted)
+        );
+        // Two information rows + the three controls fill the five rows the
+        // tray menu exposes to assistive technology.
+        assert!(luna_notifications::RECENT_ROWS + 3 <= tray::POPUP_ROWS);
+        assert_eq!(
+            notifications_status_lines(&card),
+            ["Reading notifications..."]
+        );
+        let rows = notifications_rows(&card);
+        assert_eq!(
+            rows.iter().map(|row| row.id).collect::<Vec<_>>(),
+            [ID_NOTIF_DND, ID_NOTIF_CLEAR, ID_NOTIF_CENTER]
+        );
+        assert!(!rows[0].enabled && !rows[1].enabled && rows[2].enabled);
+        assert_eq!(rows[0].label, "Do Not Disturb unavailable");
+        // No host: a named, muted reason, not an empty-looking list.
+        card.notifications =
+            luna_notifications::State::Unavailable("No RiceBowl notification service found");
+        assert_eq!(
+            notifications_headline(&card),
+            ("No RiceBowl notification service found".into(), Tone::Muted)
+        );
+        assert!(notifications_history_line(&card).is_none());
+        // A failed read is an alert, never "0 notifications".
+        card.notifications = luna_notifications::State::Failed("Notifications could not be read");
+        assert_eq!(notifications_headline(&card).1, Tone::Alert);
+        // Ready with Do Not Disturb as Mako reports it.
+        card.notifications = ready_notifications(2, 5, Dnd::On, true);
+        assert_eq!(
+            notifications_headline(&card),
+            ("2 new notifications".into(), Tone::Normal)
+        );
+        assert_eq!(
+            notifications_history_line(&card).as_deref(),
+            Some("5 earlier notifications in history")
+        );
+        let rows = notifications_rows(&card);
+        assert_eq!(rows.len(), 2 + 3);
+        assert!(rows[..2].iter().all(|row| !row.enabled));
+        let (dnd, clear, center) = (&rows[2], &rows[3], &rows[4]);
+        assert!(dnd.enabled && matches!(dnd.kind, MenuKind::Action { checked: true, .. }));
+        assert_eq!(clear.label, "Clear all (2)");
+        assert!(clear.enabled && center.enabled);
+        card.notifications = ready_notifications(1, 0, Dnd::Off, true);
+        assert_eq!(notifications_headline(&card).0, "1 new notification");
+        assert!(notifications_history_line(&card).is_none());
+        assert!(matches!(
+            notifications_rows(&card)[1].kind,
+            MenuKind::Action { checked: false, .. }
+        ));
+        // Nothing active: Clear all has nothing to do and says so.
+        card.notifications = ready_notifications(0, 3, Dnd::Off, true);
+        assert_eq!(notifications_headline(&card).0, "No new notifications");
+        let rows = notifications_rows(&card);
+        assert_eq!(rows[rows.len() - 2].label, "Clear all");
+        assert!(!rows[rows.len() - 2].enabled);
+        // Do Not Disturb Mako could not report is shown as unavailable with
+        // its reason, not as "off".
+        for (reason, note) in [
+            (
+                DndReason::NoFullSession,
+                "Do Not Disturb needs a full RiceBowl login",
+            ),
+            (
+                DndReason::HostUnverified,
+                "Do Not Disturb: notification service not verified",
+            ),
+            (DndReason::Unknown, "Do Not Disturb state could not be read"),
+        ] {
+            card.notifications = ready_notifications(1, 0, Dnd::Unavailable(reason), true);
+            assert_eq!(notifications_dnd_note(&card).as_deref(), Some(note));
+            let rows = notifications_rows(&card);
+            let dnd = &rows[rows.len() - 3];
+            assert!(!dnd.enabled && dnd.label == "Do Not Disturb unavailable");
+        }
+        // An older Mako without a history list is stated, not shown as empty.
+        card.notifications = ready_notifications(1, 0, Dnd::Off, false);
+        assert_eq!(
+            notifications_history_line(&card).as_deref(),
+            Some("History is not available in this Mako version")
+        );
+        // A change in flight disables every control; a failure is red.
+        card.notifications = ready_notifications(1, 0, Dnd::Off, true);
+        card.notif_busy = true;
+        assert_eq!(notifications_headline(&card).0, "Applying...");
+        let rows = notifications_rows(&card);
+        assert!(rows[rows.len() - 3..rows.len() - 1]
+            .iter()
+            .all(|row| !row.enabled));
+        card.notif_busy = false;
+        card.notif_error = Some("Notifications could not be cleared");
+        assert_eq!(
+            notifications_headline(&card),
+            ("Notifications could not be cleared".into(), Tone::Alert)
+        );
+    }
+
+    #[test]
+    fn notifications_card_hits_map_to_the_three_controls() {
+        let card = card_rect(Kind::Notifications);
+        let buttons = notifications_buttons(card);
+        let centre = |r: Rect| (f64::from(r.x + r.w / 2), f64::from(r.y + r.h / 2));
+        // 2 information rows + 3 controls.
+        for (slot, button) in buttons.iter().enumerate() {
+            let (x, y) = centre(*button);
+            assert_eq!(hit(Kind::Notifications, 5, 0, x, y), Hit::Row(2 + slot));
+        }
+        // No information rows at all.
+        let (x, y) = centre(buttons[0]);
+        assert_eq!(hit(Kind::Notifications, 3, 0, x, y), Hit::Row(0));
+        assert_eq!(
+            hit(
+                Kind::Notifications,
+                3,
+                0,
+                f64::from(card.x + card.w - 10),
+                f64::from(card.y + 10)
+            ),
+            Hit::Close
+        );
+        assert_eq!(
+            hit(
+                Kind::Notifications,
+                3,
+                0,
+                f64::from(card.x + 20),
+                f64::from(card.y + 60)
+            ),
+            Hit::Inside
+        );
+        assert_eq!(hit(Kind::Notifications, 3, 0, 2.0, 2.0), Hit::Outside);
+    }
+
+    #[test]
+    fn notifications_card_paints_each_state_inside_its_corner() {
+        use crate::ui_language::{set_test_session, Language};
+        for language in [Language::English, Language::German] {
+            set_test_session(language);
+            let states = [
+                luna_notifications::State::Loading,
+                luna_notifications::State::Unavailable("No RiceBowl notification service found"),
+                luna_notifications::State::Failed("Notification service sent unreadable data"),
+                ready_notifications(3, 7, Dnd::On, true),
+                ready_notifications(0, 2, Dnd::Unavailable(DndReason::NoFullSession), false),
+            ];
+            let mut painted = Vec::new();
+            for state in states {
+                let mut card = CardState::new(Kind::Notifications);
+                card.notifications = state;
+                let rows = notifications_rows(&card);
+                let view = View {
+                    state: &card,
+                    rows: &rows,
+                    selected: rows.len() - 1,
+                    first: 0,
+                    volume: None,
+                    muted: false,
+                    network_status: String::new(),
+                    wifi_radio: WifiRadio::Disabled,
+                };
+                let canvas = render(&view);
+                // Transparent outside the card, painted frame inside it.
+                assert_eq!(at(&canvas, 5, 5), 0);
+                let c = card_rect(Kind::Notifications);
+                assert_ne!(at(&canvas, c.x as u32 + 3, c.y as u32 + 3), 0);
+                painted.push(canvas);
+            }
+            // Every state is visibly distinct from the others.
+            for (a, left) in painted.iter().enumerate() {
+                for right in &painted[a + 1..] {
+                    assert_ne!(left, right);
+                }
+            }
+        }
+        set_test_session(Language::English);
+    }
+
+    /// Every fixed line of the notification card fits whole (no ellipsis, no
+    /// overflow) in English and German, with the real Luna face.
+    #[test]
+    fn notifications_card_texts_fit_whole_in_english_and_german() {
+        use crate::ui_language::{set_test_session, Language};
+        let mut style = luna();
+        style.native_art = Some(
+            crate::style_art::load(style.artwork.as_ref().unwrap(), style.font_scale).unwrap(),
+        );
+        let card = card_rect(Kind::Notifications);
+        let text_width = (card.w - 20) as u32;
+        let button_width = (card.w - 16 - 34) as u32;
+        let mut lines: Vec<(String, u32, usize)> = Vec::new();
+        for language in [Language::English, Language::German] {
+            set_test_session(language);
+            let mut cards = Vec::new();
+            for state in [
+                luna_notifications::State::Loading,
+                luna_notifications::State::Unavailable("No RiceBowl notification service found"),
+                luna_notifications::State::Unavailable("Notification service is not reachable"),
+                luna_notifications::State::Unavailable("RiceBowl command not found"),
+                luna_notifications::State::Failed("Notification service sent unreadable data"),
+                luna_notifications::State::Failed("Notification service restarted; open again"),
+                luna_notifications::State::Failed("Notifications could not be read"),
+                ready_notifications(12, 30, Dnd::On, true),
+                ready_notifications(0, 0, Dnd::Unavailable(DndReason::HostUnverified), false),
+                ready_notifications(1, 1, Dnd::Unavailable(DndReason::NoFullSession), true),
+                ready_notifications(1, 1, Dnd::Unavailable(DndReason::Unknown), true),
+            ] {
+                let mut c = CardState::new(Kind::Notifications);
+                c.notifications = state;
+                cards.push(c);
+            }
+            for error in [
+                "Do Not Disturb changed meanwhile; check again",
+                "The change was not confirmed; check again",
+                "Do Not Disturb could not be changed",
+                "Notifications could not be cleared",
+            ] {
+                let mut c = CardState::new(Kind::Notifications);
+                c.notifications = ready_notifications(2, 2, Dnd::Off, true);
+                c.notif_error = Some(error);
+                cards.push(c);
+            }
+            for c in &cards {
+                lines.push((notifications_headline(c).0, text_width, 2));
+                lines.extend(notifications_history_line(c).map(|l| (l, text_width, 2)));
+                lines.extend(notifications_dnd_note(c).map(|l| (l, text_width, 2)));
+                for row in notifications_rows(c).iter().rev().take(3) {
+                    lines.push((row.label.clone(), button_width, 1));
+                }
+            }
+            for (text, width, max_lines) in &lines {
+                let wrapped = wrap_rice_text(text, *width, *max_lines, &style);
+                assert!(
+                    !wrapped.is_empty() && wrapped.iter().all(|line| !line.ends_with('…')),
+                    "{language:?}: {text:?} was elided: {wrapped:?}"
+                );
+                assert!(
+                    wrapped
+                        .iter()
+                        .all(|line| rice_text_width(line, &style) <= *width),
+                    "{language:?}: {text:?} overflows: {wrapped:?}"
+                );
+            }
+            lines.clear();
+        }
+        set_test_session(Language::English);
     }
 
     #[test]

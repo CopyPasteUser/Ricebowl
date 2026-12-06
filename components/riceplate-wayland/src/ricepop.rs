@@ -938,6 +938,20 @@ fn cli_failure(mutating: bool) -> &'static str {
 }
 
 fn call_cli(arguments: &[&str], private_input: Option<&[u8]>) -> Result<Vec<u8>, &'static str> {
+    match call_cli_raw(arguments, private_input)? {
+        (true, output) => Ok(output),
+        (false, _) => Err(cli_failure(private_input.is_some())),
+    }
+}
+
+/// Like [`call_cli`], but a non-zero exit is handed back with its (bounded)
+/// stdout instead of being flattened: the bridge prints a machine-readable
+/// `{"ok": false, "error": {"code": ...}}` there, and the Luna notification
+/// card needs that code to tell "no notification service" from "failed".
+pub(crate) fn call_cli_raw(
+    arguments: &[&str],
+    private_input: Option<&[u8]>,
+) -> Result<(bool, Vec<u8>), &'static str> {
     if private_input.is_some_and(|bytes| bytes.is_empty() || bytes.len() > MAX_PRIVATE_MUTATION) {
         return Err("RicePop private action snapshot too large");
     }
@@ -992,10 +1006,10 @@ fn call_cli(arguments: &[&str], private_input: Option<&[u8]>) -> Result<Vec<u8>,
         .join()
         .map_err(|_| cli_failure(private_input.is_some()))?
         .map_err(|_| cli_failure(private_input.is_some()))?;
-    if !success || output.len() > MAX_RESPONSE as usize {
+    if output.len() > MAX_RESPONSE as usize {
         return Err(cli_failure(private_input.is_some()));
     }
-    Ok(output)
+    Ok((success, output))
 }
 
 pub fn run(request: &Request) -> Result<Snapshot, &'static str> {

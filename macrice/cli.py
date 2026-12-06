@@ -79,7 +79,7 @@ def parser() -> argparse.ArgumentParser:
         "creator-live-status", "creator-live-apply", "creator-live-restore", "creator-live-recovery",
         "display-refresh", "display-confirm",
         "pack-export", "pack-inspect", "pack-preflight", "pack-import", "pack-recover", "asset-import", "notifications", "notifications-owned", "notification-dismiss",
-        "notification-invoke", "notification-dnd",
+        "notification-invoke", "notification-dnd", "notification-card", "notification-clear",
         "settings",
         "audio-devices", "audio-default",
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
@@ -494,14 +494,20 @@ def main(argv: list[str] | None = None) -> int:
                 launch_display_confirmation(args.display_token)
                 return 0
             if args.action in ("notifications", "notifications-owned", "notification-dismiss",
-                               "notification-invoke", "notification-dnd"):
+                               "notification-invoke", "notification-dnd",
+                               "notification-card", "notification-clear"):
                 if args.nested or args.recipe or args.panel != "waybar" or not args.json:
                     raise ValueError("RicePop notification commands require --json and no session options")
                 if args.action in ("notification-dismiss", "notification-invoke") and args.notification_id is None:
                     raise ValueError("Notification mutations require --notification-id")
                 if args.action == "notification-invoke" and args.action_key is None:
                     raise ValueError("de notification-invoke requires --action-key")
-                if args.snapshot_stdin != (args.expected_owner_pid is not None):
+                if args.action == "notification-clear":
+                    # Clear-all targets the whole active list, so there is no
+                    # per-row snapshot; the owner guard alone pins the host.
+                    if args.snapshot_stdin or args.expected_owner_pid is None:
+                        raise ValueError("de notification-clear requires --expected-owner-pid only")
+                elif args.snapshot_stdin != (args.expected_owner_pid is not None):
                     raise ValueError("Native RicePop snapshot and owner guard must be provided together")
                 if args.snapshot_stdin and args.action not in (
                         "notification-dismiss", "notification-invoke"):
@@ -511,8 +517,9 @@ def main(argv: list[str] | None = None) -> int:
                 if args.action == "notification-dnd" and args.expect_dnd and not args.dnd:
                     raise ValueError("--expect-dnd only applies to a DND mutation")
                 from .de.notifications import (NotificationBridgeError, decode_gui_snapshot,
-                                               dismiss, dnd_status, inspect, inspect_owned,
-                                               invalid, invoke, set_dnd)
+                                               dismiss, dismiss_all, dnd_status, inspect,
+                                               inspect_card, inspect_owned, invalid, invoke,
+                                               set_dnd)
                 try:
                     expected = (decode_gui_snapshot(sys.stdin.buffer.read(8193))
                                 if args.snapshot_stdin else None)
@@ -520,6 +527,10 @@ def main(argv: list[str] | None = None) -> int:
                         result = inspect()
                     elif args.action == "notifications-owned":
                         result = inspect_owned()
+                    elif args.action == "notification-card":
+                        result = inspect_card()
+                    elif args.action == "notification-clear":
+                        result = dismiss_all(expected_owner_pid=args.expected_owner_pid)
                     elif args.action == "notification-dismiss":
                         result = dismiss(args.notification_id, expected=expected,
                                          expected_owner_pid=args.expected_owner_pid)
@@ -533,6 +544,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(json.dumps(invalid(error,
                                              attempted_dismiss=args.action == "notification-dismiss",
                                              attempted_invoke=args.action == "notification-invoke",
+                                             attempted_clear=args.action == "notification-clear",
                                              attempted_dnd=args.action == "notification-dnd" and
                                              bool(args.dnd)), indent=2))
                     return 2

@@ -34,6 +34,7 @@ fn available(style: &PanelStyle, width: u32, task_count: usize, tray_count: usiz
             | Widget::Battery
             | Widget::Bluetooth
             | Widget::Keyboard
+            | Widget::Notifications
                 if style.id == "xp-luna-columns" =>
             {
                 targets.push(Target::Status(item.widget))
@@ -132,6 +133,42 @@ pub fn reveal(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_notification_bell_is_keyboard_reachable_before_the_other_status_icons() {
+        let mut style = crate::recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        assert!(!available(&style, 1366, 2, 0).contains(&Target::Status(Widget::Notifications)));
+        crate::luna_taskbar::insert_notifications_icon(&mut style);
+        for width in [800, 1024, 1366] {
+            let sequence = available(&style, width, 2, 0);
+            let bell = sequence
+                .iter()
+                .position(|target| *target == Target::Status(Widget::Notifications))
+                .unwrap_or_else(|| panic!("no bell at {width}"));
+            let next = sequence[bell + 1..]
+                .iter()
+                .find(|target| matches!(target, Target::Status(_) | Target::Clock));
+            assert!(
+                next.is_some(),
+                "the bell is not the last control at {width}"
+            );
+            assert_eq!(
+                advance(
+                    &style,
+                    width,
+                    2,
+                    Some(Target::Status(Widget::Notifications)),
+                    1,
+                    0
+                ),
+                sequence.get(bell + 1).copied()
+            );
+        }
+    }
 
     #[test]
     fn xp_luna_status_icons_are_keyboard_reachable_in_compact_panel() {

@@ -46,6 +46,7 @@ mod luna_dialog;
 mod luna_dim;
 mod luna_keyboard;
 mod luna_live_prefs;
+mod luna_notifications;
 mod luna_places;
 mod luna_popups;
 mod luna_start;
@@ -143,6 +144,12 @@ enum StatusEvent {
     Bluetooth {
         state: bluetooth::State,
         error: Option<String>,
+    },
+    /// The notification card was read (or changed and read back). `error`
+    /// is the msgid of why a requested change failed.
+    Notifications {
+        state: luna_notifications::State,
+        error: Option<&'static str>,
     },
     /// A Fn key (mic mute, media, Bluetooth) finished; shows its notice.
     Key(media_keys::Outcome),
@@ -610,6 +617,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(state) = keyboard.as_ref() {
         luna_taskbar::insert_keyboard_indicator(&mut recipe);
         recipe.keyboard_label = Some(luna_keyboard::label(&state.active));
+    }
+    // The notification-area bell opens the notification card. It needs the
+    // Start menu's "Notifications" row (the card's link to the full center),
+    // so a Luna recipe without that row gets no bell.
+    if recipe.id == "xp-luna-columns"
+        && std::env::var_os("RICEBOWL_LUNA_NOTIFICATION_ICON").is_none_or(|value| value != "0")
+        && recipe.menu.as_ref().is_some_and(|menu| {
+            menu.groups
+                .iter()
+                .any(|group| group.actions.iter().any(|action| action == "notifications"))
+        })
+    {
+        luna_taskbar::insert_notifications_icon(&mut recipe);
     }
     // The unfiltered layout, so a live Quick Launch change can restore it.
     let full_layout = (recipe.sections.clone(), recipe.compact.clone());
@@ -1522,6 +1542,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                         }
                         StatusEvent::Bluetooth { state, error } => {
                             app.apply_bluetooth(state, error);
+                            return;
+                        }
+                        StatusEvent::Notifications { state, error } => {
+                            app.apply_notifications(state, error);
                             return;
                         }
                         StatusEvent::Key(outcome) => {
@@ -4342,6 +4366,7 @@ impl RicePlate {
                     ),
                     None => ui_language::t("Keyboard layout").to_owned(),
                 },
+                Widget::Notifications => ui_language::t("Notifications").to_owned(),
                 _ => return None,
             },
             panel_tooltip::Target::Tray(slot) => {
@@ -7238,6 +7263,13 @@ impl RicePlate {
                             opens_menu.then_some(Target::Status(placed.widget)),
                         );
                     }
+                    Widget::Notifications => model.add(
+                        base + 10,
+                        base,
+                        AccessibleRole::Button,
+                        ui_language::t("Notifications").to_owned(),
+                        Some(Target::Status(Widget::Notifications)),
+                    ),
                     Widget::Keyboard => model.add(
                         base + 9,
                         base,
@@ -8175,6 +8207,25 @@ impl RicePlate {
                     row.selectable().then_some(Target::TrayMenuRow(index)),
                 );
             }
+            // The notification card's state lines (reading, unavailable, the
+            // counts, why Do Not Disturb is unknown) are not rows, so they
+            // are separate labels: a screen reader gets the same facts.
+            if self.luna_status_widget == Some(Widget::Notifications) {
+                if let Some(card) = self.luna_card.as_ref() {
+                    for (index, line) in luna_popups::notifications_status_lines(card)
+                        .into_iter()
+                        .enumerate()
+                    {
+                        model.add(
+                            51_950 + index as u64,
+                            51_000,
+                            AccessibleRole::Label,
+                            line,
+                            None,
+                        );
+                    }
+                }
+            }
             model.add(
                 51_900,
                 51_000,
@@ -8266,6 +8317,7 @@ impl RicePlate {
                                 Widget::Audio => 6,
                                 Widget::Bluetooth => 8,
                                 Widget::Keyboard => 9,
+                                Widget::Notifications => 10,
                                 _ => 7,
                             }
                         }
@@ -11618,6 +11670,20 @@ impl RicePlate {
                 luna_keyboard::rows(state, ui_language::t("Keyboard Settings...").into()),
             ));
         }
+        if widget == Widget::Notifications {
+            let fallback;
+            let card = match card {
+                Some(card) => card,
+                None => {
+                    fallback = luna_popups::CardState::new(luna_popups::Kind::Notifications);
+                    &fallback
+                }
+            };
+            return Some((
+                ui_language::t("Notifications"),
+                luna_popups::notifications_rows(card),
+            ));
+        }
         luna_status_rows(widget, &self.system_status, &self.power, card, |action| {
             self.control_feedback(action)
         })
@@ -11648,6 +11714,9 @@ impl RicePlate {
             Widget::Network => Some(luna_popups::CardState::new(luna_popups::Kind::Network)),
             Widget::Battery => Some(luna_popups::CardState::new(luna_popups::Kind::Power)),
             Widget::Bluetooth => Some(luna_popups::CardState::new(luna_popups::Kind::Bluetooth)),
+            Widget::Notifications => Some(luna_popups::CardState::new(
+                luna_popups::Kind::Notifications,
+            )),
             _ => None,
         };
         if let Some(card) = card
@@ -11718,6 +11787,19 @@ impl RicePlate {
                 card.bluetooth = bluetooth::State::Unavailable(
                     ui_language::t("Status service not running").into(),
                 );
+            }
+            // One read when the card opens; never repeated on a timer.
+            (luna_popups::Kind::Notifications, Some(sender)) => {
+                std::thread::spawn(move || {
+                    let _ = sender.send(StatusEvent::Notifications {
+                        state: luna_notifications::read(),
+                        error: None,
+                    });
+                });
+            }
+            (luna_popups::Kind::Notifications, None) => {
+                card.notifications =
+                    luna_notifications::State::Unavailable("Status service not running");
             }
             _ => {}
         }
@@ -11855,6 +11937,101 @@ impl RicePlate {
         }
         self.redraw_widgets();
         self.refresh_luna_status_menu();
+    }
+
+    fn apply_notifications(
+        &mut self,
+        state: luna_notifications::State,
+        error: Option<&'static str>,
+    ) {
+        if let Some(card) = self
+            .luna_card
+            .as_mut()
+            .filter(|c| c.kind == luna_popups::Kind::Notifications)
+        {
+            card.notifications = state;
+            card.notif_busy = false;
+            card.notif_error = error;
+        }
+        self.refresh_luna_status_menu();
+    }
+
+    /// Toggle Do Not Disturb from the card: compare-and-set against the state
+    /// the card showed, then read Mako again so the card shows what it holds.
+    fn toggle_dnd_from_card(&mut self) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        let Some(card) = self.luna_card.as_mut() else {
+            return;
+        };
+        let current = card.notifications.ready().map(|ready| ready.dnd);
+        let enable = match current {
+            Some(luna_notifications::Dnd::Off) => true,
+            Some(luna_notifications::Dnd::On) => false,
+            _ => return,
+        };
+        if card.notif_busy {
+            return;
+        }
+        card.notif_busy = true;
+        card.notif_error = None;
+        std::thread::spawn(move || {
+            let error = luna_notifications::set_dnd(enable).err();
+            let _ = sender.send(StatusEvent::Notifications {
+                state: luna_notifications::read(),
+                error,
+            });
+        });
+        self.refresh_luna_status_menu();
+    }
+
+    /// Dismiss every active notification of the host the card was read from
+    /// (they stay in Mako's history), then read Mako again.
+    fn clear_from_card(&mut self) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        let Some(card) = self.luna_card.as_mut() else {
+            return;
+        };
+        let Some(owner) = card
+            .notifications
+            .ready()
+            .filter(|ready| ready.active_count > 0)
+            .map(|ready| ready.owner_pid)
+        else {
+            return;
+        };
+        if card.notif_busy {
+            return;
+        }
+        card.notif_busy = true;
+        card.notif_error = None;
+        std::thread::spawn(move || {
+            let error = luna_notifications::clear_all(owner).err();
+            let _ = sender.send(StatusEvent::Notifications {
+                state: luna_notifications::read(),
+                error,
+            });
+        });
+        self.refresh_luna_status_menu();
+    }
+
+    /// The card's link: the full inbox (active, earlier, details, actions) on
+    /// the Start surface, exactly as the Start menu's Notifications row.
+    fn open_notification_center(&mut self, qh: &QueueHandle<Self>) {
+        self.set_tray_popup_visible(false, qh);
+        let Some(target) = self
+            .menu_layer
+            .as_ref()
+            .map(|menu| menu.surface.wl_surface().clone())
+        else {
+            return;
+        };
+        self.show_menu_at(target, qh);
+        self.arm_menu_focus_check();
+        self.request_notifications(NotificationIntent::Refresh, qh);
     }
 
     fn toggle_bluetooth_from_card(&mut self) {
@@ -12251,7 +12428,7 @@ impl RicePlate {
                         }
                     }
                 }
-                luna_popups::Kind::Bluetooth => {}
+                luna_popups::Kind::Bluetooth | luna_popups::Kind::Notifications => {}
                 luna_popups::Kind::Network => {
                     let steps = if vertical.discrete != 0 {
                         vertical.discrete
@@ -12358,7 +12535,7 @@ impl RicePlate {
                 self.redraw_tray_popup();
                 true
             }
-            Kind::Power | Kind::Bluetooth => false,
+            Kind::Power | Kind::Bluetooth | Kind::Notifications => false,
         }
     }
 
@@ -12403,6 +12580,11 @@ impl RicePlate {
                 }
             }
             luna_popups::ID_BT_TOGGLE => self.toggle_bluetooth_from_card(),
+            luna_popups::ID_NOTIF_DND => self.toggle_dnd_from_card(),
+            luna_popups::ID_NOTIF_CLEAR => self.clear_from_card(),
+            luna_popups::ID_NOTIF_CENTER => self.open_notification_center(qh),
+            id if (luna_popups::ID_NOTIF_ITEM_BASE..luna_popups::ID_NOTIF_ITEM_BASE + 8)
+                .contains(&id) => {}
             luna_popups::ID_BT_LINK => {
                 self.set_tray_popup_visible(false, qh);
                 self.launch_luna_settings("bluetooth");
@@ -13621,6 +13803,17 @@ fn paint_panel_pointer(
                         style,
                     );
                 }
+            }
+            Widget::Notifications => {
+                panel_chrome::status_icon(
+                    canvas,
+                    width,
+                    height,
+                    placed.x,
+                    placed.width,
+                    placed.widget,
+                    false,
+                );
             }
             Widget::Bluetooth if style.id == "xp-luna-columns" => {
                 // Present only with a real adapter; dimmed with a badge when off.
@@ -22733,6 +22926,119 @@ mod tests {
         )
         .iter()
         .any(|p| p.widget == Widget::Keyboard));
+    }
+
+    #[test]
+    fn luna_notification_bell_is_leftmost_hit_testable_and_moves_no_other_icon() {
+        let mut luna = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        let width = 1366;
+        let before = recipe::layout(&luna, width, 2);
+        assert!(!before.iter().any(|p| p.widget == Widget::Notifications));
+        luna_taskbar::insert_keyboard_indicator(&mut luna);
+        let with_keyboard = recipe::layout(&luna, width, 2);
+        luna_taskbar::insert_notifications_icon(&mut luna);
+        luna_taskbar::insert_notifications_icon(&mut luna); // idempotent
+        let placed = recipe::layout(&luna, width, 2);
+        let bells: Vec<_> = placed
+            .iter()
+            .filter(|p| p.widget == Widget::Notifications)
+            .collect();
+        assert_eq!(bells.len(), 1);
+        let bell = *bells[0];
+        // Leftmost of the notification area: left of every other status icon,
+        // the tray and the clock; those keep their exact positions.
+        for item in &with_keyboard {
+            if matches!(
+                item.widget,
+                Widget::Network
+                    | Widget::Audio
+                    | Widget::Battery
+                    | Widget::Bluetooth
+                    | Widget::Keyboard
+                    | Widget::Tray
+                    | Widget::Clock
+            ) {
+                assert!(bell.x + bell.width <= item.x, "bell is left of {item:?}");
+                let moved = placed
+                    .iter()
+                    .find(|p| p.widget == item.widget)
+                    .expect("widget still placed");
+                assert_eq!((moved.x, moved.width), (item.x, item.width), "{item:?}");
+            }
+        }
+        assert_eq!(bell.width, 28);
+        assert_eq!(
+            recipe::hit(f64::from(bell.x + 4), width, 2, 0, &luna),
+            Some(Hit::Status(Widget::Notifications))
+        );
+        // A Quick Launch toggle (restoring from the injected full layout) keeps it.
+        let full = (luna.sections.clone(), luna.compact.clone());
+        luna_taskbar::set_quick_launch(&mut luna, &full, false);
+        assert!(recipe::layout(&luna, width, 2)
+            .iter()
+            .any(|p| p.widget == Widget::Notifications));
+        // It is a real, focusable status control with a name for assistive tech.
+        assert_eq!(
+            panel_tooltip::text_in(
+                ui_language::Language::German,
+                panel_tooltip::Target::Status(Widget::Notifications),
+                Local::now().date_naive()
+            ),
+            "Benachrichtigungen"
+        );
+        // The glyph is drawn: the same panel without it differs.
+        let paint = |style: &PanelStyle| {
+            let mut canvas = vec![0; (width * style.height * 4) as usize];
+            paint_panel(
+                &mut canvas,
+                width,
+                style.height,
+                style,
+                &[],
+                "12:00",
+                &PowerStatus::NotPresent,
+                &SystemStatus::default(),
+                &tray::State::default(),
+                0,
+                None,
+                None,
+                None,
+            );
+            canvas
+        };
+        let with_bell = paint(&luna);
+        let mut plain = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        luna_taskbar::insert_keyboard_indicator(&mut plain);
+        assert_ne!(with_bell, paint(&plain));
+        let row = (bell.x + 14, luna.height / 2);
+        let at = |canvas: &[u8], x: u32, y: u32| {
+            let i = ((y * width + x) * 4) as usize;
+            u32::from_le_bytes(canvas[i..i + 4].try_into().unwrap())
+        };
+        assert_ne!(
+            at(&with_bell, row.0, row.1),
+            at(&paint(&plain), row.0, row.1)
+        );
+        // Other rices never get the bell.
+        assert!(!recipe::layout(
+            &recipe::parse(
+                include_str!("../../../examples/wayland/xp-luna.json"),
+                Some("xp-luna")
+            )
+            .unwrap(),
+            width,
+            2
+        )
+        .iter()
+        .any(|p| p.widget == Widget::Notifications));
     }
 
     #[test]
