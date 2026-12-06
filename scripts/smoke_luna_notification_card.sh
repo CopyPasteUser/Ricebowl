@@ -120,12 +120,19 @@ dbus-run-session -- sh -eu -c '
     # shellcheck disable=SC2086
     env $CARD_PLATE_ENV "$native" --recipe "$runtime/luna.json" >"$runtime/native.log" 2>&1 &
     plate=$!
-    count=0
-    while [ "$count" -lt 50 ] && [ ! -S "$runtime/riceplate-luna-desktop.sock" ]; do
+    if [ "$CARD_VARIANT" = nested ]; then
+        # A nested session keeps its desktop socket elsewhere: give the panel a
+        # fixed moment and require that it is still running.
+        sleep 4
         kill -0 "$plate" 2>/dev/null || { sed -n "1,100p" "$runtime/native.log" >&2; exit 1; }
-        count=$((count + 1)); sleep 0.2
-    done
-    test -S "$runtime/riceplate-luna-desktop.sock" || exit 1
+    else
+        count=0
+        while [ "$count" -lt 50 ] && [ ! -S "$runtime/riceplate-luna-desktop.sock" ]; do
+            kill -0 "$plate" 2>/dev/null || { sed -n "1,100p" "$runtime/native.log" >&2; exit 1; }
+            count=$((count + 1)); sleep 0.2
+        done
+        test -S "$runtime/riceplate-luna-desktop.sock" || { echo "no Luna desktop socket" >&2; exit 1; }
+    fi
     sleep 1.5
     CARD_ROOT=$root CARD_RUNTIME=$runtime CARD_CLICKER=$clicker CARD_OUT=$out \
     CARD_MAKO_CONFIG="$root/macrice/de/resources/mako.conf" \

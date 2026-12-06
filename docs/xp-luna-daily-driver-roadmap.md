@@ -1204,8 +1204,41 @@ guess. Items marked *owner* need a repository-owner decision.
     themselves (rebind). Note from the 0.7.2 run: an open Start menu keeps
     keyboard focus there, so no window is the active view and a snap chord does
     nothing until Start is closed.
-13. **No notification history (M).** A missed balloon is gone; Mako history is
-    only a read-only CLI bridge (`catalog.py:375`).
+13. **No notification history (M), corrected and partly fixed 6 December.** The
+    audit line was stale: the Start "Notifications" row already opens the native
+    RicePop inbox (Active / Past tabs, detail, per-row dismiss, owner-guarded;
+    `ricepop.rs`), so history existed but was reachable only from Start, had no
+    Do Not Disturb state and no Clear all. Added: a **notification-area bell**
+    (leftmost icon, original brass glyph, injected like the layout indicator so
+    no other icon moves; `RICEBOWL_LUNA_NOTIFICATION_ICON=0` opts out) that opens
+    a native XP card, read **once when it opens** (no poller, no new daemon;
+    one `ricebowl de notification-card` call on a worker thread, state dropped
+    when the card closes). The card shows loading, "no RiceBowl notification
+    service" (named, not an empty list), failed reads in red, the real count of
+    new notifications, the newest two, the number held in Mako history, a
+    **Do Not Disturb** check row that is Mako's real `ricebowl-do-not-disturb`
+    mode (compare-and-set, then read back), **Clear all (N)** (one
+    `makoctl dismiss --all` guarded by the owner PID; Mako cannot erase its
+    history, so only the active list is cleared and the notices stay in Past)
+    and a link to the full center. Version differences are queried, not assumed:
+    a Mako without `ListHistory` says "History is not available in this Mako
+    version"; Mako 1.8's `makoctl` is a shell script that needs `jq`, so without
+    it Do Not Disturb is shown unavailable with that reason (Mako 1.10+ has a C
+    `makoctl`); outside a full RiceBowl login (nested/private bus) it says
+    "needs a full RiceBowl login". English and German through `ui_language.rs`;
+    AT-SPI exposes the status lines and rows; keyboard: the bell joins the
+    panel's Tab order (unit-tested; opening it from the keyboard is not in the
+    smoke, which opens it with the pointer), and inside the card Up/Down + Enter
+    operate Do Not Disturb and Clear all (smoke-verified on both Mako versions).
+    Local CI step `luna-notification-card`
+    (labwc 0.7.1; Mako 1.8 and the source-locked 1.11; real pointer, wtype,
+    AT-SPI, effects checked on the real Mako); captures in
+    `docs/evidence/luna-notification-history-20261206/`. Not done: the card
+    opens above the tray, but "Notification Center" still opens the old
+    Start-position inbox (labwc layer anchoring, not moved); no per-notification
+    detail in the card; the center keeps its existing 3 s refresh lease while
+    open (existing behaviour); labwc 0.7.2, a physical keyboard/hardware pass and
+    Orca speech are not verified.
 14. **No taskbar window previews (M); Switch User absent by design (M);**
     minimize/maximize animations are a labwc 0.7 platform limit.
 15. **Hard-wired helpers (S).** `foot`/`fuzzel` are bound directly and are hard
