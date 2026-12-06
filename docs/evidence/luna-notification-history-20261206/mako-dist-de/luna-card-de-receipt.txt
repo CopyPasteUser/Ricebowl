@@ -1,0 +1,2 @@
+PASS: de: no host named in German
+PASS: de: counts, Do Not Disturb (or its named unavailability), Clear all and the center link are German

@@ -1,0 +1,9 @@
+PASS: bell: painted in the notification area and exposed as a named button
+PASS: no notification host: the card says so, Do Not Disturb unavailable, nothing to clear
+PASS: empty: 'No new notifications' (Do Not Disturb state not readable on this Mako)
+PASS: Do Not Disturb on a Mako whose makoctl needs jq (absent here): named reason, control inert. NOT EXERCISED on this Mako: real DND set/clear/readback (see the Mako 1.11 run)
+PASS: three notifications: '3 new notifications', newest two listed, Clear all (3) offered
+PASS: Clear all: Mako's active list is empty, its history holds all three, card says so
+PASS: Notification Center link: the full inbox opens and its history tab lists the cleared three
+PASS: older Mako (ListHistory answered 'Unknown method'): history named unsupported, active list and Do Not Disturb still shown
+PASS: Mako killed: the next open reports the missing service instead of a stale list
