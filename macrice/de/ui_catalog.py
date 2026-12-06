@@ -26,6 +26,7 @@ _SAME = frozenset({
     "Bluetooth", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
     "Input", "Audio", "Display", "Desktop", "Updates", "E-Mail", "Sound", "Pause", "IBus",
+    "Ethernet", "VPN", "WireGuard", "Hardware",
 })
 
 GERMAN: dict[str, str] = {
@@ -859,11 +860,122 @@ GERMAN: dict[str, str] = {
         "swaylock ist fehlgeschlagen; die Sperre wurde nicht bestätigt",
     "Screen locking is available only in a full RiceBowl Wayland session":
         "Das Sperren ist nur in einer vollständigen RiceBowl-Wayland-Sitzung möglich",
+    # P2-6 second pass: the remaining pages as property sheets (6 December 2026).
+    "Network Connections": "Netzwerkverbindungen",
+    "Wireless": "Drahtlos",
+    "Connections": "Verbindungen",
+    "Wi-Fi radio": "WLAN-Funk",
+    "Advanced network tools": "Erweiterte Netzwerkwerkzeuge",
+    "Bluetooth Devices Properties": "Eigenschaften von Bluetooth-Geräte",
+    "Devices": "Geräte",
+    "Bluetooth adapter": "Bluetooth-Adapter",
+    "Notification Properties": "Eigenschaften von Benachrichtigungen",
+    "General": "Allgemein",
+    "Appearance": "Darstellung",
+    "Notification service": "Benachrichtigungsdienst",
+    "User Account Properties": "Eigenschaften von Benutzerkonto",
+    "Account": "Konto",
+    "Password": "Kennwort",
+    "Automatic Updates Properties": "Eigenschaften von Automatische Updates",
+    "Install": "Installieren",
+    "Install updates": "Updates installieren",
+    "Printers and Faxes Properties": "Eigenschaften von Drucker und Faxgeräte",
+    "Printers": "Drucker",
+    "Hardware": "Hardware",
+    "Default Programs Properties": "Eigenschaften von Standardprogramme",
+    "Web and e-mail": "Web und E-Mail",
+    "Files and terminal": "Dateien und Terminal",
+    "Keyboard Shortcuts Properties": "Eigenschaften von Tastenkombinationen",
+    "Shortcuts": "Tastenkombinationen",
+    "About shortcut syntax": "Schreibweise der Tastenkombinationen",
+    "Session shortcuts": "Tastenkombinationen der Sitzung",
+    "Help and Support Center": "Hilfe- und Supportcenter",
+    "Tools and settings": "Werkzeuge und Einstellungen",
+    "Taskbar and Start Menu Properties": "Eigenschaften von Taskleiste und Startmenü",
+    "Taskbar": "Taskleiste",
+    "Related": "Verwandte",
+    "Screen reader": "Bildschirmleser",
+    "GTK text scale (GTK apps only)": "GTK-Textgröße (nur GTK-Programme)",
+    # German-frame leaks found by rendering every Control Panel page in German.
+    "Add PEAP/TTLS Wi-Fi only with the server domain supplied by your administrator. "
+    "The system CA store or a chosen CA file must verify the server. Passwords are not "
+    "saved by RiceSpice.":
+        "Fügen Sie ein PEAP/TTLS-WLAN nur mit der Serverdomäne hinzu, die Ihr Administrator "
+        "angegeben hat. Der Server muss durch den CA-Speicher des Systems oder eine gewählte "
+        "CA-Datei überprüft werden. Kennwörter werden von RiceSpice nicht gespeichert.",
+    "Import OpenVPN / WireGuard profile…": "OpenVPN-/WireGuard-Profil importieren…",
+    "Advanced certificate/VPN settings (NetworkManager)…":
+        "Erweiterte Zertifikat-/VPN-Einstellungen (NetworkManager)…",
+    "connected": "verbunden",
+    "disconnected": "getrennt",
+    "enabled": "aktiviert",
+    "Cursor themes can ignore requested sizes. Text scaling uses GDK_DPI_SCALE and does not "
+    "scale Qt, Electron or the native RicePlate panel. Screen readers and magnification "
+    "still require dedicated assistive tools.":
+        "Zeigerdesigns können die gewünschte Größe ignorieren. Die Textskalierung nutzt "
+        "GDK_DPI_SCALE und skaliert weder Qt, Electron noch die native RicePlate-Leiste. "
+        "Bildschirmleser und Vergrößerung erfordern weiterhin eigene Hilfsprogramme.",
+    "Orca is installed. When enabled, RiceBowl starts it only in a full, non-nested login "
+    "session. Native RicePlate still needs an accessibility bridge and physical AT testing.":
+        "Orca ist installiert. Wenn eingeschaltet, startet RiceBowl es nur in einer "
+        "vollständigen Anmeldesitzung (nicht verschachtelt). Die native RicePlate-Leiste "
+        "braucht noch eine Zugänglichkeitsbrücke und Tests mit echten Hilfsmitteln.",
+    "Orca is not installed. When enabled, RiceBowl starts it only in a full, non-nested "
+    "login session. Native RicePlate still needs an accessibility bridge and physical AT "
+    "testing.":
+        "Orca ist nicht installiert. Wenn eingeschaltet, startet RiceBowl es nur in einer "
+        "vollständigen Anmeldesitzung (nicht verschachtelt). Die native RicePlate-Leiste "
+        "braucht noch eine Zugänglichkeitsbrücke und Tests mit echten Hilfsmitteln.",
+    "Opens {} running passwd. Type the password into that prompt; RiceBowl never sees it.":
+        "Öffnet {} mit passwd. Geben Sie das Kennwort in dieser Eingabeaufforderung ein; "
+        "RiceBowl sieht es nie.",
+    "{} update(s) pending": "{} Update(s) ausstehend",
+    "web browser": "Webbrowser",
+    "e-mail": "E-Mail",
+    "file manager": "Dateimanager",
+    "terminal": "Terminal",
+    "next Luna login": "bei der nächsten Luna-Anmeldung",
+    "console keymap": "Konsolen-Tastaturbelegung",
+    "(unset)": "(nicht gesetzt)",
+    "unset": "nicht gesetzt",
+    "n/a": "n. v.",
+    "This session: programs are not told about an input method.":
+        "Diese Sitzung: Programmen wird keine Eingabemethode gemeldet.",
+    "no RiceBowl rice (not in a RiceBowl Wayland session)":
+        "kein RiceBowl-Rice (nicht in einer RiceBowl-Wayland-Sitzung)",
+    "(running)": "(läuft)",
+    " (default, nothing saved yet)": " (Standard, noch nichts gespeichert)",
+    "(not installed)": "(nicht installiert)",
+    # Keyboard shortcut names (luna_hotkeys.CONFIGURABLE_HOTKEYS)
+    "Search": "Suchen",
+    "Open Start Menu": "Startmenü öffnen",
+    "Open Start Menu (Super)": "Startmenü öffnen (Super-Taste)",
+    "Show Desktop": "Desktop anzeigen",
+    "Open Explorer / Files": "Dateimanager öffnen",
+    "Run Dialog": "Dialog „Ausführen“",
+    "Lock Screen": "Bildschirm sperren",
+    "Open Terminal": "Terminal öffnen",
+    "App Launcher": "Programmstarter",
+    "Minimize All Windows": "Alle Fenster minimieren",
+    "Restore Minimized Windows": "Minimierte Fenster wiederherstellen",
+    "Screenshot (Screen)": "Bildschirmfoto (Bildschirm)",
+    "Screenshot (Window)": "Bildschirmfoto (Fenster)",
+    "Switch Keyboard Layout": "Tastaturlayout wechseln",
+    "Task Manager": "Task-Manager",
+    "Snap Window to Left Half": "Fenster an die linke Hälfte andocken",
+    "Snap Window to Right Half": "Fenster an die rechte Hälfte andocken",
+    "Snap Window to Top Half": "Fenster an die obere Hälfte andocken",
+    "Snap Window to Bottom Half": "Fenster an die untere Hälfte andocken",
 }
+
+# What the service layers (settings_backend, hardware_status, ...) report; see the module.
+from .ui_catalog_backend import GERMAN_BACKEND, NOT_UI_BACKEND  # noqa: E402
+
+GERMAN.update(GERMAN_BACKEND)
 
 # Reviewed literals in Control Panel sources that are never shown as UI text:
 # desktop-entry keys, toolkit names and internal integrity errors.
-NOT_UI = frozenset({
+NOT_UI = NOT_UI_BACKEND | frozenset({
     "Gtk", "HasAccelerometer", "Gdk", "Chrome", "Classic", "Monospace", "Sans", "Serif", "Campus-WiFi",
     "TryExec", "Type", "Exec", "Hidden", "MimeType", "Categories", "TerminalEmulator",
     "Name", "Application", "LoginResult({}, {})", "RiceSpice",

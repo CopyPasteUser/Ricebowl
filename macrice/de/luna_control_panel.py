@@ -1,8 +1,10 @@
 """P2-6: XP-style Control Panel presentation for the Luna rice only.
 
 Pure data and logic, no GTK import: the task-pane boxes, the property
-sheets (tabs) of Display, Sounds, Mouse and Power Options, the Power Options
-"plugged in / on batteries" grid and the Luna-only stylesheet. ``settings.py``
+sheets (tabs, one per Control Panel page), the Alt+letter mnemonic planner,
+the Power Options "plugged in / on batteries" grid and the Luna-only
+stylesheet. The selected task-pane entry is not bold (it is wider, which
+widened the pane on pages with a long German word). ``settings.py``
 builds the widgets; every control on a tab is still the same real,
 service-backed control of the page (tabs only regroup them).
 
@@ -12,6 +14,8 @@ English strings are msgids of ``ui_catalog`` (German under ``de``).
 from __future__ import annotations
 
 from typing import Iterable, Sequence
+
+from . import ricepop_i18n
 
 # Property sheets: page -> (accessible sheet title, tabs, section -> tab).
 # Sections are the msgids the page passes to ``_text(..., css="ricespice-section")``.
@@ -86,7 +90,118 @@ PROPERTY_SHEETS: dict[str, dict] = {
             "System-wide keyboard layout (all sessions)": "languages",
         },
     },
+    # Second pass (6 December): the remaining pages. A page whose settings each
+    # apply through their own button keeps those buttons in its group boxes and
+    # shows a disabled "Apply" that says so; pages with one save (notifications
+    # appearance, keyboard shortcuts, default printer, accessibility) use it as
+    # their Apply, like the first seven.
+    "network": {
+        "title": "Network Connections",
+        "tabs": (("wifi", "Wireless"), ("profiles", "Connections"), ("advanced", "Advanced")),
+        "sections": {
+            "Wi-Fi radio": "wifi",
+            "Visible networks": "wifi",
+            "Saved Ethernet, Wi-Fi and VPN profiles": "profiles",
+            "Enterprise Wi-Fi and VPN enrollment": "advanced",
+            "Advanced network tools": "advanced",
+        },
+    },
+    "bluetooth": {
+        "title": "Bluetooth Devices Properties",
+        "tabs": (("devices", "Devices"), ("adapter", "Options")),
+        "sections": {
+            "Known devices": "devices",
+            "Bluetooth adapter": "adapter",
+        },
+    },
+    "notifications": {
+        "title": "Notification Properties",
+        "tabs": (("general", "General"), ("appearance", "Appearance")),
+        # The inbox and appearance headings come from ricepop_i18n in either
+        # language; they are added below (``_ricepop_sections``).
+        "sections": {"Notification service": "general"},
+    },
+    "users": {
+        "title": "User Account Properties",
+        "tabs": (("account", "Account"), ("password", "Password")),
+        "sections": {
+            "Password": "password",
+        },
+    },
+    "updates": {
+        "title": "Automatic Updates Properties",
+        "tabs": (("pending", "Updates"), ("install", "Install")),
+        "sections": {
+            "Install updates": "install",
+        },
+    },
+    "printers": {
+        "title": "Printers and Faxes Properties",
+        "tabs": (("printers", "Printers"), ("hardware", "Hardware")),
+        "sections": {
+            "Installed printers": "printers",
+            "Safely Remove Hardware": "hardware",
+        },
+    },
+    "defaults": {
+        "title": "Default Programs Properties",
+        "tabs": (("web", "Web and e-mail"), ("files", "Files and terminal")),
+        "sections": {
+            "Web browser": "web",
+            "E-mail": "web",
+            "File manager": "files",
+            "Terminal": "files",
+        },
+    },
+    "keybinds": {
+        "title": "Keyboard Shortcuts Properties",
+        "tabs": (("shortcuts", "Shortcuts"),),
+        "sections": {
+            "About shortcut syntax": "shortcuts",
+            "Session shortcuts": "shortcuts",
+        },
+    },
+    "help": {
+        "title": "Help and Support Center",
+        "tabs": (("start", "Start menu"), ("tools", "Tools and settings")),
+        "sections": {
+            "Start menu": "start",
+            "Screenshot tools": "tools",
+            "Open a settings page": "tools",
+        },
+    },
+    "taskbar": {
+        "title": "Taskbar and Start Menu Properties",
+        "tabs": (("taskbar", "Taskbar"), ("clock", "Clock"), ("related", "Related")),
+        "sections": {
+            "Taskbar behavior": "taskbar",
+            "Clock": "clock",
+            "Related controls": "related",
+        },
+    },
+    "accessibility": {
+        "title": "Accessibility Options",
+        "tabs": (("display", "Display"), ("reader", "Screen reader")),
+        "sections": {
+            "Cursor size (theme dependent)": "display",
+            "GTK text scale (GTK apps only)": "display",
+            "Screen reader": "reader",
+        },
+    },
 }
+
+_RICEPOP_TEXTS: set[str] = set()
+
+
+def _ricepop_sections() -> None:
+    sections = PROPERTY_SHEETS["notifications"]["sections"]
+    for catalog in (ricepop_i18n._EN, ricepop_i18n._DE):
+        sections[catalog["inbox_title"]] = "general"
+        sections[catalog["appearance_title"]] = "appearance"
+        _RICEPOP_TEXTS.update((catalog["inbox_title"], catalog["appearance_title"]))
+
+
+_ricepop_sections()
 
 # Power Options grid (Luna): one row per timeout, one column per power source.
 # Keys are the real ``energy_policy`` fields; the battery column only takes
@@ -155,6 +270,37 @@ def assign_sheet_tabs(page: str, items: Sequence[tuple[str, str | None]],
     return result
 
 
+def mnemonic_marks(labels: Sequence[str]) -> list[int | None]:
+    """Index of the letter to underline in each label, with no letter used twice.
+
+    Alt+letter must reach exactly one control of the property sheet, so the
+    labels of one sheet (button row first, then the tabs) are planned together.
+    A label takes the first letter of its first word that is still free, then
+    the first free letter of any word; only ASCII letters are used (they are
+    typeable on every layout). ``None`` means no free letter was left. Pure
+    and deterministic: the same labels give the same marks in any run.
+    """
+    used: set[str] = set()
+    marks: list[int | None] = []
+    for label in labels:
+        choice = None
+        if "_" not in label:
+            starts = [i for i, ch in enumerate(label)
+                      if ch.isascii() and ch.isalpha() and (i == 0 or not label[i - 1].isalnum())]
+            others = [i for i, ch in enumerate(label) if ch.isascii() and ch.isalpha()]
+            choice = next((i for i in starts + others if label[i].lower() not in used), None)
+        if choice is not None:
+            used.add(label[choice].lower())
+        marks.append(choice)
+    return marks
+
+
+def with_mnemonics(labels: Sequence[str]) -> list[str]:
+    """``labels`` with an underscore before each planned mnemonic letter (GTK syntax)."""
+    return [label if mark is None else label[:mark] + "_" + label[mark:]
+            for label, mark in zip(labels, mnemonic_marks(labels))]
+
+
 def tab_index(page: str, key: str) -> int:
     return [tab for tab, _label in PROPERTY_SHEETS[page]["tabs"]].index(key)
 
@@ -175,7 +321,7 @@ def msgids() -> Iterable[str]:
         yield sheet["title"]
         for _key, label in sheet["tabs"]:
             yield label
-        yield from sheet["sections"]
+        yield from (text for text in sheet["sections"] if text not in _RICEPOP_TEXTS)
 
 
 # XP task pane: blue gradient column with white-headed collapsible boxes;
@@ -219,7 +365,7 @@ LUNA_P26_CSS = b"""
 }
 .ricespice-luna .luna-taskbox-body button:hover label { text-decoration: underline; }
 .ricespice-luna .luna-taskbox-body button:checked {
-  background: #ffffff; color: #0c3f9a; border-color: #8aa3dd; font-weight: bold;
+  background: #ffffff; color: #0c3f9a; border-color: #8aa3dd;
 }
 .ricespice-luna .luna-taskbox-body button:focus { outline: 1px dotted #0c3f9a; }
 .ricespice-luna .ricespice-brand { margin: 0; }

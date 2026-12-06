@@ -141,7 +141,7 @@ def test_commit_stays_disabled_until_a_control_changes_then_ok_commits_and_close
         window.show_page("power")
         _pump(GLib)
         buttons = _sheet_buttons(window, Gtk)
-        assert [b.get_label() for b in buttons] == [
+        assert [b.get_label().replace("_", "") for b in buttons] == [
             "OK", "Cancel", "Save power options for next login"]
         ok, _cancel, commit = buttons
         assert not commit.get_sensitive() and commit.get_tooltip_text()
@@ -225,7 +225,7 @@ def test_page_without_a_commit_shows_a_disabled_apply_that_says_why(
     Gtk, _Gdk, _GLib, window = _open(monkeypatch, tmp_path, "timezone", lang)
     try:
         buttons = _sheet_buttons(window, Gtk)
-        assert [b.get_label() for b in buttons][2] == apply_label
+        assert [b.get_label().replace("_", "") for b in buttons][2] == apply_label
         apply = buttons[2]
         assert not apply.get_sensitive()
         assert apply.get_tooltip_text() == ui_catalog.translate(cpl.APPLY_NONE_TIP, lang[:2])
@@ -309,7 +309,7 @@ def test_long_german_commit_label_wraps_instead_of_widening_the_window(monkeypat
     try:
         _pump(GLib, 300)
         commit = _sheet_buttons(window, Gtk)[2]
-        assert commit.get_label() == "Energieoptionen für die nächste Anmeldung speichern"
+        assert commit.get_label().replace("_", "") == "Energieoptionen für die nächste Anmeldung speichern"
         assert commit.get_child().get_line_wrap()
         # The window may not need more than 700 px even with this label.
         assert window.window.get_preferred_width()[0] <= 700

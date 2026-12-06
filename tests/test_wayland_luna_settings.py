@@ -222,11 +222,6 @@ class WaylandLunaSettingsTests(unittest.TestCase):
                         return_value={"clock_format": "12h"}) as saved:
             window = settings.RiceSpiceWindow(Gtk, Gdk, GLib, page="taskbar", luna=True)
             window._background = lambda work, done: done(work())
-            choices = [child for child in window.content.get_children()
-                       if isinstance(child, Gtk.ComboBoxText)]
-            self.assertEqual(len(choices), 1)
-            combo = choices[0]
-
             def buttons(widget):
                 found = []
                 if isinstance(widget, Gtk.Button):
@@ -235,6 +230,19 @@ class WaylandLunaSettingsTests(unittest.TestCase):
                     for child in widget.get_children():
                         found.extend(buttons(child))
                 return found
+
+            def combos(widget):
+                found = [widget] if isinstance(widget, Gtk.ComboBoxText) else []
+                if isinstance(widget, Gtk.Container):
+                    for child in widget.get_children():
+                        found.extend(combos(child))
+                return found
+
+            # The Taskbar page is a property sheet now: its controls sit in group
+            # boxes on the tabs, not directly in the page.
+            choices = combos(window.content)
+            self.assertEqual(len(choices), 1)
+            combo = choices[0]
 
             apply = next(button for button in buttons(window.content)
                          if button.get_label() == "Save clock format for next Luna login")
