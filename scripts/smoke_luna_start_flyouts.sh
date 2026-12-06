@@ -20,12 +20,12 @@ out=${1:-"$root/dist/riceplate-native-preview"}
 mkdir -p "$out"
 runtime=$(mktemp -d -t ricebowl-luna-flyouts-XXXXXXXX)
 chmod 0700 "$runtime"
-compositor=; plate=
+compositor=; plate=; keeper=
 cleanup() {
-    for pid in "$plate" "$compositor"; do
+    for pid in "$plate" "$keeper" "$compositor"; do
         if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; fi
     done
-    for pid in "$plate" "$compositor"; do
+    for pid in "$plate" "$keeper" "$compositor"; do
         if [ -n "$pid" ]; then wait "$pid" 2>/dev/null || :; fi
     done
     rm -r -- "$runtime"
@@ -188,6 +188,15 @@ called 'ricebowl de settings --luna --page help' "Help and Support did not open 
 echo "LX7: Help and Support opened the Control Panel Help page PASS"
 
 # Search: programs, menu actions and recent documents; the scope is shown.
+# A real desktop has a keyboard continuously attached to the seat. Hold one
+# inert F13 keyboard while typing: with only one-shot wtype keyboards the seat
+# has none in between, the plate is handed no keymap when it binds the keyboard
+# that appears, and the Start menu never receives wl_keyboard.enter (every key
+# is dropped). The second one-shot F13 publishes the keymap to the bound keyboard.
+wtype -k F13 -s 60000 -k F13 >/dev/null 2>&1 &
+keeper=$!
+sleep 0.4
+wtype -k F13; sleep 0.4
 open_start "$lw" "$lh"
 move 230 223; sleep 0.3
 click 230 223; sleep 0.8
@@ -196,6 +205,7 @@ wtype -k F13; sleep 0.3
 wtype quarterly; sleep 0.8
 grim "$out/xp-luna-start-search-$tag.png"
 wtype -k Return; sleep 0.8
+kill "$keeper" 2>/dev/null || :; wait "$keeper" 2>/dev/null || :; keeper=
 called 'gio open file:///tmp/lx4/Quarterly%20Report.odt' "Search did not open the matching recent document"
 echo "LX7: Search found and opened a recent document PASS"
 stop_plate

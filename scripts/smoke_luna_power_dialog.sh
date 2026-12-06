@@ -46,12 +46,12 @@ touch "$runtime/calls"
 
 dbus-run-session -- sh -eu -c '
     runtime=$1; native=$2; artifact=$3; root=$4; labwc_bin=$5; clicker=$6
-    bus=; fixture=; compositor=; plate=
+    bus=; fixture=; compositor=; plate=; keeper=
     cleanup() {
-        for pid in "$plate" "$compositor" "$fixture" "$bus"; do
+        for pid in "$plate" "$keeper" "$compositor" "$fixture" "$bus"; do
             if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; fi
         done
-        for pid in "$plate" "$compositor" "$fixture" "$bus"; do
+        for pid in "$plate" "$keeper" "$compositor" "$fixture" "$bus"; do
             if [ -n "$pid" ]; then wait "$pid" 2>/dev/null || :; fi
         done
     }
@@ -94,6 +94,16 @@ dbus-run-session -- sh -eu -c '
     output=$(wlr-randr | sed -n "1s/[[:space:]].*//p")
     wlr-randr --output "$output" --custom-mode 1024x768@60Hz --scale 1
     "$labwc_bin" --version | sed -n 1p > "$runtime/labwc-version"
+    # A real desktop has a keyboard continuously attached to the wl_seat. With
+    # only one-shot wtype keyboards the seat has no keyboard in between, a
+    # RicePlate started in that gap is given no keymap, and its Exclusive
+    # dialogs then never receive wl_keyboard.enter: every key is dropped.
+    # Keep one inert F13 keyboard attached for the whole run, as the AT-SPI
+    # and drag-and-drop smokes do.
+    wtype -k F13 -s 1800000 -k F13 >"$runtime/keeper.log" 2>&1 &
+    keeper=$!
+    sleep 0.3
+    kill -0 "$keeper" 2>/dev/null || { cat "$runtime/keeper.log" >&2; fail "keyboard keeper failed"; }
 
     start_plate() { # nested-flag
         RICEBOWL_DE_NESTED=$1 LABWC_PID=$compositor "$native" --recipe "$runtime/luna.json" \
@@ -108,6 +118,9 @@ dbus-run-session -- sh -eu -c '
             sleep 0.2
         done
         sleep 1
+        # The plate keyboard needs a keymap before its first Exclusive dialog.
+        # F13 is ignored by every dialog; it only makes labwc publish the keymap.
+        wtype -k F13; sleep 0.4
     }
     # Each scenario starts from a freshly started panel: reopening Start
     # right after a dialog closed is not what this gate measures.

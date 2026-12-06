@@ -236,6 +236,20 @@ dbus-run-session -- sh -eu -c '
     # The external wl-copy process is an actual Wayland selection owner.
     command -v wl-copy >/dev/null
     command -v wl-paste >/dev/null
+    # wtype returns once the key is sent; the plate turns Ctrl+C/X into a
+    # set_selection request asynchronously, so an immediate wl-paste can still
+    # read the previous owner. Poll the real Wayland selection (bounded, about
+    # 3 s) until it is exactly the expected text; any other final value fails.
+    paste_is() { # expected text; leaves the last value read in $received
+        tries=0
+        while :; do
+            received=$(timeout 2s wl-paste --no-newline --type "text/plain;charset=utf-8" 2>/dev/null) || received=
+            if [ "$received" = "$1" ]; then return 0; fi
+            tries=$((tries + 1))
+            if [ "$tries" -ge 30 ]; then return 1; fi
+            sleep 0.1
+        done
+    }
     fixture="A👩‍💻é🇩🇪"
     wl-copy --foreground --type "text/plain;charset=utf-8" "$fixture" \
         >"$runtime/clipboard-owner.log" 2>&1 &
@@ -251,15 +265,13 @@ dbus-run-session -- sh -eu -c '
     wtype -M ctrl -k a -m ctrl
     probe --text "$fixture" --caret 8 --selection 0 8
     wtype -M ctrl -k c -m ctrl
-    received=$(timeout 4s wl-paste --no-newline --type "text/plain;charset=utf-8")
-    test "$received" = "$fixture" || {
-        echo "SG5: native Ctrl+C not served over Wayland selection" >&2; exit 1;
+    paste_is "$fixture" || {
+        echo "SG5: native Ctrl+C not served over Wayland selection (got: $received)" >&2; exit 1;
     }
     wtype -M ctrl -k x -m ctrl
     probe --text "" --caret 0
-    received=$(timeout 4s wl-paste --no-newline --type "text/plain;charset=utf-8")
-    test "$received" = "$fixture" || {
-        echo "SG5: native Ctrl+X lost clipboard ownership" >&2; exit 1;
+    paste_is "$fixture" || {
+        echo "SG5: native Ctrl+X lost clipboard ownership (got: $received)" >&2; exit 1;
     }
     wtype -M ctrl -k v -m ctrl
     probe --text "$fixture" --caret 8
@@ -621,8 +633,7 @@ dbus-run-session -- sh -eu -c '
     wtype -M ctrl -k a -m ctrl
     probe --name "File name" --text "00-sg5.txt" --caret 10 --selection 0 10
     wtype -M ctrl -k c -m ctrl
-    received=$(timeout 4s wl-paste --no-newline --type "text/plain;charset=utf-8")
-    test "$received" = "00-sg5.txt" || {
+    paste_is "00-sg5.txt" || {
         echo "SG5: Rename selection not published through Wayland (got: $received)" >&2; exit 1;
     }
     wtype -M ctrl -k x -m ctrl
@@ -652,8 +663,7 @@ dbus-run-session -- sh -eu -c '
     probe --name "File name" --text "out-sg5" --caret 7
     wtype -M ctrl -k a -m ctrl
     wtype -M ctrl -k c -m ctrl
-    received=$(timeout 4s wl-paste --no-newline --type "text/plain;charset=utf-8")
-    test "$received" = "out-sg5" || {
+    paste_is "out-sg5" || {
         echo "SG5: Rename copy-out not read by external wl-paste (got: $received)" >&2; exit 1;
     }
     kill "$rename_copy_owner" 2>/dev/null || :

@@ -23,12 +23,12 @@ out=${1:-"$root/dist/riceplate-native-preview"}
 mkdir -p "$out"
 runtime=$(mktemp -d -t ricebowl-luna-start-XXXXXXXX)
 chmod 0700 "$runtime"
-compositor=; plate=
+compositor=; plate=; keeper=
 cleanup() {
-    for pid in "$plate" "$compositor"; do
+    for pid in "$plate" "$keeper" "$compositor"; do
         if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; fi
     done
-    for pid in "$plate" "$compositor"; do
+    for pid in "$plate" "$keeper" "$compositor"; do
         if [ -n "$pid" ]; then wait "$pid" 2>/dev/null || :; fi
     done
     rm -r -- "$runtime"
@@ -240,6 +240,17 @@ for mode in 1024x768:1 1366x768:1 1920x1080:1 1920x1080:1.25; do
         ! grep -q "example.invalid" "$runtime/calls" || fail "a non-file recent URI was offered"
         echo "LX4: My Recent Documents flyout opened the newest local file PASS"
         # Keyboard: Down to All Programs, Right (cascade), Right (programs), Enter.
+        # A real desktop has a keyboard continuously attached to the seat.
+        # Hold one inert F13 keyboard for the whole section: with only
+        # one-shot wtype keyboards the seat has none in between, the plate is
+        # handed no keymap when it binds the keyboard that appears, and its
+        # menu never receives wl_keyboard.enter (every key is dropped). F13
+        # is ignored by the menu; the second one-shot F13 only publishes the
+        # keymap to the already bound keyboard before the menu is opened.
+        wtype -k F13 -s 60000 -k F13 >/dev/null 2>&1 &
+        keeper=$!
+        sleep 0.4
+        wtype -k F13; sleep 0.4
         open_start "$lw" "$lh"
         # Give the menu keyboard focus with a click on its inert banner.
         "$clicker" $((200 * mw / 320)) $((top + 20 * mh / 304)) "$lw" "$lh" >/dev/null
@@ -250,6 +261,7 @@ for mode in 1024x768:1 1366x768:1 1920x1080:1 1920x1080:1.25; do
         wtype -k Right; sleep 0.5
         wtype -k Right; sleep 0.2
         wtype -k Return; sleep 0.8
+        kill "$keeper" 2>/dev/null || :; wait "$keeper" 2>/dev/null || :
         launches=$(grep -c "gio launch" "$runtime/calls" || :)
         [ "$launches" -ge 2 ] || { cat "$runtime/calls" >&2; fail "keyboard cascade did not launch"; }
         echo "LX4: keyboard Down/Right/Right/Enter cascade launch PASS"

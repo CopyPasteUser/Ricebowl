@@ -249,6 +249,7 @@ def run() -> int:
             self._drag_preview: tuple[int, int] | None = None
             self._last_viewport = None
             self._canvas_refresh_queued = False
+            self._canvas_rendered_size: tuple[int, int] | None = None
             self._build()
             self._refresh_drafts()
             self.connect("delete-event", self._close)
@@ -470,7 +471,7 @@ def run() -> int:
                                    Gdk.EventMask.BUTTON_RELEASE_MASK |
                                    Gdk.EventMask.POINTER_MOTION_MASK |
                                    Gdk.EventMask.KEY_PRESS_MASK)
-            self.canvas.connect("size-allocate", lambda *_: self._queue_canvas())
+            self.canvas.connect("size-allocate", self._canvas_allocated)
             self.canvas.connect("button-press-event", self._canvas_press)
             self.canvas.connect("motion-notify-event", self._canvas_motion)
             self.canvas.connect("button-release-event", self._canvas_release)
@@ -1825,6 +1826,16 @@ def run() -> int:
             selected = self.geometry.get_active_id() or '1366,768,1'
             width, height, _scale = selected.split(',')
             return int(width), int(height)
+
+        def _canvas_allocated(self, _widget, allocation):
+            # Setting the pixbuf re-allocates the canvas with the SAME size and
+            # emits size-allocate again: re-rendering on every emission spun the
+            # main loop at ~40 renders/s (a full core, idle). Only a real size
+            # change needs new pixels.
+            size = (allocation.width, allocation.height)
+            if size != self._canvas_rendered_size:
+                self._canvas_rendered_size = size
+                self._queue_canvas()
 
         def _queue_canvas(self):
             if self._canvas_refresh_queued:
