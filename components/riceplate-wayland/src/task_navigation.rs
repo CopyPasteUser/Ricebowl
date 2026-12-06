@@ -160,6 +160,61 @@ mod tests {
         }
     }
 
+    /// Accessibility (keyboard): at every width the shipped Luna taskbar has
+    /// ONE closed keyboard cycle that visits the Start button, every task
+    /// group, every visible tray slot, each status icon and the clock exactly
+    /// once, forward and backward, and `initial` lands inside it. A panel
+    /// element that is not in the cycle is unreachable without a pointer.
+    #[test]
+    fn luna_taskbar_has_one_complete_keyboard_cycle_at_every_width() {
+        let style = crate::recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        for width in [800, 1024, 1366, 1920] {
+            for (tasks, tray) in [(0, 0), (3, 0), (3, 3), (12, 4)] {
+                let all = available(&style, width, tasks, tray);
+                assert!(
+                    all.contains(&Target::Launcher) && all.contains(&Target::Clock),
+                    "{width}: Start and the clock are always reachable"
+                );
+                for widget in [Widget::Network, Widget::Audio, Widget::Battery] {
+                    assert!(all.contains(&Target::Status(widget)), "{width}: {widget:?}");
+                }
+                assert!((0..tray.min(crate::tray::VISIBLE_ITEMS))
+                    .all(|i| all.contains(&Target::Tray(i))));
+                let first = initial(&style, width, tasks, None, tray).expect("a first target");
+                assert!(all.contains(&first));
+                let mut seen = vec![first];
+                let mut current = first;
+                for _ in 0..all.len() - 1 {
+                    current = advance(&style, width, tasks, Some(current), 1, tray).unwrap();
+                    assert!(
+                        !seen.contains(&current),
+                        "{width}: Tab revisits {current:?} early"
+                    );
+                    seen.push(current);
+                }
+                assert_eq!(
+                    seen.len(),
+                    all.len(),
+                    "{width}/{tasks}/{tray}: cycle covers all"
+                );
+                assert_eq!(
+                    advance(&style, width, tasks, Some(current), 1, tray),
+                    Some(first),
+                    "{width}: the cycle closes"
+                );
+                assert_eq!(
+                    advance(&style, width, tasks, Some(first), -1, tray),
+                    Some(current),
+                    "{width}: Shift+Tab walks the same cycle backwards"
+                );
+            }
+        }
+    }
+
     #[test]
     fn native_actions_follow_panel_order_and_disappear_with_compact_layout() {
         let style = crate::recipe::parse(

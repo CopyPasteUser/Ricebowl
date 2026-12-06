@@ -1191,6 +1191,11 @@ const SHADOW: u32 = 0xffac_a899;
 const DARK: u32 = 0xff71_6f64;
 const INK: u32 = 0xff00_0000;
 const GRAY: u32 = 0xff80_8080;
+/// Informational (not disabled) secondary text. `GRAY` is XP's disabled-text
+/// colour (WCAG exempts inactive controls); status lines such as "Audio
+/// service unavailable" are read, so they use this darker grey (>= 4.5:1 on
+/// both `BEIGE` and `WHITE`, asserted in tests/test_luna_contrast.py).
+const MUTED: u32 = 0xff5f_5d52;
 const LINK: u32 = 0xff00_3399;
 const SELECT: u32 = 0xff31_6ac5;
 const FRAME: u32 = 0xff00_3c74;
@@ -1489,7 +1494,7 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         (Some(level), false) => format!("{level}%"),
     };
     let readout_y = layout.track_bottom + 4;
-    center_text(pen, layout.track_x, readout_y, &readout, GRAY);
+    center_text(pen, layout.track_x, readout_y, &readout, MUTED);
     paint_slider(
         pen,
         &layout,
@@ -1500,8 +1505,8 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         true,
     );
     if view.volume.is_none() {
-        center_text(pen, layout.track_x, card.y + 62, t("Audio service"), GRAY);
-        center_text(pen, layout.track_x, card.y + 76, t("unavailable"), GRAY);
+        center_text(pen, layout.track_x, card.y + 62, t("Audio service"), MUTED);
+        center_text(pen, layout.track_x, card.y + 76, t("unavailable"), MUTED);
     }
 
     // Output devices.
@@ -1545,7 +1550,7 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         let color = if view.state.sink_error.is_some() {
             RED
         } else {
-            GRAY
+            MUTED
         };
         let text = pen.fit(&text, (card.w - 20) as u32);
         let top = if sinks.is_empty() {
@@ -1595,7 +1600,7 @@ fn paint_bluetooth(pen: &mut Pen, view: &View) {
     } else if view.state.bluetooth.present() {
         INK
     } else {
-        GRAY
+        MUTED
     };
     let fitted = pen.fit(&status, (card.w - 20) as u32);
     pen.text(card.x + 10, card.y + 34, &fitted, color);
@@ -1608,7 +1613,7 @@ fn paint_bluetooth(pen: &mut Pen, view: &View) {
         }
         if adapter.more > 0 {
             let y = card.y + 54 + adapter.devices.len() as i32 * 16;
-            pen.text(card.x + 22, y, &format!("+{} more", adapter.more), GRAY);
+            pen.text(card.x + 22, y, &format!("+{} more", adapter.more), MUTED);
         }
     }
     let toggle = Rect::new(card.x + 8, card.y + card.h - 54, card.w - 16, 22);
@@ -1792,7 +1797,7 @@ fn paint_password(pen: &mut Pen, list: Rect, prompt: &PasswordPrompt) {
         list.x + 8,
         list.y + 78,
         t("Enter: Connect   Esc: Cancel"),
-        GRAY,
+        MUTED,
     );
 }
 
@@ -1882,7 +1887,7 @@ fn paint_power(pen: &mut Pen, view: &View) {
         if view.state.brightness_error {
             RED
         } else {
-            GRAY
+            MUTED
         },
     );
     let bar_y = bright_rect.y + 9;
@@ -2869,5 +2874,96 @@ mod tests {
             network_status_text(&status, &card),
             "Cafe requires a network key"
         );
+    }
+    /// Accessibility (keyboard): every card is a keyboard-complete surface.
+    /// Opening a card as the local menu the keyboard drives, Down/Up (the same
+    /// `MenuPopup::select` the Tab/arrow keys call) must visit exactly the
+    /// enabled rows, in order, in both directions, and every card keeps at
+    /// least one enabled row (so none is a dead end for a keyboard user).
+    #[test]
+    fn every_enabled_row_of_every_tray_card_is_keyboard_reachable() {
+        let status = SystemStatus {
+            audio: Audio::Volume(40),
+            wifi: WifiRadio::Enabled,
+            ..SystemStatus::default()
+        };
+        let mut volume = CardState::new(Kind::Volume);
+        volume.sinks = sinks(1, 3);
+        volume.brightness = Some(60);
+        let mut network = CardState::new(Kind::Network);
+        network.wifi = WifiList::Ready(vec![
+            net("Cafe", true, false),
+            net("Home", false, true),
+            net("Office", true, false),
+        ]);
+        let mut bluetooth_card = CardState::new(Kind::Bluetooth);
+        bluetooth_card.bluetooth = bluetooth::State::Ready(bluetooth::Adapter {
+            path: "/org/bluez/hci0".into(),
+            powered: true,
+            devices: vec![bluetooth::Device {
+                name: "Headset".into(),
+                connected: true,
+            }],
+            more: 0,
+        });
+        let mut power = CardState::new(Kind::Power);
+        power.brightness = Some(60);
+        let unavailable = CardState::new(Kind::Bluetooth);
+        let cards = [
+            ("volume", volume_rows(&status, &volume, "Mute".into(), true)),
+            ("network", network_rows(&status, &network)),
+            ("bluetooth", bluetooth_rows(&bluetooth_card)),
+            ("power", power_rows(&power)),
+            // Honest unavailable states still leave a reachable way out/forward.
+            ("bluetooth unavailable", bluetooth_rows(&unavailable)),
+            (
+                "volume unavailable",
+                volume_rows(
+                    &SystemStatus::default(),
+                    &CardState::new(Kind::Volume),
+                    "Mute".into(),
+                    false,
+                ),
+            ),
+        ];
+        for (name, rows) in cards {
+            let expected: Vec<usize> = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| row.selectable())
+                .map(|(index, _)| index)
+                .collect();
+            assert!(!expected.is_empty(), "{name}: no keyboard-selectable row");
+            let mut popup = crate::tray::MenuPopup::default();
+            assert!(popup.open_local(name, rows.clone()), "{name}");
+            let mut forward = vec![popup.selected];
+            for _ in 0..rows.len() {
+                let before = popup.selected;
+                popup.select(1);
+                if popup.selected != before {
+                    forward.push(popup.selected);
+                }
+            }
+            assert_eq!(
+                forward, expected,
+                "{name}: Down visits the enabled rows in order"
+            );
+            let mut backward = vec![popup.selected];
+            for _ in 0..rows.len() {
+                let before = popup.selected;
+                popup.select(-1);
+                if popup.selected != before {
+                    backward.push(popup.selected);
+                }
+            }
+            backward.reverse();
+            assert_eq!(backward, expected, "{name}: Up visits the same rows");
+            for index in &expected {
+                assert!(
+                    rows[*index].enabled,
+                    "{name}: row {index} is selectable but disabled"
+                );
+            }
+        }
     }
 }

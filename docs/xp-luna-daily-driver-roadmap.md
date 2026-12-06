@@ -901,6 +901,25 @@ needs P3-1..P3-7 below to be PASS on the ThinkPad.
 (P2-9, the Alt+Tab icon grid, is deliberately deferred). This says "implemented
 and tested in software", not "works on the laptop".
 
+**6 December 2026 (language coverage and measurable accessibility, software only).**
+Audit items 20 and 23 above. Verification at commit `53395fb2` (branch
+`worktree-agent-a9b53e544b857ea76`, not yet on `main`): host `pytest` with
+umask 022 and a temp HOME 2587 passed, 7 failed, 127 skipped; the 7 failures
+are host artefacts, not this change (5 in `test_local_ci.py` need `/root`
+rustup access, `test_wayland_bundle.py` rejects the 0664 files a umask-0002
+checkout creates, and `test_lane_s_pages_labwc.py` passes when run alone);
+`cargo +1.88.0 test` 865 passed, `fmt --check` and `clippy -D warnings`
+clean; a partial local CI run (receipt kept outside the repository, not
+committed because 82 of 92 steps were skipped, `complete=false`) of
+`rust-fmt`, `rust-test`, `rust-clippy`, `rust-build`, `sg1-status`,
+`native-smoke`, `luna-power-dialog`, `luna-start-menu`, `luna-hidpi` and
+`py-native-unit`: all PASS on labwc 0.7.1 in the nspawn root.
+`smoke_luna_screenshot.sh` was run in the same root after it was changed to
+pin a German session. **Not verified:** the Luna look after the `MUTED` grey
+change was not compared with a capture (only the contrast number and the smokes
+above), the reduced-motion path was unit-tested but not run under labwc, and
+nothing was tried with Orca or on the laptop.
+
 **Local CI (exact commit).** Receipt `docs/evidence/local-ci/7eb216052eef/` (commit `7eb21605`, 6 December 2026):
 **87 PASS, 2 FAIL, 3 BLOCKED of 92 steps, `complete=false`.** Run in a clean Ubuntu 24.04
 systemd-nspawn root (debootstrap + `scripts/local_ci/provision*.sh`) on the
@@ -1175,9 +1194,51 @@ guess. Items marked *owner* need a repository-owner decision.
     repeated here. **Still not measured on the laptop:** startup, idle CPU
     and PSS on the real session and display, interaction latency, battery.
     The soak harness is headless and not in any workflow.
-20. **Accessibility (L).** No contrast or reduced-motion handling in the
-    native shell; "high contrast" only sets `GTK_THEME`; Orca and IME
-    acceptance open (`docs/sg5-text-input-atspi-acceptance.md:67`).
+20. **Accessibility (L), measurable parts done in software 6 December.**
+    *Contrast:* `tests/test_luna_contrast.py` computes WCAG 2.x ratios from the
+    real sources (shipped recipe tokens, `window_chrome.LUNA_THEMERC_VALUES`,
+    the Mako balloon style, and the colour constants of `luna_popups.rs` /
+    `luna_chrome.rs`): 22 pairs meet AA (4.5:1 text, 3:1 focus/indicator).
+    One real fix: informational text in the tray cards ("Audio service
+    unavailable", the volume and brightness readouts, "+N more", the Wi-Fi key
+    hint, the Bluetooth/output status lines) used XP's disabled grey `#808080`
+    (3.24:1 on the beige card, 3.95:1 on white); it now uses `MUTED` `#5f5d52`
+    (5.42:1 / 6.62:1), while genuinely disabled rows keep `#808080`.
+    **Documented exceptions, not fixed because the Luna look would change**
+    (each is pinned by a floor and fails if it starts passing or gets worse):
+    white clock text on the bright tray gradient (3.5:1 at the middle stop,
+    2.8 to 5.1:1 across it), the white "start" word on the green capsule
+    (about 3.4:1), the inactive window title (2.3:1), the popup title bar top
+    rows (3.8:1; the text row is near the middle, 5.1:1), disabled text
+    (4.2 and 3.2:1; WCAG exempts inactive controls), and two recipe tokens that
+    only drive the Waybar/CSS fallback and generic panels, not the native Luna
+    paint: launcher `#ffffff` on `#398c29` (4.24:1) and hover `#ffffff` on
+    `#3c7bda` (4.17:1). Those two tokens were not changed: the v12 parity
+    contract freezes them and nobody sees them in the native session. Not
+    measured: text over wallpaper, application windows, GTK Control Panel
+    colours, the lock screen, and the real display (no photometry).
+    *Keyboard:* new tests prove that the Luna taskbar has one closed keyboard
+    cycle (Start, every task group, tray slots, Network/Audio/Battery,
+    clock) at 800/1024/1366/1920 px, that every enabled row of every tray card
+    (volume, network, Bluetooth, power, and their unavailable states) is
+    reached by Down/Up on the same `MenuPopup::select` the keys call, and that
+    every Luna Start item is reachable by arrows and Tab with Escape leaving
+    the cascade (unit level; the real-labwc key smokes were already in place).
+    *Reduced motion:* the only animation in the native shell is the 5-step,
+    about 360 ms grey fade behind the Turn Off / Log Off dialog (`luna_dim.rs`).
+    It now starts at its final opacity, with no timer, when
+    `RICEBOWL_REDUCE_MOTION=1` is set or the GTK setting
+    `gtk-enable-animations=false` is in `gtk-4.0/settings.ini` or
+    `gtk-3.0/settings.ini` (read once at the first dialog). GSettings/dconf and
+    the XDG portal `reduced-motion` setting are NOT read, and there is no
+    Control Panel switch (that page is another lane's file). GTK windows
+    (Control Panel) follow GTK's own animation setting; Mako and the lock
+    screen have no animation we control. *Not claimed:* Orca support beyond
+    the existing AT-SPI smokes (`smoke_luna_atspi.sh`, SG5), IME acceptance
+    (`docs/sg5-text-input-atspi-acceptance.md:67`), "high contrast" is still
+    only `GTK_THEME=HighContrast` for GTK apps (the native shell has no
+    high-contrast palette), and nothing here was tried with a screen reader on
+    the laptop.
 21. **No first-run guidance (M), fixed in software 5 December.** After the first
     full Luna login `macrice/de/first_run.py` sends one balloon through the
     session's own `notify-send`/Mako path: how to open Start and the Control
@@ -1196,9 +1257,34 @@ guess. Items marked *owner* need a repository-owner decision.
     and masks the home path, account and host name, SSIDs, e-mail, MAC and IP
     addresses (best-effort; documented in `docs/laptop-trial-plan.md` section 6).
     No persistent session log file was added; the journal remains the log.
-23. **Language coverage (S-M).** German and English only; session notices are
-    English-only (`session_services.py:69,81`); Rust has no literal-scan test
-    like `tests/test_de_ui_catalog.py:70`.
+23. **Language coverage (S-M), fixed in software 6 December.** German and
+    English only (no other language was added). The Rust literal scan already
+    existed (`ui_language.rs`, 11 explicit sources); it now also scans every
+    other `src/*.rs` file automatically, so a new module with an untranslated
+    literal fails `no_english_literal_in_the_rest_of_the_shell_under_german`
+    (reviewed internal-error files are listed with a reason). It found real gaps,
+    now translated: status words in the generic panel and tooltips
+    ("On/Off/Local/Wait/N/A", "Mute"), the generic-panel accessible names
+    ("mute", "volume change", "ready"), printer-state notices in Start
+    ("No printers found" and three more), Bluetooth card errors and "Unnamed
+    device", the audio output errors, "Unnamed program" in the close-programs
+    dialog, the "Window" task fallback and the AT-SPI desktop name. Python:
+    new `macrice/de/session_text.py` (same msgid-in-English rule as
+    `ui_catalog`; `ui_catalog.py` itself was not touched) now carries the
+    "RiceBowl setup" balloon (polkit, drive, low-battery, energy-policy and
+    applet notices; the English line stays the dedupe state key and the stderr
+    log), the display-scale hint, the low-battery warning, and the removable
+    drive and Print Screen balloons, which were hard-coded German and showed
+    German in English sessions. A Python lint
+    (`tests/test_session_text.py`) fails on any new user-looking literal in the
+    session modules without an entry; technical logs and exception texts stay
+    English by design. Behaviour change to know: in an English session the
+    screenshot folder and files are now `Screenshots/Screenshot <date>.png`
+    (German sessions keep `Bildschirmfotos/Bildschirmfoto ...`), and the
+    drive size uses a decimal point in English. Not covered: `first_run.py`
+    keeps its own two-language table (already tested); `clip_ui.py` (RiceClip,
+    not in the Luna session), the lock screen and `settings.py` (other lanes),
+    third-party Mako content and application names stay untranslated.
 24. **Mockup-to-rice guide is scattered (M)** across `WAYLAND_SESSION.md`
     (lines 521, 676, 740, 1972); `RICEBOWL_DE_ROADMAP.md:2257` is still open.
     *5 December:* `docs/mockup-to-rice.md` now links the existing material in

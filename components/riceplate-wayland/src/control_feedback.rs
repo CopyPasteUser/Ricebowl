@@ -53,7 +53,10 @@ impl ControlFeedback {
         logout_available: bool,
     ) -> (String, bool) {
         if action == "logout" && !logout_available {
-            return (format!("{label}, unavailable"), false);
+            return (
+                format!("{label}, {}", crate::ui_language::t("unavailable")),
+                false,
+            );
         }
         let Some(control) = ControlAction::from_id(action) else {
             return (label.to_owned(), true);
@@ -63,7 +66,7 @@ impl ControlFeedback {
             format!(
                 "{label}, {}, {}",
                 control.state_label(status),
-                feedback.accessibility_label()
+                crate::ui_language::t(feedback.accessibility_label())
             ),
             feedback.is_actionable(),
         )
@@ -86,19 +89,19 @@ impl ControlFeedback {
 
     pub(crate) fn desktop_hint(self) -> &'static str {
         match self {
-            Self::Ready => "Press Enter or click",
-            Self::Applying => "Applying...",
-            Self::Busy => "Busy",
-            Self::Unavailable => "Unavailable",
-            Self::Failed => "Action failed",
+            Self::Ready => crate::ui_language::t("Press Enter or click"),
+            Self::Applying => crate::ui_language::t("Applying..."),
+            Self::Busy => crate::ui_language::t("Busy"),
+            Self::Unavailable => crate::ui_language::t("Unavailable"),
+            Self::Failed => crate::ui_language::t("Action failed"),
         }
     }
 
     pub(crate) fn panel_caption(self, action: ControlAction, status: &SystemStatus) -> String {
         match self {
-            Self::Applying => "Wait".into(),
-            Self::Busy => "Busy".into(),
-            Self::Failed => "Failed".into(),
+            Self::Applying => crate::ui_language::t("Wait").into(),
+            Self::Busy => crate::ui_language::t("Busy").into(),
+            Self::Failed => crate::ui_language::t("Failed").into(),
             Self::Ready | Self::Unavailable => action.state_label(status),
         }
     }

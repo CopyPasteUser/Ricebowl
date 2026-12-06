@@ -2230,6 +2230,10 @@ impl RicePlate {
             }
             dim.size = Some(size);
         }
+        if luna_dim::reduced_motion() {
+            // Reduced motion: final opacity at once, no fade timer.
+            dim.step = luna_dim::first_step(true);
+        }
         let first = dim.timer.is_none() && dim.step == 0;
         self.redraw_luna_dim();
         if first {
@@ -7120,7 +7124,7 @@ impl RicePlate {
                                     "{}, {}, {}",
                                     action.label,
                                     item.state_label(&self.system_status),
-                                    state.accessibility_label()
+                                    ui_language::t(state.accessibility_label())
                                 )
                             } else {
                                 action.label.clone()
@@ -12436,11 +12440,12 @@ impl RicePlate {
                     ", {} {}",
                     match action {
                         ControlAction::WifiToggle => ui_language::t("Wi-Fi change"),
-                        ControlAction::AudioMute => "mute",
-                        ControlAction::AudioDown | ControlAction::AudioUp => "volume change",
+                        ControlAction::AudioMute => ui_language::t("mute"),
+                        ControlAction::AudioDown | ControlAction::AudioUp =>
+                            ui_language::t("volume change"),
                         ControlAction::BluetoothToggle => ui_language::t("Bluetooth change"),
                     },
-                    state.accessibility_label()
+                    ui_language::t(state.accessibility_label())
                 )
             })
     }
@@ -14750,7 +14755,7 @@ fn menu_control_presentation(
         ),
         ControlFeedback::Applying => (ui_language::tf("Wait: {label}", &[&label]), true),
         ControlFeedback::Busy => (ui_language::tf("Busy: {label}", &[&label]), true),
-        ControlFeedback::Unavailable => (format!("N/A: {label}"), true),
+        ControlFeedback::Unavailable => (ui_language::tf("N/A: {label}", &[&label]), true),
         ControlFeedback::Failed => (ui_language::tf("Retry: {label}", &[&label]), false),
     }
 }

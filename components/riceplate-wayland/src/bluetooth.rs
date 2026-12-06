@@ -111,7 +111,7 @@ pub fn parse_managed_objects(json: &str) -> State {
             .filter_map(Value::as_str)
             .map(clean)
             .find(|text| !text.is_empty())
-            .unwrap_or_else(|| "Unnamed device".into());
+            .unwrap_or_else(|| crate::ui_language::t("Unnamed device").into());
         connected.push(Device {
             name,
             connected: true,
@@ -183,16 +183,17 @@ pub fn set_powered_args(path: &str, on: bool) -> Option<Vec<String>> {
 /// Blocking. `Err` is shown in the card; success is confirmed by the caller
 /// re-reading the adapter, never assumed.
 pub fn set_powered(path: &str, on: bool) -> Result<(), String> {
-    let owned = set_powered_args(path, on).ok_or_else(|| "Not a Bluetooth adapter".to_owned())?;
+    let owned = set_powered_args(path, on)
+        .ok_or_else(|| crate::ui_language::t("Not a Bluetooth adapter").to_owned())?;
     let args: Vec<&str> = owned.iter().map(String::as_str).collect();
     match spawn_bounded_with("busctl", &args, false, 256, TIMEOUT_MS) {
         Some((true, _)) => Ok(()),
         Some((false, _)) => Err(if on {
-            "Bluetooth could not be turned on (blocked or refused)".into()
+            crate::ui_language::t("Bluetooth could not be turned on (blocked or refused)").into()
         } else {
-            "Bluetooth could not be turned off".into()
+            crate::ui_language::t("Bluetooth could not be turned off").into()
         }),
-        None => Err("busctl (systemd) is not installed".into()),
+        None => Err(crate::ui_language::t("busctl (systemd) is not installed").into()),
     }
 }
 
@@ -209,7 +210,9 @@ pub fn toggle() -> (State, Option<String>) {
     let after = read();
     let error = match (&result, after.powered()) {
         (Err(reason), _) => Some(reason.clone()),
-        (Ok(()), Some(now)) if now != want => Some("Bluetooth did not change state".into()),
+        (Ok(()), Some(now)) if now != want => {
+            Some(crate::ui_language::t("Bluetooth did not change state").into())
+        }
         _ => None,
     };
     (after, error)

@@ -4975,6 +4975,60 @@ mod tests {
         assert_eq!(state.current_action(menu), Some("desktop:demo-2.desktop"));
     }
 
+    /// Accessibility (keyboard): every item of the Luna Start menu (both
+    /// columns, All Programs, the session actions) can be selected with
+    /// arrows and Tab alone, and each cascade level can be left with Escape.
+    #[test]
+    fn every_luna_start_item_is_reachable_from_the_keyboard_alone() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState::default();
+        state.replace_apps(demo_apps(3));
+        state.open();
+        let wanted: std::collections::BTreeSet<String> = state
+            .start_tiles(menu)
+            .iter()
+            .map(|tile| tile.action.to_owned())
+            .collect();
+        assert!(
+            wanted.len() >= 8,
+            "the Luna Start menu has both columns: {wanted:?}"
+        );
+        let mut reached = std::collections::BTreeSet::new();
+        // Walk each column with Down, then Tab to the other one, twice over.
+        for _column in 0..2 {
+            for _ in 0..wanted.len() + 2 {
+                if let Some(action) = state.current_action(menu) {
+                    reached.insert(action.to_owned());
+                }
+                state.select_by(menu, 1);
+            }
+            state.start_key(menu, StartKey::Tab);
+        }
+        let missing: Vec<_> = wanted.difference(&reached).collect();
+        assert!(
+            missing.is_empty(),
+            "Start items the keyboard cannot reach: {missing:?}"
+        );
+        // Up walks back the same way, and Escape always leaves the cascade.
+        let before = state.current_action(menu).map(str::to_owned);
+        state.select_by(menu, -1);
+        state.select_by(menu, 1);
+        assert_eq!(state.current_action(menu).map(str::to_owned), before);
+        state.selected = state
+            .start_tiles(menu)
+            .into_iter()
+            .find(|tile| tile.action == "applications")
+            .unwrap()
+            .index;
+        state.start_key(menu, StartKey::Right);
+        assert!(state.cascade_open());
+        for _ in 0..4 {
+            state.start_key(menu, StartKey::Escape);
+        }
+        assert!(!state.cascade_open(), "Escape leaves every cascade level");
+    }
+
     #[test]
     fn german_session_paints_xp_german_start_labels_and_categories() {
         let style = v13_luna();

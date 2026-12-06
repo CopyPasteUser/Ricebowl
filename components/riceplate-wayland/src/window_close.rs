@@ -81,7 +81,7 @@ pub fn display_name(title: &str, app_id: &str) -> String {
         .collect();
     let clean = clean.trim();
     if clean.is_empty() {
-        "Unnamed program".to_owned()
+        crate::ui_language::t("Unnamed program").to_owned()
     } else {
         clean.to_owned()
     }
