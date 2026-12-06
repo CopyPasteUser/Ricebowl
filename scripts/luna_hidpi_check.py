@@ -21,9 +21,16 @@
     Measured on labwc 0.7.1 and 0.7.2 (identical): painted/1x is 91-99% at 2,
     84-98% at 1.5 and 97-110% at 1.25, and 1.63-2.33x the upscaled 1x capture
     at 2 and 1.5, 1.36-1.75x at 1.25. The ``icon`` is the fixed My Computer
-    pictogram, painted from rectangles; icons from 48 px art or an icon theme
-    go through the resampling blit (raster.blit_rgba_px) and are NOT covered
-    here yet (P1-2).
+    pictogram, painted from rectangles. ``quick`` is the row of three 16 px
+    Quick Launch glyphs (SDF art rasterized at the physical size):
+    painted/1x is 99% at 2, 83% at 1.5 and 91% at 1.25 (1.58x and 1.39x the
+    upscaled 1x capture at 1.5 and 1.25). Before the glyph rectangles were
+    snapped to the physical pixel grid it was 98%, 70% and 80% (1.34x and
+    1.20x upscaled), i.e. below the 75% floor at 1.5 and below the 1.3x
+    factor at 1.25: this region fails on that old rendering, the floors are
+    the same as for every other region. Icons that come from icon themes
+    (task buttons, launcher icons) are not captured by any region here: they
+    are covered by the Rust unit tests of the size selection.
 ``band SHOT SCALE X Y W H``
     A rubber band dragged over the logical rectangle X,Y,W,H lands on the
     scaled rectangle: across the middle of its top and left edge (+-3
@@ -50,8 +57,9 @@ LABEL = (6, 64, 92, 18)  # inside a 104x88 desktop icon, below its art
 
 # Named regions for ``sharp-region``: anchor plus (x, y, w, h) in logical
 # pixels. Anchors: "icon" (relative to the first desktop icon), "br" (x, y
-# from the right/bottom edge of the output) and "dialog" (relative to the
-# top-left of the centred Turn Off dialog).
+# from the right/bottom edge of the output), "bl" (x from the left edge, y
+# from the bottom edge) and "dialog" (relative to the top-left of the centred
+# Turn Off dialog).
 REGIONS = {
     # First desktop icon pictogram (48 px art inside the 104x88 icon).
     "icon": dict(anchor="icon", box=(28, 6, 50, 50)),
@@ -61,6 +69,9 @@ REGIONS = {
     # "Turn off computer" in the dialog title bar (dialog is centred in the
     # work area, i.e. above the 30 px taskbar).
     "dialog": dict(anchor="dialog", box=(14, 10, 100, 22)),
+    # The three 16 px Quick Launch glyphs (folder, terminal, desktop) right of
+    # the Start button, at the idle (pointer away) state.
+    "quick": dict(anchor="bl", box=(104, -26, 96, 22)),
 }
 DIALOG = (448, 232)
 TASKBAR = 30
@@ -151,6 +162,8 @@ def region_box(spec, size, ix, iy):
         return (ix + x, iy + y, w, h)
     if spec["anchor"] == "dialog":
         return ((lw - DIALOG[0]) / 2 + x, (lh - TASKBAR - DIALOG[1]) / 2 + y, w, h)
+    if spec["anchor"] == "bl":
+        return (x, lh + y, w, h)
     return (lw + x, lh + y, w, h)
 
 

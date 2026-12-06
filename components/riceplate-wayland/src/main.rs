@@ -22188,6 +22188,7 @@ mod tests {
                     width: 1,
                     height: 1,
                     argb: vec![255, 33, 88, 199],
+                    larger: None,
                 }),
                 is_menu: false,
                 needs_attention: false,
