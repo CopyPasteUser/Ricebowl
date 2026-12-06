@@ -1067,7 +1067,10 @@ class LogoutThenLoginTests(unittest.TestCase):
                 mock.patch("macrice.de.session.time.sleep", side_effect=sleeps.append):
             call = self._login()
         self.assertEqual(call.env["RICEBOWL_DE_RECIPE"], "xp-luna-columns")
-        self.assertEqual(len(sleeps), 2)
+        # Only the recovery wait is under test; the supervisor loop also sleeps in
+        # short polls whose count depends on host load, so count the wait step only.
+        waits = [value for value in sleeps if value == session._RECOVERY_WAIT_STEP]
+        self.assertEqual(len(waits), 2)
 
 
 class CompositorReachableTests(unittest.TestCase):
