@@ -386,7 +386,7 @@ def test_help_and_taskbar_group_their_sections_on_tabs(monkeypatch, tmp_path):
         assert headings(window, "tools") == ["Screenshot tools", "Open a settings page"]
         window.show_page("taskbar")
         _pump(_GLib)
-        assert headings(window, "taskbar") == ["Clock", "Taskbar behavior"]
+        assert headings(window, "taskbar") == ["Taskbar behavior", "Clock"]
         assert headings(window, "related") == ["Related controls"]
     finally:
         window.window.destroy()

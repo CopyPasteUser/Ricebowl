@@ -3969,6 +3969,52 @@ class RiceSpiceWindow:
         """Real Luna-only taskbar preferences and actual service deep links."""
         self._text("The native XP taskbar shows your running windows, "
                    "application tray and live system indicators.", css="ricespice-note")
+        self._text("Taskbar behavior", css="ricespice-section")
+        try:
+            saved = luna_taskbar_settings.load()
+        except luna_taskbar_settings.TaskbarSettingsError as exc:
+            self._text(f"Taskbar preferences unavailable: {exc}", css="ricespice-note")
+            self._button("Retry taskbar preferences", lambda: self.show_page("taskbar"))
+        else:
+            behavior_live = self._live_input()
+            self._text("Quick Launch exposes Apps, Terminal and Show Desktop. "
+                       "Auto-hide reduces the panel to a 3-pixel edge handle; "
+                       "enter the edge to reveal it. "
+                       + ("Both change in the running taskbar as soon as you apply them, "
+                          "without changing XFCE or other rices." if behavior_live else
+                          "Both apply at the next Luna session, without changing "
+                          "XFCE or other rices."),
+                       css="ricespice-note")
+            auto_hide = self.Gtk.CheckButton(label="Automatically hide the taskbar")
+            quick_launch = self.Gtk.CheckButton(label="Show Quick Launch buttons")
+            auto_hide.set_active(saved["auto_hide"])
+            quick_launch.set_active(saved["quick_launch"])
+            for control in (auto_hide, quick_launch):
+                self.content.pack_start(control, False, False, 0)
+
+            def save_behavior():
+                desired = {"auto_hide": auto_hide.get_active(),
+                           "quick_launch": quick_launch.get_active()}
+                self._background(
+                    lambda: luna_taskbar_settings.save(desired, expected=saved),
+                    lambda _value: self.show_page("taskbar"))
+
+            save_button = self._button("Apply taskbar options" if behavior_live else
+                                       "Save taskbar options for next Luna login",
+                                       save_behavior, primary=True)
+
+            def sync_button(_widget=None):
+                save_button.set_sensitive(
+                    auto_hide.get_active() != saved["auto_hide"]
+                    or quick_launch.get_active() != saved["quick_launch"])
+
+            auto_hide.connect("toggled", sync_button)
+            quick_launch.connect("toggled", sync_button)
+            sync_button()
+        self._text("Taskbar position is specified by the selected Rice recipe; "
+                   "drag-to-reposition and a separate Lock taskbar switch are "
+                   "not supported.", css="ricespice-note")
+
         self._text("Clock", css="ricespice-section")
         try:
             current = luna_panel_settings.load()
@@ -4018,52 +4064,6 @@ class RiceSpiceWindow:
             update()
             self._state(f"Current saved clock format: {current_format}"
                         + ("" if live else " · " + _("next Luna login")))
-
-        self._text("Taskbar behavior", css="ricespice-section")
-        try:
-            saved = luna_taskbar_settings.load()
-        except luna_taskbar_settings.TaskbarSettingsError as exc:
-            self._text(f"Taskbar preferences unavailable: {exc}", css="ricespice-note")
-            self._button("Retry taskbar preferences", lambda: self.show_page("taskbar"))
-        else:
-            behavior_live = self._live_input()
-            self._text("Quick Launch exposes Apps, Terminal and Show Desktop. "
-                       "Auto-hide reduces the panel to a 3-pixel edge handle; "
-                       "enter the edge to reveal it. "
-                       + ("Both change in the running taskbar as soon as you apply them, "
-                          "without changing XFCE or other rices." if behavior_live else
-                          "Both apply at the next Luna session, without changing "
-                          "XFCE or other rices."),
-                       css="ricespice-note")
-            auto_hide = self.Gtk.CheckButton(label="Automatically hide the taskbar")
-            quick_launch = self.Gtk.CheckButton(label="Show Quick Launch buttons")
-            auto_hide.set_active(saved["auto_hide"])
-            quick_launch.set_active(saved["quick_launch"])
-            for control in (auto_hide, quick_launch):
-                self.content.pack_start(control, False, False, 0)
-
-            def save_behavior():
-                desired = {"auto_hide": auto_hide.get_active(),
-                           "quick_launch": quick_launch.get_active()}
-                self._background(
-                    lambda: luna_taskbar_settings.save(desired, expected=saved),
-                    lambda _value: self.show_page("taskbar"))
-
-            save_button = self._button("Apply taskbar options" if behavior_live else
-                                       "Save taskbar options for next Luna login",
-                                       save_behavior, primary=True)
-
-            def sync_button(_widget=None):
-                save_button.set_sensitive(
-                    auto_hide.get_active() != saved["auto_hide"]
-                    or quick_launch.get_active() != saved["quick_launch"])
-
-            auto_hide.connect("toggled", sync_button)
-            quick_launch.connect("toggled", sync_button)
-            sync_button()
-        self._text("Taskbar position is specified by the selected Rice recipe; "
-                   "drag-to-reposition and a separate Lock taskbar switch are "
-                   "not supported.", css="ricespice-note")
 
         self._text("Related controls", css="ricespice-section")
         flow = self._luna_new_flow()
