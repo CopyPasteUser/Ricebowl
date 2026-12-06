@@ -117,7 +117,7 @@ def read(identifier: str) -> bytes:
     path = _collection(create=False) / (identifier + suffix)
     descriptor = None
     try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
         with os.fdopen(descriptor, "rb") as stream:
             descriptor = None
             info = os.fstat(stream.fileno())
@@ -140,7 +140,7 @@ def _record(identifier: str) -> StyleAsset:
     kind = _kind(identifier)
     path = _collection(create=False) / (identifier + ".json")
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
         with os.fdopen(fd, "rb") as stream:
             info = os.fstat(stream.fileno())
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
@@ -220,7 +220,7 @@ def import_asset(source: Path, *, kind: str, label: str,
         raise StyleAssetError("Choose a named absolute PNG icon or TTF font file")
     declared = pack._provenance(provenance)
     try:
-        fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
         with os.fdopen(fd, "rb") as stream:
             info = os.fstat(stream.fileno())
             maximum = MAX_ICON_BYTES if kind == "icon" else MAX_FONT_BYTES

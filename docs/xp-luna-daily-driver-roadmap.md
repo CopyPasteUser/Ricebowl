@@ -1090,8 +1090,19 @@ guess. Items marked *owner* need a repository-owner decision.
     (lines 521, 676, 740, 1972); `RICEBOWL_DE_ROADMAP.md:2257` is still open.
     *5 December:* `docs/mockup-to-rice.md` now links the existing material in
     workflow order; it adds no new feature.
-25. **Security docs and fuzzing (S-M).** No robustness test for pack
-    font/PNG parsing; `SECURITY.md` has no Wayland or rice-pack threat model.
+25. **Security docs and fuzzing (S-M), fixed in software 6 December.**
+    `SECURITY.md` now has a Wayland session and rice-pack threat model (no
+    scripts in packs, bounds, `O_NOFOLLOW`, the `trusted_source` rule, and a
+    list of what is NOT protected). `tests/test_asset_robustness.py` runs
+    deterministic fuzz-style cases (all truncations, seeded mutations with and
+    without recomputed CRCs, hostile headers, decompression bombs, malformed
+    ZIPs, hostile file paths) against pack, PNG, icon and TTF parsing and
+    requires a clean module error within a time bound. It found one real
+    defect, fixed with it: five readers (`assets.py`, `style_assets.py` x3,
+    `pack.py`, `creator_reference.py` x2) opened user-chosen paths without
+    `O_NONBLOCK`, so a FIFO named `x.png`/`x.ttf` hung the import; they now
+    reject it as not a regular file. Not done: coverage-guided fuzzing
+    (libFuzzer/AFL), the Rust recipe reader, an external review.
 
 *Stale documents to correct (S), corrected 5 December with a dated note or a fixed claim (`DESKTOP_ENVIRONMENT_STATUS.md` stays a dated snapshot):* `docs/luna-daily-driver-audit.md` (says
 Luna is unreachable on first run), `docs/laptop-trial-plan.md:44-45`,

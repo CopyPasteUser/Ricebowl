@@ -122,7 +122,7 @@ def _read_owned_png(source: Path, *, owner_private: bool = False) -> bytes:
     if not source.is_absolute() or source.suffix != ".png":
         raise AssetError("Wallpaper source must be an absolute .png path")
     try:
-        descriptor = os.open(source, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+        descriptor = os.open(source, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(descriptor, "rb") as stream:
             info = os.fstat(stream.fileno())
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()

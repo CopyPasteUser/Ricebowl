@@ -57,7 +57,7 @@ def _bundled_wallpaper(recipe: recipes.PanelRecipe) -> tuple[str, str]:
     asset_id = recipe.wallpaper or "aero-seven-blue"
     path = recipes.wallpaper_path(recipe)
     try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
         with os.fdopen(descriptor, "rb") as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_size > 8 * 1024 * 1024:
