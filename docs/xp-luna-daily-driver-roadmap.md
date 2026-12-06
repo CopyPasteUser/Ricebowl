@@ -1059,9 +1059,27 @@ guess. Items marked *owner* need a repository-owner decision.
 18. **Packaging unverified at HEAD (M).** `pkg-docker-install`,
     `pkg-upgrade-rollback`, `mint-compat` BLOCKED (no Docker daemon); no
     prebuilt .deb or apt repo; the XFCE installer has no uninstall.
-19. **Performance mostly unmeasured (M).** Startup, interaction latency and
-    battery have no harness; the soak harness is headless and not in any
-    workflow.
+    *6 December: uninstall deliberately NOT added.* `macrice/installer.py`
+    creates only the marker-checked bundle (`~/.local/share/macrice`, its
+    `macrice-versions` archive) and eight launchers/desktop entries itself;
+    everything else is written by the three component installers it runs
+    (MacMenu, Control Center, MacBar), including autostart entries in the
+    user's `~/.config/autostart`. There is no install manifest, MacMenu has no
+    uninstaller, and Control Center's stops running instances. Removing "exactly
+    what install created" therefore needs a manifest and orchestration of those
+    component uninstallers, which touches the user's XFCE session
+    configuration; a manager-only removal would strand the components and the
+    bundle copy of `components/macbar/uninstall.sh`. Not a small change, so
+    it stays open (each component's own `uninstall.sh` works on its own).
+19. **Performance mostly unmeasured (M), harness added 6 December.**
+    `scripts/measure_luna_startup.py` starts the real full-login session under
+    headless labwc and writes a JSON file (host info, method, per-run values,
+    a label that headless numbers are not laptop numbers). One run of 5 is in
+    `docs/evidence/luna-startup-headless-20261206/` (container, pixman, no
+    GPU, other load on the host): see that file for the values; none are
+    repeated here. **Still not measured on the laptop:** startup, idle CPU
+    and PSS on the real session and display, interaction latency, battery.
+    The soak harness is headless and not in any workflow.
 20. **Accessibility (L).** No contrast or reduced-motion handling in the
     native shell; "high contrast" only sets `GTK_THEME`; Orca and IME
     acceptance open (`docs/sg5-text-input-atspi-acceptance.md:67`).

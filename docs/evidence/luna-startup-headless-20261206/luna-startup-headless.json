@@ -1,0 +1,526 @@
+{
+  "schema": "ricebowl-luna-startup-measurement/1",
+  "label": "HEADLESS measurement (wlroots headless backend, pixman software renderer, no GPU, no real display, no laptop hardware). These are NOT numbers for the owner's laptop and must not be quoted as laptop performance.",
+  "method": {
+    "command": "launcher.py de start --panel native --recipe xp-luna-columns under dbus-run-session",
+    "environment": "disposable HOME/XDG tree, WLR_BACKENDS=headless, WLR_HEADLESS_OUTPUTS=1, WLR_RENDERER=pixman",
+    "session_start": "monotonic clock just before the launcher process is spawned",
+    "labwc_socket_s": "wayland-0 socket exists in XDG_RUNTIME_DIR",
+    "panel_ipc_s": "RicePlate Luna private IPC socket exists",
+    "panel_pixels_s": "first grim capture of the bottom strip that is mostly taskbar blue (polled every 0.1 s, so +/- 0.1 s plus grim's own latency)",
+    "process_set": "every process that is a descendant of the launcher process, shares its session id, or has this run's private XDG_RUNTIME_DIR in its environment, plus their children (labwc starts its startup command with fork+setsid+fork, so the panel and wallpaper processes are neither descendants nor in the launcher's session)",
+    "idle_cpu": "sum over the session's process set of utime+stime deltas across the window, as a percentage of one core, from /proc tick counters (resolution is 1/CLK_TCK s, see cpu_resolution_percent; a 0.0 means below that, not exactly zero); processes that started or exited in the window are excluded",
+    "pss": "Pss from /proc/PID/smaps_rollup, summed over the process set at 5 points across the window",
+    "settle_s": 10.0,
+    "window_s": 20.0,
+    "runs": 5,
+    "polling": "20 ms socket polls; sampling runs in this script, which is not part of the measured tree",
+    "not_covered": [
+      "real display, GPU or compositor frame timing",
+      "interaction latency",
+      "battery/Wi-Fi/Bluetooth/audio-backed state",
+      "display manager or greeter time",
+      "the owner's laptop"
+    ]
+  },
+  "host": {
+    "timestamp_utc": "2026-12-06T08:28:51+00:00",
+    "kernel": "6.8.0-151-generic",
+    "machine": "x86_64",
+    "os_pretty_name": "Ubuntu 24.04 LTS",
+    "cpu_model": "Intel(R) Core(TM) i7-7600U CPU @ 2.80GHz",
+    "cpu_count": 4,
+    "mem_total_kib": 16119540,
+    "loadavg_at_start": [
+      1.72314453125,
+      3.33056640625,
+      3.55078125
+    ],
+    "virtualization": "systemd-nspawn",
+    "python": "3.12.3",
+    "labwc_version": "labwc 0.7.1",
+    "riceplate_native_path": "/work/rw/components/riceplate-wayland/target/release/riceplate-native",
+    "riceplate_native_sha256": "de6ae3095d8d15ebe9abd3934cffd705c02b641a9a59563cbf56a5296bfcbbd9",
+    "riceplate_native_mtime_utc": "2026-12-06T08:26:01+00:00",
+    "repo_commit": "30d604a87b86d61d284399a71bbb54db12864c1f",
+    "repo_dirty": false,
+    "renderer": "pixman (software)",
+    "backend": "wlroots headless, 1 output",
+    "real_display": false,
+    "measured_on_laptop": false
+  },
+  "runs": [
+    {
+      "run": 1,
+      "ready": true,
+      "labwc_socket_s": 0.162,
+      "panel_ipc_s": 1.169,
+      "panel_pixels_s": 1.204,
+      "output_size": [
+        1280,
+        720
+      ],
+      "settle_s": 10.0,
+      "window_s": 20.02,
+      "processes": 12,
+      "idle_cpu_percent_of_one_core": 0.1,
+      "cpu_resolution_percent": 0.05,
+      "pss_total_kib_median": 70872,
+      "pss_total_kib_min": 70868,
+      "pss_total_kib_max": 71146,
+      "per_process": [
+        {
+          "pid": 14,
+          "comm": "labwc",
+          "cpu_percent_of_one_core": 0.05,
+          "pss_kib_median": 24403
+        },
+        {
+          "pid": 32,
+          "comm": "python3",
+          "cpu_percent_of_one_core": 0.05,
+          "pss_kib_median": 18700
+        },
+        {
+          "pid": 90,
+          "comm": "riceplate-nativ",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 11980
+        },
+        {
+          "pid": 39,
+          "comm": "mako",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 6149
+        },
+        {
+          "pid": 38,
+          "comm": "swaybg",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3064
+        },
+        {
+          "pid": 76,
+          "comm": "at-spi-bus-laun",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2904
+        },
+        {
+          "pid": 13,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1057
+        },
+        {
+          "pid": 89,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 997
+        },
+        {
+          "pid": 37,
+          "comm": "swayidle",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 761
+        },
+        {
+          "pid": 12,
+          "comm": "dbus-run-sessio",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 501
+        },
+        {
+          "pid": 29,
+          "comm": "sh",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 356
+        }
+      ],
+      "clean_teardown": true
+    },
+    {
+      "run": 2,
+      "ready": true,
+      "labwc_socket_s": 0.182,
+      "panel_ipc_s": 1.163,
+      "panel_pixels_s": 1.209,
+      "output_size": [
+        1280,
+        720
+      ],
+      "settle_s": 10.0,
+      "window_s": 20.02,
+      "processes": 12,
+      "idle_cpu_percent_of_one_core": 0.1,
+      "cpu_resolution_percent": 0.05,
+      "pss_total_kib_median": 70800,
+      "pss_total_kib_min": 70792,
+      "pss_total_kib_max": 71071,
+      "per_process": [
+        {
+          "pid": 137,
+          "comm": "labwc",
+          "cpu_percent_of_one_core": 0.05,
+          "pss_kib_median": 24293
+        },
+        {
+          "pid": 154,
+          "comm": "python3",
+          "cpu_percent_of_one_core": 0.05,
+          "pss_kib_median": 18726
+        },
+        {
+          "pid": 213,
+          "comm": "riceplate-nativ",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 12080
+        },
+        {
+          "pid": 162,
+          "comm": "mako",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 6084
+        },
+        {
+          "pid": 161,
+          "comm": "swaybg",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3069
+        },
+        {
+          "pid": 199,
+          "comm": "at-spi-bus-laun",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2877
+        },
+        {
+          "pid": 136,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1059
+        },
+        {
+          "pid": 211,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 999
+        },
+        {
+          "pid": 160,
+          "comm": "swayidle",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 757
+        },
+        {
+          "pid": 135,
+          "comm": "dbus-run-sessio",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 500
+        },
+        {
+          "pid": 152,
+          "comm": "sh",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 356
+        }
+      ],
+      "clean_teardown": true
+    },
+    {
+      "run": 3,
+      "ready": true,
+      "labwc_socket_s": 0.208,
+      "panel_ipc_s": 1.23,
+      "panel_pixels_s": 1.285,
+      "output_size": [
+        1280,
+        720
+      ],
+      "settle_s": 10.0,
+      "window_s": 20.02,
+      "processes": 12,
+      "idle_cpu_percent_of_one_core": 0.1,
+      "cpu_resolution_percent": 0.05,
+      "pss_total_kib_median": 71183,
+      "pss_total_kib_min": 71179,
+      "pss_total_kib_max": 71456,
+      "per_process": [
+        {
+          "pid": 260,
+          "comm": "labwc",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 24106
+        },
+        {
+          "pid": 278,
+          "comm": "python3",
+          "cpu_percent_of_one_core": 0.05,
+          "pss_kib_median": 18724
+        },
+        {
+          "pid": 336,
+          "comm": "riceplate-nativ",
+          "cpu_percent_of_one_core": 0.05,
+          "pss_kib_median": 12278
+        },
+        {
+          "pid": 285,
+          "comm": "mako",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 6256
+        },
+        {
+          "pid": 284,
+          "comm": "swaybg",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3138
+        },
+        {
+          "pid": 322,
+          "comm": "at-spi-bus-laun",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2961
+        },
+        {
+          "pid": 259,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1069
+        },
+        {
+          "pid": 334,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 995
+        },
+        {
+          "pid": 283,
+          "comm": "swayidle",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 798
+        },
+        {
+          "pid": 258,
+          "comm": "dbus-run-sessio",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 502
+        },
+        {
+          "pid": 275,
+          "comm": "sh",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 356
+        }
+      ],
+      "clean_teardown": true
+    },
+    {
+      "run": 4,
+      "ready": true,
+      "labwc_socket_s": 0.182,
+      "panel_ipc_s": 1.219,
+      "panel_pixels_s": 1.254,
+      "output_size": [
+        1280,
+        720
+      ],
+      "settle_s": 10.0,
+      "window_s": 20.02,
+      "processes": 12,
+      "idle_cpu_percent_of_one_core": 0.05,
+      "cpu_resolution_percent": 0.05,
+      "pss_total_kib_median": 71105,
+      "pss_total_kib_min": 71101,
+      "pss_total_kib_max": 71379,
+      "per_process": [
+        {
+          "pid": 383,
+          "comm": "labwc",
+          "cpu_percent_of_one_core": 0.05,
+          "pss_kib_median": 24222
+        },
+        {
+          "pid": 399,
+          "comm": "python3",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 18716
+        },
+        {
+          "pid": 459,
+          "comm": "riceplate-nativ",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 12227
+        },
+        {
+          "pid": 408,
+          "comm": "mako",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 6152
+        },
+        {
+          "pid": 407,
+          "comm": "swaybg",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3125
+        },
+        {
+          "pid": 445,
+          "comm": "at-spi-bus-laun",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2958
+        },
+        {
+          "pid": 382,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1076
+        },
+        {
+          "pid": 457,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1017
+        },
+        {
+          "pid": 406,
+          "comm": "swayidle",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 761
+        },
+        {
+          "pid": 381,
+          "comm": "dbus-run-sessio",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 495
+        },
+        {
+          "pid": 398,
+          "comm": "sh",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 356
+        }
+      ],
+      "clean_teardown": true
+    },
+    {
+      "run": 5,
+      "ready": true,
+      "labwc_socket_s": 0.162,
+      "panel_ipc_s": 1.184,
+      "panel_pixels_s": 1.212,
+      "output_size": [
+        1280,
+        720
+      ],
+      "settle_s": 10.0,
+      "window_s": 20.02,
+      "processes": 12,
+      "idle_cpu_percent_of_one_core": 0.0,
+      "cpu_resolution_percent": 0.05,
+      "pss_total_kib_median": 71031,
+      "pss_total_kib_min": 71027,
+      "pss_total_kib_max": 71306,
+      "per_process": [
+        {
+          "pid": 506,
+          "comm": "labwc",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 24364
+        },
+        {
+          "pid": 523,
+          "comm": "python3",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 18706
+        },
+        {
+          "pid": 582,
+          "comm": "riceplate-nativ",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 12009
+        },
+        {
+          "pid": 531,
+          "comm": "mako",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 6194
+        },
+        {
+          "pid": 530,
+          "comm": "swaybg",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3056
+        },
+        {
+          "pid": 568,
+          "comm": "at-spi-bus-laun",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2986
+        },
+        {
+          "pid": 505,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1058
+        },
+        {
+          "pid": 580,
+          "comm": "dbus-daemon",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1003
+        },
+        {
+          "pid": 529,
+          "comm": "swayidle",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 807
+        },
+        {
+          "pid": 504,
+          "comm": "dbus-run-sessio",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 496
+        },
+        {
+          "pid": 521,
+          "comm": "sh",
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 352
+        }
+      ],
+      "clean_teardown": true
+    }
+  ],
+  "summary": {
+    "labwc_socket_s": {
+      "n": 5,
+      "min": 0.162,
+      "median": 0.182,
+      "max": 0.208
+    },
+    "panel_ipc_s": {
+      "n": 5,
+      "min": 1.163,
+      "median": 1.184,
+      "max": 1.23
+    },
+    "panel_pixels_s": {
+      "n": 5,
+      "min": 1.204,
+      "median": 1.212,
+      "max": 1.285
+    },
+    "idle_cpu_percent_of_one_core": {
+      "n": 5,
+      "min": 0.0,
+      "median": 0.1,
+      "max": 0.1
+    },
+    "pss_total_kib_median": {
+      "n": 5,
+      "min": 70800,
+      "median": 71031,
+      "max": 71183
+    }
+  }
+}
