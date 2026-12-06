@@ -56,6 +56,7 @@ PROPERTY_SHEETS: dict[str, dict] = {
             "Settings for this power scheme": "schemes",
             "When the computer is idle": "advanced",
             "When the lid or power button is used": "advanced",
+            "Lock or stand by now": "advanced",
         },
     },
     "timezone": {
@@ -95,6 +96,23 @@ POWER_GRID = (
     ("Turn off the screen after", "screen_off_s", "battery_screen_off_s"),
     ("Stand by after", "suspend_idle_s", "battery_suspend_idle_s"),
 )
+
+# Property-sheet button row (OK / Cancel / the page's Apply) and group boxes.
+# Tooltips say what each button really does; nothing here fakes an apply.
+OK_TIP = ("Close this page. Pending changes are applied first; settings that "
+          "were applied earlier stay applied.")
+CANCEL_TIP = ("Close this page without applying pending changes. Settings that "
+              "were already applied stay applied.")
+APPLY_NONE_TIP = ("Nothing to apply here: each setting on this page takes effect "
+                  "when you change it or press its own button.")
+APPLY_IDLE_TIP = "Nothing to apply yet: change a setting first."
+# Drop-downs take their natural width (at least this many pixels), they are
+# never stretched across the pane.
+COMBO_MIN_WIDTH = 200
+# Smallest height of a property-sheet tab before it scrolls inside the sheet.
+SHEET_MIN_HEIGHT = 120
+# The page's own commit label wraps at this many characters (long German labels).
+COMMIT_WRAP_CHARS = 22
 
 # The first task-pane box; the page groups (LUNA_GROUPS) follow as boxes.
 TASK_PANE_TITLE = "Control Panel"
@@ -149,6 +167,7 @@ def stylesheet(base: bytes, luna_css: bytes, luna: bool) -> bytes:
 def msgids() -> Iterable[str]:
     """Every user-visible string of this module (for the catalog test)."""
     yield TASK_PANE_TITLE
+    yield from ("OK", "Cancel", "Apply", OK_TIP, CANCEL_TIP, APPLY_NONE_TIP, APPLY_IDLE_TIP)
     yield from POWER_COLUMNS
     for title, _ac, _battery in POWER_GRID:
         yield title
@@ -227,7 +246,28 @@ LUNA_P26_CSS = b"""
 }
 .ricespice-luna notebook.luna-property-sheet > stack { background: #fcfcfe; }
 .ricespice-luna .luna-sheet-page { padding: 12px 14px; }
-.ricespice-luna .luna-sheet-footer { padding-top: 4px; }
+.ricespice-luna .luna-sheet-footer { padding: 10px 0 2px; }
+.ricespice-luna .luna-sheet-button {
+  min-width: 75px; padding: 3px 12px; border: 1px solid #003c74;
+  border-radius: 3px; color: #000000; text-shadow: none;
+  background-image: linear-gradient(to bottom, #ffffff, #ecebe5 85%, #d6d0c5);
+  box-shadow: none;
+}
+.ricespice-luna .luna-sheet-button:hover {
+  background-image: linear-gradient(to bottom, #fff0cf, #fdd889 50%, #f8b330);
+}
+.ricespice-luna .luna-sheet-button:disabled {
+  color: #a1a192; border-color: #c9c7ba;
+  background-image: none; background-color: #f4f3ee;
+}
+.ricespice-luna frame.luna-groupbox { padding: 0; margin-top: 4px; }
+.ricespice-luna frame.luna-groupbox > border { border: 1px solid #d0d0bf; border-radius: 4px; }
+.ricespice-luna frame.luna-groupbox > label {
+  color: #0046d5; font-weight: normal; margin: 0 8px; padding: 0 3px;
+  background: #fcfcfe;
+}
+.ricespice-luna .luna-groupbox-body { padding: 8px 10px 10px; }
+.ricespice-luna .luna-button-flow { background: transparent; }
 .ricespice-luna .luna-power-grid { padding: 4px 0; }
 .ricespice-luna .luna-power-column { color: #1d2835; font-weight: bold; }
 """

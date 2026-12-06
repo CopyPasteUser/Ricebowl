@@ -542,6 +542,9 @@ class RiceSpiceWindow:
         self._luna_sheet_marks = {}
         self._luna_sheet_sections = {}
         self._luna_sheet_tabs = {}
+        # Generation of the view an OK press is committing for; the commit's
+        # own re-render then closes the sheet instead of redrawing it.
+        self._luna_close_after = None
 
         if luna:
             header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
@@ -610,6 +613,7 @@ class RiceSpiceWindow:
         if luna:
             box = self._luna_taskbox(navigation, cpl.TASK_PANE_TITLE)
             self.luna_view_switch = Gtk.Button(label="Switch to Classic View")
+            self._luna_wrap_view_switch()
             self.luna_view_switch.get_style_context().add_class("luna-view-switch")
             self.luna_view_switch.get_accessible().set_name(
                 "Switch Control Panel category or classic view")
@@ -630,6 +634,9 @@ class RiceSpiceWindow:
                 glyph = self._luna_icon(key, 18)
                 label = Gtk.Label(label=title, xalign=0)
                 label.set_line_wrap(True)
+                # Bounded so a longer German caption wraps instead of widening
+                # the task pane (it is 216 px in every language).
+                label.set_max_width_chars(20)
                 label_box.pack_start(glyph, False, False, 0)
                 label_box.pack_start(label, True, True, 0)
                 button.add(label_box)
@@ -678,6 +685,8 @@ class RiceSpiceWindow:
             self.show_page(page)
         self.window.show_all()
         ui_catalog.translate_widget_tree(self.window, Gtk)
+        if luna:
+            self._luna_wrap_view_switch()
 
     def open_page(self, name: str) -> bool:
         """Re-point the open window at ``name`` (single-instance request).
@@ -820,6 +829,7 @@ class RiceSpiceWindow:
         if self.luna and parent is None:
             # XP Control Panel commands are compact actions, not full-width bars.
             row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL)
+            row.get_style_context().add_class("luna-button-row")
             row.pack_start(button, False, False, 0)
             self.content.pack_start(row, False, False, 0)
             if sheet and self._luna_sheet is not None:
@@ -841,9 +851,15 @@ class RiceSpiceWindow:
         adding children, rather than painting a blank but mapped page.
         """
         self._luna_sheet_regroup()
+        if self.luna:
+            for child in self.content.get_children():
+                self._luna_fit_control(child)
         self.content.show_all()
         # P1-1: one translation pass over everything the view shows.
         ui_catalog.translate_widget_tree(self.window, self.Gtk)
+        if self.luna:
+            self._luna_wrap_view_switch()
+            self._luna_wrap_sheet_commit()
         self.content.queue_resize()
         parent = self.content.get_parent()
         if parent is not None:
@@ -889,6 +905,7 @@ class RiceSpiceWindow:
                 try:
                     done(finished.result())
                 except Exception as exc:
+                    self._luna_close_after = None  # a failed OK keeps the sheet open
                     self._state(denial_or_error_text(exc))
                 # A read whose page states its own outcome in the body (for example
                 # "Wi-Fi radio/scan unavailable") must not keep claiming that the
@@ -1070,6 +1087,11 @@ class RiceSpiceWindow:
             self.show_home()
             self.search_entry.grab_focus()
             return True
+        if (event.keyval == self.Gdk.KEY_Escape and self._luna_sheet is not None
+                and not event.state & (self.Gdk.ModifierType.CONTROL_MASK
+                                       | self.Gdk.ModifierType.MOD1_MASK)):
+            self._luna_close_sheet()  # Esc = Cancel on a property sheet
+            return True
         return False
 
     def _luna_record_route(self, kind: str, detail: str = "") -> None:
@@ -1128,6 +1150,28 @@ class RiceSpiceWindow:
             self._luna_replaying = False
             self._luna_update_history_buttons()
 
+    def _luna_wrap_view_switch(self) -> None:
+        """Wrap the view-switch caption so the task pane has one width in every language.
+
+        ``Gtk.Button.set_label`` (also used by the German translation pass)
+        rebuilds the child label, so this runs after each of those.
+        """
+        label = self.luna_view_switch.get_child() if self.luna_view_switch else None
+        if isinstance(label, self.Gtk.Label):
+            label.set_line_wrap(True)
+            label.set_max_width_chars(18)
+            label.set_xalign(0)
+
+    def _luna_wrap_sheet_commit(self) -> None:
+        """The page's own commit label can be long (German): wrap it, never clip it."""
+        sheet = self._luna_sheet
+        commit = None if sheet is None else sheet["commit"]
+        label = commit.get_child() if commit is not None else None
+        if isinstance(label, self.Gtk.Label):
+            label.set_line_wrap(True)
+            label.set_max_width_chars(cpl.COMMIT_WRAP_CHARS)
+            label.set_justify(self.Gtk.Justification.CENTER)
+
     def _luna_switch_view(self, _button):
         self.luna_view = "classic" if self.luna_view == "categories" else "categories"
         self.show_home()
@@ -1165,6 +1209,8 @@ class RiceSpiceWindow:
         header.get_accessible().set_name(_(title))
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         heading = Gtk.Label(label=_(title), xalign=0)
+        heading.set_line_wrap(True)
+        heading.set_max_width_chars(18)  # wraps instead of widening the pane
         heading.get_style_context().add_class("luna-taskbox-title")
         row.pack_start(heading, True, True, 0)
         chevron = Gtk.Image.new_from_icon_name("pan-up-symbolic", Gtk.IconSize.MENU)
@@ -1192,7 +1238,7 @@ class RiceSpiceWindow:
         return body
 
     def _luna_sheet_begin(self, name: str) -> None:
-        """Property sheet (tabs) for Display, Sounds, Mouse and Power (Luna)."""
+        """Property sheet (tabs, group boxes, OK/Cancel/Apply) for Luna pages."""
         sheet = cpl.sheet_for(name) if self.luna else None
         if sheet is None:
             return
@@ -1206,20 +1252,175 @@ class RiceSpiceWindow:
         for key, label in sheet["tabs"]:
             page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
             page.get_style_context().add_class("luna-sheet-page")
-            notebook.append_page(page, Gtk.Label(label=_(label)))
+            scroller = Gtk.ScrolledWindow()
+            scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            scroller.set_min_content_height(cpl.SHEET_MIN_HEIGHT)
+            scroller.add(page)
+            # Tab moves the scroll position with keyboard focus.
+            page.set_focus_vadjustment(scroller.get_vadjustment())
+            notebook.append_page(scroller, Gtk.Label(label=_(label)))
             pages[key] = page
+        # XP button row: OK and Cancel always close the sheet; the third
+        # button is the page's real commit (registered by the page through
+        # ``_luna_sheet_commit``) or a disabled "Apply" that says why.
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         footer.get_style_context().add_class("luna-sheet-footer")
-        for widget in (above, notebook, footer):
-            self.content.pack_start(widget, False, False, 0)
+        footer.set_halign(Gtk.Align.END)
+        buttons = {}
+        for key, label, tip, handler in (
+                ("ok", "OK", cpl.OK_TIP, self._luna_sheet_ok),
+                ("cancel", "Cancel", cpl.CANCEL_TIP, self._luna_close_sheet)):
+            button = Gtk.Button(label=_(label))
+            button.get_style_context().add_class("luna-sheet-button")
+            button.get_accessible().set_name(_(label))
+            button.set_tooltip_text(tip)
+            button.connect("clicked", lambda _button, run=handler: run())
+            footer.pack_start(button, False, False, 0)
+            buttons[key] = button
+        stub = Gtk.Button(label=_("Apply"))
+        stub.get_style_context().add_class("luna-sheet-button")
+        stub.get_accessible().set_name(_("Apply"))
+        stub.set_tooltip_text(cpl.APPLY_NONE_TIP)
+        stub.set_sensitive(False)
+        footer.pack_start(stub, False, False, 0)
+        buttons["apply"] = stub
+        anchor = Gtk.Box()  # marks where regrouping continues; never visible
+        # The sheet fills the space between the page header and its button row
+        # (XP property sheets have a fixed size); each tab scrolls inside the
+        # sheet, so OK / Cancel / Apply never sit below the fold.
+        notebook.set_vexpand(True)
+        self.content.pack_start(above, False, False, 0)
+        self.content.pack_start(notebook, True, True, 0)
+        self.content.pack_start(footer, False, False, 0)
+        self.content.pack_start(anchor, False, False, 0)
         # Remember the user's tab across re-renders (only real user switches:
         # a notebook being built or destroyed is not mapped).
         notebook.connect("switch-page", lambda nb, _page, index:
                          self._luna_sheet_tabs.__setitem__(name, index)
                          if nb.get_mapped() else None)
         self._luna_sheet = {"page": name, "above": above, "notebook": notebook,
-                            "tabs": pages, "footer": footer,
+                            "tabs": pages, "footer": footer, "anchor": anchor, "buttons": buttons,
+                            "commit": None, "dirty": False, "group": {},
                             "restore": self._luna_sheet_tabs.get(name, 0)}
+
+    def _luna_sheet_commit(self, button, watch=()) -> None:
+        """Register ``button`` (the page's own commit) as the sheet's Apply.
+
+        Like XP, it stays disabled until a control of the page changed, and OK
+        commits only a changed page. Nothing is committed implicitly.
+        """
+        sheet = self._luna_sheet
+        if sheet is None:
+            return
+        sheet["commit"] = button
+        sheet["dirty"] = False
+        stub = sheet["buttons"].pop("apply", None)
+        if stub is not None:
+            stub.destroy()  # the page's own commit takes the Apply place
+        button.get_style_context().add_class("luna-sheet-button")
+        button.set_sensitive(False)
+        button.set_tooltip_text(cpl.APPLY_IDLE_TIP)
+
+        def changed(*_args):
+            sheet["dirty"] = True
+            button.set_sensitive(True)
+            button.set_tooltip_text(None)
+
+        for widget in watch:
+            widget.connect("toggled" if isinstance(widget, self.Gtk.CheckButton)
+                           else "changed", changed)
+
+    def _luna_close_sheet(self) -> None:
+        """Leave the sheet for the view behind it. Pending (unapplied) edits are dropped."""
+        if self.luna_history_index > 0:
+            self._luna_navigate(-1)
+        else:
+            self.show_home()
+
+    def _luna_sheet_ok(self) -> None:
+        sheet = self._luna_sheet
+        commit = None if sheet is None else sheet["commit"]
+        if commit is None or not sheet["dirty"]:
+            self._luna_close_sheet()
+            return
+        self._luna_close_after = self.generation
+        commit.clicked()
+        if not self.busy:
+            # Refused (validation or a request in flight): stay on the sheet.
+            self._luna_close_after = None
+
+    def _luna_fit_control(self, widget) -> None:
+        """XP controls take their natural width; they never stretch across the pane."""
+        Gtk = self.Gtk
+        if isinstance(widget, Gtk.ComboBox):
+            widget.set_halign(Gtk.Align.START)
+            widget.set_size_request(cpl.COMBO_MIN_WIDTH, -1)
+
+    def _luna_sheet_place(self, child, target: str) -> None:
+        """Pack one regrouped widget: section headings become XP group boxes."""
+        Gtk = self.Gtk
+        sheet = self._luna_sheet
+        if target in ("above", "footer"):
+            box = sheet[target]
+        else:
+            box = sheet["tabs"][target]
+            if child in self._luna_sheet_sections:
+                frame = Gtk.Frame()
+                frame.get_style_context().add_class("luna-groupbox")
+                frame.set_label_widget(child)
+                inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+                inner.get_style_context().add_class("luna-groupbox-body")
+                frame.add(inner)
+                box.pack_start(frame, False, False, 0)
+                sheet["group"][target] = inner
+                return
+            if isinstance(child, Gtk.Separator):
+                # The group box frame replaces the rule above a heading.
+                sheet["group"].pop(target, None)
+                child.destroy()
+                return
+            box = sheet["group"].get(target) or box
+            if self._luna_merge_button_row(box, child):
+                return
+        self._luna_fit_control(child)
+        box.pack_start(child, False, False, 0)
+
+    def _luna_is_button_row(self, widget) -> bool:
+        return (isinstance(widget, self.Gtk.Box)
+                and widget.get_style_context().has_class("luna-button-row")
+                and all(isinstance(item, self.Gtk.Button) for item in widget.get_children()))
+
+    def _luna_merge_button_row(self, box, row) -> bool:
+        """Side-by-side commands (wrapping when narrow) instead of one bar per row."""
+        Gtk = self.Gtk
+        if not self._luna_is_button_row(row):
+            return False
+        last = (box.get_children() or [None])[-1]
+        if last is not None and last.get_style_context().has_class("luna-button-flow"):
+            flow = last
+        elif last is not None and self._luna_is_button_row(last):
+            flow = Gtk.FlowBox()
+            flow.get_style_context().add_class("luna-button-flow")
+            flow.set_selection_mode(Gtk.SelectionMode.NONE)
+            flow.set_homogeneous(False)
+            flow.set_column_spacing(8)
+            flow.set_row_spacing(6)
+            flow.set_max_children_per_line(8)
+            for button in last.get_children():
+                last.remove(button)
+                flow.add(button)
+                button.get_parent().set_can_focus(False)
+            box.remove(last)
+            last.destroy()
+            box.pack_start(flow, False, False, 0)
+        else:
+            return False
+        for button in row.get_children():
+            row.remove(button)
+            flow.add(button)
+            button.get_parent().set_can_focus(False)
+        row.destroy()
+        return True
 
     def _luna_sheet_regroup(self) -> None:
         """Move widgets packed since the last pass onto their tab (same widgets)."""
@@ -1227,7 +1428,7 @@ class RiceSpiceWindow:
         if sheet is None:
             return
         children = self.content.get_children()
-        fresh = children[children.index(sheet["footer"]) + 1:]
+        fresh = children[children.index(sheet["anchor"]) + 1:]
         if not fresh:
             return
         items = []
@@ -1242,14 +1443,7 @@ class RiceSpiceWindow:
                 items.append(("item", None))
         for child, target in zip(fresh, cpl.assign_sheet_tabs(sheet["page"], items)):
             self.content.remove(child)
-            box = sheet[target] if target in ("above", "footer") else sheet["tabs"][target]
-            box.pack_start(child, False, False, 0)
-        for page in sheet["tabs"].values():
-            # A tab starts at its first heading; its leading rule is redundant.
-            first = page.get_children()[:1]
-            if first and isinstance(first[0], self.Gtk.Separator):
-                first[0].set_no_show_all(True)
-                first[0].hide()
+            self._luna_sheet_place(child, target)
         notebook = sheet["notebook"]
         if sheet["restore"] is not None:
             notebook.show_all()
@@ -1451,6 +1645,16 @@ class RiceSpiceWindow:
 
     def show_page(self, name: str, *, rescan: bool = False):
         if name not in self.nav_buttons:
+            return
+        if (self.luna and self._luna_close_after is not None
+                and self._luna_close_after == self.generation and name == self.page):
+            # OK on a property sheet: the commit succeeded and re-rendered its
+            # page, so close the sheet like XP does (show what was behind it).
+            self._luna_close_after = None
+            notice, self._input_notice = getattr(self, "_input_notice", None), None
+            self._luna_close_sheet()
+            if notice:
+                self._state(notice)
             return
         if self.luna:
             self._luna_clear_search()
@@ -2298,7 +2502,9 @@ class RiceSpiceWindow:
             self._background(lambda: energy_policy.save(changes),
                              lambda _saved: self.show_page("power"))
 
-        self._button("Save power options for next login", apply, primary=True, sheet="footer")
+        commit = self._button("Save power options for next login", apply, primary=True,
+                              sheet="footer")
+        self._luna_sheet_commit(commit, [combo for combo, _options in combos.values()])
 
     def _launch_action(self, label: str, action: Callable[[], str], done_text: str):
         self._button(label, lambda: self._background(
@@ -2881,8 +3087,9 @@ class RiceSpiceWindow:
                     return
             self._save_preferences(page, requested, current)
 
-        self._button("Apply" if live else "Save for next RiceBowl login", apply, primary=True,
-                     sheet="footer")
+        commit = self._button("Apply" if live else "Save for next RiceBowl login", apply,
+                              primary=True, sheet="footer")
+        self._luna_sheet_commit(commit, [widget for widget, _choices in combos.values()])
         if current[section_flag]:
             self._button("Restore inherited settings" if live
                          else "Restore inherited settings for next login",
@@ -3610,6 +3817,8 @@ class RiceSpiceWindow:
 
         self._background(backend.power_snapshot, present)
         self._energy_policy()
+        if self.luna:
+            self._text("Lock or stand by now", css="ricespice-section")
         self._text("Lock the current desktop or request a system suspend.",
                    css="ricespice-note")
         self._button("Lock screen", lambda: self._background(

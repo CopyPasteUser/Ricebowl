@@ -130,16 +130,33 @@ def test_gtk_power_page_is_a_property_sheet_with_ac_and_battery_columns(monkeypa
                     walk(child)
         walk(sheet["tabs"]["schemes"])
         assert "Netzbetrieb" in texts and "Akku" in texts
-        grids = [c for c in sheet["tabs"]["schemes"].get_children() if isinstance(c, Gtk.Grid)]
+        grids = []
+
+        def find_grids(widget):
+            if isinstance(widget, Gtk.Grid):
+                grids.append(widget)
+            if isinstance(widget, Gtk.Container):
+                for child in widget.get_children():
+                    find_grids(child)
+        find_grids(sheet["tabs"]["schemes"])
         assert len(grids) == 1
         combos = [c for c in grids[0].get_children() if isinstance(c, Gtk.ComboBoxText)]
         assert len(combos) == 4
-        footer_buttons = [b for row in sheet["footer"].get_children()
-                          for b in row.get_children()]
-        assert footer_buttons and footer_buttons[0].get_label().startswith("Energie")
+        footer_buttons = []
+
+        def find_buttons(widget):
+            if isinstance(widget, Gtk.Button):
+                footer_buttons.append(widget)
+            elif isinstance(widget, Gtk.Container):
+                for child in widget.get_children():
+                    find_buttons(child)
+        find_buttons(sheet["footer"])
+        # XP button row: OK, Cancel, then the page's own commit as the Apply place.
+        assert [b.get_label() for b in footer_buttons][:2] == ["OK", "Abbrechen"]
+        assert footer_buttons[2].get_label().startswith("Energie")
         # Nothing of the page is left loose below the sheet.
         children = window.content.get_children()
-        assert children[-1] is sheet["footer"]
+        assert children[-1] is sheet["anchor"]
         # Task pane: collapsible boxes, "Siehe auch" among them.
         header = window.luna_taskboxes["See Also"]
         assert header.get_active()
