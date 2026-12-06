@@ -832,7 +832,7 @@ GERMAN: dict[str, str] = {
     # Luna lock screen (lock_scene.py draws these into the backdrop; swaylock's
     # own ring words "Wrong", "Verifying" and "Caps Lock" are fixed English).
     "Computer locked": "Computer gesperrt",
-    "Type your password and press Enter.": "Geben Sie Ihr Kennwort ein und drücken Sie die Eingabetaste.",
+    "Type your password and press Enter.": "Kennwort eingeben und Eingabetaste drücken.",
     "Your programs are still running.": "Ihre Programme laufen weiter.",
     "Enter unlocks, Esc clears what you typed. A wrong password and Caps Lock are shown in the ring.":
         "Eingabetaste entsperrt, Esc löscht die Eingabe. Falsches Kennwort und Feststelltaste zeigt der Ring.",

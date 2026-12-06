@@ -207,6 +207,8 @@ def decode_avatar(data: bytes):
             width, height = image.size
             if not (16 <= width <= MAX_AVATAR_EDGE and 16 <= height <= MAX_AVATAR_EDGE):
                 return None
+            if image.format == "JPEG":
+                image.draft("RGB", (640, 640))  # decode a big photo at reduced size
             image.load()
             return image.convert("RGBA")
     except Exception:  # noqa: BLE001 - any decoder problem means "use the placeholder"
