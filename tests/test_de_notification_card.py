@@ -12,13 +12,6 @@ from macrice.de.creator_contract import describe_creator_api
 ROW = {"id": 12, "summary": "Build done", "body": "ok", "app_name": "make", "urgency": "normal"}
 
 
-def _busctl(records):
-    fields = {"id": "u", "summary": "s", "body": "s", "app_name": "s", "urgency": "y"}
-    return json.dumps({"type": "aa{sv}", "data": [[{
-        ("app-name" if key == "app_name" else key): {"type": fields[key], "data": value}
-        for key, value in entry.items()} for entry in records]]}).encode()
-
-
 class CardBridgeTests(unittest.TestCase):
     def setUp(self):
         patcher = mock.patch.object(notifications, "_mutation_host",
@@ -107,6 +100,28 @@ class CardBridgeTests(unittest.TestCase):
                                side_effect=[("makoctl", 7), ("makoctl", 8)]), \
              mock.patch.object(notifications, "_modes", return_value=[]):
             self.assertIsNone(notifications._dnd_probe()["enabled"])
+
+    def test_mako_18_makoctl_without_jq_is_a_named_capability_not_a_guess(self):
+        # Mako 1.8's makoctl is a shell script that exits 1 with this text when
+        # jq is missing (seen on the clean CI root). Never report "off".
+        missing = subprocess.CompletedProcess(
+            [], 1, b"", b"/usr/bin/makoctl: jq is required to use this command\n")
+        with mock.patch.object(notifications.subprocess, "run", return_value=missing):
+            with self.assertRaises(notifications.NotificationBridgeError) as error:
+                notifications._modes("makoctl")
+        self.assertEqual(error.exception.code, "dnd_needs_jq")
+        with mock.patch.object(notifications, "_owned_mako", return_value=("makoctl", 7)), \
+             mock.patch.object(notifications.subprocess, "run", return_value=missing):
+            self.assertEqual(notifications._dnd_probe(),
+                             {"supported": False, "enabled": None, "code": "dnd_needs_jq"})
+            with self.assertRaises(notifications.NotificationBridgeError) as error:
+                notifications.set_dnd(True)
+        self.assertEqual(error.exception.code, "dnd_needs_jq")
+        other = subprocess.CompletedProcess([], 1, b"", b"boom")
+        with mock.patch.object(notifications.subprocess, "run", return_value=other):
+            with self.assertRaises(notifications.NotificationBridgeError) as error:
+                notifications._modes("makoctl")
+        self.assertNotEqual(error.exception.code, "dnd_needs_jq")
 
     def test_host_change_during_the_card_read_fails_closed(self):
         with mock.patch.object(notifications, "_mutation_host",

@@ -108,6 +108,12 @@ def _modes(command: str) -> list[str]:
                                   timeout=3, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise NotificationBridgeError("Mako modes are unreachable") from exc
+    if snapshot.returncode and b"jq is required" in snapshot.stderr[:1024]:
+        # Mako 1.8's makoctl is a shell script that needs jq (1.10+ is C and
+        # does not). A capability fact of this installation, not a transient
+        # failure: callers show it as "unsupported here" with its reason.
+        raise NotificationBridgeError("This Mako's makoctl needs the jq tool",
+                                      "dnd_needs_jq")
     if snapshot.returncode or len(snapshot.stdout) > 4096:
         raise NotificationBridgeError("Mako mode inventory is unavailable")
     try:

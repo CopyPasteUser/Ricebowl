@@ -43,6 +43,7 @@ TEXT = {
         "earlier_n": "%d earlier notifications in history",
         "no_history": "History is not available in this Mako version",
         "no_session": "Do Not Disturb needs a full RiceBowl login",
+        "no_jq": "Do Not Disturb needs the jq tool for this Mako version",
         "dialog": "Notifications", "row": "View notification from %s: ",
     },
     "de": {
@@ -54,11 +55,13 @@ TEXT = {
         "earlier_n": "%d frühere Benachrichtigungen im Verlauf",
         "no_history": "Der Verlauf ist in dieser Mako-Version nicht verfügbar",
         "no_session": "Nicht stören erfordert eine vollständige RiceBowl-Anmeldung",
+        "no_jq": "Nicht stören benötigt bei dieser Mako-Version das Programm jq",
         "dialog": "Benachrichtigungen", "row": "Benachrichtigung von %s anzeigen: ",
     },
 }
 T = TEXT["de" if VARIANT == "de" else "en"]
 
+DND_LIVE = True
 mako: subprocess.Popen | None = None
 receipts: list[str] = []
 
@@ -214,7 +217,22 @@ def summaries(method: str) -> list[str]:
 
 
 # ----------------------------------------------------------------- panel --
-BELL = (758, 753)   # centre of the bell on the 1024x768 headless output
+def _read(path: Path) -> str:
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return ""
+
+
+def _has_battery() -> bool:
+    """Same rule as smoke_luna_tray_popups.sh: icons sit 72 px further right without one."""
+    return any(_read(supply / "type") == "Battery" and _read(supply / "scope") != "Device"
+               for supply in Path("/sys/class/power_supply").glob("*"))
+
+
+# Centre of the bell on the 1024x768 headless output: 28 px left of the network
+# icon (712 with a battery in the session, 786 without).
+BELL = (684 if _has_battery() else 758, 751)
 DND_BOX = (801, 641, 813, 653)   # checkbox interior (card at x=784, y=480)
 
 
@@ -236,7 +254,8 @@ def open_card(expect=None):
 
 
 def close_card() -> None:
-    click(400, 300)
+    # The transparent part of the popup surface (outside the card) dismisses it.
+    click(740, 520)
     wait_for(lambda: card() is None, "card closed by an outside click", 5)
 
 
@@ -269,44 +288,63 @@ def scenario_en() -> None:
 
     # 2. Mako up, nothing posted: empty is empty, DND off as Mako reports.
     start_mako()
+    global DND_LIVE
+    DND_LIVE = subprocess.run(["makoctl", "mode"], capture_output=True, timeout=5).returncode == 0
     state = open_card(T["none_new"])
-    require(T["dnd"] in state["items"], "DND row missing: %r" % state["items"])
-    require(DND_MODE not in modes(), "DND unexpectedly on")
+    require((T["dnd"] if DND_LIVE else T["dnd_off"]) in state["items"], "DND row missing: %r %r" % (state["items"], state["labels"]))
     empty = shot("empty")
-    require(not dnd_checked(empty), "DND checkbox drawn checked while Mako has the mode off")
-    passed("empty: 'No new notifications', Do Not Disturb unchecked = Mako mode absent")
+    if DND_LIVE:
+        require(DND_MODE not in modes(), "DND unexpectedly on")
+        require(not dnd_checked(empty), "DND checkbox drawn checked while Mako has the mode off")
+        passed("empty: 'No new notifications', Do Not Disturb unchecked = Mako mode absent")
+    else:
+        passed("empty: 'No new notifications' (Do Not Disturb state not readable on this Mako)")
 
-    # 3. Real pointer click on Do Not Disturb -> the real Mako mode.
-    click(900, 647)
-    wait_for(lambda: DND_MODE in modes(), "pointer click set the Mako DND mode", 10)
-    wait_for(lambda: card() and T["none_new"] in card()["labels"], "card settled after the change")
-    time.sleep(0.5)
-    on = shot("dnd-on")
-    require(dnd_checked(on), "DND checkbox not drawn checked after Mako holds the mode")
-    passed("Do Not Disturb: pointer click sets Mako's mode and the checkbox shows what Mako holds")
-    close_card()
+    if not DND_LIVE:
+        # Mako 1.8's makoctl is a shell script that needs jq; this root has none.
+        # The card must say so, keep the control inert and change nothing.
+        require(T["no_jq"] in state["labels"], "no jq explanation: %r" % state["labels"])
+        require(T["dnd_off"] in state["items"], "DND not unavailable: %r" % state["items"])
+        click(900, 647)
+        time.sleep(1.0)
+        shot("dnd-needs-jq")
+        passed("Do Not Disturb on a Mako whose makoctl needs jq (absent here): named reason, "
+               "control inert. NOT EXERCISED on this Mako: real DND set/clear/readback "
+               "(see the Mako 1.11 run)")
+        close_card()
+    else:
+        # 3. Real pointer click on Do Not Disturb -> the real Mako mode.
+        click(900, 647)
+        wait_for(lambda: DND_MODE in modes(), "pointer click set the Mako DND mode", 10)
+        wait_for(lambda: card() and T["none_new"] in card()["labels"], "card settled after the change")
+        time.sleep(0.5)
+        on = shot("dnd-on")
+        require(dnd_checked(on), "DND checkbox not drawn checked after Mako holds the mode")
+        passed("Do Not Disturb: pointer click sets Mako's mode and the checkbox shows what Mako holds")
+        close_card()
 
-    # 4. State changed outside the card is what the next open shows (no cache).
-    subprocess.run(["makoctl", "mode", "-r", DND_MODE], check=True, timeout=5)
-    open_card(T["none_new"])
-    time.sleep(0.4)
-    require(not dnd_checked(shot("dnd-external-off")), "card kept a stale DND state")
-    close_card()
-    subprocess.run(["makoctl", "mode", "-a", DND_MODE], check=True, timeout=5)
-    open_card(T["none_new"])
-    time.sleep(0.4)
-    require(dnd_checked(shot("dnd-external-on")), "card missed an external DND change")
-    passed("Do Not Disturb follows Mako: a change made outside the card shows on the next open")
-    # Turn it off again by keyboard: Down/Up to the row, Enter.
-    for _ in range(6):
-        if card()["focused"] == T["dnd"]:
-            break
-        key("Down")
-    require(card()["focused"] == T["dnd"], "keyboard could not reach Do Not Disturb")
-    key("Return")
-    wait_for(lambda: DND_MODE not in modes(), "Enter on the DND row cleared the Mako mode", 10)
-    passed("keyboard: Down to Do Not Disturb + Enter clears Mako's mode")
-    close_card()
+        # 4. State changed outside the card is what the next open shows (no cache).
+        subprocess.run(["makoctl", "mode", "-r", DND_MODE], check=True, timeout=5)
+        open_card(T["none_new"])
+        time.sleep(0.4)
+        require(not dnd_checked(shot("dnd-external-off")), "card kept a stale DND state")
+        close_card()
+        subprocess.run(["makoctl", "mode", "-a", DND_MODE], check=True, timeout=5)
+        open_card(T["none_new"])
+        time.sleep(0.4)
+        require(dnd_checked(shot("dnd-external-on")), "card missed an external DND change")
+        passed("Do Not Disturb follows Mako: a change made outside the card shows on the next open")
+        # Turn it off again by keyboard: Down/Up to the row, Enter.
+        for _ in range(6):
+            if card()["focused"] == T["dnd"]:
+                break
+            key("Down")
+        require(card()["focused"] == T["dnd"], "keyboard could not reach Do Not Disturb")
+        key("Return")
+        wait_for(lambda: DND_MODE not in modes(), "Enter on the DND row cleared the Mako mode", 10)
+        passed("keyboard: Down to Do Not Disturb + Enter clears Mako's mode")
+        close_card()
+
 
     # 5. Three real notifications: newest first, honest counts.
     for summary in ("first job", "second job", "third job"):
@@ -415,6 +453,11 @@ def main() -> int:
         {"en": scenario_en, "de": scenario_de, "nested": scenario_nested}[VARIANT]()
     except Fail as error:
         print("FAIL: %s" % error, file=sys.stderr)
+        # Evidence for a failed cell: what the bridge and Mako say right now.
+        for command in (["ricebowl", "de", "notification-card", "--json"], ["makoctl", "mode"]):
+            probe = subprocess.run(command, capture_output=True, text=True, timeout=15)
+            print("$ %s -> %d\n%s%s" % (" ".join(command), probe.returncode,
+                                       probe.stdout[-1500:], probe.stderr[-600:]), file=sys.stderr)
         try:
             shot("failure")
         except Exception:  # noqa: BLE001 - best effort evidence

@@ -880,6 +880,10 @@ pub const CATALOG: &[(&str, &str)] = &[
         "Nicht stören: Benachrichtigungsdienst nicht überprüft",
     ),
     (
+        "Do Not Disturb needs the jq tool for this Mako version",
+        "Nicht stören benötigt bei dieser Mako-Version das Programm jq",
+    ),
+    (
         "Do Not Disturb state could not be read",
         "Nicht-stören-Status konnte nicht gelesen werden",
     ),

@@ -27,6 +27,8 @@ pub enum DndReason {
     NoFullSession,
     /// The notification owner is not the RiceBowl-configured Mako.
     HostUnverified,
+    /// This Mako's `makoctl` (1.8, a shell script) cannot run without `jq`.
+    NeedsJq,
     Unknown,
 }
 
@@ -138,6 +140,7 @@ fn dnd(value: &Value) -> Dnd {
     Dnd::Unavailable(match object.get("code").and_then(Value::as_str) {
         Some("dnd_session_unavailable") => DndReason::NoFullSession,
         Some("dnd_host_unverified") => DndReason::HostUnverified,
+        Some("dnd_needs_jq") => DndReason::NeedsJq,
         _ => DndReason::Unknown,
     })
 }
@@ -346,6 +349,10 @@ mod tests {
             (
                 r#"{"supported":false,"enabled":null,"code":"dnd_host_unverified"}"#,
                 Dnd::Unavailable(DndReason::HostUnverified),
+            ),
+            (
+                r#"{"supported":false,"enabled":null,"code":"dnd_needs_jq"}"#,
+                Dnd::Unavailable(DndReason::NeedsJq),
             ),
             (
                 r#"{"supported":false,"enabled":null,"code":"x"}"#,

@@ -1033,6 +1033,9 @@ pub fn notifications_dnd_note(card: &CardState) -> Option<String> {
         Dnd::Unavailable(DndReason::HostUnverified) => {
             Some(t("Do Not Disturb: notification service not verified").into())
         }
+        Dnd::Unavailable(DndReason::NeedsJq) => {
+            Some(t("Do Not Disturb needs the jq tool for this Mako version").into())
+        }
         Dnd::Unavailable(DndReason::Unknown) => {
             Some(t("Do Not Disturb state could not be read").into())
         }
@@ -2917,6 +2920,7 @@ mod tests {
                 ready_notifications(0, 0, Dnd::Unavailable(DndReason::HostUnverified), false),
                 ready_notifications(1, 1, Dnd::Unavailable(DndReason::NoFullSession), true),
                 ready_notifications(1, 1, Dnd::Unavailable(DndReason::Unknown), true),
+                ready_notifications(1, 1, Dnd::Unavailable(DndReason::NeedsJq), true),
             ] {
                 let mut c = CardState::new(Kind::Notifications);
                 c.notifications = state;
