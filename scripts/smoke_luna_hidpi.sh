@@ -185,6 +185,22 @@ dbus-run-session -- sh -eu -c '
         click $((lw / 2)) $((lh / 2))
         sleep 0.4
 
+        # ---- Desktop: a rubber band dragged over empty desktop is drawn at the output scale.
+        bx=$((lw / 2)); by=$((lh / 3)); bw=240; bh=140
+        WAYLAND_CLICK_DRAG_HOLD_MS=2500 "$clicker" --drag-to $((bx + bw)) $((by + bh)) $bx $by "$lw" "$lh" >"$runtime/drag.log" 2>&1 &
+        dragger=$!
+        sleep 1.2
+        grim "$runtime/band.png"; cp "$runtime/band.png" "$out/$name-rubber-band.png"
+        # The band buffer is the scaled one: ceil(logical x scale) on both axes (not a 1x buffer).
+        bufw=$(( (lw * s120 + 119) / 120 )); bufh=$(( (lh * s120 + 119) / 120 ))
+        wait_log "desktop canvas ${lw}x${lh} at $s120/120, buffer ${bufw}x${bufh}, band=true" 1 "rubber band buffer is not ${bufw}x${bufh} at $s120/120"
+        # The 8x8 keyboard-focus marker of the gesture is a ceil(8 x scale) square.
+        mark=$(( (8 * s120 + 119) / 120 ))
+        wait_log "keyboard focus marker at $s120/120, buffer ${mark}x${mark}" 1 "keyboard focus marker is not ${mark}x${mark} at $s120/120"
+        wait "$dragger" 2>/dev/null || :
+        check band "$runtime/band.png" "$scale" $bx $by $bw $bh
+        sleep 0.4
+
         # ---- Start: the Start button at logical (30, lh - 12).
         away
         click 30 $((lh - 12))

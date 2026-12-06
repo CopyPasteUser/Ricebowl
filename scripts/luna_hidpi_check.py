@@ -24,6 +24,17 @@
     pictogram, painted from rectangles; icons from 48 px art or an icon theme
     go through the resampling blit (raster.blit_rgba_px) and are NOT covered
     here yet (P1-2).
+``band SHOT SCALE X Y W H``
+    A rubber band dragged over the logical rectangle X,Y,W,H lands on the
+    scaled rectangle: across the middle of its top and left edge (+-3
+    physical pixels) the pure border colour is present, floor(SCALE) to
+    ceil(SCALE) pixels thick (one logical pixel), and at an integer scale
+    only whole pixels of the three band colours appear. At a fractional scale
+    (measured at 1.5 on labwc 0.7.1) the compositor still blends up to two
+    extra rows at the horizontal edges (a sub-pixel vertical offset that is
+    not understood yet), so there the check allows five colours: it proves
+    placement and the border, NOT crispness; that the buffer is the scaled
+    one is asserted from the RicePlate "desktop canvas" trace line.
 ``changed BEFORE AFTER SCALE X Y W H``
     The logical rectangle (in physical pixels at SCALE) changed.
 """
@@ -172,6 +183,35 @@ def sharp_region(name, reference, shot, scale, lw, lh, ix=0, iy=0):
     assert not failures, "; ".join(failures)
 
 
+BAND_EDGE = (0x31, 0x6A, 0xC5)
+
+
+def band(shot, scale, x, y, w, h):
+    img = Image.open(shot).convert("RGB")
+    s120 = round(scale * 120)
+
+    def phys(v):  # ceil(logical * scale), the buffer rounding of the shell
+        return -(-v * s120 // 120)
+
+    top, left = phys(y), phys(x)
+    mid_x, mid_y = phys(x + w // 2), phys(y + h // 2)
+    probes = {
+        "top": [img.getpixel((mid_x, top + d)) for d in range(-3, 4)],
+        "left": [img.getpixel((left + d, mid_y)) for d in range(-3, 4)],
+    }
+    failures = []
+    for name, pixels in probes.items():
+        thick = sum(1 for pixel in pixels if pixel == BAND_EDGE)
+        distinct = len(set(pixels))
+        print(f"P0-1 rubber band {name} edge at {scale}x: {thick} border px, {distinct} colours {sorted(set(pixels))}")
+        if not int(scale) <= thick <= -(-s120 // 120):
+            failures.append(f"{name}: {thick} border pixels for scale {scale}")
+        allowed = 3 if scale == int(scale) else 5
+        if distinct > allowed:
+            failures.append(f"{name}: {distinct} colours across the edge (more than {allowed})")
+    assert not failures, "; ".join(failures)
+
+
 def changed(before, after, scale, x, y, w, h):
     box = physical((x, y, w, h), scale, (1, 1))
     diff = ImageChops.difference(load(before).crop(box), load(after).crop(box))
@@ -185,6 +225,8 @@ def main(argv):
         sharp(args[0], args[1], float(args[2]), *map(int, args[3:7]))
     elif command == "sharp-region":
         sharp_region(args[0], args[1], args[2], float(args[3]), *map(int, args[4:]))
+    elif command == "band":
+        band(args[0], float(args[1]), *map(int, args[2:6]))
     elif command == "changed":
         changed(args[0], args[1], float(args[2]), *map(int, args[3:7]))
     else:

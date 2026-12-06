@@ -860,7 +860,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         desktop_canvases.push(new_desktop_canvas(
             &layer_shell,
             &compositor,
-            viewporter.as_ref(),
+            // With wp_fractional_scale_v1 the surface-scale registry owns the
+            // surface's single wp_viewport (see present_desktop_canvas).
+            viewporter.as_ref().filter(|_| fractional_manager.is_none()),
             &qh,
             None,
         ));
@@ -3295,17 +3297,32 @@ impl RicePlate {
         let Some(pool) = layer.pool.as_mut() else {
             return;
         };
-        let (buffer, canvas) = match pool.create_buffer(8, 8, 8 * 4, wl_shm::Format::Argb8888) {
+        let logical = (FOCUS_MARKER, FOCUS_MARKER);
+        let plan = self
+            .surface_scales
+            .prepare(layer.surface.wl_surface(), logical);
+        let (buffer, canvas) = match pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) {
             Ok(buffer) => buffer,
             Err(error) => {
                 eprintln!("RicePlate: deferring busy keyboard focus surface: {error}");
                 return;
             }
         };
-        canvas.fill(0);
-        fill_rect(canvas, 8, 8, 1, 1, 6, 6, 0xfff7_de73);
+        if std::env::var_os("RICEBOWL_DE_TRACE_SCALE").is_some() {
+            eprintln!(
+                "RicePlate: keyboard focus marker at {}/120, buffer {}x{}",
+                plan.scale120, plan.buffer.0, plan.buffer.1
+            );
+        }
+        paint_keyboard_focus_marker(canvas, plan.scale120);
         let surface = layer.surface.wl_surface();
-        surface.damage_buffer(0, 0, 8, 8);
+        self.surface_scales.apply(surface, logical, plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: keyboard focus surface attach refused: {error}");
             self.close_desktop_keyboard_focus();
@@ -6049,8 +6066,23 @@ impl RicePlate {
         if !canvas.configured || width == 0 || height == 0 {
             return;
         }
-        let use_tiny = band.is_none() && canvas.viewport.is_some();
-        let (buf_w, buf_h) = if use_tiny { (1, 1) } else { (width, height) };
+        // P0-1: a gesture buffer is painted at the output scale like every
+        // other shell surface; coordinates (and the band) stay logical.
+        let logical = (width, height);
+        let surface = canvas.surface.wl_surface().clone();
+        let plan = self.surface_scales.prepare(&surface, logical);
+        let stretch = canvas
+            .viewport
+            .clone()
+            .or_else(|| self.surface_scales.viewport(&surface));
+        let (buf_w, buf_h) = canvas_buffer_size(plan, band.is_some(), stretch.is_some());
+        if std::env::var_os("RICEBOWL_DE_TRACE_SCALE").is_some() {
+            eprintln!(
+                "RicePlate: desktop canvas {width}x{height} at {}/120, buffer {buf_w}x{buf_h}, band={}",
+                plan.scale120,
+                band.is_some()
+            );
+        }
         let bytes = (buf_w as usize) * (buf_h as usize) * 4;
         if band.is_none() || canvas.pool.is_none() {
             match SlotPool::new(bytes, &self.shm) {
@@ -6077,24 +6109,38 @@ impl RicePlate {
             }
         };
         if let Some(band) = band {
-            paint_rubber_band(pixels, width, height, &band);
+            paint_rubber_band_scaled(pixels, logical, plan.scale120, &band);
         } else {
             pixels.fill(0);
         }
+        // Registry-owned viewport (destination = logical size) or the integer
+        // buffer scale; a canvas-owned viewport (no fractional protocol) only
+        // stretches the tiny idle buffer.
+        self.surface_scales.apply(&surface, logical, plan);
         if let Some(viewport) = canvas.viewport.as_ref() {
-            if use_tiny {
+            if band.is_none() {
                 viewport.set_destination(width as i32, height as i32);
             } else {
                 viewport.set_destination(-1, -1);
             }
         }
-        let surface = canvas.surface.wl_surface();
         surface.damage_buffer(0, 0, buf_w as i32, buf_h as i32);
-        if let Err(error) = buffer.attach_to(surface) {
+        if let Err(error) = buffer.attach_to(&surface) {
             eprintln!("RicePlate: desktop canvas attach failed: {error}");
             return;
         }
         canvas.surface.commit();
+    }
+
+    /// The rubber band of an active gesture on `canvas`, for a repaint
+    /// after the output scale changed mid-gesture.
+    fn active_rubber_band(&self, canvas: usize) -> Option<desktop_pointer::Rect> {
+        self.rubber_band
+            .as_ref()
+            .filter(|gesture| gesture.canvas == canvas && gesture.active)
+            .and_then(|gesture| {
+                desktop_pointer::Rect::from_corners(gesture.origin, gesture.current)
+            })
     }
 
     fn desktop_canvas_pointer(
@@ -8815,7 +8861,9 @@ impl RicePlate {
                 self.desktop_canvases.push(new_desktop_canvas(
                     &self.layer_shell,
                     &self.compositor,
-                    self.viewporter.as_ref(),
+                    self.viewporter
+                        .as_ref()
+                        .filter(|_| self.fractional_manager.is_none()),
                     qh,
                     Some(output.clone()),
                 ));
@@ -13016,6 +13064,19 @@ impl RicePlate {
         } else if self.osd_layer.as_ref().is_some_and(|l| is(&l.surface)) {
             self.redraw_osd();
         } else if self
+            .desktop_keyboard_focus_layer
+            .as_ref()
+            .is_some_and(|l| is(&l.surface))
+        {
+            self.redraw_desktop_keyboard_focus();
+        } else if let Some(index) = self
+            .desktop_canvases
+            .iter()
+            .position(|canvas| is(&canvas.surface))
+        {
+            let band = self.active_rubber_band(index);
+            self.present_desktop_canvas(index, band);
+        } else if self
             .calendar_layer
             .iter()
             .chain(self.calendar_mirrors.iter())
@@ -16407,6 +16468,42 @@ fn new_desktop_canvas(
         size: (0, 0),
         viewport,
     }
+}
+
+/// Buffer extent of the empty-desktop canvas: a 1x1 transparent buffer a
+/// viewport stretches while idle (no resident pixels), otherwise the
+/// `ceil(logical x scale)` buffer of the surface plan.
+fn canvas_buffer_size(plan: surface_scale::Plan, band: bool, stretch: bool) -> (u32, u32) {
+    if !band && stretch {
+        (1, 1)
+    } else {
+        plan.buffer
+    }
+}
+
+/// The rubber band painted for a buffer at `scale120`: logical coordinates,
+/// physical pixels (the 1 px border is one logical pixel wide).
+fn paint_rubber_band_scaled(
+    canvas: &mut [u8],
+    logical: (u32, u32),
+    scale120: u32,
+    band: &desktop_pointer::Rect,
+) {
+    raster::with_paint_scale(scale120, || {
+        paint_rubber_band(canvas, logical.0, logical.1, band);
+    });
+}
+
+/// Logical size of the keyboard-focus marker surface.
+const FOCUS_MARKER: u32 = 8;
+
+/// The 6x6 keyboard-focus marker inside its 8x8 logical surface, painted for
+/// a buffer at `scale120`.
+fn paint_keyboard_focus_marker(canvas: &mut [u8], scale120: u32) {
+    canvas.fill(0);
+    raster::with_paint_scale(scale120, || {
+        fill_rect(canvas, FOCUS_MARKER, FOCUS_MARKER, 1, 1, 6, 6, 0xfff7_de73);
+    });
 }
 
 /// Translucent XP selection rectangle (premultiplied ARGB).
@@ -22406,6 +22503,128 @@ mod tests {
             assert_eq!(hits, hits_1x);
         }
         assert!(reference_green.is_some());
+    }
+
+    fn pixel(canvas: &[u8], width: u32, x: u32, y: u32) -> u32 {
+        let at = ((y * width + x) * 4) as usize;
+        u32::from_le_bytes(canvas[at..at + 4].try_into().unwrap())
+    }
+
+    /// P0-1: the rubber band is painted into a `ceil(logical x scale)` buffer
+    /// at the same logical place, its border stays one logical pixel wide and
+    /// nothing is painted outside the physical band; 1x is byte-identical to
+    /// the unscaled painter.
+    #[test]
+    fn rubber_band_is_painted_at_the_surface_scale() {
+        let band = desktop_pointer::Rect {
+            x: 10.0,
+            y: 20.0,
+            w: 50.0,
+            h: 30.0,
+        };
+        let logical = (200, 100);
+        let (edge, fill) = (0xff31_6ac5, 0x5511_2341);
+        for scale in [120_u32, 150, 180, 240] {
+            let plan = surface_scale::plan(logical, scale, true);
+            let (bw, bh) = plan.buffer;
+            assert_eq!(plan.buffer, canvas_buffer_size(plan, true, true));
+            let mut canvas = vec![0_u8; (bw * bh * 4) as usize];
+            paint_rubber_band_scaled(&mut canvas, logical, scale, &band);
+            let s = |v: u32| raster::scale_len(v, scale);
+            let (x0, y0, x1, y1) = (s(10), s(20), s(60), s(50));
+            // Corners and edges sit on the scaled logical rectangle.
+            assert_eq!(pixel(&canvas, bw, x0, y0), edge, "{scale} top-left");
+            assert_eq!(
+                pixel(&canvas, bw, x1 - 1, y1 - 1),
+                edge,
+                "{scale} bottom-right"
+            );
+            assert_eq!(
+                pixel(&canvas, bw, (x0 + x1) / 2, y0),
+                edge,
+                "{scale} top edge"
+            );
+            assert_eq!(
+                pixel(&canvas, bw, x0, (y0 + y1) / 2),
+                edge,
+                "{scale} left edge"
+            );
+            assert_eq!(
+                pixel(&canvas, bw, (x0 + x1) / 2, (y0 + y1) / 2),
+                fill,
+                "{scale} fill"
+            );
+            // The one logical pixel border is s(21) - s(20) physical rows thick.
+            let border = s(21) - s(20);
+            assert!(border >= 1, "{scale}");
+            assert_eq!(
+                pixel(&canvas, bw, (x0 + x1) / 2, y0 + border),
+                fill,
+                "{scale}"
+            );
+            // Nothing outside the band.
+            let painted = (0..bh)
+                .flat_map(|y| (0..bw).map(move |x| (x, y)))
+                .filter(|&(x, y)| pixel(&canvas, bw, x, y) != 0)
+                .filter(|&(x, y)| x < x0 || x >= x1 || y < y0 || y >= y1)
+                .count();
+            assert_eq!(painted, 0, "{scale}");
+        }
+        // 1x: the same bytes as the unscaled painter.
+        let mut direct = vec![0_u8; 200 * 100 * 4];
+        paint_rubber_band(&mut direct, 200, 100, &band);
+        let mut scaled = vec![0_u8; 200 * 100 * 4];
+        paint_rubber_band_scaled(&mut scaled, logical, 120, &band);
+        assert_eq!(direct, scaled);
+    }
+
+    /// P0-1: the idle canvas stays a 1x1 buffer only when a viewport can
+    /// stretch it; a band or a surface without viewport gets the scaled buffer.
+    #[test]
+    fn canvas_buffer_is_tiny_only_when_idle_and_stretchable() {
+        let plan = surface_scale::plan((1280, 720), 240, true);
+        assert_eq!(plan.buffer, (2560, 1440));
+        assert_eq!(canvas_buffer_size(plan, false, true), (1, 1));
+        assert_eq!(canvas_buffer_size(plan, false, false), (2560, 1440));
+        assert_eq!(canvas_buffer_size(plan, true, true), (2560, 1440));
+        assert_eq!(canvas_buffer_size(plan, true, false), (2560, 1440));
+        let integer = surface_scale::plan((1280, 720), 150, false);
+        assert_eq!(canvas_buffer_size(integer, true, false), (2560, 1440));
+    }
+
+    /// P0-1: the keyboard-focus marker fills its ceil(8 x scale) buffer with
+    /// a marker covering exactly the scaled logical 6x6 square at (1, 1).
+    #[test]
+    fn keyboard_focus_marker_is_painted_at_the_surface_scale() {
+        let color = 0xfff7_de73;
+        for scale in [120_u32, 150, 180, 240] {
+            let plan = surface_scale::plan((FOCUS_MARKER, FOCUS_MARKER), scale, true);
+            let (bw, bh) = plan.buffer;
+            assert_eq!(bw, (8 * scale).div_ceil(120));
+            let mut canvas = vec![0xff_u8; (bw * bh * 4) as usize];
+            paint_keyboard_focus_marker(&mut canvas, scale);
+            let s = |v: u32| raster::scale_len(v, scale);
+            let (lo, hi) = (s(1), s(7));
+            let mut marker = 0;
+            for y in 0..bh {
+                for x in 0..bw {
+                    let inside = (lo..hi).contains(&x) && (lo..hi).contains(&y);
+                    let value = pixel(&canvas, bw, x, y);
+                    assert_eq!(value, if inside { color } else { 0 }, "{scale} ({x},{y})");
+                    marker += u32::from(inside);
+                }
+            }
+            assert_eq!(marker, (hi - lo) * (hi - lo), "{scale}");
+        }
+        // 1x is the original 8x8 buffer with the 6x6 marker.
+        let mut one = vec![0_u8; 8 * 8 * 4];
+        paint_keyboard_focus_marker(&mut one, 120);
+        assert_eq!(
+            one.chunks_exact(4)
+                .filter(|p| u32::from_le_bytes([p[0], p[1], p[2], p[3]]) == color)
+                .count(),
+            36
+        );
     }
 
     /// P0-1: popups (task menu) are painted at 2x with real detail: the
