@@ -1,13 +1,16 @@
 #!/bin/sh
 # P0-1: real labwc + virtual pointer gate for a sharp XP Luna shell at any
-# scale. On a 2560x1440 headless output at scale 2 and 1.5 it checks that
+# scale. On a 2560x1440 headless output at scale 2, 1.5 and 1.25 it checks that
 #  * every shell surface (taskbar, desktop icons, tooltip, tray card, task
 #    menu, desktop menu, Turn Off dialog) gets its own preferred scale from
 #    wp_fractional_scale_v1 and paints a buffer at that scale;
 #  * Start, a task button, the tray volume icon and the desktop answer at the
 #    SAME logical pointer coordinates as at scale 1 (hit geometry is logical);
 #  * taskbar clock and desktop label edges are at least as sharp as the 1x
-#    reference (scripts/luna_hidpi_check.py), i.e. not an upscaled buffer.
+#    reference (scripts/luna_hidpi_check.py), i.e. not an upscaled buffer;
+#    a desktop icon pictogram, the tray volume card text and the Turn Off
+#    dialog title get the same check against 1x captures of the same icon,
+#    card and dialog.
 # Captures go to OUTDIR. Only processes started here are stopped; HOME/XDG
 # are a temp dir, no host config is touched.
 # Usage: smoke_luna_hidpi.sh [OUTDIR]   (labwc from PATH or LABWC_BIN)
@@ -113,18 +116,42 @@ dbus-run-session -- sh -eu -c '
         rm -f "$runtime/riceplate-luna-desktop.sock"
     }
 
+    # The volume icon, right-anchored (x = width - 283: network, volume, battery, clock;
+    # 72 px further right, width - 211, when the host has no battery item).
+    tray_off=211
+    for supply in /sys/class/power_supply/*; do
+        if [ "$(cat "$supply/type" 2>/dev/null || :)" = Battery ] \
+            && [ "$(cat "$supply/scope" 2>/dev/null || :)" != Device ]; then tray_off=283; fi
+    done
+
     # ---- 1x reference on the same panel (2560x1440, scale 1).
     wlr-randr --output "$output" --custom-mode 2560x1440@60Hz --scale 1
     sleep 0.5
     start_plate
+    "$clicker" --move-only 1280 480 2560 1440 >/dev/null; sleep 0.2
     grim "$runtime/ref-1x.png"
     cp "$runtime/ref-1x.png" "$out/xp-luna-hidpi-2560x1440-scale1-$tag.png"
     icon=$(sed -n "s/.*desktop layout icons=\[(0, Some((\([0-9]*\), \([0-9]*\))).*/\1 \2/p" "$runtime/native.log" | tail -n 1)
     [ -n "$icon" ] || fail "no desktop icon layout"
     set -- $icon; ix=$1; iy=$2
+    # The same tray volume card and Turn Off dialog at 1x are the references
+    # for their sharpness checks below.
+    "$clicker" --move-only $((2560 - tray_off)) $((1440 - 15)) 2560 1440 >/dev/null; sleep 0.15
+    "$clicker" $((2560 - tray_off)) $((1440 - 15)) 2560 1440 >/dev/null
+    wait_log "Luna status card Some(Volume)" 1 "1x reference: tray volume icon did not open its card"
+    sleep 0.8
+    grim "$runtime/ref-tray.png"
+    cp "$runtime/ref-tray.png" "$out/xp-luna-hidpi-2560x1440-scale1-$tag-tray-volume.png"
+    "$clicker" --move-only 1280 720 2560 1440 >/dev/null; sleep 0.15
+    "$clicker" 1280 720 2560 1440 >/dev/null; sleep 0.6
+    "$native" --desktop-command turn-off >/dev/null 2>&1 || fail "1x reference: turn-off command failed"
+    sleep 1
+    grim "$runtime/ref-dialog.png"
+    cp "$runtime/ref-dialog.png" "$out/xp-luna-hidpi-2560x1440-scale1-$tag-turn-off.png"
+    wtype -k Escape; sleep 0.4
     stop_plate
 
-    for scale in 2 1.5; do
+    for scale in 2 1.5 1.25; do
         wlr-randr --output "$output" --custom-mode 2560x1440@60Hz --scale "$scale"
         sleep 0.5
         lw=$(printf "%s %s\n" 2560 "$scale" | awk "{printf \"%d\", \$1/\$2}")
@@ -140,6 +167,7 @@ dbus-run-session -- sh -eu -c '
         away
         grim "$runtime/idle.png"; cp "$runtime/idle.png" "$out/$name-desktop.png"
         check sharp "$runtime/ref-1x.png" "$runtime/idle.png" "$scale" "$lw" "$lh" "$ix" "$iy"
+        check sharp-region icon "$runtime/ref-1x.png" "$runtime/idle.png" "$scale" "$lw" "$lh" "$ix" "$iy"
 
         # ---- Desktop: a left click on the first icon selects it, at logical coordinates.
         click $((ix + 52)) $((iy + 44))
@@ -173,17 +201,12 @@ dbus-run-session -- sh -eu -c '
         grim "$out/$name-tooltip.png"
         away
 
-        # ---- Tray: the volume icon, right-anchored (x = width - 283: network, volume, battery,
-        # clock; 72 px further right, width - 211, when the host has no battery item).
-        tray_off=211
-        for supply in /sys/class/power_supply/*; do
-            if [ "$(cat "$supply/type" 2>/dev/null || :)" = Battery ] \
-                && [ "$(cat "$supply/scope" 2>/dev/null || :)" != Device ]; then tray_off=283; fi
-        done
+        # ---- Tray: the volume icon, right-anchored (see tray_off above).
         click $((lw - tray_off)) $((lh - 15))
         wait_log "Luna status card Some(Volume)" 1 "tray volume icon did not open its card at logical $((lw - tray_off))"
         sleep 0.8
-        grim "$out/$name-tray-volume.png"
+        grim "$runtime/tray.png"; cp "$runtime/tray.png" "$out/$name-tray-volume.png"
+        check sharp-region tray "$runtime/ref-tray.png" "$runtime/tray.png" "$scale" "$lw" "$lh"
         click $((lw / 2)) $((lh / 2))
         sleep 0.6
 
@@ -206,7 +229,8 @@ dbus-run-session -- sh -eu -c '
         # ---- Dialog: Turn Off Computer, through the desktop command path.
         "$native" --desktop-command turn-off >/dev/null 2>&1 || fail "turn-off command failed"
         sleep 1
-        grim "$out/$name-turn-off.png"
+        grim "$runtime/dialog.png"; cp "$runtime/dialog.png" "$out/$name-turn-off.png"
+        check sharp-region dialog "$runtime/ref-dialog.png" "$runtime/dialog.png" "$scale" "$lw" "$lh"
         key_escape
         wait_log "surface preferred scale $s120/120" 5 "shell surfaces did not get preferred scale $s120/120"
         wait_log "menu trace preferred scale $s120/120" 1 "Start menu did not get preferred scale $s120/120"
