@@ -186,18 +186,28 @@ class InteractionSmokeContractTests(unittest.TestCase):
                 r'Self::(\w+) => \(\s*lang\.label\("([^"]+)", "[^"]+"\),\s*'
                 r'lang\.label\("([^"]+)", "[^"]+"\),', osd)}
         self.assertEqual(set(english), set(variants))
-        # The three notices of the drop targets are raised only by dnd_wayland.rs
-        # and are proven by smoke_luna_dnd.sh through the RicePlate log line
-        # ("dnd failure notice"), not yet by pixels + AT-SPI. That is a known gap
-        # (roadmap section 9, item 10): do not add a variant here without it.
-        log_only = {"DropNotHere", "DropOpen", "PinItem"}
-        dnd_smoke = (ROOT / "scripts/smoke_luna_dnd.sh").read_text(encoding="utf-8")
-        for variant in log_only:
+        # The three notices of the drop TARGETS (a desktop icon, a task button,
+        # Start) are raised only by dnd_wayland.rs; the generic loop below covers
+        # them like every other category (pixels + AT-SPI alert), driven by the
+        # real drag source in stage `notices`, in English and in German.
+        drop_targets = {"DropNotHere", "DropOpen", "PinItem"}
+        for variant in drop_targets:
             self.assertIn(f"osd::Failure::{variant}", dnd, variant)
-        self.assertIn("dnd failure notice", dnd_smoke)
         for variant, text in english.items():
-            if variant != "Command" and variant not in log_only:
+            if variant != "Command":
                 self.assertIn(f"'{text}'", self.source, f"{variant}: {text}")
+        # German titles and values (second argument of each label pair).
+        german = {
+            m[0]: f"{m[1]}: {m[2]}" for m in re.findall(
+                r'Self::(\w+) => \(\s*lang\.label\("[^"]+", "([^"]+)"\),\s*'
+                r'lang\.label\("[^"]+", "([^"]+)"\),', osd)}
+        for variant in drop_targets:
+            self.assertIn(f"'{german[variant]}'", self.source, f"{variant} (de)")
+        for needle in ("drop_target_notices en", "drop_target_notices de",
+                       "LC_ALL=de_DE.UTF-8", "--app-id sg1-no-such-app",
+                       "drop refused: nothing can be dropped here",
+                       "dropped files refused: NotDesktopFile"):
+            self.assertIn(needle, self.source, needle)
         # DropFiles is raised by the desktop drag-and-drop path (a refused
         # payload, a payload that cannot be read, a failing copy helper), and the
         # smoke drives all of it with a real separate drag-source client: a

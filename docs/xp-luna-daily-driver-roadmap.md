@@ -985,9 +985,19 @@ guess. Items marked *owner* need a repository-owner decision.
     finished. (e) **No real file-manager (Thunar, Nautilus, Dolphin), no GTK
     or Qt source, no physical-device or multi-monitor check** was done; only
     the synthetic clients above.
-    Open: the three drop-target notices (`DropNotHere`, `DropOpen`, `PinItem`)
-    are proven through the RicePlate log line in `smoke_luna_dnd.sh`, not yet
-    by pixels and AT-SPI like the other failure notices in the SG1 smoke.
+    The three drop-target notices (`DropNotHere`, `DropOpen`, `PinItem`) are
+    proven like every other failure notice: stage `notices` of
+    `smoke_sg1_interaction_labwc.sh` drives the real `wayland_dnd_source`
+    onto a desktop shortcut icon, onto the task button of the source window
+    (app id of no installed application) and onto Start (a non-launcher file),
+    and asserts the painted error notice (grim pixels), exactly one AT-SPI
+    alert with the exact text, that it clears, and that nothing was launched,
+    copied, pinned or created; in English and German
+    (`LC_ALL=de_DE.UTF-8`). `tests/test_sg1_interaction_smoke.py` no longer
+    has a `log_only` exemption. Not covered: a task-button drop on an
+    installed app that takes no files (`NotFileApp`) and a full Pinned list
+    (`Full`) still reach the same notice texts but are asserted only by the
+    log lines in `smoke_luna_dnd.sh`.
 11. **No input-method environment for apps (M).** No ibus/fcitx5 and no
     `GTK_IM_MODULE`/`QT_IM_MODULE`/`XMODIFIERS`; only RicePlate's own dialogs
     handle IME.

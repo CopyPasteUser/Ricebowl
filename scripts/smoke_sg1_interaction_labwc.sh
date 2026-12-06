@@ -726,6 +726,8 @@ start_search() {
     wtype -k slash -d 50 "$1" -s 350 -k Return
 }
 drag_no=0
+# Where notice_drag drops (output logical pixels); the empty desktop by default.
+drop_at="1000 600"
 # notice_drag EXPECT URI...: a separate wayland_dnd_source window starts a real
 # text/uri-list drag (compositor press serial) and the wlr virtual pointer drops
 # it on the empty Luna desktop; EXPECT is how the source must see it end
@@ -745,12 +747,70 @@ notice_drag() {
         if grep -qF 'pointer-enter' "$dlog"; then px=$1 py=$2; break; fi
     done
     [ -n "$px" ] || fail "drop: the pointer never entered the source window"
-    WAYLAND_CLICK_DRAG_HOLD_MS=800 "$clicker" --drag-to 1000 600 "$px" "$py" 1366 768 \
+    # The drop point must not lie under the source window itself (480x320).
+    ex=$(sed -n 's/.*pointer-enter \([0-9]*\) \([0-9]*\)/\1/p' "$dlog" | sed -n 1p)
+    ey=$(sed -n 's/.*pointer-enter \([0-9]*\) \([0-9]*\)/\2/p' "$dlog" | sed -n 1p)
+    set -- $drop_at
+    if [ "$1" -ge $((px - ex)) ] && [ "$1" -lt $((px - ex + 480)) ] \
+        && [ "$2" -ge $((py - ey)) ] && [ "$2" -lt $((py - ey + 320)) ]; then
+        fail "drop: the drop point $drop_at lies under the source window"
+    fi
+    WAYLAND_CLICK_DRAG_HOLD_MS=800 "$clicker" --drag-to $drop_at "$px" "$py" 1366 768 \
         >"$runtime/dnd-drag-$drag_no.log" 2>&1 || fail "drop: the virtual pointer drag failed"
     wait_count "$dlog" 'dnd-source: drag-started' 1 50 || fail "drop: the source never started a drag"
     wait_count "$dlog" "dnd-source: $expect" 1 100 || fail "drop: the source did not see the drop $expect"
     wait "$dnd_src" 2>/dev/null || :
     dnd_src=
+}
+# drop_target_notices LANG LOG TEXT_NOT_HERE TEXT_OPEN TEXT_PIN: the three
+# notices of the drop TARGETS, each raised by a real separate drag source whose
+# text/uri-list the virtual pointer carries onto (a) a desktop shortcut icon,
+# (b) the task button of that very window under an app id no installed
+# application has, (c) the Start button with a file that is no .desktop
+# launcher. Each is painted (error accent), exposed as exactly one AT-SPI alert
+# with the exact text, clears, and changes nothing on disk.
+drop_target_notices() {
+    dl=$1 dlog_plate=$2 t_here=$3 t_open=$4 t_pin=$5
+    icon=$(wait_count "$dlog_plate" ' desktop layout icons=' 1 50 \
+        && /usr/bin/python3 "$root/scripts/luna_desktop_layout_check.py" center "$dlog_plate" 0) \
+        || fail "luna $dl: the desktop layout was not traced"
+    before=$(ls "$nh/Desktop" | wc -l)
+    : >"$SG1I_GIO_LOG"
+    # (a) DropNotHere: a shortcut icon takes no files; the drop is accepted on
+    # the wire only so the refusal is visible, and the source learns it was
+    # cancelled (notice_drag cancelled).
+    seen=$(count_lines "$dlog_plate" 'drop refused: nothing can be dropped here')
+    drop_at=$icon
+    notice_drag cancelled "file://$runtime/drop-src/report.txt"
+    drop_at="1000 600"
+    wait_count "$dlog_plate" 'drop refused: nothing can be dropped here' $((seen + 1)) 40 \
+        || fail "luna $dl: the drop on a desktop icon was not refused"
+    expect_notice "$t_here" "$runtime/notice-base-drop.png"
+    expect_notice_clears "$runtime/notice-base-drop.png"
+    # (b) DropOpen: the window of the source itself has a task button, but its
+    # app id belongs to no installed application, so nothing is launched.
+    seen=$(count_lines "$dlog_plate" 'dropped files refused: NoApplication')
+    drop_at="282 753"
+    notice_drag cancelled --app-id sg1-no-such-app "file://$runtime/drop-src/report.txt"
+    drop_at="1000 600"
+    wait_count "$dlog_plate" 'dropped files refused: NoApplication' $((seen + 1)) 40 \
+        || fail "luna $dl: the drop on a task button was not refused as NoApplication"
+    expect_notice "$t_open" "$runtime/notice-base-drop.png"
+    expect_notice_clears "$runtime/notice-base-drop.png"
+    # (c) PinItem: Start takes only installed .desktop launchers.
+    seen=$(count_lines "$dlog_plate" 'dropped files refused: NotDesktopFile')
+    drop_at="30 753"
+    notice_drag cancelled "file://$runtime/drop-src/report.txt"
+    drop_at="1000 600"
+    wait_count "$dlog_plate" 'dropped files refused: NotDesktopFile' $((seen + 1)) 40 \
+        || fail "luna $dl: the non-launcher file dropped on Start was not refused"
+    expect_notice "$t_pin" "$runtime/notice-base-drop.png"
+    expect_notice_clears "$runtime/notice-base-drop.png"
+    # None of the three refusals launched, copied, pinned or created anything.
+    [ "$(count_lines "$SG1I_GIO_LOG" 'gio ')" = 0 ] || fail "luna $dl: a refused drop ran a helper"
+    [ "$(ls "$nh/Desktop" | wc -l)" = "$before" ] || fail "luna $dl: a refused drop changed the Desktop"
+    [ ! -e "$nc/ricebowl/native-menu-pins" ] || fail "luna $dl: a refused drop wrote a pin file"
+    [ -f "$runtime/drop-src/report.txt" ] || fail "luna $dl: a refused drop removed the source"
 }
 stage_notices() {
     set_mode 1366x768
@@ -884,7 +944,8 @@ WITNESS
     echo ok >"$SG1I_GIO_MODE"
     : >"$SG1I_GIO_LOG"
     renew_keyboard_seat
-    start_full "$runtime/luna.json" "$log" "PATH=$runtime/shims:$PATH" RICEBOWL_DE_TRACE_DND=1
+    start_full "$runtime/luna.json" "$log" "PATH=$runtime/shims:$PATH" RICEBOWL_DE_TRACE_DND=1 \
+        RICEBOWL_DE_TRACE_DESKTOP=1
     grim "$runtime/notice-base-drop.png"
     notice_probe absent 4 >/dev/null || fail "luna: an alert is exposed before any drop"
     notice_drag cancelled "file://$runtime/drop-src/link.txt"
@@ -902,9 +963,24 @@ WITNESS
     notice_drag finished "file://$runtime/drop-src/report.txt"
     wait_count "$SG1I_GIO_LOG" 'gio copy -- ' 2 40 || fail "luna: the recovered drop never reached the copy helper"
     expect_no_notice "$runtime/notice-base-drop.png"
+    drop_target_notices en "$log" 'Desktop: Cannot drop files here' \
+        'Application: Cannot open files' 'Start menu: Could not pin item'
     kill -0 "$plate" || fail "luna: RicePlate died on a failed drop"
     stop_plate
     echo "SG1 luna: a refused drop and a failing copy show the generic Desktop notice (pixels + AT-SPI alert) and clear, a working drop shows none PASS"
+
+    # ---- Luna in German: the same three drop-target notices, localized ------
+    log=$runtime/plate-notice-luna-drop-de.log
+    renew_keyboard_seat
+    start_full "$runtime/luna.json" "$log" "PATH=$runtime/shims:$PATH" RICEBOWL_DE_TRACE_DND=1 \
+        RICEBOWL_DE_TRACE_DESKTOP=1 LC_ALL=de_DE.UTF-8
+    grim "$runtime/notice-base-drop.png"
+    notice_probe absent 4 >/dev/null || fail "luna de: an alert is exposed before any drop"
+    drop_target_notices de "$log" 'Desktop: Hier nicht ablegbar' \
+        'Anwendung: Öffnen nicht möglich' 'Startmenü: Anheften fehlgeschlagen'
+    kill -0 "$plate" || fail "luna de: RicePlate died on a refused drop"
+    stop_plate
+    echo "SG1 luna: a drop on a desktop icon, on a task button with no installed app and a non-launcher file on Start show the generic notice (English and German: pixels + AT-SPI alert), clear, and change nothing PASS"
 
     # ---- Luna with providers absent (spawn error): same notice -------------
     log=$runtime/plate-notice-luna-absent.log
