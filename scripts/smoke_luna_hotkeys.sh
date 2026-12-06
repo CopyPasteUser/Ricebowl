@@ -179,6 +179,27 @@ dbus-run-session -- sh -eu -c '
     WAYLAND_DISPLAY=wayland-0 wtype -M alt -k F3 -m alt
     sleep 0.8
     test ! -e "$runtime/bemenu-run-args" || { echo "Alt+F3 still runs bemenu-run" >&2; exit 1; }
+    # Keyboard snapping (roadmap audit item 12): Ctrl+Alt+arrows are labwc
+    # SnapToEdge on a real magenta foot window; the Python half below checks
+    # where its pixels ended up. Runs while Start is closed (an open Start
+    # menu holds exclusive keyboard focus on labwc 0.7.2, so no window is
+    # the active view then). No tool is mocked: labwc itself resizes it.
+    WAYLAND_DISPLAY=wayland-0 foot -o colors.background=ff00ff --app-id snap-window \
+        sh -c "sleep 30" >"$runtime/foot-snap.log" 2>&1 &
+    snapwin=$!
+    sleep 1.5
+    for dir in Left Right Up Down; do
+        WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k "$dir" -m alt -m ctrl
+        sleep 1.2
+        WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-snap-$dir.png"
+    done
+    kill "$snapwin" 2>/dev/null || :
+    sleep 0.5
+    if grep -qi "unknown action\|invalid action\|no such action\|not a valid action" \
+        "$runtime/labwc.log"; then
+        echo "labwc rejected an action in the generated rc.xml" >&2
+        sed -n "1,60p" "$runtime/labwc.log" >&2; exit 1
+    fi
     # P0-3: masked labwc defaults. A real foot client records raw input bytes;
     # Alt+Left must reach it unchanged (no MoveToEdge) and, after a bare Super,
     # the next key must go to Start search, not to the app.
@@ -223,18 +244,6 @@ dbus-run-session -- sh -eu -c '
     WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -M shift -k m -m shift -m alt -m ctrl
     sleep 0.8
     WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-restored.png"
-    # Keyboard snapping (roadmap audit item 12): Ctrl+Alt+arrows are labwc
-    # SnapToEdge on the same real magenta window; the Python half below checks
-    # where its pixels ended up. No tool is mocked, labwc itself resizes it.
-    for dir in Left Right Up Down; do
-        WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k "$dir" -m alt -m ctrl
-        sleep 1.2
-        WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-snap-$dir.png"
-    done
-    grep -qi "unknown action\|invalid action\|no such action\|not a valid action" \
-        "$runtime/labwc.log" && {
-        echo "labwc rejected an action in the generated rc.xml" >&2
-        sed -n "1,60p" "$runtime/labwc.log" >&2; exit 1; }
     kill "$window" 2>/dev/null || :
     kill -0 "$plate"
 ' sh "$config" "$runtime" "$native" "$artifact" "$root"
