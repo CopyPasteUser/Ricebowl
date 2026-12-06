@@ -1035,8 +1035,13 @@ guess. Items marked *owner* need a repository-owner decision.
     Tests: `tests/test_luna_hotkeys.py` (rc content, no key clash, rollback,
     overrides, malformed hotkeys.json and rc.xml); `smoke_luna_hotkeys.sh` now
     sends the four chords to a real foot window under real labwc and checks
-    where its pixels land. Not done: a "center" bind, a physical keyboard
-    check, and apps that use Ctrl+Alt+arrows themselves (rebind).
+    where its pixels land (labwc 0.7.1 and the pinned 0.7.2). The local-CI
+    step `luna-hotkeys` passed in the clean container on `1b0c0347`
+    (subset run, so not a `complete` receipt; none committed). Not done: a
+    "center" bind, a physical keyboard check, and apps that use Ctrl+Alt+arrows
+    themselves (rebind). Note from the 0.7.2 run: an open Start menu keeps
+    keyboard focus there, so no window is the active view and a snap chord does
+    nothing until Start is closed.
 13. **No notification history (M).** A missed balloon is gone; Mako history is
     only a read-only CLI bridge (`catalog.py:375`).
 14. **No taskbar window previews (M); Switch User absent by design (M);**
