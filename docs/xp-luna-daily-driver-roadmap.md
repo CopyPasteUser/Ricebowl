@@ -840,6 +840,25 @@ needs P3-1..P3-7 below to be PASS on the ThinkPad.
 (P2-9, the Alt+Tab icon grid, is deliberately deferred). This says "implemented
 and tested in software", not "works on the laptop".
 
+**6 December 2026 (language coverage and measurable accessibility, software only).**
+Audit items 20 and 23 above. Verification at commit `53395fb2` (branch
+`worktree-agent-a9b53e544b857ea76`, not yet on `main`): host `pytest` with
+umask 022 and a temp HOME 2587 passed, 7 failed, 127 skipped; the 7 failures
+are host artefacts, not this change (5 in `test_local_ci.py` need `/root`
+rustup access, `test_wayland_bundle.py` rejects the 0664 files a umask-0002
+checkout creates, and `test_lane_s_pages_labwc.py` passes when run alone);
+`cargo +1.88.0 test` 865 passed, `fmt --check` and `clippy -D warnings`
+clean; a partial local CI run (receipt kept outside the repository, not
+committed because 82 of 92 steps were skipped, `complete=false`) of
+`rust-fmt`, `rust-test`, `rust-clippy`, `rust-build`, `sg1-status`,
+`native-smoke`, `luna-power-dialog`, `luna-start-menu`, `luna-hidpi` and
+`py-native-unit`: all PASS on labwc 0.7.1 in the nspawn root.
+`smoke_luna_screenshot.sh` was run in the same root after it was changed to
+pin a German session. **Not verified:** the Luna look after the `MUTED` grey
+change was not compared with a capture (only the contrast number and the smokes
+above), the reduced-motion path was unit-tested but not run under labwc, and
+nothing was tried with Orca or on the laptop.
+
 **Local CI (exact commit).** Receipt `docs/evidence/local-ci/7eb216052eef/` (commit `7eb21605`, 6 December 2026):
 **87 PASS, 2 FAIL, 3 BLOCKED of 92 steps, `complete=false`.** Run in a clean Ubuntu 24.04
 systemd-nspawn root (debootstrap + `scripts/local_ci/provision*.sh`) on the
