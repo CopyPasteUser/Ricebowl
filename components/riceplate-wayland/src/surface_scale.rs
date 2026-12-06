@@ -129,6 +129,17 @@ where
         plan(logical, scale, fractional)
     }
 
+    /// The `wp_viewport` this registry created for a tracked surface, for a
+    /// caller that also needs to stretch a tiny buffer (a surface can have
+    /// only one viewport, so such a caller must borrow this one).
+    pub fn viewport(&self, surface: &WlSurface) -> Option<WpViewport> {
+        self.entries
+            .iter()
+            .find(|entry| &entry.surface == surface)
+            .and_then(|entry| entry.objects.as_ref())
+            .map(|(_, viewport)| viewport.clone())
+    }
+
     /// Map the buffer just painted for `plan` back to the logical size.
     /// Call before `attach`/`commit` of that buffer.
     pub fn apply(&self, surface: &WlSurface, logical: (u32, u32), plan: Plan) {
