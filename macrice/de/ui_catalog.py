@@ -948,6 +948,11 @@ GERMAN: dict[str, str] = {
     "(not installed)": "(nicht installiert)",
     # Keyboard shortcut names (luna_hotkeys.CONFIGURABLE_HOTKEYS)
     "Search": "Suchen",
+    "For EAP-TLS/client certificates and advanced VPN protocols, install NetworkManager's "
+    "connection editor.":
+        "Für EAP-TLS/Clientzertifikate und erweiterte VPN-Protokolle den Verbindungseditor von "
+        "NetworkManager installieren.",
+    "…and {} more": "…und {} weitere",
     "Open Start Menu": "Startmenü öffnen",
     "Open Start Menu (Super)": "Startmenü öffnen (Super-Taste)",
     "Show Desktop": "Desktop anzeigen",

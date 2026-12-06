@@ -590,3 +590,23 @@ def test_task_pane_keeps_216_px_on_every_page_even_with_the_bold_selected_entry(
         assert set(widths.values()) == {216}, widths
     finally:
         window.window.destroy()
+
+
+def test_updates_overflow_line_and_the_network_editor_hint_are_german(monkeypatch, tmp_path):
+    """Two leaks found in the container captures: "...and 17 more" (more than 50 pending
+    updates) and the note shown when NetworkManager's connection editor is missing."""
+    assert ui_catalog.translate("…and 17 more", "de") == "…und 17 weitere"
+    assert ui_catalog.translate(
+        "For EAP-TLS/client certificates and advanced VPN protocols, install NetworkManager's "
+        "connection editor.", "de").startswith("Für EAP-TLS/Clientzertifikate")
+    Gtk, _Gdk, GLib, window, _fake = _open(monkeypatch, tmp_path, "updates", "de_DE.UTF-8")
+    try:
+        monkeypatch.setattr(daily_settings, "updates_snapshot", lambda: {
+            "count": 53, "tool": None,
+            "packages": [{"name": f"pkg{i}", "old": "1", "new": "2"} for i in range(53)]})
+        window.show_page("updates")
+        _pump(GLib)
+        texts = [w.get_text() for w in _walk(window.content, Gtk) if isinstance(w, Gtk.Label)]
+        assert "…und 3 weitere" in texts and "53 Update(s) ausstehend" in texts
+    finally:
+        window.window.destroy()
