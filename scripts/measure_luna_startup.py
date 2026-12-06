@@ -73,9 +73,9 @@ def _read(path: str) -> str | None:
         return None
 
 
-def process_table() -> dict[int, tuple[int, str]]:
-    """pid -> (ppid, comm) for every readable process."""
-    table: dict[int, tuple[int, str]] = {}
+def process_table() -> dict[int, tuple[int, str, int]]:
+    """pid -> (ppid, comm, session id) for every readable process."""
+    table: dict[int, tuple[int, str, int]] = {}
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
             continue
@@ -84,20 +84,27 @@ def process_table() -> dict[int, tuple[int, str]]:
             continue
         # comm may contain spaces/parentheses: split on the last ')'.
         head, _, rest = text.rpartition(")")
-        fields = rest.split()
-        if len(fields) < 2:
+        fields = rest.split()  # state ppid pgrp session ...
+        if len(fields) < 4:
             continue
-        table[int(entry)] = (int(fields[1]), head.partition("(")[2])
+        table[int(entry)] = (int(fields[1]), head.partition("(")[2], int(fields[3]))
     return table
 
 
-def descendants(root: int, table: dict[int, tuple[int, str]]) -> set[int]:
+def session_tree(root: int, table: dict[int, tuple[int, str, int]]) -> set[int]:
+    """The session's processes: descendants of ``root`` plus everything in its session.
+
+    labwc starts its --startup command with a double fork, so the shell, panel and
+    wallpaper processes are re-parented to init and are no longer descendants. The
+    measured session was started with setsid(), so its session id is ``root``.
+    """
     found = {root} if root in table else set()
+    found |= {pid for pid, info in table.items() if info[2] == root}
     changed = True
     while changed:
         changed = False
-        for pid, (ppid, _comm) in table.items():
-            if ppid in found and pid not in found:
+        for pid, info in table.items():
+            if info[0] in found and pid not in found:
                 found.add(pid)
                 changed = True
     return found
@@ -127,7 +134,7 @@ def pss_kib(pid: int) -> int | None:
 def sample_tree(root: int) -> dict[int, dict]:
     table = process_table()
     result = {}
-    for pid in descendants(root, table):
+    for pid in session_tree(root, table):
         result[pid] = {"comm": table[pid][1], "ticks": cpu_ticks(pid), "pss_kib": pss_kib(pid)}
     return result
 
@@ -432,10 +439,13 @@ def main(argv: list[str] | None = None) -> int:
             "panel_ipc_s": "RicePlate Luna private IPC socket exists",
             "panel_pixels_s": "first grim capture of the bottom strip that is mostly taskbar blue "
                               "(polled every 0.1 s, so +/- 0.1 s plus grim's own latency)",
-            "idle_cpu": "sum over the session's process tree of utime+stime deltas across the "
+            "process_set": "every process that is a descendant of the launcher process or "
+                           "shares its session id (labwc double-forks its startup command, so "
+                           "the panel and wallpaper processes are not descendants)",
+            "idle_cpu": "sum over the session's process set of utime+stime deltas across the "
                         "window, as a percentage of one core; processes that started or exited "
                         "in the window are excluded",
-            "pss": "Pss from /proc/PID/smaps_rollup, summed over the tree at 5 points across "
+            "pss": "Pss from /proc/PID/smaps_rollup, summed over the process set at 5 points across "
                    "the window",
             "settle_s": args.settle, "window_s": args.window, "runs": args.runs,
             "polling": "20 ms socket polls; sampling runs in this script, which is not part of "

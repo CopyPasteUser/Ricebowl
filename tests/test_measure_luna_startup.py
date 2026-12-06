@@ -21,17 +21,22 @@ SPEC.loader.exec_module(measure)
 
 
 class HelperTests(unittest.TestCase):
-    def test_descendants_follow_parent_links_only_below_the_root(self):
-        table = {1: (0, "init"), 10: (1, "dbus-run-session"), 11: (10, "labwc"),
-                 12: (11, "riceplate-native"), 13: (12, "grim"), 20: (1, "other"),
-                 21: (20, "child-of-other")}
-        self.assertEqual(measure.descendants(10, table), {10, 11, 12, 13})
-        self.assertEqual(measure.descendants(99, table), set())
+    def test_session_tree_takes_descendants_and_same_session_orphans_only(self):
+        # (ppid, comm, session id). 12/13 are the double-forked panel and wallpaper:
+        # re-parented to init (ppid 1) but still in the launcher's session 10.
+        table = {1: (0, "init", 1), 10: (1, "dbus-run-session", 10),
+                 11: (10, "labwc", 10), 12: (1, "riceplate-native", 10),
+                 13: (1, "swaybg", 10), 14: (12, "helper", 10), 15: (14, "grandchild", 99),
+                 20: (1, "other", 20), 21: (20, "child-of-other", 20)}
+        self.assertEqual(measure.session_tree(10, table), {10, 11, 12, 13, 14, 15})
+        self.assertEqual(measure.session_tree(99, table), {15})
+        self.assertEqual(measure.session_tree(77, table), set())
 
     def test_process_table_reads_this_process_with_odd_comm_names(self):
         table = measure.process_table()
         self.assertIn(os.getpid(), table)
         self.assertEqual(table[os.getpid()][0], os.getppid())
+        self.assertEqual(table[os.getpid()][2], os.getsid(0))
         stat_text = f"123 (we ird) name)) S 77 1 1 0 -1 0 0 0 0 0 5 6 0 0 20 0 1 0 1 1 1"
         with mock.patch.object(measure, "_read", return_value=stat_text):
             self.assertEqual(measure.cpu_ticks(123), 11)  # utime 5 + stime 6
