@@ -21,16 +21,39 @@ SPEC.loader.exec_module(measure)
 
 
 class HelperTests(unittest.TestCase):
-    def test_session_tree_takes_descendants_and_same_session_orphans_only(self):
+    def test_session_tree_takes_descendants_session_and_runtime_members(self):
         # (ppid, comm, session id). 12/13 are the double-forked panel and wallpaper:
-        # re-parented to init (ppid 1) but still in the launcher's session 10.
+        # re-parented to init and in a new session, found by their runtime dir.
         table = {1: (0, "init", 1), 10: (1, "dbus-run-session", 10),
-                 11: (10, "labwc", 10), 12: (1, "riceplate-native", 10),
-                 13: (1, "swaybg", 10), 14: (12, "helper", 10), 15: (14, "grandchild", 99),
-                 20: (1, "other", 20), 21: (20, "child-of-other", 20)}
-        self.assertEqual(measure.session_tree(10, table), {10, 11, 12, 13, 14, 15})
-        self.assertEqual(measure.session_tree(99, table), {15})
+                 11: (10, "labwc", 10), 12: (1, "riceplate-native", 50),
+                 13: (1, "swaybg", 50), 14: (12, "helper", 50), 15: (14, "grandchild", 99),
+                 20: (1, "other", 20), 21: (20, "child-of-other", 20), 30: (1, "setsid", 30)}
+        self.assertEqual(measure.session_tree(10, table), {10, 11})
+        self.assertEqual(measure.session_tree(10, table, {12, 13, 777}),
+                         {10, 11, 12, 13, 14, 15})
         self.assertEqual(measure.session_tree(77, table), set())
+
+    def test_runtime_members_match_only_the_exact_private_runtime_dir(self):
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = str(Path(tmp) / "run")
+            child = subprocess.Popen(
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                env={"XDG_RUNTIME_DIR": runtime, "PATH": os.environ.get("PATH", "")})
+            other = subprocess.Popen(
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                env={"XDG_RUNTIME_DIR": runtime + "2", "PATH": os.environ.get("PATH", "")})
+            try:
+                table = measure.process_table()
+                found = measure.runtime_members(runtime, table)
+                self.assertIn(child.pid, found)
+                self.assertNotIn(other.pid, found)
+                self.assertNotIn(os.getpid(), found)
+            finally:
+                for proc in (child, other):
+                    proc.kill()
+                    proc.wait()
 
     def test_process_table_reads_this_process_with_odd_comm_names(self):
         table = measure.process_table()

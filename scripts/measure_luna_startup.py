@@ -91,15 +91,33 @@ def process_table() -> dict[int, tuple[int, str, int]]:
     return table
 
 
-def session_tree(root: int, table: dict[int, tuple[int, str, int]]) -> set[int]:
-    """The session's processes: descendants of ``root`` plus everything in its session.
+def runtime_members(runtime: str, table: dict[int, tuple[int, str, int]]) -> set[int]:
+    """Processes whose environment carries this run's private XDG_RUNTIME_DIR."""
+    needle = b"XDG_RUNTIME_DIR=" + runtime.encode() + b"\0"
+    found = set()
+    for pid in table:
+        try:
+            with open(f"/proc/{pid}/environ", "rb") as handle:
+                data = handle.read(1 << 20)
+        except OSError:
+            continue
+        if needle in data or data.endswith(needle[:-1]):
+            found.add(pid)
+    return found
 
-    labwc starts its --startup command with a double fork, so the shell, panel and
-    wallpaper processes are re-parented to init and are no longer descendants. The
-    measured session was started with setsid(), so its session id is ``root``.
+
+def session_tree(root: int, table: dict[int, tuple[int, str, int]],
+                 members: set[int] = frozenset()) -> set[int]:
+    """The session's processes: descendants of ``root``, its session, and ``members``.
+
+    labwc starts its --startup command with fork + setsid + a second fork, so the shell,
+    panel and wallpaper processes are neither descendants of the launcher nor in its
+    session. They are found by the private XDG_RUNTIME_DIR this run exported (``members``).
+    Anything started by one of them is then a descendant of a member and is added too.
     """
     found = {root} if root in table else set()
     found |= {pid for pid, info in table.items() if info[2] == root}
+    found |= {pid for pid in members if pid in table}
     changed = True
     while changed:
         changed = False
@@ -131,10 +149,11 @@ def pss_kib(pid: int) -> int | None:
     return None
 
 
-def sample_tree(root: int) -> dict[int, dict]:
+def sample_tree(root: int, runtime: str = "") -> dict[int, dict]:
     table = process_table()
     result = {}
-    for pid in session_tree(root, table):
+    members = runtime_members(runtime, table) if runtime else set()
+    for pid in session_tree(root, table, members):
         result[pid] = {"comm": table[pid][1], "ticks": cpu_ticks(pid), "pss_kib": pss_kib(pid)}
     return result
 
@@ -328,13 +347,13 @@ def one_run(index: int, args: argparse.Namespace, release_dir: Path, keep: Path 
                                else f"not ready within {READY_TIMEOUT_S:.0f} s")
             return record
         time.sleep(args.settle)
-        first = sample_tree(process.pid)
+        first = sample_tree(process.pid, str(runtime))
         t_first = time.monotonic()
         samples = [first]
         step = args.window / 4
         for _ in range(4):
             time.sleep(step)
-            samples.append(sample_tree(process.pid))
+            samples.append(sample_tree(process.pid, str(runtime)))
         t_last = time.monotonic()
         last = samples[-1]
         elapsed = t_last - t_first
@@ -439,9 +458,11 @@ def main(argv: list[str] | None = None) -> int:
             "panel_ipc_s": "RicePlate Luna private IPC socket exists",
             "panel_pixels_s": "first grim capture of the bottom strip that is mostly taskbar blue "
                               "(polled every 0.1 s, so +/- 0.1 s plus grim's own latency)",
-            "process_set": "every process that is a descendant of the launcher process or "
-                           "shares its session id (labwc double-forks its startup command, so "
-                           "the panel and wallpaper processes are not descendants)",
+            "process_set": "every process that is a descendant of the launcher process, shares its "
+                           "session id, or has this run's private XDG_RUNTIME_DIR in its "
+                           "environment, plus their children (labwc starts its startup command "
+                           "with fork+setsid+fork, so the panel and wallpaper processes are "
+                           "neither descendants nor in the launcher's session)",
             "idle_cpu": "sum over the session's process set of utime+stime deltas across the "
                         "window, as a percentage of one core; processes that started or exited "
                         "in the window are excluded",
