@@ -204,8 +204,9 @@ def option(argv: list[str], name: str) -> str:
 
 
 def scene_png(argv: list[str]) -> Path:
-    named = [argv[index + 1] for index, value in enumerate(argv) if value == "--image"]
-    scene = [item.split(":", 1)[1] for item in named if not item.startswith("/") and ":" in item]
+    # swaylock splits "OUTPUT:PATH" in place, so /proc shows OUTPUT and PATH as two words.
+    scene = [argv[index + 2] for index, value in enumerate(argv[:-2])
+             if value == "--image" and not argv[index + 1].startswith("/")]
     assert scene, f"swaylock was not given a per-output scene image: {argv}"
     return Path(scene[0])
 
