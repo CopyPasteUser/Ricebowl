@@ -1,0 +1,1674 @@
+{
+  "lang": "de_DE.UTF-8",
+  "frames": {
+    "de-1024x768-s1-network-0.png": {
+      "texts": [
+        "Netzwerk- und Internetverbindungen",
+        "Mit einem WLAN verbinden und gespeicherte Netzwerke verwalten",
+        "Sichtbare Netzwerke aktualisieren",
+        "Sichtbare Netzwerke aktualisieren",
+        "Ausschalten des WLANs kann eine aktive Netzwerkverbindung trennen.",
+        "WLAN-Funk/-Suche nicht verfügbar: NetworkManager nmcli ist nicht installiert",
+        "WLAN-Funk",
+        "Sichtbare Netzwerke",
+        "Das Verbinden kann ein aktives Netzwerk oder einen Tunnel unterbrechen. Ein importiertes Profil wird nicht automatisch aktiviert.",
+        "Netzwerkprofile nicht verfügbar: NetworkManager nmcli ist nicht installiert",
+        "Gespeicherte Ethernet-, WLAN- und VPN-Profile",
+        "Fügen Sie ein PEAP/TTLS-WLAN nur mit der Serverdomäne hinzu, die Ihr Administrator angegeben hat. Der Server muss durch den CA-Speicher des Systems oder eine gewählte CA-Datei überprüft werden. Kennwörter werden von RiceSpice nicht gespeichert.",
+        "Unternehmens-WLAN-Profil hinzufügen…",
+        "Unternehmens-WLAN-Profil hinzufügen…",
+        "OpenVPN-/WireGuard-Profil importieren…",
+        "OpenVPN-/WireGuard-Profil importieren…",
+        "Unternehmens-WLAN und VPN einrichten",
+        "Für EAP-TLS/Clientzertifikate und erweiterte VPN-Protokolle den Verbindungseditor von NetworkManager installieren.",
+        "Erweiterte Netzwerkwerkzeuge",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Drahtlos",
+        "Verbindungen",
+        "Erweitert"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "d",
+        "v",
+        "e"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Drahtlos",
+        "_Verbindungen",
+        "_Erweitert"
+      ],
+      "mnemonics_unique": true,
+      "title": "Netzwerkverbindungen",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 732,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-network-1.png": {
+      "texts": [
+        "Netzwerk- und Internetverbindungen",
+        "Mit einem WLAN verbinden und gespeicherte Netzwerke verwalten",
+        "Sichtbare Netzwerke aktualisieren",
+        "Sichtbare Netzwerke aktualisieren",
+        "Ausschalten des WLANs kann eine aktive Netzwerkverbindung trennen.",
+        "WLAN-Funk/-Suche nicht verfügbar: NetworkManager nmcli ist nicht installiert",
+        "WLAN-Funk",
+        "Sichtbare Netzwerke",
+        "Das Verbinden kann ein aktives Netzwerk oder einen Tunnel unterbrechen. Ein importiertes Profil wird nicht automatisch aktiviert.",
+        "Netzwerkprofile nicht verfügbar: NetworkManager nmcli ist nicht installiert",
+        "Gespeicherte Ethernet-, WLAN- und VPN-Profile",
+        "Fügen Sie ein PEAP/TTLS-WLAN nur mit der Serverdomäne hinzu, die Ihr Administrator angegeben hat. Der Server muss durch den CA-Speicher des Systems oder eine gewählte CA-Datei überprüft werden. Kennwörter werden von RiceSpice nicht gespeichert.",
+        "Unternehmens-WLAN-Profil hinzufügen…",
+        "Unternehmens-WLAN-Profil hinzufügen…",
+        "OpenVPN-/WireGuard-Profil importieren…",
+        "OpenVPN-/WireGuard-Profil importieren…",
+        "Unternehmens-WLAN und VPN einrichten",
+        "Für EAP-TLS/Clientzertifikate und erweiterte VPN-Protokolle den Verbindungseditor von NetworkManager installieren.",
+        "Erweiterte Netzwerkwerkzeuge",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Drahtlos",
+        "Verbindungen",
+        "Erweitert"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "d",
+        "v",
+        "e"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Drahtlos",
+        "_Verbindungen",
+        "_Erweitert"
+      ],
+      "mnemonics_unique": true,
+      "title": "Netzwerkverbindungen",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 732,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-network-2.png": {
+      "texts": [
+        "Netzwerk- und Internetverbindungen",
+        "Mit einem WLAN verbinden und gespeicherte Netzwerke verwalten",
+        "Sichtbare Netzwerke aktualisieren",
+        "Sichtbare Netzwerke aktualisieren",
+        "Ausschalten des WLANs kann eine aktive Netzwerkverbindung trennen.",
+        "WLAN-Funk/-Suche nicht verfügbar: NetworkManager nmcli ist nicht installiert",
+        "WLAN-Funk",
+        "Sichtbare Netzwerke",
+        "Das Verbinden kann ein aktives Netzwerk oder einen Tunnel unterbrechen. Ein importiertes Profil wird nicht automatisch aktiviert.",
+        "Netzwerkprofile nicht verfügbar: NetworkManager nmcli ist nicht installiert",
+        "Gespeicherte Ethernet-, WLAN- und VPN-Profile",
+        "Fügen Sie ein PEAP/TTLS-WLAN nur mit der Serverdomäne hinzu, die Ihr Administrator angegeben hat. Der Server muss durch den CA-Speicher des Systems oder eine gewählte CA-Datei überprüft werden. Kennwörter werden von RiceSpice nicht gespeichert.",
+        "Unternehmens-WLAN-Profil hinzufügen…",
+        "Unternehmens-WLAN-Profil hinzufügen…",
+        "OpenVPN-/WireGuard-Profil importieren…",
+        "OpenVPN-/WireGuard-Profil importieren…",
+        "Unternehmens-WLAN und VPN einrichten",
+        "Für EAP-TLS/Clientzertifikate und erweiterte VPN-Protokolle den Verbindungseditor von NetworkManager installieren.",
+        "Erweiterte Netzwerkwerkzeuge",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Drahtlos",
+        "Verbindungen",
+        "Erweitert"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "d",
+        "v",
+        "e"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Drahtlos",
+        "_Verbindungen",
+        "_Erweitert"
+      ],
+      "mnemonics_unique": true,
+      "title": "Netzwerkverbindungen",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 732,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-bluetooth-0.png": {
+      "texts": [
+        "Bluetooth-Geräte",
+        "Headsets, Telefone und andere Funkgeräte verbinden",
+        "Bluetooth-Geräte aktualisieren",
+        "Bluetooth-Geräte aktualisieren",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen",
+        "Nicht verfügbar oder verweigert: Der Bluetooth-Dienst (BlueZ) ist nicht verfügbar"
+      ],
+      "tabs": [
+        "Geräte",
+        "Optionen"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "g",
+        "p"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Geräte",
+        "O_ptionen"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Bluetooth-Geräte",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 593,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-bluetooth-1.png": {
+      "texts": [
+        "Bluetooth-Geräte",
+        "Headsets, Telefone und andere Funkgeräte verbinden",
+        "Bluetooth-Geräte aktualisieren",
+        "Bluetooth-Geräte aktualisieren",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen",
+        "Nicht verfügbar oder verweigert: Der Bluetooth-Dienst (BlueZ) ist nicht verfügbar"
+      ],
+      "tabs": [
+        "Geräte",
+        "Optionen"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "g",
+        "p"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Geräte",
+        "O_ptionen"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Bluetooth-Geräte",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 593,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-notifications-0.png": {
+      "texts": [
+        "Benachrichtigungen",
+        "Festlegen, wie Meldungen von Programmen angezeigt werden",
+        "Nicht stören blendet neue Benachrichtigungsbanner aus. Aktuelle und frühere RicePop-Meldungen bleiben erhalten.",
+        "Diese Einstellung ist nur verfügbar, wenn die vollständige RiceBowl-Wayland-Sitzung ihren Mako-Benachrichtigungsdienst besitzt.",
+        "Benachrichtigungsstatus aktualisieren",
+        "Benachrichtigungsstatus aktualisieren",
+        "RicePop-Posteingang anzeigen",
+        "RicePop-Posteingang anzeigen",
+        "Benachrichtigungsdienst",
+        "Diese Auswahl verändert weder XFCE-Benachrichtigungen noch einen laufenden Mako-Dienst. Nur RiceBowls eigener Dienst liest sie beim Anmelden.",
+        "Benachrichtigungsschrift",
+        "Schriftgröße",
+        "Standarddauer der Banner",
+        "Maximal sichtbare Banner",
+        "Installierte TrueType-Schriften suchen",
+        "Installierte TrueType-Schriften suchen",
+        "RicePop-Standarddarstellung wiederherstellen",
+        "RicePop-Standarddarstellung wiederherstellen",
+        "RicePop-Banner · nächste vollständige Wayland-Anmeldung",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "RicePop-Darstellung für nächste Anmeldung speichern",
+        "RicePop-Darstellung für nächste Anmeldung speichern",
+        "Nicht verfügbar oder verweigert: RicePop-Änderungen erfordern einen eigenen Benachrichtigungsdienst der RiceBowl-Wayland-Sitzung"
+      ],
+      "tabs": [
+        "Allgemein",
+        "Darstellung"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "r",
+        "l",
+        "d"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "_RicePop-Darstellung für nächste Anmeldung speichern",
+        "A_llgemein",
+        "_Darstellung"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Benachrichtigungen",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "RicePop-Darstellung für nächste Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 614,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-notifications-1.png": {
+      "texts": [
+        "Benachrichtigungen",
+        "Festlegen, wie Meldungen von Programmen angezeigt werden",
+        "Nicht stören blendet neue Benachrichtigungsbanner aus. Aktuelle und frühere RicePop-Meldungen bleiben erhalten.",
+        "Diese Einstellung ist nur verfügbar, wenn die vollständige RiceBowl-Wayland-Sitzung ihren Mako-Benachrichtigungsdienst besitzt.",
+        "Benachrichtigungsstatus aktualisieren",
+        "Benachrichtigungsstatus aktualisieren",
+        "RicePop-Posteingang anzeigen",
+        "RicePop-Posteingang anzeigen",
+        "Benachrichtigungsdienst",
+        "Diese Auswahl verändert weder XFCE-Benachrichtigungen noch einen laufenden Mako-Dienst. Nur RiceBowls eigener Dienst liest sie beim Anmelden.",
+        "Benachrichtigungsschrift",
+        "Schriftgröße",
+        "Standarddauer der Banner",
+        "Maximal sichtbare Banner",
+        "Installierte TrueType-Schriften suchen",
+        "Installierte TrueType-Schriften suchen",
+        "RicePop-Standarddarstellung wiederherstellen",
+        "RicePop-Standarddarstellung wiederherstellen",
+        "RicePop-Banner · nächste vollständige Wayland-Anmeldung",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "RicePop-Darstellung für nächste Anmeldung speichern",
+        "RicePop-Darstellung für nächste Anmeldung speichern",
+        "Nicht verfügbar oder verweigert: RicePop-Änderungen erfordern einen eigenen Benachrichtigungsdienst der RiceBowl-Wayland-Sitzung"
+      ],
+      "tabs": [
+        "Allgemein",
+        "Darstellung"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "r",
+        "l",
+        "d"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "_RicePop-Darstellung für nächste Anmeldung speichern",
+        "A_llgemein",
+        "_Darstellung"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Benachrichtigungen",
+      "combo_widths": [
+        200,
+        200,
+        307,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "RicePop-Darstellung für nächste Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 614,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-users-0.png": {
+      "texts": [
+        "Benutzerkonten",
+        "Ihr Kennwort ändern",
+        "Aktualisieren",
+        "Aktualisieren",
+        "Benutzer-ID 1000 · Basisordner /home/rbdev · Shell /bin/bash",
+        "Gruppen: rbdev, rbrender992",
+        "rbdev (rbdev)",
+        "Öffnet foot mit passwd. Geben Sie das Kennwort in dieser Eingabeaufforderung ein; RiceBowl sieht es nie.",
+        "Eigenes Kennwort ändern…",
+        "Eigenes Kennwort ändern…",
+        "Kennwort",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Konto",
+        "Kennwort"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "k",
+        "e"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Konto",
+        "K_ennwort"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Benutzerkonto",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 585,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-users-1.png": {
+      "texts": [
+        "Benutzerkonten",
+        "Ihr Kennwort ändern",
+        "Aktualisieren",
+        "Aktualisieren",
+        "Benutzer-ID 1000 · Basisordner /home/rbdev · Shell /bin/bash",
+        "Gruppen: rbdev, rbrender992",
+        "rbdev (rbdev)",
+        "Öffnet foot mit passwd. Geben Sie das Kennwort in dieser Eingabeaufforderung ein; RiceBowl sieht es nie.",
+        "Eigenes Kennwort ändern…",
+        "Eigenes Kennwort ändern…",
+        "Kennwort",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Konto",
+        "Kennwort"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "k",
+        "e"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Konto",
+        "K_ennwort"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Benutzerkonto",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 585,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-updates-0.png": {
+      "texts": [
+        "Automatische Updates",
+        "Anzeigen, welche Updates zur Installation bereitstehen",
+        "Erneut prüfen",
+        "Erneut prüfen",
+        "Ausstehende Updates stammen aus den Paketlisten auf diesem Computer; hier wird nichts heruntergeladen oder installiert.",
+        "base-files  13ubuntu10 → 13ubuntu10.5",
+        "coreutils  9.4-3ubuntu6 → 9.4-3ubuntu6.3",
+        "diffutils  1:3.10-1build1 → 1:3.10-1ubuntu0.1",
+        "gzip  1.12-1ubuntu3 → 1.12-1ubuntu3.2",
+        "login  1:4.13+dfsg1-4ubuntu3 → 1:4.13+dfsg1-4ubuntu3.2",
+        "libperl5.38t64  5.38.2-3.2build2 → 5.38.2-3.2ubuntu0.7",
+        "perl  5.38.2-3.2build2 → 5.38.2-3.2ubuntu0.7",
+        "perl-base  5.38.2-3.2build2 → 5.38.2-3.2ubuntu0.7",
+        "perl-modules-5.38  5.38.2-3.2build2 → 5.38.2-3.2ubuntu0.7",
+        "sed  4.9-2build1 → 4.9-2ubuntu0.24.04.1",
+        "tar  1.35+dfsg-3build1 → 1.35+dfsg-3ubuntu0.4",
+        "libgpg-error0  1.47-3build2 → 1.47-3build2.1",
+        "libgcrypt20  1.10.3-2build1 → 1.10.3-2ubuntu0.2",
+        "liblz4-1  1.9.4-1build1 → 1.9.4-1build1.1",
+        "libapt-pkg6.0t64  2.7.14build2 → 2.8.4ubuntu0.1",
+        "gpgv  2.4.4-2ubuntu17 → 2.4.4-2ubuntu17.6",
+        "libgmp10  2:6.3.0+dfsg-2ubuntu6 → 2:6.3.0+dfsg-2ubuntu6.1",
+        "libnettle8t64  3.9.1-2.2build1 → 3.9.1-2.2build1.1",
+        "libhogweed6t64  3.9.1-2.2build1 → 3.9.1-2.2build1.1",
+        "libunistring5  1.1-2build1 → 1.1-2build1.1",
+        "libidn2-0  2.3.7-2build1 → 2.3.7-2build1.1",
+        "libp11-kit0  0.25.3-4ubuntu2 → 0.25.3-4ubuntu2.2",
+        "libtasn1-6  4.19.0-3build1 → 4.19.0-3ubuntu0.24.04.2",
+        "libgnutls30t64  3.8.3-1.1ubuntu3 → 3.8.3-1.1ubuntu3.6",
+        "libseccomp2  2.5.5-1ubuntu3 → 2.5.5-1ubuntu3.1",
+        "apt  2.7.14build2 → 2.8.4ubuntu0.1",
+        "libaudit-common  1:3.1.2-2.1build1 → 1:3.1.2-2.1ubuntu0.1",
+        "libaudit1  1:3.1.2-2.1build1 → 1:3.1.2-2.1ubuntu0.1",
+        "libpam0g  1.5.3-5ubuntu5 → 1.5.3-5ubuntu5.7",
+        "libpam-modules-bin  1.5.3-5ubuntu5 → 1.5.3-5ubuntu5.7",
+        "libpam-modules  1.5.3-5ubuntu5 → 1.5.3-5ubuntu5.7",
+        "logsave  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "libext2fs2t64  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "e2fsprogs  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "python3-minimal  3.12.3-0ubuntu1 → 3.12.3-0ubuntu2.1",
+        "python3  3.12.3-0ubuntu1 → 3.12.3-0ubuntu2.1",
+        "libpython3-stdlib  3.12.3-0ubuntu1 → 3.12.3-0ubuntu2.1",
+        "libacl1  2.3.2-1build1 → 2.3.2-1build1.1",
+        "libattr1  1:2.5.2-1build1 → 1:2.5.2-1ubuntu0.1",
+        "libmd0  1.1.0-2build1 → 1.1.0-2build1.1",
+        "libpam-runtime  1.5.3-5ubuntu5 → 1.5.3-5ubuntu5.7",
+        "libssl3t64  3.0.13-0ubuntu3 → 3.0.13-0ubuntu3.18",
+        "passwd  1:4.13+dfsg1-4ubuntu3 → 1:4.13+dfsg1-4ubuntu3.2",
+        "libcom-err2  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "libproc2-0  2:4.0.4-4ubuntu3 → 2:4.0.4-4ubuntu3.3",
+        "libss2  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "procps  2:4.0.4-4ubuntu3 → 2:4.0.4-4ubuntu3.3",
+        "openssl  3.0.13-0ubuntu3 → 3.0.13-0ubuntu3.18",
+        "ca-certificates  20240203 → 20261130ubuntu0.24.04.1",
+        "libapparmor1  4.0.0-beta3-0ubuntu3 → 4.0.1really4.0.1-0ubuntu0.24.04.9",
+        "…und 17 weitere",
+        "67 Update(s) ausstehend",
+        "Kein Updateprogramm installiert; installieren Sie Updates mit apt in einem Terminal.",
+        "Updates installieren",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Updates",
+        "Installieren"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "u",
+        "i"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Updates",
+        "_Installieren"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Automatische Updates",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 630,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-updates-1.png": {
+      "texts": [
+        "Automatische Updates",
+        "Anzeigen, welche Updates zur Installation bereitstehen",
+        "Erneut prüfen",
+        "Erneut prüfen",
+        "Ausstehende Updates stammen aus den Paketlisten auf diesem Computer; hier wird nichts heruntergeladen oder installiert.",
+        "base-files  13ubuntu10 → 13ubuntu10.5",
+        "coreutils  9.4-3ubuntu6 → 9.4-3ubuntu6.3",
+        "diffutils  1:3.10-1build1 → 1:3.10-1ubuntu0.1",
+        "gzip  1.12-1ubuntu3 → 1.12-1ubuntu3.2",
+        "login  1:4.13+dfsg1-4ubuntu3 → 1:4.13+dfsg1-4ubuntu3.2",
+        "libperl5.38t64  5.38.2-3.2build2 → 5.38.2-3.2ubuntu0.7",
+        "perl  5.38.2-3.2build2 → 5.38.2-3.2ubuntu0.7",
+        "perl-base  5.38.2-3.2build2 → 5.38.2-3.2ubuntu0.7",
+        "perl-modules-5.38  5.38.2-3.2build2 → 5.38.2-3.2ubuntu0.7",
+        "sed  4.9-2build1 → 4.9-2ubuntu0.24.04.1",
+        "tar  1.35+dfsg-3build1 → 1.35+dfsg-3ubuntu0.4",
+        "libgpg-error0  1.47-3build2 → 1.47-3build2.1",
+        "libgcrypt20  1.10.3-2build1 → 1.10.3-2ubuntu0.2",
+        "liblz4-1  1.9.4-1build1 → 1.9.4-1build1.1",
+        "libapt-pkg6.0t64  2.7.14build2 → 2.8.4ubuntu0.1",
+        "gpgv  2.4.4-2ubuntu17 → 2.4.4-2ubuntu17.6",
+        "libgmp10  2:6.3.0+dfsg-2ubuntu6 → 2:6.3.0+dfsg-2ubuntu6.1",
+        "libnettle8t64  3.9.1-2.2build1 → 3.9.1-2.2build1.1",
+        "libhogweed6t64  3.9.1-2.2build1 → 3.9.1-2.2build1.1",
+        "libunistring5  1.1-2build1 → 1.1-2build1.1",
+        "libidn2-0  2.3.7-2build1 → 2.3.7-2build1.1",
+        "libp11-kit0  0.25.3-4ubuntu2 → 0.25.3-4ubuntu2.2",
+        "libtasn1-6  4.19.0-3build1 → 4.19.0-3ubuntu0.24.04.2",
+        "libgnutls30t64  3.8.3-1.1ubuntu3 → 3.8.3-1.1ubuntu3.6",
+        "libseccomp2  2.5.5-1ubuntu3 → 2.5.5-1ubuntu3.1",
+        "apt  2.7.14build2 → 2.8.4ubuntu0.1",
+        "libaudit-common  1:3.1.2-2.1build1 → 1:3.1.2-2.1ubuntu0.1",
+        "libaudit1  1:3.1.2-2.1build1 → 1:3.1.2-2.1ubuntu0.1",
+        "libpam0g  1.5.3-5ubuntu5 → 1.5.3-5ubuntu5.7",
+        "libpam-modules-bin  1.5.3-5ubuntu5 → 1.5.3-5ubuntu5.7",
+        "libpam-modules  1.5.3-5ubuntu5 → 1.5.3-5ubuntu5.7",
+        "logsave  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "libext2fs2t64  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "e2fsprogs  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "python3-minimal  3.12.3-0ubuntu1 → 3.12.3-0ubuntu2.1",
+        "python3  3.12.3-0ubuntu1 → 3.12.3-0ubuntu2.1",
+        "libpython3-stdlib  3.12.3-0ubuntu1 → 3.12.3-0ubuntu2.1",
+        "libacl1  2.3.2-1build1 → 2.3.2-1build1.1",
+        "libattr1  1:2.5.2-1build1 → 1:2.5.2-1ubuntu0.1",
+        "libmd0  1.1.0-2build1 → 1.1.0-2build1.1",
+        "libpam-runtime  1.5.3-5ubuntu5 → 1.5.3-5ubuntu5.7",
+        "libssl3t64  3.0.13-0ubuntu3 → 3.0.13-0ubuntu3.18",
+        "passwd  1:4.13+dfsg1-4ubuntu3 → 1:4.13+dfsg1-4ubuntu3.2",
+        "libcom-err2  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "libproc2-0  2:4.0.4-4ubuntu3 → 2:4.0.4-4ubuntu3.3",
+        "libss2  1.47.0-2.4~exp1ubuntu4 → 1.47.0-2.4~exp1ubuntu4.1",
+        "procps  2:4.0.4-4ubuntu3 → 2:4.0.4-4ubuntu3.3",
+        "openssl  3.0.13-0ubuntu3 → 3.0.13-0ubuntu3.18",
+        "ca-certificates  20240203 → 20261130ubuntu0.24.04.1",
+        "libapparmor1  4.0.0-beta3-0ubuntu3 → 4.0.1really4.0.1-0ubuntu0.24.04.9",
+        "…und 17 weitere",
+        "67 Update(s) ausstehend",
+        "Kein Updateprogramm installiert; installieren Sie Updates mit apt in einem Terminal.",
+        "Updates installieren",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Updates",
+        "Installieren"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "u",
+        "i"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Updates",
+        "_Installieren"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Automatische Updates",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 630,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-printers-0.png": {
+      "texts": [
+        "Drucker und Faxgeräte",
+        "Drucker anzeigen und den Standarddrucker wählen",
+        "Drucker aktualisieren",
+        "Drucker aktualisieren",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen",
+        "Nicht verfügbar oder verweigert: lpstat ist nicht installiert"
+      ],
+      "tabs": [
+        "Drucker",
+        "Hardware"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "d",
+        "h"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Drucker",
+        "_Hardware"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Drucker und Faxgeräte",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 632,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-printers-1.png": {
+      "texts": [
+        "Drucker und Faxgeräte",
+        "Drucker anzeigen und den Standarddrucker wählen",
+        "Drucker aktualisieren",
+        "Drucker aktualisieren",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen",
+        "Nicht verfügbar oder verweigert: lpstat ist nicht installiert"
+      ],
+      "tabs": [
+        "Drucker",
+        "Hardware"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "d",
+        "h"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Drucker",
+        "_Hardware"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Drucker und Faxgeräte",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 632,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-defaults-0.png": {
+      "texts": [
+        "Standardprogramme",
+        "Programme für Webseiten, E-Mail, Ordner und das Terminal wählen",
+        "Aktualisieren",
+        "Aktualisieren",
+        "Wählen Sie, welches installierte Programm Weblinks, E-Mails, Ordner und das Terminal öffnet. Empfohlene Programme stehen oben, darunter alle übrigen installierten Programme. Gespeichert in ~/.config/mimeapps.list; andere Einträge bleiben erhalten.",
+        "Aktuell: nicht festgelegt",
+        "Festlegen: Webbrowser",
+        "Festlegen: Webbrowser",
+        "Webbrowser",
+        "Aktuell: nicht festgelegt",
+        "Festlegen: E-Mail",
+        "Festlegen: E-Mail",
+        "E-Mail",
+        "Aktuell: nicht festgelegt",
+        "Festlegen: Dateimanager",
+        "Festlegen: Dateimanager",
+        "Dateimanager",
+        "Aktuell: nicht festgelegt",
+        "Festlegen: Terminal",
+        "Festlegen: Terminal",
+        "Terminal",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Web und E-Mail",
+        "Dateien und Terminal"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "w",
+        "d"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Web und E-Mail",
+        "_Dateien und Terminal"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Standardprogramme",
+      "combo_widths": [
+        200,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 619,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-defaults-1.png": {
+      "texts": [
+        "Standardprogramme",
+        "Programme für Webseiten, E-Mail, Ordner und das Terminal wählen",
+        "Aktualisieren",
+        "Aktualisieren",
+        "Wählen Sie, welches installierte Programm Weblinks, E-Mails, Ordner und das Terminal öffnet. Empfohlene Programme stehen oben, darunter alle übrigen installierten Programme. Gespeichert in ~/.config/mimeapps.list; andere Einträge bleiben erhalten.",
+        "Aktuell: nicht festgelegt",
+        "Festlegen: Webbrowser",
+        "Festlegen: Webbrowser",
+        "Webbrowser",
+        "Aktuell: nicht festgelegt",
+        "Festlegen: E-Mail",
+        "Festlegen: E-Mail",
+        "E-Mail",
+        "Aktuell: nicht festgelegt",
+        "Festlegen: Dateimanager",
+        "Festlegen: Dateimanager",
+        "Dateimanager",
+        "Aktuell: nicht festgelegt",
+        "Festlegen: Terminal",
+        "Festlegen: Terminal",
+        "Terminal",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Web und E-Mail",
+        "Dateien und Terminal"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "w",
+        "d"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Web und E-Mail",
+        "_Dateien und Terminal"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Standardprogramme",
+      "combo_widths": [
+        200,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 619,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-keybinds-0.png": {
+      "texts": [
+        "Tastenkürzel",
+        "Tastenkürzel der Sitzung anzeigen, anpassen oder deaktivieren",
+        "Aktualisieren",
+        "Aktualisieren",
+        "Passen Sie die Tastenkürzel der Sitzung in labwc-Syntax an (Modifikatoren C=Strg, A=Alt, S=Umschalt, W=Super, z. B. C-A-e oder Super_L; leer lassen zum Deaktivieren). Gespeichert in ~/.config/ricebowl/hotkeys.json und direkt aktiv, ohne ~/.config/labwc zu verändern.",
+        "Schreibweise der Tastenkombinationen",
+        "Startmenü öffnen  [Standard: C-Escape]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Startmenü öffnen (Super-Taste)  [Standard: Super_L]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Desktop anzeigen  [Standard: C-A-d]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Dateimanager öffnen  [Standard: C-A-e]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Dialog „Ausführen“  [Standard: C-A-r]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Suchen  [Standard: C-A-f]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Bildschirm sperren  [Standard: C-A-l]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Terminal öffnen  [Standard: C-A-Return]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Programmstarter  [Standard: C-A-space]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Alle Fenster minimieren  [Standard: C-A-m]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Minimierte Fenster wiederherstellen  [Standard: C-A-S-m]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Systemsteuerung  [Standard: C-A-Pause]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Bildschirmfoto (Bildschirm)  [Standard: Print]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Bildschirmfoto (Fenster)  [Standard: A-Print]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Tastaturlayout wechseln  [Standard: C-A-k]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Task-Manager (nicht installiert)  [Standard: C-S-Escape]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Fenster an die linke Hälfte andocken  [Standard: C-A-Left]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Fenster an die rechte Hälfte andocken  [Standard: C-A-Right]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Fenster an die obere Hälfte andocken  [Standard: C-A-Up]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Fenster an die untere Hälfte andocken  [Standard: C-A-Down]",
+        "Zurücksetzen",
+        "Zurücksetzen",
+        "Deaktivieren",
+        "Deaktivieren",
+        "Alle auf Standard zurücksetzen",
+        "Alle auf Standard zurücksetzen",
+        "Tastenkombinationen der Sitzung",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Tastenkürzel speichern und übernehmen",
+        "Tastenkürzel speichern und übernehmen"
+      ],
+      "tabs": [
+        "Tastenkombinationen"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "t",
+        "s"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "_Tastenkürzel speichern und übernehmen",
+        "Ta_stenkombinationen"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Tastenkombinationen",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Tastenkürzel speichern und übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-help-0.png": {
+      "texts": [
+        "Hilfe und Support",
+        "Erfahren, wie dieser Desktop funktioniert und wo Sie jede Einstellung finden",
+        "Dies ist die Hilfe, die mit RiceBowl geliefert wird. Sie wird von diesem Computer gelesen; kein Onlinekonto oder -dienst ist nötig.",
+        "Programme: „Alle Programme“ zeigt die installierten Programme nach Kategorien.",
+        "Dokumente: „Eigene Dateien“, „Zuletzt verwendete Dokumente“ (aus Ihrer Verlaufsliste), „Eigene Bilder“ und „Eigene Musik“ öffnen echte Ordner; ein fehlender Ordner ist abgeblendet.",
+        "Einstellungen: Systemsteuerung, Netzwerkverbindungen, Drucker und Faxgeräte (nur mit Druckdienst) sowie Taskleiste und Startmenü.",
+        "„Suchen“ durchsucht Programme, Menüeinträge und zuletzt verwendete Dokumente, keine Dateiinhalte und nicht die ganze Festplatte.",
+        "„Ausführen“ startet einen eingegebenen Befehl ohne Shell. „Abmelden“ und „Ausschalten“ (Standby, Neu starten, Ausschalten) fragen zuerst nach und nutzen die Berechtigungen des Systems; was hier nicht erlaubt ist, wird als nicht verfügbar angezeigt.",
+        "Startmenü",
+        "Vollbild-Foto (Bilder)",
+        "Vollbild-Foto (Bilder)",
+        "Vollbild in Zwischenablage",
+        "Vollbild in Zwischenablage",
+        "Bildschirmfoto-Werkzeuge",
+        "Netzwerk- und Internetverbindungen",
+        "Netzwerk- und Internetverbindungen",
+        "Sounds und Audiogeräte",
+        "Sounds und Audiogeräte",
+        "Anzeige",
+        "Anzeige",
+        "Taskleiste und Startmenü",
+        "Taskleiste und Startmenü",
+        "Drucker und Faxgeräte",
+        "Drucker und Faxgeräte",
+        "Eine Einstellungsseite öffnen",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Startmenü",
+        "Werkzeuge und Einstellungen"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "s",
+        "w"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Startmenü",
+        "_Werkzeuge und Einstellungen"
+      ],
+      "mnemonics_unique": true,
+      "title": "Hilfe- und Supportcenter",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 597,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-help-1.png": {
+      "texts": [
+        "Hilfe und Support",
+        "Erfahren, wie dieser Desktop funktioniert und wo Sie jede Einstellung finden",
+        "Dies ist die Hilfe, die mit RiceBowl geliefert wird. Sie wird von diesem Computer gelesen; kein Onlinekonto oder -dienst ist nötig.",
+        "Programme: „Alle Programme“ zeigt die installierten Programme nach Kategorien.",
+        "Dokumente: „Eigene Dateien“, „Zuletzt verwendete Dokumente“ (aus Ihrer Verlaufsliste), „Eigene Bilder“ und „Eigene Musik“ öffnen echte Ordner; ein fehlender Ordner ist abgeblendet.",
+        "Einstellungen: Systemsteuerung, Netzwerkverbindungen, Drucker und Faxgeräte (nur mit Druckdienst) sowie Taskleiste und Startmenü.",
+        "„Suchen“ durchsucht Programme, Menüeinträge und zuletzt verwendete Dokumente, keine Dateiinhalte und nicht die ganze Festplatte.",
+        "„Ausführen“ startet einen eingegebenen Befehl ohne Shell. „Abmelden“ und „Ausschalten“ (Standby, Neu starten, Ausschalten) fragen zuerst nach und nutzen die Berechtigungen des Systems; was hier nicht erlaubt ist, wird als nicht verfügbar angezeigt.",
+        "Startmenü",
+        "Vollbild-Foto (Bilder)",
+        "Vollbild-Foto (Bilder)",
+        "Vollbild in Zwischenablage",
+        "Vollbild in Zwischenablage",
+        "Bildschirmfoto-Werkzeuge",
+        "Netzwerk- und Internetverbindungen",
+        "Netzwerk- und Internetverbindungen",
+        "Sounds und Audiogeräte",
+        "Sounds und Audiogeräte",
+        "Anzeige",
+        "Anzeige",
+        "Taskleiste und Startmenü",
+        "Taskleiste und Startmenü",
+        "Drucker und Faxgeräte",
+        "Drucker und Faxgeräte",
+        "Eine Einstellungsseite öffnen",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen"
+      ],
+      "tabs": [
+        "Startmenü",
+        "Werkzeuge und Einstellungen"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "s",
+        "w"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Startmenü",
+        "_Werkzeuge und Einstellungen"
+      ],
+      "mnemonics_unique": true,
+      "title": "Hilfe- und Supportcenter",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 597,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-taskbar-0.png": {
+      "texts": [
+        "Taskleiste und Startmenü",
+        "Uhr, Taskleiste und Infobereich ändern",
+        "Die XP-Taskleiste zeigt laufende Fenster, den Infobereich und aktuelle Systemanzeigen.",
+        "Die Schnellstartleiste zeigt Programme, Terminal und „Desktop anzeigen“. Automatisches Ausblenden verkleinert die Leiste auf einen 3 Pixel breiten Rand; zum Einblenden an den Rand zeigen. Beides gilt ab der nächsten Luna-Sitzung, ohne XFCE oder andere Rices zu ändern.",
+        "Taskleiste automatisch ausblenden",
+        "Taskleiste automatisch ausblenden",
+        "Schnellstartleiste anzeigen",
+        "Schnellstartleiste anzeigen",
+        "Taskleistenoptionen für die nächste Luna-Anmeldung speichern",
+        "Taskleistenoptionen für die nächste Luna-Anmeldung speichern",
+        "Die Position der Taskleiste legt das gewählte Rice-Rezept fest; Verschieben per Ziehen und ein eigener Schalter „Taskleiste fixieren“ werden nicht unterstützt.",
+        "Taskleistenverhalten",
+        "Wählen Sie das Uhrzeitformat der Luna-Taskleiste. Dies gilt beim nächsten Start von Luna; der aktuelle Desktop und andere Rices bleiben unverändert.",
+        "Vorschau: 14:05",
+        "Uhrzeitformat für die nächste Luna-Anmeldung speichern",
+        "Uhrzeitformat für die nächste Luna-Anmeldung speichern",
+        "Uhr",
+        "Benachrichtigungen",
+        "Festlegen, wie Meldungen von Programmen angezeigt werden",
+        "Netzwerk- und Internetverbindungen",
+        "Mit einem WLAN verbinden und gespeicherte Netzwerke verwalten",
+        "Sounds und Audiogeräte",
+        "Lautstärke ändern und Lautsprecher oder Mikrofon wählen",
+        "Energieoptionen",
+        "Festlegen, wann der Bildschirm ausgeschaltet wird und wann der Computer in den Standbymodus wechselt",
+        "Datum, Uhrzeit und Regionaleinstellungen",
+        "Zeitzone festlegen und die Uhr genau halten",
+        "Darstellung und Designs",
+        "Ändern, wie der Desktop bei der nächsten Anmeldung aussieht",
+        "Favoriten und zuletzt verwendete Programme werden im Startmenü verwaltet. Die Sichtbarkeit einzelner Infobereichsymbole bestimmt das jeweilige Programm; es werden keine Scheinschalter gezeigt.",
+        "Siehe auch",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen",
+        "Gespeichertes Uhrzeitformat: 24h · bei der nächsten Luna-Anmeldung"
+      ],
+      "tabs": [
+        "Taskleiste",
+        "Verwandte"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "t",
+        "v"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Taskleiste",
+        "_Verwandte"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Taskleiste und Startmenü",
+      "combo_widths": [
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 651,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-taskbar-1.png": {
+      "texts": [
+        "Taskleiste und Startmenü",
+        "Uhr, Taskleiste und Infobereich ändern",
+        "Die XP-Taskleiste zeigt laufende Fenster, den Infobereich und aktuelle Systemanzeigen.",
+        "Die Schnellstartleiste zeigt Programme, Terminal und „Desktop anzeigen“. Automatisches Ausblenden verkleinert die Leiste auf einen 3 Pixel breiten Rand; zum Einblenden an den Rand zeigen. Beides gilt ab der nächsten Luna-Sitzung, ohne XFCE oder andere Rices zu ändern.",
+        "Taskleiste automatisch ausblenden",
+        "Taskleiste automatisch ausblenden",
+        "Schnellstartleiste anzeigen",
+        "Schnellstartleiste anzeigen",
+        "Taskleistenoptionen für die nächste Luna-Anmeldung speichern",
+        "Taskleistenoptionen für die nächste Luna-Anmeldung speichern",
+        "Die Position der Taskleiste legt das gewählte Rice-Rezept fest; Verschieben per Ziehen und ein eigener Schalter „Taskleiste fixieren“ werden nicht unterstützt.",
+        "Taskleistenverhalten",
+        "Wählen Sie das Uhrzeitformat der Luna-Taskleiste. Dies gilt beim nächsten Start von Luna; der aktuelle Desktop und andere Rices bleiben unverändert.",
+        "Vorschau: 14:05",
+        "Uhrzeitformat für die nächste Luna-Anmeldung speichern",
+        "Uhrzeitformat für die nächste Luna-Anmeldung speichern",
+        "Uhr",
+        "Benachrichtigungen",
+        "Festlegen, wie Meldungen von Programmen angezeigt werden",
+        "Netzwerk- und Internetverbindungen",
+        "Mit einem WLAN verbinden und gespeicherte Netzwerke verwalten",
+        "Sounds und Audiogeräte",
+        "Lautstärke ändern und Lautsprecher oder Mikrofon wählen",
+        "Energieoptionen",
+        "Festlegen, wann der Bildschirm ausgeschaltet wird und wann der Computer in den Standbymodus wechselt",
+        "Datum, Uhrzeit und Regionaleinstellungen",
+        "Zeitzone festlegen und die Uhr genau halten",
+        "Darstellung und Designs",
+        "Ändern, wie der Desktop bei der nächsten Anmeldung aussieht",
+        "Favoriten und zuletzt verwendete Programme werden im Startmenü verwaltet. Die Sichtbarkeit einzelner Infobereichsymbole bestimmt das jeweilige Programm; es werden keine Scheinschalter gezeigt.",
+        "Siehe auch",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Übernehmen",
+        "Übernehmen",
+        "Gespeichertes Uhrzeitformat: 24h · bei der nächsten Luna-Anmeldung"
+      ],
+      "tabs": [
+        "Taskleiste",
+        "Verwandte"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "b",
+        "t",
+        "v"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "Ü_bernehmen",
+        "_Taskleiste",
+        "_Verwandte"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Taskleiste und Startmenü",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Übernehmen"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 651,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-accessibility-0.png": {
+      "texts": [
+        "Eingabehilfen",
+        "Den Computer leichter sichtbar und bedienbar machen",
+        "Diese Einstellungen gelten nur für die nächste RiceBowl-Wayland-Anmeldung. Ihr XFCE-Desktop und andere Sitzungen bleiben unverändert.",
+        "Zeigergröße (abhängig vom Design)",
+        "GTK-Design mit hohem Kontrast anfordern",
+        "GTK-Design mit hohem Kontrast anfordern",
+        "Zeigerdesigns können die gewünschte Größe ignorieren. Die Textskalierung nutzt GDK_DPI_SCALE und skaliert weder Qt, Electron noch die native RicePlate-Leiste. Bildschirmleser und Vergrößerung erfordern weiterhin eigene Hilfsprogramme.",
+        "GTK-Textgröße (nur GTK-Programme)",
+        "Orca bei vollständiger RiceBowl-Anmeldung starten",
+        "Orca bei vollständiger RiceBowl-Anmeldung starten",
+        "Orca ist nicht installiert. Wenn eingeschaltet, startet RiceBowl es nur in einer vollständigen Anmeldesitzung (nicht verschachtelt). Die native RicePlate-Leiste braucht noch eine Zugänglichkeitsbrücke und Tests mit echten Hilfsmitteln.",
+        "Bildschirmleser",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Für die nächste RiceBowl-Anmeldung speichern",
+        "Für die nächste RiceBowl-Anmeldung speichern",
+        "Derzeit werden geerbte Einstellungen verwendet"
+      ],
+      "tabs": [
+        "Anzeige",
+        "Bildschirmleser"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "f",
+        "n",
+        "b"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "_Für die nächste RiceBowl-Anmeldung speichern",
+        "A_nzeige",
+        "_Bildschirmleser"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eingabehilfen",
+      "combo_widths": [
+        200,
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Für die nächste RiceBowl-Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-accessibility-1.png": {
+      "texts": [
+        "Eingabehilfen",
+        "Den Computer leichter sichtbar und bedienbar machen",
+        "Diese Einstellungen gelten nur für die nächste RiceBowl-Wayland-Anmeldung. Ihr XFCE-Desktop und andere Sitzungen bleiben unverändert.",
+        "Zeigergröße (abhängig vom Design)",
+        "GTK-Design mit hohem Kontrast anfordern",
+        "GTK-Design mit hohem Kontrast anfordern",
+        "Zeigerdesigns können die gewünschte Größe ignorieren. Die Textskalierung nutzt GDK_DPI_SCALE und skaliert weder Qt, Electron noch die native RicePlate-Leiste. Bildschirmleser und Vergrößerung erfordern weiterhin eigene Hilfsprogramme.",
+        "GTK-Textgröße (nur GTK-Programme)",
+        "Orca bei vollständiger RiceBowl-Anmeldung starten",
+        "Orca bei vollständiger RiceBowl-Anmeldung starten",
+        "Orca ist nicht installiert. Wenn eingeschaltet, startet RiceBowl es nur in einer vollständigen Anmeldesitzung (nicht verschachtelt). Die native RicePlate-Leiste braucht noch eine Zugänglichkeitsbrücke und Tests mit echten Hilfsmitteln.",
+        "Bildschirmleser",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Für die nächste RiceBowl-Anmeldung speichern",
+        "Für die nächste RiceBowl-Anmeldung speichern",
+        "Derzeit werden geerbte Einstellungen verwendet"
+      ],
+      "tabs": [
+        "Anzeige",
+        "Bildschirmleser"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "f",
+        "n",
+        "b"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "_Für die nächste RiceBowl-Anmeldung speichern",
+        "A_nzeige",
+        "_Bildschirmleser"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eingabehilfen",
+      "combo_widths": [],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Für die nächste RiceBowl-Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 580,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-power-0.png": {
+      "texts": [
+        "Energieoptionen",
+        "Festlegen, wann der Bildschirm ausgeschaltet wird und wann der Computer in den Standbymodus wechselt",
+        "Energiestatus aktualisieren",
+        "Energiestatus aktualisieren",
+        "Standby nach",
+        "Bildschirm ausschalten nach",
+        "Akku",
+        "Netzbetrieb",
+        "Nicht verfügbar: wlopm (Bildschirmenergie) ist nicht installiert, der Bildschirm wird daher nie ausgeschaltet.",
+        "Akku: 81% · Wird geladen",
+        "Einstellungen für dieses Energieschema",
+        "Kein unterstützter Energieprofildienst oder aktives Profil verfügbar.",
+        "Energieprofil",
+        "Computer sperren nach",
+        "Wenn der Computer inaktiv ist",
+        "Beim Schließen des Deckels",
+        "Bei Deckel oder Netzschalter",
+        "Gilt ab der nächsten RiceBowl-Anmeldung. Die Zeiten für Netz- oder Akkubetrieb richten sich nach der Stromquelle beim Anmelden. Vor jedem Standby wird außerdem gesperrt.",
+        "Beim Drücken des Netzschalters",
+        "Den Desktop sperren oder den Standbymodus anfordern.",
+        "Computer sperren",
+        "Computer sperren",
+        "Standby…",
+        "Standby…",
+        "Jetzt sperren oder in Standby",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Energieoptionen für die nächste Anmeldung speichern",
+        "Energieoptionen für die nächste Anmeldung speichern"
+      ],
+      "tabs": [
+        "Energieschemas",
+        "Erweitert"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "e",
+        "n",
+        "r"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "_Energieoptionen für die nächste Anmeldung speichern",
+        "E_nergieschemas",
+        "E_rweitert"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Energieoptionen",
+      "combo_widths": [
+        109,
+        109,
+        109,
+        109
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Energieoptionen für die nächste Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 588,
+      "task_pane_width": 216
+    },
+    "de-1024x768-s1-input-0.png": {
+      "texts": [
+        "Maus und Tastatur",
+        "Ändern, wie schnell sich der Mauszeiger bewegt und wie Tasten wiederholt werden",
+        "Diese Einstellungen gelten nur für die nächste RiceBowl-Wayland-Anmeldung. Ihr XFCE-Desktop und andere Sitzungen bleiben unverändert.",
+        "Touch: Tippen klickt, eine halbe Sekunde halten ist ein Rechtsklick.",
+        "Bildschirm automatisch drehen",
+        "Bildschirm automatisch drehen",
+        "Die automatische Drehung benötigt iio-sensor-proxy (monitor-sensor), das nicht installiert ist",
+        "Standardmäßig aus. Betrifft nur das eingebaute Display.",
+        "Drehungseinstellung übernehmen",
+        "Drehungseinstellung übernehmen",
+        "Bildschirmtastatur öffnen",
+        "Bildschirmtastatur öffnen",
+        "Keine Bildschirmtastatur installiert (wvkbd, squeekboard oder onboard).",
+        "Touch und Drehung",
+        "Zeigergeschwindigkeit (Maus)",
+        "Zeigergeschwindigkeit (Touchpad)",
+        "Natürliches Scrollen",
+        "Natürliches Scrollen",
+        "Touchpad: Tippen zum Klicken",
+        "Touchpad: Tippen zum Klicken",
+        "Touchpad beim Tippen deaktivieren",
+        "Touchpad beim Tippen deaktivieren",
+        "Zeigergeschwindigkeit (TrackPoint)",
+        "Tastaturwiederholungen pro Sekunde",
+        "Zeigereinstellungen hängen von den angeschlossenen Geräten ab (Touchpad: SynPS/2 Synaptics TouchPad). Die Tastaturwiederholung nutzt die Einstellungen von labwc.",
+        "Verzögerung der Tastaturwiederholung (ms)",
+        "OK",
+        "OK",
+        "Abbrechen",
+        "Abbrechen",
+        "Für die nächste RiceBowl-Anmeldung speichern",
+        "Für die nächste RiceBowl-Anmeldung speichern",
+        "Derzeit werden geerbte Einstellungen verwendet"
+      ],
+      "tabs": [
+        "Zeigeroptionen",
+        "Geräteeinstellungen",
+        "Tastatur"
+      ],
+      "mnemonic_letters": [
+        "o",
+        "a",
+        "f",
+        "z",
+        "g",
+        "t"
+      ],
+      "mnemonic_labels": [
+        "_OK",
+        "_Abbrechen",
+        "_Für die nächste RiceBowl-Anmeldung speichern",
+        "_Zeigeroptionen",
+        "_Geräteeinstellungen",
+        "_Tastatur"
+      ],
+      "mnemonics_unique": true,
+      "title": "Eigenschaften von Maus",
+      "combo_widths": [
+        200
+      ],
+      "sheet_buttons": [
+        "OK",
+        "Abbrechen",
+        "Für die nächste RiceBowl-Anmeldung speichern"
+      ],
+      "buttons_sensitive": [
+        true,
+        true,
+        false
+      ],
+      "window_min_width": 603,
+      "task_pane_width": 216
+    }
+  },
+  "task_pane_width": 216,
+  "window_size": [
+    1024,
+    745
+  ]
+}

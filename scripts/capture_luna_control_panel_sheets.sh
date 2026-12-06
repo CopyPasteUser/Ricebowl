@@ -2,12 +2,18 @@
 # Real grim captures of the Luna Control Panel property sheets on a private,
 # headless labwc (own runtime dir, own HOME; nothing of the user's session or
 # ~/.config is read or written). Stops only the labwc it started.
-#   capture_luna_control_panel_sheets.sh <absolute empty out dir> [WxH] [scale]
+#   capture_luna_control_panel_sheets.sh <absolute empty out dir> [WxH] [scale] [frames] [mnemonics]
+#   frames: "sheets" (default, the seven first-pass pages) or "pages" (the rest);
+#   mnemonics: "mnemonics" shows the Alt+letter underlines (what holding Alt shows).
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 output=${1:?Provide an absolute output directory}
 mode=${2:-1024x768}
 scale=${3:-1}
+frames=${4:-sheets}
+case "$frames" in sheets|pages) : ;; *) echo "frames must be sheets or pages" >&2; exit 2 ;; esac
+underline=
+[ "${5:-}" != mnemonics ] || underline=--mnemonics
 case "$output" in /*) : ;; *) echo "Output directory must be absolute" >&2; exit 2 ;; esac
 [ "$(id -u)" -ne 0 ] || { echo "Do not run a graphical capture as root" >&2; exit 2; }
 umask 022
@@ -21,6 +27,7 @@ export XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland RICEBOWL_DE_NESTED=1
 export GIO_USE_VFS=local GVFS_DISABLE_FUSE=1 NO_AT_BRIDGE=1
 unset DISPLAY LC_ALL LC_MESSAGES LANGUAGE
 export RT="$runtime" ROOT="$root" OUT="$output" MODE="$mode" SCALE="$scale"
+export FRAMES="$frames" UNDERLINE="$underline"
 dbus-run-session -- sh -eu -c '
   labwc --config-dir "$ROOT/macrice/de/resources/labwc" --startup true \
       >"$RT/labwc.log" 2>&1 &
@@ -35,6 +42,7 @@ dbus-run-session -- sh -eu -c '
   for lang in en_US.UTF-8 de_DE.UTF-8; do
     short=${lang%%_*}
     LANG=$lang /usr/bin/python3 "$ROOT/scripts/capture_luna_control_panel_sheets.py" \
-        --output-dir "$OUT" --tag "$short-$MODE-s$SCALE"
+        --output-dir "$OUT" --tag "$short-$MODE-s$SCALE" \
+        --frames "$FRAMES" $UNDERLINE
   done
 '

@@ -160,6 +160,20 @@ LUNA_CONTROL_CATEGORIES = (
 WORKING_TEXT = "Working with system services…"
 
 
+_PROFILE_KIND_WORDS = {
+    "802-3-ethernet": "Ethernet", "ethernet": "Ethernet",
+    "802-11-wireless": "Wi-Fi", "wifi": "Wi-Fi",
+    "vpn": "VPN", "wireguard": "WireGuard",
+}
+
+
+def _profile_kind(kind: str) -> str:
+    """A saved profile's NetworkManager type as a word a person reads (not the nmcli id)."""
+    if ui_catalog.language() != "de":
+        return kind  # English keeps the type id exactly as the service reported it
+    return _(_PROFILE_KIND_WORDS.get(kind, kind))
+
+
 def denial_or_error_text(exc: BaseException) -> str:
     """One user-visible wording for every polkit/NetworkManager refusal."""
     if isinstance(exc, backend.SettingsDenied):
@@ -320,7 +334,7 @@ LUNA_CSS = b"""
 }
 .ricespice-luna .ricespice-nav button:checked {
   background-image: linear-gradient(to bottom, #4a83d3, #2e63b3);
-  color: #ffffff; border-color: #1a4a95; font-weight: bold;
+  color: #ffffff; border-color: #1a4a95;
 }
 .ricespice-luna .ricespice-content { padding: 16px 19px; background: #ffffff; }
 .ricespice-luna .ricespice-title {
@@ -445,12 +459,13 @@ def appearance_model(environ=None) -> dict:
         tokens.append(next_login)
     return {
         "running": running,
-        "running_text": (f"{_rice_label(running)} (running)" if running
-                         else "no RiceBowl rice (not in a RiceBowl Wayland session)"),
+        "running_text": (f"{_rice_label(running)} {_('(running)')}" if running
+                         else _("no RiceBowl rice (not in a RiceBowl Wayland session)")),
         "saved": saved, "saved_or_classic": saved or "classic",
         "previous": state["previous"] if state else None,
         "next_login": next_login,
-        "next_login_text": _rice_label(next_login) + ("" if saved else " (default, nothing saved yet)"),
+        "next_login_text": _rice_label(next_login) + (
+            "" if saved else _(" (default, nothing saved yet)")),
         "choices": [(token, _rice_label(token)) for token in tokens],
     }
 
@@ -637,6 +652,11 @@ class RiceSpiceWindow:
                 # Bounded so a longer German caption wraps instead of widening
                 # the task pane (it is 216 px in every language).
                 label.set_max_width_chars(20)
+                # The selected entry is bold, which is wider: a long German word
+                # ("Internetverbindungen") must break as a last resort rather than
+                # push the pane wider than on the other pages.
+                from gi.repository import Pango
+                label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
                 label_box.pack_start(glyph, False, False, 0)
                 label_box.pack_start(label, True, True, 0)
                 button.add(label_box)
@@ -807,7 +827,8 @@ class RiceSpiceWindow:
             label.get_style_context().add_class(css)
         return label
 
-    def _text(self, message: str, *, css: str = ""):
+    def _text(self, message: str, *, css: str = "", sheet: str = ""):
+        """``sheet`` = "above": keep this text above the tabs of a Luna property sheet."""
         if self.luna and css == "ricespice-section":
             divider = self.Gtk.Separator(orientation=self.Gtk.Orientation.HORIZONTAL)
             divider.get_style_context().add_class("luna-divider")
@@ -816,6 +837,8 @@ class RiceSpiceWindow:
         if css == "ricespice-section" and self._luna_sheet is not None:
             self._luna_sheet_sections[label] = message
         self.content.pack_start(label, False, False, 0)
+        if sheet and self._luna_sheet is not None:
+            self._luna_sheet_marks[label] = sheet
 
     def _button(self, label: str, callback: Callable[[], None], *, primary: bool = False,
                 parent=None, sheet: str = ""):
@@ -858,6 +881,7 @@ class RiceSpiceWindow:
         # P1-1: one translation pass over everything the view shows.
         ui_catalog.translate_widget_tree(self.window, self.Gtk)
         if self.luna:
+            self._luna_apply_mnemonics()
             self._luna_wrap_view_switch()
             self._luna_wrap_sheet_commit()
         self.content.queue_resize()
@@ -1162,6 +1186,50 @@ class RiceSpiceWindow:
             label.set_max_width_chars(18)
             label.set_xalign(0)
 
+    def _luna_apply_mnemonics(self) -> None:
+        """Alt+letter for the property sheet's buttons and tabs (after translation).
+
+        The letters are planned together (``cpl.with_mnemonics``) from the labels
+        as they read in the current language, so no letter reaches two controls.
+        Idempotent: it starts from the label text without any underline, so a
+        page that renders several times keeps the same letters.
+        """
+        sheet = self._luna_sheet
+        if sheet is None:
+            return
+        Gtk = self.Gtk
+        targets = []  # (kind, widget, plain label text)
+        for widget in self._luna_walk(sheet["footer"]):
+            label = widget.get_child() if isinstance(widget, Gtk.Button) else None
+            if isinstance(label, Gtk.Label):
+                targets.append(("button", widget, label.get_text()))
+        notebook = sheet["notebook"]
+        for index in range(notebook.get_n_pages()):
+            label = notebook.get_tab_label(notebook.get_nth_page(index))
+            if isinstance(label, Gtk.Label):
+                targets.append(("tab", label, label.get_text()))
+        marked = cpl.with_mnemonics([text for _kind, _widget, text in targets])
+        for (kind, widget, plain), text in zip(targets, marked):
+            if text == plain:
+                continue  # no free letter (or already plain): leave it alone
+            if kind == "tab":
+                if widget.get_label() != text:
+                    widget.set_text_with_mnemonic(text)
+            else:
+                # The mnemonic lives in the button's own label: ``Gtk.Button.get_label()``
+                # keeps returning the plain text, so nothing that finds a button by its
+                # label (tests, drivers, assistive technology) is affected.
+                label = widget.get_child()
+                if label.get_label() != text or label.get_mnemonic_widget() is not widget:
+                    label.set_text_with_mnemonic(text)
+                    label.set_mnemonic_widget(widget)
+
+    def _luna_walk(self, widget):
+        yield widget
+        if isinstance(widget, self.Gtk.Container):
+            for child in widget.get_children():
+                yield from self._luna_walk(child)
+
     def _luna_wrap_sheet_commit(self) -> None:
         """The page's own commit label can be long (German): wrap it, never clip it."""
         sheet = self._luna_sheet
@@ -1373,6 +1441,10 @@ class RiceSpiceWindow:
                 frame.add(inner)
                 box.pack_start(frame, False, False, 0)
                 sheet["group"][target] = inner
+                # A group box lives and dies with its heading: a page that replaces
+                # part of itself (the notification inbox) must not leave empty frames.
+                child.connect("destroy", lambda _heading: self._luna_drop_group(
+                    sheet, target, inner, frame))
                 return
             if isinstance(child, Gtk.Separator):
                 # The group box frame replaces the rule above a heading.
@@ -1384,6 +1456,12 @@ class RiceSpiceWindow:
                 return
         self._luna_fit_control(child)
         box.pack_start(child, False, False, 0)
+
+    def _luna_drop_group(self, sheet, target, inner, frame) -> None:
+        if sheet["group"].get(target) is inner:
+            sheet["group"].pop(target, None)
+        if not self.closed:
+            frame.destroy()
 
     def _luna_is_button_row(self, widget) -> bool:
         return (isinstance(widget, self.Gtk.Box)
@@ -1707,6 +1785,8 @@ class RiceSpiceWindow:
         self._show_content()
 
     def _notifications(self):
+        if getattr(self, "luna", False):  # (mock pages in unit tests have no such field)
+            self._text("Notification service", css="ricespice-section")
         self._text(ricepop_i18n.text("intro"), css="ricespice-note")
         self._text(ricepop_i18n.text("owner_info"), css="ricespice-note")
         self._button(ricepop_i18n.text("refresh_state"), lambda: self.show_page("notifications"))
@@ -1902,16 +1982,20 @@ class RiceSpiceWindow:
             self._background(lambda: notification_prefs.save(values, expected=current),
                              lambda _result: self.show_page("notifications"))
 
-        self._button(ricepop_i18n.text("save_appearance"), apply,
-                     primary=True)
+        commit = self._button(ricepop_i18n.text("save_appearance"), apply,
+                              primary=True, sheet="footer")
+        self._luna_sheet_commit(commit, [family, size, timeout, visible])
         self._button("Restore RicePop appearance defaults", lambda: self._background(
             lambda: notification_prefs.save(notification_prefs.DEFAULTS,
                                             expected=current),
             lambda _result: self.show_page("notifications")))
 
     def _network(self, *, rescan: bool = False):
+        if self.luna:
+            self._text("Wi-Fi radio", css="ricespice-section")
         self._text("Turning Wi-Fi off can disconnect an active network session.", css="ricespice-note")
-        self._button("Refresh visible networks", lambda: self.show_page("network", rescan=True))
+        self._button("Refresh visible networks", lambda: self.show_page("network", rescan=True),
+                     sheet="above")
 
         def present(results):
             snapshot, profiles = results
@@ -1937,9 +2021,10 @@ class RiceSpiceWindow:
                            css="ricespice-note")
             for network in networks:
                 ssid = network["ssid"]
-                description = f"{ssid} · {network['signal']}% signal · {network['security'] or 'Open'}"
+                description = (f"{ssid} · {network['signal']}% {_('signal')} · "
+                               f"{network['security'] or _('Open (no password)')}")
                 if network["connected"]:
-                    description += " · Connected"
+                    description += " · " + _("Connected")
                 self._text(description)
                 if network["connected"]:
                     continue
@@ -2017,8 +2102,8 @@ class RiceSpiceWindow:
                 self._text("No supported saved profiles were reported.", css="ricespice-note")
             else:
                 for profile in profiles:
-                    self._text(f"{profile['name']} · {profile['kind']} · "
-                               + ("Connected" if profile["active"] else "Disconnected"))
+                    self._text(f"{profile['name']} · {_profile_kind(profile['kind'])} · "
+                               + _("Connected" if profile["active"] else "Disconnected"))
 
                     def confirm_profile(item=profile):
                         verb = "Disconnect" if item["active"] else "Connect"
@@ -2040,6 +2125,8 @@ class RiceSpiceWindow:
                     if profile["kind"] in ("802-11-wireless", "wifi") and not profile["active"]:
                         self._button("Connect with 802.1X password: " + profile["name"],
                                      lambda item=profile: self._enterprise_password(item))
+            if self.luna:
+                self._text("Advanced network tools", css="ricespice-section")
             if backend.external_tool("connections") is not None:
                 self._button("Advanced certificate/VPN settings (NetworkManager)…",
                              lambda: self._background(
@@ -2343,11 +2430,14 @@ class RiceSpiceWindow:
         self._background(collect, present)
 
     def _bluetooth(self):
-        self._button("Refresh Bluetooth devices", lambda: self.show_page("bluetooth"))
+        self._button("Refresh Bluetooth devices", lambda: self.show_page("bluetooth"),
+                     sheet="above")
 
         def present(inventory):
             powered = inventory["powered"]
             self._state("Bluetooth adapter: on" if powered else "Bluetooth adapter: off")
+            if getattr(self, "luna", False):  # (unit tests drive this with a stand-in page)
+                self._text("Bluetooth adapter", css="ricespice-section")
             self._button("Turn Bluetooth off" if powered else "Turn Bluetooth on",
                          lambda: self._background(
                              lambda: backend.set_bluetooth_power(
@@ -2525,9 +2615,10 @@ class RiceSpiceWindow:
             self._session_layout(layouts)
             self._input_method()
             self._text("System-wide keyboard layout (all sessions)", css="ricespice-section")
-            self._text(f"Current layout: {info['layout']}"
+            self._text(f"Current layout: {_(info['layout'])}"
                        + (f" ({info['variant']})" if info["variant"] else "")
-                       + f" · console keymap: {info['console_keymap']}", css="ricespice-note")
+                       + f" · {_('console keymap')}: {_(info['console_keymap'])}",
+                       css="ricespice-note")
             if layouts is None:
                 self._text("No layout list is available from this system.", css="ricespice-note")
             else:
@@ -2646,16 +2737,18 @@ class RiceSpiceWindow:
                    css="ricespice-note")
 
     def _defaults(self):
-        self._button("Refresh", lambda: self.show_page("defaults"))
+        self._button("Refresh", lambda: self.show_page("defaults"), sheet="above")
         self._text("Choose which installed program opens web links, e-mail, folders and "
                    "the terminal. Recommended programs appear first, followed by all other "
                    "installed applications. Saved to ~/.config/mimeapps.list; other entries stay.",
-                   css="ricespice-note")
+                   css="ricespice-note", sheet="above")
 
         search = self.Gtk.Entry()
         search.set_placeholder_text("Filter programs...")
         search.get_accessible().set_name("Filter programs")
         self.content.pack_start(search, False, False, 0)
+        if self._luna_sheet is not None:
+            self._luna_sheet_marks[search] = "above"  # the filter applies to every tab
 
         def present(info):
             role_combos = []
@@ -2711,7 +2804,9 @@ class RiceSpiceWindow:
         self._background(default_apps.snapshot, present)
 
     def _keybinds(self):
-        self._button("Refresh", lambda: self.show_page("keybinds"))
+        self._button("Refresh", lambda: self.show_page("keybinds"), sheet="above")
+        if self.luna:
+            self._text("About shortcut syntax", css="ricespice-section")
         self._text(
             "Customize session keyboard shortcuts using labwc key syntax "
             "(modifiers C=Ctrl, A=Alt, S=Shift, W=Super, e.g. C-A-e or Super_L; "
@@ -2720,13 +2815,15 @@ class RiceSpiceWindow:
             css="ricespice-note",
         )
         rows = luna_hotkeys.snapshot()
+        if self.luna:
+            self._text("Session shortcuts", css="ricespice-section")
         entries: dict[str, object] = {}
         for row in rows:
             box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
-            label_text = row["label"]
+            label_text = _(row["label"])
             if not row["available"]:
-                label_text += " (not installed)"
-            label = self.Gtk.Label(label=f"{label_text}  [default: {row['default']}]")
+                label_text += " " + _("(not installed)")
+            label = self.Gtk.Label(label=f"{label_text}  [{_('default')}: {row['default']}]")
             label.set_xalign(0.0)
             label.set_hexpand(True)
             box.pack_start(label, True, True, 0)
@@ -2734,7 +2831,7 @@ class RiceSpiceWindow:
             entry = self.Gtk.Entry()
             entry.set_text(row["key"])
             entry.set_width_chars(18)
-            entry.get_accessible().set_name(row["label"])
+            entry.get_accessible().set_name(label_text)
             entries[row["id"]] = entry
             box.pack_start(entry, False, False, 0)
 
@@ -2755,27 +2852,39 @@ class RiceSpiceWindow:
             except ValueError as error:
                 self._state(str(error))
                 return
-            if reconfigured:
-                self._state("Keyboard shortcuts saved and applied to running labwc.")
+            self._input_notice = ("Keyboard shortcuts saved and applied to running labwc."
+                                  if reconfigured else
+                                  "Keyboard shortcuts saved to ~/.config/ricebowl/hotkeys.json.")
+            if self._luna_sheet is not None:
+                # Re-render from the saved file (the sheet's OK closes after this).
+                self.show_page("keybinds")
             else:
-                self._state("Keyboard shortcuts saved to ~/.config/ricebowl/hotkeys.json.")
+                self._state(self._input_notice)
+                self._input_notice = None
 
         def reset_all():
             for row in rows:
                 entries[row["id"]].set_text(row["default"])
             save_and_apply()
 
-        self._button("Save and apply shortcuts", save_and_apply, primary=True)
+        commit = self._button("Save and apply shortcuts", save_and_apply, primary=True,
+                              sheet="footer")
+        self._luna_sheet_commit(commit, list(entries.values()))
         self._button("Reset all to defaults", reset_all)
+        notice, self._input_notice = getattr(self, "_input_notice", None), None
+        if notice:
+            self._state(notice)
 
     def _users(self):
-        self._button("Refresh", lambda: self.show_page("users"))
+        self._button("Refresh", lambda: self.show_page("users"), sheet="above")
 
         def present(info):
             self._text(f"{info['name']} ({info['user']})", css="ricespice-section")
             self._text(f"User ID {info['uid']} · home {info['home']} · shell {info['shell']}",
                        css="ricespice-note")
             self._text("Groups: " + (", ".join(info["groups"]) or "none"), css="ricespice-note")
+            if self.luna:
+                self._text("Password", css="ricespice-section")
             if info["password_tool"] is None:
                 self._state("Password change unavailable: no terminal with passwd is "
                             "installed. Run passwd in a terminal.")
@@ -2790,7 +2899,7 @@ class RiceSpiceWindow:
         self._background(daily_settings.users_snapshot, present)
 
     def _updates(self):
-        self._button("Check again", lambda: self.show_page("updates"))
+        self._button("Check again", lambda: self.show_page("updates"), sheet="above")
         self._text("Pending updates come from the package lists already on this computer; "
                    "nothing is downloaded or installed here.", css="ricespice-note")
 
@@ -2803,6 +2912,8 @@ class RiceSpiceWindow:
                            css="ricespice-note")
             if info["count"] > 50:
                 self._text(f"…and {info['count'] - 50} more", css="ricespice-note")
+            if self.luna:
+                self._text("Install updates", css="ricespice-section")
             if info["tool"] is None:
                 self._text("No update tool is installed; run apt in a terminal to install "
                            "updates.", css="ricespice-note")
@@ -2815,6 +2926,8 @@ class RiceSpiceWindow:
 
     def _help(self):
         """Honest, local help: what the Luna desktop does and where to change it."""
+        self._text("This is the help that ships with RiceBowl. It is read from this "
+                   "computer; no online account or service is needed.", css="ricespice-note")
         self._text("Screenshot tools", css="ricespice-section")
         caps = daily_tools.screenshot_capabilities()
         if not caps["full"]:
@@ -2841,8 +2954,6 @@ class RiceSpiceWindow:
                 shot_row.pack_start(clip_btn, False, False, 0)
             self.content.pack_start(shot_row, False, False, 2)
 
-        self._text("This is the help that ships with RiceBowl. It is read from this "
-                   "computer; no online account or service is needed.", css="ricespice-note")
         self._text("Start menu", css="ricespice-section")
         for line in (
             "Programs: All Programs lists the installed applications, grouped by category.",
@@ -2866,16 +2977,17 @@ class RiceSpiceWindow:
             self._button(title, lambda key=key: self.show_page(key))
 
     def _printers(self):
-        self._button("Refresh printers", lambda: self.show_page("printers"))
+        self._button("Refresh printers", lambda: self.show_page("printers"), sheet="above")
 
         def present(info):
+            if self.luna or info["printers"]:
+                self._text("Installed printers", css="ricespice-section")
             if not info["printers"]:
                 self._text("No printers are installed.", css="ricespice-note")
             else:
-                self._text("Installed printers", css="ricespice-section")
                 for printer in info["printers"]:
-                    self._text(f"{printer['name']} · {printer['status']}"
-                               + (" · default" if printer["name"] == info["default"] else ""),
+                    self._text(f"{printer['name']} · {_(printer['status'])}"
+                               + (" · " + _("default") if printer["name"] == info["default"] else ""),
                                css="ricespice-note")
                 combo = self.Gtk.ComboBoxText()
                 combo.get_accessible().set_name("Default printer")
@@ -2895,7 +3007,9 @@ class RiceSpiceWindow:
                             chosen, expected=info["default"]),
                         lambda _name: self.show_page("printers"))
 
-                self._button("Set as default printer", apply, primary=True)
+                commit = self._button("Set as default printer", apply, primary=True,
+                                      sheet="footer")
+                self._luna_sheet_commit(commit, [combo])
             if info["tool"] is None:
                 self._text("Adding a printer needs system-config-printer, which is not "
                            "installed.", css="ricespice-note")
@@ -3034,6 +3148,13 @@ class RiceSpiceWindow:
         combos = {}
         section_flag = "input_enabled" if page == "input" else "accessibility_enabled"
         for key, description, choices in options:
+            if self.luna and key == "screen_reader_enabled":
+                # Tab "Screen reader": the text-scale note belongs to the tab before it.
+                self._text("Cursor themes can ignore requested sizes. Text scaling uses "
+                           "GDK_DPI_SCALE and does not scale Qt, Electron or the native "
+                           "RicePlate panel. Screen readers and magnification still require "
+                           "dedicated assistive tools.", css="ricespice-note")
+                self._text("Screen reader", css="ricespice-section")
             if self.luna and choices == (False, True):
                 # XP-era checkboxes for Boolean options, still backed by
                 # the same validated owner-private preferences and readback.
@@ -3059,10 +3180,11 @@ class RiceSpiceWindow:
                     self._text("No TrackPoint is connected right now; this speed "
                                "cannot be applied.", css="ricespice-note")
         if page == "accessibility":
-            self._text("Cursor themes can ignore requested sizes. Text scaling uses "
-                       "GDK_DPI_SCALE and does not scale Qt, Electron or the native "
-                       "RicePlate panel. Screen readers and magnification still require "
-                       "dedicated assistive tools.", css="ricespice-note")
+            if not self.luna:
+                self._text("Cursor themes can ignore requested sizes. Text scaling uses "
+                           "GDK_DPI_SCALE and does not scale Qt, Electron or the native "
+                           "RicePlate panel. Screen readers and magnification still require "
+                           "dedicated assistive tools.", css="ricespice-note")
             self._text("Orca is " + ("installed" if shutil.which("orca") else "not installed")
                        + ". When enabled, RiceBowl starts it only in a full, non-nested "
                        "login session. Native RicePlate still needs an accessibility "
@@ -3847,6 +3969,52 @@ class RiceSpiceWindow:
         """Real Luna-only taskbar preferences and actual service deep links."""
         self._text("The native XP taskbar shows your running windows, "
                    "application tray and live system indicators.", css="ricespice-note")
+        self._text("Taskbar behavior", css="ricespice-section")
+        try:
+            saved = luna_taskbar_settings.load()
+        except luna_taskbar_settings.TaskbarSettingsError as exc:
+            self._text(f"Taskbar preferences unavailable: {exc}", css="ricespice-note")
+            self._button("Retry taskbar preferences", lambda: self.show_page("taskbar"))
+        else:
+            behavior_live = self._live_input()
+            self._text("Quick Launch exposes Apps, Terminal and Show Desktop. "
+                       "Auto-hide reduces the panel to a 3-pixel edge handle; "
+                       "enter the edge to reveal it. "
+                       + ("Both change in the running taskbar as soon as you apply them, "
+                          "without changing XFCE or other rices." if behavior_live else
+                          "Both apply at the next Luna session, without changing "
+                          "XFCE or other rices."),
+                       css="ricespice-note")
+            auto_hide = self.Gtk.CheckButton(label="Automatically hide the taskbar")
+            quick_launch = self.Gtk.CheckButton(label="Show Quick Launch buttons")
+            auto_hide.set_active(saved["auto_hide"])
+            quick_launch.set_active(saved["quick_launch"])
+            for control in (auto_hide, quick_launch):
+                self.content.pack_start(control, False, False, 0)
+
+            def save_behavior():
+                desired = {"auto_hide": auto_hide.get_active(),
+                           "quick_launch": quick_launch.get_active()}
+                self._background(
+                    lambda: luna_taskbar_settings.save(desired, expected=saved),
+                    lambda _value: self.show_page("taskbar"))
+
+            save_button = self._button("Apply taskbar options" if behavior_live else
+                                       "Save taskbar options for next Luna login",
+                                       save_behavior, primary=True)
+
+            def sync_button(_widget=None):
+                save_button.set_sensitive(
+                    auto_hide.get_active() != saved["auto_hide"]
+                    or quick_launch.get_active() != saved["quick_launch"])
+
+            auto_hide.connect("toggled", sync_button)
+            quick_launch.connect("toggled", sync_button)
+            sync_button()
+        self._text("Taskbar position is specified by the selected Rice recipe; "
+                   "drag-to-reposition and a separate Lock taskbar switch are "
+                   "not supported.", css="ricespice-note")
+
         self._text("Clock", css="ricespice-section")
         try:
             current = luna_panel_settings.load()
@@ -3895,53 +4063,7 @@ class RiceSpiceWindow:
             formats.connect("changed", update)
             update()
             self._state(f"Current saved clock format: {current_format}"
-                        + ("" if live else " · next Luna login"))
-
-        self._text("Taskbar behavior", css="ricespice-section")
-        try:
-            saved = luna_taskbar_settings.load()
-        except luna_taskbar_settings.TaskbarSettingsError as exc:
-            self._text(f"Taskbar preferences unavailable: {exc}", css="ricespice-note")
-            self._button("Retry taskbar preferences", lambda: self.show_page("taskbar"))
-        else:
-            behavior_live = self._live_input()
-            self._text("Quick Launch exposes Apps, Terminal and Show Desktop. "
-                       "Auto-hide reduces the panel to a 3-pixel edge handle; "
-                       "enter the edge to reveal it. "
-                       + ("Both change in the running taskbar as soon as you apply them, "
-                          "without changing XFCE or other rices." if behavior_live else
-                          "Both apply at the next Luna session, without changing "
-                          "XFCE or other rices."),
-                       css="ricespice-note")
-            auto_hide = self.Gtk.CheckButton(label="Automatically hide the taskbar")
-            quick_launch = self.Gtk.CheckButton(label="Show Quick Launch buttons")
-            auto_hide.set_active(saved["auto_hide"])
-            quick_launch.set_active(saved["quick_launch"])
-            for control in (auto_hide, quick_launch):
-                self.content.pack_start(control, False, False, 0)
-
-            def save_behavior():
-                desired = {"auto_hide": auto_hide.get_active(),
-                           "quick_launch": quick_launch.get_active()}
-                self._background(
-                    lambda: luna_taskbar_settings.save(desired, expected=saved),
-                    lambda _value: self.show_page("taskbar"))
-
-            save_button = self._button("Apply taskbar options" if behavior_live else
-                                       "Save taskbar options for next Luna login",
-                                       save_behavior, primary=True)
-
-            def sync_button(_widget=None):
-                save_button.set_sensitive(
-                    auto_hide.get_active() != saved["auto_hide"]
-                    or quick_launch.get_active() != saved["quick_launch"])
-
-            auto_hide.connect("toggled", sync_button)
-            quick_launch.connect("toggled", sync_button)
-            sync_button()
-        self._text("Taskbar position is specified by the selected Rice recipe; "
-                   "drag-to-reposition and a separate Lock taskbar switch are "
-                   "not supported.", css="ricespice-note")
+                        + ("" if live else " · " + _("next Luna login")))
 
         self._text("Related controls", css="ricespice-section")
         flow = self._luna_new_flow()

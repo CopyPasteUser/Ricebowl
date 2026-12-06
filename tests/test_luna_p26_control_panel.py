@@ -15,13 +15,13 @@ from macrice.de import luna_control_panel as cpl
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_property_sheets_cover_display_sound_mouse_power():
-    assert set(cpl.PROPERTY_SHEETS) == {
-        "displays", "audio", "input", "power", "timezone", "appearance", "region",
-    }
+def test_every_control_panel_page_is_a_property_sheet():
+    # First pass: Display, Sounds, Mouse, Power, Date and Time, Appearance, Regional;
+    # second pass: every other page of the Luna Control Panel.
+    assert set(cpl.PROPERTY_SHEETS) == {key for key, _title, _desc in settings.LUNA_SECTIONS}
     for page, sheet in cpl.PROPERTY_SHEETS.items():
         keys = [key for key, _label in sheet["tabs"]]
-        assert len(keys) >= 2 and len(keys) == len(set(keys)), page
+        assert keys and len(keys) == len(set(keys)), page
         assert set(sheet["sections"].values()) <= set(keys), page
 
 
@@ -106,6 +106,22 @@ def _pump(GLib, rounds=200):
         context.iteration(False)
 
 
+def _wait_until(GLib, condition, seconds=10.0):
+    """Run the main loop until ``condition()`` holds (a real state, not a fixed number of
+    iterations): GTK scrolls to a focused control and applies a resize after the
+    widget is allocated, which can take any number of main-loop turns under load."""
+    import time
+    context = GLib.MainContext.default()
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        while context.iteration(False):
+            pass
+        if condition():
+            return True
+        time.sleep(0.005)
+    return condition()
+
+
 def test_gtk_power_page_is_a_property_sheet_with_ac_and_battery_columns(monkeypatch, tmp_path):
     Gtk, Gdk, GLib = _gtk()
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
@@ -119,7 +135,7 @@ def test_gtk_power_page_is_a_property_sheet_with_ac_and_battery_columns(monkeypa
         assert sheet is not None and sheet["notebook"].get_n_pages() == 2
         labels = [sheet["notebook"].get_tab_label_text(sheet["notebook"].get_nth_page(i))
                   for i in range(2)]
-        assert labels == ["Energieschemas", "Erweitert"]
+        assert [text.replace("_", "") for text in labels] == ["Energieschemas", "Erweitert"]
         texts = []
 
         def walk(widget):
@@ -152,8 +168,8 @@ def test_gtk_power_page_is_a_property_sheet_with_ac_and_battery_columns(monkeypa
                     find_buttons(child)
         find_buttons(sheet["footer"])
         # XP button row: OK, Cancel, then the page's own commit as the Apply place.
-        assert [b.get_label() for b in footer_buttons][:2] == ["OK", "Abbrechen"]
-        assert footer_buttons[2].get_label().startswith("Energie")
+        assert [b.get_label().replace("_", "") for b in footer_buttons][:2] == ["OK", "Abbrechen"]
+        assert footer_buttons[2].get_label().replace("_", "").startswith("Energie")
         # Nothing of the page is left loose below the sheet.
         children = window.content.get_children()
         assert children[-1] is sheet["anchor"]
@@ -193,13 +209,24 @@ def test_gtk_task_pane_scrolls_and_never_clips_at_768_height(monkeypatch, tmp_pa
     try:
         # A 1366x768 output minus the 30 px taskbar.
         window.window.resize(960, 738)
-        _pump(GLib, 300)
         scroller = window.nav_buttons["timezone"].get_ancestor(Gtk.ScrolledWindow)
         adjustment = scroller.get_vadjustment()
+        # Wait for the resize and the content to be allocated (real conditions).
+        assert _wait_until(GLib, lambda: window.window.get_allocated_height() <= 738
+                           and scroller.get_allocated_height() > 0
+                           and adjustment.get_upper() > 0)
         assert scroller.get_allocated_height() <= 738
         # Content is taller than the pane, so it scrolls instead of being cut.
         assert adjustment.get_upper() > adjustment.get_page_size()
         assert scroller.get_policy()[1] == Gtk.PolicyType.AUTOMATIC
+
+        def in_view(button):
+            coords = button.translate_coordinates(scroller, 0, 0)
+            return (coords is not None and button.get_allocated_height() > 1
+                    and 0 <= coords[1]
+                    and coords[1] + button.get_allocated_height()
+                    <= scroller.get_allocated_height())
+
         for key in ("timezone", "region", "help"):
             button = window.nav_buttons[key]
             label = button.get_child().get_children()[1]
@@ -207,11 +234,12 @@ def test_gtk_task_pane_scrolls_and_never_clips_at_768_height(monkeypatch, tmp_pa
             # they are never ellipsized or cut.
             assert label.get_line_wrap() and not label.get_layout().is_ellipsized()
             button.grab_focus()
-            _pump(GLib)
-            _ok, y = button.translate_coordinates(scroller, 0, 0)
-            assert 0 <= y and y + button.get_allocated_height() <= scroller.get_allocated_height(), key
+            assert button.is_focus()
+            # GTK scrolls the focused button into view once it is laid out; wait for
+            # that outcome instead of pumping a fixed number of iterations.
+            assert _wait_until(GLib, lambda b=button: in_view(b)), key
         wrapped = window.nav_buttons["timezone"].get_child().get_children()[1]
-        assert wrapped.get_layout().get_line_count() == 2
+        assert _wait_until(GLib, lambda: wrapped.get_layout().get_line_count() == 2)
         if lang.startswith("de"):
             assert wrapped.get_label() == "Datum, Uhrzeit und Regionaleinstellungen"
     finally:
