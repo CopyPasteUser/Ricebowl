@@ -106,8 +106,8 @@ users notice every day, **F** = fidelity detail.
 | ID | Sev | Frame | Defect | XP / expected | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | D-H1 | B | [20] | At login the 2560×1440 panel runs at scale 1: 30 px taskbar ≈ 3.6 mm high on a 14" panel, desktop labels ≈ 1 mm | XP at 96 dpi: 30 px ≈ 8 mm | labwc 0.7.1 has no output config; the only scale restore is the opt-in `auto_trial` with an 18 s confirm dialog at every login (`macrice/de/session.py:85-115`, `display_presets.py:66-69`) |
-| D-H2 | B (stale, re-scoped 6 December) | [21], [22] | Captured before P0-1 (1 December). At HEAD every shell surface binds `wp_fractional_scale_v1` + `wp_viewporter` through `SurfaceScales` and attaches a `ceil(logical x scale)` buffer: taskbar and output mirrors, desktop icons, files and widgets, tooltip, task/desktop/file menus, tray cards, calendar, OSD, Luna dialogs, the empty-desktop rubber-band canvas and the 8x8 keyboard-focus marker (`main.rs` `redraw_*` call `surface_scales.prepare`/`apply`; `redraw_scaled_surface` repaints on a new preference). The last two were 1x buffers upscaled by the compositor until 6 December (idle canvas stays a 1x1 viewport-stretched buffer, no resident cost). Still soft at scale 2: which is rasterised once at 48 px (Luna pictograms, `style_art.rs`) or 16/24/32 px theme art and resampled bilinearly (`raster.rs` `blit_rgba_px`): edges are crisp but detail is soft at 2x (open, P1-2). The Start menu keeps its own scale path (`layer.scale120`, native since LX4) next to `SurfaceScales`; it is sharp but not yet unified | Every shell surface sharp at the output scale | Local CI `luna-hidpi` PASS at 2 and 1.5 on labwc 0.7.1 (receipt `docs/evidence/local-ci/a8f2f7f8e055/`): clock edge metric 106/95 vs 111 at 1x (old upscaled buffer 41/54), desktop label 198/206 vs 194. Headless pixman at 2560x1440; **not measured on the real 2560x1440 panel** (P3-2) |
-| D-H3 | B (stale, re-scoped 6 December) | [23], [24] | Scale 1.5: same state as D-H2. Label shadows and the Turn Off dialog are painted at the 1.5 buffer now (glyphs are re-rasterised at the scaled size); the soft items listed under D-H2 apply equally. At 1.5 glyph edges have more partial coverage than at 1x, so the smoke's floor is 75% of the 1x edge metric there (85% at 2) | as above | as above. 6 December: `luna-hidpi` now also runs scale 1.25 and measures a desktop icon (fixed My Computer pictogram), the tray volume card text and the Turn Off dialog title against 1x captures of the same surfaces: painted/1x 91-99% at 2, 84-98% at 1.5, 97-110% at 1.25, identical on labwc 0.7.1 and the 0.7.2 pin (headless pixman). On 0.7.2 the unchanged Start step of that smoke (close Start, then the Start tooltip) already fails at HEAD, so the committed smoke is gated on 0.7.1 only; the sharpness numbers above were taken on 0.7.2 from a copy with that step removed. Rubber band (6 December): painted into the `ceil(logical x scale)` buffer (asserted from the RicePlate trace, with the 8x8 focus marker at `ceil(8 x scale)`); on labwc 0.7.1 and 0.7.2 its pixels land on the scaled logical rectangle and are whole pixels at 2 and 1.25, but at 1.5 the top and bottom edge rows are blended by the compositor (sub-pixel vertical offset, not diagnosed). Not gated: icons drawn from 48 px art or icon themes (resampled), and the 16 px Quick Launch icons (informal: 98% of 1x at 2, 69% at 1.5) |
+| D-H2 | B (stale, re-scoped 6 December) | [21], [22] | Captured before P0-1 (1 December). At HEAD every shell surface binds `wp_fractional_scale_v1` + `wp_viewporter` through `SurfaceScales` and attaches a `ceil(logical x scale)` buffer: taskbar and output mirrors, desktop icons, files and widgets, tooltip, task/desktop/file menus, tray cards, calendar, OSD, Luna dialogs, the empty-desktop rubber-band canvas and the 8x8 keyboard-focus marker (`main.rs` `redraw_*` call `surface_scales.prepare`/`apply`; `redraw_scaled_surface` repaints on a new preference). The last two were 1x buffers upscaled by the compositor until 6 December (idle canvas stays a 1x1 viewport-stretched buffer, no resident cost). 6 December (later): the Start / RicePop menu surfaces now go through `SurfaceScales` too (the duplicate `layer.scale120` path is deleted; Start captures at 2, 1.5 and 1.25 are pixel-identical before and after). Icon art is re-rasterised at the physical size where a source allows it: the procedural Luna pictograms (`style_art.rs`, rectangles drawn at `ceil(48 x scale)`), task-button icons (`app_icons.rs`: smallest theme PNG at least `ceil(16 x scale)`, a scalable SVG rendered at that exact size before a small PNG is enlarged, the generic glyph drawn natively, cached per (app, edge), 64 entries), SNI tray pixmaps (the item's largest pixmap is used when the scaled tile needs more pixels) and the Start launcher icons (already exact-size). Still resampled, by necessity: creator-pack 48 px PNG art and SNI items that ship one small pixmap (no larger source exists) | Every shell surface sharp at the output scale | Local CI `luna-hidpi` PASS at 2 and 1.5 on labwc 0.7.1 (receipt `docs/evidence/local-ci/a8f2f7f8e055/`): clock edge metric 106/95 vs 111 at 1x (old upscaled buffer 41/54), desktop label 198/206 vs 194. Headless pixman at 2560x1440; **not measured on the real 2560x1440 panel** (P3-2) |
+| D-H3 | B (stale, re-scoped 6 December) | [23], [24] | Scale 1.5: same state as D-H2. Label shadows and the Turn Off dialog are painted at the 1.5 buffer now (glyphs are re-rasterised at the scaled size); the soft items listed under D-H2 apply equally. At 1.5 glyph edges have more partial coverage than at 1x, so the smoke's floor is 75% of the 1x edge metric there (85% at 2) | as above | as above. 6 December: `luna-hidpi` now also runs scale 1.25 and measures a desktop icon (fixed My Computer pictogram), the tray volume card text and the Turn Off dialog title against 1x captures of the same surfaces: painted/1x 91-99% at 2, 84-98% at 1.5, 97-110% at 1.25, identical on labwc 0.7.1 and the 0.7.2 pin (headless pixman). On 0.7.2 the unchanged Start step of that smoke (close Start, then the Start tooltip) already fails at HEAD, so the committed smoke is gated on 0.7.1 only (6 December diagnosis: it is not HiDPI-related, it reproduces at scale 1 and without the rubber-band step; on the 0.7.2 pin the Start surface receives `wl_keyboard.leave` right after it opens, in this smoke's flow after the desktop-icon and desktop-menu steps, and RicePlate closes Start on that leave (`KeyboardHandler::leave`), so the next Start click reopens it instead of closing it and no tooltip follows; `smoke_luna_start_menu.sh` passes on 0.7.2, so it depends on the prior keyboard-focus state; whether labwc 0.7.2 or RicePlate hands the focus away is not established); the sharpness numbers above were taken on 0.7.2 from a copy with that step removed. Rubber band (6 December): painted into the `ceil(logical x scale)` buffer (asserted from the RicePlate trace, with the 8x8 focus marker at `ceil(8 x scale)`); on labwc 0.7.1 and 0.7.2 its pixels land on the scaled logical rectangle and are whole pixels at 2 and 1.25, but at 1.5 the top and bottom edge rows are blended by the compositor (sub-pixel vertical offset, not diagnosed). Quick Launch (6 December): the three 16 px glyphs measured 98% / 70% / 80% of the 1x edge metric at 2 / 1.5 / 1.25 (1.34x and 1.20x the upscaled 1x capture at 1.5 and 1.25). Cause: the glyph rectangles are authored on half-pixel logical coordinates (0.5, 1.1, 1.6), which land on odd fractions of a physical pixel at 1.25 and 1.5 and blur every rectangle edge across two pixels; at 2 they land on whole pixels. Fix: at a fractional scale rectangle edges, outline thicknesses and stroke widths snap to the physical pixel grid (1x pixels unchanged, checked against 1x captures). Now 99% / 83% / 91% (1.58x at 1.5, 1.39x at 1.25), gated as the `quick` region of `luna_hidpi_check.py` with the same floors as every other region (75% fractional, 85% integer, 1.5x / 1.3x the upscaled capture); the old rendering fails it at 1.25 and 1.5. The terminal glyph alone is still 69-72% at 1.25 / 1.5 (its diagonal chevron cannot snap). Not pixel-gated: theme-icon task buttons, launcher icons and SNI tray icons (covered by unit tests of the size selection only; no theme icon capture was measured), creator-pack PNG art. Numbers are headless pixman on labwc 0.7.1 only |
 | D-H4 | P | [23] | After a scale change an open window extends under the taskbar | windows stay inside the work area | labwc 0.7 does not re-clamp on output change; RicePlate cannot move windows (no protocol) |
 | D-H5 | P | [16] | Display page shows `1280x800@60.000000Hz`, the connector name `HEADLESS-1`, scale presets 1/1.25/1.5/2 only, X/Y spin boxes | XP "Display Properties ▸ Settings": monitor picture, slider, "1280 by 800 pixels" | `macrice/de/settings.py:2178-2250`, `wayland_displays.py:32` |
 
@@ -331,10 +331,29 @@ Status (lane R):
   Settled PSS (25 s, 2560×1440): 1x unchanged (≈19.1–20.0 MB both), 2x
   19.6–20.0 → 24.7 MB (+≈5 MB, larger SHM buffers), 1.5x 19.1–19.7 → 21.7–22.2
   MB. Re-captured frames [21]–[24] (headless smoke, not a full login):
-  `docs/evidence/luna-p01-hidpi-20261201/`. Open: theme/Luna icon art is
-  48 px or 16 px and is resampled at 2x (sharp edges, soft detail) until larger
-  art ships (P1-2); 0.7.2 not run for this step; no physical-device check
-  (P3-2).
+  `docs/evidence/luna-p01-hidpi-20261201/`. Open: theme icons are
+  limited by the art the theme ships (6 December: sizes are now chosen
+  at the physical size, see D-H2/D-H3; creator PNG art stays resampled); 0.7.2
+  not run for this step; no physical-device check (P3-2).
+
+* 2026-12-06 **P0-1 steps 4 and 5 (HiDPI icon sharpness, Start on
+  `SurfaceScales`)**, two commits on top of `3f17c540`: icon art at the
+  physical size and the Quick Launch pixel-grid fix (details and measurements
+  in D-H2/D-H3 and audit item 1), then the Start menu surfaces moved from
+  their own `layer.scale120` path onto the shared registry (pure refactor:
+  Start captures at 2, 1.5 and 1.25 are pixel-identical before and after).
+  Gates: `cargo test` (859 pass), `cargo fmt --check`, `cargo clippy
+  --all-targets -D warnings` on 1.88.0; clean-container local-CI steps
+  `rust-build`, `sg1-status`, `native-smoke`, `luna-start-menu` (0.7.1 and the
+  0.7.2 pin), `luna-taskbar-menu`, `luna-desktop-pointer` and `luna-hidpi`
+  (labwc 0.7.1, scales 1.25, 1.5, 2 against the 1x reference) all PASS, and `smoke_luna_tray_popups.sh` passes in the container with the host-built binary, on
+  the exact commit of the refactor (`a974bae3`, scratch-clone run, no receipt
+  committed; `complete=false`). Not done: `luna-hidpi` on 0.7.2 (its Start
+  close and tooltip step fails at the parent commit already; diagnosed as a
+  keyboard-focus leave that closes Start, independent of the scale, see
+  D-H3; the `quick` region itself measures 99% at 2 on 0.7.2), any pixel
+  measurement of theme-icon task buttons or SNI icons, and the real
+  2560x1440 panel.
 
 Status (lane U):
 Status (lane U):
@@ -876,12 +895,19 @@ guess. Items marked *owner* need a repository-owner decision.
    `wp_fractional_scale_v1` + `wp_viewporter` and paint at the output scale
    (code and the `luna-hidpi` receipt, see D-H2). What was still soft and is
    fixed (6 December): the empty-desktop rubber-band canvas and the 8x8
-   keyboard-focus marker (1x buffers). Still soft: icon art (48 px / 16 px sources resampled
-   bilinearly, so detail is soft at 2x; P1-2). The Start menu has its own
-   scale path next to `SurfaceScales` (cleanup, not a visible defect).
-   Unmeasured: everything above is headless pixman at 2560x1440 on labwc
-   0.7.1; the real panel (and the 0.7.2 pin for this step) has not been
-   checked (P3-2).
+   keyboard-focus marker (1x buffers). Fixed later the same day (separate commits): icon
+   art is re-rasterised at the physical size where a source allows it
+   (procedural Luna pictograms from rectangles, task-button icons from the
+   smallest theme PNG or an SVG at least that large, SNI pixmaps), the 16 px
+   Quick Launch glyphs snap to the physical pixel grid at fractional scales
+   (70% to 83% of the 1x edge metric at 1.5, 80% to 91% at 1.25; found cause:
+   half-pixel logical coordinates; gated as the `quick` region), and the Start
+   menu now paints through `SurfaceScales` (its own `layer.scale120` path is
+   gone). Still soft by necessity: creator-pack 48 px PNG art and SNI items
+   that ship a single small pixmap. Unmeasured: everything above is headless
+   pixman at 2560x1440 on labwc 0.7.1 and no theme-icon capture was
+   measured (unit tests only); the real 2560x1440 panel (and the 0.7.2 pin for
+   this step) has not been checked (P3-2).
 2. **Tray popups (M), corrected and partly fixed 5 December.** The "beige
    two-column volume card" came from stale captures
    (`docs/evidence/luna-p11-german-20261202/`, now removed): at HEAD the
