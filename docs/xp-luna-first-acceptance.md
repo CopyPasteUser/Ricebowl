@@ -113,14 +113,14 @@ grim ~/luna-p3/$(date +%Y%m%d-%H%M%S)-<item>.png
 | --- | --- | --- | --- | --- | --- |
 | P3-1 Login | SDDM lists the session; first login reaches Luna; log off and on again keeps Luna; return to XFCE | NOT RUN | | | |
 | P3-2 HiDPI | 2560×1440 at the chosen scale is sharp in shell and apps; external monitor at a different scale | NOT RUN | | | |
-| P3-3 Input | German layout incl. AltGr (€, @, \|); TrackPoint and middle-button scroll; touchpad; touchscreen tap/long-press; pen | NOT RUN | | | |
+| P3-3 Input | German layout incl. AltGr (€, @, \|); TrackPoint and middle-button scroll; touchpad; touchscreen tap/long-press; pen | PASS (owner-reported) | 2026-12-07 | `fa6de1e3` build | [check.json](evidence/luna-p3-20261207/check.json); no `grim` frame, see note below |
 | P3-4 Power | Suspend/resume, lid, power-key dialog, low-battery warning, idle lock/screen off, locker relaunch | NOT RUN | | | |
 | P3-5 Connectivity | Wi-Fi join with password, re-auth and re-query; Bluetooth pairing and audio; output switching; USB stick safe removal; printer | NOT RUN | | | |
 | P3-6 Apps | Firefox (deb and snap), LibreOffice, Thunar, a GTK4 app, a Qt app: theming and save prompt on log off | NOT RUN | | | |
 | P3-7 Soak | 8 h use: PSS/CPU at idle, battery drain versus XFCE, no stuck popups | NOT RUN | | | |
 
-**Partial observations, reported by the owner on 7 December 2026** (not a row result:
-no `grim` frames or `check.json` were filed, so every row above stays NOT RUN):
+**Observations reported by the owner on 7 December 2026** (only P3-3 is a row result;
+every other row stays NOT RUN):
 
 - Session works "quite well" in the native login; after log off and on it is still Luna.
   Still open for P3-1: return to XFCE.
@@ -133,7 +133,9 @@ no `grim` frames or `check.json` were filed, so every row above stays NOT RUN):
   external monitor at a different scale.
 - P3-3 input, owner: "everything works" for AltGr `€` `@` `|` on the German layout,
   TrackPoint with middle-button scrolling, touchpad, touchscreen tap on Start and long
-  press on the desktop. The pen step was asked for "if you have it"; not yet confirmed.
+  press on the desktop, and then confirmed the pen as well. This row rests on the owner's
+  report on Linux Mint 22.1, kernel 6.8.0-155; no screen capture was filed (input
+  behaviour, and the owner's desktop was not captured).
 
 Stop criteria are the ones in §2. A FAIL becomes a small, focused package in
 [the roadmap](xp-luna-daily-driver-roadmap.md) with the commit that fixes it.

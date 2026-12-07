@@ -1,0 +1,105 @@
+{
+  "session_type": "wayland",
+  "nested_prerequisites_ready": true,
+  "login_prerequisites_ready": true,
+  "native_login_prerequisites_ready": true,
+  "standalone_de_ready": false,
+  "checks": [
+    {
+      "key": "labwc",
+      "status": "ok",
+      "label": "labwc compositor",
+      "detail": "Available"
+    },
+    {
+      "key": "session-bus",
+      "status": "ok",
+      "label": "D-Bus session",
+      "detail": "Active user bus or dbus-run-session available"
+    },
+    {
+      "key": "xwayland",
+      "status": "ok",
+      "label": "XWayland compatibility",
+      "detail": "Available"
+    },
+    {
+      "key": "riceplate",
+      "status": "ok",
+      "label": "Native RicePlate preview",
+      "detail": "Native panel executable found; this does not validate compositor or device integration."
+    },
+    {
+      "key": "waybar",
+      "status": "ok",
+      "label": "Waybar recovery panel",
+      "detail": "Available"
+    },
+    {
+      "key": "swaylock",
+      "status": "ok",
+      "label": "Lock screen",
+      "detail": "Available"
+    },
+    {
+      "key": "swayidle",
+      "status": "ok",
+      "label": "Idle and pre-suspend lock guard",
+      "detail": "Available"
+    },
+    {
+      "key": "terminal",
+      "status": "ok",
+      "label": "Terminal",
+      "detail": "Available: foot (default)"
+    },
+    {
+      "key": "launcher",
+      "status": "ok",
+      "label": "Application launcher",
+      "detail": "Available: fuzzel (default)"
+    },
+    {
+      "key": "luna-gtk-theme",
+      "status": "ok",
+      "label": "XP Luna GTK3 theme and icons",
+      "detail": "Installed; applied only inside the Luna session (GTK_THEME, private XDG_DATA_DIRS)."
+    },
+    {
+      "key": "luna-gsettings",
+      "status": "ok",
+      "label": "Luna GTK icons, font and cursor",
+      "detail": "Session-only dconf profile over your own settings; nothing is written to ~/.config/dconf."
+    },
+    {
+      "key": "luna-font",
+      "status": "ok",
+      "label": "Luna Tahoma font",
+      "detail": "Wine's LGPL Tahoma (fonts-wine) via a private fontconfig file."
+    },
+    {
+      "key": "luna-cursor",
+      "status": "ok",
+      "label": "Luna cursor theme",
+      "detail": "DMZ-White (free, installed); used by labwc and apps in Luna only."
+    },
+    {
+      "key": "luna-qt",
+      "status": "ok",
+      "label": "Qt apps follow the Luna GTK style",
+      "detail": "qt5/qt6 gtk3 platform themes installed (QT_QPA_PLATFORMTHEME=gtk3)."
+    },
+    {
+      "key": "luna-toolkit-limits",
+      "status": "limit",
+      "label": "Luna app styling limits",
+      "detail": "GTK4/libadwaita apps keep their own theme (icons, font and cursor still apply); client-side decorated browsers draw their own frames. After a live switch, apps started by labwc itself keep the login rice's look until the next login."
+    },
+    {
+      "key": "integration",
+      "status": "planned",
+      "label": "Portal, lock and power integration",
+      "detail": "Executable checks do not verify portal consent, lock behavior or physical hardware."
+    }
+  ]
+}
