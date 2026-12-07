@@ -24,7 +24,8 @@ python3-pyatspi python3-pytest python3-yaml swaybg swaylock thunar waybar waylan
 wl-clipboard wlr-randr wtype xclip xdg-desktop-portal xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr xdotool xfconf xfwm4 xterm xvfb xwayland
 swayidle libgdk-pixbuf-2.0-dev scdoc git rsync python3.12-venv xfonts-base x11-utils gdb
-fonts-wine dconf-cli dmz-cursor-theme qt5-gtk-platformtheme"
+fonts-wine dconf-cli dmz-cursor-theme qt5-gtk-platformtheme
+jq gnome-text-editor featherpad qtwayland5"
 # shellcheck disable=SC2086
 missing=$(dpkg-query -W -f='${Package} ${Status}\n' $pkgs 2>/dev/null \
   | awk '$NF != "installed" {print $1}'; for p in $pkgs; do

@@ -190,8 +190,13 @@ CATALOG: tuple[Step, ...] = (
        requires="cmd:labwc cmd:wtype cmd:foot cmd:dbus-run-session"),
     _s("luna-balloons-lock", 300, "compositor", needs="rust-build",
        requires=NATIVE + f" cmd:mako cmd:busctl cmd:notify-send cmd:swaylock file:{SG5_LABWC}/labwc"),
-    _s("luna-notification-card", 720, "compositor", needs="rust-build mako-build",
+    _s("luna-notification-card", 900, "compositor", needs="rust-build mako-build",
        requires=NATIVE + " cmd:mako cmd:makoctl cmd:busctl cmd:gdbus py:pyatspi py:PIL"),
+    _s("luna-real-clients", 720, "compositor", needs="rust-build",
+       requires=NATIVE + f" cmd:grim cmd:wlr-randr cmd:wtype cmd:thunar cmd:gnome-text-editor"
+       f" cmd:featherpad cmd:dconf py:pyatspi py:PIL file:{SG5_LABWC}/labwc"
+       " file:/usr/share/icons/DMZ-White/cursors"
+       " file:/usr/lib/x86_64-linux-gnu/qt5/plugins/platformthemes/libqgtk3.so"),
     _s("luna-power-dialog", 480, "compositor", needs="rust-build",
        requires=NATIVE + f" cmd:wtype cmd:busctl cmd:dbus-daemon py:gi file:{SG5_LABWC}/labwc"),
     _s("luna-close-windows", 300, "compositor", needs="rust-build",

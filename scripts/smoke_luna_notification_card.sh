@@ -14,11 +14,16 @@
 #   de      LC_ALL=de_DE.UTF-8: German card text
 #   nested  RICEBOWL_DE_NESTED=1 + private bus: notifications are readable but
 #           Do Not Disturb must say that it needs a full RiceBowl login
+#   nojq    English with `jq` hidden from PATH (symlink farm of every other
+#           PATH entry): a Mako whose makoctl is the 1.8 shell script must say
+#           that Do Not Disturb needs jq. Without this variant a root that has
+#           jq installed (the local CI root does since 7 December) would only
+#           ever exercise the live Do Not Disturb path on Mako 1.8.
 #
 # Disposable: private labwc, private D-Bus, private HOME/XDG, private PATH
 # shims. The only processes stopped are the ones started here. Mako comes from
 # PATH (distribution 1.8, or the source-locked 1.11 build in the local CI).
-# Usage: smoke_luna_notification_card.sh [OUTDIR] [en|de|nested]
+# Usage: smoke_luna_notification_card.sh [OUTDIR] [en|de|nested|nojq]
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 out=${1:-"$root/dist/riceplate-native-preview"}
@@ -27,7 +32,8 @@ case "$variant" in
     en) plate_env="" ;;
     de) plate_env="LC_ALL=de_DE.UTF-8" ;;
     nested) plate_env="RICEBOWL_DE_NESTED=1 RICEBOWL_DE_PRIVATE_BUS=1" ;;
-    *) echo "usage: $0 [OUTDIR] [en|de|nested]" >&2; exit 2 ;;
+    nojq) plate_env="" ;;
+    *) echo "usage: $0 [OUTDIR] [en|de|nested|nojq]" >&2; exit 2 ;;
 esac
 export CARD_VARIANT=$variant CARD_PLATE_ENV=$plate_env
 native="$root/components/riceplate-wayland/target/release/riceplate-native"
@@ -71,6 +77,23 @@ exec "$real_busctl" "\$@"
 EOF
 chmod 0755 "$runtime/bin/ricebowl" "$runtime/bin/busctl"
 export PATH="$runtime/bin:$root/components/riceplate-wayland/target/release:$PATH"
+if [ "$variant" = nojq ]; then
+    # Every executable of every PATH entry except jq, as symlinks in one directory.
+    mkdir -m 0700 "$runtime/nojq"
+    old_ifs=$IFS; IFS=:
+    for dir in $PATH; do
+        for entry in "$dir"/*; do
+            name=${entry##*/}
+            if [ "$name" != jq ] && [ -e "$entry" ] && [ ! -e "$runtime/nojq/$name" ]; then
+                ln -s "$entry" "$runtime/nojq/$name"
+            fi
+        done
+    done
+    IFS=$old_ifs
+    PATH="$runtime/nojq"
+    export PATH
+    if command -v jq >/dev/null 2>&1; then echo "jq is still visible" >&2; exit 1; fi
+fi
 cp "$root/examples/wayland/xp-luna-columns.json" "$runtime/luna.json"
 chmod 0600 "$runtime/luna.json"
 /usr/bin/python3 - "$root" "$runtime" <<'PY'
