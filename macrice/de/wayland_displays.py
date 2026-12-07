@@ -192,7 +192,9 @@ def _validated(name: str, mode: str, scale: float, outputs: tuple[Output, ...]) 
     output = next((item for item in outputs if item.name == name), None)
     if output is None or mode not in output.modes:
         raise ValueError("Output or mode is no longer advertised")
-    if scale not in SCALES and abs(scale - output.scale) > 0.005:
+    # The compositor reports scales in wl_fixed (1/256) steps, so a chosen 1.6
+    # comes back and is saved as 1.601562: compare with a tolerance, not exactly.
+    if all(abs(scale - known) > 0.005 for known in (*SCALES, output.scale)):
         raise ValueError("Select a supported scale, or retain the current scale")
     return output
 

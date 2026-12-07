@@ -3403,15 +3403,18 @@ class RiceSpiceWindow:
                         label = (f"{size[0]} × {size[1]} ({factor:g}×)"
                                  if size else f"{factor:g}×")
                         combo.append(str(factor), label)
-                    if cur_scale not in wayland_displays.SCALES:
+                    # 1.6 is reported back as 1.601562 (wl_fixed): show it as 1.6.
+                    preset = next((factor for factor in wayland_displays.SCALES
+                                   if abs(factor - cur_scale) <= 0.005), None)
+                    if preset is None:
                         size = wayland_displays.logical_size(cur_mode, cur_scale, cur_tr)
                         cur_lbl = (f"{size[0]} × {size[1]} ({cur_scale:g}×)"
                                    if size else _("Keep current ({}×)").format(f"{cur_scale:g}"))
                         combo.append("current", cur_lbl)
                     if selected is not None:
                         combo.set_active_id(selected)
-                    elif cur_scale in wayland_displays.SCALES:
-                        combo.set_active_id(str(cur_scale))
+                    elif preset is not None:
+                        combo.set_active_id(str(preset))
                     else:
                         combo.set_active_id("current")
 

@@ -195,6 +195,24 @@ class LoginApplyTests(_Home):
         spawned.assert_not_called()
         self.assertEqual(compositor.state["eDP-1"], [MODE, 1.5, (0, 0)])
 
+    def test_scale_reported_in_wayland_fixed_point_is_applied(self):
+        # wlr output management carries the scale in 1/256 steps: a chosen 1.6
+        # or 1.33 is reported and saved as 1.601562 / 1.328125.
+        for stored in (1.601562, 1.328125):
+            with self.subTest(stored=stored):
+                if display_presets.load():
+                    display_presets.save([], expected=display_presets.load())
+                self.save_layout([("eDP-1", MODE, stored, (0, 0))])
+                compositor = FakeCompositor([("eDP-1", MODE, 1.0, (0, 0))])
+                self.assertEqual(self.run_login(compositor).status, "applied")
+                self.assertEqual(compositor.state["eDP-1"], [MODE, stored, (0, 0)])
+
+    def test_unsupported_scale_is_still_left_untouched(self):
+        self.save_layout([("eDP-1", MODE, 1.9, (0, 0))])
+        compositor = FakeCompositor([("eDP-1", MODE, 1.0, (0, 0))])
+        self.assertEqual(self.run_login(compositor).status, "mismatch")
+        self.assertEqual(compositor.sets, [])
+
     def test_already_active_changes_nothing(self):
         self.save_layout([("eDP-1", MODE, 1.5, (0, 0))])
         compositor = FakeCompositor([("eDP-1", MODE, 1.5, (0, 0))])
