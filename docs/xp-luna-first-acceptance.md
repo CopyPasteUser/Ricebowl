@@ -111,7 +111,7 @@ grim ~/luna-p3/$(date +%Y%m%d-%H%M%S)-<item>.png
 
 | WP | What to do on the device | Result | Date | Commit | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| P3-1 Login | SDDM lists the session; first login reaches Luna; log off and on again keeps Luna; return to XFCE | NOT RUN | | | |
+| P3-1 Login | SDDM lists the session; first login reaches Luna; log off and on again keeps Luna; return to XFCE | PASS (owner-reported) | 2026-12-07 | `fa6de1e3` build | [check.json](evidence/luna-p3-20261207/check.json); no `grim` frame, see note below |
 | P3-2 HiDPI | 2560×1440 at the chosen scale is sharp in shell and apps; external monitor at a different scale | NOT RUN | | | |
 | P3-3 Input | German layout incl. AltGr (€, @, \|); TrackPoint and middle-button scroll; touchpad; touchscreen tap/long-press; pen | PASS (owner-reported) | 2026-12-07 | `fa6de1e3` build | [check.json](evidence/luna-p3-20261207/check.json); no `grim` frame, see note below |
 | P3-4 Power | Suspend/resume, lid, power-key dialog, low-battery warning, idle lock/screen off, locker relaunch | NOT RUN | | | |
@@ -119,11 +119,12 @@ grim ~/luna-p3/$(date +%Y%m%d-%H%M%S)-<item>.png
 | P3-6 Apps | Firefox (deb and snap), LibreOffice, Thunar, a GTK4 app, a Qt app: theming and save prompt on log off | NOT RUN | | | |
 | P3-7 Soak | 8 h use: PSS/CPU at idle, battery drain versus XFCE, no stuck popups | NOT RUN | | | |
 
-**Observations reported by the owner on 7 December 2026** (only P3-3 is a row result;
-every other row stays NOT RUN):
+**Observations reported by the owner on 7 December 2026** (P3-1 and P3-3 are row
+results; every other row stays NOT RUN):
 
 - Session works "quite well" in the native login; after log off and on it is still Luna.
-  Still open for P3-1: return to XFCE.
+  Choosing the Xfce session afterwards showed the desktop "as usual" (P3-1). Note: this
+  profile already had a saved rice, so a login of a brand-new user was not observed.
 - After switching to the shipped `xp-luna-columns` recipe, the Bluetooth tray icon is
   shown. Open for P3-5: pairing and audio. The service itself had been disabled on this
   machine (enabled 7 December at the owner's request).

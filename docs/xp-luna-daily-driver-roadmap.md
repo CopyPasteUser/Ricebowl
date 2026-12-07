@@ -1528,8 +1528,8 @@ guess. Items marked *owner* need a repository-owner decision.
     `scripts/check_release_workflows.py:20-27` requires hosted Actions runs;
     `check_release_contract.py:55-62` lets any later docs/evidence commit void
     the sign-off. `.github/release-signoff-1.0.json` is still `pending`;
-    on 7 December P3-3 (input) is PASS from the owner's report, P3-1, P3-2 and P3-4..P3-7
-    are NOT RUN (partial observations in `xp-luna-first-acceptance.md`).
+    on 7 December P3-1 (login) and P3-3 (input) are PASS from the owner's report, P3-2 and
+    P3-4..P3-7 are NOT RUN (partial observations in `xp-luna-first-acceptance.md`).
 17. **No notification daemon in package dependencies (S).** *Fixed 5 December:*
     `mako-notifier` is now a `Recommends` of `ricebowl-wayland-session`
     (`packaging/wayland/control`). It is not a `Depends`: `session.py` skips an
