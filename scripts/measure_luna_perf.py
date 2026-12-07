@@ -30,6 +30,11 @@ supervision, no first-run, no sound chime), so they are not a full-login session
 bare metal. Latency is injection -> compositor output, not photon latency. See the
 ``label`` and ``not_covered`` fields of the output.
 
+Python bytecode matters: run from a WRITABLE checkout after one warm-up run. A read-only
+tree recompiles every module at every session start, which measured about +10 MiB in the
+session supervisor and about +0.2 s to the first frame (see the evidence README);
+``host.python_bytecode_cache_present`` records whether the cache existed.
+
 Usage:
   measure_luna_perf.py --backend headless --runs 5 --out FILE
   measure_luna_perf.py --backend x11 --runs 5 --out FILE   (DISPLAY/XAUTHORITY set)
@@ -667,6 +672,8 @@ def main(argv: list[str] | None = None) -> int:
                  "backend": args.backend, "real_display": args.backend == "x11",
                  "measured_on_laptop": args.backend == "x11",
                  "probe_sha256": base.file_sha256(str(RELEASE_DIR / "examples/luna_latency_probe"))})
+    cache = ROOT / "macrice" / "de" / "__pycache__"
+    host["python_bytecode_cache_present"] = cache.is_dir() and any(cache.glob("*.pyc"))
     host["state_at_start"] = host_state()
     runs = []
     for index in range(1, args.runs + 1):
