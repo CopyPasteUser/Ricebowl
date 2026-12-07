@@ -14,12 +14,12 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack
 from pathlib import Path
 from typing import NoReturn
 
-from . import riceprofile, session_text
+from . import riceprofile, session_text, supervisor_wait
 
 
 # The terminal and the application launcher are NOT hard dependencies any more:
@@ -787,27 +787,43 @@ class _ResumeGap:
 
 def _wait_with_idle_guard(panel: subprocess.Popen[bytes],
                           idle: subprocess.Popen[bytes] | None,
-                          health_check: Callable[[], None] | None = None) -> tuple[int, bool]:
+                          health_check: Callable[[], None] | None = None,
+                          watch: Callable[[], Iterable[object]] | None = None
+                          ) -> tuple[int, bool]:
     """Supervise even when live RPC is unavailable or deliberately disabled.
 
     Return (panel exit status, idle watcher failed). A missing security guard
     is fatal in full sessions; never mistake its death for a panel crash that
     should trigger a Waybar rescue.
+
+    ``watch`` names the children ``health_check`` looks at (their exit is what
+    it reacts to). With it the wait is event-driven (pidfd + signal wake, see
+    ``supervisor_wait``); without it, or where that is unavailable, the
+    previous 0.2 s polling loop runs unchanged.
     """
     if idle is None and health_check is None:
         return panel.wait(), False
-    while True:
-        if idle is not None and idle.poll() is not None:
-            print("RiceBowl: idle/lock watcher exited; stopping unprotected "
-                  "Wayland session", file=sys.stderr)
-            _stop_process(panel)
-            return 1, True
-        if health_check is not None:
-            health_check()
-        try:
-            return panel.wait(timeout=0.2), False
-        except subprocess.TimeoutExpired:
-            continue
+    with supervisor_wait.SupervisorWait(
+            force_poll=True if watch is None else None) as wake:
+        while True:
+            if idle is not None and idle.poll() is not None:
+                print("RiceBowl: idle/lock watcher exited; stopping unprotected "
+                      "Wayland session", file=sys.stderr)
+                _stop_process(panel)
+                return 1, True
+            if health_check is not None:
+                health_check()
+            if not wake.enabled:
+                try:
+                    return panel.wait(timeout=0.2), False
+                except subprocess.TimeoutExpired:
+                    continue
+            try:
+                return panel.wait(timeout=0), False
+            except subprocess.TimeoutExpired:
+                pass
+            wake.sync_processes([panel, idle, *(watch() if watch else ())])
+            wake.wait(None)
 
 
 class _LiveSwitch:
@@ -1673,7 +1689,8 @@ def shell(
                 nonlocal live_controller, native_live_rescue_attempted, idle_guard_failed, compositor_ended
                 if env.get("RICEBOWL_DE_LIVE") != "1":
                     result, idle_guard_failed = _wait_with_idle_guard(
-                        process, idle_process, check_optional_services)
+                        process, idle_process, check_optional_services,
+                        lambda: background)
                     return result
                 from .live import LiveError, listen, serve_once
                 from .recipes import RecipeError
@@ -1734,7 +1751,10 @@ def shell(
                     def compositor_gone() -> bool:
                         return compositor_seen and _compositor_reachable(env) is False
 
-                    with listen(env) as listener:
+                    with listen(env) as listener, \
+                            supervisor_wait.SupervisorWait() as wake:
+                        if resume_gap is not None:
+                            wake.watch_clock()
                         auto_restore_attempted = False
                         rescue_attempted = False
                         while not shutting_down:
@@ -1820,12 +1840,34 @@ def shell(
                                 except (LiveError, RecipeError, OSError) as error:
                                     print(f"RiceBowl: automatic output refresh retained old bar: {error}",
                                           file=sys.stderr)
-                            serve_once(listener, live_controller.handle)
+                            if wake.enabled and wake.sync_fd("listener", listener):
+                                # Event-driven: sleep until a child exits, a
+                                # signal or control request arrives, the output
+                                # watcher speaks, the clock is set (resume) or
+                                # the next debounce/settle deadline is due. Every
+                                # wake re-runs the full pass above, so no check
+                                # depends on which source fired.
+                                wake.sync_fd("output", output_events.stream
+                                             if output_events is not None else None)
+                                wake.sync_processes(
+                                    [live_controller.panel, idle_process, *background])
+                                deadlines = [value for value in (
+                                    output_events.deadline if output_events is not None
+                                    else None, resume_refresh_at) if value is not None]
+                                events = wake.wait(
+                                    min(deadlines) - time.monotonic() + 0.001
+                                    if deadlines else None,
+                                    tick=resume_gap is not None and not wake.clock_watched)
+                                if "listener" in events:
+                                    serve_once(listener, live_controller.handle, timeout=0)
+                            else:
+                                serve_once(listener, live_controller.handle)
                         return live_controller.panel.wait()
                 except (LiveError, RecipeError, OSError) as error:
                     print(f"RiceBowl live switching unavailable: {error}", file=sys.stderr)
                     result, guard_failed = _wait_with_idle_guard(
-                        process, idle_process, check_optional_services)
+                        process, idle_process, check_optional_services,
+                        lambda: background)
                     idle_guard_failed = idle_guard_failed or guard_failed
                     return result
                 finally:
