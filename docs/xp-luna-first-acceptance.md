@@ -131,6 +131,9 @@ no `grim` frames or `check.json` were filed, so every row above stays NOT RUN):
   log off and on (it did not before; fixed in `10802646`). At that scale the owner
   reports taskbar, Start menu, icons and application text as sharp. Open for P3-2:
   external monitor at a different scale.
+- P3-3 input, owner: "everything works" for AltGr `€` `@` `|` on the German layout,
+  TrackPoint with middle-button scrolling, touchpad, touchscreen tap on Start and long
+  press on the desktop. The pen step was asked for "if you have it"; not yet confirmed.
 
 Stop criteria are the ones in §2. A FAIL becomes a small, focused package in
 [the roadmap](xp-luna-daily-driver-roadmap.md) with the commit that fixes it.
