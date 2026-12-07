@@ -1,0 +1,2055 @@
+{
+  "schema": "ricebowl-luna-perf-measurement/1",
+  "kind": "session",
+  "started_utc": "2026-12-07T13:39:14+00:00",
+  "label": "HEADLESS (wlroots headless backend, pixman software renderer, no GPU, no display, no laptop hardware). Not laptop numbers. Session mode: full.",
+  "not_covered": [
+    "battery drain or power draw (no power meter; only AC/battery state is recorded)",
+    "DRM/KMS scanout, vsync and real-display frame pacing (nested/headless only)",
+    "photon / input-device latency (injection to compositor output only)",
+    "display manager, greeter, logind and login-to-desktop time",
+    "state-backed popups with real devices (private XDG_RUNTIME_DIR: no PipeWire, so the volume popup shows its honest unavailable state; Wi-Fi/Bluetooth are not exercised)",
+    "page cache is warm (no cache dropping): these are not cold-disk numbers",
+    "per-window preview thumbnails (not implemented; the hover card is an information card)"
+  ],
+  "method": {
+    "session": "full",
+    "command": "launcher.py de start --panel native --recipe xp-luna-columns under dbus-run-session",
+    "settle_s": 10.0,
+    "idle_window_s": 30.0,
+    "runs": 5,
+    "latency_trials_per_action_per_run": 10,
+    "first_frame": "monotonic clock before the launcher is spawned until a grim capture of the bottom strip of THIS compositor is mostly taskbar blue (polled every 0.1 s: +/- 0.1 s plus grim latency)",
+    "wakeups": "voluntary context switches (all threads, /proc/PID/task/*/status) per second over the same window: a proxy for how often each process blocks and is woken; not a count of timers or of CPU-package wakeups",
+    "idle_cpu": "sum of on-CPU ns (schedstat, all threads) of the session process set over the window; the old tick counter value is kept as a cross-check",
+    "idle_pss": "Pss (and Pss_Anon) summed over the process set, median of the samples in the window; the process set is the launcher's descendants, its session and every process carrying the run's private XDG_RUNTIME_DIR",
+    "latency": "luna_latency_probe: wlr virtual pointer event -> wlr-screencopy `ready` of the first capture of the region that differs from the pre-action baseline (>= threshold pixels). prev_clean_ms is the last capture without the change, so the true value lies in between; the capture interval is recorded. Includes the compositor output frame cadence.",
+    "isolation": "private HOME/XDG tree and private dbus-run-session bus; PATH is prefixed with the release build directory; only own PIDs signalled"
+  },
+  "args": {
+    "backend": "headless",
+    "session": "full",
+    "host_autostart": false,
+    "first_run_seeded": true
+  },
+  "host": {
+    "timestamp_utc": "2026-12-07T13:39:14+00:00",
+    "kernel": "6.8.0-151-generic",
+    "machine": "x86_64",
+    "os_pretty_name": "Ubuntu 24.04 LTS",
+    "cpu_model": "Intel(R) Core(TM) i7-7600U CPU @ 2.80GHz",
+    "cpu_count": 4,
+    "mem_total_kib": 16119540,
+    "loadavg_at_start": [
+      0.35009765625,
+      0.25439453125,
+      0.51953125
+    ],
+    "virtualization": "systemd-nspawn",
+    "python": "3.12.3",
+    "labwc_version": "labwc 0.7.1",
+    "riceplate_native_path": "/work/repo/components/riceplate-wayland/target/release/riceplate-native",
+    "riceplate_native_sha256": "9f8c5f5e71cac5452952165648e11160dc3a3bd9c5a1b02025a373ca850f5e17",
+    "riceplate_native_mtime_utc": "2026-12-07T13:14:46+00:00",
+    "repo_commit": "fatal: not a git repository (or any of the parent directories): .git",
+    "repo_dirty": true,
+    "renderer": "pixman (software)",
+    "backend": "headless",
+    "real_display": false,
+    "measured_on_laptop": false,
+    "probe_sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb",
+    "python_bytecode_cache_present": true,
+    "state_at_start": {
+      "time_utc": "2026-12-07T13:39:14+00:00",
+      "loadavg": [
+        0.35009765625,
+        0.25439453125,
+        0.51953125
+      ],
+      "power_profile": null,
+      "cpu_governors": [
+        "powersave"
+      ],
+      "cpu_cur_freq_khz": [
+        3899379,
+        3899995,
+        3900659,
+        400000
+      ],
+      "intel_pstate_no_turbo": "0",
+      "energy_performance_preference": "balance_performance",
+      "power_supply": {
+        "AC": {
+          "type": "Mains",
+          "online": "1",
+          "status": null,
+          "capacity": null
+        },
+        "BAT0": {
+          "type": "Battery",
+          "online": null,
+          "status": "Full",
+          "capacity": "100"
+        },
+        "ucsi-source-psy-USBC000:001": {
+          "type": "USB",
+          "online": "0",
+          "status": null,
+          "capacity": null
+        },
+        "ucsi-source-psy-USBC000:002": {
+          "type": "USB",
+          "online": "1",
+          "status": null,
+          "capacity": null
+        }
+      },
+      "cpu_pressure_some_avg10": "0.00"
+    }
+  },
+  "runs": [
+    {
+      "run": 1,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T13:39:14+00:00",
+        "loadavg": [
+          0.35009765625,
+          0.25439453125,
+          0.51953125
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3899806,
+          3900263,
+          3900097,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "labwc_socket_s": 0.162,
+      "panel_ipc_s": 0.998,
+      "first_frame_s": 1.049,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T13:39:25+00:00",
+        "loadavg": [
+          0.34033203125,
+          0.2578125,
+          0.5166015625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3904643,
+          1602628,
+          2770755,
+          1599556
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.08"
+      },
+      "idle": {
+        "window_s": 30.07,
+        "processes": 10,
+        "cpu_percent_of_one_core_schedstat": 0.082,
+        "cpu_percent_of_one_core_ticks": 0.067,
+        "cpu_tick_resolution_percent": 0.033,
+        "wakeups_per_s_total": 5.85,
+        "pss_total_kib_median": 68618,
+        "pss_total_kib_min": 68618,
+        "pss_total_kib_max": 68626,
+        "pss_anon_total_kib_median": 28428,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 13,
+            "comm": "labwc",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 23934,
+            "pss_anon_kib_median": 5168
+          },
+          {
+            "pid": 30,
+            "comm": "python3",
+            "threads": 1,
+            "wakeups_per_s": 4.99,
+            "cpu_percent_of_one_core": 0.065,
+            "pss_kib_median": 19100,
+            "pss_anon_kib_median": 14692
+          },
+          {
+            "pid": 80,
+            "comm": "riceplate-nativ",
+            "threads": 4,
+            "wakeups_per_s": 0.86,
+            "cpu_percent_of_one_core": 0.017,
+            "pss_kib_median": 12522,
+            "pss_anon_kib_median": 4484
+          },
+          {
+            "pid": 38,
+            "comm": "mako",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 6552,
+            "pss_anon_kib_median": 2184
+          },
+          {
+            "pid": 37,
+            "comm": "swaybg",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3450,
+            "pss_anon_kib_median": 848
+          },
+          {
+            "pid": 12,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1352,
+            "pss_anon_kib_median": 392
+          },
+          {
+            "pid": 36,
+            "comm": "swayidle",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 843,
+            "pss_anon_kib_median": 308
+          },
+          {
+            "pid": 11,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 558,
+            "pss_anon_kib_median": 248
+          },
+          {
+            "pid": 28,
+            "comm": "sh",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 307,
+            "pss_anon_kib_median": 104
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T13:39:55+00:00",
+        "loadavg": [
+          0.205078125,
+          0.2314453125,
+          0.4990234375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1593176,
+          1587583,
+          1499991,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.03"
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T13:40:08+00:00",
+        "loadavg": [
+          0.17333984375,
+          0.2236328125,
+          0.4931640625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3422333,
+          1901639,
+          400000,
+          3413759
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      }
+    },
+    {
+      "run": 2,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T13:40:08+00:00",
+        "loadavg": [
+          0.17333984375,
+          0.2236328125,
+          0.4931640625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3700436,
+          3899981,
+          2265447,
+          3899992
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "labwc_socket_s": 0.182,
+      "panel_ipc_s": 1.023,
+      "first_frame_s": 1.091,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T13:40:19+00:00",
+        "loadavg": [
+          0.13427734375,
+          0.2119140625,
+          0.484375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          400000,
+          400000,
+          400000,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "idle": {
+        "window_s": 30.06,
+        "processes": 10,
+        "cpu_percent_of_one_core_schedstat": 0.085,
+        "cpu_percent_of_one_core_ticks": 0.1,
+        "cpu_tick_resolution_percent": 0.033,
+        "wakeups_per_s_total": 5.86,
+        "pss_total_kib_median": 68629,
+        "pss_total_kib_min": 68629,
+        "pss_total_kib_max": 68637,
+        "pss_anon_total_kib_median": 28436,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 134,
+            "comm": "labwc",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 23951,
+            "pss_anon_kib_median": 5172
+          },
+          {
+            "pid": 151,
+            "comm": "python3",
+            "threads": 1,
+            "wakeups_per_s": 4.99,
+            "cpu_percent_of_one_core": 0.066,
+            "pss_kib_median": 19157,
+            "pss_anon_kib_median": 14696
+          },
+          {
+            "pid": 201,
+            "comm": "riceplate-nativ",
+            "threads": 4,
+            "wakeups_per_s": 0.87,
+            "cpu_percent_of_one_core": 0.018,
+            "pss_kib_median": 12521,
+            "pss_anon_kib_median": 4484
+          },
+          {
+            "pid": 159,
+            "comm": "mako",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 6516,
+            "pss_anon_kib_median": 2184
+          },
+          {
+            "pid": 157,
+            "comm": "swaybg",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3413,
+            "pss_anon_kib_median": 848
+          },
+          {
+            "pid": 133,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1359,
+            "pss_anon_kib_median": 396
+          },
+          {
+            "pid": 156,
+            "comm": "swayidle",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 850,
+            "pss_anon_kib_median": 304
+          },
+          {
+            "pid": 132,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 555,
+            "pss_anon_kib_median": 248
+          },
+          {
+            "pid": 147,
+            "comm": "sh",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 307,
+            "pss_anon_kib_median": 104
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T13:40:49+00:00",
+        "loadavg": [
+          0.142578125,
+          0.2060546875,
+          0.47265625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1400159,
+          1499987,
+          400000,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T13:41:02+00:00",
+        "loadavg": [
+          0.1201171875,
+          0.19873046875,
+          0.466796875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1109637,
+          1100308,
+          1100224,
+          1200015
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      }
+    },
+    {
+      "run": 3,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T13:41:02+00:00",
+        "loadavg": [
+          0.1201171875,
+          0.19873046875,
+          0.466796875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3199764,
+          3200015,
+          3202757,
+          3200016
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "labwc_socket_s": 0.182,
+      "panel_ipc_s": 0.997,
+      "first_frame_s": 1.087,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T13:41:13+00:00",
+        "loadavg": [
+          0.10107421875,
+          0.19189453125,
+          0.4609375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1403803,
+          2830394,
+          1722456,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "idle": {
+        "window_s": 30.05,
+        "processes": 10,
+        "cpu_percent_of_one_core_schedstat": 0.081,
+        "cpu_percent_of_one_core_ticks": 0.1,
+        "cpu_tick_resolution_percent": 0.033,
+        "wakeups_per_s_total": 5.92,
+        "pss_total_kib_median": 68781,
+        "pss_total_kib_min": 68781,
+        "pss_total_kib_max": 68789,
+        "pss_anon_total_kib_median": 28468,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 254,
+            "comm": "labwc",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 23938,
+            "pss_anon_kib_median": 5168
+          },
+          {
+            "pid": 270,
+            "comm": "python3",
+            "threads": 1,
+            "wakeups_per_s": 4.99,
+            "cpu_percent_of_one_core": 0.064,
+            "pss_kib_median": 19133,
+            "pss_anon_kib_median": 14696
+          },
+          {
+            "pid": 320,
+            "comm": "riceplate-nativ",
+            "threads": 4,
+            "wakeups_per_s": 0.93,
+            "cpu_percent_of_one_core": 0.017,
+            "pss_kib_median": 12730,
+            "pss_anon_kib_median": 4496
+          },
+          {
+            "pid": 278,
+            "comm": "mako",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 6394,
+            "pss_anon_kib_median": 2192
+          },
+          {
+            "pid": 277,
+            "comm": "swaybg",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3477,
+            "pss_anon_kib_median": 848
+          },
+          {
+            "pid": 253,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1368,
+            "pss_anon_kib_median": 400
+          },
+          {
+            "pid": 276,
+            "comm": "swayidle",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 884,
+            "pss_anon_kib_median": 308
+          },
+          {
+            "pid": 252,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 546,
+            "pss_anon_kib_median": 252
+          },
+          {
+            "pid": 268,
+            "comm": "sh",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 311,
+            "pss_anon_kib_median": 108
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T13:41:43+00:00",
+        "loadavg": [
+          0.11767578125,
+          0.1884765625,
+          0.44970703125
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          400000,
+          1581540,
+          1591630,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T13:41:57+00:00",
+        "loadavg": [
+          0.0908203125,
+          0.17822265625,
+          0.4423828125
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          400000,
+          1300512,
+          1300010,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      }
+    },
+    {
+      "run": 4,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T13:41:57+00:00",
+        "loadavg": [
+          0.0908203125,
+          0.17822265625,
+          0.4423828125
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3700357,
+          1300256,
+          3700010,
+          3699902
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "labwc_socket_s": 0.182,
+      "panel_ipc_s": 1.015,
+      "first_frame_s": 1.085,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T13:42:08+00:00",
+        "loadavg": [
+          0.1572265625,
+          0.18896484375,
+          0.443359375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          400000,
+          400000,
+          400000,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "idle": {
+        "window_s": 30.07,
+        "processes": 10,
+        "cpu_percent_of_one_core_schedstat": 0.083,
+        "cpu_percent_of_one_core_ticks": 0.067,
+        "cpu_tick_resolution_percent": 0.033,
+        "wakeups_per_s_total": 5.85,
+        "pss_total_kib_median": 68511,
+        "pss_total_kib_min": 68511,
+        "pss_total_kib_max": 68519,
+        "pss_anon_total_kib_median": 28448,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 374,
+            "comm": "labwc",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 23957,
+            "pss_anon_kib_median": 5172
+          },
+          {
+            "pid": 390,
+            "comm": "python3",
+            "threads": 1,
+            "wakeups_per_s": 4.99,
+            "cpu_percent_of_one_core": 0.063,
+            "pss_kib_median": 19092,
+            "pss_anon_kib_median": 14696
+          },
+          {
+            "pid": 440,
+            "comm": "riceplate-nativ",
+            "threads": 4,
+            "wakeups_per_s": 0.86,
+            "cpu_percent_of_one_core": 0.021,
+            "pss_kib_median": 12412,
+            "pss_anon_kib_median": 4488
+          },
+          {
+            "pid": 398,
+            "comm": "mako",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 6524,
+            "pss_anon_kib_median": 2184
+          },
+          {
+            "pid": 397,
+            "comm": "swaybg",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3444,
+            "pss_anon_kib_median": 848
+          },
+          {
+            "pid": 373,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1369,
+            "pss_anon_kib_median": 400
+          },
+          {
+            "pid": 396,
+            "comm": "swayidle",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 846,
+            "pss_anon_kib_median": 304
+          },
+          {
+            "pid": 372,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 556,
+            "pss_anon_kib_median": 248
+          },
+          {
+            "pid": 389,
+            "comm": "sh",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 311,
+            "pss_anon_kib_median": 108
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T13:42:38+00:00",
+        "loadavg": [
+          0.09423828125,
+          0.16943359375,
+          0.4287109375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3900005,
+          3900056,
+          3895280,
+          3900759
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T13:42:51+00:00",
+        "loadavg": [
+          0.146484375,
+          0.17724609375,
+          0.42724609375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1454415,
+          1504322,
+          400000,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      }
+    },
+    {
+      "run": 5,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T13:42:51+00:00",
+        "loadavg": [
+          0.146484375,
+          0.17724609375,
+          0.42724609375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1599971,
+          1600053,
+          1509045,
+          1532622
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "labwc_socket_s": 0.183,
+      "panel_ipc_s": 1.039,
+      "first_frame_s": 1.086,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T13:43:02+00:00",
+        "loadavg": [
+          0.197265625,
+          0.1875,
+          0.42822265625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          400000,
+          3897023,
+          3901394,
+          3898985
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "idle": {
+        "window_s": 30.07,
+        "processes": 10,
+        "cpu_percent_of_one_core_schedstat": 0.082,
+        "cpu_percent_of_one_core_ticks": 0.067,
+        "cpu_tick_resolution_percent": 0.033,
+        "wakeups_per_s_total": 5.89,
+        "pss_total_kib_median": 68758,
+        "pss_total_kib_min": 68758,
+        "pss_total_kib_max": 68766,
+        "pss_anon_total_kib_median": 28452,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 494,
+            "comm": "labwc",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 23926,
+            "pss_anon_kib_median": 5168
+          },
+          {
+            "pid": 511,
+            "comm": "python3",
+            "threads": 1,
+            "wakeups_per_s": 4.99,
+            "cpu_percent_of_one_core": 0.062,
+            "pss_kib_median": 19109,
+            "pss_anon_kib_median": 14696
+          },
+          {
+            "pid": 561,
+            "comm": "riceplate-nativ",
+            "threads": 4,
+            "wakeups_per_s": 0.9,
+            "cpu_percent_of_one_core": 0.019,
+            "pss_kib_median": 12681,
+            "pss_anon_kib_median": 4488
+          },
+          {
+            "pid": 519,
+            "comm": "mako",
+            "threads": 2,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 6446,
+            "pss_anon_kib_median": 2184
+          },
+          {
+            "pid": 518,
+            "comm": "swaybg",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3485,
+            "pss_anon_kib_median": 848
+          },
+          {
+            "pid": 493,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1393,
+            "pss_anon_kib_median": 400
+          },
+          {
+            "pid": 517,
+            "comm": "swayidle",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 846,
+            "pss_anon_kib_median": 308
+          },
+          {
+            "pid": 492,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 561,
+            "pss_anon_kib_median": 252
+          },
+          {
+            "pid": 509,
+            "comm": "sh",
+            "threads": 1,
+            "wakeups_per_s": 0.0,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 311,
+            "pss_anon_kib_median": 108
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T13:43:32+00:00",
+        "loadavg": [
+          0.1181640625,
+          0.16796875,
+          0.41357421875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1405871,
+          1299996,
+          1300897,
+          1480658
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T13:43:45+00:00",
+        "loadavg": [
+          0.09130859375,
+          0.1591796875,
+          0.40625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          400000,
+          1219032,
+          400000,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      }
+    }
+  ],
+  "summary": {
+    "labwc_socket_s": {
+      "n": 5,
+      "min": 0.162,
+      "p25": 0.182,
+      "median": 0.182,
+      "p75": 0.182,
+      "max": 0.183,
+      "noisy": false
+    },
+    "panel_ipc_s": {
+      "n": 5,
+      "min": 0.997,
+      "p25": 0.998,
+      "median": 1.015,
+      "p75": 1.023,
+      "max": 1.039,
+      "noisy": false
+    },
+    "first_frame_s": {
+      "n": 5,
+      "min": 1.049,
+      "p25": 1.085,
+      "median": 1.086,
+      "p75": 1.087,
+      "max": 1.091,
+      "noisy": false
+    },
+    "idle_cpu_percent_of_one_core": {
+      "n": 5,
+      "min": 0.081,
+      "p25": 0.082,
+      "median": 0.082,
+      "p75": 0.083,
+      "max": 0.085,
+      "noisy": false
+    },
+    "idle_pss_total_kib": {
+      "n": 5,
+      "min": 68511,
+      "p25": 68618.0,
+      "median": 68629,
+      "p75": 68758.0,
+      "max": 68781,
+      "noisy": false
+    },
+    "idle_pss_anon_total_kib": {
+      "n": 5,
+      "min": 28428,
+      "p25": 28436.0,
+      "median": 28448,
+      "p75": 28452.0,
+      "max": 28468,
+      "noisy": false
+    },
+    "idle_wakeups_per_s": {
+      "n": 5,
+      "min": 5.85,
+      "p25": 5.85,
+      "median": 5.86,
+      "p75": 5.89,
+      "max": 5.92,
+      "noisy": false
+    },
+    "idle_process_count": {
+      "n": 5,
+      "min": 10,
+      "p25": 10.0,
+      "median": 10,
+      "p75": 10.0,
+      "max": 10,
+      "noisy": false
+    },
+    "per_process_by_name": {
+      "labwc": {
+        "pss_kib": {
+          "n": 5,
+          "min": 23926,
+          "p25": 23934.0,
+          "median": 23938,
+          "p75": 23951.0,
+          "max": 23957,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "wakeups_per_s": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "python3": {
+        "pss_kib": {
+          "n": 5,
+          "min": 19092,
+          "p25": 19100.0,
+          "median": 19109,
+          "p75": 19133.0,
+          "max": 19157,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.062,
+          "p25": 0.063,
+          "median": 0.064,
+          "p75": 0.065,
+          "max": 0.066,
+          "noisy": false
+        },
+        "wakeups_per_s": {
+          "n": 5,
+          "min": 4.99,
+          "p25": 4.99,
+          "median": 4.99,
+          "p75": 4.99,
+          "max": 4.99,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "riceplate-nativ": {
+        "pss_kib": {
+          "n": 5,
+          "min": 12412,
+          "p25": 12521.0,
+          "median": 12522,
+          "p75": 12681.0,
+          "max": 12730,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.017,
+          "p25": 0.017,
+          "median": 0.018,
+          "p75": 0.019,
+          "max": 0.021,
+          "noisy": false
+        },
+        "wakeups_per_s": {
+          "n": 5,
+          "min": 0.86,
+          "p25": 0.86,
+          "median": 0.87,
+          "p75": 0.9,
+          "max": 0.93,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "mako": {
+        "pss_kib": {
+          "n": 5,
+          "min": 6394,
+          "p25": 6446.0,
+          "median": 6516,
+          "p75": 6524.0,
+          "max": 6552,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "wakeups_per_s": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "swaybg": {
+        "pss_kib": {
+          "n": 5,
+          "min": 3413,
+          "p25": 3444.0,
+          "median": 3450,
+          "p75": 3477.0,
+          "max": 3485,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "wakeups_per_s": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "dbus-daemon": {
+        "pss_kib": {
+          "n": 5,
+          "min": 1352,
+          "p25": 1359.0,
+          "median": 1368,
+          "p75": 1369.0,
+          "max": 1393,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "wakeups_per_s": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "swayidle": {
+        "pss_kib": {
+          "n": 5,
+          "min": 843,
+          "p25": 846.0,
+          "median": 846,
+          "p75": 850.0,
+          "max": 884,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "wakeups_per_s": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "dbus-run-sessio": {
+        "pss_kib": {
+          "n": 5,
+          "min": 546,
+          "p25": 555.0,
+          "median": 556,
+          "p75": 558.0,
+          "max": 561,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "wakeups_per_s": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "sh": {
+        "pss_kib": {
+          "n": 5,
+          "min": 307,
+          "p25": 307.0,
+          "median": 311,
+          "p75": 311.0,
+          "max": 311,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "wakeups_per_s": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      }
+    },
+    "latency_start_ms": {
+      "complete_pooled": null,
+      "complete_p90": null,
+      "per_run_medians": null,
+      "pooled": null,
+      "pooled_p90": null,
+      "trials": 0,
+      "ok": 0,
+      "unstable_baselines": 0,
+      "not_closed_after": 0,
+      "capture_interval_median_ms": null
+    },
+    "latency_tray_volume_ms": {
+      "complete_pooled": null,
+      "complete_p90": null,
+      "per_run_medians": null,
+      "pooled": null,
+      "pooled_p90": null,
+      "trials": 0,
+      "ok": 0,
+      "unstable_baselines": 0,
+      "not_closed_after": 0,
+      "capture_interval_median_ms": null
+    },
+    "latency_taskbar_hover_ms": {
+      "complete_pooled": null,
+      "complete_p90": null,
+      "per_run_medians": null,
+      "pooled": null,
+      "pooled_p90": null,
+      "trials": 0,
+      "ok": 0,
+      "unstable_baselines": 0,
+      "not_closed_after": 0,
+      "capture_interval_median_ms": null
+    }
+  }
+}

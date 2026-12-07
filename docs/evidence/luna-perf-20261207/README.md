@@ -108,13 +108,17 @@ second (voluntary context switches, all threads; main series for PSS and CPU, th
 Things the numbers say, stated plainly:
 
 * The **Python session supervisor wakes exactly 5.0 times per second** in every
-  configuration (the `panel.wait(timeout=0.2)` loop of `_wait_with_idle_guard` in
-  `macrice/de/session.py`, which also runs the health check) and is the largest idle CPU
+  configuration (stated here as the `panel.wait(timeout=0.2)` loop of `_wait_with_idle_guard`;
+  **corrected later the same day: the production login runs the live loop in
+  `macrice/de/session.py`, whose tick is `serve_once`'s `select(timeout=0.2)`; the
+  `panel.wait(0.2)` loop is the non-live fallback**, see "Supervisor wait: before and
+  after") and is the largest idle CPU
   consumer and essentially the only wakeup source apart from RicePlate's 0.3 to 1.4/s.
   The cost is
   tiny (about 0.06 to 0.08 % of one core) but it is resident polling, which the project's
   own rule says to avoid; an event-driven wait there is a candidate change. **Not
-  done and no saving is claimed**; it has not been measured with a change.
+  done at the time of this measurement and no saving was claimed**; it was done and
+  measured later the same day (next section).
 * labwc itself is idle (0.0 % CPU, about 0.1 wakeups/s) in every configuration.
 * On the GPU window path labwc's PSS is **79 MiB instead of 25 MiB** (Pss_Anon 26 vs
   5 MiB, 11 threads vs 2). Which mappings make up the difference (Mesa/EGL driver
@@ -213,6 +217,55 @@ host's X server, which is not counted in it. The Luna session with the GPU rende
 (108.7 MiB) is **larger** than this XFCE helper set (73.7 MiB); the pixman headless
 sessions (62 to 67 MiB) are in the same range. The honest takeaway is only that both are
 a few tens of MiB and far below 1 % of a core when idle.
+
+## Supervisor wait: before and after (7 December 2026, later)
+
+The Python supervisor's 5.0 wakeups per second were replaced by an event-driven wait
+(`macrice/de/supervisor_wait.py`, commit `8362fc14`; design and the list of reasons the old tick
+woke the loop are in roadmap audit item 19). Measured with the same harness, same
+conditions as `headless-full` above (clean `rbci` root, headless pixman, full login path,
+`--settle 10 --window 30`, 5 runs per series), **two series per side, interleaved**
+(before, after, before, after) from two writable checkouts that differ only in the
+supervisor change (before = `1b8156b5`, after = `8362fc14`), the **same
+`riceplate-native` binary** copied into both (SHA-256 prefix `9f8c5f5e`; not the binary of the
+tables above, which was `c2b9aa11`, so compare before and after of this section with each
+other, not with the earlier tables). `--no-interaction`: no latency trials (the probe was
+replaced by an empty stub that is never run). Host as above: `powerprofilesctl` `balanced`,
+governor powersave, not changed; the owner's session was running (load average at run starts 0.0
+to 0.6). Data: `supervisor-wait/{before,after}-{1,2}.json`; `supervisor-wait/summarize.py`
+prints the table below from them.
+
+| median (min to max) of 5 runs | before, series 1 | before, series 2 | after, series 1 | after, series 2 |
+| --- | --- | --- | --- | --- |
+| **supervisor wakeups/s** | **4.99 (4.99 to 4.99)** | 4.99 (4.99 to 4.99) | **0.00 (0.00 to 0.00)** | 0.00 (0.00 to 0.00) |
+| supervisor CPU, % of one core (schedstat) | 0.065 (0.063 to 0.066) | 0.064 (0.062 to 0.066) | 0.000 (0.000 to 0.000) | 0.000 (0.000 to 0.000) |
+| whole session wakeups/s (10 procs) | 5.86 (5.85 to 6.02) | 5.86 (5.85 to 5.92) | 1.50 (1.50 to 1.53) | 1.50 (1.50 to 1.50) |
+| whole session CPU, % of one core | 0.084 (0.081 to 0.098) | 0.082 (0.081 to 0.085) | 0.033 (0.029 to 0.038) | 0.034 (0.028 to 0.039) |
+| supervisor PSS / Pss_Anon, MiB | 18.7 / 14.4 | 18.7 / 14.4 | 19.0 / 14.6 | 19.0 / 14.6 |
+| whole session PSS, MiB | 67.0 (66.8 to 67.1) | 67.0 (66.9 to 67.2) | 67.3 (67.0 to 67.6) | 67.3 (67.1 to 67.5) |
+| taskbar painted, s | 1.087 (1.051 to 1.101) | 1.086 (1.049 to 1.091) | 1.091 (1.080 to 1.111) | 1.100 (1.075 to 1.119) |
+
+* What was measured: in a 30 s idle window after the session settled, the supervisor
+  made no voluntary context switch at all (0.00 per second, in 10 of 10 runs) where it
+  made 4.99 per second before; its schedstat CPU is below the table's resolution (0.000 %)
+  where it was 0.064 to 0.065 %. Whole-session idle CPU fell from about 0.083 % to about
+  0.034 % of one core (about 0.05 points of one core); what remains is mostly RicePlate
+  (1.2 to 1.4 wakeups per second, unchanged) and labwc. Series agree within about 0.003.
+* **A 150 s window** (`supervisor-wait/after-long.json`, one run): the supervisor made
+  0.01 wakeups per second, i.e. about two in 150 s, which is the 60 s safety backstop (it
+  is not a poll); the 30 s windows above are too short to show it.
+* **Cost: about +0.3 MiB PSS** (+0.2 MiB Pss_Anon) in the supervisor (the epoll set,
+  the wakeup pipe and, for the full session, `ctypes` for the clock timer), whole session
+  67.0 to 67.3 MiB. Start-up time is unchanged within the noise (taskbar painted 1.09 to
+  1.10 s against 1.09 s).
+* These are headless pixman, container, CPU-schedstat and context-switch numbers. They
+  say nothing about battery or package power (a context switch is not a measured joule);
+  **no energy saving is claimed**. They do not include the laptop GPU window path or a
+  bare-metal login, which were not re-measured.
+* Not measured: whether the kernel really wakes the clock timer on a suspend/resume of
+  the laptop (the unit tests use a stand-in for the kernel; see item 19); the Waybar-only
+  output watcher against real monitor hotplug (covered by a unit test with a real pipe,
+  not by a smoke).
 
 ## What was NOT measured
 

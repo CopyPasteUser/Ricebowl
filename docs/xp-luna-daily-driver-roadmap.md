@@ -463,7 +463,7 @@ Status (lane R):
   73.7 MiB and 0.50 % (not an equal-function comparison). Findings: **the Python session
   supervisor wakes 5.0 times per second** (`panel.wait(timeout=0.2)` in
   `_wait_with_idle_guard`) and is the top idle consumer and wakeup source (about 0.06 to
-  0.08 % of a core; an event-driven wait is a candidate, not done, no saving claimed);
+  0.08 % of a core; an event-driven wait was done later the same day, see the next entry);
   **labwc on the GPU window path is 79 MiB PSS vs 25 MiB on pixman** (not broken down);
   a read-only checkout without a bytecode cache inflates the supervisor by about 13 MiB
   and the first frame by about 0.2 s (pitfall, kept out of the data). Latency
@@ -480,6 +480,29 @@ Status (lane R):
   applications open, long soak, XFCE latency/startup. Gates: `python3 -m unittest
   tests.test_measure_luna_perf tests.test_measure_luna_startup` (24 pass), `cargo +1.88.0
   clippy --example luna_latency_probe` and `rustfmt --check` clean.
+
+* 2026-12-07 **Supervisor idle wakeups removed (audit item 19): event-driven wait.**
+  `macrice/de/supervisor_wait.py` + `session.py` (live loop and `_wait_with_idle_guard`):
+  one epoll set over pidfds (panel, swayidle/lock watcher, every background child), the
+  signal wakeup fd, the live control socket, the output-watcher pipe, a
+  `CLOCK_REALTIME` timerfd (`TFD_TIMER_CANCEL_ON_SET`, suspend/resume) and the next
+  deadline; a 60 s backstop only repairs a missed notification. Every wake runs the
+  same full pass the tick ran; the reasons the tick woke the loop and the fallback
+  rules are listed in item 19 below. Measured on the headless full path (2 series x 5
+  runs per side, interleaved, same binary, same conditions): supervisor wakeups 4.99/s
+  to 0.00/s (0.01/s in a 150 s window = the backstop), whole-session idle CPU 0.083 to
+  0.034 % of one core, supervisor +0.3 MiB PSS. **No energy saving is claimed** (context
+  switches, not joules). Rollback: `RICEBOWL_DE_SUPERVISOR_POLL=1` (old tick), or revert
+  the commit. Gates: `tests/test_de_supervisor_wait.py` (30 tests: real children,
+  signals, descriptors, fallbacks, the real `shell()` live loop with a real control
+  socket, output debounce and resume plumbing) plus the existing `test_de_session`
+  suite unchanged; local CI subset at `8362fc14` (receipt
+  `docs/evidence/local-ci/8362fc1472a1/`, `complete=false`, 12 PASS: session-unit,
+  session-boot, sg1-window-recovery, sg1-status, native-smoke, luna-hotkeys,
+  portal-crash-recovery, creator-teardown, shared-engine-smoke, luna-balloons-lock,
+  sg4-imported-rices, rust-build). **Open:** a real suspend/resume of the laptop
+  (the kernel's clock-set notification on resume is not exercised here), physical-device
+  checks.
 
 Status (lane U):
 Status (lane U):
@@ -1536,9 +1559,43 @@ guess. Items marked *owner* need a repository-owner decision.
     above); none are repeated here. **Still not measured:** battery and power,
     a bare-metal full-login session (DRM scanout, a second output, HiDPI),
     photon latency, cold-cache startup, real-service state, resident cost with
-    applications open. **Open candidates found:** the Python supervisor's 200 ms
-    poll (5 wakeups/s) and the 79 MiB PSS of labwc on the GPU window path (not
-    broken down). The soak harness is headless and not in any workflow.
+    applications open. **Open candidate found:** the 79 MiB PSS of labwc on the GPU
+    window path (not broken down). **Done 7 December (later):** the Python supervisor's
+    0.2 s tick (5 wakeups/s) is replaced by an event-driven wait,
+    `macrice/de/supervisor_wait.py` (pidfd per child, `signal.set_wakeup_fd` self-pipe,
+    the control socket and the output-watcher pipe, a `CLOCK_REALTIME` timerfd armed
+    with `TFD_TIMER_CANCEL_ON_SET` for suspend/resume, the next debounce/settle
+    deadline as the timeout, and a 60 s backstop that is not a poll). **What the tick
+    used to do** (the production loop is the live loop of `shell()`, whose tick is
+    `serve_once`'s `select(timeout=0.2)`; `_wait_with_idle_guard`'s
+    `panel.wait(timeout=0.2)` is the non-live fallback and ticked the same way): every
+    wake re-ran one idempotent pass, which looked at (1) the shutdown flag set by the
+    SIGTERM/SIGINT handler, (2) the swayidle/lock watcher (death ends the session,
+    never a Waybar rescue), (3) the `CLOCK_BOOTTIME` resume gap and (4) its 1.5 s
+    settle deadline before one Waybar output refresh, (5) the panel's exit status
+    (restart/restore/rescue policy; the compositor-gone grace loop of
+    `_SHUTDOWN_GRACE_TICKS` runs only after a panel exit and keeps its own sleeps),
+    (6) `check_optional_services` (one bounded restart of Mako/Orca/polkit/IME/applets,
+    and reaping of autostart and other background children), (7) the output
+    watcher pipe and its 0.65 s debounce deadline, (8) the control socket
+    (status/apply/restore/refresh-outputs/reload-wallpaper). Each now has a wake
+    source: 1 the wakeup fd (a signal just before the sleep is held in the pipe), 2, 5
+    and 6 a pidfd on the panel, the idle watcher and every `background` child, 3 the
+    clock timerfd (also a clock step; spurious wakes are harmless), 4 and 7 the
+    deadline as the timeout plus the pipe as a descriptor, 8 the listening socket.
+    Compositor-gone detection was never tick-driven (it is judged after the panel
+    exits) and is unchanged. **Fallback to the old 0.2 s code**: no `os.pidfd_open`
+    or it fails, another owner of the signal wakeup fd, not the main thread,
+    `RICEBOWL_DE_SUPERVISOR_POLL=1`, no control-socket descriptor, and per iteration a
+    child without a watchable pid (then the sleep is capped at 0.2 s); if the clock
+    timer cannot be created, only the resume check keeps a 0.2 s tick. Measured
+    (`docs/evidence/luna-perf-20261207/README.md`, "Supervisor wait", headless full
+    path, 2 series x 5 runs per side): supervisor wakeups 4.99/s to 0.00/s, whole
+    session idle CPU about 0.083 % to 0.034 % of one core, +0.3 MiB PSS in the
+    supervisor, start-up unchanged. **Not verified:** that the kernel wakes the clock
+    timer when the laptop actually resumes from suspend (source reading only, the
+    tests use a stand-in), battery or package-power effect, the GPU window path, a
+    bare-metal login. The soak harness is headless and not in any workflow.
 20. **Accessibility (L), measurable parts done in software 6 December.**
     *Contrast:* `tests/test_luna_contrast.py` computes WCAG 2.x ratios from the
     real sources (shipped recipe tokens, `window_chrome.LUNA_THEMERC_VALUES`,
