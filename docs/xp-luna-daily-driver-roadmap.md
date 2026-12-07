@@ -448,6 +448,39 @@ Status (lane R):
   verified: the 0.7.2 pin for these captures, scales other than 1 and 1.5, a
   second output, physical hardware, touch/pen, a screen reader.
 
+* 2026-12-07 **Performance measured (audit item 19): startup, idle PSS/CPU/wakeups,
+  interaction latency, 5 runs per configuration.** New harness
+  `scripts/measure_luna_perf.py` (+ `examples/luna_latency_probe.rs`, a virtual-pointer
+  and wlr-screencopy latency probe; `tests/test_measure_luna_perf.py`), data and method in
+  `docs/evidence/luna-perf-20261207/` (README, four JSON files plus three wakeup series,
+  captures taken only inside the nested compositor). Configurations: headless pixman full
+  login and headless nested in the `rbci` root, and a **nested labwc window on the laptop's X
+  display with the Mesa GLES renderer** (private temporary HOME, autostart off); the
+  owner's running XFCE helpers were sampled read only. Medians of 5 runs: taskbar painted
+  1.09 s (headless full), 0.52 s (headless nested), 0.76 s (GPU window); idle PSS 67.1,
+  62.3 and 108.7 MiB (Pss_Anon 27.8, 23.8, 45.9); idle CPU about 0.08 % of one core
+  (differs about 2x between series: read as "far below 1 %"); XFCE helper set read only
+  73.7 MiB and 0.50 % (not an equal-function comparison). Findings: **the Python session
+  supervisor wakes 5.0 times per second** (`panel.wait(timeout=0.2)` in
+  `_wait_with_idle_guard`) and is the top idle consumer and wakeup source (about 0.06 to
+  0.08 % of a core; an event-driven wait is a candidate, not done, no saving claimed);
+  **labwc on the GPU window path is 79 MiB PSS vs 25 MiB on pixman** (not broken down);
+  a read-only checkout without a bytecode cache inflates the supervisor by about 13 MiB
+  and the first frame by about 0.2 s (pitfall, kept out of the data). Latency
+  (injection to compositor output, one-frame resolution): tray volume popup visible
+  within the first frame in 150/150 trials (about 16 ms); taskbar hover card 516 to
+  520 ms (a deliberate 500 ms delay plus about 15 to 20 ms); **Start 31 ms (headless full,
+  steady) but 43 to 46 ms in four of five runs under host load and 36 to 58 ms on the GPU
+  window, so no single number or nested/pixman difference is established**; the first
+  Start open of a session paints in two steps (about 47 to 66 ms). Host: ThinkPad i7-7600U,
+  power profile `balanced` (unchanged), governor powersave, owner's session running
+  (load 0.0 to 1.0). **Not measured:** battery/power, a bare-metal full-login session
+  (DRM scanout), photon latency, cold-cache startup, real-service state (PipeWire,
+  NetworkManager, UPower, polkit agent, Mint autostart entries), resident cost with
+  applications open, long soak, XFCE latency/startup. Gates: `python3 -m unittest
+  tests.test_measure_luna_perf tests.test_measure_luna_startup` (24 pass), `cargo +1.88.0
+  clippy --example luna_latency_probe` and `rustfmt --check` clean.
+
 Status (lane U):
 Status (lane U):
 
@@ -1492,15 +1525,20 @@ guess. Items marked *owner* need a repository-owner decision.
     configuration; a manager-only removal would strand the components and the
     bundle copy of `components/macbar/uninstall.sh`. Not a small change, so
     it stays open (each component's own `uninstall.sh` works on its own).
-19. **Performance mostly unmeasured (M), harness added 6 December.**
-    `scripts/measure_luna_startup.py` starts the real full-login session under
-    headless labwc and writes a JSON file (host info, method, per-run values,
-    a label that headless numbers are not laptop numbers). One run of 5 is in
-    `docs/evidence/luna-startup-headless-20261206/` (container, pixman, no
-    GPU, other load on the host): see that file for the values; none are
-    repeated here. **Still not measured on the laptop:** startup, idle CPU
-    and PSS on the real session and display, interaction latency, battery.
-    The soak harness is headless and not in any workflow.
+19. **Performance: measured in part, 7 December (M).**
+    `scripts/measure_luna_startup.py` (6 December) starts the real full-login
+    session under headless labwc; `scripts/measure_luna_perf.py` (7 December) adds
+    a nested labwc window on the laptop's X display with the GPU renderer,
+    schedstat CPU, per-process PSS and wakeups, and input-to-output latency for
+    open Start, the tray volume popup and the taskbar hover card, 5 runs each.
+    Values, conditions and the full list of what was not measured are in
+    `docs/evidence/luna-perf-20261207/README.md` (see the 2026-12-07 status line
+    above); none are repeated here. **Still not measured:** battery and power,
+    a bare-metal full-login session (DRM scanout, a second output, HiDPI),
+    photon latency, cold-cache startup, real-service state, resident cost with
+    applications open. **Open candidates found:** the Python supervisor's 200 ms
+    poll (5 wakeups/s) and the 79 MiB PSS of labwc on the GPU window path (not
+    broken down). The soak harness is headless and not in any workflow.
 20. **Accessibility (L), measurable parts done in software 6 December.**
     *Contrast:* `tests/test_luna_contrast.py` computes WCAG 2.x ratios from the
     real sources (shipped recipe tokens, `window_chrome.LUNA_THEMERC_VALUES`,
