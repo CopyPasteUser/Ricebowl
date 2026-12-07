@@ -14,9 +14,14 @@ use std::time::Duration;
 pub const STEPS: u8 = 4;
 pub const STEP_DELAY: Duration = Duration::from_millis(90);
 /// Final opacity (0–255): darkens without hiding the desktop.
-pub const MAX_ALPHA: u8 = 0x70;
-/// Neutral grey before premultiplication.
-const GREY: u8 = 0x60;
+pub const MAX_ALPHA: u8 = 0x78;
+/// Neutral grey before premultiplication. A flat scrim pulls every pixel
+/// toward this grey (desaturating it, as XP does) but cannot darken content
+/// that is already darker than the grey; 0x40 keeps a black or very dark
+/// desktop dark (about 12% grey, measured 0x1e) instead of lifting it to the
+/// 17% grey the earlier 0x60 produced, while a bright desktop drops to
+/// roughly two thirds.
+const GREY: u8 = 0x40;
 
 /// Opacity at `step` (clamped to the final value).
 pub fn alpha(step: u8) -> u8 {

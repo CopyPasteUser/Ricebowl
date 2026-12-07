@@ -241,6 +241,13 @@ before = Image.open(artifact / "xp-luna-turnoff.png").convert("RGB")
 focus = Image.open(artifact / "xp-luna-turnoff-focus.png").convert("RGB")
 nested = Image.open(artifact / "xp-luna-turnoff-nested.png").convert("RGB")
 box = (288, 253, 736, 485)  # the centred 448x232 dialog on 1024x768 (30px panel)
+# The grey scrim (luna_dim.rs) covers the whole output behind the dialog:
+# over the black headless desktop its pixel is a neutral dark grey, never
+# pure black and never tinted. Checked at the top-left corner of both dialogs.
+for shot in (before, nested):
+    corner = shot.getpixel((8, 8))
+    assert corner[0] == corner[1] == corner[2] and 2 <= corner[0] <= 80, \
+        f"screen dim scrim not visible behind the dialog: {corner}"
 moved = sum(p != (0, 0, 0) for p in ImageChops.difference(before.crop(box), focus.crop(box)).getdata())
 assert moved > 200, f"keyboard focus did not repaint the dialog ({moved} px)"
 greyed = sum(p != (0, 0, 0) for p in ImageChops.difference(before.crop(box), nested.crop(box)).getdata())

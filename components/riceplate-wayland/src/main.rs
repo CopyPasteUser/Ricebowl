@@ -1257,6 +1257,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         hovered_widget: None,
         focused_panel: None,
         focused_target: None,
+        panel_ring_stale: false,
         hovered_panel: None,
         pressed_panel: None,
         icon_drag: None,
@@ -1809,6 +1810,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.reload_keyboard_state();
             app.reload_touch_prefs();
             app.apply_luna_options(luna_taskbar::load(), clock_format, &qh);
+        }
+        if std::mem::take(&mut app.panel_ring_stale) {
+            app.request_redraw(&qh);
         }
         app.process_touch_timer(&qh);
         app.process_clipboard_paste(&qh);
@@ -2706,6 +2710,8 @@ struct RicePlate {
     hovered_widget: Option<usize>,
     focused_panel: Option<wl_surface::WlSurface>,
     focused_target: Option<KeyboardTarget>,
+    /// A panel keyboard lease ended: repaint once so its ring disappears.
+    panel_ring_stale: bool,
     // The only interactive taskbar cosmetics, scoped to the originating
     // layer surface so moving between outputs cannot leak hover highlights.
     hovered_panel: Option<(wl_surface::WlSurface, Hit)>,
@@ -3114,6 +3120,18 @@ impl RicePlate {
         self.desktop_keyboard_focus_lease.cancel();
         // The compositor drops this 8px Exclusive surface on dismissal; no
         // background input-grab layer survives an app transition or timeout.
+        // A panel lease also owned the keyboard ring: drop it and repaint once.
+        if matches!(
+            self.desktop_keyboard_focus_layer
+                .as_ref()
+                .map(|layer| &layer.target),
+            Some(DesktopFocusTarget::Panel(_))
+        ) {
+            if self.focused_panel.is_none() {
+                self.focused_target = None;
+            }
+            self.panel_ring_stale = true;
+        }
         self.desktop_keyboard_focus_layer = None;
     }
 
@@ -8897,6 +8915,9 @@ impl RicePlate {
                 } else {
                     self.task_offset = next;
                 }
+                if std::env::var("RICEBOWL_DE_TRACE_FOCUS").as_deref() == Ok("1") {
+                    eprintln!("RicePlate: panel key step target={:?}", self.focused_target);
+                }
                 self.request_redraw(qh);
                 self.sync_task_preview(mirror, qh);
             }
@@ -9493,16 +9514,10 @@ impl RicePlate {
         let paint_started = self.trace_frames.then(Instant::now);
         let groups = self.grouped_tasks();
         self.cached_task_group_count = groups.len();
-        let selected = if self.focused_panel.as_ref()
-            == self
-                .mirrors
-                .get(index)
-                .map(|mirror| mirror.surface.wl_surface())
-        {
-            self.focused_target
-        } else {
-            None
-        };
+        let selected = self
+            .mirrors
+            .get(index)
+            .and_then(|mirror| self.panel_keyboard_selection(mirror.surface.wl_surface()));
         let visual = self
             .mirrors
             .get(index)
@@ -13421,6 +13436,22 @@ impl RicePlate {
         }
     }
 
+    /// The keyboard-selected taskbar control to ring on `surface`. A panel
+    /// keyboard lease (click on neutral taskbar space) only borrows
+    /// `focused_panel` while one key is handled, so a redraw deferred by the
+    /// frame throttle used to lose the ring from the second Tab on: the lease
+    /// itself also owns the selection.
+    fn panel_keyboard_selection(&self, surface: &wl_surface::WlSurface) -> Option<KeyboardTarget> {
+        let leased = self.desktop_keyboard_focus_layer.as_ref().is_some_and(
+            |focus| matches!(&focus.target, DesktopFocusTarget::Panel(panel) if panel == surface),
+        );
+        if self.focused_panel.as_ref() == Some(surface) || leased {
+            self.focused_target
+        } else {
+            None
+        }
+    }
+
     fn request_redraw(&mut self, qh: &QueueHandle<Self>) {
         if self.frame.invalidate() {
             self.redraw(qh);
@@ -13472,11 +13503,7 @@ impl RicePlate {
         let height = self.height;
         let groups = self.grouped_tasks();
         self.cached_task_group_count = groups.len();
-        let selected = if self.focused_panel.as_ref() == Some(self.layer.wl_surface()) {
-            self.focused_target
-        } else {
-            None
-        };
+        let selected = self.panel_keyboard_selection(self.layer.wl_surface());
         let surface = self.layer.wl_surface();
         let visual = self.panel_pointer_visual(surface);
         let plan = self.surface_scales.prepare(surface, (width, height));
@@ -13610,6 +13637,38 @@ fn paint_panel_pointer(
     let layout = recipe::layout(style, width, groups.len());
     panel_chrome::background(canvas, width, height, style, &layout);
     for placed in layout {
+        // Keyboard focus on a status icon or the clock (Tab reaches them and
+        // Enter opens their card) needs a visible ring like every other
+        // control. Luna only: other recipes keep their historical pixels.
+        let status_focused = style.id == "xp-luna-columns"
+            && match placed.widget {
+                Widget::Network
+                | Widget::Audio
+                | Widget::Battery
+                | Widget::Bluetooth
+                | Widget::Keyboard
+                | Widget::Notifications => {
+                    selected == Some(KeyboardTarget::Status(placed.widget))
+                        && !(placed.widget == Widget::Bluetooth
+                            && status.bluetooth == system_status::BluetoothRadio::Unavailable)
+                }
+                Widget::Clock => selected == Some(KeyboardTarget::Clock),
+                _ => false,
+            };
+        if status_focused {
+            paint_focus_border(
+                canvas,
+                width,
+                height,
+                placed.x,
+                placed.width,
+                if style.focus != 0 {
+                    style.focus
+                } else {
+                    style.foreground
+                },
+            );
+        }
         match placed.widget {
             Widget::Launcher => {
                 let luna_start = style.id == "xp-luna-columns" && style.launcher.is_some();
@@ -16132,6 +16191,77 @@ fn luna_dialog_primary_label(kind: luna_dialog::Kind) -> &'static str {
     }
 }
 
+/// The title-bar close box of a native dialog, with its own hover/pressed
+/// state (`Hit::Close`).
+fn paint_dialog_close(canvas: &mut [u8], w: u32, h: u32, state: &luna_dialog::State) {
+    let over = state.hover == Some(luna_dialog::Hit::Close);
+    let visual = if over && state.pressed == Some(luna_dialog::Hit::Close) {
+        panel_chrome::ButtonVisual::Pressed
+    } else if over {
+        panel_chrome::ButtonVisual::Hovered
+    } else {
+        panel_chrome::ButtonVisual::Normal
+    };
+    luna_chrome::dialog_close_box(canvas, w, h, (415, 9), visual);
+}
+
+/// One cream dialog button with the shared state set (default, hover, pressed,
+/// keyboard focus, disabled) and its centred label. `hit` is the region the
+/// pointer state is compared with; `flags` is (enabled, default, focused).
+#[allow(clippy::too_many_arguments)]
+fn paint_dialog_button(
+    canvas: &mut [u8],
+    (w, h): (u32, u32),
+    rect: (u32, u32, u32, u32),
+    label: &str,
+    style: &PanelStyle,
+    state: &luna_dialog::State,
+    hit: luna_dialog::Hit,
+    flags: (bool, bool, bool),
+) {
+    let (enabled, default, focused) = flags;
+    let hovered = state.hover == Some(hit);
+    let visual = if !enabled {
+        panel_chrome::ButtonVisual::Normal
+    } else if hovered && state.pressed == Some(hit) {
+        panel_chrome::ButtonVisual::Pressed
+    } else if hovered {
+        panel_chrome::ButtonVisual::Hovered
+    } else {
+        panel_chrome::ButtonVisual::Normal
+    };
+    luna_chrome::dialog_button(
+        canvas,
+        w,
+        h,
+        rect,
+        luna_chrome::DialogButton {
+            visual,
+            default,
+            focused,
+            enabled,
+        },
+    );
+    let (x, y, bw, _) = rect;
+    let nudge = u32::from(visual == panel_chrome::ButtonVisual::Pressed);
+    let tx = x + bw.saturating_sub(luna_dialog_text_width(style, label)) / 2 + nudge;
+    let ty = y + 10 + nudge;
+    if !enabled {
+        // XP's embossed disabled text: a white copy one pixel down-right.
+        draw_rice_text(canvas, w, h, tx + 1, ty + 1, label, 0xffff_ffff, style);
+    }
+    draw_rice_text(
+        canvas,
+        w,
+        h,
+        tx,
+        ty,
+        label,
+        luna_chrome::dialog_button_ink(enabled),
+        style,
+    );
+}
+
 /// Original XP-style session dialog: dark blue title and button bands, a
 /// lighter blue body and three (or one) large hand-painted buttons. No
 /// Microsoft artwork. Disabled buttons are grey and say why below.
@@ -16157,8 +16287,7 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
         0xffff_ffff,
         style,
     );
-    fill_rounded_rect(canvas, w, h, 414, 9, 24, 23, 3, 0xffd8_4039);
-    draw_rice_text(canvas, w, h, 422, 16, "x", 0xffff_ffff, style);
+    paint_dialog_close(canvas, w, h, state);
     let choices = state.choices();
     if state.kind == luna_dialog::Kind::CloseApps {
         // P0-4: the programs that did not close when asked, as a plain list.
@@ -16185,26 +16314,15 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
                 style,
             );
         }
-        let shade = if state.hover == Some(Hit::Choice(0)) {
-            0xffff_fdf2
-        } else {
-            0xfff1_eee2
-        };
-        let end_x = luna_dialog::END_NOW_X as u32;
-        if state.focus == 0 {
-            fill_rounded_rect(canvas, w, h, end_x - 3, 185, 88, 36, 4, 0xffff_ffff);
-        }
-        fill_rounded_rect(canvas, w, h, end_x, 188, 82, 30, 3, 0xff00_3c74);
-        fill_rounded_rect(canvas, w, h, end_x + 1, 189, 80, 28, 3, shade);
-        draw_rice_text(
+        paint_dialog_button(
             canvas,
-            w,
-            h,
-            end_x + 12,
-            198,
+            (w, h),
+            (luna_dialog::END_NOW_X as u32, 188, 82, 30),
             ui_language::t("End Now"),
-            0xff10_2849,
             style,
+            state,
+            Hit::Choice(0),
+            (true, state.focus == 0, state.focus == 0),
         );
     }
     for (index, &choice) in choices.iter().enumerate() {
@@ -16221,56 +16339,82 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
             Choice::TurnOff => 0xffd2_4a26,
             _ => 0xff3a_a038,
         };
+        // Same state set as the cream buttons: hover lightens, pressed
+        // darkens and nudges the glyph, keyboard focus is a white halo,
+        // disabled is flat grey. Anti-aliased like the taskbar art.
         let hovered = state.hover == Some(Hit::Choice(index as u8)) && usable;
+        let pressed = hovered && state.pressed == Some(Hit::Choice(index as u8));
+        let face = if pressed {
+            menu_chrome::blend(tint, 0xff10_2849, 70)
+        } else if hovered {
+            menu_chrome::blend(tint, 0xffff_ffff, 70)
+        } else {
+            tint
+        };
+        let (fx, fy) = (x as f32, y as f32);
+        let flat = |color: u32| [(0.0, color), (1.0, color)];
         if state.focus == index {
-            fill_rounded_rect(canvas, w, h, x - 4, y - 4, 56, 56, 12, 0xffff_ffff);
+            luna_chrome::shape(
+                canvas,
+                w,
+                h,
+                (fx - 4.0, fy - 4.0, 56.0, 56.0),
+                luna_chrome::Corners::uniform(12.0),
+                &flat(0xffff_ffff),
+                1.0,
+            );
         }
-        fill_rounded_rect(canvas, w, h, x - 1, y - 1, 50, 50, 10, 0xff1b_3f8f);
-        fill_rounded_rect(
+        luna_chrome::shape(
             canvas,
             w,
             h,
-            x,
-            y,
-            48,
-            48,
-            9,
-            if hovered {
-                menu_chrome::blend(tint, 0xffff_ffff, 70)
-            } else {
-                tint
-            },
+            (fx - 1.0, fy - 1.0, 50.0, 50.0),
+            luna_chrome::Corners::uniform(10.0),
+            &flat(0xff1b_3f8f),
+            1.0,
         );
-        fill_rect(
+        luna_chrome::shape(
             canvas,
             w,
             h,
-            x + 6,
-            y + 3,
-            36,
-            2,
-            menu_chrome::blend(tint, 0xffff_ffff, 140),
+            (fx, fy, 48.0, 48.0),
+            luna_chrome::Corners::uniform(9.0),
+            &flat(face),
+            1.0,
         );
+        if !pressed {
+            fill_rect(
+                canvas,
+                w,
+                h,
+                x + 6,
+                y + 3,
+                36,
+                2,
+                menu_chrome::blend(tint, 0xffff_ffff, 140),
+            );
+        }
+        let (x, y) = (x + u32::from(pressed), y + u32::from(pressed));
         // Simple original glyphs: power ring + bar, restart arrow, key.
         let ink = if usable { 0xffff_ffff } else { 0xffd6_dcea };
         match choice {
             Choice::LogOff => {
                 fill_rounded_rect(canvas, w, h, x + 10, y + 14, 16, 16, 8, ink);
-                fill_rounded_rect(canvas, w, h, x + 14, y + 18, 8, 8, 4, tint);
+                fill_rounded_rect(canvas, w, h, x + 14, y + 18, 8, 8, 4, face);
                 fill_rect(canvas, w, h, x + 25, y + 21, 14, 3, ink);
                 fill_rect(canvas, w, h, x + 33, y + 24, 3, 6, ink);
             }
             Choice::Restart => {
                 fill_rounded_rect(canvas, w, h, x + 11, y + 11, 26, 26, 13, ink);
-                fill_rounded_rect(canvas, w, h, x + 15, y + 15, 18, 18, 9, tint);
-                fill_rect(canvas, w, h, x + 24, y + 9, 12, 10, tint);
+                fill_rounded_rect(canvas, w, h, x + 15, y + 15, 18, 18, 9, face);
+                fill_rect(canvas, w, h, x + 24, y + 9, 12, 10, face);
                 fill_rect(canvas, w, h, x + 27, y + 9, 9, 3, ink);
                 fill_rect(canvas, w, h, x + 33, y + 9, 3, 9, ink);
             }
             _ => {
                 fill_rounded_rect(canvas, w, h, x + 11, y + 12, 26, 26, 13, ink);
-                fill_rounded_rect(canvas, w, h, x + 15, y + 16, 18, 18, 9, tint);
-                fill_rect(canvas, w, h, x + 20, y + 8, 8, 14, tint);
+                fill_rounded_rect(canvas, w, h, x + 15, y + 16, 18, 18, 9, face);
+                fill_rect(canvas, w, h, x + 20, y + 8, 8, 14, face);
                 fill_rect(canvas, w, h, x + 22, y + 8, 4, 16, ink);
             }
         }
@@ -16308,27 +16452,15 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
         style,
     );
     let cancel = choices.len() - 1;
-    let shade = if state.pressed == Some(Hit::Cancel) {
-        0xffc9_c4b0
-    } else if state.hover == Some(Hit::Cancel) {
-        0xffff_fdf2
-    } else {
-        0xfff1_eee2
-    };
-    if state.focus == cancel {
-        fill_rounded_rect(canvas, w, h, 343, 185, 84, 36, 4, 0xffff_ffff);
-    }
-    fill_rounded_rect(canvas, w, h, 346, 188, 78, 30, 3, 0xff00_3c74);
-    fill_rounded_rect(canvas, w, h, 347, 189, 76, 28, 3, shade);
-    draw_rice_text(
+    paint_dialog_button(
         canvas,
-        w,
-        h,
-        358,
-        198,
+        (w, h),
+        (346, 188, 78, 30),
         ui_language::t("Cancel"),
-        0xff10_2849,
         style,
+        state,
+        Hit::Cancel,
+        (true, state.focus == cancel, state.focus == cancel),
     );
 }
 
@@ -16361,8 +16493,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
         0xffff_ffff,
         style,
     );
-    fill_rounded_rect(canvas, w, h, 414, 9, 24, 23, 3, 0xffd8_4039);
-    draw_rice_text(canvas, w, h, 422, 16, "x", 0xffff_ffff, style);
+    paint_dialog_close(canvas, w, h, state);
 
     match state.kind {
         luna_dialog::Kind::Run | luna_dialog::Kind::FileRename => {
@@ -16377,7 +16508,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 w,
                 h,
                 118,
-                68,
+                62,
                 if state.kind == luna_dialog::Kind::Run {
                     ui_language::t("Type a program name, or a folder or document path,")
                 } else {
@@ -16391,7 +16522,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 w,
                 h,
                 118,
-                87,
+                79,
                 if state.kind == luna_dialog::Kind::Run {
                     ui_language::t("and RiceBowl will open it for you.")
                 } else {
@@ -16405,7 +16536,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 w,
                 h,
                 118,
-                104,
+                96,
                 if state.kind == luna_dialog::Kind::Run {
                     ui_language::t("Open:")
                 } else {
@@ -16540,31 +16671,19 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
     }
     if state.kind == luna_dialog::Kind::Run {
         // P2-3: Browse... is drawn greyed (never fake) without a chooser.
-        let x = luna_dialog::BROWSE_X as u32;
-        let label = ui_language::t("Browse...");
-        let usable = state.browse_reason().is_none();
-        let shade = if !usable {
-            0xff8d_9bb5
-        } else if state.pressed == Some(luna_dialog::Hit::Browse) {
-            0xff1e_4d9a
-        } else if state.hover == Some(luna_dialog::Hit::Browse) {
-            0xff4e_8ddd
-        } else {
-            0xff37_6bbd
-        };
-        fill_rounded_rect(canvas, w, h, x, 188, 78, 30, 3, shade);
-        fill_rect(canvas, w, h, x + 3, 190, 72, 1, 0xffc3_dffb);
-        draw_rice_text(
+        paint_dialog_button(
             canvas,
-            w,
-            h,
-            x + 78_u32.saturating_sub(luna_dialog_text_width(style, label)) / 2,
-            198,
-            label,
-            if usable { 0xffff_ffff } else { 0xffe8_eefc },
+            (w, h),
+            (luna_dialog::BROWSE_X as u32, 188, 78, 30),
+            ui_language::t("Browse..."),
             style,
+            state,
+            luna_dialog::Hit::Browse,
+            (state.browse_reason().is_none(), false, false),
         );
     }
+    // The text field owns the keyboard in Run and Rename, so the accept
+    // button is the default button (Enter) and carries the blue ring.
     let primary = luna_dialog_primary_label(state.kind);
     for (x, label, hit) in [
         (260, primary, luna_dialog::Hit::Accept),
@@ -16573,24 +16692,15 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
         if state.kind == luna_dialog::Kind::Help && hit == luna_dialog::Hit::Cancel {
             continue;
         }
-        let shade = if state.pressed == Some(hit) {
-            0xff1e_4d9a
-        } else if state.hover == Some(hit) {
-            0xff4e_8ddd
-        } else {
-            0xff37_6bbd
-        };
-        fill_rounded_rect(canvas, w, h, x, 188, 78, 30, 3, shade);
-        fill_rect(canvas, w, h, x + 3, 190, 72, 1, 0xffc3_dffb);
-        draw_rice_text(
+        paint_dialog_button(
             canvas,
-            w,
-            h,
-            x + 78_u32.saturating_sub(luna_dialog_text_width(style, label)) / 2,
-            198,
+            (w, h),
+            (x, 188, 78, 30),
             label,
-            0xffff_ffff,
             style,
+            state,
+            hit,
+            (true, hit == luna_dialog::Hit::Accept, false),
         );
     }
 }
@@ -19960,7 +20070,9 @@ impl RicePlate {
                         self.apply_session_outcome(outcome);
                     }
                     Some(luna_dialog::Hit::Accept) => self.execute_luna_dialog(qh),
-                    Some(luna_dialog::Hit::Cancel) => self.close_luna_dialog(),
+                    Some(luna_dialog::Hit::Cancel | luna_dialog::Hit::Close) => {
+                        self.close_luna_dialog()
+                    }
                     Some(luna_dialog::Hit::Browse) => self.browse_run(),
                     Some(luna_dialog::Hit::Input) => {
                         // The cursor follows the real painted glyph advances.
@@ -23996,6 +24108,77 @@ mod tests {
     }
 
     #[test]
+    fn luna_keyboard_focus_rings_status_icons_and_the_clock() {
+        let style = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        let width = 1366;
+        let status = SystemStatus {
+            network: system_status::Network::Global,
+            audio: Audio::Volume(45),
+            wifi: system_status::WifiRadio::Enabled,
+            bluetooth: system_status::BluetoothRadio::Unavailable,
+            muted_level: None,
+        };
+        let render = |selected| {
+            let mut pixels = vec![0; (width * style.height * 4) as usize];
+            paint_panel_pointer(
+                &mut pixels,
+                width,
+                style.height,
+                &style,
+                &[],
+                "10:30",
+                &PowerStatus::NotPresent,
+                &status,
+                &tray::State::default(),
+                0,
+                selected,
+                None,
+                None,
+                true,
+                PanelPointerVisual::default(),
+            );
+            pixels
+        };
+        let idle = render(None);
+        let layout = recipe::layout(&style, width, 0);
+        // The ring is the style's focus colour on the cell's top edge.
+        let ring = |frame: &[u8], x: u32| {
+            let at = ((2 * width + x) * 4) as usize;
+            u32::from_le_bytes(frame[at..at + 4].try_into().unwrap())
+        };
+        let mut checked = 0;
+        for item in layout.iter().filter(|item| {
+            matches!(
+                item.widget,
+                Widget::Network | Widget::Audio | Widget::Battery | Widget::Clock
+            )
+        }) {
+            let target = if item.widget == Widget::Clock {
+                KeyboardTarget::Clock
+            } else {
+                KeyboardTarget::Status(item.widget)
+            };
+            let focused = render(Some(target));
+            let x = item.x + item.width / 2;
+            assert_eq!(
+                ring(&focused, x),
+                style.focus | 0xff00_0000,
+                "{:?}",
+                item.widget
+            );
+            assert_ne!(ring(&idle, x), ring(&focused, x), "{:?}", item.widget);
+            // Only that cell changes: the Start button is untouched.
+            assert_eq!(ring(&idle, 10), ring(&focused, 10));
+            checked += 1;
+        }
+        assert_eq!(checked, 4);
+    }
+
+    #[test]
     fn desktop_action_widgets_have_visible_focus_hover_disabled_and_existing_status_parity() {
         let style = recipe::parse(
             include_str!("../../../tests/fixtures/riceplate-desktop-actions-v9.json"),
@@ -24955,8 +25138,13 @@ mod tests {
         assert_ne!(run, help);
         assert_ne!(run, error);
         assert_eq!(&run[..4], &0xff1a_439c_u32.to_le_bytes());
-        let at = ((luna_dialog::WIDTH * 17 + 418) * 4) as usize;
-        assert_eq!(&run[at..at + 4], &0xffd8_4039_u32.to_le_bytes());
+        // The close box is a red-orange face (not a lowercase "x" on a flat
+        // square): a face pixel is strongly red, the glyph centre is white.
+        let at = ((luna_dialog::WIDTH * 12 + 418) * 4) as usize;
+        let (blue, red) = (run[at], run[at + 2]);
+        assert!(red > 180 && red > blue + 60, "close face {red} {blue}");
+        let centre = ((luna_dialog::WIDTH * 20 + 426) * 4) as usize;
+        assert_eq!(&run[centre..centre + 3], &[255, 255, 255]);
         let mut text = luna_dialog::State::new(luna_dialog::Kind::Run);
         for ch in "foot -e true".chars() {
             assert!(text.enter(&ch.to_string()));
@@ -24964,6 +25152,64 @@ mod tests {
         let mut typed = vec![0_u8; size];
         paint_luna_dialog(&mut typed, &style, &text);
         assert_ne!(typed, run);
+    }
+
+    #[test]
+    fn dialog_buttons_and_close_box_have_consistent_visible_states() {
+        use luna_dialog::{Hit, Kind, State};
+        let style = recipe::parse(
+            include_str!("../../../examples/wayland/xp-luna-columns.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        let size = (luna_dialog::WIDTH * luna_dialog::HEIGHT * 4) as usize;
+        let paint = |state: &State| {
+            let mut canvas = vec![0_u8; size];
+            paint_luna_dialog(&mut canvas, &style, state);
+            canvas
+        };
+        for kind in [Kind::Run, Kind::TurnOff] {
+            let mut cases: Vec<(&str, Option<Hit>, Option<Hit>)> = vec![
+                ("idle", None, None),
+                ("hover-close", Some(Hit::Close), None),
+                ("press-close", Some(Hit::Close), Some(Hit::Close)),
+                ("hover-cancel", Some(Hit::Cancel), None),
+                ("press-cancel", Some(Hit::Cancel), Some(Hit::Cancel)),
+            ];
+            if kind == Kind::Run {
+                cases.push(("hover-ok", Some(Hit::Accept), None));
+                cases.push(("press-ok", Some(Hit::Accept), Some(Hit::Accept)));
+            } else {
+                cases.push(("hover-stand-by", Some(Hit::Choice(0)), None));
+                cases.push(("press-stand-by", Some(Hit::Choice(0)), Some(Hit::Choice(0))));
+            }
+            let frames: Vec<Vec<u8>> = cases
+                .iter()
+                .map(|&(_, hover, pressed)| {
+                    let mut state = State::new(kind);
+                    // Real logind answers: a loading button never reacts.
+                    state.set_power(luna_dialog::Power::all(luna_dialog::Avail::Enabled));
+                    state.hover = hover;
+                    state.pressed = pressed;
+                    paint(&state)
+                })
+                .collect();
+            for (i, a) in frames.iter().enumerate() {
+                for (j, b) in frames.iter().enumerate().skip(i + 1) {
+                    assert!(a != b, "{kind:?}: {} == {}", cases[i].0, cases[j].0);
+                }
+            }
+        }
+        // The close box reacts alone: hovering it must not light up Cancel.
+        let idle = paint(&State::new(Kind::TurnOff));
+        let mut over_close = State::new(Kind::TurnOff);
+        over_close.hover = Some(Hit::Close);
+        let close = paint(&over_close);
+        let stride = (luna_dialog::WIDTH * 4) as usize;
+        for y in 188..218_usize {
+            let (a, b) = (y * stride + 346 * 4, y * stride + 424 * 4);
+            assert_eq!(idle[a..b], close[a..b], "row {y}");
+        }
     }
 
     #[test]

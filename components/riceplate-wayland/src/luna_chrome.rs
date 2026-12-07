@@ -853,10 +853,10 @@ pub fn task_button(
         ]
     } else if pressed && hovered {
         [
-            (0.0, 0xff23_58c4),
-            (0.22, 0xff2a_63d2),
-            (0.8, 0xff36_70dc),
-            (1.0, 0xff3b_77e2),
+            (0.0, 0xff2c_62d0),
+            (0.22, 0xff35_6fde),
+            (0.8, 0xff45_82ea),
+            (1.0, 0xff4b_89f0),
         ]
     } else if pressed {
         [
@@ -916,6 +916,199 @@ pub fn task_button(
                 &flat(0xff10_3892),
                 1.0,
             );
+        }
+    }
+}
+
+/// Logical size of the dialog close box (title-bar "X").
+pub const DIALOG_CLOSE_SIZE: u32 = 22;
+
+/// The close box of a native Luna dialog: a white-edged red-orange rounded
+/// square with an anti-aliased white X (two diagonal strokes), a lighter face
+/// on hover and a darker, 1 px shifted one while pressed. Original art: only
+/// rounded rectangles and two line segments, no system glyph or bitmap. The
+/// hit rectangle is owned by `luna_dialog::hit` (`Hit::Close`).
+pub fn dialog_close_box(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    (x, y): (u32, u32),
+    visual: ButtonVisual,
+) {
+    let size = DIALOG_CLOSE_SIZE as f32;
+    let (fx, fy) = (x as f32, y as f32);
+    let pressed = visual == ButtonVisual::Pressed;
+    let face: [(f32, u32); 3] = match visual {
+        ButtonVisual::Pressed => [(0.0, 0xff9a_2a12), (0.5, 0xffb6_3c20), (1.0, 0xffcb_5234)],
+        ButtonVisual::Hovered => [(0.0, 0xfff4_a07e), (0.5, 0xffe8_6a46), (1.0, 0xffd1_4a28)],
+        ButtonVisual::Normal => [(0.0, 0xffe9_805c), (0.5, 0xffd2_4a2a), (1.0, 0xffb3_3118)],
+    };
+    shape(
+        canvas,
+        width,
+        height,
+        (fx, fy, size, size),
+        Corners::uniform(4.0),
+        &flat(0xfff2_f6ff),
+        1.0,
+    );
+    shape(
+        canvas,
+        width,
+        height,
+        (fx + 1.0, fy + 1.0, size - 2.0, size - 2.0),
+        Corners::uniform(3.0),
+        &face,
+        1.0,
+    );
+    if !pressed {
+        // Soft upper gloss.
+        shape(
+            canvas,
+            width,
+            height,
+            (fx + 2.0, fy + 2.0, size - 4.0, size * 0.36),
+            Corners::uniform(2.0),
+            &[(0.0, 0xffff_ffff), (1.0, 0xffff_c8b4)],
+            0.28,
+        );
+    }
+    let shift = if pressed { 1.0 } else { 0.0 };
+    let (a, b) = (5.5 + shift, 16.5 + shift);
+    let strokes = move |cx: f32, cy: f32| {
+        let (ox, oy) = (fx + cx, fy + cy);
+        let first = segment(ox, oy, (fx + a, fy + a), (fx + b, fy + b), 1.2);
+        let second = segment(ox, oy, (fx + b, fy + a), (fx + a, fy + b), 1.2);
+        first.min(second)
+    };
+    let area = (fx + 2.0, fy + 2.0, fx + size - 2.0, fy + size - 2.0);
+    let ink = |color: u32| move |_: f32, _: f32| gradient(&flat(color), 0.0);
+    // A faint dark under-stroke, then the white X.
+    sdf_fill(
+        canvas,
+        width,
+        height,
+        area,
+        |px, py| strokes(px - fx - 0.6, py - fy - 0.7),
+        ink(0xff7a_1a08),
+        0.45,
+    );
+    sdf_fill(
+        canvas,
+        width,
+        height,
+        area,
+        |px, py| strokes(px - fx, py - fy),
+        ink(0xffff_ffff),
+        1.0,
+    );
+}
+
+/// Paint state of one native Luna dialog button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DialogButton {
+    pub visual: ButtonVisual,
+    /// The button Enter activates: a blue inner ring (XP default button).
+    pub default: bool,
+    /// Keyboard focus: a dotted focus rectangle inside the face.
+    pub focused: bool,
+    /// A disabled button is flat and grey and never shows hover or pressed.
+    pub enabled: bool,
+}
+
+/// Ink for a dialog button label (the caller draws the text).
+pub fn dialog_button_ink(enabled: bool) -> u32 {
+    if enabled {
+        0xff10_2849
+    } else {
+        0xff9a_9788
+    }
+}
+
+/// One cream XP-style dialog button with the five consistent states:
+/// default (blue ring), hover (amber ring), pressed (sunken), keyboard focus
+/// (dotted rectangle) and disabled (flat, grey). `rect` is logical.
+pub fn dialog_button(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    (x, y, w, h): (u32, u32, u32, u32),
+    state: DialogButton,
+) {
+    if w < 12 || h < 12 {
+        return;
+    }
+    let (fx, fy, fw, fh) = (x as f32, y as f32, w as f32, h as f32);
+    let visual = if state.enabled {
+        state.visual
+    } else {
+        ButtonVisual::Normal
+    };
+    let border = if state.enabled {
+        0xff00_3c74
+    } else {
+        0xffa9_a79a
+    };
+    shape(
+        canvas,
+        width,
+        height,
+        (fx, fy, fw, fh),
+        Corners::uniform(3.5),
+        &flat(border),
+        1.0,
+    );
+    let ring = match visual {
+        ButtonVisual::Hovered if state.enabled => Some(0xfff0_b840),
+        ButtonVisual::Pressed => None,
+        _ if state.default && state.enabled => Some(0xff3d_74d8),
+        _ => None,
+    };
+    let mut inset = 1.0;
+    if let Some(color) = ring {
+        shape(
+            canvas,
+            width,
+            height,
+            (fx + 1.0, fy + 1.0, fw - 2.0, fh - 2.0),
+            Corners::uniform(2.5),
+            &flat(color),
+            1.0,
+        );
+        inset = 3.0;
+    }
+    let body: &[(f32, u32)] = if !state.enabled {
+        &[(0.0, 0xfff4_f2e8), (1.0, 0xfff4_f2e8)]
+    } else if visual == ButtonVisual::Pressed {
+        &[(0.0, 0xffd2_cdb9), (0.2, 0xffdd_d9c8), (1.0, 0xffe9_e6d6)]
+    } else {
+        &[
+            (0.0, 0xffff_ffff),
+            (0.12, 0xfffd_fcf6),
+            (0.8, 0xffec_e9d8),
+            (1.0, 0xffd6_d1bf),
+        ]
+    };
+    shape(
+        canvas,
+        width,
+        height,
+        (fx + inset, fy + inset, fw - 2.0 * inset, fh - 2.0 * inset),
+        Corners::uniform(2.0),
+        body,
+        1.0,
+    );
+    if state.focused && state.enabled && w > 16 && h > 16 {
+        // XP dotted focus rectangle, one logical pixel on, one off.
+        let (rx, ry, rw, rh) = (x + 4, y + 4, w - 8, h - 8);
+        let dot = 0xff10_2849;
+        for dx in (0..rw).step_by(2) {
+            crate::raster::fill_rect(canvas, width, height, rx + dx, ry, 1, 1, dot);
+            crate::raster::fill_rect(canvas, width, height, rx + dx, ry + rh - 1, 1, 1, dot);
+        }
+        for dy in (0..rh).step_by(2) {
+            crate::raster::fill_rect(canvas, width, height, rx, ry + dy, 1, 1, dot);
+            crate::raster::fill_rect(canvas, width, height, rx + rw - 1, ry + dy, 1, 1, dot);
         }
     }
 }
@@ -1199,6 +1392,136 @@ mod tests {
         assert!(dark >= 5 && light >= 5, "{dark} {light}");
         // Dotted, not a solid rule: some rows of the column are untouched.
         assert!(dark < (h as usize) / 2);
+    }
+
+    fn dialog_blank(w: u32, h: u32) -> Vec<u8> {
+        let mut canvas = vec![0_u8; (w * h * 4) as usize];
+        for pixel in canvas.chunks_exact_mut(4) {
+            pixel.copy_from_slice(&0xff00_2a8c_u32.to_le_bytes());
+        }
+        canvas
+    }
+
+    #[test]
+    fn dialog_close_box_draws_a_white_x_in_a_red_square_with_three_states() {
+        let (w, h) = (40_u32, 40_u32);
+        let paint = |visual| {
+            let mut c = dialog_blank(w, h);
+            dialog_close_box(&mut c, w, h, (6, 6), visual);
+            c
+        };
+        let (normal, hover, pressed) = (
+            paint(ButtonVisual::Normal),
+            paint(ButtonVisual::Hovered),
+            paint(ButtonVisual::Pressed),
+        );
+        // Box spans 6..28; the centre of both diagonals is white ink, the
+        // off-diagonal points of the face are red, not white.
+        let centre = px(&normal, w, 17, 17);
+        assert!(centre.iter().all(|&c| c > 235), "{centre:?}");
+        for (x, y) in [(11, 11), (22, 22), (22, 11), (11, 22)] {
+            let on = px(&normal, w, x, y);
+            assert!(on.iter().all(|&c| c > 200), "{x},{y} {on:?}");
+        }
+        for (x, y) in [(17, 10), (10, 17), (17, 24), (24, 17)] {
+            let off = px(&normal, w, x, y);
+            assert!(
+                off[0] > off[1] + 60 && off[0] > off[2] + 60,
+                "{x},{y} {off:?}"
+            );
+        }
+        // A lowercase "x" glyph would not reach the 5 px inset of the box.
+        let corner = px(&normal, w, 11, 11);
+        assert!(corner.iter().all(|&c| c > 200));
+        // Hover is lighter, pressed is darker; none leaks outside the box.
+        let face = |c: &[u8]| px(c, w, 17, 9);
+        assert!(face(&hover)[1] > face(&normal)[1] + 10);
+        assert!(face(&pressed)[1] + 10 < face(&normal)[1]);
+        assert_eq!(px(&normal, w, 3, 3), px(&dialog_blank(1, 1), 1, 0, 0));
+        assert_eq!(px(&normal, w, 31, 31), px(&dialog_blank(1, 1), 1, 0, 0));
+    }
+
+    #[test]
+    fn dialog_close_box_stays_inside_its_hit_box_at_fractional_scales() {
+        let (w, h) = (40_u32, 40_u32);
+        for scale in [120_u32, 150, 180, 240] {
+            let (pw, ph) = (
+                crate::raster::scale_len(w, scale),
+                crate::raster::scale_len(h, scale),
+            );
+            let mut c = dialog_blank(pw, ph);
+            crate::raster::with_paint_scale(scale, || {
+                dialog_close_box(&mut c, w, h, (6, 6), ButtonVisual::Normal)
+            });
+            let f = scale as f32 / 120.0;
+            let centre = px(&c, pw, (17.0 * f) as u32, (17.0 * f) as u32);
+            assert!(centre.iter().all(|&v| v > 225), "{scale}: {centre:?}");
+            let outside = px(&c, pw, (3.0 * f) as u32, (3.0 * f) as u32);
+            assert_eq!(outside, px(&dialog_blank(1, 1), 1, 0, 0), "{scale}");
+        }
+    }
+
+    #[test]
+    fn dialog_button_has_distinct_default_hover_pressed_focus_and_disabled_states() {
+        let (w, h) = (96_u32, 44_u32);
+        let rect = (8, 6, 78, 30);
+        let paint = |visual, default, focused, enabled| {
+            let mut c = dialog_blank(w, h);
+            dialog_button(
+                &mut c,
+                w,
+                h,
+                rect,
+                DialogButton {
+                    visual,
+                    default,
+                    focused,
+                    enabled,
+                },
+            );
+            c
+        };
+        use ButtonVisual::{Hovered, Normal, Pressed};
+        let plain = paint(Normal, false, false, true);
+        let default = paint(Normal, true, false, true);
+        let hover = paint(Hovered, false, false, true);
+        let pressed = paint(Pressed, false, false, true);
+        let focused = paint(Normal, false, true, true);
+        let disabled = paint(Normal, false, false, false);
+        let all = [&plain, &default, &hover, &pressed, &focused, &disabled];
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                assert!(a != b, "two button states are pixel-identical");
+            }
+        }
+        // Default: blue ring just inside the border; hover: amber ring.
+        let ring = |c: &[u8]| px(c, w, 40, 8);
+        assert!(
+            ring(&default)[2] > 180 && ring(&default)[0] < 90,
+            "{:?}",
+            ring(&default)
+        );
+        assert!(
+            ring(&hover)[0] > 220 && ring(&hover)[2] < 110,
+            "{:?}",
+            ring(&hover)
+        );
+        // Pressed is sunken (darker body than rest) and drops the rings.
+        assert!(px(&pressed, w, 40, 14)[0] < px(&plain, w, 40, 14)[0]);
+        // Disabled never reacts to the pointer and is flat.
+        assert_eq!(paint(Hovered, true, true, false), disabled);
+        assert_eq!(paint(Pressed, false, false, false), disabled);
+        assert_eq!(px(&disabled, w, 40, 12), px(&disabled, w, 40, 30));
+        // Focus adds the dotted rectangle: alternate pixels on the inset row.
+        let row = |c: &[u8]| (14..70).filter(|&x| px(c, w, x, 10)[0] < 80).count();
+        assert!(
+            row(&focused) >= 20 && row(&plain) == 0,
+            "{} {}",
+            row(&focused),
+            row(&plain)
+        );
+        // Nothing paints outside the rectangle.
+        assert_eq!(px(&hover, w, 2, 2), px(&dialog_blank(1, 1), 1, 0, 0));
     }
 
     #[test]

@@ -33,6 +33,9 @@ pub enum Hit {
     Input,
     Accept,
     Cancel,
+    /// The title-bar close box: behaves like Cancel but has its own paint
+    /// state (hover / pressed), so it never lights up the Cancel button.
+    Close,
     /// One large session-dialog choice (index into `State::choices`).
     Choice(u8),
     /// P2-3: Run's "Browse..." button (a real external file chooser).
@@ -796,7 +799,7 @@ pub fn hit(x: f64, y: f64, kind: Kind) -> Option<Hit> {
         return None;
     }
     if (414.0..438.0).contains(&x) && (9.0..32.0).contains(&y) {
-        return Some(Hit::Cancel);
+        return Some(Hit::Close);
     }
     if kind == Kind::CloseApps {
         if (346.0..424.0).contains(&x) && (188.0..218.0).contains(&y) {
@@ -1024,6 +1027,11 @@ impl State {
         let focused = self.choices().get(self.focus).copied();
         match focused.map(|choice| self.availability(choice)) {
             Some(Avail::Disabled(reason)) => reason,
+            // Every real action is disabled (nested preview, no logind): say
+            // why without waiting for a hover or a Tab onto a greyed button.
+            _ if self.all_actions_disabled_reason().is_some() => {
+                self.all_actions_disabled_reason().unwrap_or_default()
+            }
             Some(Avail::Loading) => LOADING_NOTICE,
             Some(Avail::NeedsAuth) => "The system will ask for authorization.",
             _ if self.kind == Kind::CloseApps => "End Now closes them without saving.",
@@ -1032,6 +1040,21 @@ impl State {
             _ if self.hibernate_available() => "Hold Shift with Stand By to hibernate.",
             _ => "Save your work before turning off.",
         }
+    }
+
+    /// The reason of the first action when every non-Cancel button of a
+    /// session dialog is disabled (None as soon as one can be used).
+    fn all_actions_disabled_reason(&self) -> Option<&'static str> {
+        let mut first = None;
+        for choice in self.choices().iter().filter(|c| **c != Choice::Cancel) {
+            match self.availability(*choice) {
+                Avail::Disabled(reason) => {
+                    first.get_or_insert(reason);
+                }
+                _ => return None,
+            }
+        }
+        first
     }
 
     fn step_focus(&mut self, forward: bool) -> bool {
@@ -2345,7 +2368,7 @@ mod tests {
         assert_eq!(hit(280.0, 195.0, Kind::Run), Some(Hit::Accept));
         assert_eq!(hit(375.0, 195.0, Kind::Run), Some(Hit::Cancel));
         assert_eq!(hit(375.0, 195.0, Kind::Help), None);
-        assert_eq!(hit(420.0, 18.0, Kind::Help), Some(Hit::Cancel));
+        assert_eq!(hit(420.0, 18.0, Kind::Help), Some(Hit::Close));
         assert_eq!(hit(200.0, 120.0, Kind::Run), Some(Hit::Input));
         assert_eq!(hit(200.0, 120.0, Kind::Help), None);
         assert_eq!(hit(-1.0, 120.0, Kind::Run), None);
@@ -2492,6 +2515,12 @@ mod file_dialog_tests {
         nested.set_power(Power::all(Avail::Disabled(
             "Unavailable in preview sessions",
         )));
+        // The reason is visible at once, without a hover or a Tab to a
+        // greyed button; a partly usable dialog keeps its normal hint.
+        assert_eq!(nested.session_status(), "Unavailable in preview sessions");
+        let mut partly = ready_turn_off();
+        partly.power.suspend = Avail::Disabled("Not supported by this computer");
+        assert_ne!(partly.session_status(), "Not supported by this computer");
         for index in 0..3 {
             assert_eq!(nested.activate(index, false), Outcome::Repaint);
             assert_eq!(nested.notice, Some("Unavailable in preview sessions"));
@@ -2533,13 +2562,29 @@ mod file_dialog_tests {
     }
 
     #[test]
+    fn close_box_is_its_own_hit_so_cancel_never_lights_up_for_it() {
+        for kind in [
+            Kind::TurnOff,
+            Kind::LogOff,
+            Kind::CloseApps,
+            Kind::Run,
+            Kind::Help,
+        ] {
+            assert_eq!(hit(426.0, 20.0, kind), Some(Hit::Close), "{kind:?}");
+            assert_eq!(hit(414.0, 9.0, kind), Some(Hit::Close), "{kind:?}");
+            assert_eq!(hit(438.0, 20.0, kind), None, "{kind:?}");
+        }
+        assert_eq!(hit(380.0, 200.0, Kind::TurnOff), Some(Hit::Cancel));
+    }
+
+    #[test]
     fn session_hit_geometry() {
         assert_eq!(hit(112.0, 100.0, Kind::TurnOff), Some(Hit::Choice(0)));
         assert_eq!(hit(224.0, 100.0, Kind::TurnOff), Some(Hit::Choice(1)));
         assert_eq!(hit(336.0, 149.0, Kind::TurnOff), Some(Hit::Choice(2)));
         assert_eq!(hit(168.0, 100.0, Kind::TurnOff), None);
         assert_eq!(hit(380.0, 200.0, Kind::TurnOff), Some(Hit::Cancel));
-        assert_eq!(hit(420.0, 18.0, Kind::TurnOff), Some(Hit::Cancel));
+        assert_eq!(hit(420.0, 18.0, Kind::TurnOff), Some(Hit::Close));
         assert_eq!(hit(280.0, 200.0, Kind::TurnOff), None);
         assert_eq!(hit(224.0, 100.0, Kind::LogOff), Some(Hit::Choice(0)));
         assert_eq!(hit(112.0, 100.0, Kind::LogOff), None);
@@ -2565,7 +2610,7 @@ mod file_dialog_tests {
         );
         assert_eq!(hit(290.0, 200.0, Kind::CloseApps), Some(Hit::Choice(0)));
         assert_eq!(hit(380.0, 200.0, Kind::CloseApps), Some(Hit::Cancel));
-        assert_eq!(hit(420.0, 18.0, Kind::CloseApps), Some(Hit::Cancel));
+        assert_eq!(hit(420.0, 18.0, Kind::CloseApps), Some(Hit::Close));
         assert_eq!(hit(100.0, 200.0, Kind::CloseApps), None);
         assert_eq!(
             parse_action_result(br#"{"ok":false,"error":{"code":"cancelled"}}"#, "reboot"),
