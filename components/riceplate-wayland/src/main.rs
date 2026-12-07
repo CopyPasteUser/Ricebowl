@@ -83,6 +83,7 @@ mod system_status;
 mod task_groups;
 mod task_menu;
 mod task_navigation;
+mod task_preview;
 mod text_render;
 mod touch_input;
 mod tray;
@@ -1167,6 +1168,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         tooltip: None,
         tooltip_target: None,
         tooltip_timer: None,
+        tooltip_from_keyboard: false,
         settings_pid: None,
         file_context_focused: false,
         file_dialog_target: None,
@@ -2425,6 +2427,10 @@ struct TooltipLayer {
     configured: bool,
     text: String,
     size: (u32, u32),
+    /// Taskbar window preview card (Luna); `None` for a one-line tooltip.
+    card: Option<task_preview::Card>,
+    /// Pointer x and panel mirror the card was placed for (re-placement).
+    anchor: (f64, Option<usize>),
 }
 
 struct TaskMenuLayer {
@@ -2605,6 +2611,8 @@ struct RicePlate {
     tooltip: Option<TooltipLayer>,
     tooltip_target: Option<panel_tooltip::Target>,
     tooltip_timer: Option<RegistrationToken>,
+    /// The pending or open tooltip/card was started by panel keyboard focus.
+    tooltip_from_keyboard: bool,
     /// pid of the Luna settings window we started (single window per login).
     settings_pid: Option<u32>,
     file_dialog_target: Option<desktop_layout::inventory::Key>,
@@ -4292,6 +4300,14 @@ impl RicePlate {
         }
         self.tooltip = None;
         self.tooltip_target = None;
+        self.tooltip_from_keyboard = false;
+    }
+
+    /// Drop a card that only exists because the panel had keyboard focus.
+    fn cancel_keyboard_preview(&mut self) {
+        if self.tooltip_from_keyboard {
+            self.cancel_tooltip();
+        }
     }
 
     /// Pointer moved over the panel: arm (or keep, or drop) the tooltip timer.
@@ -4311,9 +4327,20 @@ impl RicePlate {
         let Some(target) = target else {
             return;
         };
+        self.arm_tooltip(target, x, mirror, panel_tooltip::DELAY, qh);
+    }
+
+    fn arm_tooltip(
+        &mut self,
+        target: panel_tooltip::Target,
+        x: f64,
+        mirror: Option<usize>,
+        delay: Duration,
+        qh: &QueueHandle<Self>,
+    ) {
         self.tooltip_target = Some(target);
         let qh = qh.clone();
-        let timer = Timer::from_duration(panel_tooltip::DELAY);
+        let timer = Timer::from_duration(delay);
         self.tooltip_timer = self
             .loop_handle
             .insert_source(timer, move |_, _, app: &mut RicePlate| {
@@ -4322,6 +4349,75 @@ impl RicePlate {
                 TimeoutAction::Drop
             })
             .ok();
+    }
+
+    /// Keyboard focus moved on the panel: show the window preview card for a
+    /// focused task button (after a short one-shot delay so tabbing through
+    /// many buttons does not flash cards), drop it on anything else.
+    fn sync_task_preview(&mut self, mirror: Option<usize>, qh: &QueueHandle<Self>) {
+        let Some(KeyboardTarget::Task(index)) = self.focused_target else {
+            self.cancel_keyboard_preview();
+            return;
+        };
+        let target = panel_tooltip::Target::Task(index);
+        if self.tooltip_target == Some(target) {
+            return;
+        }
+        self.cancel_tooltip();
+        self.tooltip_from_keyboard = true;
+        self.arm_tooltip(target, 0.0, mirror, task_preview::KEYBOARD_DELAY, qh);
+    }
+
+    /// The compositor reported new title/state facts: re-render an open card
+    /// only if what it says changed (event-driven, no polling).
+    fn refresh_task_preview(&mut self, qh: &QueueHandle<Self>) {
+        let Some(panel_tooltip::Target::Task(index)) = self.tooltip_target else {
+            return;
+        };
+        let Some(layer) = self.tooltip.as_ref() else {
+            return;
+        };
+        let Some(shown) = layer.card.as_ref() else {
+            return;
+        };
+        let (pointer_x, mirror) = layer.anchor;
+        match self.task_card(index) {
+            Some(card) if &card == shown => {}
+            Some(_) => {
+                self.tooltip = None;
+                self.show_tooltip(panel_tooltip::Target::Task(index), pointer_x, mirror, qh);
+            }
+            None => self.cancel_tooltip(),
+        }
+    }
+
+    /// What the window preview card for task group `index` says, from the
+    /// compositor's current foreign-toplevel facts only.
+    fn task_card(&self, index: usize) -> Option<task_preview::Card> {
+        let groups = self.grouped_tasks();
+        let group = groups.get(index)?;
+        let windows: Vec<task_preview::Window> = group
+            .members
+            .iter()
+            .filter_map(|&member| self.tasks.get(member))
+            .map(|task| task_preview::Window {
+                title: &task.title,
+                active: task.active,
+                minimized: task.minimized,
+                maximized: task.maximized,
+            })
+            .collect();
+        let representative = group
+            .members
+            .iter()
+            .position(|&member| member == group.representative)
+            .unwrap_or(0);
+        task_preview::build(
+            ui_language::session(),
+            &group.app_id,
+            &windows,
+            representative,
+        )
     }
 
     fn tooltip_text(&self, target: panel_tooltip::Target) -> Option<String> {
@@ -4407,17 +4503,62 @@ impl RicePlate {
         let Some((output_width, output_height)) = self.logical_output_size(&output) else {
             return;
         };
-        let Some(text) = self.tooltip_text(target) else {
+        let card = match target {
+            panel_tooltip::Target::Task(index) => match self.task_card(index) {
+                Some(card) => Some(card),
+                None => return,
+            },
+            _ => None,
+        };
+        let text = match card.as_ref() {
+            Some(card) => card.title.clone(),
+            None => match self.tooltip_text(target) {
+                Some(text) => text,
+                None => return,
+            },
+        };
+        let (width, height, center) =
+            if let (Some(card), panel_tooltip::Target::Task(index)) = (card.as_ref(), target) {
+                let recipe = &self.recipe;
+                let Some((width, height)) = task_preview::size(
+                    card,
+                    task_preview::line_height(recipe.font_scale),
+                    &|text| text_render::rice_text_width(text, recipe),
+                    output_width,
+                ) else {
+                    return;
+                };
+                let panel = match mirror {
+                    Some(slot) => self
+                        .mirrors
+                        .get(slot)
+                        .map(|panel| (panel.width, panel.task_offset)),
+                    None => Some((self.width, self.task_offset)),
+                };
+                let center = panel.and_then(|(panel_width, offset)| {
+                    task_preview::button_center(
+                        recipe,
+                        panel_width,
+                        self.grouped_tasks().len(),
+                        offset,
+                        index,
+                    )
+                });
+                (width, height, center.unwrap_or(pointer_x))
+            } else {
+                (
+                    panel_tooltip::width(
+                        text_render::rice_text_width(&text, &self.recipe),
+                        output_width,
+                    ),
+                    panel_tooltip::HEIGHT,
+                    pointer_x,
+                )
+            };
+        let Some(x) = panel_tooltip::placement_x(center, width, output_width) else {
             return;
         };
-        let width = panel_tooltip::width(
-            text_render::rice_text_width(&text, &self.recipe),
-            output_width,
-        );
-        let Some(x) = panel_tooltip::placement_x(pointer_x, width, output_width) else {
-            return;
-        };
-        if output_height < panel_tooltip::HEIGHT + self.recipe.height + 4 {
+        if output_height < height + self.recipe.height + 4 {
             return;
         }
         let surface = self.layer_shell.create_layer_surface(
@@ -4429,7 +4570,7 @@ impl RicePlate {
         );
         let top = self.recipe.top;
         surface.set_anchor(if top { Anchor::TOP } else { Anchor::BOTTOM } | Anchor::LEFT);
-        surface.set_size(width, panel_tooltip::HEIGHT);
+        surface.set_size(width, height);
         let panel = self.recipe.height as i32 + 2;
         surface.set_margin(
             if top { panel } else { 0 },
@@ -4450,14 +4591,32 @@ impl RicePlate {
         }
         surface.commit();
         if self.trace_window_events {
-            eprintln!("RicePlate tooltip shown text={text:?}");
+            if let Some(card) = card.as_ref() {
+                eprintln!(
+                    "RicePlate task preview shown title={:?} status={:?} rows={} more={:?} size={width}x{height}",
+                    card.title,
+                    card.status,
+                    card.rows.len(),
+                    card.more
+                );
+                for row in &card.rows {
+                    eprintln!(
+                        "RicePlate task preview row title={:?} state={:?}",
+                        row.title, row.state
+                    );
+                }
+            } else {
+                eprintln!("RicePlate tooltip shown text={text:?}");
+            }
         }
         self.tooltip = Some(TooltipLayer {
             surface,
             pool: None,
             configured: false,
             text,
-            size: (width, panel_tooltip::HEIGHT),
+            size: (width, height),
+            card,
+            anchor: (pointer_x, mirror),
         });
     }
 
@@ -4487,6 +4646,10 @@ impl RicePlate {
         };
         canvas.fill(0);
         raster::with_paint_scale(plan.scale120, || {
+            if let Some(card) = tip.card.as_ref() {
+                task_preview::paint(canvas, w, h, card, &self.recipe);
+                return;
+            }
             fill_rect(canvas, w, h, 0, 0, w, h, 0xff00_0000);
             fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, 0xffff_ffe1);
             draw_rice_text(
@@ -8700,14 +8863,18 @@ impl RicePlate {
     }
 
     fn handle_panel_key(&mut self, key: Keysym, qh: &QueueHandle<Self>) -> bool {
-        let Some(surface) = self.focused_panel.as_ref() else {
+        let Some(surface) = self.focused_panel.clone() else {
             return false;
         };
-        let Some((mirror, width, offset)) = self.panel_geometry(surface) else {
+        let Some((mirror, width, offset)) = self.panel_geometry(&surface) else {
             return false;
         };
         let groups = self.grouped_tasks();
         let count = groups.len();
+        if input_core::panel_key(key) == Some(PanelKey::Invoke) {
+            // Activating (or opening a menu for) a button ends the preview.
+            self.cancel_tooltip();
+        }
         match input_core::panel_key(key) {
             Some(PanelKey::Step(delta)) => {
                 self.focused_target = task_navigation::advance(
@@ -8731,6 +8898,7 @@ impl RicePlate {
                     self.task_offset = next;
                 }
                 self.request_redraw(qh);
+                self.sync_task_preview(mirror, qh);
             }
             Some(PanelKey::Invoke) => match self.focused_target {
                 Some(KeyboardTarget::Launcher) if key != Keysym::Menu => {
@@ -8770,7 +8938,7 @@ impl RicePlate {
                             f64::from(placed.x + slot as u32 * tray::SLOT_WIDTH + 14),
                             f64::from(self.recipe.height / 2),
                         );
-                        let position = self.tray_screen_position(surface, local);
+                        let position = self.tray_screen_position(&surface, local);
                         let source = surface.clone();
                         let button = if key == Keysym::Menu {
                             BTN_RIGHT
@@ -8784,6 +8952,7 @@ impl RicePlate {
             },
             Some(PanelKey::Dismiss) => {
                 self.focused_target = None;
+                self.cancel_tooltip();
                 self.request_redraw(qh);
             }
             None => return false,
@@ -9300,6 +9469,7 @@ impl RicePlate {
         {
             self.focused_panel = None;
             self.focused_target = None;
+            self.cancel_keyboard_preview();
         }
         // Hot-unplug must never retain a hover/press owner on a destroyed
         // layer, nor paint that interaction onto a surviving mirror.
@@ -17499,6 +17669,7 @@ impl LayerShellHandler for RicePlate {
         if self.focused_panel.as_ref() == Some(layer.wl_surface()) {
             self.focused_panel = None;
             self.focused_target = None;
+            self.cancel_keyboard_preview();
         }
         if self
             .luna_dialog
@@ -18318,6 +18489,7 @@ impl SeatHandler for RicePlate {
             }
             self.focused_panel = None;
             self.focused_target = None;
+            self.cancel_keyboard_preview();
             self.request_redraw(qh);
         }
     }
@@ -18492,6 +18664,7 @@ impl KeyboardHandler for RicePlate {
             self.request_redraw(qh);
         } else if self.focused_panel.take().is_some() {
             self.focused_target = None;
+            self.cancel_keyboard_preview();
             self.request_redraw(qh);
         }
         let next = self
@@ -18645,6 +18818,7 @@ impl KeyboardHandler for RicePlate {
         if self.focused_panel.as_ref() == Some(surface) {
             self.focused_panel = None;
             self.focused_target = None;
+            self.cancel_keyboard_preview();
             self.request_redraw(qh);
         }
     }
@@ -21875,6 +22049,10 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                     );
                 }
                 state.tasks.remove(index).handle.destroy();
+                // Group indices shift: a card for a vanished window must go.
+                if matches!(state.tooltip_target, Some(panel_tooltip::Target::Task(_))) {
+                    state.cancel_tooltip();
+                }
                 state.window_close_gone(proxy, qh);
                 // The restore transaction must never retain a destroyed
                 // compositor proxy after a client exits.
@@ -21966,6 +22144,7 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                     state.reveal_task(index);
                 }
                 state.request_redraw(qh);
+                state.refresh_task_preview(qh);
             }
         }
     }
