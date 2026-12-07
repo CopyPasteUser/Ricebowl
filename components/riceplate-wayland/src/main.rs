@@ -67,6 +67,7 @@ mod overlay_renderer;
 mod panel_chrome;
 mod panel_tooltip;
 mod power;
+mod quick_launch;
 mod raster;
 mod recent_documents;
 mod recipe;
@@ -634,9 +635,29 @@ fn main() -> Result<(), Box<dyn Error>> {
         luna_taskbar::insert_notifications_icon(&mut recipe);
     }
     // The unfiltered layout, so a live Quick Launch change can restore it.
-    let full_layout = (recipe.sections.clone(), recipe.compact.clone());
+    let mut full_layout = (recipe.sections.clone(), recipe.compact.clone());
+    let quick_launch_defaults = quick_launch::defaults(&recipe);
     if recipe.id == "xp-luna-columns" && !luna_options.quick_launch {
         luna_taskbar::hide_quick_launch(&mut recipe);
+    }
+    let mut quick_launch_items = Vec::new();
+    if recipe.id == "xp-luna-columns" {
+        quick_launch_items = quick_launch::load().unwrap_or_else(|| quick_launch_defaults.clone());
+        let apps = if quick_launch_items
+            .iter()
+            .any(|id| id.starts_with("desktop:"))
+        {
+            installed_apps::discover()
+        } else {
+            Vec::new()
+        };
+        quick_launch::apply(
+            &mut recipe,
+            &mut full_layout,
+            &quick_launch_items,
+            luna_options.quick_launch,
+            |id| quick_launch_label(&apps, id),
+        );
     }
     if recipe.id == "xp-luna-columns"
         && recipe
@@ -1195,6 +1216,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         desktop_icon_pool: None,
         pending_start_outcome: None,
         start_pointer_consumed: false,
+        pending_app_menu: None,
         notification_state: NotificationState::with_language(ui_language::Language::from_env()),
         notification_sender: None,
         power_sender: None,
@@ -1291,6 +1313,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         luna_options,
         layout_state: keyboard,
         luna_full_layout: full_layout,
+        quick_launch_items,
+        quick_launch_defaults,
         live_prefs: None,
         live_prefs_dirty: false,
         panel_collapsed: initial_panel_collapsed,
@@ -2442,8 +2466,11 @@ struct TaskMenuLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
     configured: bool,
-    handle: ZwlrForeignToplevelHandleV1,
-    state: task_menu::WindowState,
+    /// The window of a task button menu.
+    window: Option<ZwlrForeignToplevelHandleV1>,
+    /// The application or Quick Launch action the rows act on.
+    target: Option<String>,
+    rows: Vec<task_menu::Row>,
     selected: usize,
     hovered: Option<usize>,
     pressed: Option<usize>,
@@ -2643,6 +2670,7 @@ struct RicePlate {
     /// LX4: a Start pointer event resolved to an action run after its redraw.
     pending_start_outcome: Option<native_menu::StartOutcome>,
     start_pointer_consumed: bool,
+    pending_app_menu: Option<String>,
     /// LX4 Start faces (Tahoma if installed), loaded on the first Start paint.
     start_fonts: Option<start_fonts::StartFonts>,
     start_font_logged: bool,
@@ -2752,6 +2780,9 @@ struct RicePlate {
     /// P1-4: the loaded (unfiltered) layout, an inotify watch on the private
     /// settings directory and whether a watched file changed since last handled.
     luna_full_layout: luna_taskbar::FullLayout,
+    /// The Quick Launch buttons in order, and the recipe's own list.
+    quick_launch_items: Vec<String>,
+    quick_launch_defaults: Vec<String>,
     live_prefs: Option<luna_live_prefs::Watch>,
     live_prefs_dirty: bool,
     panel_collapsed: bool,
@@ -4717,14 +4748,128 @@ impl RicePlate {
             return;
         };
         let handle = task.handle.clone();
+        let app_id = task.app_id.clone();
         let state = task_menu::WindowState {
             minimized: task.minimized,
             maximized: task.maximized,
         };
-        let output = match mirror {
+        self.menu_state.refresh_apps();
+        let app = installed_apps::app_for_app_id(&self.menu_state.apps, &app_id)
+            .map(|app| app.action.clone());
+        let pinned = app
+            .as_ref()
+            .filter(|_| self.luna_options.quick_launch)
+            .map(|app| self.quick_launch_items.contains(app));
+        let rows = task_menu::task_rows(state, pinned);
+        self.open_context_menu(rows, Some(handle), app, pointer_x, 0, mirror, None, qh);
+    }
+
+    /// Open, move or remove one Quick Launch button.
+    fn open_quick_launch_menu(
+        &mut self,
+        index: u8,
+        pointer_x: f64,
+        mirror: Option<usize>,
+        qh: &QueueHandle<Self>,
+    ) {
+        let Some(id) = self.quick_launch_id(index) else {
+            return;
+        };
+        let Some(at) = self.quick_launch_items.iter().position(|item| *item == id) else {
+            return;
+        };
+        let rows = task_menu::quick_launch_rows(at > 0, at + 1 < self.quick_launch_items.len());
+        self.open_context_menu(rows, None, Some(id), pointer_x, 0, mirror, None, qh);
+    }
+
+    fn quick_launch_id(&self, index: u8) -> Option<String> {
+        if self.recipe.id != "xp-luna-columns" {
+            return None;
+        }
+        let action = self.recipe.actions.get(index as usize)?;
+        self.quick_launch_items
+            .contains(&action.id)
+            .then(|| action.id.clone())
+    }
+
+    /// Right-click or the Menu key on an application in the Start menu.
+    /// `position` is relative to the Start surface. Returns whether `action`
+    /// is an application (and so has this menu).
+    fn open_start_app_menu(
+        &mut self,
+        action: &str,
+        position: (f64, f64),
+        qh: &QueueHandle<Self>,
+    ) -> bool {
+        if self.recipe.id != "xp-luna-columns" {
+            return false;
+        }
+        let app = match action {
+            "internet" | "email" => self
+                .menu_state
+                .default_app(action)
+                .map(|app| app.action.clone()),
+            other => other.starts_with("desktop:").then(|| other.to_owned()),
+        };
+        let Some(app) = app else {
+            return false;
+        };
+        let Some(layer) = self
+            .menu_layer
+            .iter()
+            .chain(self.menu_mirrors.iter())
+            .find(|menu| Some(menu.surface.wl_surface()) == self.active_menu.as_ref())
+        else {
+            return false;
+        };
+        let (menu_height, output) = (layer.size.1, layer.output.clone());
+        let mut rows = task_menu::start_rows(
+            self.menu_state.pins.contains(&app),
+            self.quick_launch_items.contains(&app),
+        );
+        let addable = self.luna_options.quick_launch
+            && (self.quick_launch_items.contains(&app)
+                || self.quick_launch_items.len() < quick_launch::MAX_ITEMS);
+        if let Some(row) = rows.last_mut() {
+            row.enabled = addable;
+        }
+        // The menu opens at the pointer, upwards when there is no room below.
+        let above = f64::from(menu_height) - position.1;
+        let height = f64::from(task_menu::height(&rows));
+        let lift = if above >= height {
+            above - height
+        } else {
+            above
+        };
+        self.open_context_menu(
+            rows,
+            None,
+            Some(app),
+            position.0,
+            lift.max(0.0).round() as u32,
+            None,
+            output,
+            qh,
+        );
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn open_context_menu(
+        &mut self,
+        rows: Vec<task_menu::Row>,
+        window: Option<ZwlrForeignToplevelHandleV1>,
+        target: Option<String>,
+        pointer_x: f64,
+        lift: u32,
+        mirror: Option<usize>,
+        on_output: Option<wl_output::WlOutput>,
+        qh: &QueueHandle<Self>,
+    ) {
+        let output = on_output.or_else(|| match mirror {
             Some(index) => self.mirrors.get(index).map(|panel| panel.output.clone()),
             None => self.primary_output.clone(),
-        };
+        });
         let Some(output) = output else {
             return;
         };
@@ -4734,9 +4879,10 @@ impl RicePlate {
         let Some(x) = task_menu::placement_x(pointer_x, output_width) else {
             return;
         };
-        if output_height < task_menu::HEIGHT + self.recipe.height {
+        let height = task_menu::height(&rows);
+        let Some(room) = output_height.checked_sub(height + self.recipe.height) else {
             return;
-        }
+        };
         self.close_desktop_keyboard_focus();
         self.close_desktop_context();
         self.close_file_context();
@@ -4759,12 +4905,12 @@ impl RicePlate {
         );
         let top = self.recipe.top;
         surface.set_anchor(if top { Anchor::TOP } else { Anchor::BOTTOM } | Anchor::LEFT);
-        surface.set_size(task_menu::WIDTH, task_menu::HEIGHT);
-        let panel = self.recipe.height as i32;
+        surface.set_size(task_menu::WIDTH, height);
+        let edge = (self.recipe.height + lift.min(room)) as i32;
         surface.set_margin(
-            if top { panel } else { 0 },
+            if top { edge } else { 0 },
             0,
-            if top { 0 } else { panel },
+            if top { 0 } else { edge },
             x as i32,
         );
         surface.set_exclusive_zone(-1);
@@ -4774,9 +4920,10 @@ impl RicePlate {
             surface,
             pool: None,
             configured: false,
-            handle,
-            state,
-            selected: task_menu::first_enabled(state),
+            window,
+            target,
+            selected: task_menu::first_enabled(&rows),
+            rows,
             hovered: None,
             pressed: None,
         });
@@ -4786,52 +4933,138 @@ impl RicePlate {
         let Some(menu) = self.task_menu.as_ref() else {
             return;
         };
-        let Some(item) = task_menu::items()
+        let Some(item) = menu
+            .rows
             .get(row)
-            .copied()
-            .filter(|&item| task_menu::enabled(item, menu.state))
+            .filter(|row| row.enabled)
+            .map(|row| row.item)
         else {
             return;
         };
-        let handle = menu.handle.clone();
+        let (window, target) = (menu.window.clone(), menu.target.clone());
         self.close_task_menu();
         if self.trace_window_events {
             eprintln!("RicePlate task menu action={item:?}");
         }
-        // Only act on a window that is still live and ready.
-        let Some(task) = self
-            .tasks
-            .iter()
-            .find(|task| task.handle == handle && task.ready)
-        else {
+        use task_menu::Item;
+        let target = target.unwrap_or_default();
+        match item {
+            Item::Open => self.activate_action(&target, qh),
+            Item::AddQuickLaunch => {
+                self.edit_quick_launch(|items| quick_launch::add(items, &target), qh)
+            }
+            Item::RemoveQuickLaunch => {
+                self.edit_quick_launch(|items| quick_launch::remove(items, &target), qh)
+            }
+            Item::MoveLeft => {
+                self.edit_quick_launch(|items| quick_launch::shift(items, &target, -1), qh)
+            }
+            Item::MoveRight => {
+                self.edit_quick_launch(|items| quick_launch::shift(items, &target, 1), qh)
+            }
+            Item::ResetQuickLaunch => match quick_launch::reset() {
+                Ok(()) => self.show_quick_launch(self.quick_launch_defaults.clone(), qh),
+                Err(error) => {
+                    eprintln!("RicePlate: cannot reset Quick Launch: {error}");
+                    self.show_failure(osd::Failure::Command);
+                }
+            },
+            Item::PinStart => self.set_start_pin(&target, true),
+            Item::UnpinStart => self.set_start_pin(&target, false),
+            Item::Restore | Item::Minimize | Item::Maximize | Item::Close => {
+                // Only act on a window that is still live and ready.
+                let Some(task) = self
+                    .tasks
+                    .iter()
+                    .find(|task| Some(&task.handle) == window.as_ref() && task.ready)
+                else {
+                    return;
+                };
+                let activate =
+                    |task: &Task, seats: &seat_routing::SeatAssignments<wl_seat::WlSeat>| {
+                        if let Some(seat) = seats.activation_seat_for(ActivationSource::Pointer) {
+                            task.handle.activate(seat);
+                        }
+                    };
+                match item {
+                    Item::Minimize => task.handle.set_minimized(),
+                    Item::Restore => {
+                        if task.minimized {
+                            task.handle.unset_minimized();
+                        }
+                        if task.maximized {
+                            task.handle.unset_maximized();
+                        }
+                        activate(task, &self.seat_assignments);
+                    }
+                    Item::Maximize => {
+                        if task.minimized {
+                            task.handle.unset_minimized();
+                        }
+                        task.handle.set_maximized();
+                        activate(task, &self.seat_assignments);
+                    }
+                    _ => task.handle.close(),
+                }
+                self.request_redraw(qh);
+            }
+        }
+    }
+
+    /// Change, save, then show the Quick Launch list; a list that cannot be
+    /// saved is not shown, so the panel never promises what is lost at logout.
+    fn edit_quick_launch(
+        &mut self,
+        edit: impl FnOnce(&mut Vec<String>) -> bool,
+        qh: &QueueHandle<Self>,
+    ) {
+        let mut items = self.quick_launch_items.clone();
+        if !edit(&mut items) {
+            return;
+        }
+        if let Err(error) = quick_launch::save(&items) {
+            eprintln!("RicePlate: cannot save Quick Launch: {error}");
+            self.show_failure(osd::Failure::Command);
+            return;
+        }
+        self.show_quick_launch(items, qh);
+    }
+
+    fn show_quick_launch(&mut self, items: Vec<String>, qh: &QueueHandle<Self>) {
+        self.menu_state.refresh_apps();
+        let apps = &self.menu_state.apps;
+        quick_launch::apply(
+            &mut self.recipe,
+            &mut self.luna_full_layout,
+            &items,
+            self.luna_options.quick_launch,
+            |id| quick_launch_label(apps, id),
+        );
+        self.quick_launch_items = items;
+        self.focused_target = None;
+        self.cancel_tooltip();
+        self.request_redraw(qh);
+    }
+
+    fn set_start_pin(&mut self, action: &str, pin: bool) {
+        let Some(menu) = self.recipe.menu.as_ref() else {
             return;
         };
-        let activate = |task: &Task, seats: &seat_routing::SeatAssignments<wl_seat::WlSeat>| {
-            if let Some(seat) = seats.activation_seat_for(ActivationSource::Pointer) {
-                task.handle.activate(seat);
-            }
+        let previous = self.menu_state.pins.clone();
+        let changed = if pin {
+            self.menu_state.pin_installed_app(menu, action) == native_menu::PinOutcome::Pinned
+        } else {
+            self.menu_state.pins.retain(|item| item != action);
+            self.menu_state.pins.len() != previous.len()
         };
-        match item {
-            task_menu::Item::Minimize => task.handle.set_minimized(),
-            task_menu::Item::Restore => {
-                if task.minimized {
-                    task.handle.unset_minimized();
-                }
-                if task.maximized {
-                    task.handle.unset_maximized();
-                }
-                activate(task, &self.seat_assignments);
-            }
-            task_menu::Item::Maximize => {
-                if task.minimized {
-                    task.handle.unset_minimized();
-                }
-                task.handle.set_maximized();
-                activate(task, &self.seat_assignments);
-            }
-            task_menu::Item::Close => task.handle.close(),
+        let saved = changed
+            && menu_pins::save(&self.recipe.id, menu, &self.menu_state.pins)
+                .map_err(|error| eprintln!("RicePlate: cannot save native menu pins: {error}"))
+                .is_ok();
+        if !saved {
+            self.menu_state.pins = previous;
+            self.show_failure(osd::Failure::Command);
         }
-        self.request_redraw(qh);
     }
 
     fn redraw_task_menu(&mut self) {
@@ -4841,11 +5074,12 @@ impl RicePlate {
         if !menu.configured {
             return;
         }
-        let (selected, hovered, state) = (menu.selected, menu.hovered, menu.state);
+        let (selected, hovered) = (menu.selected, menu.hovered);
+        let (w, h) = (task_menu::WIDTH, task_menu::height(&menu.rows));
+        let rows = &menu.rows;
         let Some(pool) = menu.pool.as_mut() else {
             return;
         };
-        let (w, h) = (task_menu::WIDTH, task_menu::HEIGHT);
         let plan = self
             .surface_scales
             .prepare(menu.surface.wl_surface(), (w, h));
@@ -4863,7 +5097,7 @@ impl RicePlate {
             }
         };
         raster::with_paint_scale(plan.scale120, || {
-            paint_task_menu(canvas, &self.recipe, state, selected, hovered)
+            paint_task_menu(canvas, &self.recipe, rows, selected, hovered)
         });
         let surface = menu.surface.wl_surface();
         self.surface_scales.apply(surface, (w, h), plan);
@@ -8935,6 +9169,20 @@ impl RicePlate {
                 Some(KeyboardTarget::Task(index)) if key != Keysym::Menu => {
                     self.activate_group(index, ActivationSource::Keyboard)
                 }
+                Some(KeyboardTarget::Action(index)) => {
+                    let x = recipe::layout(&self.recipe, width, count)
+                        .into_iter()
+                        .find(|p| p.widget == Widget::Action(index))
+                        .map_or(0, |p| p.x);
+                    self.open_quick_launch_menu(index, f64::from(x), mirror, qh);
+                }
+                Some(KeyboardTarget::Task(index)) => {
+                    let x = recipe::layout(&self.recipe, width, count)
+                        .into_iter()
+                        .find(|p| p.widget == Widget::Tasks)
+                        .map_or(0, |p| p.x);
+                    self.open_task_menu(index, f64::from(x), mirror, qh);
+                }
                 Some(KeyboardTarget::Status(widget)) => {
                     let source = surface.clone();
                     self.open_luna_status_menu(widget, &source, qh);
@@ -10044,12 +10292,15 @@ impl RicePlate {
         }
         if matches!(
             action,
-            "documents" | "computer" | "pictures" | "music" | "network" | "trash"
+            "documents" | "computer" | "pictures" | "music" | "network" | "trash" | "files"
         ) {
             luna_places::launch(action, self.recipe.id == "xp-luna-columns");
             return;
         }
         if action.starts_with("desktop:") {
+            if self.menu_state.app_path(action).is_none() {
+                self.menu_state.refresh_apps();
+            }
             self.launch_installed_app(action);
             return;
         }
@@ -10348,6 +10599,35 @@ impl RicePlate {
                     };
                     self.start_pointer_consumed = true;
                     return self.menu_state.scroll_flyout(menu, column, steps);
+                }
+                false
+            }
+            PointerEventKind::Press {
+                button: BTN_RIGHT, ..
+            } => {
+                // Right-click on an application never launches it; it asks
+                // for that application's menu.
+                let action = match hit {
+                    Some(MenuHit::Action(index) | MenuHit::StartBase(index)) => self
+                        .menu_state
+                        .start_tiles(menu)
+                        .iter()
+                        .find(|tile| tile.index == index)
+                        .map(|tile| tile.action.to_owned()),
+                    Some(MenuHit::Flyout(column, row)) => {
+                        match self.menu_state.flyout_activation(menu, column, row) {
+                            Some(native_menu::StartOutcome::Launch(action)) => Some(action),
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                };
+                if let Some(action) = action.filter(|action| {
+                    action.starts_with("desktop:")
+                        || matches!(action.as_str(), "internet" | "email")
+                }) {
+                    self.start_pointer_consumed = true;
+                    self.pending_app_menu = Some(action);
                 }
                 false
             }
@@ -13786,12 +14066,7 @@ fn paint_panel_pointer(
             }
             Widget::Action(index) => {
                 if let Some(action) = style.actions.get(index as usize) {
-                    if style.id == "xp-luna-columns"
-                        && matches!(
-                            action.id.as_str(),
-                            "applications" | "terminal" | "show-desktop"
-                        )
-                    {
+                    if style.id == "xp-luna-columns" && quick_launch::is_icon_button(&action.id) {
                         // Actual 32px input targets; flat original 16 px
                         // glyphs with an XP hover/pressed bevel (P2-2).
                         luna_chrome::quick_launch(
@@ -13803,6 +14078,17 @@ fn paint_panel_pointer(
                             &action.id,
                             visual.button(Hit::Action(index)),
                         );
+                        if let Some(app) = action.id.strip_prefix("desktop:") {
+                            // A pinned application shows its own icon.
+                            let app = app.strip_suffix(".desktop").unwrap_or(app);
+                            app_icons::blit(
+                                canvas,
+                                width,
+                                placed.x + placed.width.saturating_sub(app_icons::SIZE) / 2,
+                                height.saturating_sub(app_icons::SIZE) / 2,
+                                &app_icons::task_icon(app),
+                            );
+                        }
                         if selected == Some(KeyboardTarget::Action(index)) {
                             paint_focus_border(
                                 canvas,
@@ -15495,6 +15781,25 @@ fn paint_compact_menu_state(
     }
 }
 
+/// Tooltip and accessible name of a Quick Launch button.
+fn quick_launch_label(apps: &[installed_apps::App], id: &str) -> String {
+    match id {
+        "files" => "File Manager".to_owned(),
+        "terminal" => "Terminal".to_owned(),
+        "show-desktop" => "Desktop".to_owned(),
+        "applications" => "Apps".to_owned(),
+        "internet" => "Internet".to_owned(),
+        "email" => "E-mail".to_owned(),
+        other => apps.iter().find(|app| app.action == other).map_or_else(
+            || {
+                let id = other.strip_prefix("desktop:").unwrap_or(other);
+                id.strip_suffix(".desktop").unwrap_or(id).to_owned()
+            },
+            |app| app.name.clone(),
+        ),
+    }
+}
+
 /// A single persistence boundary for F2 and menu pointer pin/unpin. Never
 /// leave an in-memory favorite that failed owner-private storage validation.
 fn toggle_menu_pin(state: &mut MenuState, recipe_id: &str, menu: &recipe::NativeMenu) {
@@ -16727,12 +17032,12 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
 fn paint_task_menu(
     canvas: &mut [u8],
     style: &PanelStyle,
-    state: task_menu::WindowState,
+    rows: &[task_menu::Row],
     selected: usize,
     hovered: Option<usize>,
 ) {
     // P2-4: the shared XP menu painter (frame, shadow, icons, mnemonics).
-    let (w, h) = (task_menu::WIDTH, task_menu::HEIGHT);
+    let (w, h) = (task_menu::WIDTH, task_menu::height(rows));
     canvas.fill(0);
     xp_menu::frame(
         canvas,
@@ -16741,34 +17046,31 @@ fn paint_task_menu(
         0,
         0,
         task_menu::BODY_WIDTH,
-        task_menu::BODY_HEIGHT,
+        task_menu::body_height(rows),
     );
-    xp_menu::separator(
-        canvas,
-        w,
-        h,
-        0,
-        task_menu::row_y(task_menu::SEPARATOR_BEFORE) - xp_menu::SEPARATOR,
-        task_menu::BODY_WIDTH,
-    );
-    for (row, item) in task_menu::items().into_iter().enumerate() {
-        let y = task_menu::row_y(row);
-        let usable = task_menu::enabled(item, state);
-        let active = usable && (selected == row || hovered == Some(row));
+    for (index, row) in rows.iter().enumerate() {
+        let y = task_menu::row_y(rows, index);
+        if row.separator {
+            let top = y - xp_menu::SEPARATOR;
+            xp_menu::separator(canvas, w, h, 0, top, task_menu::BODY_WIDTH);
+        }
+        let active = row.enabled && (selected == index || hovered == Some(index));
         if active {
             xp_menu::highlight(canvas, w, h, 0, y, task_menu::BODY_WIDTH);
         }
-        let ink = xp_menu::ink(active, usable);
-        xp_menu::glyph(
-            canvas,
-            w,
-            h,
-            xp_menu::ICON_X + 2,
-            y + (xp_menu::ROW - 9) / 2,
-            item.glyph(),
-            ink,
-        );
-        paint_xp_menu_label(canvas, w, h, 0, y, item.marked_label(), ink, style);
+        let ink = xp_menu::ink(active, row.enabled);
+        if let Some(glyph) = row.item.glyph() {
+            xp_menu::glyph(
+                canvas,
+                w,
+                h,
+                xp_menu::ICON_X + 2,
+                y + (xp_menu::ROW - 9) / 2,
+                glyph,
+                ink,
+            );
+        }
+        paint_xp_menu_label(canvas, w, h, 0, y, row.item.marked_label(), ink, style);
     }
 }
 
@@ -18086,14 +18388,18 @@ impl LayerShellHandler for RicePlate {
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
         {
-            if config.new_size != (task_menu::WIDTH, task_menu::HEIGHT) {
+            let height = self
+                .task_menu
+                .as_ref()
+                .map_or(0, |menu| task_menu::height(&menu.rows));
+            if config.new_size != (task_menu::WIDTH, height) {
                 eprintln!("RicePlate: compositor rejected task menu geometry");
                 self.close_task_menu();
                 return;
             }
             let menu = self.task_menu.as_mut().expect("matched task menu");
             if menu.pool.is_none() {
-                let bytes = (task_menu::WIDTH * task_menu::HEIGHT * 4 * 2) as usize;
+                let bytes = (task_menu::WIDTH * height * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => menu.pool = Some(pool),
                     Err(error) => {
@@ -19224,11 +19530,11 @@ impl KeyboardHandler for RicePlate {
                         return;
                     }
                     Keysym::Up | Keysym::ISO_Left_Tab => {
-                        menu.selected = task_menu::navigate(menu.selected, -1, menu.state);
+                        menu.selected = task_menu::navigate(menu.selected, -1, &menu.rows);
                         redraw = true;
                     }
                     Keysym::Down | Keysym::Tab => {
-                        menu.selected = task_menu::navigate(menu.selected, 1, menu.state);
+                        menu.selected = task_menu::navigate(menu.selected, 1, &menu.rows);
                         redraw = true;
                     }
                     Keysym::Return | Keysym::KP_Enter | Keysym::space => {
@@ -19238,7 +19544,7 @@ impl KeyboardHandler for RicePlate {
                         // P2-4: the underlined letter runs its enabled row.
                         if let Some(row) = other
                             .key_char()
-                            .and_then(|key| task_menu::mnemonic_row(key, menu.state))
+                            .and_then(|key| task_menu::mnemonic_row(key, &menu.rows))
                         {
                             menu.selected = row;
                             invoke = Some(row);
@@ -19822,6 +20128,15 @@ impl KeyboardHandler for RicePlate {
                 toggle_menu_pin(&mut self.menu_state, &self.recipe.id, menu);
                 None
             }
+            Keysym::Menu => {
+                if let Some(action) = self.menu_state.current_action(menu).map(str::to_owned) {
+                    let y = f64::from(native_menu::HEIGHT / 2);
+                    if self.open_start_app_menu(&action, (24.0, y), qh) {
+                        return;
+                    }
+                }
+                None
+            }
             Keysym::F3 => {
                 self.menu_state.show_saved();
                 None
@@ -20131,7 +20446,7 @@ impl RicePlate {
                 let mut dismiss = false;
                 let focused = self.task_menu_focused;
                 if let Some(menu) = self.task_menu.as_mut() {
-                    let hit = task_menu::hit(event.position.0, event.position.1, menu.state);
+                    let hit = task_menu::hit(event.position.0, event.position.1, &menu.rows);
                     match event.kind {
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                             if menu.hovered != hit {
@@ -20542,6 +20857,11 @@ impl RicePlate {
                     if self.start_pointer(&event.kind, pointer) {
                         self.redraw_menu(qh);
                     }
+                    if let Some(action) = self.pending_app_menu.take() {
+                        if self.open_start_app_menu(&action, event.position, qh) {
+                            continue;
+                        }
+                    }
                     if let Some(outcome) = self.pending_start_outcome.take() {
                         self.start_outcome(outcome, qh);
                     }
@@ -20672,8 +20992,17 @@ impl RicePlate {
                             };
                             if let Some(MenuHit::Action(index)) = hit {
                                 self.menu_state.selected = index;
-                                toggle_menu_pin(&mut self.menu_state, &self.recipe.id, menu);
-                                self.redraw_menu(qh);
+                                let action = self.menu_state.current_action(menu);
+                                let action = action.map(str::to_owned);
+                                if let Some(action) = action {
+                                    if self.open_start_app_menu(&action, event.position, qh) {
+                                        continue;
+                                    }
+                                }
+                                if let Some(menu) = self.recipe.menu.as_ref() {
+                                    toggle_menu_pin(&mut self.menu_state, &self.recipe.id, menu);
+                                    self.redraw_menu(qh);
+                                }
                             }
                         }
                     }
@@ -21452,6 +21781,11 @@ impl RicePlate {
                                 self.request_redraw(qh);
                             }
                             self.open_task_menu(index, event.position.0, mirror_index, qh);
+                        }
+                        Some(Hit::Action(index))
+                            if button == BTN_RIGHT && self.quick_launch_id(index).is_some() =>
+                        {
+                            self.open_quick_launch_menu(index, event.position.0, mirror_index, qh);
                         }
                         _ if button == BTN_RIGHT => {
                             if self.recipe.id == "xp-luna-columns" {
@@ -23127,12 +23461,12 @@ mod tests {
             style_art::load(luna.artwork.as_ref().unwrap(), luna.font_scale)
                 .expect("embedded Luna artwork"),
         );
-        let state = task_menu::WindowState::default();
-        let (w, h) = (task_menu::WIDTH, task_menu::HEIGHT);
+        let rows = task_menu::task_rows(task_menu::WindowState::default(), Some(false));
+        let (w, h) = (task_menu::WIDTH, task_menu::height(&rows));
         let mut one = vec![0_u8; (w * h * 4) as usize];
-        paint_task_menu(&mut one, &luna, state, 0, None);
+        paint_task_menu(&mut one, &luna, &rows, 0, None);
         let mut two = vec![0_u8; (w * h * 16) as usize];
-        raster::with_paint_scale(240, || paint_task_menu(&mut two, &luna, state, 0, None));
+        raster::with_paint_scale(240, || paint_task_menu(&mut two, &luna, &rows, 0, None));
         // Nearest-neighbour upscale of the 1x frame for comparison.
         let mut upscaled = vec![0_u8; two.len()];
         for y in 0..h * 2 {

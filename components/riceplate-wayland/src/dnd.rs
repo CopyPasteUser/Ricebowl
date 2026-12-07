@@ -383,8 +383,8 @@ pub fn actions_for(target: &Target) -> (DndAction, DndAction) {
 
 /// The target a panel (taskbar) hit stands for. `task_app_id` maps a task
 /// button index to its toplevel `app_id`. Quick Launch (`Hit::Action`), the
-/// tray, the clock and the status widgets are not targets: Quick Launch is a
-/// fixed recipe list and there is no user Quick Launch model to add to.
+/// tray, the clock and the status widgets are not targets: Quick Launch is
+/// changed through its context menus (see `quick_launch`), not by drops.
 pub fn panel_target(hit: Option<Hit>, task_app_id: impl Fn(usize) -> Option<String>) -> Target {
     match hit {
         Some(Hit::Launcher) | None => Target::Pins,
@@ -1092,7 +1092,7 @@ mod tests {
         // A task without a usable app_id cannot be launched into.
         assert_eq!(panel_target(Some(Hit::Task(1)), apps), Target::Refused);
         assert_eq!(panel_target(Some(Hit::Task(7)), apps), Target::Refused);
-        // Quick Launch is a fixed recipe list: never a target. Neither are
+        // Quick Launch is never a drop target. Neither are
         // the tray, the clock or the task scroll arrows.
         for hit in [
             Hit::Action(0),

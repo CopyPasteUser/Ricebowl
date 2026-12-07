@@ -78,6 +78,13 @@ fn location_command(action: &str) -> Option<Command> {
         // Without GVfs' computer backend the root stays browsable; this
         // intentionally does not pretend to provide an XP drive UI.
         "computer" => PathBuf::from("/"),
+        "files" => {
+            let home = env::var_os("HOME").map(PathBuf::from)?;
+            if !home.is_absolute() || !home.is_dir() {
+                return None;
+            }
+            home
+        }
         "documents" => {
             let home = env::var_os("HOME").map(PathBuf::from)?;
             if !home.is_absolute() || !home.is_dir() {
@@ -109,7 +116,10 @@ fn location_command(action: &str) -> Option<Command> {
 /// default Gio/GVfs handler because RiceField does not claim those URIs.
 /// The option is exclusive to the opt-in Luna recipe.
 fn ricefield_command(action: &str, fallback: &Command) -> Option<Command> {
-    if !matches!(action, "computer" | "documents" | "pictures" | "music") {
+    if !matches!(
+        action,
+        "computer" | "documents" | "pictures" | "music" | "files"
+    ) {
         return None;
     }
     let mut args = fallback.get_args();
@@ -150,12 +160,21 @@ fn created_folder_commands(path: &Path) -> Option<(Command, Command)> {
     Some((ricefield, gio))
 }
 
+/// A file window outlives this call; without a wait every closed one stays a
+/// zombie under the panel until logout.
+fn reap(mut child: std::process::Child) {
+    std::thread::spawn(move || child.wait());
+}
+
 /// Only a missing RiceField binary permits Gio fallback. A denied or broken
 /// executable must report an error instead of silently masking the failure.
 fn spawn_preferred(context: &str, preferred: Option<Command>, mut fallback: Command) -> bool {
     if let Some(mut cmd) = preferred {
         match cmd.spawn() {
-            Ok(_) => return true,
+            Ok(child) => {
+                reap(child);
+                return true;
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
                 eprintln!("RicePlate: cannot launch RiceField for {context}: {error}");
@@ -164,7 +183,10 @@ fn spawn_preferred(context: &str, preferred: Option<Command>, mut fallback: Comm
         }
     }
     match fallback.spawn() {
-        Ok(_) => true,
+        Ok(child) => {
+            reap(child);
+            true
+        }
         Err(error) => {
             eprintln!("RicePlate: cannot open {context} location: {error}");
             false

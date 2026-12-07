@@ -421,7 +421,7 @@ pub fn quick_launch(
         move |_: f32, y: f32| gradient(stops, (y - top) / span)
     };
     match id {
-        "applications" => {
+        "applications" | "files" => {
             // Manila folder: tab, back, front flap.
             let tab = grid((ix + 1.0, iy + 2.0, 6.0, 4.0));
             let body = grid((ix + 0.5, iy + 4.0, 15.0, 10.5));

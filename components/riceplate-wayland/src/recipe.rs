@@ -1538,12 +1538,7 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
         }
         Widget::Action(index) => {
             let action = &style.actions[index as usize];
-            if style.id == "xp-luna-columns"
-                && matches!(
-                    action.id.as_str(),
-                    "applications" | "terminal" | "show-desktop"
-                )
-            {
+            if style.id == "xp-luna-columns" && crate::quick_launch::is_icon_button(&action.id) {
                 return 32; // XP quick-launch glyphs, not wide text buttons.
             }
             (action.label.len() as u32).max(if action.control && style.font_scale > 1 {

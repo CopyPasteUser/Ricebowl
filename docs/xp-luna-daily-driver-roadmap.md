@@ -481,6 +481,15 @@ Status (lane R):
   tests.test_measure_luna_perf tests.test_measure_luna_startup` (24 pass), `cargo +1.88.0
   clippy --example luna_latency_probe` and `rustfmt --check` clean.
 
+* 2026-12-07 **Quick Launch is the user's list (owner request).** Right-click (or the
+  Menu key) on a Quick Launch button opens, moves, removes or restores the defaults; on
+  a Start or search application it pins to Start or adds to Quick Launch; on a task
+  button it adds or removes that application. The default folder button now opens the
+  home folder in the file manager instead of the application search. Up to 10 buttons,
+  saved owner-private in `~/.config/ricebowl/native-quick-launch.json` (delete it to go
+  back). Also: closed folder windows no longer stay as zombie processes. Seen in a
+  private headless session (add, remove, launch, panel restart, restore); not yet seen
+  by the owner. `dnd.rs` still treats Quick Launch as no drop target.
 * 2026-12-07 **Start search finds every installed application (owner report: ZapZap
   missing).** The native scan skipped symlinked `.desktop` files, which is how Flatpak
   exports every app, and refused file names with spaces, `;`, `+` or non-ASCII letters.

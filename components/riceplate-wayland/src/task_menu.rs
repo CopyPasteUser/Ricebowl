@@ -1,24 +1,18 @@
-//! LX5: XP Luna taskbar-button context menu geometry, actions and button map.
+//! LX5: XP Luna taskbar context menus: geometry, rows and button map.
 //!
-//! The rows are the XP set that the `zwlr_foreign_toplevel_management`
-//! protocol really offers: Restore, Minimize, Maximize and Close. Rows that do
-//! not apply to the window's live state are shown disabled (never fake):
-//! Restore needs a minimized or maximized window, Minimize a window that is not
-//! minimized, Maximize one that is not maximized. Move/Size have no protocol
-//! request and are omitted.
+//! A task button offers the XP window set that
+//! `zwlr_foreign_toplevel_management` really provides (Restore, Minimize,
+//! Maximize, Close; rows that do not apply are disabled, never faked) and adds
+//! or removes its application from Quick Launch. Quick Launch buttons and
+//! Start menu applications use the same menu with their own rows.
 
 use crate::xp_menu;
 
 /// P2-4: the visible menu body; the surface adds the shared drop shadow.
-pub const BODY_WIDTH: u32 = 168;
+pub const BODY_WIDTH: u32 = 208;
 pub const ROW_HEIGHT: u32 = xp_menu::ROW;
 const PAD: u32 = xp_menu::PAD;
-pub const ROWS: usize = 4;
-/// XP puts a separator above Close, the default (bold) command.
-pub const SEPARATOR_BEFORE: usize = 3;
-pub const BODY_HEIGHT: u32 = ROW_HEIGHT * ROWS as u32 + xp_menu::SEPARATOR + PAD * 2;
 pub const WIDTH: u32 = BODY_WIDTH + xp_menu::SHADOW;
-pub const HEIGHT: u32 = BODY_HEIGHT + xp_menu::SHADOW;
 
 /// Evdev codes, kept here so the policy below is testable without Wayland.
 pub const BTN_LEFT: u32 = 0x110;
@@ -27,6 +21,14 @@ pub const BTN_MIDDLE: u32 = 0x112;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
+    Open,
+    MoveLeft,
+    MoveRight,
+    AddQuickLaunch,
+    RemoveQuickLaunch,
+    ResetQuickLaunch,
+    PinStart,
+    UnpinStart,
     Restore,
     Minimize,
     Maximize,
@@ -34,31 +36,38 @@ pub enum Item {
 }
 
 impl Item {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Restore => crate::ui_language::t("Restore"),
-            Self::Minimize => crate::ui_language::t("Minimize"),
-            Self::Maximize => crate::ui_language::t("Maximize"),
-            Self::Close => crate::ui_language::t("Close"),
-        }
-    }
-
     /// Label with its XP mnemonic as `&` markup (P2-4).
     pub fn marked_label(self) -> &'static str {
+        let t = crate::ui_language::t;
         match self {
-            Self::Restore => crate::ui_language::t("&Restore"),
-            Self::Minimize => crate::ui_language::t("Mi&nimize"),
-            Self::Maximize => crate::ui_language::t("Ma&ximize"),
-            Self::Close => crate::ui_language::t("&Close"),
+            Self::Open => t("&Open"),
+            Self::MoveLeft => t("Move &Left"),
+            Self::MoveRight => t("Move &Right"),
+            Self::AddQuickLaunch => t("Add to &Quick Launch"),
+            Self::RemoveQuickLaunch => t("Remove from &Quick Launch"),
+            Self::ResetQuickLaunch => t("Restore &Default Buttons"),
+            Self::PinStart => t("P&in to Start menu"),
+            Self::UnpinStart => t("Unp&in from Start menu"),
+            Self::Restore => t("&Restore"),
+            Self::Minimize => t("Mi&nimize"),
+            Self::Maximize => t("Ma&ximize"),
+            Self::Close => t("&Close"),
         }
     }
 
-    pub fn glyph(self) -> xp_menu::Glyph {
+    /// The visible text without the mnemonic markup.
+    #[cfg(test)]
+    pub fn label(self) -> String {
+        xp_menu::split_mnemonic(self.marked_label()).0.to_string()
+    }
+
+    pub fn glyph(self) -> Option<xp_menu::Glyph> {
         match self {
-            Self::Restore => xp_menu::Glyph::Restore,
-            Self::Minimize => xp_menu::Glyph::Minimize,
-            Self::Maximize => xp_menu::Glyph::Maximize,
-            Self::Close => xp_menu::Glyph::Close,
+            Self::Restore => Some(xp_menu::Glyph::Restore),
+            Self::Minimize => Some(xp_menu::Glyph::Minimize),
+            Self::Maximize => Some(xp_menu::Glyph::Maximize),
+            Self::Close => Some(xp_menu::Glyph::Close),
+            _ => None,
         }
     }
 }
@@ -70,44 +79,105 @@ pub struct WindowState {
     pub maximized: bool,
 }
 
-pub fn items() -> [Item; ROWS] {
-    [Item::Restore, Item::Minimize, Item::Maximize, Item::Close]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Row {
+    pub item: Item,
+    pub enabled: bool,
+    /// An XP separator line sits above this row.
+    pub separator: bool,
 }
 
-pub fn enabled(item: Item, state: WindowState) -> bool {
-    match item {
-        Item::Restore => state.minimized || state.maximized,
-        Item::Minimize => !state.minimized,
-        Item::Maximize => !state.maximized || state.minimized,
-        Item::Close => true,
+fn row(item: Item, enabled: bool) -> Row {
+    Row {
+        item,
+        enabled,
+        separator: false,
     }
 }
 
-/// Initial keyboard selection: the first enabled row.
-pub fn first_enabled(state: WindowState) -> usize {
-    items()
-        .iter()
-        .position(|&item| enabled(item, state))
-        .unwrap_or(ROWS - 1)
+fn divided(item: Item, enabled: bool) -> Row {
+    Row {
+        separator: true,
+        ..row(item, enabled)
+    }
 }
 
-pub fn row_y(index: usize) -> u32 {
-    let separator = if index >= SEPARATOR_BEFORE {
-        xp_menu::SEPARATOR
+fn quick_launch_row(pinned: bool) -> Row {
+    if pinned {
+        row(Item::RemoveQuickLaunch, true)
     } else {
-        0
+        row(Item::AddQuickLaunch, true)
+    }
+}
+
+/// Task button menu. `pinned` is `None` when no installed application matches
+/// the window, so there is nothing to put into Quick Launch. The Quick Launch
+/// row sits on top: the window commands keep their place above the taskbar.
+pub fn task_rows(state: WindowState, pinned: Option<bool>) -> Vec<Row> {
+    let mut rows: Vec<Row> = pinned.map(quick_launch_row).into_iter().collect();
+    let mut restore = row(Item::Restore, state.minimized || state.maximized);
+    restore.separator = !rows.is_empty();
+    rows.extend([
+        restore,
+        row(Item::Minimize, !state.minimized),
+        row(Item::Maximize, !state.maximized || state.minimized),
+        // XP puts a separator above Close, the default command.
+        divided(Item::Close, true),
+    ]);
+    rows
+}
+
+/// Menu of one Quick Launch button.
+pub fn quick_launch_rows(can_left: bool, can_right: bool) -> Vec<Row> {
+    vec![
+        row(Item::Open, true),
+        divided(Item::MoveLeft, can_left),
+        row(Item::MoveRight, can_right),
+        divided(Item::RemoveQuickLaunch, true),
+        row(Item::ResetQuickLaunch, true),
+    ]
+}
+
+/// Menu of one application in the Start menu.
+pub fn start_rows(in_start: bool, pinned: bool) -> Vec<Row> {
+    let start = if in_start {
+        Item::UnpinStart
+    } else {
+        Item::PinStart
     };
-    PAD + index as u32 * ROW_HEIGHT + separator
+    let mut quick = quick_launch_row(pinned);
+    quick.separator = false;
+    vec![row(Item::Open, true), divided(start, true), quick]
+}
+
+pub fn body_height(rows: &[Row]) -> u32 {
+    let separators = rows.iter().filter(|row| row.separator).count() as u32;
+    ROW_HEIGHT * rows.len() as u32 + xp_menu::SEPARATOR * separators + PAD * 2
+}
+
+pub fn height(rows: &[Row]) -> u32 {
+    body_height(rows) + xp_menu::SHADOW
+}
+
+/// Initial keyboard selection: the first enabled row.
+pub fn first_enabled(rows: &[Row]) -> usize {
+    rows.iter().position(|row| row.enabled).unwrap_or(0)
+}
+
+pub fn row_y(rows: &[Row], index: usize) -> u32 {
+    let separators = rows.iter().take(index + 1).filter(|r| r.separator).count() as u32;
+    PAD + index as u32 * ROW_HEIGHT + separators * xp_menu::SEPARATOR
 }
 
 /// Enabled row whose mnemonic letter is `key` (disabled rows never react).
-pub fn mnemonic_row(key: char, state: WindowState) -> Option<usize> {
-    xp_menu::find_mnemonic(items().map(Item::marked_label), key)
-        .filter(|&row| enabled(items()[row], state))
+pub fn mnemonic_row(key: char, rows: &[Row]) -> Option<usize> {
+    rows.iter().position(|row| {
+        row.enabled && xp_menu::find_mnemonic([row.item.marked_label()], key).is_some()
+    })
 }
 
 /// Row under the pointer; disabled rows do not react.
-pub fn hit(x: f64, y: f64, state: WindowState) -> Option<usize> {
+pub fn hit(x: f64, y: f64, rows: &[Row]) -> Option<usize> {
     if !x.is_finite()
         || !y.is_finite()
         || x < 2.0
@@ -116,20 +186,20 @@ pub fn hit(x: f64, y: f64, state: WindowState) -> Option<usize> {
     {
         return None;
     }
-    let row = (0..ROWS).find(|&row| {
-        let top = f64::from(row_y(row));
+    let index = (0..rows.len()).find(|&index| {
+        let top = f64::from(row_y(rows, index));
         (top..top + f64::from(ROW_HEIGHT)).contains(&y)
     })?;
-    enabled(items()[row], state).then_some(row)
+    rows[index].enabled.then_some(index)
 }
 
 /// Move the selection by `delta`, wrapping and skipping disabled rows.
-pub fn navigate(selected: usize, delta: i32, state: WindowState) -> usize {
+pub fn navigate(selected: usize, delta: i32, rows: &[Row]) -> usize {
     let step = if delta < 0 { -1 } else { 1 };
     let mut row = selected as i32;
-    for _ in 0..ROWS {
-        row = (row + step).rem_euclid(ROWS as i32);
-        if enabled(items()[row as usize], state) {
+    for _ in 0..rows.len() {
+        row = (row + step).rem_euclid(rows.len() as i32);
+        if rows[row as usize].enabled {
             return row as usize;
         }
     }
@@ -180,80 +250,124 @@ mod tests {
         maximized: true,
     };
 
-    fn enabled_rows(state: WindowState) -> Vec<Item> {
-        items()
-            .into_iter()
-            .filter(|&item| enabled(item, state))
-            .collect()
+    fn enabled_items(rows: &[Row]) -> Vec<Item> {
+        rows.iter().filter(|r| r.enabled).map(|r| r.item).collect()
+    }
+
+    fn window(state: WindowState) -> Vec<Row> {
+        task_rows(state, None)
     }
 
     #[test]
     fn rows_follow_the_live_window_state_and_never_offer_fake_actions() {
         assert_eq!(
-            enabled_rows(NORMAL),
+            enabled_items(&window(NORMAL)),
             [Item::Minimize, Item::Maximize, Item::Close]
         );
         assert_eq!(
-            enabled_rows(MIN),
+            enabled_items(&window(MIN)),
             [Item::Restore, Item::Maximize, Item::Close]
         );
         assert_eq!(
-            enabled_rows(MAX),
+            enabled_items(&window(MAX)),
             [Item::Restore, Item::Minimize, Item::Close]
         );
-        for item in items() {
-            assert!(!item.label().contains("Move") && !item.label().contains("Size"));
+        assert_eq!(first_enabled(&window(NORMAL)), 1);
+        assert_eq!(first_enabled(&window(MIN)), 0);
+    }
+
+    #[test]
+    fn quick_launch_rows_say_what_they_will_do() {
+        let add = task_rows(NORMAL, Some(false));
+        assert_eq!(add[0].item, Item::AddQuickLaunch);
+        assert_eq!(
+            task_rows(NORMAL, Some(true))[0].item,
+            Item::RemoveQuickLaunch
+        );
+        // The window commands keep their distance from the taskbar.
+        let plain = window(NORMAL);
+        for index in 0..plain.len() {
+            assert_eq!(
+                height(&add) - row_y(&add, index + 1),
+                height(&plain) - row_y(&plain, index)
+            );
         }
-        assert_eq!(first_enabled(NORMAL), 1);
-        assert_eq!(first_enabled(MIN), 0);
+        assert_eq!(
+            enabled_items(&quick_launch_rows(false, true)),
+            [
+                Item::Open,
+                Item::MoveRight,
+                Item::RemoveQuickLaunch,
+                Item::ResetQuickLaunch
+            ]
+        );
+        let start: Vec<_> = start_rows(false, true).iter().map(|r| r.item).collect();
+        assert_eq!(start, [Item::Open, Item::PinStart, Item::RemoveQuickLaunch]);
+        assert_eq!(start_rows(true, false)[1].item, Item::UnpinStart);
     }
 
     #[test]
     fn hit_testing_skips_disabled_rows_and_is_bounded() {
-        assert_eq!(hit(10.0, f64::from(row_y(0)) + 1.0, NORMAL), None);
-        assert_eq!(hit(10.0, f64::from(row_y(0)) + 1.0, MIN), Some(0));
-        assert_eq!(hit(10.0, f64::from(row_y(3)) + 1.0, NORMAL), Some(3));
-        assert_eq!(hit(10.0, 0.0, NORMAL), None);
-        assert_eq!(hit(10.0, f64::from(HEIGHT), NORMAL), None);
-        assert_eq!(hit(f64::from(WIDTH), 10.0, NORMAL), None);
-        assert_eq!(hit(f64::NAN, 10.0, NORMAL), None);
+        let normal = window(NORMAL);
+        let top = |index| f64::from(row_y(&normal, index));
+        assert_eq!(hit(10.0, top(0) + 1.0, &normal), None);
+        assert_eq!(hit(10.0, top(0) + 1.0, &window(MIN)), Some(0));
+        assert_eq!(hit(10.0, top(3) + 1.0, &normal), Some(3));
+        assert_eq!(hit(10.0, 0.0, &normal), None);
+        assert_eq!(hit(10.0, f64::from(height(&normal)), &normal), None);
+        assert_eq!(hit(f64::from(WIDTH), 10.0, &normal), None);
+        assert_eq!(hit(f64::NAN, 10.0, &normal), None);
         // The separator gap and the drop shadow are not rows.
-        assert_eq!(hit(10.0, f64::from(row_y(3)) - 2.0, NORMAL), None);
-        assert_eq!(hit(f64::from(BODY_WIDTH), 10.0, MIN), None);
-        assert_eq!(hit(10.0, f64::from(BODY_HEIGHT), NORMAL), None);
+        assert_eq!(hit(10.0, top(3) - 2.0, &normal), None);
+        assert_eq!(hit(f64::from(BODY_WIDTH), 10.0, &window(MIN)), None);
+        assert_eq!(hit(10.0, f64::from(body_height(&normal)), &normal), None);
     }
 
     #[test]
     fn xp_menu_geometry_mnemonics_and_icons() {
         assert!(crate::xp_menu::row_height_is_xp(ROW_HEIGHT));
-        assert_eq!(row_y(3), row_y(2) + ROW_HEIGHT + crate::xp_menu::SEPARATOR);
-        assert_eq!(row_y(3) + ROW_HEIGHT + PAD, BODY_HEIGHT);
-        assert_eq!(HEIGHT - BODY_HEIGHT, crate::xp_menu::SHADOW);
-        assert_eq!(mnemonic_row('n', NORMAL), Some(1));
-        assert_eq!(mnemonic_row('X', NORMAL), Some(2));
-        assert_eq!(mnemonic_row('c', MAX), Some(3));
+        let normal = window(NORMAL);
+        assert_eq!(
+            row_y(&normal, 3),
+            row_y(&normal, 2) + ROW_HEIGHT + crate::xp_menu::SEPARATOR
+        );
+        assert_eq!(row_y(&normal, 3) + ROW_HEIGHT + PAD, body_height(&normal));
+        assert_eq!(
+            height(&normal) - body_height(&normal),
+            crate::xp_menu::SHADOW
+        );
+        assert_eq!(mnemonic_row('n', &normal), Some(1));
+        assert_eq!(mnemonic_row('X', &normal), Some(2));
+        assert_eq!(mnemonic_row('c', &window(MAX)), Some(3));
         // Disabled rows ignore their letter; unknown letters do nothing.
-        assert_eq!(mnemonic_row('r', NORMAL), None);
-        assert_eq!(mnemonic_row('z', NORMAL), None);
-        for item in items() {
-            let (plain, index) = crate::xp_menu::split_mnemonic(item.marked_label());
-            assert_eq!(plain, item.label());
-            assert!(index.is_some());
+        assert_eq!(mnemonic_row('r', &normal), None);
+        assert_eq!(mnemonic_row('z', &normal), None);
+        // Every menu has one distinct letter per row.
+        for rows in [
+            task_rows(MAX, Some(false)),
+            quick_launch_rows(true, true),
+            start_rows(false, false),
+        ] {
+            for (index, row) in rows.iter().enumerate().filter(|(_, r)| r.enabled) {
+                let (plain, at) = crate::xp_menu::split_mnemonic(row.item.marked_label());
+                let letter = plain.chars().nth(at.unwrap()).unwrap();
+                assert_eq!(mnemonic_row(letter, &rows), Some(index), "{plain}");
+            }
         }
-        assert_eq!(Item::Close.glyph(), crate::xp_menu::Glyph::Close);
+        assert_eq!(Item::Close.glyph(), Some(crate::xp_menu::Glyph::Close));
     }
 
     #[test]
     fn keyboard_navigation_wraps_and_skips_disabled_rows() {
         // Normal: Restore (0) is disabled; rows 1, 2, 3 cycle.
-        assert_eq!(navigate(1, 1, NORMAL), 2);
-        assert_eq!(navigate(3, 1, NORMAL), 1);
-        assert_eq!(navigate(1, -1, NORMAL), 3);
+        assert_eq!(navigate(1, 1, &window(NORMAL)), 2);
+        assert_eq!(navigate(3, 1, &window(NORMAL)), 1);
+        assert_eq!(navigate(1, -1, &window(NORMAL)), 3);
         // Maximized: Maximize (2) is disabled.
-        assert_eq!(navigate(1, 1, MAX), 3);
-        assert_eq!(navigate(3, 1, MAX), 0);
+        assert_eq!(navigate(1, 1, &window(MAX)), 3);
+        assert_eq!(navigate(3, 1, &window(MAX)), 0);
         // Minimized: Minimize (1) is disabled.
-        assert_eq!(navigate(0, 1, MIN), 2);
+        assert_eq!(navigate(0, 1, &window(MIN)), 2);
     }
 
     #[test]
