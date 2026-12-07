@@ -1034,8 +1034,8 @@ and what was not verified). This is a software result on headless labwc in the
 nspawn root; nothing was checked on the ThinkPad, with a screen reader or with
 Alt-key use on real keyboards.
 
-**Local CI (exact commit).** Receipt `docs/evidence/local-ci/fbc098adb05d/` (commit `fbc098ad`, 6 December 2026):
-**87 PASS, 2 FAIL, 3 BLOCKED of 92 steps, `complete=false`.** Run in a clean Ubuntu 24.04
+**Local CI (exact commit).** Receipt `docs/evidence/local-ci/8eac1621aa6d/` (commit `8eac1621`, 6 December 2026):
+**88 PASS, 2 FAIL, 3 BLOCKED of 93 steps, `complete=false`.** Run in a clean Ubuntu 24.04
 systemd-nspawn root (debootstrap + `scripts/local_ci/provision*.sh`) on the
 ThinkPad, because the Docker daemon is not available and a desktop host
 contaminates the compositor smokes (GVfs, `systemd-coredump`, a live X0).
@@ -1045,7 +1045,7 @@ repository owner's re-approval, not re-approved here) and `portal-gpu-frame`
 (on the real i915 render node the ScreenCast stream delivers no frame; the step
 is dispatch-only and does not gate `complete`). History: `7f96d2b4` 52 PASS /
 22 FAIL / 17 BLOCKED, `f6a62e17` 72/15/4, `25ecfa33` 81/7/3, `835f8641` 86/2/3,
-`a8f2f7f8` 87/2/3 (the new `luna-dnd` step is the 92nd), `e9376bda` 87/2/3, `7eb21605` 87/2/3 (includes HiDPI icon sharpness, Start on SurfaceScales, keyboard snapping, IME and the support bundle), `fbc098ad` 87/2/3 (includes the labwc 0.7.2 Start fix, Control Panel property sheets, lock screen, contrast and translation work).
+`a8f2f7f8` 87/2/3 (the new `luna-dnd` step is the 92nd), `e9376bda` 87/2/3, `7eb21605` 87/2/3 (includes HiDPI icon sharpness, Start on SurfaceScales, keyboard snapping, IME and the support bundle), `fbc098ad` 87/2/3 (includes the labwc 0.7.2 Start fix, Control Panel property sheets, lock screen, contrast and translation work), `6f495f17` 83/7/3 (host on the power-saver profile turned test-harness races into failures; see the 7 December status line), `8eac1621` 88/2/3 (93rd step `luna-notification-card`; includes the notification bell and card, all 18 Control Panel pages as property sheets, and the smoke and Creator canvas fixes).
 This is **not** a complete receipt and not a release approval.
 
 **Measured** (headless labwc 0.7.1, no hardware; see §1, P0-1 and P2-1 status
