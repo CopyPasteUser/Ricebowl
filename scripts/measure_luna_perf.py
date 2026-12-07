@@ -413,6 +413,10 @@ def one_run(index: int, args: argparse.Namespace, keep: Path | None) -> dict:
             "--panel", "native", "--recipe", args.recipe]
     if NESTED:
         argv.insert(argv.index("--panel"), "--nested")
+        # Let the launcher create its own private bus (it re-execs under dbus-run-session and
+        # marks it private); only then does a nested session start Mako, as `de start --nested`
+        # does for a user without an inherited session bus.
+        del argv[:2]  # drop "dbus-run-session", "--"
     started = time.monotonic()
     process = subprocess.Popen(argv, env=env, stdout=log, stderr=subprocess.STDOUT,
                                stdin=subprocess.DEVNULL, start_new_session=True, cwd=str(ROOT))
@@ -678,7 +682,9 @@ def main(argv: list[str] | None = None) -> int:
         "method": {
             "session": args.session,
             "command": "launcher.py de start " + ("--nested " if NESTED else "")
-                       + "--panel native --recipe " + args.recipe + " under dbus-run-session",
+                       + "--panel native --recipe " + args.recipe + (
+                           " (the launcher creates its own private bus)" if NESTED
+                           else " under dbus-run-session"),
             "settle_s": args.settle, "idle_window_s": args.window, "runs": args.runs,
             "latency_trials_per_action_per_run": args.trials,
             "first_frame": "monotonic clock before the launcher is spawned until a grim capture "
