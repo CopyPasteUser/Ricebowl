@@ -119,6 +119,18 @@ grim ~/luna-p3/$(date +%Y%m%d-%H%M%S)-<item>.png
 | P3-6 Apps | Firefox (deb and snap), LibreOffice, Thunar, a GTK4 app, a Qt app: theming and save prompt on log off | NOT RUN | | | |
 | P3-7 Soak | 8 h use: PSS/CPU at idle, battery drain versus XFCE, no stuck popups | NOT RUN | | | |
 
+**Partial observations, reported by the owner on 7 December 2026** (not a row result:
+no `grim` frames or `check.json` were filed, so every row above stays NOT RUN):
+
+- Session works "quite well" in the native login; after log off and on it is still Luna.
+  Still open for P3-1: return to XFCE.
+- After switching to the shipped `xp-luna-columns` recipe, the Bluetooth tray icon is
+  shown. Open for P3-5: pairing and audio. The service itself had been disabled on this
+  machine (enabled 7 December at the owner's request).
+- With the build of `fa6de1e3` the chosen scale 1.6 on the 2560×1440 panel survives
+  log off and on (it did not before; fixed in `10802646`). Open for P3-2: sharpness in
+  shell and apps, external monitor.
+
 Stop criteria are the ones in §2. A FAIL becomes a small, focused package in
 [the roadmap](xp-luna-daily-driver-roadmap.md) with the commit that fixes it.
 
