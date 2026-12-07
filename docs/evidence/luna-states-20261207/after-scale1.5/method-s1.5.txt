@@ -1,0 +1,2 @@
+labwc labwc 0.7.1, 1366x768 at scale 1.5, logical 910x512
+luna-states scale 1.5 done (labwc 0.7.1)

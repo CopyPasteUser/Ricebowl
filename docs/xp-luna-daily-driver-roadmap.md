@@ -415,6 +415,39 @@ Status (lane R):
   output, RTL titles, a screen reader (the card is not an AT-SPI node),
   physical keyboard/touch, labwc on newer wlroots.
 
+* 2026-12-07 **Interaction states captured and dialog polish (audit items 5
+  and 9).** Real captures of hover / pressed / keyboard focus / disabled for
+  Start, Quick Launch, task buttons, status icons and the Turn Off, Log Off
+  and Run dialogs, from headless labwc 0.7.1 at scale 1 and 1.5 (dialogs also
+  in German), method and frames in `docs/evidence/luna-states-20261207/`
+  (`scripts/capture_luna_states.sh`). Found and fixed in our code: the
+  lowercase-"x" close glyph (now an original drawn close box with its own
+  `Hit::Close`, hover and pressed state, so Cancel no longer lights up for it);
+  one shared button painter with default / hover / pressed / dotted-focus /
+  disabled states for every dialog button (cream for all, the Run family used
+  blue), a pressed state and anti-aliased edges on the Turn Off tiles; the
+  disabled reason shown at once when every action is disabled; the Run "Open:"
+  label sitting under its field; **a real taskbar bug: the keyboard focus ring
+  only survived the first Tab** of a panel lease (a throttled redraw painted
+  with `focused_panel` already restored; the lease now owns the ring) **and
+  Tab onto network, volume, battery or the clock drew no ring at all** (now
+  drawn, Luna only); a lighter active-task hover. The audit's "dim overlay not
+  visible" was stale: the scrim is drawn (also over the panel); it lifted a
+  dark desktop to 17% grey, so it is 0x40 grey at 47% now, and
+  `luna-power-dialog` asserts it. Gates: `cargo +1.88.0 test` (891 pass, 6 new
+  tests, 1 changed), `fmt --check`, `clippy --all-targets -D warnings` clean;
+  clean root `rbci`, labwc 0.7.1, exact commit `c89bf0cc`, subset receipts
+  `complete=false` (`local-ci-subset/` in the evidence directory):
+  `luna-power-dialog`, `luna-close-windows`, `luna-task-preview`,
+  `luna-hidpi`, `sg1-interaction` (panel keyboard stages) and `luna-start-menu`
+  PASS. **Left open (listed in the evidence README):** tray icons have no hover
+  or pressed look (XP's do not either); Start hover is subtle; dialog frames
+  are flat rectangles (no rounded XP title bar or frame shadow); tile glyphs
+  are still jagged at 1x; the scrim cannot desaturate and was only seen over a
+  black desktop and a dark window (the harness paints no wallpaper). Not
+  verified: the 0.7.2 pin for these captures, scales other than 1 and 1.5, a
+  second output, physical hardware, touch/pen, a screen reader.
+
 Status (lane U):
 Status (lane U):
 
@@ -1212,9 +1245,17 @@ guess. Items marked *owner* need a repository-owner decision.
    seven property-sheet pages have group boxes and an OK / Cancel / Apply row
    (see the 6 December P2-6 status line). Still open: an almost empty Display
    page.
-5. **Dialogs (S-M):** lowercase "x" close glyph in Turn Off; the dim overlay is
-   not visible in the captures although `luna_dim.rs` exists; disabled button
-   reasons only on hover.
+5. **Dialogs (S-M), fixed 7 December (details in the status line of that
+   date).** The lowercase "x" is now an original drawn close box (red-orange
+   rounded square, white anti-aliased X, own hover and pressed state); every
+   dialog button shares one set of states (default, hover, pressed, dotted
+   keyboard focus, disabled) and the Turn Off tiles gained a pressed state;
+   when every action is disabled the reason is shown at once instead of only
+   on hover or Tab. The dim overlay claim was **stale**: real captures show the
+   scrim (grey 0x2a over the black headless desktop, a tinted grey over a
+   window); it is now also asserted by `luna-power-dialog`. Still open: flat
+   rectangular dialog frames (no rounded XP title bar, no frame shadow) and a
+   scrim that cannot desaturate.
 6. **Disabled Start entries give no reason (S), partly fixed 5 December.**
    My Pictures, My Music and Printers and Faxes now carry a short, honest
    note on their own row (no hover): "No folder" / "Kein Ordner" for a
@@ -1238,7 +1279,12 @@ guess. Items marked *owner* need a repository-owner decision.
    (it is also what the Tahoma alias resolves to without `fonts-wine`).
 9. **Not seen at all:** hover/pressed states of the taskbar, focus rings in the
    Control Panel, the cursor theme, real login/logout and startup sounds, tray
-   popups with real audio and Wi-Fi state, touch behaviour.
+   popups with real audio and Wi-Fi state, touch behaviour. *Taskbar and
+   dialog states captured 7 December* (`docs/evidence/luna-states-20261207/`,
+   scales 1 and 1.5, English and German dialogs): Start, Quick Launch, task
+   button, status icon and dialog button hover / pressed / keyboard focus. Not
+   yet seen: Control Panel focus rings, the cursor theme, sounds, populated
+   tray popups, touch.
 
 *Functionality*
 
