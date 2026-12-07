@@ -154,6 +154,24 @@ def smaps_rollup(pid: int) -> dict[str, int]:
     return out
 
 
+def voluntary_switches(pid: int) -> int | None:
+    """Voluntary context switches summed over every thread: how often the process blocked,
+    i.e. a wakeup proxy for "is it event-driven or does it poll"."""
+    try:
+        tasks = os.listdir(f"/proc/{pid}/task")
+    except OSError:
+        return None
+    total = 0
+    for task in tasks:
+        for line in (base._read(f"/proc/{pid}/task/{task}/status") or "").splitlines():
+            if line.startswith("voluntary_ctxt_switches:"):
+                try:
+                    total += int(line.split()[1])
+                except (IndexError, ValueError):
+                    pass
+    return total
+
+
 def thread_count(pid: int) -> int | None:
     try:
         return len(os.listdir(f"/proc/{pid}/task"))
@@ -169,7 +187,7 @@ def sample_pids(pids) -> dict[int, dict]:
             continue
         roll = smaps_rollup(pid)
         result[pid] = {"comm": table[pid][1], "ns": cpu_ns(pid), "ticks": base.cpu_ticks(pid),
-                       "threads": thread_count(pid), **roll}
+                       "threads": thread_count(pid), "vcs": voluntary_switches(pid), **roll}
     return result
 
 
@@ -178,6 +196,7 @@ def window_stats(samples: list[dict[int, dict]], elapsed: float) -> tuple[list[d
     first, last = samples[0], samples[-1]
     rows = []
     total_ns = total_ticks = 0
+    total_wake = 0.0
     for pid, info in sorted(last.items()):
         before = first.get(pid)
         if before is None or info["ns"] is None or before["ns"] is None:
@@ -188,8 +207,13 @@ def window_stats(samples: list[dict[int, dict]], elapsed: float) -> tuple[list[d
         total_ticks += delta_ticks
         pss = [s[pid]["Pss"] for s in samples if pid in s and "Pss" in s[pid]]
         anon = [s[pid]["Pss_Anon"] for s in samples if pid in s and "Pss_Anon" in s[pid]]
+        wake = None
+        if info.get("vcs") is not None and before.get("vcs") is not None:
+            wake = round(max(info["vcs"] - before["vcs"], 0) / elapsed, 2)
+            total_wake += wake
         rows.append({
             "pid": pid, "comm": info["comm"], "threads": info["threads"],
+            "wakeups_per_s": wake,
             "cpu_percent_of_one_core": round(100 * delta_ns / 1e9 / elapsed, 3),
             "pss_kib_median": int(statistics.median(pss)) if pss else None,
             "pss_anon_kib_median": int(statistics.median(anon)) if anon else None,
@@ -208,6 +232,7 @@ def window_stats(samples: list[dict[int, dict]], elapsed: float) -> tuple[list[d
         "cpu_percent_of_one_core_schedstat": round(100 * total_ns / 1e9 / elapsed, 3),
         "cpu_percent_of_one_core_ticks": round(100 * total_ticks / base.CLK_TCK / elapsed, 3),
         "cpu_tick_resolution_percent": round(100 / base.CLK_TCK / elapsed, 3),
+        "wakeups_per_s_total": round(total_wake, 2),
         "pss_total_kib_median": int(statistics.median(totals)) if totals else None,
         "pss_total_kib_min": min(totals) if totals else None,
         "pss_total_kib_max": max(totals) if totals else None,
@@ -509,23 +534,29 @@ def summarize(runs: list[dict]) -> dict:
             [r["idle"]["pss_total_kib_median"] for r in ready if "idle" in r]),
         "idle_pss_anon_total_kib": spread(
             [r["idle"]["pss_anon_total_kib_median"] for r in ready if "idle" in r]),
+        "idle_wakeups_per_s": spread(
+            [r["idle"]["wakeups_per_s_total"] for r in ready if "idle" in r
+             and "wakeups_per_s_total" in r["idle"]]),
         "idle_process_count": spread([r["idle"]["processes"] for r in ready if "idle" in r]),
     }
     per_name: dict[str, dict[str, list]] = {}
     for run in ready:
         merged: dict[str, dict] = {}
         for row in run.get("idle", {}).get("per_process", []):
-            entry = merged.setdefault(row["comm"], {"pss": 0, "cpu": 0.0, "count": 0})
+            entry = merged.setdefault(row["comm"], {"pss": 0, "cpu": 0.0, "count": 0, "wake": 0.0})
             entry["pss"] += row["pss_kib_median"] or 0
             entry["cpu"] += row["cpu_percent_of_one_core"]
+            entry["wake"] += row.get("wakeups_per_s") or 0
             entry["count"] += 1
         for name, entry in merged.items():
-            slot = per_name.setdefault(name, {"pss": [], "cpu": [], "count": []})
+            slot = per_name.setdefault(name, {"pss": [], "cpu": [], "count": [], "wake": []})
             slot["pss"].append(entry["pss"])
             slot["cpu"].append(entry["cpu"])
             slot["count"].append(entry["count"])
+            slot["wake"].append(entry["wake"])
     out["per_process_by_name"] = {
         name: {"pss_kib": spread(slot["pss"]), "cpu_percent_of_one_core": spread(slot["cpu"]),
+               "wakeups_per_s": spread(slot["wake"]),
                "instances": spread(slot["count"]), "runs_present": len(slot["pss"])}
         for name, slot in sorted(per_name.items(), key=lambda kv: -statistics.median(kv[1]["pss"]))}
     for action in PROBE_DEFAULTS:
@@ -697,6 +728,9 @@ def main(argv: list[str] | None = None) -> int:
             "first_frame": "monotonic clock before the launcher is spawned until a grim capture "
                            "of the bottom strip of THIS compositor is mostly taskbar blue "
                            "(polled every 0.1 s: +/- 0.1 s plus grim latency)",
+            "wakeups": "voluntary context switches (all threads, /proc/PID/task/*/status) per "
+                       "second over the same window: a proxy for how often each process blocks "
+                       "and is woken; not a count of timers or of CPU-package wakeups",
             "idle_cpu": "sum of on-CPU ns (schedstat, all threads) of the session process set "
                         "over the window; the old tick counter value is kept as a cross-check",
             "idle_pss": "Pss (and Pss_Anon) summed over the process set, median of the "

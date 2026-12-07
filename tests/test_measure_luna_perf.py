@@ -57,6 +57,17 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(summary["processes"], 2)
         self.assertEqual(rows[0]["comm"], "labwc")  # largest PSS first
 
+    def test_window_stats_counts_voluntary_switches_as_wakeups(self):
+        first = {1: {"comm": "a", "ns": 0, "ticks": 0, "threads": 1, "Pss": 10, "vcs": 100}}
+        last = {1: {"comm": "a", "ns": 1_000_000, "ticks": 0, "threads": 1, "Pss": 10, "vcs": 160}}
+        rows, summary = perf.window_stats([first, last], 10.0)
+        self.assertEqual(rows[0]["wakeups_per_s"], 6.0)
+        self.assertEqual(summary["wakeups_per_s_total"], 6.0)
+
+    def test_voluntary_switches_reads_this_process(self):
+        self.assertGreaterEqual(perf.voluntary_switches(os.getpid()) or 0, 1)
+        self.assertIsNone(perf.voluntary_switches(2 ** 22 + 12345))
+
     def test_processes_that_start_in_the_window_are_not_counted_for_cpu(self):
         first = {1: {"comm": "a", "ns": 0, "ticks": 0, "threads": 1, "Pss": 10}}
         last = {1: {"comm": "a", "ns": 10_000_000, "ticks": 1, "threads": 1, "Pss": 10},
