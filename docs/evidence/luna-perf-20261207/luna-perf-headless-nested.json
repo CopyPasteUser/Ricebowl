@@ -1,0 +1,3862 @@
+{
+  "schema": "ricebowl-luna-perf-measurement/1",
+  "kind": "session",
+  "started_utc": "2026-12-07T12:27:11+00:00",
+  "label": "HEADLESS (wlroots headless backend, pixman software renderer, no GPU, no display, no laptop hardware). Not laptop numbers. Session mode: nested.",
+  "not_covered": [
+    "battery drain or power draw (no power meter; only AC/battery state is recorded)",
+    "DRM/KMS scanout, vsync and real-display frame pacing (nested/headless only)",
+    "photon / input-device latency (injection to compositor output only)",
+    "display manager, greeter, logind and login-to-desktop time",
+    "state-backed popups with real devices (private XDG_RUNTIME_DIR: no PipeWire, so the volume popup shows its honest unavailable state; Wi-Fi/Bluetooth are not exercised)",
+    "page cache is warm (no cache dropping): these are not cold-disk numbers",
+    "per-window preview thumbnails (not implemented; the hover card is an information card)"
+  ],
+  "method": {
+    "session": "nested",
+    "command": "launcher.py de start --nested --panel native --recipe xp-luna-columns (the launcher creates its own private bus)",
+    "settle_s": 10.0,
+    "idle_window_s": 30.0,
+    "runs": 5,
+    "latency_trials_per_action_per_run": 10,
+    "first_frame": "monotonic clock before the launcher is spawned until a grim capture of the bottom strip of THIS compositor is mostly taskbar blue (polled every 0.1 s: +/- 0.1 s plus grim latency)",
+    "idle_cpu": "sum of on-CPU ns (schedstat, all threads) of the session process set over the window; the old tick counter value is kept as a cross-check",
+    "idle_pss": "Pss (and Pss_Anon) summed over the process set, median of the samples in the window; the process set is the launcher's descendants, its session and every process carrying the run's private XDG_RUNTIME_DIR",
+    "latency": "luna_latency_probe: wlr virtual pointer event -> wlr-screencopy `ready` of the first capture of the region that differs from the pre-action baseline (>= threshold pixels). prev_clean_ms is the last capture without the change, so the true value lies in between; the capture interval is recorded. Includes the compositor output frame cadence.",
+    "isolation": "private HOME/XDG tree and private dbus-run-session bus; PATH is prefixed with the release build directory; only own PIDs signalled"
+  },
+  "args": {
+    "backend": "headless",
+    "session": "nested",
+    "host_autostart": false,
+    "first_run_seeded": true
+  },
+  "host": {
+    "timestamp_utc": "2026-12-07T12:27:11+00:00",
+    "kernel": "6.8.0-151-generic",
+    "machine": "x86_64",
+    "os_pretty_name": "Ubuntu 24.04 LTS",
+    "cpu_model": "Intel(R) Core(TM) i7-7600U CPU @ 2.80GHz",
+    "cpu_count": 4,
+    "mem_total_kib": 16119540,
+    "loadavg_at_start": [
+      0.01904296875,
+      0.10791015625,
+      0.171875
+    ],
+    "virtualization": "systemd-nspawn",
+    "python": "3.12.3",
+    "labwc_version": "labwc 0.7.1",
+    "riceplate_native_path": "/work/repo/components/riceplate-wayland/target/release/riceplate-native",
+    "riceplate_native_sha256": "c2b9aa1163d166b575d31c5144f27894d1cd1ee66945676772108f6781610fb5",
+    "riceplate_native_mtime_utc": "2026-12-07T12:16:48+00:00",
+    "repo_commit": "9b12c33768aa6f1348056f5019f736f98f204012",
+    "repo_dirty": false,
+    "renderer": "pixman (software)",
+    "backend": "headless",
+    "real_display": false,
+    "measured_on_laptop": false,
+    "probe_sha256": "6331e909b753c0e2424aac301432268b7ac95c5b2b8f92c48e5bda04fa2f47b1",
+    "python_bytecode_cache_present": true,
+    "state_at_start": {
+      "time_utc": "2026-12-07T12:27:11+00:00",
+      "loadavg": [
+        0.01904296875,
+        0.10791015625,
+        0.171875
+      ],
+      "power_profile": null,
+      "cpu_governors": [
+        "powersave"
+      ],
+      "cpu_cur_freq_khz": [
+        3898315,
+        3900027,
+        3899660,
+        3902546
+      ],
+      "intel_pstate_no_turbo": "0",
+      "energy_performance_preference": "balance_performance",
+      "power_supply": {
+        "AC": {
+          "type": "Mains",
+          "online": "1",
+          "status": null,
+          "capacity": null
+        },
+        "BAT0": {
+          "type": "Battery",
+          "online": null,
+          "status": "Full",
+          "capacity": "100"
+        },
+        "ucsi-source-psy-USBC000:001": {
+          "type": "USB",
+          "online": "0",
+          "status": null,
+          "capacity": null
+        },
+        "ucsi-source-psy-USBC000:002": {
+          "type": "USB",
+          "online": "1",
+          "status": null,
+          "capacity": null
+        }
+      },
+      "cpu_pressure_some_avg10": "0.00"
+    }
+  },
+  "runs": [
+    {
+      "run": 1,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T12:27:11+00:00",
+        "loadavg": [
+          0.01904296875,
+          0.10791015625,
+          0.171875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3899987,
+          3900080,
+          3907140,
+          3902546
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "labwc_socket_s": 0.243,
+      "panel_ipc_s": 0.397,
+      "first_frame_s": 0.477,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T12:27:22+00:00",
+        "loadavg": [
+          0.015625,
+          0.10400390625,
+          0.169921875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          2892073,
+          2551789,
+          2283918,
+          2299154
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "idle": {
+        "window_s": 30.05,
+        "processes": 8,
+        "cpu_percent_of_one_core_schedstat": 0.059,
+        "cpu_percent_of_one_core_ticks": 0.1,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 63824,
+        "pss_total_kib_min": 63824,
+        "pss_total_kib_max": 63828,
+        "pss_anon_total_kib_median": 24320,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 18,
+            "comm": "labwc",
+            "threads": 2,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 25284,
+            "pss_anon_kib_median": 5084
+          },
+          {
+            "pid": 33,
+            "comm": "python3",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.055,
+            "pss_kib_median": 16742,
+            "pss_anon_kib_median": 12288
+          },
+          {
+            "pid": 39,
+            "comm": "riceplate-nativ",
+            "threads": 3,
+            "cpu_percent_of_one_core": 0.004,
+            "pss_kib_median": 12594,
+            "pss_anon_kib_median": 4436
+          },
+          {
+            "pid": 37,
+            "comm": "swaybg",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3624,
+            "pss_anon_kib_median": 848
+          },
+          {
+            "pid": 38,
+            "comm": "mako",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3234,
+            "pss_anon_kib_median": 920
+          },
+          {
+            "pid": 17,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1441,
+            "pss_anon_kib_median": 392
+          },
+          {
+            "pid": 16,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 584,
+            "pss_anon_kib_median": 248
+          },
+          {
+            "pid": 31,
+            "comm": "sh",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 321,
+            "pss_anon_kib_median": 104
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T12:27:52+00:00",
+        "loadavg": [
+          0.11865234375,
+          0.1240234375,
+          0.17578125
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          400000,
+          400000,
+          400000,
+          1276579
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.02"
+      },
+      "interaction": {
+        "geometry": {
+          "has_battery": true,
+          "volume_icon_x": 998,
+          "output": [
+            1280,
+            720
+          ]
+        },
+        "start": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 32.801,
+              "complete_ms": 32.801,
+              "prev_clean_ms": 15.512,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 31.19,
+              "complete_ms": 31.19,
+              "prev_clean_ms": 13.162,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 13.8,
+              "complete_ms": 13.8,
+              "prev_clean_ms": null,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 33.439,
+              "complete_ms": 33.439,
+              "prev_clean_ms": 15.764,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 31.185,
+              "complete_ms": 31.185,
+              "prev_clean_ms": 13.14,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 32.053,
+              "complete_ms": 32.053,
+              "prev_clean_ms": 14.478,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 31.514,
+              "complete_ms": 31.514,
+              "prev_clean_ms": 14.074,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 15.97,
+              "complete_ms": 15.97,
+              "prev_clean_ms": null,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 31.401,
+              "complete_ms": 31.401,
+              "prev_clean_ms": 14.007,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 31.281,
+              "complete_ms": 31.281,
+              "prev_clean_ms": 13.218,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 31.401,
+            "complete_median_ms": 31.401,
+            "capture_interval_median_ms": 17.675
+          },
+          "exit": 0
+        },
+        "tray_volume": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 15.99,
+              "complete_ms": 15.99,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 14.809,
+              "complete_ms": 14.809,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 16.765,
+              "complete_ms": 16.765,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 15.264,
+              "complete_ms": 15.264,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 16.333,
+              "complete_ms": 16.333,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 14.644,
+              "complete_ms": 14.644,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 15.285,
+              "complete_ms": 15.285,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 15.348,
+              "complete_ms": 15.348,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 16.123,
+              "complete_ms": 16.123,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 15.928,
+              "complete_ms": 15.928,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 15.928,
+            "complete_median_ms": 15.928,
+            "capture_interval_median_ms": null
+          },
+          "exit": 0
+        },
+        "taskbar_hover": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 520.144,
+              "complete_ms": 520.144,
+              "prev_clean_ms": 503.219,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 517.577,
+              "complete_ms": 517.577,
+              "prev_clean_ms": 500.806,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 520.708,
+              "complete_ms": 520.708,
+              "prev_clean_ms": 503.916,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 520.985,
+              "complete_ms": 520.985,
+              "prev_clean_ms": 504.017,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 518.051,
+              "complete_ms": 518.051,
+              "prev_clean_ms": 501.321,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 519.667,
+              "complete_ms": 519.667,
+              "prev_clean_ms": 502.86,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 519.574,
+              "complete_ms": 519.574,
+              "prev_clean_ms": 502.494,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 521.012,
+              "complete_ms": 521.012,
+              "prev_clean_ms": 504.113,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "hover",
+            "ok": 8,
+            "trials": 8,
+            "median_ms": 520.144,
+            "complete_median_ms": 520.144,
+            "capture_interval_median_ms": 16.208
+          },
+          "exit": 0,
+          "note": "includes the card's deliberate 500 ms hover delay; subtract it to get the render cost"
+        }
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T12:29:17+00:00",
+        "loadavg": [
+          0.36376953125,
+          0.2060546875,
+          0.1982421875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          400000,
+          1220563,
+          1300001,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      }
+    },
+    {
+      "run": 2,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T12:29:17+00:00",
+        "loadavg": [
+          0.36376953125,
+          0.2060546875,
+          0.1982421875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3600305,
+          3600584,
+          3600005,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "labwc_socket_s": 0.243,
+      "panel_ipc_s": 0.42,
+      "first_frame_s": 0.481,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T12:29:28+00:00",
+        "loadavg": [
+          0.3076171875,
+          0.19873046875,
+          0.1953125
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1300133,
+          400000,
+          400000,
+          400000
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "idle": {
+        "window_s": 30.08,
+        "processes": 8,
+        "cpu_percent_of_one_core_schedstat": 0.074,
+        "cpu_percent_of_one_core_ticks": 0.033,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 63747,
+        "pss_total_kib_min": 63747,
+        "pss_total_kib_max": 63751,
+        "pss_anon_total_kib_median": 24336,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 191,
+            "comm": "labwc",
+            "threads": 2,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 25358,
+            "pss_anon_kib_median": 5084
+          },
+          {
+            "pid": 206,
+            "comm": "python3",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.068,
+            "pss_kib_median": 16665,
+            "pss_anon_kib_median": 12284
+          },
+          {
+            "pid": 212,
+            "comm": "riceplate-nativ",
+            "threads": 3,
+            "cpu_percent_of_one_core": 0.006,
+            "pss_kib_median": 12356,
+            "pss_anon_kib_median": 4448
+          },
+          {
+            "pid": 210,
+            "comm": "swaybg",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3699,
+            "pss_anon_kib_median": 852
+          },
+          {
+            "pid": 211,
+            "comm": "mako",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3321,
+            "pss_anon_kib_median": 924
+          },
+          {
+            "pid": 190,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1443,
+            "pss_anon_kib_median": 392
+          },
+          {
+            "pid": 189,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 584,
+            "pss_anon_kib_median": 248
+          },
+          {
+            "pid": 205,
+            "comm": "sh",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 321,
+            "pss_anon_kib_median": 104
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T12:29:58+00:00",
+        "loadavg": [
+          0.306640625,
+          0.21044921875,
+          0.1982421875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          900039,
+          899952,
+          900143,
+          896547
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "1.33"
+      },
+      "interaction": {
+        "geometry": {
+          "has_battery": true,
+          "volume_icon_x": 998,
+          "output": [
+            1280,
+            720
+          ]
+        },
+        "start": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 31.027,
+              "complete_ms": 31.027,
+              "prev_clean_ms": 13.162,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": false
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 42.902,
+              "complete_ms": 42.902,
+              "prev_clean_ms": 25.369,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 48.887,
+              "complete_ms": 48.887,
+              "prev_clean_ms": 31.225,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 63.546,
+              "complete_ms": 63.546,
+              "prev_clean_ms": 45.87,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 4,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 15.905,
+              "complete_ms": 15.905,
+              "prev_clean_ms": null,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 34.037,
+              "complete_ms": 34.037,
+              "prev_clean_ms": 16.152,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 44.198,
+              "complete_ms": 44.198,
+              "prev_clean_ms": 26.723,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 49.069,
+              "complete_ms": 49.069,
+              "prev_clean_ms": 31.092,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 16.077,
+              "complete_ms": 16.077,
+              "prev_clean_ms": null,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 44.515,
+              "complete_ms": 44.515,
+              "prev_clean_ms": 27.08,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 44.198,
+            "complete_median_ms": 44.198,
+            "capture_interval_median_ms": 17.662
+          },
+          "exit": 0
+        },
+        "tray_volume": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 16.23,
+              "complete_ms": 16.23,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 14.994,
+              "complete_ms": 14.994,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 16.205,
+              "complete_ms": 16.205,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 15.097,
+              "complete_ms": 15.097,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 15.422,
+              "complete_ms": 15.422,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 16.105,
+              "complete_ms": 16.105,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 16.385,
+              "complete_ms": 16.385,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 19.109,
+              "complete_ms": 19.109,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 15.389,
+              "complete_ms": 15.389,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 16.581,
+              "complete_ms": 16.581,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 16.205,
+            "complete_median_ms": 16.205,
+            "capture_interval_median_ms": null
+          },
+          "exit": 0
+        },
+        "taskbar_hover": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 517.166,
+              "complete_ms": 517.166,
+              "prev_clean_ms": 499.657,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 517.585,
+              "complete_ms": 517.585,
+              "prev_clean_ms": 500.213,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 521.7,
+              "complete_ms": 521.7,
+              "prev_clean_ms": 504.212,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 519.823,
+              "complete_ms": 519.823,
+              "prev_clean_ms": 502.854,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 518.497,
+              "complete_ms": 518.497,
+              "prev_clean_ms": 501.333,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 518.818,
+              "complete_ms": 518.818,
+              "prev_clean_ms": 501.757,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 518.127,
+              "complete_ms": 518.127,
+              "prev_clean_ms": 500.913,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 517.625,
+              "complete_ms": 517.625,
+              "prev_clean_ms": 500.433,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "hover",
+            "ok": 8,
+            "trials": 8,
+            "median_ms": 518.497,
+            "complete_median_ms": 518.497,
+            "capture_interval_median_ms": 16.177
+          },
+          "exit": 0,
+          "note": "includes the card's deliberate 500 ms hover delay; subtract it to get the render cost"
+        }
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T12:31:15+00:00",
+        "loadavg": [
+          0.74365234375,
+          0.392578125,
+          0.2666015625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1000008,
+          1020043,
+          1019916,
+          1024743
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.79"
+      }
+    },
+    {
+      "run": 3,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T12:31:15+00:00",
+        "loadavg": [
+          0.74365234375,
+          0.392578125,
+          0.2666015625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1099546,
+          1100437,
+          1099992,
+          1099995
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.79"
+      },
+      "labwc_socket_s": 0.305,
+      "panel_ipc_s": 0.462,
+      "first_frame_s": 0.538,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T12:31:26+00:00",
+        "loadavg": [
+          0.9375,
+          0.44580078125,
+          0.28564453125
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          900396,
+          900490,
+          900141,
+          898087
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.82"
+      },
+      "idle": {
+        "window_s": 30.1,
+        "processes": 8,
+        "cpu_percent_of_one_core_schedstat": 0.083,
+        "cpu_percent_of_one_core_ticks": 0.1,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 64048,
+        "pss_total_kib_min": 64048,
+        "pss_total_kib_max": 64052,
+        "pss_anon_total_kib_median": 24328,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 339,
+            "comm": "labwc",
+            "threads": 2,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 25421,
+            "pss_anon_kib_median": 5088
+          },
+          {
+            "pid": 354,
+            "comm": "python3",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.077,
+            "pss_kib_median": 16662,
+            "pss_anon_kib_median": 12288
+          },
+          {
+            "pid": 359,
+            "comm": "riceplate-nativ",
+            "threads": 3,
+            "cpu_percent_of_one_core": 0.006,
+            "pss_kib_median": 12654,
+            "pss_anon_kib_median": 4440
+          },
+          {
+            "pid": 357,
+            "comm": "swaybg",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3667,
+            "pss_anon_kib_median": 848
+          },
+          {
+            "pid": 358,
+            "comm": "mako",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3296,
+            "pss_anon_kib_median": 924
+          },
+          {
+            "pid": 338,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1442,
+            "pss_anon_kib_median": 388
+          },
+          {
+            "pid": 337,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 585,
+            "pss_anon_kib_median": 248
+          },
+          {
+            "pid": 352,
+            "comm": "sh",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 321,
+            "pss_anon_kib_median": 104
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T12:31:56+00:00",
+        "loadavg": [
+          0.83251953125,
+          0.46728515625,
+          0.29736328125
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          999986,
+          1000054,
+          1000842,
+          1000049
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.50"
+      },
+      "interaction": {
+        "geometry": {
+          "has_battery": true,
+          "volume_icon_x": 998,
+          "output": [
+            1280,
+            720
+          ]
+        },
+        "start": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 44.134,
+              "complete_ms": 44.134,
+              "prev_clean_ms": 26.786,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": false
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 44.253,
+              "complete_ms": 44.253,
+              "prev_clean_ms": 27.109,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 31.904,
+              "complete_ms": 31.904,
+              "prev_clean_ms": 13.898,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 15.773,
+              "complete_ms": 15.773,
+              "prev_clean_ms": null,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 44.512,
+              "complete_ms": 44.512,
+              "prev_clean_ms": 27.435,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 47.711,
+              "complete_ms": 47.711,
+              "prev_clean_ms": 30.332,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 43.848,
+              "complete_ms": 43.848,
+              "prev_clean_ms": 26.515,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 15.935,
+              "complete_ms": 15.935,
+              "prev_clean_ms": null,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 45.468,
+              "complete_ms": 45.468,
+              "prev_clean_ms": 28.329,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 43.504,
+              "complete_ms": 43.504,
+              "prev_clean_ms": 26.321,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 44.134,
+            "complete_median_ms": 44.134,
+            "capture_interval_median_ms": 17.144
+          },
+          "exit": 0
+        },
+        "tray_volume": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 14.77,
+              "complete_ms": 14.77,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 15.483,
+              "complete_ms": 15.483,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 14.841,
+              "complete_ms": 14.841,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 15.413,
+              "complete_ms": 15.413,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 15.845,
+              "complete_ms": 15.845,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 15.834,
+              "complete_ms": 15.834,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 15.767,
+              "complete_ms": 15.767,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 16.9,
+              "complete_ms": 16.9,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 15.496,
+              "complete_ms": 15.496,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 14.055,
+              "complete_ms": 14.055,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 15.496,
+            "complete_median_ms": 15.496,
+            "capture_interval_median_ms": null
+          },
+          "exit": 0
+        },
+        "taskbar_hover": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 519.818,
+              "complete_ms": 519.818,
+              "prev_clean_ms": 502.248,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 519.952,
+              "complete_ms": 519.952,
+              "prev_clean_ms": 502.063,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 518.168,
+              "complete_ms": 518.168,
+              "prev_clean_ms": 500.819,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 517.345,
+              "complete_ms": 517.345,
+              "prev_clean_ms": 500.145,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 518.568,
+              "complete_ms": 518.568,
+              "prev_clean_ms": 501.956,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 520.299,
+              "complete_ms": 520.299,
+              "prev_clean_ms": 502.111,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 517.853,
+              "complete_ms": 517.853,
+              "prev_clean_ms": 501.277,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 519.005,
+              "complete_ms": 519.005,
+              "prev_clean_ms": 501.485,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "hover",
+            "ok": 8,
+            "trials": 8,
+            "median_ms": 519.005,
+            "complete_median_ms": 519.005,
+            "capture_interval_median_ms": 16.169
+          },
+          "exit": 0,
+          "note": "includes the card's deliberate 500 ms hover delay; subtract it to get the render cost"
+        }
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T12:33:14+00:00",
+        "loadavg": [
+          0.96728515625,
+          0.58447265625,
+          0.3525390625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          821078,
+          900239,
+          888002,
+          682648
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.85"
+      }
+    },
+    {
+      "run": 4,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T12:33:14+00:00",
+        "loadavg": [
+          0.96728515625,
+          0.58447265625,
+          0.3525390625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          899979,
+          900067,
+          899765,
+          899874
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.85"
+      },
+      "labwc_socket_s": 0.305,
+      "panel_ipc_s": 0.473,
+      "first_frame_s": 0.541,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T12:33:24+00:00",
+        "loadavg": [
+          0.89892578125,
+          0.58203125,
+          0.3544921875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          699986,
+          700052,
+          699994,
+          699908
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.67"
+      },
+      "idle": {
+        "window_s": 30.07,
+        "processes": 8,
+        "cpu_percent_of_one_core_schedstat": 0.082,
+        "cpu_percent_of_one_core_ticks": 0.1,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 63821,
+        "pss_total_kib_min": 63821,
+        "pss_total_kib_max": 63825,
+        "pss_anon_total_kib_median": 24332,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 487,
+            "comm": "labwc",
+            "threads": 2,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 25443,
+            "pss_anon_kib_median": 5080
+          },
+          {
+            "pid": 502,
+            "comm": "python3",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.08,
+            "pss_kib_median": 16674,
+            "pss_anon_kib_median": 12292
+          },
+          {
+            "pid": 508,
+            "comm": "riceplate-nativ",
+            "threads": 3,
+            "cpu_percent_of_one_core": 0.002,
+            "pss_kib_median": 12407,
+            "pss_anon_kib_median": 4444
+          },
+          {
+            "pid": 505,
+            "comm": "swaybg",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3656,
+            "pss_anon_kib_median": 848
+          },
+          {
+            "pid": 507,
+            "comm": "mako",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3283,
+            "pss_anon_kib_median": 920
+          },
+          {
+            "pid": 486,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1442,
+            "pss_anon_kib_median": 388
+          },
+          {
+            "pid": 485,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 591,
+            "pss_anon_kib_median": 252
+          },
+          {
+            "pid": 501,
+            "comm": "sh",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 325,
+            "pss_anon_kib_median": 108
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T12:33:54+00:00",
+        "loadavg": [
+          0.80810546875,
+          0.5908203125,
+          0.36572265625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1099997,
+          1100012,
+          1099995,
+          1099998
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.90"
+      },
+      "interaction": {
+        "geometry": {
+          "has_battery": true,
+          "volume_icon_x": 998,
+          "output": [
+            1280,
+            720
+          ]
+        },
+        "start": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 42.688,
+              "complete_ms": 42.688,
+              "prev_clean_ms": 25.183,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": false
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 43.781,
+              "complete_ms": 43.781,
+              "prev_clean_ms": 26.381,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 47.97,
+              "complete_ms": 47.97,
+              "prev_clean_ms": 30.602,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 41.493,
+              "complete_ms": 41.493,
+              "prev_clean_ms": 24.347,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 29.213,
+              "complete_ms": 29.213,
+              "prev_clean_ms": 12.081,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 2,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 47.456,
+              "complete_ms": 47.456,
+              "prev_clean_ms": 30.26,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 48.127,
+              "complete_ms": 48.127,
+              "prev_clean_ms": 29.133,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 43.684,
+              "complete_ms": 43.684,
+              "prev_clean_ms": 26.465,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 43.172,
+              "complete_ms": 43.172,
+              "prev_clean_ms": 25.257,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 45.186,
+              "complete_ms": 45.186,
+              "prev_clean_ms": 25.852,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 43.781,
+            "complete_median_ms": 43.781,
+            "capture_interval_median_ms": 17.219
+          },
+          "exit": 0
+        },
+        "tray_volume": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 14.684,
+              "complete_ms": 14.684,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 15.398,
+              "complete_ms": 15.398,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 14.753,
+              "complete_ms": 14.753,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 15.471,
+              "complete_ms": 15.471,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 15.774,
+              "complete_ms": 15.774,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 15.379,
+              "complete_ms": 15.379,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 15.452,
+              "complete_ms": 15.452,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 18.648,
+              "complete_ms": 18.648,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 16.153,
+              "complete_ms": 16.153,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 16.488,
+              "complete_ms": 16.488,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 15.471,
+            "complete_median_ms": 15.471,
+            "capture_interval_median_ms": null
+          },
+          "exit": 0
+        },
+        "taskbar_hover": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 519.308,
+              "complete_ms": 519.308,
+              "prev_clean_ms": 502.006,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 519.777,
+              "complete_ms": 519.777,
+              "prev_clean_ms": 502.255,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 516.99,
+              "complete_ms": 516.99,
+              "prev_clean_ms": 500.342,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 518.65,
+              "complete_ms": 518.65,
+              "prev_clean_ms": 501.439,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 517.179,
+              "complete_ms": 517.179,
+              "prev_clean_ms": 499.528,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 518.502,
+              "complete_ms": 518.502,
+              "prev_clean_ms": 501.031,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 518.134,
+              "complete_ms": 518.134,
+              "prev_clean_ms": 500.549,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 518.924,
+              "complete_ms": 518.924,
+              "prev_clean_ms": 502.451,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "hover",
+            "ok": 8,
+            "trials": 8,
+            "median_ms": 518.65,
+            "complete_median_ms": 518.65,
+            "capture_interval_median_ms": 16.178
+          },
+          "exit": 0,
+          "note": "includes the card's deliberate 500 ms hover delay; subtract it to get the render cost"
+        }
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T12:35:12+00:00",
+        "loadavg": [
+          0.73876953125,
+          0.62109375,
+          0.39208984375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          800018,
+          800219,
+          799985,
+          800052
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.64"
+      }
+    },
+    {
+      "run": 5,
+      "ready": true,
+      "host_at_start": {
+        "time_utc": "2026-12-07T12:35:12+00:00",
+        "loadavg": [
+          0.73876953125,
+          0.62109375,
+          0.39208984375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          899837,
+          900131,
+          899997,
+          800052
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.64"
+      },
+      "labwc_socket_s": 0.285,
+      "panel_ipc_s": 0.47,
+      "first_frame_s": 0.521,
+      "output_size": [
+        1280,
+        720
+      ],
+      "host_before_idle": {
+        "time_utc": "2026-12-07T12:35:22+00:00",
+        "loadavg": [
+          0.78515625,
+          0.6337890625,
+          0.3984375
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          800212,
+          800015,
+          799887,
+          800011
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.64"
+      },
+      "idle": {
+        "window_s": 30.1,
+        "processes": 8,
+        "cpu_percent_of_one_core_schedstat": 0.083,
+        "cpu_percent_of_one_core_ticks": 0.1,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 63885,
+        "pss_total_kib_min": 63885,
+        "pss_total_kib_max": 63889,
+        "pss_anon_total_kib_median": 24336,
+        "settle_s": 10.0,
+        "per_process": [
+          {
+            "pid": 635,
+            "comm": "labwc",
+            "threads": 2,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 25431,
+            "pss_anon_kib_median": 5088
+          },
+          {
+            "pid": 650,
+            "comm": "python3",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.077,
+            "pss_kib_median": 16664,
+            "pss_anon_kib_median": 12288
+          },
+          {
+            "pid": 656,
+            "comm": "riceplate-nativ",
+            "threads": 3,
+            "cpu_percent_of_one_core": 0.006,
+            "pss_kib_median": 12631,
+            "pss_anon_kib_median": 4444
+          },
+          {
+            "pid": 654,
+            "comm": "swaybg",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3620,
+            "pss_anon_kib_median": 848
+          },
+          {
+            "pid": 655,
+            "comm": "mako",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 3194,
+            "pss_anon_kib_median": 924
+          },
+          {
+            "pid": 634,
+            "comm": "dbus-daemon",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 1446,
+            "pss_anon_kib_median": 392
+          },
+          {
+            "pid": 633,
+            "comm": "dbus-run-sessio",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 578,
+            "pss_anon_kib_median": 248
+          },
+          {
+            "pid": 648,
+            "comm": "sh",
+            "threads": 1,
+            "cpu_percent_of_one_core": 0.0,
+            "pss_kib_median": 321,
+            "pss_anon_kib_median": 104
+          }
+        ]
+      },
+      "host_after_idle": {
+        "time_utc": "2026-12-07T12:35:52+00:00",
+        "loadavg": [
+          0.82421875,
+          0.65380859375,
+          0.41259765625
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1100002,
+          1100003,
+          1100020,
+          1099946
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.28"
+      },
+      "interaction": {
+        "geometry": {
+          "has_battery": true,
+          "volume_icon_x": 998,
+          "output": [
+            1280,
+            720
+          ]
+        },
+        "start": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 48.186,
+              "complete_ms": 48.186,
+              "prev_clean_ms": 30.911,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": false
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 48.297,
+              "complete_ms": 48.297,
+              "prev_clean_ms": 30.968,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 45.592,
+              "complete_ms": 45.592,
+              "prev_clean_ms": 27.703,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 49.189,
+              "complete_ms": 49.189,
+              "prev_clean_ms": 31.821,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 15.992,
+              "complete_ms": 15.992,
+              "prev_clean_ms": null,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 44.248,
+              "complete_ms": 44.248,
+              "prev_clean_ms": 27.152,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 46.965,
+              "complete_ms": 46.965,
+              "prev_clean_ms": 29.426,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 45.876,
+              "complete_ms": 45.876,
+              "prev_clean_ms": 28.448,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 16.036,
+              "complete_ms": 16.036,
+              "prev_clean_ms": null,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 44.631,
+              "complete_ms": 44.631,
+              "prev_clean_ms": 27.027,
+              "changed_px": 131180,
+              "final_changed_px": 131180,
+              "captures": 3,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 45.876,
+            "complete_median_ms": 45.876,
+            "capture_interval_median_ms": 17.428
+          },
+          "exit": 0
+        },
+        "tray_volume": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 15.162,
+              "complete_ms": 15.162,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 14.629,
+              "complete_ms": 14.629,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 16.385,
+              "complete_ms": 16.385,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 15.774,
+              "complete_ms": 15.774,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 17.026,
+              "complete_ms": 17.026,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 19.017,
+              "complete_ms": 19.017,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 14.583,
+              "complete_ms": 14.583,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 15.243,
+              "complete_ms": 15.243,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 9,
+              "ok": true,
+              "latency_ms": 16.686,
+              "complete_ms": 16.686,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 10,
+              "ok": true,
+              "latency_ms": 15.497,
+              "complete_ms": 15.497,
+              "prev_clean_ms": null,
+              "changed_px": 55216,
+              "final_changed_px": 55216,
+              "captures": 1,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "click",
+            "ok": 10,
+            "trials": 10,
+            "median_ms": 15.774,
+            "complete_median_ms": 15.774,
+            "capture_interval_median_ms": null
+          },
+          "exit": 0
+        },
+        "taskbar_hover": {
+          "trials": [
+            {
+              "trial": 1,
+              "ok": true,
+              "latency_ms": 516.991,
+              "complete_ms": 516.991,
+              "prev_clean_ms": 499.827,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 2,
+              "ok": true,
+              "latency_ms": 518.27,
+              "complete_ms": 518.27,
+              "prev_clean_ms": 501.027,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 3,
+              "ok": true,
+              "latency_ms": 518.828,
+              "complete_ms": 518.828,
+              "prev_clean_ms": 501.325,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 4,
+              "ok": true,
+              "latency_ms": 520.998,
+              "complete_ms": 520.998,
+              "prev_clean_ms": 503.599,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 5,
+              "ok": true,
+              "latency_ms": 522.36,
+              "complete_ms": 522.36,
+              "prev_clean_ms": 504.912,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 6,
+              "ok": true,
+              "latency_ms": 518.155,
+              "complete_ms": 518.155,
+              "prev_clean_ms": 500.761,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 7,
+              "ok": true,
+              "latency_ms": 519.51,
+              "complete_ms": 519.51,
+              "prev_clean_ms": 501.744,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            },
+            {
+              "trial": 8,
+              "ok": true,
+              "latency_ms": 518.778,
+              "complete_ms": 518.778,
+              "prev_clean_ms": 501.288,
+              "changed_px": 8640,
+              "final_changed_px": 8640,
+              "captures": 32,
+              "baseline_stable": true,
+              "closed_after": true
+            }
+          ],
+          "summary": {
+            "action": "hover",
+            "ok": 8,
+            "trials": 8,
+            "median_ms": 518.828,
+            "complete_median_ms": 518.828,
+            "capture_interval_median_ms": 16.182
+          },
+          "exit": 0,
+          "note": "includes the card's deliberate 500 ms hover delay; subtract it to get the render cost"
+        }
+      },
+      "clean_teardown": true,
+      "host_at_end": {
+        "time_utc": "2026-12-07T12:37:10+00:00",
+        "loadavg": [
+          1.3271484375,
+          0.87841796875,
+          0.51513671875
+        ],
+        "power_profile": null,
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1958471,
+          2185075,
+          1517166,
+          1874518
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.74"
+      }
+    }
+  ],
+  "summary": {
+    "labwc_socket_s": {
+      "n": 5,
+      "min": 0.243,
+      "p25": 0.243,
+      "median": 0.285,
+      "p75": 0.305,
+      "max": 0.305,
+      "noisy": false
+    },
+    "panel_ipc_s": {
+      "n": 5,
+      "min": 0.397,
+      "p25": 0.42,
+      "median": 0.462,
+      "p75": 0.47,
+      "max": 0.473,
+      "noisy": false
+    },
+    "first_frame_s": {
+      "n": 5,
+      "min": 0.477,
+      "p25": 0.481,
+      "median": 0.521,
+      "p75": 0.538,
+      "max": 0.541,
+      "noisy": false
+    },
+    "idle_cpu_percent_of_one_core": {
+      "n": 5,
+      "min": 0.059,
+      "p25": 0.074,
+      "median": 0.082,
+      "p75": 0.083,
+      "max": 0.083,
+      "noisy": false
+    },
+    "idle_pss_total_kib": {
+      "n": 5,
+      "min": 63747,
+      "p25": 63821.0,
+      "median": 63824,
+      "p75": 63885.0,
+      "max": 64048,
+      "noisy": false
+    },
+    "idle_pss_anon_total_kib": {
+      "n": 5,
+      "min": 24320,
+      "p25": 24328.0,
+      "median": 24332,
+      "p75": 24336.0,
+      "max": 24336,
+      "noisy": false
+    },
+    "idle_process_count": {
+      "n": 5,
+      "min": 8,
+      "p25": 8.0,
+      "median": 8,
+      "p75": 8.0,
+      "max": 8,
+      "noisy": false
+    },
+    "per_process_by_name": {
+      "labwc": {
+        "pss_kib": {
+          "n": 5,
+          "min": 25284,
+          "p25": 25358.0,
+          "median": 25421,
+          "p75": 25431.0,
+          "max": 25443,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "python3": {
+        "pss_kib": {
+          "n": 5,
+          "min": 16662,
+          "p25": 16664.0,
+          "median": 16665,
+          "p75": 16674.0,
+          "max": 16742,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.055,
+          "p25": 0.068,
+          "median": 0.077,
+          "p75": 0.077,
+          "max": 0.08,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "riceplate-nativ": {
+        "pss_kib": {
+          "n": 5,
+          "min": 12356,
+          "p25": 12407.0,
+          "median": 12594,
+          "p75": 12631.0,
+          "max": 12654,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.002,
+          "p25": 0.004,
+          "median": 0.006,
+          "p75": 0.006,
+          "max": 0.006,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "swaybg": {
+        "pss_kib": {
+          "n": 5,
+          "min": 3620,
+          "p25": 3624.0,
+          "median": 3656,
+          "p75": 3667.0,
+          "max": 3699,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "mako": {
+        "pss_kib": {
+          "n": 5,
+          "min": 3194,
+          "p25": 3234.0,
+          "median": 3283,
+          "p75": 3296.0,
+          "max": 3321,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "dbus-daemon": {
+        "pss_kib": {
+          "n": 5,
+          "min": 1441,
+          "p25": 1442.0,
+          "median": 1442,
+          "p75": 1443.0,
+          "max": 1446,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "dbus-run-sessio": {
+        "pss_kib": {
+          "n": 5,
+          "min": 578,
+          "p25": 584.0,
+          "median": 584,
+          "p75": 585.0,
+          "max": 591,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      },
+      "sh": {
+        "pss_kib": {
+          "n": 5,
+          "min": 321,
+          "p25": 321.0,
+          "median": 321,
+          "p75": 321.0,
+          "max": 325,
+          "noisy": false
+        },
+        "cpu_percent_of_one_core": {
+          "n": 5,
+          "min": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "p75": 0.0,
+          "max": 0.0,
+          "noisy": false
+        },
+        "instances": {
+          "n": 5,
+          "min": 1,
+          "p25": 1.0,
+          "median": 1,
+          "p75": 1.0,
+          "max": 1,
+          "noisy": false
+        },
+        "runs_present": 5
+      }
+    },
+    "latency_start_ms": {
+      "complete_pooled": {
+        "n": 50,
+        "min": 13.8,
+        "p25": 31.311,
+        "median": 43.593999999999994,
+        "p75": 45.561,
+        "max": 63.546,
+        "noisy": true
+      },
+      "complete_p90": 48.197,
+      "per_run_medians": {
+        "n": 5,
+        "min": 31.341,
+        "p25": 43.55,
+        "median": 43.7325,
+        "p75": 43.991,
+        "max": 45.733999999999995,
+        "noisy": false
+      },
+      "pooled": {
+        "n": 50,
+        "min": 13.8,
+        "p25": 31.311,
+        "median": 43.593999999999994,
+        "p75": 45.561,
+        "max": 63.546,
+        "noisy": true
+      },
+      "pooled_p90": 48.197,
+      "trials": 50,
+      "ok": 50,
+      "unstable_baselines": 0,
+      "not_closed_after": 4,
+      "capture_interval_median_ms": {
+        "n": 5,
+        "min": 17.144,
+        "p25": 17.219,
+        "median": 17.428,
+        "p75": 17.662,
+        "max": 17.675,
+        "noisy": false
+      }
+    },
+    "latency_tray_volume_ms": {
+      "complete_pooled": {
+        "n": 50,
+        "min": 14.055,
+        "p25": 15.248,
+        "median": 15.496500000000001,
+        "p75": 16.224,
+        "max": 19.109,
+        "noisy": false
+      },
+      "complete_p90": 16.779,
+      "per_run_medians": {
+        "n": 5,
+        "min": 15.461500000000001,
+        "p25": 15.489,
+        "median": 15.6355,
+        "p75": 15.638,
+        "max": 16.155,
+        "noisy": false
+      },
+      "pooled": {
+        "n": 50,
+        "min": 14.055,
+        "p25": 15.248,
+        "median": 15.496500000000001,
+        "p75": 16.224,
+        "max": 19.109,
+        "noisy": false
+      },
+      "pooled_p90": 16.779,
+      "trials": 50,
+      "ok": 50,
+      "unstable_baselines": 0,
+      "not_closed_after": 0,
+      "capture_interval_median_ms": null
+    },
+    "latency_taskbar_hover_ms": {
+      "complete_pooled": {
+        "n": 40,
+        "min": 516.99,
+        "p25": 518.108,
+        "median": 518.798,
+        "p75": 519.819,
+        "max": 522.36,
+        "noisy": false
+      },
+      "complete_p90": 520.986,
+      "per_run_medians": {
+        "n": 5,
+        "min": 518.3119999999999,
+        "p25": 518.576,
+        "median": 518.7864999999999,
+        "p75": 518.803,
+        "max": 519.9055000000001,
+        "noisy": false
+      },
+      "pooled": {
+        "n": 40,
+        "min": 516.99,
+        "p25": 518.108,
+        "median": 518.798,
+        "p75": 519.819,
+        "max": 522.36,
+        "noisy": false
+      },
+      "pooled_p90": 520.986,
+      "trials": 40,
+      "ok": 40,
+      "unstable_baselines": 0,
+      "not_closed_after": 0,
+      "capture_interval_median_ms": {
+        "n": 5,
+        "min": 16.169,
+        "p25": 16.177,
+        "median": 16.178,
+        "p75": 16.182,
+        "max": 16.208,
+        "noisy": false
+      }
+    }
+  }
+}

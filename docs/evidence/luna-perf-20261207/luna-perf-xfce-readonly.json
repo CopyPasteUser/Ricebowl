@@ -1,0 +1,980 @@
+{
+  "schema": "ricebowl-luna-perf-measurement/1",
+  "kind": "xfce-readonly",
+  "started_utc": "2026-12-07T11:45:50+00:00",
+  "label": "READ-ONLY sample of the owner's own running XFCE session helpers from /proc (smaps_rollup, schedstat). Nothing was signalled or restarted. This is a long-running, customised, in-use session (uptime days, apps open), not a fresh idle XFCE and not an equal-function comparison with Luna.",
+  "method": {
+    "process_set": "processes of the current user whose name is in the XFCE_SHELL table, plus Xorg; shared system daemons (pipewire, gvfs, dbus) and applications are excluded",
+    "window_s": 30.0,
+    "windows": 5,
+    "xfce_shell_table": {
+      "xfce4-session": "session manager",
+      "xfwm4": "window manager",
+      "xfsettingsd": "settings daemon",
+      "xfdesktop": "desktop/wallpaper",
+      "xfce4-panel": "panel",
+      "xfce4-power-man": "power manager",
+      "xfce4-notifyd": "notifications",
+      "nm-applet": "network tray",
+      "polkit-gnome-au": "polkit agent",
+      "plank": "dock (user addition)",
+      "blueman-applet": "bluetooth tray",
+      "at-spi-bus-laun": "accessibility bus",
+      "at-spi2-registr": "accessibility registry",
+      "tracker-miner-f": "file indexer (user addition)",
+      "picom": "compositor",
+      "xfce4-screensav": "screensaver",
+      "light-locker": "locker",
+      "xscreensaver": "screensaver",
+      "ibus-daemon": "input method",
+      "fcitx5": "input method"
+    }
+  },
+  "windows": [
+    {
+      "run": 1,
+      "host": {
+        "time_utc": "2026-12-07T11:46:21+00:00",
+        "loadavg": [
+          0.109375,
+          0.2158203125,
+          0.25732421875
+        ],
+        "power_profile": "balanced",
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          400000,
+          3899999,
+          3898677,
+          3901552
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "summary": {
+        "window_s": 30.18,
+        "processes": 14,
+        "cpu_percent_of_one_core_schedstat": 0.498,
+        "cpu_percent_of_one_core_ticks": 0.431,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 75465,
+        "pss_total_kib_min": 75464,
+        "pss_total_kib_max": 75465,
+        "pss_anon_total_kib_median": 56432
+      },
+      "per_process": [
+        {
+          "pid": 1830,
+          "comm": "Xorg",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.364,
+          "pss_kib_median": 16705,
+          "pss_anon_kib_median": 12900,
+          "role": "X server"
+        },
+        {
+          "pid": 2120,
+          "comm": "plank",
+          "threads": 11,
+          "cpu_percent_of_one_core": 0.045,
+          "pss_kib_median": 12599,
+          "pss_anon_kib_median": 9984,
+          "role": "dock (user addition)"
+        },
+        {
+          "pid": 2051,
+          "comm": "xfwm4",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.063,
+          "pss_kib_median": 8464,
+          "pss_anon_kib_median": 6768,
+          "role": "window manager"
+        },
+        {
+          "pid": 2136,
+          "comm": "tracker-miner-f",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 7672,
+          "pss_anon_kib_median": 5040,
+          "role": "file indexer (user addition)"
+        },
+        {
+          "pid": 2153,
+          "comm": "nm-applet",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.023,
+          "pss_kib_median": 7644,
+          "pss_anon_kib_median": 5692,
+          "role": "network tray"
+        },
+        {
+          "pid": 559953,
+          "comm": "blueman-applet",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.001,
+          "pss_kib_median": 4800,
+          "pss_anon_kib_median": 2336,
+          "role": "bluetooth tray"
+        },
+        {
+          "pid": 2102,
+          "comm": "xfce4-notifyd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3602,
+          "pss_anon_kib_median": 2964,
+          "role": "notifications"
+        },
+        {
+          "pid": 1888,
+          "comm": "xfce4-session",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3525,
+          "pss_anon_kib_median": 2852,
+          "role": "session manager"
+        },
+        {
+          "pid": 2083,
+          "comm": "xfce4-power-man",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.002,
+          "pss_kib_median": 3417,
+          "pss_anon_kib_median": 2832,
+          "role": "power manager"
+        },
+        {
+          "pid": 2062,
+          "comm": "xfsettingsd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2819,
+          "pss_anon_kib_median": 2124,
+          "role": "settings daemon"
+        },
+        {
+          "pid": 2074,
+          "comm": "xfdesktop",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2513,
+          "pss_anon_kib_median": 1932,
+          "role": "desktop/wallpaper"
+        },
+        {
+          "pid": 2154,
+          "comm": "polkit-gnome-au",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1248,
+          "pss_anon_kib_median": 812,
+          "role": "polkit agent"
+        },
+        {
+          "pid": 2035,
+          "comm": "at-spi2-registr",
+          "threads": 4,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 329,
+          "pss_anon_kib_median": 192,
+          "role": "accessibility registry"
+        },
+        {
+          "pid": 2020,
+          "comm": "at-spi-bus-laun",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 128,
+          "pss_anon_kib_median": 4,
+          "role": "accessibility bus"
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "host": {
+        "time_utc": "2026-12-07T11:46:51+00:00",
+        "loadavg": [
+          0.1337890625,
+          0.2099609375,
+          0.25439453125
+        ],
+        "power_profile": "balanced",
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          1602465,
+          2800001,
+          400000,
+          2398241
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "summary": {
+        "window_s": 30.16,
+        "processes": 14,
+        "cpu_percent_of_one_core_schedstat": 0.505,
+        "cpu_percent_of_one_core_ticks": 0.531,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 75465,
+        "pss_total_kib_min": 75464,
+        "pss_total_kib_max": 75465,
+        "pss_anon_total_kib_median": 56432
+      },
+      "per_process": [
+        {
+          "pid": 1830,
+          "comm": "Xorg",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.361,
+          "pss_kib_median": 16705,
+          "pss_anon_kib_median": 12900,
+          "role": "X server"
+        },
+        {
+          "pid": 2120,
+          "comm": "plank",
+          "threads": 11,
+          "cpu_percent_of_one_core": 0.043,
+          "pss_kib_median": 12599,
+          "pss_anon_kib_median": 9984,
+          "role": "dock (user addition)"
+        },
+        {
+          "pid": 2051,
+          "comm": "xfwm4",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.065,
+          "pss_kib_median": 8464,
+          "pss_anon_kib_median": 6768,
+          "role": "window manager"
+        },
+        {
+          "pid": 2136,
+          "comm": "tracker-miner-f",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 7672,
+          "pss_anon_kib_median": 5040,
+          "role": "file indexer (user addition)"
+        },
+        {
+          "pid": 2153,
+          "comm": "nm-applet",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.034,
+          "pss_kib_median": 7644,
+          "pss_anon_kib_median": 5692,
+          "role": "network tray"
+        },
+        {
+          "pid": 559953,
+          "comm": "blueman-applet",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 4800,
+          "pss_anon_kib_median": 2336,
+          "role": "bluetooth tray"
+        },
+        {
+          "pid": 2102,
+          "comm": "xfce4-notifyd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3602,
+          "pss_anon_kib_median": 2964,
+          "role": "notifications"
+        },
+        {
+          "pid": 1888,
+          "comm": "xfce4-session",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3525,
+          "pss_anon_kib_median": 2852,
+          "role": "session manager"
+        },
+        {
+          "pid": 2083,
+          "comm": "xfce4-power-man",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.002,
+          "pss_kib_median": 3417,
+          "pss_anon_kib_median": 2832,
+          "role": "power manager"
+        },
+        {
+          "pid": 2062,
+          "comm": "xfsettingsd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2819,
+          "pss_anon_kib_median": 2124,
+          "role": "settings daemon"
+        },
+        {
+          "pid": 2074,
+          "comm": "xfdesktop",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2513,
+          "pss_anon_kib_median": 1932,
+          "role": "desktop/wallpaper"
+        },
+        {
+          "pid": 2154,
+          "comm": "polkit-gnome-au",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1248,
+          "pss_anon_kib_median": 812,
+          "role": "polkit agent"
+        },
+        {
+          "pid": 2035,
+          "comm": "at-spi2-registr",
+          "threads": 4,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 329,
+          "pss_anon_kib_median": 192,
+          "role": "accessibility registry"
+        },
+        {
+          "pid": 2020,
+          "comm": "at-spi-bus-laun",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 128,
+          "pss_anon_kib_median": 4,
+          "role": "accessibility bus"
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "host": {
+        "time_utc": "2026-12-07T11:47:21+00:00",
+        "loadavg": [
+          0.080078125,
+          0.1884765625,
+          0.24560546875
+        ],
+        "power_profile": "balanced",
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          2494795,
+          2499997,
+          2500839,
+          2499501
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "summary": {
+        "window_s": 30.17,
+        "processes": 14,
+        "cpu_percent_of_one_core_schedstat": 0.503,
+        "cpu_percent_of_one_core_ticks": 0.53,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 75464,
+        "pss_total_kib_min": 75464,
+        "pss_total_kib_max": 75465,
+        "pss_anon_total_kib_median": 56432
+      },
+      "per_process": [
+        {
+          "pid": 1830,
+          "comm": "Xorg",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.367,
+          "pss_kib_median": 16705,
+          "pss_anon_kib_median": 12900,
+          "role": "X server"
+        },
+        {
+          "pid": 2120,
+          "comm": "plank",
+          "threads": 11,
+          "cpu_percent_of_one_core": 0.05,
+          "pss_kib_median": 12599,
+          "pss_anon_kib_median": 9984,
+          "role": "dock (user addition)"
+        },
+        {
+          "pid": 2051,
+          "comm": "xfwm4",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.065,
+          "pss_kib_median": 8464,
+          "pss_anon_kib_median": 6768,
+          "role": "window manager"
+        },
+        {
+          "pid": 2136,
+          "comm": "tracker-miner-f",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 7672,
+          "pss_anon_kib_median": 5040,
+          "role": "file indexer (user addition)"
+        },
+        {
+          "pid": 2153,
+          "comm": "nm-applet",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.019,
+          "pss_kib_median": 7644,
+          "pss_anon_kib_median": 5692,
+          "role": "network tray"
+        },
+        {
+          "pid": 559953,
+          "comm": "blueman-applet",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.001,
+          "pss_kib_median": 4800,
+          "pss_anon_kib_median": 2336,
+          "role": "bluetooth tray"
+        },
+        {
+          "pid": 2102,
+          "comm": "xfce4-notifyd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3602,
+          "pss_anon_kib_median": 2964,
+          "role": "notifications"
+        },
+        {
+          "pid": 1888,
+          "comm": "xfce4-session",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3525,
+          "pss_anon_kib_median": 2852,
+          "role": "session manager"
+        },
+        {
+          "pid": 2083,
+          "comm": "xfce4-power-man",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.002,
+          "pss_kib_median": 3417,
+          "pss_anon_kib_median": 2832,
+          "role": "power manager"
+        },
+        {
+          "pid": 2062,
+          "comm": "xfsettingsd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2819,
+          "pss_anon_kib_median": 2124,
+          "role": "settings daemon"
+        },
+        {
+          "pid": 2074,
+          "comm": "xfdesktop",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2512,
+          "pss_anon_kib_median": 1932,
+          "role": "desktop/wallpaper"
+        },
+        {
+          "pid": 2154,
+          "comm": "polkit-gnome-au",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1248,
+          "pss_anon_kib_median": 812,
+          "role": "polkit agent"
+        },
+        {
+          "pid": 2035,
+          "comm": "at-spi2-registr",
+          "threads": 4,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 329,
+          "pss_anon_kib_median": 192,
+          "role": "accessibility registry"
+        },
+        {
+          "pid": 2020,
+          "comm": "at-spi-bus-laun",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 128,
+          "pss_anon_kib_median": 4,
+          "role": "accessibility bus"
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "host": {
+        "time_utc": "2026-12-07T11:47:51+00:00",
+        "loadavg": [
+          0.2607421875,
+          0.21875,
+          0.25390625
+        ],
+        "power_profile": "balanced",
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3900034,
+          3900003,
+          3899391,
+          3899631
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "summary": {
+        "window_s": 30.16,
+        "processes": 14,
+        "cpu_percent_of_one_core_schedstat": 0.502,
+        "cpu_percent_of_one_core_ticks": 0.497,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 75463,
+        "pss_total_kib_min": 75462,
+        "pss_total_kib_max": 75465,
+        "pss_anon_total_kib_median": 56432
+      },
+      "per_process": [
+        {
+          "pid": 1830,
+          "comm": "Xorg",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.369,
+          "pss_kib_median": 16703,
+          "pss_anon_kib_median": 12900,
+          "role": "X server"
+        },
+        {
+          "pid": 2120,
+          "comm": "plank",
+          "threads": 11,
+          "cpu_percent_of_one_core": 0.044,
+          "pss_kib_median": 12599,
+          "pss_anon_kib_median": 9984,
+          "role": "dock (user addition)"
+        },
+        {
+          "pid": 2051,
+          "comm": "xfwm4",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.064,
+          "pss_kib_median": 8464,
+          "pss_anon_kib_median": 6768,
+          "role": "window manager"
+        },
+        {
+          "pid": 2136,
+          "comm": "tracker-miner-f",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 7672,
+          "pss_anon_kib_median": 5040,
+          "role": "file indexer (user addition)"
+        },
+        {
+          "pid": 2153,
+          "comm": "nm-applet",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.023,
+          "pss_kib_median": 7644,
+          "pss_anon_kib_median": 5692,
+          "role": "network tray"
+        },
+        {
+          "pid": 559953,
+          "comm": "blueman-applet",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 4800,
+          "pss_anon_kib_median": 2336,
+          "role": "bluetooth tray"
+        },
+        {
+          "pid": 2102,
+          "comm": "xfce4-notifyd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3602,
+          "pss_anon_kib_median": 2964,
+          "role": "notifications"
+        },
+        {
+          "pid": 1888,
+          "comm": "xfce4-session",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3525,
+          "pss_anon_kib_median": 2852,
+          "role": "session manager"
+        },
+        {
+          "pid": 2083,
+          "comm": "xfce4-power-man",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.001,
+          "pss_kib_median": 3417,
+          "pss_anon_kib_median": 2832,
+          "role": "power manager"
+        },
+        {
+          "pid": 2062,
+          "comm": "xfsettingsd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2819,
+          "pss_anon_kib_median": 2124,
+          "role": "settings daemon"
+        },
+        {
+          "pid": 2074,
+          "comm": "xfdesktop",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2513,
+          "pss_anon_kib_median": 1932,
+          "role": "desktop/wallpaper"
+        },
+        {
+          "pid": 2154,
+          "comm": "polkit-gnome-au",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1248,
+          "pss_anon_kib_median": 812,
+          "role": "polkit agent"
+        },
+        {
+          "pid": 2035,
+          "comm": "at-spi2-registr",
+          "threads": 4,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 329,
+          "pss_anon_kib_median": 192,
+          "role": "accessibility registry"
+        },
+        {
+          "pid": 2020,
+          "comm": "at-spi-bus-laun",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 128,
+          "pss_anon_kib_median": 4,
+          "role": "accessibility bus"
+        }
+      ]
+    },
+    {
+      "run": 5,
+      "host": {
+        "time_utc": "2026-12-07T11:48:22+00:00",
+        "loadavg": [
+          0.28271484375,
+          0.22900390625,
+          0.2568359375
+        ],
+        "power_profile": "balanced",
+        "cpu_governors": [
+          "powersave"
+        ],
+        "cpu_cur_freq_khz": [
+          3899988,
+          3908629,
+          400000,
+          2075144
+        ],
+        "intel_pstate_no_turbo": "0",
+        "energy_performance_preference": "balance_performance",
+        "power_supply": {
+          "AC": {
+            "type": "Mains",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          },
+          "BAT0": {
+            "type": "Battery",
+            "online": null,
+            "status": "Full",
+            "capacity": "100"
+          },
+          "ucsi-source-psy-USBC000:001": {
+            "type": "USB",
+            "online": "0",
+            "status": null,
+            "capacity": null
+          },
+          "ucsi-source-psy-USBC000:002": {
+            "type": "USB",
+            "online": "1",
+            "status": null,
+            "capacity": null
+          }
+        },
+        "cpu_pressure_some_avg10": "0.00"
+      },
+      "summary": {
+        "window_s": 30.2,
+        "processes": 14,
+        "cpu_percent_of_one_core_schedstat": 0.501,
+        "cpu_percent_of_one_core_ticks": 0.497,
+        "cpu_tick_resolution_percent": 0.033,
+        "pss_total_kib_median": 75462,
+        "pss_total_kib_min": 75462,
+        "pss_total_kib_max": 75463,
+        "pss_anon_total_kib_median": 56432
+      },
+      "per_process": [
+        {
+          "pid": 1830,
+          "comm": "Xorg",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.363,
+          "pss_kib_median": 16703,
+          "pss_anon_kib_median": 12900,
+          "role": "X server"
+        },
+        {
+          "pid": 2120,
+          "comm": "plank",
+          "threads": 11,
+          "cpu_percent_of_one_core": 0.051,
+          "pss_kib_median": 12599,
+          "pss_anon_kib_median": 9984,
+          "role": "dock (user addition)"
+        },
+        {
+          "pid": 2051,
+          "comm": "xfwm4",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.062,
+          "pss_kib_median": 8464,
+          "pss_anon_kib_median": 6768,
+          "role": "window manager"
+        },
+        {
+          "pid": 2136,
+          "comm": "tracker-miner-f",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 7672,
+          "pss_anon_kib_median": 5040,
+          "role": "file indexer (user addition)"
+        },
+        {
+          "pid": 2153,
+          "comm": "nm-applet",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.023,
+          "pss_kib_median": 7644,
+          "pss_anon_kib_median": 5692,
+          "role": "network tray"
+        },
+        {
+          "pid": 559953,
+          "comm": "blueman-applet",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 4800,
+          "pss_anon_kib_median": 2336,
+          "role": "bluetooth tray"
+        },
+        {
+          "pid": 2102,
+          "comm": "xfce4-notifyd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3602,
+          "pss_anon_kib_median": 2964,
+          "role": "notifications"
+        },
+        {
+          "pid": 1888,
+          "comm": "xfce4-session",
+          "threads": 8,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 3525,
+          "pss_anon_kib_median": 2852,
+          "role": "session manager"
+        },
+        {
+          "pid": 2083,
+          "comm": "xfce4-power-man",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.002,
+          "pss_kib_median": 3417,
+          "pss_anon_kib_median": 2832,
+          "role": "power manager"
+        },
+        {
+          "pid": 2062,
+          "comm": "xfsettingsd",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2819,
+          "pss_anon_kib_median": 2124,
+          "role": "settings daemon"
+        },
+        {
+          "pid": 2074,
+          "comm": "xfdesktop",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 2512,
+          "pss_anon_kib_median": 1932,
+          "role": "desktop/wallpaper"
+        },
+        {
+          "pid": 2154,
+          "comm": "polkit-gnome-au",
+          "threads": 6,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 1248,
+          "pss_anon_kib_median": 812,
+          "role": "polkit agent"
+        },
+        {
+          "pid": 2035,
+          "comm": "at-spi2-registr",
+          "threads": 4,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 329,
+          "pss_anon_kib_median": 192,
+          "role": "accessibility registry"
+        },
+        {
+          "pid": 2020,
+          "comm": "at-spi-bus-laun",
+          "threads": 5,
+          "cpu_percent_of_one_core": 0.0,
+          "pss_kib_median": 128,
+          "pss_anon_kib_median": 4,
+          "role": "accessibility bus"
+        }
+      ]
+    }
+  ]
+}
