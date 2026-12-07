@@ -128,8 +128,9 @@ no `grim` frames or `check.json` were filed, so every row above stays NOT RUN):
   shown. Open for P3-5: pairing and audio. The service itself had been disabled on this
   machine (enabled 7 December at the owner's request).
 - With the build of `fa6de1e3` the chosen scale 1.6 on the 2560×1440 panel survives
-  log off and on (it did not before; fixed in `10802646`). Open for P3-2: sharpness in
-  shell and apps, external monitor.
+  log off and on (it did not before; fixed in `10802646`). At that scale the owner
+  reports taskbar, Start menu, icons and application text as sharp. Open for P3-2:
+  external monitor at a different scale.
 
 Stop criteria are the ones in §2. A FAIL becomes a small, focused package in
 [the roadmap](xp-luna-daily-driver-roadmap.md) with the commit that fixes it.
