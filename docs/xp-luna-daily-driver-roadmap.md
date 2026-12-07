@@ -1407,8 +1407,8 @@ guess. Items marked *owner* need a repository-owner decision.
     fallback menu and rc, Waybar, the password terminal, the removable-drive
     opener, `ricebowl de check` and the native shell (launcher, terminal
     action, terminal-flagged `.desktop` apps) use it. A missing program is an
-    honest unavailable state (greyed native menu entry with a reason, "Not
-    available" notice, "(unavailable)" labwc/Waybar entries that run
+    honest unavailable state (greyed native menu entry with a reason, a
+    "Launcher: Not available" / "Command: Could not run" notice, "(unavailable)" labwc/Waybar entries that run
     `ricebowl de helper --helper-id <id>` and raise an EN/DE balloon); a
     missing terminal or launcher no longer blocks the login
     (`REQUIRED_TOOLS` is `labwc`, `waybar`, `swaylock`). Docs:

@@ -100,7 +100,7 @@ the same file, by the native shell in `components/riceplate-wayland/src/helpers.
   no shipped rice suggests anything today.
 * **Honest unavailable states.** With nothing installed the helper is
   unavailable, never guessed: native menus grey the Terminal / Applications
-  entries with a reason, native buttons and keys show a "Not available" notice,
+  entries with a reason, native buttons and keys show a failure notice (and log the reason),
   labwc/Waybar entries say "(unavailable)" and run
   `ricebowl de helper --helper-id <id>`, which re-checks at the time of the
   key press and raises a balloon (EN/DE) naming what to install. A missing

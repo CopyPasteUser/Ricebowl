@@ -10074,8 +10074,8 @@ impl RicePlate {
                     )
                 }
                 Err(missing) => {
-                    eprintln!("RicePlate: cannot open a terminal: {missing}");
-                    self.show_failure(osd::Failure::Launcher);
+                    eprintln!("RicePlate: cannot run terminal: {missing}");
+                    self.show_failure(osd::Failure::Command);
                     return;
                 }
             },

@@ -1910,7 +1910,7 @@ stage_quick() {
     start_full "$runtime/luna.json" "$log" "PATH=$runtime/emptybin"
     grim "$runtime/quick-base2.png"
     "$clicker" 151 748 1366 768 >/dev/null
-    wait_count "$log" 'cannot run terminal: No such file' 1 30 || fail "absent terminal was not logged"
+    wait_count "$log" 'cannot run terminal: Terminal: no supported program is installed' 1 30 || fail "absent terminal was not logged"
     expect_notice 'Command: Could not run' "$runtime/quick-base2.png"
     expect_notice_clears "$runtime/quick-base2.png"
     "$clicker" 118 748 1366 768 >/dev/null
