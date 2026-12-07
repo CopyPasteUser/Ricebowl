@@ -490,6 +490,8 @@ Status (lane R):
   back). Also: closed folder windows no longer stay as zombie processes. Seen in a
   private headless session (add, remove, launch, panel restart, restore); not yet seen
   by the owner. `dnd.rs` still treats Quick Launch as no drop target.
+  Local CI: `14cd3ae9` 20 PASS / 1 FAIL (`luna-pin-launch` still expected the old
+  right-click), test extended and 3 PASS at `c168c270` (both receipts `complete=false`).
 * 2026-12-07 **Start search finds every installed application (owner report: ZapZap
   missing).** The native scan skipped symlinked `.desktop` files, which is how Flatpak
   exports every app, and refused file names with spaces, `;`, `+` or non-ASCII letters.
