@@ -481,6 +481,16 @@ Status (lane R):
   tests.test_measure_luna_perf tests.test_measure_luna_startup` (24 pass), `cargo +1.88.0
   clippy --example luna_latency_probe` and `rustfmt --check` clean.
 
+* 2026-12-07 **Start search finds every installed application (owner report: ZapZap
+  missing).** The native scan skipped symlinked `.desktop` files, which is how Flatpak
+  exports every app, and refused file names with spaces, `;`, `+` or non-ASCII letters.
+  Links are now followed (still regular files only, same 64 KiB cap; a dangling link
+  neither lists nor hides anything) and a desktop ID only refuses paths and control
+  characters (also for pins and recents). Icons shipped only at 96-512 px are now found.
+  Checked read-only against the owner's installed entries: 134 listed before, 150 after.
+  Entries hidden by `NoDisplay`, `OnlyShowIn` or a missing `TryExec` stay hidden by
+  design. Open: apps whose icon exists only in another system theme keep the generic
+  glyph. Gates: cargo test 901 PASS, clippy and fmt clean; not yet seen by the owner.
 * 2026-12-07 **Supervisor idle wakeups removed (audit item 19): event-driven wait.**
   `macrice/de/supervisor_wait.py` + `session.py` (live loop and `_wait_with_idle_guard`):
   one epoll set over pidfds (panel, swayidle/lock watcher, every background child), the

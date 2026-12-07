@@ -43,13 +43,7 @@ fn path(id: &str) -> Option<PathBuf> {
 /// A pinned installed app: `desktop:<desktop-file-id>`, never a path or a command.
 fn installed_app_id(pin: &str) -> bool {
     pin.strip_prefix("desktop:").is_some_and(|id| {
-        (9..=160).contains(&id.len())
-            && id.ends_with(".desktop")
-            && !id.starts_with('.')
-            && !id.contains("..")
-            && id
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'+'))
+        id.len() >= 9 && !id.starts_with('.') && crate::installed_apps::valid_desktop_id(id)
     })
 }
 
@@ -238,14 +232,19 @@ mod tests {
     fn persists_pinned_installed_apps_and_rejects_paths_and_commands() {
         let location = location();
         let data = menu();
-        let pins = vec!["desktop:org.gnome.Calculator.desktop".to_owned()];
+        // File names with spaces or punctuation are real installed apps; the
+        // ID is only looked up in the scanned catalog, never executed.
+        let pins = vec![
+            "desktop:org.gnome.Calculator.desktop".to_owned(),
+            "desktop:LCE Emerald Launcher.desktop".to_owned(),
+            "desktop:STEINS;GATE.desktop".to_owned(),
+        ];
         save_at(&location, TEST_ID, &data, &pins).unwrap();
         assert_eq!(restore_at(&location, TEST_ID, &data).unwrap(), pins);
         for bad in [
             "desktop:../../etc/passwd.desktop",
             "desktop:/usr/bin/x.desktop",
-            "desktop:a b.desktop",
-            "desktop:x;rm.desktop",
+            "desktop:line\nbreak.desktop",
             "desktop:.desktop",
             "desktop:nodesktopsuffix",
             "/bin/sh",

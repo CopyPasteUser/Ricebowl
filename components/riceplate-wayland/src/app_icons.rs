@@ -29,7 +29,7 @@ const MAX_DESKTOP_BYTES: u64 = 64 * 1024;
 const MAX_SCANNED_DESKTOP_FILES: usize = 4000;
 const CACHE_LIMIT: usize = 64;
 const THEMES: [&str; 3] = ["RiceHub-Luna-Icons", "hicolor", "Adwaita"];
-const SIZES: [u32; 6] = [16, 22, 24, 32, 48, 64];
+const SIZES: [u32; 10] = [16, 22, 24, 32, 48, 64, 96, 128, 256, 512];
 
 /// Straight-alpha 16 x 16 RGBA pixels, plus the key to look the same icon up
 /// again at another size for a buffer scale above 1 (P1-2).
@@ -981,6 +981,28 @@ mod tests {
         let bitmap = start_icon_in(&desktop, 64, &data, &icons).unwrap();
         assert_eq!((bitmap.size, bitmap.rgba.len()), (64, 64 * 64 * 4));
         assert_eq!(&bitmap.rgba[..4], &[48, 0, 0, 255]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn apps_that_only_ship_large_icons_still_get_them() {
+        let root = temp();
+        let data = vec![root.join("share")];
+        let icons = vec![root.join("share/icons")];
+        let desktop = entry(&root, "demo");
+        // Flatpak apps such as Obsidian export nothing below 512 px.
+        for edge in [512, 128] {
+            write_png(
+                &root.join(format!("share/icons/hicolor/{edge}x{edge}/apps/demo.png")),
+                edge,
+                [9, 8, 7, 255],
+            );
+            let bitmap = start_icon_in(&desktop, 32, &data, &icons).unwrap();
+            assert_eq!((bitmap.size, &bitmap.rgba[..4]), (32, &[9, 8, 7, 255][..]));
+            assert!(theme_png_sized("demo", &icons, 32).is_some());
+        }
+        // The nearest sufficient size wins over a much larger one.
+        assert_eq!(theme_png_sized("demo", &icons, 32).unwrap().1, 128);
         fs::remove_dir_all(root).unwrap();
     }
 

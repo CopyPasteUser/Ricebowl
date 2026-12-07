@@ -183,12 +183,7 @@ fn valid(apps: &[String]) -> bool {
             let Some(id) = app.strip_prefix("desktop:") else {
                 return false;
             };
-            id.len() <= 160
-                && id.ends_with(".desktop")
-                && id
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-                && seen.insert(app.as_str())
+            crate::installed_apps::valid_desktop_id(id) && seen.insert(app.as_str())
         })
 }
 
@@ -550,6 +545,7 @@ mod tests {
         let entries = vec![
             "desktop:org.example.Editor.desktop".into(),
             "desktop:utilities-terminal.desktop".into(),
+            "desktop:LCE Emerald Launcher.desktop".into(),
         ];
         save_at(&location, RICE_ID, &entries).unwrap();
         assert_eq!(restore_at(&location, RICE_ID).unwrap(), entries);

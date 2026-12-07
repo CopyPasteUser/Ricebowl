@@ -225,13 +225,17 @@ fn scan_dir(
         if *visited >= MAX_FILES {
             break;
         }
-        let Ok(kind) = entry.file_type() else {
+        let path = entry.path();
+        // Follow links, as the Desktop Entry consumers do: Flatpak exports
+        // every application as a symlink. A dangling link has no metadata and
+        // therefore neither lists an app nor masks a lower-priority one.
+        let Ok(metadata) = fs::metadata(&path) else {
             continue;
         };
-        if kind.is_dir() {
+        if metadata.is_dir() {
             scan_dir(
                 root,
-                &entry.path(),
+                &path,
                 depth + 1,
                 current_desktop,
                 locale,
@@ -241,11 +245,10 @@ fn scan_dir(
             );
             continue;
         }
-        if !kind.is_file() || entry.path().extension().is_none_or(|ext| ext != "desktop") {
+        if !metadata.is_file() || path.extension().is_none_or(|ext| ext != "desktop") {
             continue;
         }
         *visited += 1;
-        let path = entry.path();
         let Ok(relative) = path.strip_prefix(root) else {
             continue;
         };
@@ -256,9 +259,6 @@ fn scan_dir(
         if !seen.insert(id.clone()) {
             continue;
         }
-        let Ok(metadata) = entry.metadata() else {
-            continue;
-        };
         if metadata.len() > MAX_FILE_BYTES {
             continue;
         }
@@ -286,12 +286,15 @@ fn desktop_id(relative: &Path) -> Option<String> {
         return None;
     }
     let id = segments.join("-");
-    (id.len() <= 160
-        && id.ends_with(".desktop")
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')))
-    .then_some(id)
+    valid_desktop_id(&id).then_some(id)
+}
+
+/// A desktop-file ID is a file name (subdirectories joined with `-`) and is
+/// only ever used to look an entry up in the scanned catalog. Real apps use
+/// spaces, `;`, `+` and non-ASCII letters, so only paths and control
+/// characters are refused.
+pub fn valid_desktop_id(id: &str) -> bool {
+    id.len() <= 160 && id.ends_with(".desktop") && !id.chars().any(|c| c == '/' || c.is_control())
 }
 
 /// Desktop Entry Specification locale fallbacks: language_country@modifier,
@@ -801,7 +804,11 @@ mod tests {
             desktop_id(Path::new("org/example.desktop")),
             Some("org-example.desktop".into())
         );
-        assert!(desktop_id(Path::new("name with spaces.desktop")).is_none());
+        assert_eq!(
+            desktop_id(Path::new("name with spaces.desktop")),
+            Some("name with spaces.desktop".into())
+        );
+        assert!(desktop_id(Path::new("control\tchar.desktop")).is_none());
         assert!(desktop_id(Path::new("not-a-desktop.txt")).is_none());
         assert!(parse_entry(
             "[Desktop Entry]\nType=Application\nExec=visible\nName=Visible",
@@ -1119,5 +1126,90 @@ mod tests {
         )));
         assert!(!accepts_files(&dir.join("missing.desktop")));
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn finds_flatpak_style_links_and_real_world_file_names() {
+        use std::os::unix::fs::symlink;
+        let suffix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let base = env::temp_dir().join(format!(
+            "riceplate-app-links-{}-{suffix}",
+            std::process::id()
+        ));
+        let user_apps = base.join("user/applications");
+        let apps_dir = base.join("system/applications");
+        let deploy = base.join("deploy");
+        let linked_dir = base.join("linked-dir");
+        for dir in [&user_apps, &apps_dir, &deploy, &linked_dir] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        let entry =
+            |name: &str| format!("[Desktop Entry]\nType=Application\nExec=app\nName={name}\n");
+        // Flatpak exports every application as a relative symlink.
+        fs::write(deploy.join("zapzap.desktop"), entry("ZapZap")).unwrap();
+        symlink(
+            "../../deploy/zapzap.desktop",
+            apps_dir.join("com.rtosta.zapzap.desktop"),
+        )
+        .unwrap();
+        fs::write(linked_dir.join("tool.desktop"), entry("Linked Folder Tool")).unwrap();
+        symlink(&linked_dir, apps_dir.join("vendor")).unwrap();
+        for (file, name) in [
+            ("LCE Emerald Launcher.desktop", "LCE Emerald Launcher"),
+            ("STEINS;GATE.desktop", "STEINS;GATE"),
+            ("notepad++.desktop", "Notepad++"),
+            ("Pok\u{e9}mon (demo).desktop", "Pokemon Demo"),
+        ] {
+            fs::write(apps_dir.join(file), entry(name)).unwrap();
+        }
+        // A dangling user link is not an entry and must not hide the system one.
+        symlink(base.join("gone.desktop"), user_apps.join("steam.desktop")).unwrap();
+        fs::write(apps_dir.join("steam.desktop"), entry("Steam")).unwrap();
+        // Links to things that are not regular files are ignored, not read.
+        symlink("/dev/zero", apps_dir.join("zero.desktop")).unwrap();
+        // A link must not bypass the size limit.
+        fs::write(
+            deploy.join("huge.desktop"),
+            entry("Huge") + &"#".repeat(70_000),
+        )
+        .unwrap();
+        symlink(deploy.join("huge.desktop"), apps_dir.join("huge.desktop")).unwrap();
+
+        let apps = scan_roots(&[base.join("user"), base.join("system")], "RiceBowl", "C");
+        let names: Vec<_> = apps.iter().map(|app| app.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "LCE Emerald Launcher",
+                "Linked Folder Tool",
+                "Notepad++",
+                "Pokemon Demo",
+                "Steam",
+                "STEINS;GATE",
+                "ZapZap",
+            ]
+        );
+        for app in &apps {
+            let id = app.action.strip_prefix("desktop:").unwrap();
+            assert!(valid_desktop_id(id), "{id}");
+        }
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn desktop_ids_are_names_never_paths() {
+        for bad in [
+            "",
+            "plain",
+            "a/b.desktop",
+            "line\nbreak.desktop",
+            "nul\0.desktop",
+        ] {
+            assert!(!valid_desktop_id(bad), "{bad:?}");
+        }
+        assert!(!valid_desktop_id(&format!("{}.desktop", "x".repeat(160))));
     }
 }
