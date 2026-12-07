@@ -1372,6 +1372,15 @@ PY
                 cat "$runtime/luna-shortcut-escape-wtype.log" >&2
                 exit 1
             }
+            # The plate logs the cancel asynchronously after wtype returns, so
+            # poll for the real log line (up to ~3 s) instead of reading once.
+            count=0
+            while [ "$count" -lt 30 ] && ! grep -Fq \
+                "RicePlate: Luna shortcut keyboard focus canceled by Escape" \
+                "$runtime/plate-$label.log"; do
+                count=$((count + 1))
+                sleep 0.1
+            done
             grep -Fq "RicePlate: Luna shortcut keyboard focus canceled by Escape" \
                 "$runtime/plate-$label.log" || {
                 echo "Escape never reached a compositor-confirmed shortcut focus" >&2
