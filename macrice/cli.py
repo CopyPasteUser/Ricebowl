@@ -85,7 +85,10 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "drive-watch", "computer", "keyboard"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "drive-watch", "computer", "keyboard", "helper"))
+    de.add_argument("--helper-id", metavar="ID",
+                    help="de helper: start this helper (terminal, launcher); without it, "
+                         "print the state of every helper program (--json)")
     de.add_argument("--layout", metavar="CODE",
                     help="de keyboard: switch this session to a layout such as de or us")
     de.add_argument("--cycle", action="store_true",
@@ -293,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.action != "shot" and (args.shot_mode is not None or args.monitor is not None
                                           or args.clipboard):
                 raise ValueError("--shot-mode, --monitor and --clipboard only apply to de shot")
+            if args.action != "helper" and args.helper_id is not None:
+                raise ValueError("--helper-id only applies to de helper")
             if args.action != "screenshot" and args.window:
                 raise ValueError("--window only applies to de screenshot")
             if args.action != "clip" and (args.clip_op is not None or args.clip_index is not None):
@@ -1008,6 +1013,31 @@ def main(argv: list[str] | None = None) -> int:
                     # Cancel in the waiting dialog is the owner's decision, not a failure.
                     return 0 if code == "cancelled" else 2
                 print(json.dumps(report))
+                return 0
+            if args.action == "helper":
+                if args.nested or args.recipe or args.panel != "waybar" or args.output:
+                    raise ValueError("de helper accepts only --helper-id and --json")
+                from .de import helpers
+                if args.helper_id is not None:
+                    if args.json:
+                        raise ValueError("de helper --helper-id starts a program; no --json")
+                    try:
+                        return helpers.run(args.helper_id)
+                    except helpers.HelperError as exc:
+                        raise ValueError(str(exc)) from exc
+                report = helpers.snapshot()
+                if args.json:
+                    print(json.dumps(report, indent=2, sort_keys=True))
+                else:
+                    print("RiceBowl helper programs (read-only)")
+                    for name, row in report["helpers"].items():
+                        detail = (f"{row['argv'][0]} ({row['source']})" if row["state"] == "ok"
+                                  else row["reason"])
+                        print(f"  {name}: {row['state']}: {detail}")
+                        for note in row["notes"]:
+                            print(f"    note: {note}")
+                    if report["config_error"]:
+                        print(f"  helpers.json ignored: {report['config_error']}")
                 return 0
             if args.action == "keyboard":
                 # P1-5: session-only layout (private labwc environment +

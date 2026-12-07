@@ -22,7 +22,10 @@ from typing import NoReturn
 from . import riceprofile, session_text
 
 
-REQUIRED_TOOLS = ("labwc", "waybar", "foot", "fuzzel", "swaylock")
+# The terminal and the application launcher are NOT hard dependencies any more:
+# they come from the helper table (``helpers``) and are reported unavailable,
+# with a reason, when no supported program is installed.
+REQUIRED_TOOLS = ("labwc", "waybar", "swaylock")
 DESKTOP_NAME = "RiceBowl:labwc:wlroots"
 _CONFIG_PREFIX = "ricebowl-labwc-"
 # Pre-rice rc.xml snapshot inside the private config (labwc never reads it).
@@ -206,6 +209,15 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
         source = resources() / "labwc"
         for name in ("rc.xml", "autostart", "shutdown", "menu.xml"):
             shutil.copyfile(source / name, directory / name)
+        # The packaged terminal/launcher keys and fallback menu name no program
+        # directly: they take whatever the helper table resolves on this host.
+        from . import helpers
+        for name in ("rc.xml", "menu.xml"):
+            path = directory / name
+            text = path.read_text(encoding="utf-8")
+            patched = helpers.labwc_xml_commands(text)
+            if patched != text:
+                path.write_text(patched, encoding="utf-8")
         # Session-only XDG data dir (prepended to XDG_DATA_DIRS by start()).
         window_chrome.private_data_dir(directory).mkdir(mode=0o700)
         if recipe is not None:

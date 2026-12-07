@@ -181,6 +181,23 @@ const MAIL_APPS: &[&str] = &[
     "desktop:geary.desktop",
     "desktop:org.gnome.Geary.desktop",
 ];
+/// Menu actions whose program comes from the helper table: besides the Start
+/// identifiers they are greyed with a reason when that program is missing.
+pub fn gated(action: &str) -> bool {
+    crate::recipe::START_MENU_ACTIONS.contains(&action)
+        || matches!(action, "terminal" | "applications")
+}
+
+#[cfg(test)]
+pub fn browser_app_ids() -> Vec<String> {
+    BROWSER_APPS.iter().map(|id| (*id).to_owned()).collect()
+}
+
+#[cfg(test)]
+pub fn mail_app_ids() -> Vec<String> {
+    MAIL_APPS.iter().map(|id| (*id).to_owned()).collect()
+}
+
 /// Start identifiers whose backend has not landed yet. Empty since LX4:
 /// recent documents and printers now report their real state.
 pub const START_PENDING_ACTIONS: &[&str] = &[];
@@ -390,6 +407,9 @@ pub struct MenuState {
     recent: Recent,
     printers: Printers,
     defaults: [Option<String>; 2],
+    /// Why the terminal / the external application launcher cannot start
+    /// (the validated helper table found no program), probed on menu open.
+    helper_gaps: [Option<&'static str>; 2],
     start_viewport: u32,
     last_backend_refresh: Option<Instant>,
     wheel_remainder: f64,
@@ -677,6 +697,8 @@ impl MenuState {
             "internet" | "email" => self.default_app(action).is_some(),
             "log-off" => logout_enabled,
             "printers" => self.printers == Printers::Available,
+            "terminal" => self.helper_gaps[0].is_none(),
+            "applications" => self.helper_gaps[1].is_none(),
             "pictures" => self.places[0].is_none(),
             "music" => self.places[1].is_none(),
             _ => !START_PENDING_ACTIONS.contains(&action),
@@ -2064,6 +2086,22 @@ pub fn start_input_coords(position: (f64, f64), size: (u32, u32)) -> (f64, f64) 
 }
 
 impl MenuState {
+    /// Probe the helper table for the terminal and the external launcher so a
+    /// missing program greys its menu entry with a reason instead of failing
+    /// silently. The Luna Start menu opens its own All Programs page and never
+    /// needs the external launcher. Runs on menu open, never per frame.
+    pub fn refresh_helper_gaps(&mut self, menu: &NativeMenu) {
+        let builtin_programs = menu.start.is_some()
+            || (menu.presentation == MenuPresentation::Columns && menu.palette.is_some());
+        self.helper_gaps = [
+            crate::helpers::resolve("terminal")
+                .is_err()
+                .then_some("No terminal installed"),
+            (!builtin_programs && crate::helpers::resolve("launcher").is_err())
+                .then_some("No application launcher installed"),
+        ];
+    }
+
     /// LX4 Start backends: default handlers, printers. Refreshed on open at
     /// most every 30 s, never per keypress or frame.
     pub fn refresh_start_backends(&mut self, menu: &NativeMenu) {
@@ -2139,6 +2177,8 @@ impl MenuState {
             "internet" if self.default_app(action).is_none() => Some("No web browser installed"),
             "email" if self.default_app(action).is_none() => Some("No e-mail app installed"),
             "printers" if self.printers != Printers::Available => Some(self.printers.reason()),
+            "terminal" => self.helper_gaps[0],
+            "applications" => self.helper_gaps[1],
             "pictures" => self.places[0],
             "music" => self.places[1],
             _ => None,
@@ -4560,6 +4600,37 @@ mod tests {
         };
         state.open();
         state
+    }
+
+    #[test]
+    fn missing_terminal_and_launcher_grey_their_entries_with_a_reason() {
+        let mut state = lx4_state();
+        assert!(gated("terminal") && gated("applications") && !gated("settings"));
+        assert!(state.action_available("terminal", true));
+        assert!(state.action_available("applications", true));
+        assert_eq!(state.unavailable_reason("terminal"), None);
+        state.helper_gaps = [
+            Some("No terminal installed"),
+            Some("No application launcher installed"),
+        ];
+        assert!(!state.action_available("terminal", true));
+        assert!(!state.action_available("applications", true));
+        assert_eq!(
+            state.unavailable_reason("terminal"),
+            Some("No terminal installed")
+        );
+        assert_eq!(
+            state.unavailable_reason("applications"),
+            Some("No application launcher installed")
+        );
+        // Both reasons have a German catalog entry (painted and read by AT-SPI).
+        for reason in ["No terminal installed", "No application launcher installed"] {
+            assert_ne!(
+                crate::ui_language::Language::German.tr(reason),
+                reason,
+                "{reason}"
+            );
+        }
     }
 
     #[test]

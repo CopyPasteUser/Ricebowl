@@ -1006,7 +1006,7 @@ WITNESS
     start_full chrome "$log" "PATH=$runtime/emptybin"
     grim "$runtime/notice-base-chrome.png"
     "$clicker" 28 746 1366 768 >/dev/null
-    wait_count "$log" 'cannot open application launcher: No such file' 1 30 || fail "chrome: absent launcher not logged"
+    wait_count "$log" 'cannot open application launcher: Application launcher: no supported program is installed' 1 30 || fail "chrome: absent launcher not logged"
     expect_notice 'Launcher: Not available' "$runtime/notice-base-chrome.png"
     expect_notice_clears "$runtime/notice-base-chrome.png"
     # Repeat click: a fresh attempt and a fresh notice (never "busy").
@@ -1910,11 +1910,11 @@ stage_quick() {
     start_full "$runtime/luna.json" "$log" "PATH=$runtime/emptybin"
     grim "$runtime/quick-base2.png"
     "$clicker" 151 748 1366 768 >/dev/null
-    wait_count "$log" 'cannot run terminal: No such file' 1 30 || fail "absent terminal was not logged"
+    wait_count "$log" 'cannot run terminal: Terminal: no supported program is installed' 1 30 || fail "absent terminal was not logged"
     expect_notice 'Command: Could not run' "$runtime/quick-base2.png"
     expect_notice_clears "$runtime/quick-base2.png"
     "$clicker" 118 748 1366 768 >/dev/null
-    wait_count "$log" 'cannot open application launcher: No such file' 1 30 || fail "absent launcher was not logged"
+    wait_count "$log" 'cannot open application launcher: Application launcher: no supported program is installed' 1 30 || fail "absent launcher was not logged"
     expect_notice 'Launcher: Not available' "$runtime/quick-base2.png"
     expect_notice_clears "$runtime/quick-base2.png"
     kill -0 "$plate" || fail "quick: RicePlate died with the helpers missing"

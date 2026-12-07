@@ -61,6 +61,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from . import helpers
+
 _COMMAND_PREFIX = "riceplate-native --desktop-command "
 # labwc's documented keybind syntax: W = Super. Do not use recipe-provided
 # executable strings or allow an arbitrary command to cross the IPC socket.
@@ -89,8 +91,10 @@ MASKED_DEFAULTS = ("A-F3", "A-Left", "A-Right", "A-Up", "A-Down", "W-a",
                    "W-Left", "W-Right", "W-Up", "W-Down")
 LOCK_COMMAND = "ricebowl de lock"
 # Base-rc Super binds re-keyed for Luna: {base key: (Luna key, command)}.
-_MOVED = {"W-l": ("C-A-l", LOCK_COMMAND), "W-Return": ("C-A-Return", "foot"),
-          "W-space": ("C-A-space", "fuzzel")}
+# The terminal and launcher commands come from ``helpers`` (data-first table):
+# the entries below are keyed by helper id, see ``_moved``.
+_MOVED_HELPER = {"W-Return": ("C-A-Return", "terminal"), "W-space": ("C-A-space", "launcher")}
+_MOVED = {"W-l": ("C-A-l", LOCK_COMMAND)}
 # Base-rc bind Luna replaces on the same key (restored on disable).
 _REPLACED = {"Print": "ricebowl de shot --clipboard"}
 CONTROL_PANEL = "ricebowl de settings --luna"
@@ -107,6 +111,7 @@ TASK_MANAGERS = ("gnome-system-monitor", "xfce4-taskmanager", "mate-system-monit
 
 # User-configurable session hotkeys: (id, label, default_key, kind, target)
 # kind is "ipc" (RicePlate --desktop-command), "exec" (command string),
+# "helper" (a ``helpers`` id: the validated terminal/launcher mapping),
 # "foreach" (labwc ForEach action), "snap" (labwc SnapToEdge direction) or
 # "task-manager".
 CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
@@ -117,8 +122,8 @@ CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
     ("run", "Run Dialog", "C-A-r", "ipc", "run"),
     ("search", "Search", "C-A-f", "ipc", "search"),
     ("lock", "Lock Screen", "C-A-l", "exec", LOCK_COMMAND),
-    ("terminal", "Open Terminal", "C-A-Return", "exec", "foot"),
-    ("launcher", "App Launcher", "C-A-space", "exec", "fuzzel"),
+    ("terminal", "Open Terminal", "C-A-Return", "helper", "terminal"),
+    ("launcher", "App Launcher", "C-A-space", "helper", "launcher"),
     ("minimize-all", "Minimize All Windows", "C-A-m", "foreach", "Iconify"),
     ("restore-all", "Restore Minimized Windows", "C-A-S-m", "foreach", "Focus"),
     ("control-panel", "Control Panel", "C-A-Pause", "exec", CONTROL_PANEL),
@@ -233,13 +238,15 @@ def snapshot(env: Mapping[str, str] | None = None,
     overrides = load_overrides(env)
     has_tm = task_manager(which) is not None
     rows: list[dict[str, Any]] = []
-    for hid, label, default_key, kind, _target in CONFIGURABLE_HOTKEYS:
+    for hid, label, default_key, kind, helper_id in CONFIGURABLE_HOTKEYS:
         rows.append({
             "id": hid,
             "label": label,
             "default": default_key,
             "key": overrides.get(hid, default_key),
-            "available": True if kind != "task-manager" else has_tm,
+            "available": (has_tm if kind == "task-manager" else
+                          helpers.resolve(helper_id, env=env, which=which).ok
+                          if kind == "helper" else True),
         })
     return rows
 
@@ -348,6 +355,8 @@ def bindings(which: Callable[[str], str | None] = shutil.which,
             continue
         if kind == "exec":
             result.append(_execute(effective, target))
+        elif kind == "helper":
+            result.append(_execute(effective, helpers.helper_command(target, which=which)))
         elif kind == "foreach":
             result.append(_for_each(effective, target))
         elif kind == "snap":
@@ -395,6 +404,11 @@ def _owned() -> set[bytes]:
     owned = bindings(lambda _name: None, overrides={})
     owned += bindings(lambda _name: None)
     owned += [_execute("C-S-Escape", name) for name in TASK_MANAGERS]
+    overrides = load_overrides()
+    for hid, _label, default_key, kind, target in CONFIGURABLE_HOTKEYS:
+        if kind == "helper":  # whichever program the table chose on any past host
+            for key in {default_key, overrides.get(hid, default_key)} - {""}:
+                owned += [_execute(key, command) for command in helpers.known_commands(target)]
     for choice in ("ask", "suspend"):
         owned += power_key(choice)
     return {_normal(element) for element in owned}
@@ -422,6 +436,24 @@ def _keyboard(root: ET.Element) -> ET.Element | None:
     return sections[0] if sections else None
 
 
+def _moved_commands(which: Callable[[str], str | None] | None = None) -> dict[str, str]:
+    """Base-rc Super binds Luna re-keys, with their current command."""
+    moved = {old: command for old, (_new, command) in _MOVED.items()}
+    for old, (_new, hid) in _MOVED_HELPER.items():
+        moved[old] = helpers.helper_command(hid, which=which)
+    return moved
+
+
+def _is_moved_base(binding: ET.Element) -> bool:
+    """A base-rc Super+Return/space bind, whatever program the table put there."""
+    for old, (_new, hid) in _MOVED_HELPER.items():
+        if binding.get("key") == old and any(
+                _normal(binding) == _normal(_execute(old, command))
+                for command in helpers.known_commands(hid)):
+            return True
+    return False
+
+
 def _remove_owned(root: ET.Element) -> bool:
     keyboard = _keyboard(root)
     if keyboard is None:
@@ -433,7 +465,7 @@ def _remove_owned(root: ET.Element) -> bool:
             keyboard.remove(binding)
             removed = True
     if removed:  # re-key the moved base binds back to their Super keys
-        for old, (new, command) in _MOVED.items():
+        for old, command in _moved_commands().items():
             if not any(b.get("key") == old for b in keyboard.findall("keybind")):
                 keyboard.append(_execute(old, command))
         for key, command in _REPLACED.items():
@@ -471,6 +503,9 @@ def render(source: str, enabled: bool,
         for binding in list(keyboard.findall("keybind")):
             if _normal(binding) == _normal(_execute(old, command)):
                 keyboard.remove(binding)  # would fire together with the Super press
+    for binding in list(keyboard.findall("keybind")):
+        if _is_moved_base(binding):
+            keyboard.remove(binding)
     for element in bindings(which, power_button, overrides=overrides):
         key = element.get("key")
         for binding in list(keyboard.findall("keybind")):

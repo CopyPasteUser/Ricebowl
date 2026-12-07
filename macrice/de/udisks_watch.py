@@ -24,7 +24,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from . import session_text
+from . import helpers, session_text
 
 SERVICE = "org.freedesktop.UDisks2"
 ROOT = "/org/freedesktop/UDisks2"
@@ -245,14 +245,12 @@ def run(which: Callable[[str], str | None] = shutil.which,
         return done.stdout.strip() or None if actions else None
 
     def opener(point: str) -> None:
-        if which("gio"):
-            subprocess.Popen([which("gio"), "open", point], stdin=subprocess.DEVNULL,
-                             start_new_session=True)
-        elif which("xdg-open"):
-            subprocess.Popen([which("xdg-open"), point], stdin=subprocess.DEVNULL,
-                             start_new_session=True)
-        else:
-            raise OSError(session_text.tr("Neither gio nor xdg-open is installed"))
+        # gio, then xdg-open, or the user's choice: the validated helper table.
+        try:
+            argv = helpers.open_target(point, which=which)
+        except helpers.HelperError as exc:
+            raise OSError(session_text.tr("Neither gio nor xdg-open is installed")) from exc
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True)
 
     watch(GdbusBus(gdbus, busctl, popen), notify, opener)
     print("RiceBowl: udisks2 monitor ended (udisks2 not running or unreachable); "

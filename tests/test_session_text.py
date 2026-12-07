@@ -33,6 +33,7 @@ SESSION_SOURCES = (
     "macrice/de/udisks_watch.py",
     "macrice/de/capture.py",
     "macrice/de/energy_policy.py",
+    "macrice/de/helpers.py",
 )
 UI_LOOKING = re.compile(r"^[A-Z][A-Za-z'\-]*[a-z]")
 HOLE = re.compile(r"\{[A-Za-z0-9_]*\}")

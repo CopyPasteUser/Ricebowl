@@ -674,17 +674,18 @@ dbus-run-session -- sh -eu -s -- "$source_root" "$runtime" "$native" "$clicker" 
                 count=$((count + 1))
                 sleep .1
             done
-            # 1. Fuzzel binary absent: each click reports ENOENT, nothing is
+            # 1. Fuzzel binary absent: the helper table finds no launcher program on
+            # this PATH and each click reports it unavailable, nothing is
             # started, no launcher is ever considered busy, shell stays up.
             for attempt in 1 2; do
                 chrome_click
                 count=0
                 while [ "$count" -lt 30 ] \
-                    && [ "$(fz_count "cannot open application launcher: No such file")" -lt "$attempt" ]; do
+                    && [ "$(fz_count "cannot open application launcher: Application launcher: no supported program is installed")" -lt "$attempt" ]; do
                     count=$((count + 1))
                     sleep .1
                 done
-                [ "$(fz_count "cannot open application launcher: No such file")" -eq "$attempt" ] || {
+                [ "$(fz_count "cannot open application launcher: Application launcher: no supported program is installed")" -eq "$attempt" ] || {
                     echo "Chrome click $attempt with fuzzel absent was not reported as unavailable" >&2
                     tail -n 30 "$fz_log" >&2 || :
                     exit 1

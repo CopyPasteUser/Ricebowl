@@ -1,0 +1,72 @@
+{
+  "format": "ricebowl-helpers",
+  "version": 1,
+  "helpers": {
+    "terminal": {
+      "label": "Terminal",
+      "overridable": true,
+      "forms": {
+        "argv": {"allow": []},
+        "exec": {"allow": ["command"], "require": ["command"]}
+      },
+      "candidates": [
+        {"id": "foot", "argv": ["foot"], "exec": ["foot", "{command}"]},
+        {"id": "xdg-terminal-exec", "argv": ["xdg-terminal-exec"],
+         "exec": ["xdg-terminal-exec", "{command}"]},
+        {"id": "x-terminal-emulator", "argv": ["x-terminal-emulator"],
+         "exec": ["x-terminal-emulator", "-e", "{command}"]},
+        {"id": "alacritty", "argv": ["alacritty"], "exec": ["alacritty", "-e", "{command}"]},
+        {"id": "kitty", "argv": ["kitty"], "exec": ["kitty", "{command}"]},
+        {"id": "wezterm", "argv": ["wezterm"], "exec": ["wezterm", "start", "--", "{command}"]},
+        {"id": "konsole", "argv": ["konsole"], "exec": ["konsole", "-e", "{command}"]},
+        {"id": "gnome-terminal", "argv": ["gnome-terminal"],
+         "exec": ["gnome-terminal", "--", "{command}"]},
+        {"id": "xfce4-terminal", "argv": ["xfce4-terminal"],
+         "exec": ["xfce4-terminal", "-x", "{command}"]},
+        {"id": "xterm", "argv": ["xterm"], "exec": ["xterm", "-e", "{command}"]}
+      ]
+    },
+    "launcher": {
+      "label": "Application launcher",
+      "overridable": true,
+      "forms": {"argv": {"allow": []}},
+      "candidates": [
+        {"id": "fuzzel", "argv": ["fuzzel"]},
+        {"id": "wofi", "argv": ["wofi", "--show", "drun"]},
+        {"id": "rofi", "argv": ["rofi", "-show", "drun"]},
+        {"id": "tofi", "argv": ["tofi-drun"]},
+        {"id": "bemenu", "argv": ["bemenu-run"]}
+      ]
+    },
+    "open": {
+      "label": "Open files and folders",
+      "overridable": true,
+      "forms": {"argv": {"allow": ["target"], "require": ["target"]}},
+      "candidates": [
+        {"id": "gio", "argv": ["gio", "open", "{target}"]},
+        {"id": "xdg-open", "argv": ["xdg-open", "{target}"]}
+      ]
+    }
+  },
+  "fixed": {
+    "lock": {"label": "Lock screen", "tool": "swaylock",
+             "reason": "its command line is owned by the session lock implementation"},
+    "screenshot": {"label": "Screenshot", "tool": "grim",
+                   "reason": "its output is validated by the capture pipeline"},
+    "region": {"label": "Region selection", "tool": "slurp",
+               "reason": "its geometry output is parsed by the capture pipeline"},
+    "clipboard": {"label": "Clipboard copy", "tool": "wl-copy",
+                  "reason": "it receives image data on standard input"}
+  },
+  "roles": {
+    "browser": {"label": "Web browser", "mime": "x-scheme-handler/http",
+                "desktop_ids": ["firefox.desktop", "org.mozilla.firefox.desktop",
+                                "chromium.desktop", "chromium-browser.desktop",
+                                "google-chrome.desktop", "org.gnome.Epiphany.desktop"]},
+    "mail": {"label": "E-mail", "mime": "x-scheme-handler/mailto",
+             "desktop_ids": ["thunderbird.desktop", "org.mozilla.Thunderbird.desktop",
+                             "org.gnome.Evolution.desktop", "geary.desktop",
+                             "org.gnome.Geary.desktop"]},
+    "files": {"label": "File manager", "mime": "inode/directory", "desktop_ids": []}
+  }
+}

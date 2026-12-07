@@ -98,6 +98,12 @@ GERMAN: dict[str, str] = {
     "The capture failed.": "Die Aufnahme ist fehlgeschlagen.",
     "Screenshots": "Bildschirmfotos",
     "Screenshot": "Bildschirmfoto",
+    # --- helper programs (helpers.py; the table labels are the message ids, "Terminal" is the same in German)
+    "Application launcher": "Anwendungsstarter",
+    "Open files and folders": "Dateien und Ordner öffnen",
+    "No supported program is installed (looked for: {tools}).":
+        "Es ist kein unterstütztes Programm installiert (gesucht: {tools}).",
+    "{program} could not be started.": "{program} konnte nicht gestartet werden.",
 }
 
 _HOLE = re.compile(r"\{[A-Za-z0-9_]*\}")

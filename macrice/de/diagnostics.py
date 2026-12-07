@@ -13,7 +13,7 @@ import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 
-from . import luna_appearance
+from . import helpers, luna_appearance
 from .session import REQUIRED_TOOLS
 
 
@@ -85,14 +85,21 @@ def inspect(
     ]
     for name, label in (
         ("waybar", "Waybar recovery panel"),
-        ("foot", "Terminal"),
-        ("fuzzel", "Application launcher"),
         ("swaylock", "Lock screen"),
         ("swayidle", "Idle and pre-suspend lock guard"),
     ):
         checks.append(Check(name, "ok" if tools[name] else "missing", label,
                             "Available" if tools[name] else
                             f"Install {name} before a full Wayland login."))
+    # Terminal and launcher come from the validated helper table: any listed
+    # program (or the user's helpers.json choice) satisfies them, and a miss is
+    # reported with the list instead of blocking the login.
+    for helper in ("terminal", "launcher"):
+        found = helpers.resolve(helper, env=env, which=which)
+        label = helpers.table().helpers[helper].label
+        checks.append(Check(helper, "ok" if found.ok else "optional", label,
+                            f"Available: {found.argv[0]} ({found.source})" if found.ok
+                            else found.reason))
     host = luna_appearance.detect(which) if appearance is None else appearance
     checks.extend(Check(*row) for row in luna_appearance.checks(env, host))
     checks.append(

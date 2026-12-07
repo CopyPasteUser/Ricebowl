@@ -19,6 +19,7 @@ from typing import Any
 
 from macrice import authorization
 
+from . import helpers
 from .settings_backend import SettingsDenied, SettingsError
 
 MAX_OUTPUT = 512 * 1024
@@ -49,19 +50,17 @@ def _run(argv: list[str], *, timeout: int = 8, tool: str = "") -> str:
 
 # --- Users -------------------------------------------------------------------
 
-# Fixed terminal launch lines that run ``passwd`` themselves. The password is
-# typed into passwd's own prompt; RiceBowl never sees or stores it.
-_TERMINALS = (("foot", "passwd"), ("alacritty", "-e", "passwd"),
-              ("kitty", "passwd"), ("xterm", "-e", "passwd"),
-              ("gnome-terminal", "--", "passwd"), ("xfce4-terminal", "-e", "passwd"),
-              ("x-terminal-emulator", "-e", "passwd"))
-
-
+# The terminal comes from the validated helper table (helpers.py), which runs
+# ``passwd`` itself: the password is typed into passwd's own prompt and RiceBowl
+# never sees or stores it.
 def password_command(which=None) -> tuple[str, ...] | None:
     which = which or shutil.which
     if which("passwd") is None:
         return None
-    return next((cmd for cmd in _TERMINALS if which(cmd[0])), None)
+    result = helpers.resolve("terminal", which=which)
+    if not result.ok or not result.exec_argv:
+        return None
+    return tuple(helpers.expand(result.exec_argv, command=["passwd"]))
 
 
 def users_snapshot() -> dict[str, Any]:

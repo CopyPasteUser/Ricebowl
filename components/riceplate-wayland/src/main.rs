@@ -36,6 +36,7 @@ mod dnd;
 mod dnd_wayland;
 mod external_launcher;
 mod frame_scheduler;
+mod helpers;
 mod icon_positions;
 mod input_core;
 mod installed_apps;
@@ -8005,7 +8006,7 @@ impl RicePlate {
                     .skip(first)
                     .take(listed)
                 {
-                    let pending = recipe::START_MENU_ACTIONS.contains(&action)
+                    let pending = native_menu::gated(action)
                         && !self.menu_state.action_available(action, logout_available());
                     let (label, enabled) = if pending {
                         (
@@ -9696,6 +9697,7 @@ impl RicePlate {
         self.menu_state.refresh_apps();
         if let Some(menu) = self.recipe.menu.as_ref() {
             self.menu_state.refresh_start_backends(menu);
+            self.menu_state.refresh_helper_gaps(menu);
         }
         self.menu_state.open();
         self.notification_state.close();
@@ -10073,13 +10075,30 @@ impl RicePlate {
                 return;
             }
         }
-        let (program, args): (&str, &[&str]) = match action {
-            "terminal" => ("foot", &[]),
-            "settings" => ("ricebowl", &["de", "settings"]),
+        // No installed default terminal entry: the validated helper table
+        // (foot, then x-terminal-emulator and other real alternatives, or the
+        // user's helpers.json) decides, and says so when nothing is installed.
+        let terminal_argv;
+        let (program, args): (&str, Vec<&str>) = match action {
+            "terminal" => match helpers::resolve("terminal") {
+                Ok(found) => {
+                    terminal_argv = found.argv;
+                    (
+                        terminal_argv[0].as_str(),
+                        terminal_argv[1..].iter().map(String::as_str).collect(),
+                    )
+                }
+                Err(missing) => {
+                    eprintln!("RicePlate: cannot run terminal: {missing}");
+                    self.show_failure(osd::Failure::Command);
+                    return;
+                }
+            },
+            "settings" => ("ricebowl", vec!["de", "settings"]),
             // Strict, fixed argv: opens only the GTK browser, no watcher.
-            "clip-history" => ("ricebowl", &["de", "clip", "--clip-op", "gui"]),
-            "lock" => ("ricebowl", &["de", "lock"]),
-            "logout" => ("labwc", &["--exit"]),
+            "clip-history" => ("ricebowl", vec!["de", "clip", "--clip-op", "gui"]),
+            "lock" => ("ricebowl", vec!["de", "lock"]),
+            "logout" => ("labwc", vec!["--exit"]),
             _ => return, // Validated recipe contract disallows other IDs.
         };
         let failure = if action == "settings" {
@@ -10090,7 +10109,7 @@ impl RicePlate {
         self.watch_helper(
             failure,
             Some(HELPER_START_WINDOW),
-            Command::new(program).args(args).spawn(),
+            Command::new(program).args(&args).spawn(),
             &format!("run {action}"),
         );
     }
@@ -15407,8 +15426,8 @@ fn paint_compact_menu_state(
             state.visible_label(menu, action, !logout_disabled),
             visual,
         );
-        let pending = recipe::START_MENU_ACTIONS.contains(action)
-            && !state.action_available(action, logout_available());
+        let pending =
+            native_menu::gated(action) && !state.action_available(action, logout_available());
         let unavailable = logout_disabled || control_disabled || pending;
         let pinned = state.pins.iter().any(|pin| pin.as_str() == *action);
         let text = format!("{}{}", if pinned { "* " } else { "" }, label);
@@ -15809,7 +15828,7 @@ fn paint_menu_state(
                     state.visible_label(menu, tile.action, logout_available()),
                     visual,
                 );
-                let pending = recipe::START_MENU_ACTIONS.contains(&tile.action)
+                let pending = native_menu::gated(tile.action)
                     && !state.action_available(tile.action, logout_available());
                 let tile_fg = if (disabled_control || pending) && style.disabled != 0 {
                     style.disabled
@@ -15969,7 +15988,7 @@ fn paint_menu_state(
                         selection,
                     );
                 }
-                let pending = recipe::START_MENU_ACTIONS.contains(&action)
+                let pending = native_menu::gated(action)
                     && !state.action_available(action, logout_available());
                 let base_label = if action == "logout" && !logout_available() {
                     Cow::Borrowed(ui_language::t("Log out (unavailable)"))
@@ -21775,29 +21794,28 @@ fn spawn_terminal_desktop_spec(spec: &installed_apps::LaunchSpec) -> Option<std:
     if spec.exec_argv.is_empty() {
         return None;
     }
-    for term in [
-        "foot",
-        "x-terminal-emulator",
-        "alacritty",
-        "kitty",
-        "xfce4-terminal",
-        "gnome-terminal",
-        "konsole",
-    ] {
-        let mut cmd = Command::new(term);
-        if term == "gnome-terminal" {
-            cmd.arg("--").args(&spec.exec_argv);
-        } else {
-            cmd.arg("-e").args(&spec.exec_argv);
+    // The terminal and its "run this command" convention come from the
+    // validated helper table (or the user's helpers.json), not a fixed list.
+    let found = match helpers::resolve("terminal") {
+        Ok(found) => found,
+        Err(missing) => {
+            eprintln!("RicePlate: cannot run a terminal application: {missing}");
+            return None;
         }
-        if let Some(dir) = spec.work_dir.as_ref().filter(|d| d.is_dir()) {
-            cmd.current_dir(dir);
+    };
+    let argv = match helpers::expand(&found.exec, Some(&spec.exec_argv), None) {
+        Ok(argv) => argv,
+        Err(error) => {
+            eprintln!("RicePlate: cannot run a terminal application: {error}");
+            return None;
         }
-        if let Ok(child) = cmd.spawn() {
-            return Some(child);
-        }
+    };
+    let mut cmd = Command::new(&argv[0]);
+    cmd.args(&argv[1..]);
+    if let Some(dir) = spec.work_dir.as_ref().filter(|d| d.is_dir()) {
+        cmd.current_dir(dir);
     }
-    None
+    cmd.spawn().ok()
 }
 
 fn spawn_desktop_fallback(path: &std::path::Path) -> Option<std::process::Child> {

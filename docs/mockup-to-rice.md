@@ -61,6 +61,56 @@ open, is tracked in
 [`docs/creator-runtime-parity-qa.md`](creator-runtime-parity-qa.md)
 (`ricebowl de creator-parity --recipe RECIPE --json`).
 
+### Helper programs: terminal, launcher, opener
+
+A rice never names a program. The terminal, the application launcher and the
+"open this file or folder" opener come from one validated table,
+`macrice/de/resources/helpers.json` (read by `macrice/de/helpers.py` and, from
+the same file, by the native shell in `components/riceplate-wayland/src/helpers.rs`):
+
+* **Default chain.** `foot` / `fuzzel` / `gio open` first, so a host that has
+  them behaves as before; otherwise `xdg-terminal-exec`, `x-terminal-emulator`,
+  `alacritty`, `kitty`, `wezterm`, `konsole`, `gnome-terminal`,
+  `xfce4-terminal`, `xterm` (terminal), `wofi`, `rofi`, `tofi-drun`,
+  `bemenu-run` (launcher) and `xdg-open` (opener). The first one that exists wins.
+* **User override.** `~/.config/ricebowl/helpers.json` (owned by you, not
+  writable by others, at most 16 KiB):
+
+  ```json
+  {"version": 1, "helpers": {
+    "terminal": {"use": "kitty"},
+    "launcher": {"argv": ["wofi", "--show", "drun", "--prompt", "Run"]},
+    "open": {"argv": ["nemo", "{target}"]}}}
+  ```
+
+  `use` picks a built-in candidate by id. `argv` is an array, never a shell
+  string. The only placeholders are whole elements: `{command}` (the program a
+  terminal should run; must be the last element) and `{target}` (a path or
+  URI). The terminal's optional `exec` form is the argv used to run a command
+  (default: your `argv` followed by `-e {command}`). The program must be a
+  plain name or a clean absolute path, must exist, and must not be a shell,
+  interpreter or privilege wrapper (`sh`, `env`, `python3`, `sudo`, ...). The
+  lock screen, screenshot, region and clipboard helpers have a fixed protocol
+  and cannot be replaced. Any error rejects the whole file; defaults stay in
+  effect and `ricebowl de helper` names the problem.
+* **Rice suggestions.** A rice pack may at most suggest a built-in candidate id
+  (`helpers.validate_suggestions`: `{"terminal": "alacritty"}`), weaker than the
+  user file, used only when that program is installed. It can never carry a
+  command, an argv or a path. The recipe schema has no field for this yet, so
+  no shipped rice suggests anything today.
+* **Honest unavailable states.** With nothing installed the helper is
+  unavailable, never guessed: native menus grey the Terminal / Applications
+  entries with a reason, native buttons and keys show a failure notice (and log the reason),
+  labwc/Waybar entries say "(unavailable)" and run
+  `ricebowl de helper --helper-id <id>`, which re-checks at the time of the
+  key press and raises a balloon (EN/DE) naming what to install. A missing
+  terminal or launcher no longer blocks the login; `ricebowl de helper [--json]`
+  and `ricebowl de check` report the state.
+
+A new rice therefore never ships a `foot` or `fuzzel` string: it uses the
+`terminal` and `applications` actions and inherits whatever the user's table
+resolves.
+
 ## 4. Preview before applying, and test
 
 ```bash
