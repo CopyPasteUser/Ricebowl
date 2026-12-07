@@ -1,0 +1,17 @@
+PASS: Thunar: labwc draws the Luna title band (28 px) with a red close button; taskbar button 'files - Thunar, active' is in the panel and in AT-SPI
+PASS: Thunar: Luna GTK theme as drawn (white base view, blue places pane) and in the client environment {"DCONF_PROFILE": true, "FONTCONFIG_FILE": true, "GTK_THEME": "RiceHub-Luna", "QT_QPA_PLATFORMTHEME": "gtk3", "XCURSOR_THEME": "DMZ-White"}
+PASS: Thunar: pointer-select notes.txt, F2, new name, Enter: the file on disk is now 'renamed by luna.txt' with its content intact, notes.txt is gone (inputs needed 1 selection click(s), 1 F2 press(es))
+PASS: Thunar: Enter on the selected folder opened it; the window is retitled and the taskbar button now reads 'docs - Thunar, active'
+PASS: Thunar: taskbar button click minimised it, a second click restored and activated it
+PASS: Thunar: Luna maximise button filled the output width, the same button restored it
+PASS: Thunar: the Luna close button ended the process (exit 0) and removed its task button
+PASS: GTK4 editor: client-side decorated (labwc draws no Luna title band), header bar in the Luna blue (11529 px), task button 'New Document (Draf, active'; environment {"DCONF_PROFILE": true, "FONTCONFIG_FILE": true, "GTK_THEME": "RiceHub-Luna", "QT_QPA_PLATFORMTHEME": "gtk3", "XCURSOR_THEME": "DMZ-White"}
+PASS: GTK4 editor: typed text, Ctrl+S, typed the path in the real GTK file chooser, Enter: gtk4-note.txt holds the text
+PASS: GTK4 editor: the task button now reads 'gtk4-note.txt (/va, active'
+PASS: GTK4 editor: Alt+F4 with unsaved changes did not close it (own prompt), Escape kept the window and the file on disk unchanged
+PASS: GTK4 editor: after the save, Alt+F4 ended it (exit 0) and removed the task button
+PASS: Qt5 editor (wayland plugin, gtk3 platform theme): labwc draws the Luna title band (28 px) with a red close button; task button 'Untitled, active'
+PASS: Qt5 editor: typed text, Ctrl+S, typed the path in the file dialog, Enter: qt-note.txt holds the text
+PASS: Qt5 editor: the Luna close button with unsaved changes raised the application's own prompt, Escape kept the window and the file unchanged
+PASS: Qt5 editor: after the save, the Luna close button ended it (exit 0) and removed the task button
+PASS: 1024x768: the same Thunar gets the Luna title band, its task button, a full-width maximise and restore, and closes (exit 0)

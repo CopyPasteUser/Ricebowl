@@ -626,7 +626,8 @@ Status (lane C, Phase 1):
   state machine, rotation mapping, line/prefs parsing (Rust), preference and
   availability (`tests/test_touch_settings.py`), German catalog. Open: no
   virtual touch device is possible here (no `/dev/uinput`, labwc 0.7.1 has no
-  virtual-touch protocol), so the live smoke is a blocker; the rotation
+  virtual-touch protocol; re-measured 7 December in
+  `docs/evidence/luna-real-clients-20261207/touch-pen-blocker-probe.txt`), so the live smoke is a blocker; the rotation
   direction table and touch-to-output mapping after rotation, long-press feel
   and finger reach are unverified on the X1 Yoga; the OSK is launched on
   request only (no automatic show/hide on text focus); live auto-rotate toggle
@@ -1062,6 +1063,33 @@ and what was not verified). This is a software result on headless labwc in the
 nspawn root; nothing was checked on the ThinkPad, with a screen reader or with
 Alt-key use on real keyboards.
 
+**7 December 2026 (real clients, Mako 1.8 Do Not Disturb, touch and pen; container only).**
+Three evidence gaps, worked in the disposable nspawn root (packages installed inside it
+only; list in the README): captures and method in
+`docs/evidence/luna-real-clients-20261207/`. (1) *Do Not Disturb on Mako 1.8:* with `jq`
+installed, the distribution Mako 1.8.0 passes the whole `luna-notification-card` smoke live:
+pointer click sets Mako's `ricebowl-do-not-disturb` mode, read back with `makoctl mode`,
+a change made outside the card shows on the next open, the keyboard clears it; the named
+"needs jq" state stays covered by a new `nojq` variant (jq hidden from PATH). (2) *Real
+clients:* new local CI step `luna-real-clients` runs Thunar (GTK3), GNOME Text Editor
+(GTK4 + libadwaita) and FeatherPad (Qt5 Wayland) as unmodified clients of the real Luna
+login launch on labwc 0.7.1 and the 0.7.2 pin: Luna title band and red close button for
+the server-side-decorated ones (Thunar, FeatherPad), no labwc title band but a Luna-blue
+header bar for the client-side GTK4 editor, task buttons (panel trace and AT-SPI), Luna GTK
+theme as drawn and in the environment, a real rename and two real saves checked on disk,
+the close path with unsaved work (the application's own prompt, Escape keeps the window,
+saving then closing exits it), the task button leaving, Thunar again at 1024x768. 0.7.2
+needed `wtype` to stay alive 400 ms after its last key (0 of 3 runs passed without it,
+3 of 3 with it). Observed, not fixed: application dialogs get their own task buttons, GTK4
+windows keep client-side decoration, long titles are cut. (3) *Touch and pen:* still a
+**blocker**, now measured: the root has no `/dev/uinput` (binding the host's would inject
+into the host session, so it was not done), labwc offers virtual pointer and keyboard only
+(no virtual touch or tablet in labwc 0.7.1/0.7.2 or wlroots), `wl_seat` has no touch
+capability; nothing was faked (`scripts/probe_luna_virtual_input.sh`, output in the
+evidence directory). P1-8 stays software-tested only. This is container evidence: nothing
+was run on the ThinkPad, no P3 item is PASS, and nothing was compared with a real Windows
+XP capture.
+
 **Local CI (exact commit).** Receipt `docs/evidence/local-ci/8eac1621aa6d/` (commit `8eac1621`, 6 December 2026):
 **88 PASS, 2 FAIL, 3 BLOCKED of 93 steps, `complete=false`.** Run in a clean Ubuntu 24.04
 systemd-nspawn root (debootstrap + `scripts/local_ci/provision*.sh`) on the
@@ -1073,7 +1101,7 @@ repository owner's re-approval, not re-approved here) and `portal-gpu-frame`
 (on the real i915 render node the ScreenCast stream delivers no frame; the step
 is dispatch-only and does not gate `complete`). History: `7f96d2b4` 52 PASS /
 22 FAIL / 17 BLOCKED, `f6a62e17` 72/15/4, `25ecfa33` 81/7/3, `835f8641` 86/2/3,
-`a8f2f7f8` 87/2/3 (the new `luna-dnd` step is the 92nd), `e9376bda` 87/2/3, `7eb21605` 87/2/3 (includes HiDPI icon sharpness, Start on SurfaceScales, keyboard snapping, IME and the support bundle), `fbc098ad` 87/2/3 (includes the labwc 0.7.2 Start fix, Control Panel property sheets, lock screen, contrast and translation work), `6f495f17` 83/7/3 (host on the power-saver profile turned test-harness races into failures; see the 7 December status line), `8eac1621` 88/2/3 (93rd step `luna-notification-card`; includes the notification bell and card, all 18 Control Panel pages as property sheets, and the smoke and Creator canvas fixes).
+`a8f2f7f8` 87/2/3 (the new `luna-dnd` step is the 92nd), `e9376bda` 87/2/3, `7eb21605` 87/2/3 (includes HiDPI icon sharpness, Start on SurfaceScales, keyboard snapping, IME and the support bundle), `fbc098ad` 87/2/3 (includes the labwc 0.7.2 Start fix, Control Panel property sheets, lock screen, contrast and translation work), `6f495f17` 83/7/3 (host on the power-saver profile turned test-harness races into failures; see the 7 December status line), `8eac1621` 88/2/3 (93rd step `luna-notification-card`; includes the notification bell and card, all 18 Control Panel pages as property sheets, and the smoke and Creator canvas fixes). Step 94 `luna-real-clients` was added on 7 December: partial receipt `docs/evidence/local-ci/1a7bb6daadbd/` (commit `1a7bb6da`; `rust-build`, `mako-build`, `luna-notification-card` and `luna-real-clients` 4 PASS, 90 SKIPPED, `complete=false`, not a release receipt).
 This is **not** a complete receipt and not a release approval.
 
 **Measured** (headless labwc 0.7.1, no hardware; see §1, P0-1 and P2-1 status
@@ -1087,8 +1115,9 @@ P3-7 is the first place these will be recorded.
 
 **Software-tested only (never run on the device):** login and the way back to
 XFCE, HiDPI sharpness at 2560×1440, AltGr/TrackPoint/touch/pen input, suspend,
-lid and lock, Wi-Fi/Bluetooth/USB/output devices, and Firefox, LibreOffice,
-Thunar, GTK4 and Qt window behaviour. The Wi-Fi re-query, Bluetooth signals,
+lid and lock, Wi-Fi/Bluetooth/USB/output devices, and Firefox and LibreOffice
+window behaviour. Thunar, GNOME Text Editor (GTK4) and FeatherPad (Qt5) ran as real
+clients in the container on 7 December, never on the device. The Wi-Fi re-query, Bluetooth signals,
 Fn keys and similar paths run against fakes or the compositor smokes, not
 against the laptop's radios and keys.
 
@@ -1099,8 +1128,10 @@ against the laptop's radios and keys.
 * Screen dimming behind Turn Off / Log Off is an approximation of XP, not a
   copy: it is an overlay surface, not a palette fade.
 * Dialog (P2-3), menu (P2-4) and Mako 1.8/1.11 balloon (P2-8) smokes depend on
-  the compositor steps of the local CI receipt above; Thunar, touch and pen
-  captures were not yet made. Sound, Wi-Fi, power popup and Fn-key notice
+  the compositor steps of the local CI receipt above; Thunar and a GTK4 and Qt
+  editor were captured as real clients on 7 December (container only); touch and
+  pen captures are still a blocker (no virtual touch device, see the 7 December
+  status line). Sound, Wi-Fi, power popup and Fn-key notice
   captures were made on 5 December (`docs/evidence/luna-tray-popups-20261205/`,
   unavailable states only: no WirePlumber or NetworkManager in the container).
 
@@ -1321,7 +1352,9 @@ guess. Items marked *owner* need a repository-owner decision.
     AT-SPI exposes the status lines and rows; keyboard: the bell joins the
     panel's Tab order (unit-tested; opening it from the keyboard is not in the
     smoke, which opens it with the pointer), and inside the card Up/Down + Enter
-    operate Do Not Disturb and Clear all (smoke-verified on both Mako versions).
+    operate Do Not Disturb and Clear all (smoke-verified on both Mako versions; the 1.8 run
+    was live only from 7 December, once the CI root had `jq`, before that it showed the
+    named "needs jq" state).
     Local CI step `luna-notification-card`
     (labwc 0.7.1; Mako 1.8 and the source-locked 1.11; real pointer, wtype,
     AT-SPI, effects checked on the real Mako); captures in

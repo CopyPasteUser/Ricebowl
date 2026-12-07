@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -59,7 +60,7 @@ TEXT = {
         "dialog": "Benachrichtigungen", "row": "Benachrichtigung von %s anzeigen: ",
     },
 }
-T = TEXT["de" if VARIANT == "de" else "en"]
+T = TEXT["de" if VARIANT == "de" else "en"]   # nojq is the English card
 
 DND_LIVE = True
 mako: subprocess.Popen | None = None
@@ -309,19 +310,25 @@ def scenario_en() -> None:
     else:
         passed("empty: 'No new notifications' (Do Not Disturb state not readable on this Mako)")
 
+    if VARIANT == "nojq":
+        require(not DND_LIVE, "jq was supposed to be hidden but makoctl mode works")
     if not DND_LIVE:
-        # Mako 1.8's makoctl is a shell script that needs jq; this root has none.
+        # Mako 1.8's makoctl is a shell script that needs jq; jq is absent or hidden here.
         # The card must say so, keep the control inert and change nothing.
         require(T["no_jq"] in state["labels"], "no jq explanation: %r" % state["labels"])
         require(T["dnd_off"] in state["items"], "DND not unavailable: %r" % state["items"])
         click(900, 655)
         time.sleep(1.0)
         shot("dnd-needs-jq")
-        passed("Do Not Disturb on a Mako whose makoctl needs jq (absent here): named reason, "
-               "control inert. NOT EXERCISED on this Mako: real DND set/clear/readback "
-               "(see the Mako 1.11 run)")
+        passed("Do Not Disturb on a Mako whose makoctl needs jq (absent or hidden here): named "
+               "reason, control inert. NOT EXERCISED in this run: real DND set/clear/readback "
+               "(see the run of the same Mako with jq installed)")
         close_card()
     else:
+        script = Path(shutil.which("makoctl")).read_bytes()[:2] == b"#!"
+        passed("Do Not Disturb is live in this run: makoctl is %s; jq is %s" % (
+            "the 1.8-type shell script (it needs jq)" if script else "the compiled client",
+            "on PATH" if shutil.which("jq") else "not needed"))
         # 3. Real pointer click on Do Not Disturb -> the real Mako mode.
         click(900, 655)
         wait_for(lambda: DND_MODE in modes(), "pointer click set the Mako DND mode", 10)
@@ -468,7 +475,8 @@ def scenario_nested() -> None:
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     try:
-        {"en": scenario_en, "de": scenario_de, "nested": scenario_nested}[VARIANT]()
+        {"en": scenario_en, "nojq": scenario_en, "de": scenario_de,
+         "nested": scenario_nested}[VARIANT]()
     except Fail as error:
         print("FAIL: %s" % error, file=sys.stderr)
         # Evidence for a failed cell: what the bridge and Mako say right now.

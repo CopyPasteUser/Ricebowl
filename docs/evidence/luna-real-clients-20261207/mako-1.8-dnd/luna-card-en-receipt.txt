@@ -1,0 +1,12 @@
+PASS: bell: painted in the notification area and exposed as a named button
+PASS: no notification host: the card says so, Do Not Disturb unavailable, nothing to clear
+PASS: empty: 'No new notifications', Do Not Disturb unchecked = Mako mode absent
+PASS: Do Not Disturb is live in this run: makoctl is the 1.8-type shell script (it needs jq); jq is on PATH
+PASS: Do Not Disturb: pointer click sets Mako's mode and the checkbox shows what Mako holds
+PASS: Do Not Disturb follows Mako: a change made outside the card shows on the next open
+PASS: keyboard: Down to Do Not Disturb + Enter clears Mako's mode
+PASS: three notifications: '3 new notifications', newest two listed, Clear all (3) offered
+PASS: Clear all: Mako's active list is empty, its history holds all three, card says so
+PASS: Notification Center link: the full inbox opens and its history tab lists the cleared three
+PASS: older Mako (ListHistory answered 'Unknown method'): history named unsupported, active list and Do Not Disturb still shown
+PASS: Mako killed: the next open reports the missing service instead of a stale list

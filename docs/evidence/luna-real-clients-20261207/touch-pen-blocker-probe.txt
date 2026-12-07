@@ -1,0 +1,45 @@
+
+== identity and kernel
+uid=1000(rbdev) gid=1000(rbdev) groups=1000(rbdev),992(rbrender992)
+Linux 6.8.0-151-generic
+
+== uinput and evdev nodes visible in this root
+ls: cannot access '/dev/uinput': No such file or directory
+ls: cannot access '/dev/input': No such file or directory
+
+== opening /dev/uinput for write (what evemu-device, python-evdev, ydotool, libevdev need)
+open failed: No such file or directory (errno 2)
+
+== evemu-device against a minimal absolute-touch description
+error: could not create device: -1
+exit status: 255
+
+== what a headless labwc offers a Wayland client for injecting input
+labwc 0.7.1
+-- globals that can inject or describe input:
+interface: 'ext_idle_notifier_v1',                       version:  1, name: 25
+interface: 'ext_session_lock_manager_v1',                version:  1, name: 31
+interface: 'wl_seat',                                    version:  8, name:  9
+interface: 'zwlr_virtual_pointer_manager_v1',            version:  2, name: 10
+interface: 'zwp_pointer_gestures_v1',                    version:  3, name: 12
+interface: 'zwp_relative_pointer_manager_v1',            version:  1, name: 27
+interface: 'zwp_virtual_keyboard_manager_v1',            version:  1, name: 11
+interface: 'zxdg_decoration_manager_v1',                 version:  1, name: 17
+interface: 'zxdg_output_manager_v1',                     version:  3, name:  3
+-- wl_seat capabilities as advertised by labwc:
+interface: 'wl_seat',                                    version:  8, name:  9
+name: seat0
+capabilities: keyboard
+interface: 'zwlr_virtual_pointer_manager_v1',            version:  2, name: 10
+interface: 'zwp_virtual_keyboard_manager_v1',            version:  1, name: 11
+-- any virtual touch / virtual tablet / libei style global:
+
+-- labwc source (0.7.x): virtual devices it implements, from src/seat.c
+470:	struct seat *seat = wl_container_of(listener, seat, virtual_pointer_new);
+487:	struct seat *seat = wl_container_of(listener, seat, virtual_keyboard_new);
+546:	seat->virtual_pointer = wlr_virtual_pointer_manager_v1_create(
+549:		&seat->virtual_pointer_new);
+550:	seat->virtual_pointer_new.notify = new_virtual_pointer;
+552:	seat->virtual_keyboard = wlr_virtual_keyboard_manager_v1_create(
+555:		&seat->virtual_keyboard_new);
+556:	seat->virtual_keyboard_new.notify = new_virtual_keyboard;
