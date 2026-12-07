@@ -1,5 +1,7 @@
 //! Single-owner process lifecycle for RicePlate's external application launcher.
-//! A rice may invoke only the fixed fuzzel action; no recipe command reaches here.
+//! A rice may invoke only the fixed launcher action; no recipe command reaches here.
+//! The program comes from the validated helper table (`helpers`): fuzzel by
+//! default, then the listed alternatives, or the user's own `helpers.json`.
 //! This avoids duplicate popups and reaps completed children without a resident poller.
 
 use std::{
@@ -16,7 +18,10 @@ impl ExternalLauncher {
     /// Returns false when the existing launcher is still alive. A new request
     /// cannot create a second keyboard-grabbing surface before it closes.
     pub(crate) fn activate(&mut self) -> io::Result<bool> {
-        self.start("fuzzel", &[])
+        let found = crate::helpers::resolve("launcher")
+            .map_err(|missing| io::Error::new(io::ErrorKind::NotFound, missing.reason))?;
+        let args: Vec<&str> = found.argv[1..].iter().map(String::as_str).collect();
+        self.start(&found.argv[0], &args)
     }
 
     fn start(&mut self, program: &str, args: &[&str]) -> io::Result<bool> {

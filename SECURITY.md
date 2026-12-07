@@ -33,6 +33,22 @@ font (`macrice/de/pack.py`, `assets.py`, `style_assets.py`). Recipes are data
   `macrice/de/luna_hotkeys.py` (the user can rebind keys, never choose a
   command), and RicePlate answers only a fixed list of private IPC requests.
   Importing a pack does not run anything from it.
+* **Helper programs are data, validated twice.** The terminal, launcher and
+  opener the session starts come from one table
+  (`macrice/de/resources/helpers.json`) plus an optional user file
+  `~/.config/ricebowl/helpers.json` (`macrice/de/helpers.py`, and the same
+  rules in Rust, `components/riceplate-wayland/src/helpers.rs`, tested against
+  one shared fixture). The user file is the only place a command line can
+  come from besides the built-in table; a rice or pack still cannot supply
+  one (at most it may suggest a built-in candidate id, never argv or a path).
+  The file must be a regular file you own and nobody else can write, at most
+  16 KiB, parsed with a strict schema (unknown or duplicate keys, bad types and
+  wrong versions reject the whole file). Commands are argv arrays executed
+  without a shell; the executable must exist and may not be a shell,
+  interpreter or privilege wrapper; only whole-element `{command}` / `{target}`
+  placeholders exist, filled with values that cannot start with `-`. A
+  same-user attacker who can write that file can already do the same through
+  autostart; the checks defend against typos and files from elsewhere.
 * **Bounded archive.** At most 7 entries with exact allowed names (no
   duplicates, no `../` or absolute paths, no subdirectories), stored only (no
   compression, no encryption), regular files only (no symlink entries), at most

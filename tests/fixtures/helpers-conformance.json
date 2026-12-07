@@ -1,0 +1,1399 @@
+{
+ "comment": "Run by tests/test_helpers.py (Python) and components/riceplate-wayland/src/helpers.rs (Rust). path lists the bare program names that exist; absolute paths are probed on disk.",
+ "cases": [
+  {
+   "name": "defaults keep foot, fuzzel and gio",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio",
+    "xdg-open",
+    "kitty",
+    "wofi"
+   ],
+   "config": null,
+   "config_error": false,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "alternatives when the defaults are absent",
+   "path": [
+    "x-terminal-emulator",
+    "wofi",
+    "xdg-open"
+   ],
+   "config": null,
+   "config_error": false,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "x-terminal-emulator"
+     ],
+     "exec": [
+      "x-terminal-emulator",
+      "-e",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "x-terminal-emulator"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "wofi",
+      "--show",
+      "drun"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "wofi"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "xdg-open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "xdg-open"
+    }
+   }
+  },
+  {
+   "name": "xdg-terminal-exec is preferred over the alternatives",
+   "path": [
+    "xdg-terminal-exec",
+    "x-terminal-emulator",
+    "xterm"
+   ],
+   "config": null,
+   "config_error": false,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "xdg-terminal-exec"
+     ],
+     "exec": [
+      "xdg-terminal-exec",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "xdg-terminal-exec"
+    }
+   }
+  },
+  {
+   "name": "nothing installed is unavailable, never a guess",
+   "path": [],
+   "config": null,
+   "config_error": false,
+   "expect": {
+    "terminal": {
+     "state": "unavailable"
+    },
+    "launcher": {
+     "state": "unavailable"
+    },
+    "open": {
+     "state": "unavailable"
+    }
+   }
+  },
+  {
+   "name": "use picks a built-in candidate",
+   "path": [
+    "foot",
+    "kitty",
+    "fuzzel",
+    "rofi"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"use\":\"kitty\"},\"launcher\":{\"use\":\"rofi\"}}}",
+   "config_error": false,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "kitty"
+     ],
+     "exec": [
+      "kitty",
+      "{command}"
+     ],
+     "source": "override",
+     "candidate": "kitty"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "rofi",
+      "-show",
+      "drun"
+     ],
+     "exec": [],
+     "source": "override",
+     "candidate": "rofi"
+    }
+   }
+  },
+  {
+   "name": "argv override derives the run form",
+   "path": [
+    "alacritty",
+    "foot"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"alacritty\",\"--class\",\"rice\"]}}}",
+   "config_error": false,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "alacritty",
+      "--class",
+      "rice"
+     ],
+     "exec": [
+      "alacritty",
+      "--class",
+      "rice",
+      "-e",
+      "{command}"
+     ],
+     "source": "override",
+     "candidate": "custom"
+    }
+   }
+  },
+  {
+   "name": "argv override with an explicit run form",
+   "path": [
+    "kitty",
+    "foot"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"kitty\"],\"exec\":[\"kitty\",\"--hold\",\"{command}\"]}}}",
+   "config_error": false,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "kitty"
+     ],
+     "exec": [
+      "kitty",
+      "--hold",
+      "{command}"
+     ],
+     "source": "override",
+     "candidate": "custom"
+    }
+   }
+  },
+  {
+   "name": "opener override keeps the target placeholder",
+   "path": [
+    "gio",
+    "nemo"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"open\":{\"argv\":[\"nemo\",\"{target}\"]}}}",
+   "config_error": false,
+   "expect": {
+    "open": {
+     "state": "ok",
+     "argv": [
+      "nemo",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "override",
+     "candidate": "custom"
+    }
+   }
+  },
+  {
+   "name": "an override whose program is missing falls back to the chain",
+   "path": [
+    "foot"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"use\":\"kitty\"}}}",
+   "config_error": false,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    }
+   }
+  },
+  {
+   "name": "absolute override that exists",
+   "path": [],
+   "config": "{\"version\":1,\"helpers\":{\"launcher\":{\"argv\":[\"/bin/true\",\"-x\"]}}}",
+   "config_error": false,
+   "expect": {
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "/bin/true",
+      "-x"
+     ],
+     "exec": [],
+     "source": "override",
+     "candidate": "custom"
+    }
+   }
+  },
+  {
+   "name": "absolute override that does not exist is unavailable",
+   "path": [],
+   "config": "{\"version\":1,\"helpers\":{\"launcher\":{\"argv\":[\"/nonexistent/ricebowl-launcher\"]}}}",
+   "config_error": false,
+   "expect": {
+    "launcher": {
+     "state": "unavailable"
+    }
+   }
+  },
+  {
+   "name": "rejected: shell interpreter as program",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"sh\",\"-c\",\"evil\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: env wrapper by absolute path",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"/usr/bin/env\",\"foot\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: shell metacharacters in the program name",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"foot; touch /tmp/x\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: relative path program",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"./foot\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: parent directory in an absolute path",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"/usr/../bin/foot\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: placeholder in the plain terminal form",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"foot\",\"{command}\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: partial placeholder",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"foot\"],\"exec\":[\"foot\",\"--title={command}\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: list placeholder not last",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"foot\"],\"exec\":[\"foot\",\"{command}\",\"-x\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: run form without the command",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"foot\"],\"exec\":[\"foot\",\"-e\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: target placeholder where it is not allowed",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"foot\"],\"exec\":[\"foot\",\"{target}\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: opener without the target",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"open\":{\"argv\":[\"xdg-open\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: run form on a helper that has none",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"launcher\":{\"argv\":[\"fuzzel\"],\"exec\":[\"fuzzel\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: unknown helper",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"editor\":{\"use\":\"vim\"}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: fixed helper cannot be replaced",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"lock\":{\"argv\":[\"swaylock\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: unknown candidate for use",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"use\":\"emacs\"}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: use combined with argv",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"use\":\"foot\",\"argv\":[\"foot\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: argv is not a list",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":\"foot\"}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: empty argv",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: unknown top-level key",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{},\"shell\":\"sh\"}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: wrong version",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":2,\"helpers\":{}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: boolean version",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":true,\"helpers\":{}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: not an object",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "[]",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: duplicate helper key",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"use\":\"foot\"},\"terminal\":{\"use\":\"xterm\"}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: control character in an element",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "{\"version\":1,\"helpers\":{\"terminal\":{\"argv\":[\"foot\\u0007\"]}}}",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  },
+  {
+   "name": "rejected: not JSON",
+   "path": [
+    "foot",
+    "fuzzel",
+    "gio"
+   ],
+   "config": "terminal = foot",
+   "config_error": true,
+   "expect": {
+    "terminal": {
+     "state": "ok",
+     "argv": [
+      "foot"
+     ],
+     "exec": [
+      "foot",
+      "{command}"
+     ],
+     "source": "default",
+     "candidate": "foot"
+    },
+    "launcher": {
+     "state": "ok",
+     "argv": [
+      "fuzzel"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "fuzzel"
+    },
+    "open": {
+     "state": "ok",
+     "argv": [
+      "gio",
+      "open",
+      "{target}"
+     ],
+     "exec": [],
+     "source": "default",
+     "candidate": "gio"
+    }
+   }
+  }
+ ]
+}

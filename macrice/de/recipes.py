@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from . import helpers
 from .trusted_source import writable_by_others
 
 
@@ -75,6 +76,23 @@ PANEL_ACTIONS = frozenset(("applications", "terminal", "settings", "lock",
 QUICK_LAUNCH_ACTIONS = frozenset(("internet", "email"))
 
 
+def panel_action_command(action: str) -> str:
+    """The Waybar/labwc command for a panel action (never a rice-supplied string)."""
+    helper = HELPER_PANEL_ACTIONS.get(action)
+    if helper is not None:
+        return helpers.helper_command(helper)
+    return PANEL_ACTION_COMMANDS[action]
+
+
+def panel_action_unavailable(action: str) -> str:
+    """Why the action cannot start right now ("" when it can)."""
+    helper = HELPER_PANEL_ACTIONS.get(action)
+    if helper is None:
+        return ""
+    result = helpers.resolve(helper)
+    return "" if result.ok else result.reason
+
+
 def menu_actions_for(schema_version: int) -> frozenset[str]:
     """Menu action identifiers a recipe of this schema version may name."""
     return MENU_ACTIONS if schema_version >= 13 else MENU_ACTIONS - START_MENU_ACTIONS
@@ -84,8 +102,10 @@ def panel_actions_for(schema_version: int) -> frozenset[str]:
     """Panel action-button identifiers a recipe of this schema version may name."""
     return PANEL_ACTIONS | QUICK_LAUNCH_ACTIONS if schema_version >= 13 else PANEL_ACTIONS
 PANEL_CONTROLS = frozenset(("wifi-toggle", "bluetooth-toggle", "audio-mute", "audio-up", "audio-down"))
+# "applications" and "terminal" are not fixed commands: they come from the
+# validated helper table (``helpers``), see ``panel_action_command``.
+HELPER_PANEL_ACTIONS = {"applications": "launcher", "terminal": "terminal"}
 PANEL_ACTION_COMMANDS = {
-    "applications": "fuzzel", "terminal": "foot",
     "settings": "ricebowl de settings", "lock": "ricebowl de lock",
     "clip-history": "ricebowl de clip --clip-op gui",
 }
@@ -1431,9 +1451,11 @@ def waybar_config(recipe: PanelRecipe, *, screen_width: int | None = None) -> tu
                                               "tooltip": True,
                                               "tooltip-format": "Requires native RicePlate"}
                     return [key]
+                missing = panel_action_unavailable(str(node.value))
                 generated_modules[key] = {
-                    "format": node.label, "tooltip": False,
-                    "on-click": PANEL_ACTION_COMMANDS[str(node.value)],
+                    "format": node.label, "tooltip": bool(missing),
+                    "on-click": panel_action_command(str(node.value)),
+                    **({"tooltip-format": missing} if missing else {}),
                 }
                 generated_css.append(
                     f"#custom-rice-action-{index} {{ background: {recipe.colors[2]}; "
@@ -1473,8 +1495,10 @@ def waybar_config(recipe: PanelRecipe, *, screen_width: int | None = None) -> tu
         "wlr/taskbar": {"format": "{icon}", "icon-size": 22,
                         "on-click": "minimize-raise", "tooltip-format": "{title}"},
         "custom/rice-launcher": {"format": recipe.launcher.label if recipe.launcher else "◈",
-                                 "on-click": "fuzzel", "tooltip": True,
-                                 "tooltip-format": "Applications"},
+                                 "on-click": panel_action_command("applications"),
+                                 "tooltip": True,
+                                 "tooltip-format": (panel_action_unavailable("applications")
+                                                    or "Applications")},
         "clock": {"format": "{:%a %d %b  %H:%M}"},
         # Waybar owns this read-only status in fallback mode; the native
         # verified Bluetooth toggle is deliberately not exposed as on-click.
@@ -1590,8 +1614,12 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
     root = ET.Element("openbox_menu")
     menu = ET.SubElement(root, "menu", {"id": "root-menu", "label": title})
     action_specs = {
-        "applications": ("Applications", "Execute", "fuzzel"),
-        "terminal": ("Terminal", "Execute", "foot"),
+        "applications": (
+            "Applications" + (" (unavailable)" if panel_action_unavailable("applications") else ""),
+            "Execute", panel_action_command("applications")),
+        "terminal": (
+            "Terminal" + (" (unavailable)" if panel_action_unavailable("terminal") else ""),
+            "Execute", panel_action_command("terminal")),
         "settings": ("RiceSpice settings", "Execute", "ricebowl de settings"),
         "clip-history": ("RiceClip history", "Execute", "ricebowl de clip --clip-op gui"),
         "lock": ("Lock screen", "Execute", "ricebowl de lock"),

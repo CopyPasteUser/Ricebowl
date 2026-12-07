@@ -378,6 +378,11 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("No tool", "Kein Tool"),
     ("No web browser installed", "Kein Webbrowser installiert"),
     ("No e-mail app installed", "Kein E-Mail-Programm installiert"),
+    ("No terminal installed", "Kein Terminal installiert"),
+    (
+        "No application launcher installed",
+        "Kein Anwendungsstarter installiert",
+    ),
     (
         "Selected application is no longer available",
         "Das ausgewählte Programm ist nicht mehr verfügbar",

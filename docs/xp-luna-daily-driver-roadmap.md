@@ -1394,6 +1394,31 @@ guess. Items marked *owner* need a repository-owner decision.
 15. **Hard-wired helpers (S).** `foot`/`fuzzel` are bound directly and are hard
     dependencies; no terminal default; `wlopm`, `slurp`, `wl-clipboard`,
     `wlr-randr` and others are only `Recommends`. Alt+Print needs `slurp`.
+    *Status 7 December (partly fixed):* the terminal, the application launcher
+    and the file/URL opener now come from ONE validated data table
+    (`macrice/de/resources/helpers.json`, read by `macrice/de/helpers.py` and by
+    `components/riceplate-wayland/src/helpers.rs`; both resolvers run the same
+    `tests/fixtures/helpers-conformance.json`). Defaults keep today's behaviour
+    (`foot`, `fuzzel`, `gio open`), then fall back through `xdg-terminal-exec`,
+    `x-terminal-emulator` and other real alternatives; a user file
+    `~/.config/ricebowl/helpers.json` (strict schema: argv arrays, allowlisted
+    whole-element placeholders, existing non-shell executable) overrides them,
+    and a rice can at most suggest a built-in candidate id. Hotkeys, the labwc
+    fallback menu and rc, Waybar, the password terminal, the removable-drive
+    opener, `ricebowl de check` and the native shell (launcher, terminal
+    action, terminal-flagged `.desktop` apps) use it. A missing program is an
+    honest unavailable state (greyed native menu entry with a reason, "Not
+    available" notice, "(unavailable)" labwc/Waybar entries that run
+    `ricebowl de helper --helper-id <id>` and raise an EN/DE balloon); a
+    missing terminal or launcher no longer blocks the login
+    (`REQUIRED_TOOLS` is `labwc`, `waybar`, `swaylock`). Docs:
+    `docs/mockup-to-rice.md` "Helper programs", `SECURITY.md`. Not done:
+    `packaging/wayland/control` still `Depends: foot, fuzzel` (defaults);
+    `swaylock`, `grim`, `slurp`, `wl-copy` have a fixed protocol and are not
+    overridable (reported by `ricebowl de helper`); the Rust `gio open` calls
+    for GVfs locations (`luna_places.rs`, run dialog, drag and drop) are
+    unchanged; the recipe schema has no field for a rice's helper suggestion
+    yet; no smoke runs a non-default terminal or launcher end to end.
 
 *Release and robustness*
 

@@ -25,7 +25,7 @@ class DesktopEnvironmentPreflightTests(unittest.TestCase):
         self.assertEqual(report.checks[-1].status, "planned")
         self.assertEqual({c.key for c in report.checks},
                          {"labwc", "xwayland", "session-bus", "riceplate", "integration",
-                          "waybar", "foot", "fuzzel", "swaylock", "swayidle",
+                          "waybar", "terminal", "launcher", "swaylock", "swayidle",
                           # LX2: optional XP Luna app appearance, honest "unstyled".
                           "luna-gtk-theme", "luna-gsettings", "luna-font", "luna-cursor",
                           "luna-qt", "luna-toolkit-limits"})
@@ -71,10 +71,16 @@ class DesktopEnvironmentPreflightTests(unittest.TestCase):
         self.assertTrue(native.native_login_prerequisites_ready)
         self.assertFalse(native.standalone_de_ready)
 
-        for required in ("labwc", "waybar", "foot", "fuzzel", "swaylock"):
+        for required in ("labwc", "waybar", "swaylock"):
             with self.subTest(missing=required):
                 self.assertFalse(report_with((base | {"swayidle"}) - {required})
                                  .login_prerequisites_ready)
+        # The terminal and the launcher come from the helper table: a missing
+        # program is reported (optional) but no longer blocks the login.
+        gone = report_with((base | {"swayidle"}) - {"foot", "fuzzel"})
+        self.assertTrue(gone.login_prerequisites_ready)
+        self.assertEqual({c.key: c.status for c in gone.checks}["terminal"], "optional")
+        self.assertEqual({c.key: c.status for c in gone.checks}["launcher"], "optional")
 
     def test_session_bus_is_required_even_with_all_binaries(self):
         tools = {"labwc", "waybar", "foot", "fuzzel", "swaylock", "swayidle",

@@ -244,9 +244,16 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual((selection.read_bytes(), preferences.read_bytes()), original)
 
     def test_missing_tool_fails_before_starting_compositor(self):
-        with self.assertRaisesRegex(session.SessionError, "Missing Wayland preview dependencies: foot"):
-            session.start(environment=self.env, which=lambda name: None if name == "foot"
+        with self.assertRaisesRegex(session.SessionError, "Missing Wayland preview dependencies: waybar"):
+            session.start(environment=self.env, which=lambda name: None if name == "waybar"
                           else self.which(name), execute=_record_exec)
+
+    def test_missing_terminal_and_launcher_do_not_block_the_session(self):
+        # They come from the helper table and are reported unavailable instead.
+        with self.assertRaises(_ExecCalled):
+            session.start(environment=self.env, which=lambda name: None
+                          if name in ("foot", "fuzzel") else self.which(name),
+                          execute=_record_exec)
 
     def test_full_login_requires_idle_lock_but_nested_preview_does_not(self):
         missing_idle = lambda name: None if name == "swayidle" else self.which(name)

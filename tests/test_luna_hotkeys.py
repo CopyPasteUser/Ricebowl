@@ -160,7 +160,8 @@ class LunaHotkeyTests(unittest.TestCase):
 
     def test_p03_default_collisions_masked_and_restored(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
-        compiled = luna_hotkeys.render(raw, True, which=self.NO_TOOLS)
+        defaults = lambda name: f"/usr/bin/{name}" if name in ("foot", "fuzzel") else None
+        compiled = luna_hotkeys.render(raw, True, which=defaults)
         actions = luna_hotkeys.actions(compiled)
         for key in ("A-Left", "A-Right", "A-Up", "A-Down", "W-a",
                     "W-Left", "W-Right", "W-Up", "W-Down", "A-F3"):
@@ -177,7 +178,7 @@ class LunaHotkeyTests(unittest.TestCase):
             self.assertNotIn("A-Left", luna_hotkeys.actions(restored))
         self.assertEqual(luna_hotkeys.render(raw, False), raw)
         # Idempotent.
-        self.assertEqual(luna_hotkeys.render(compiled, True, which=self.NO_TOOLS), compiled)
+        self.assertEqual(luna_hotkeys.render(compiled, True, which=defaults), compiled)
 
     def test_keyboard_snapping_binds_snap_to_edge_and_rolls_back(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
