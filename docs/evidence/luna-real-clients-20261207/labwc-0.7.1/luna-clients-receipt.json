@@ -1,0 +1,81 @@
+{
+ "gtk4-editor": {
+  "exit": 0,
+  "header_blue_px": 11529,
+  "server_band": null,
+  "theme": {
+   "DCONF_PROFILE": true,
+   "FONTCONFIG_FILE": true,
+   "GTK_THEME": "RiceHub-Luna",
+   "QT_QPA_PLATFORMTHEME": "gtk3",
+   "XCURSOR_THEME": "DMZ-White"
+  }
+ },
+ "labwc": "labwc 0.7.1",
+ "packages": {
+  "featherpad": "1.4.1-0ubuntu4",
+  "gnome-text-editor": "46.3-0ubuntu2",
+  "libgtk-4-1": "4.14.5+ds-0ubuntu0.10",
+  "qtwayland5": "5.15.13-1",
+  "thunar": "4.18.8-1build3"
+ },
+ "qt-editor": {
+  "exit": 0,
+  "title_band": {
+   "close_x": 1021,
+   "columns": 292,
+   "height": 28,
+   "left": 331,
+   "max_x": 995,
+   "mid_y": 119,
+   "min_x": 969,
+   "top": 105,
+   "x0": 354,
+   "x1": 1008
+  }
+ },
+ "receipt": [
+  "Thunar: labwc draws the Luna title band (28 px) with a red close button; taskbar button 'files - Thunar, active' is in the panel and in AT-SPI",
+  "Thunar: Luna GTK theme as drawn (white base view, blue places pane) and in the client environment {\"DCONF_PROFILE\": true, \"FONTCONFIG_FILE\": true, \"GTK_THEME\": \"RiceHub-Luna\", \"QT_QPA_PLATFORMTHEME\": \"gtk3\", \"XCURSOR_THEME\": \"DMZ-White\"}",
+  "Thunar: pointer-select notes.txt, F2, new name, Enter: the file on disk is now 'renamed by luna.txt' with its content intact, notes.txt is gone (inputs needed 1 selection click(s), 1 F2 press(es))",
+  "Thunar: Enter on the selected folder opened it; the window is retitled and the taskbar button now reads 'docs - Thunar, active'",
+  "Thunar: taskbar button click minimised it, a second click restored and activated it",
+  "Thunar: Luna maximise button filled the output width, the same button restored it",
+  "Thunar: the Luna close button ended the process (exit 0) and removed its task button",
+  "GTK4 editor: client-side decorated (labwc draws no Luna title band), header bar in the Luna blue (11529 px), task button 'New Document (Draf, active'; environment {\"DCONF_PROFILE\": true, \"FONTCONFIG_FILE\": true, \"GTK_THEME\": \"RiceHub-Luna\", \"QT_QPA_PLATFORMTHEME\": \"gtk3\", \"XCURSOR_THEME\": \"DMZ-White\"}",
+  "GTK4 editor: typed text, Ctrl+S, typed the path in the real GTK file chooser, Enter: gtk4-note.txt holds the text",
+  "GTK4 editor: the task button now reads 'gtk4-note.txt (/va, active'",
+  "GTK4 editor: Alt+F4 with unsaved changes did not close it (own prompt), Escape kept the window and the file on disk unchanged",
+  "GTK4 editor: after the save, Alt+F4 ended it (exit 0) and removed the task button",
+  "Qt5 editor (wayland plugin, gtk3 platform theme): labwc draws the Luna title band (28 px) with a red close button; task button 'Untitled, active'",
+  "Qt5 editor: typed text, Ctrl+S, typed the path in the file dialog, Enter: qt-note.txt holds the text",
+  "Qt5 editor: the Luna close button with unsaved changes raised the application's own prompt, Escape kept the window and the file unchanged",
+  "Qt5 editor: after the save, the Luna close button ended it (exit 0) and removed the task button",
+  "1024x768: the same Thunar gets the Luna title band, its task button, a full-width maximise and restore, and closes (exit 0)"
+ ],
+ "small-screen": {
+  "exit": 0
+ },
+ "thunar": {
+  "exit": 0,
+  "theme": {
+   "DCONF_PROFILE": true,
+   "FONTCONFIG_FILE": true,
+   "GTK_THEME": "RiceHub-Luna",
+   "QT_QPA_PLATFORMTHEME": "gtk3",
+   "XCURSOR_THEME": "DMZ-White"
+  },
+  "title_band": {
+   "close_x": 991,
+   "columns": 492,
+   "height": 28,
+   "left": 361,
+   "max_x": 965,
+   "mid_y": 129,
+   "min_x": 939,
+   "top": 115,
+   "x0": 384,
+   "x1": 978
+  }
+ }
+}
