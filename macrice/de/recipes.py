@@ -1241,10 +1241,21 @@ def change_selection(token: str | None = None, *, restore: bool = False,
             actual = review._semantic_hash(review._manifest(target_recipe))
             if actual != expected_target_hash:
                 raise RecipeFingerprintMismatch("Recipe differs from the reviewed fingerprint")
-        if target == active and (expected_semantic_sha256 is None or
-                                state and state.get("active_sha256") == expected_semantic_sha256):
+        # Selecting the active ID again is a no-op unless its pinned fingerprint
+        # no longer matches the file: then the next login would refuse it, so an
+        # explicit selection drops the stale pin and keeps the undo target.
+        pinned = state.get("active_sha256") if state else None
+        stale_pin = (not restore and expected_semantic_sha256 is None
+                     and target == active and pinned is not None)
+        if stale_pin:
+            from . import review
+            stale_pin = review._semantic_hash(review._manifest(target_recipe)) != pinned
+        if not stale_pin and target == active and (
+                expected_semantic_sha256 is None or pinned == expected_semantic_sha256):
             return target, active
-        if expected_semantic_sha256 is not None or (restore and state and
+        if stale_pin:
+            new_state = {**state, "active_sha256": None}
+        elif expected_semantic_sha256 is not None or (restore and state and
                                                       state["schema_version"] == 2):
             if restore:
                 next_hash = state["previous_sha256"]

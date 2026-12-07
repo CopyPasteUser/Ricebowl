@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from macrice.de import recipes, session
+from macrice.de import review
 
 
 class _Panel:
@@ -409,6 +410,41 @@ def _css_rules(css: str) -> list[tuple[str, str]]:
         rules.append((selector, body.strip()))
         rest = rest[close_at + 1:]
     return rules
+
+
+class StalePinReselectionTests(unittest.TestCase):
+    """Re-selecting the active ID must not leave a fingerprint that rejects it."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        patcher = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": temporary.name})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.state = Path(temporary.name) / "ricebowl/recipes/.active-recipe"
+
+    def _pin(self, active_sha256):
+        recipes.change_selection("chrome")
+        state = {"schema_version": 2, "active": "chrome", "previous": "classic",
+                 "active_sha256": active_sha256, "previous_sha256": "b" * 64}
+        self.state.write_text(json.dumps(state), encoding="utf-8")
+
+    def test_reselecting_a_changed_recipe_drops_the_stale_pin_and_keeps_undo(self):
+        self._pin("a" * 64)
+        with self.assertRaises(recipes.RecipeFingerprintMismatch):
+            recipes.selected_recipe()
+        recipes.change_selection("chrome")
+        self.assertEqual(recipes.selected_recipe(), "chrome")
+        self.assertEqual(json.loads(self.state.read_text(encoding="utf-8")), {
+            "schema_version": 2, "active": "chrome", "previous": "classic",
+            "active_sha256": None, "previous_sha256": "b" * 64})
+
+    def test_reselecting_an_unchanged_recipe_keeps_its_pin(self):
+        digest = review._semantic_hash(review._manifest(recipes.load("chrome")))
+        self._pin(digest)
+        before = self.state.read_bytes()
+        recipes.change_selection("chrome")
+        self.assertEqual(self.state.read_bytes(), before)
 
 
 class WaybarCssTests(unittest.TestCase):
