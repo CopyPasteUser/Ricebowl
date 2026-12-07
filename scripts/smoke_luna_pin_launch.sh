@@ -4,7 +4,9 @@
 #  * All Programs opens only after the XP hover delay (not instantly);
 #  * F2 on an installed app pins it into the Start Pinned area, persisted in
 #    the private pins file; the pinned area still shows it after a restart;
-#    F2 on the pinned row unpins it again;
+#    right-click on the pinned row opens its menu, which unpins it again;
+#  * the same menu adds an application to Quick Launch; the new taskbar button
+#    launches it, survives a restart and is removed through its own menu;
 #  * a Desktop .desktop shortcut whose name is an installed application ID
 #    launches that app on double-click (recorded by a PATH `gio` mock; nothing
 #    real runs); an unknown launcher on the Desktop launches nothing.
@@ -166,10 +168,16 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     check changed "$runtime/before-pin.png" "$runtime/restored.png" 0 $((top + 130)) 200 40
     check same "$runtime/pinned.png" "$runtime/restored.png" 0 $((top + 170)) 200 70
     # ---- Unpin: right-click the pinned row (third row of the left column).
-    "$clicker" --move-only 80 $((top + 140)) 1024 768 >/dev/null; sleep 0.2
-    "$clicker" --right-click 80 $((top + 140)) 1024 768 >/dev/null; sleep 0.8
+    # The app menu opens at the pointer: 22 px rows, a 9 px separator after
+    # Open, so Pin/Unpin is 45 px and Quick Launch 67 px below the click.
+    app_menu() { # y-below-menu-top offset-of-the-menu-row
+        "$clicker" --move-only 80 $((top + $1)) 1024 768 >/dev/null; sleep 0.2
+        "$clicker" --right-click 80 $((top + $1)) 1024 768 >/dev/null; sleep 0.8
+        "$clicker" --move-only 140 $((top + $1 + $2)) 1024 768 >/dev/null; sleep 0.3
+        "$clicker" 140 $((top + $1 + $2)) 1024 768 >/dev/null; sleep 0.8
+    }
+    app_menu 140 45
     grep -q "desktop:lanec-" "$pins" && fail "unpin left the app pinned: $(cat "$pins")"
-    close_start
 
     # ---- Double-click on Desktop launchers.
     sleep 1
@@ -188,5 +196,31 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
         || fail "double-click on an installed launcher launched nothing"
     ! grep -q "zz-foreign" "$runtime/calls" || fail "an unknown launcher was executed"
     [ "$(grep -c "^gio launch" "$runtime/calls")" -eq 1 ] || fail "launcher started more than once or not at all"
-    echo "pin-launch ($tag): hover delay, pin/unpin persisted, restart restores, installed launcher double-click PASS"
+
+    # ---- Quick Launch: add from the Start app menu, launch, restart, remove.
+    # Start, 4 px gap, then 32 px buttons from x=98: the three defaults, so the
+    # added application is the fourth button.
+    quick="$XDG_CONFIG_HOME/ricebowl/native-quick-launch.json"
+    [ ! -e "$quick" ] || fail "Quick Launch was saved before any change"
+    open_start
+    # With nothing pinned the first installed app sits one row lower.
+    app_menu 160 67
+    grep -q "\"files\",\"terminal\",\"show-desktop\",\"desktop:lanec-" "$quick" \
+        || fail "Add to Quick Launch saved: $(cat "$quick" 2>/dev/null)"
+    [ "$(stat -c %a "$quick")" = 600 ] || fail "Quick Launch file is not private"
+    stop_plate
+    start_plate
+    before=$(grep -c "^gio launch" "$runtime/calls")
+    "$clicker" --move-only 600 300 1024 768 >/dev/null; sleep 0.2
+    "$clicker" 210 753 1024 768 >/dev/null; sleep 1
+    [ "$(grep -c "^gio launch" "$runtime/calls")" -eq $((before + 1)) ] \
+        || fail "the added Quick Launch button launched nothing"
+    # Its own menu (five rows, two separators): Remove is the fourth row.
+    "$clicker" --move-only 600 300 1024 768 >/dev/null; sleep 0.2
+    "$clicker" --right-click 210 753 1024 768 >/dev/null; sleep 0.8
+    shot quick-launch-menu
+    "$clicker" --move-only 260 699 1024 768 >/dev/null; sleep 0.3
+    "$clicker" 260 699 1024 768 >/dev/null; sleep 0.8
+    grep -q "desktop:lanec-" "$quick" && fail "Remove left the button: $(cat "$quick")"
+    echo "pin-launch ($tag): hover delay, pin/unpin persisted, restart restores, installed launcher double-click, Quick Launch add/launch/remove PASS"
 ' sh "$config" "$runtime" "$native" "$out" "$clicker" "$labwc_bin" "$root"
