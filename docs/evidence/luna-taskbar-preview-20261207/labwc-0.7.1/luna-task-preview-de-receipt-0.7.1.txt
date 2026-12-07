@@ -1,0 +1,14 @@
+luna-task-preview de on labwc 0.7.1
+platform: wlr-foreign-toplevel yes; ext-foreign-toplevel-list no; ext-image-copy-capture no; per-toplevel capture source no; output-only capture: zwlr_export_dmabuf_manager_v1 v1 zwlr_screencopy_manager_v1 v3 
+PASS hover: full title (30 characters, button shows 18), icon, "Aktiv", centred on the button, painted at 1x
+resident: PSS idle=13213 kB, card open=13013 kB, CPU ticks in 3 s with the card open=0 (100 ticks = 1 s)
+PASS live: a title change while the card is open re-rendered it from the new foreign-toplevel event
+PASS leave: the card is gone after the pointer leaves
+PASS state: a really minimized window says "Minimiert"
+PASS group: "2 Fenster", one row per window, the focused one marked "Aktiv"
+PASS close: the card is dropped when a window of the group closes
+PASS keyboard: Tab x5 onto the task button showed the card (pointer parked on empty taskbar)
+PASS keyboard: Tab to the next control dropped the card
+PASS keyboard: Shift+Tab back showed it again; Escape dropped it
+resident: PSS before 12 open-close cycles=13215 kB, after=13219 kB
+luna-task-preview de PASS (labwc 0.7.1)

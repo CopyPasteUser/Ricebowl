@@ -388,6 +388,33 @@ Status (lane R):
   order for other panel toggles (calendar on non-Luna rices, tray overflow
   popup) is not changed or tested; no physical-device check.
 
+* 2026-12-07 **Taskbar window previews (audit item 14): live thumbnails are a
+  platform limit; an honest information card was built instead.** Established
+  first, not assumed: `wayland-info` on the running labwc 0.7.1 and on the
+  0.7.2 pin (both wlroots 0.17) lists `zwlr_foreign_toplevel_manager_v1`,
+  `zwlr_screencopy_manager_v1` (output / output rectangle) and
+  `zwlr_export_dmabuf_manager_v1` (output), and **no**
+  `ext_foreign_toplevel_list_v1`, `ext_image_copy_capture_manager_v1` or
+  per-toplevel capture source, so no protocol can give the pixels of one
+  window (details in the §4 row and in
+  `docs/evidence/luna-taskbar-preview-20261207/`). Built: the Luna taskbar
+  button card (`task_preview.rs`, tooltip layer in `main.rs`): icon, full
+  title, real state, "N windows" with per-window rows, on hover and on
+  keyboard focus, EN/DE through the catalog, scale-aware, event-driven (one
+  shot timers; a title/state event re-renders an open card; closing a window
+  or leaving drops it). No urgency/"needs attention" state is shown: the
+  protocol has none. Gates: `cargo +1.88.0 test` (885 pass, 7 new), `fmt
+  --check`, `clippy --all-targets -D warnings` clean; new local CI step
+  `luna-task-preview` (labwc 0.7.1 en + de, 0.7.2 en: hover, title change
+  while open, minimized, two-window group, close under the card, Tab /
+  Shift+Tab / Escape, scale 2 buffer, CPU 0 ticks in 3 s with the card open,
+  PSS +4..+12 kB over 12 open/close cycles) PASS on commit `438e2b7a`,
+  subset receipt `complete=false`. Also re-run directly in the same root on
+  labwc 0.7.1 and PASS: `luna-taskbar-menu`, `luna-hidpi`, SG1 stages
+  `windows panelnav quick kbfocus`. Not verified: scale 1.5 / 1.25, a second
+  output, RTL titles, a screen reader (the card is not an AT-SPI node),
+  physical keyboard/touch, labwc on newer wlroots.
+
 Status (lane U):
 Status (lane U):
 
@@ -1306,6 +1333,31 @@ guess. Items marked *owner* need a repository-owner decision.
     Orca speech are not verified.
 14. **No taskbar window previews (M); Switch User absent by design (M);**
     minimize/maximize animations are a labwc 0.7 platform limit.
+    *7 December: live thumbnails are a platform limit (verified, see the §4
+    row); the honest part was built instead.* A taskbar button now shows an
+    information card on hover (500 ms) and on keyboard focus (Tab / Shift+Tab
+    onto the button, 300 ms): the application icon, the window's **full** title
+    (the button clips at 18 characters), the real state (Active, Minimized,
+    Maximized, otherwise Running) and, for a grouped button, "N windows" with
+    one row per window (title, state, marker on the focused one, "+N more"
+    after six). Every fact is a `zwlr_foreign_toplevel_handle_v1` event; **no
+    "needs attention" state is shown because the protocol has none**, and no
+    pixels of any window are captured. English and German through the existing
+    catalog (`Aktiv`, `Minimiert`, `Maximiert`, `Läuft`, `N Fenster`), original
+    plain XP tooltip styling, painted at the surface's scale (`SurfaceScales`).
+    Event-driven: one-shot calloop timer, no resident poller, a title or state
+    event re-renders an open card only if its content changed, closing a window
+    drops it, activation / Escape / leaving drop it. Code: `task_preview.rs`
+    (pure model, sizing, painter, 7 unit tests) plus the existing tooltip layer
+    in `main.rs`; the one-line text tooltip stays for every other button.
+    Local CI step `luna-task-preview` (`scripts/smoke_luna_task_preview.sh`,
+    real labwc 0.7.1 and the 0.7.2 pin, real `foot` windows, real pointer and
+    `wtype` keys); captures and method in
+    `docs/evidence/luna-taskbar-preview-20261207/`. Not done: the card is not an
+    AT-SPI node (the button's accessible name still carries only title and
+    ", active"); no card when the panel takes keyboard focus on its initial
+    button (only after a Tab step); Luna only, other rices unchanged; no
+    physical-device check.
 15. **Hard-wired helpers (S).** `foot`/`fuzzel` are bound directly and are hard
     dependencies; no terminal default; `wlopm`, `slurp`, `wl-clipboard`,
     `wlr-randr` and others are only `Recommends`. Alt+Print needs `slurp`.
