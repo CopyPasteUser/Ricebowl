@@ -137,6 +137,11 @@ results; every other row stays NOT RUN):
   press on the desktop, and then confirmed the pen as well. This row rests on the owner's
   report on Linux Mint 22.1, kernel 6.8.0-155; no screen capture was filed (input
   behaviour, and the owner's desktop was not captured).
+- P3-4 power, owner: lock with Super+L (also a wrong password), Stand By and resume, lid
+  close and open, idle lock, and the Turn Off dialog from the power button all work. The
+  button needs a press of about one second: shorter taps never reached Linux on this
+  ThinkPad (the firmware power-button interrupt counter stayed 0), so no desktop sees
+  them. Still open for P3-4: low-battery warning and locker relaunch.
 
 Stop criteria are the ones in §2. A FAIL becomes a small, focused package in
 [the roadmap](xp-luna-daily-driver-roadmap.md) with the commit that fixes it.
