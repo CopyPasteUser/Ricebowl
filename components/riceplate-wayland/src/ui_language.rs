@@ -1047,6 +1047,18 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Text", "Text"),
     ("Action", "Aktion"),
     ("RicePlate panel on monitor {}", "RicePlate-Leiste auf Bildschirm {}"),
+    ("Keep in Dock", "Im Dock behalten"),
+    ("Remove from Dock", "Aus dem Dock entfernen"),
+    ("Show in File Manager", "Im Dateimanager anzeigen"),
+    ("Quit", "Beenden"),
+    ("Open Trash", "Papierkorb öffnen"),
+    ("Turn Hiding On", "Automatisch ausblenden ein"),
+    ("Turn Hiding Off", "Automatisch ausblenden aus"),
+    ("Turn Magnification On", "Vergrößerung ein"),
+    ("Turn Magnification Off", "Vergrößerung aus"),
+    ("Position: Bottom", "Position: Unten"),
+    ("Position: Left", "Position: Links"),
+    ("Position: Right", "Position: Rechts"),
 ];
 
 #[cfg(test)]

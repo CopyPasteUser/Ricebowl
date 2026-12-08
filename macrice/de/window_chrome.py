@@ -346,6 +346,14 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
     root.insert(0, core)
     root.insert(0, switcher)
     root.insert(0, theme)
+    if uses_meridian_theme(recipe):
+        keyboard = root.find("keyboard")
+        if keyboard is None:
+            keyboard = ET.SubElement(root, "keyboard")
+        if keyboard.find("keybind[@key='C-F3']") is None:
+            kb = ET.SubElement(keyboard, "keybind", key="C-F3")
+            action = ET.SubElement(kb, "action", name="Execute")
+            ET.SubElement(action, "command").text = "riceplate-native --desktop-command focus-dock"
     return ET.tostring(root, encoding="unicode")
 
 

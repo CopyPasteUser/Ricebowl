@@ -58,6 +58,7 @@ mod media_keys;
 mod menu_chrome;
 mod menu_pins;
 mod menu_recents;
+mod meridian_dock;
 mod native_clipboard;
 mod native_ime;
 mod native_menu;
@@ -902,6 +903,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     layer.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
     layer.commit();
 
+    let (dock_prefs, dock_apps, dock_pins) = if recipe.has(Feature::MeridianDock) {
+        let prefs = meridian_dock::load_prefs();
+        let apps = installed_apps::discover();
+        let pins = meridian_dock::load_pins().unwrap_or_else(|| meridian_dock::default_pins(&apps));
+        (prefs, apps, pins)
+    } else {
+        (meridian_dock::DockPrefs::default(), Vec::new(), Vec::new())
+    };
+
     // Additional bars declared by schema v14 `"bars"` (`bars[1..]`).
     let extra_bars: Vec<bars::ExtraBar> = recipe
         .bars
@@ -909,7 +919,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         .enumerate()
         .skip(1)
         .map(|(bar_index, spec)| {
-            bars::ExtraBar::create(&layer_shell, &compositor, &qh, bar_index, spec.clone())
+            let mut bar_spec = spec.clone();
+            if recipe.has(Feature::MeridianDock) && bar_spec.id == "dock" {
+                bar_spec.edge = dock_prefs.position.to_edge();
+                bar_spec.height = dock_prefs.surface_thickness();
+                bar_spec.exclusive_zone = dock_prefs.exclusive_zone();
+                bar_spec.auto_hide = dock_prefs.auto_hide;
+            }
+            bars::ExtraBar::create(&layer_shell, &compositor, &qh, bar_index, bar_spec)
         })
         .collect();
 
@@ -1347,6 +1364,16 @@ fn main() -> Result<(), Box<dyn Error>> {
         live_prefs_dirty: false,
         portal_scheme: initial_portal_scheme,
         color_scheme_watcher: None,
+        dock_prefs,
+        dock_apps,
+        dock_pins,
+        dock_pointer: None,
+        dock_pressed: None,
+        dock_drag: None,
+        dock_focused_entry: None,
+        dock_launching: std::collections::HashMap::new(),
+        dock_menu: None,
+        dock_menu_focused: false,
         panel_collapsed: initial_panel_collapsed,
         panel_pointer_inside: false,
         task_offset: 0,
@@ -1393,17 +1420,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The real login uses the legacy owner-private runtime socket. A nested
     // preview instead binds under its unique validated labwc config, so its
     // root-menu commands work without touching any full-login Luna session.
-    let desktop_listener = if app.recipe.has(Feature::DialogsXpSession) {
-        match luna_desktop_ipc::bind() {
-            Ok(listener) => Some(listener),
-            Err(error) => {
-                eprintln!("RicePlate: desktop context commands unavailable: {error}");
-                None
+    let desktop_listener =
+        if app.recipe.has(Feature::DialogsXpSession) || app.recipe.has(Feature::MeridianDock) {
+            match luna_desktop_ipc::bind() {
+                Ok(listener) => Some(listener),
+                Err(error) => {
+                    eprintln!("RicePlate: desktop context commands unavailable: {error}");
+                    None
+                }
             }
-        }
-    } else {
-        None
-    };
+        } else {
+            None
+        };
     if let Some(listener) = desktop_listener.as_ref() {
         let registered = listener.try_clone()?;
         let reader = listener.try_clone()?;
@@ -1862,6 +1890,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             // to learn whether it failed. Idle shells keep no poll.
             (!app.app_launches.is_empty() || !app.helper_launches.is_empty())
                 .then_some(Duration::from_millis(250)),
+            (!app.dock_launching.is_empty()).then_some(Duration::from_millis(100)),
             app.clipboard
                 .paste_pending()
                 .then_some(Duration::from_millis(16)),
@@ -1879,6 +1908,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.reload_touch_prefs();
             app.apply_luna_options(luna_taskbar::load(), clock_format, &qh);
             app.reload_meridian_appearance(&qh);
+        }
+        if !app.dock_launching.is_empty() {
+            let entries = app.meridian_dock_entries();
+            meridian_dock::prune_launching(&mut app.dock_launching, &entries, Instant::now());
+            app.redraw_meridian_dock(&qh);
         }
         if std::mem::take(&mut app.panel_ring_stale) {
             app.request_redraw(&qh);
@@ -2522,6 +2556,16 @@ struct TaskMenuLayer {
     pressed: Option<usize>,
 }
 
+struct MeridianDockMenuLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    rows: Vec<meridian_dock::MenuRow>,
+    selected: usize,
+    hovered: Option<usize>,
+    pressed: Option<usize>,
+}
+
 struct FileContextLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
@@ -2795,6 +2839,16 @@ struct RicePlate {
     live_prefs_dirty: bool,
     portal_scheme: Option<recipe::ColorScheme>,
     color_scheme_watcher: Option<color_scheme::PortalWatcher>,
+    dock_prefs: meridian_dock::DockPrefs,
+    dock_apps: Vec<installed_apps::App>,
+    dock_pins: Vec<String>,
+    dock_pointer: Option<(f64, f64)>,
+    dock_pressed: Option<usize>,
+    dock_drag: Option<meridian_dock::DockDrag>,
+    dock_focused_entry: Option<usize>,
+    dock_launching: std::collections::HashMap<String, Instant>,
+    dock_menu: Option<MeridianDockMenuLayer>,
+    dock_menu_focused: bool,
     panel_collapsed: bool,
     // Actual compositor pointer focus, not a timer or guessed screen coordinates.
     panel_pointer_inside: bool,
@@ -5435,10 +5489,370 @@ impl RicePlate {
         }
     }
 
-    /// Re-read `meridian-appearance.json` and apply light/dark + accent live
-    /// without restarting the shell. No-op for recipes without `"theme"`.
+    /// Re-read `meridian-appearance.json`, `meridian-dock.json`, and
+    /// `meridian-dock-prefs.json` and apply live without restarting.
     fn reload_meridian_appearance(&mut self, qh: &QueueHandle<Self>) {
         self.apply_meridian_scheme(self.portal_scheme, qh);
+        if self.recipe.has(Feature::MeridianDock) {
+            if let Some(pins) = meridian_dock::load_pins() {
+                if pins != self.dock_pins {
+                    self.dock_pins = pins;
+                    self.redraw_meridian_dock(qh);
+                }
+            }
+            let prefs = meridian_dock::load_prefs();
+            if prefs != self.dock_prefs {
+                self.dock_prefs = prefs;
+                self.apply_meridian_dock_prefs(qh);
+            }
+        }
+    }
+
+    fn meridian_dock_bar_index(&self) -> Option<usize> {
+        if !self.recipe.has(Feature::MeridianDock) {
+            return None;
+        }
+        self.extra_bars.iter().position(|bar| bar.spec.id == "dock")
+    }
+
+    fn meridian_dock_entries(&self) -> Vec<meridian_dock::DockEntry> {
+        let windows: Vec<meridian_dock::WindowRef> = self
+            .tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, task)| task.ready)
+            .map(|(index, task)| meridian_dock::WindowRef {
+                index,
+                title: task.title.clone(),
+                app_id: task.app_id.clone(),
+                active: task.active,
+                minimized: task.minimized,
+            })
+            .collect();
+        meridian_dock::build_entries(
+            &self.dock_pins,
+            &self.dock_apps,
+            &windows,
+            &self.dock_launching,
+            trash_has_items(),
+        )
+    }
+
+    fn meridian_dock_spacing(&self) -> u32 {
+        self.recipe
+            .theme
+            .as_ref()
+            .map_or(8, |t| t.metrics.dock_spacing)
+    }
+
+    fn redraw_meridian_dock(&mut self, qh: &QueueHandle<Self>) {
+        if let Some(extra_idx) = self.meridian_dock_bar_index() {
+            self.redraw_extra_bar(extra_idx, None, qh);
+        }
+    }
+
+    fn apply_meridian_dock_prefs(&mut self, qh: &QueueHandle<Self>) {
+        let Some(extra_idx) = self.meridian_dock_bar_index() else {
+            return;
+        };
+        let edge = self.dock_prefs.position.to_edge();
+        let thickness = self.dock_prefs.surface_thickness();
+        let zone = self.dock_prefs.exclusive_zone();
+        let auto_hide = self.dock_prefs.auto_hide;
+        let bar = &mut self.extra_bars[extra_idx];
+        let edge_changed = bar.spec.edge != edge;
+        bar.spec.edge = edge;
+        bar.spec.height = thickness;
+        bar.spec.exclusive_zone = zone;
+        bar.spec.auto_hide = auto_hide;
+        if !auto_hide {
+            bar.collapsed = false;
+        }
+        let eff_thickness = if bar.collapsed {
+            bars::AUTO_HIDE_STRIP_PX
+        } else {
+            thickness
+        };
+        let (w, h) = bars::size_for_edge(edge, eff_thickness);
+        let eff_zone = if bar.collapsed { 0 } else { zone };
+        bar.layer.set_anchor(bars::anchor_for_edge(edge));
+        bar.layer.set_size(w, h);
+        bar.layer.set_exclusive_zone(eff_zone);
+        if edge_changed {
+            bar.configured = false;
+        }
+        bar.layer.commit();
+        self.redraw_extra_bar(extra_idx, None, qh);
+    }
+
+    fn launch_meridian_dock_app(&mut self, action: &str, path: &std::path::Path) {
+        self.app_launch_fallbacks.remove(action);
+        let spec = installed_apps::parse_launch_spec(path);
+        let spawned = if let Some(spec) = spec.as_ref().filter(|s| s.terminal) {
+            self.app_launch_fallbacks.insert(action.to_owned());
+            spawn_terminal_desktop_spec(spec).ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "cannot launch terminal application",
+                )
+            })
+        } else {
+            Command::new("gio")
+                .arg("launch")
+                .arg(path)
+                .spawn()
+                .or_else(|err| {
+                    self.app_launch_fallbacks.insert(action.to_owned());
+                    spawn_desktop_fallback(path).ok_or(err)
+                })
+        };
+        match spawned {
+            Ok(child) => {
+                self.app_launches.push((action.to_owned(), child));
+                self.dock_launching
+                    .insert(action.to_owned(), Instant::now());
+            }
+            Err(error) => {
+                eprintln!("RicePlate: Meridian dock launch failed for {action}: {error}");
+                self.show_failure(osd::Failure::Command);
+            }
+        }
+    }
+
+    fn activate_dock_entry(
+        &mut self,
+        entry_idx: usize,
+        source: ActivationSource,
+        qh: &QueueHandle<Self>,
+    ) {
+        let entries = self.meridian_dock_entries();
+        let Some(entry) = entries.get(entry_idx) else {
+            return;
+        };
+        match entry {
+            meridian_dock::DockEntry::Separator => {}
+            meridian_dock::DockEntry::Trash { .. } => {
+                self.activate_action("trash", qh);
+            }
+            meridian_dock::DockEntry::App(app) => {
+                if app.windows.is_empty() {
+                    if let (Some(action), Some(path)) =
+                        (app.action.as_deref(), app.desktop_path.as_deref())
+                    {
+                        self.launch_meridian_dock_app(action, path);
+                        self.redraw_meridian_dock(qh);
+                    }
+                    return;
+                }
+                let seat = self.seat_assignments.activation_seat_for(source);
+                if app.windows.len() == 1 {
+                    let w = &app.windows[0];
+                    if let Some(task) = self.tasks.get(w.index) {
+                        if task.active && !task.minimized {
+                            task.handle.set_minimized();
+                        } else {
+                            if task.minimized {
+                                task.handle.unset_minimized();
+                            }
+                            if let Some(seat) = seat {
+                                task.handle.activate(seat);
+                            }
+                        }
+                    }
+                } else {
+                    // Cycle through windows of this app.
+                    let next_pos = app
+                        .windows
+                        .iter()
+                        .position(|w| w.active)
+                        .map_or(0, |pos| (pos + 1) % app.windows.len());
+                    let target = &app.windows[next_pos];
+                    if let Some(task) = self.tasks.get(target.index) {
+                        if task.minimized {
+                            task.handle.unset_minimized();
+                        }
+                        if let Some(seat) = seat {
+                            task.handle.activate(seat);
+                        }
+                    }
+                }
+                self.redraw_meridian_dock(qh);
+            }
+        }
+    }
+
+    fn open_meridian_dock_menu(
+        &mut self,
+        rows: Vec<meridian_dock::MenuRow>,
+        anchor_pos: (f64, f64),
+        bar_size: (u32, u32),
+        qh: &QueueHandle<Self>,
+    ) {
+        self.close_meridian_dock_menu();
+        if rows.is_empty() {
+            return;
+        }
+        let menu_w = meridian_dock::MENU_WIDTH;
+        let menu_h = meridian_dock::menu_height(&rows);
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-dock-menu"),
+            None,
+        );
+        match self.dock_prefs.position {
+            meridian_dock::DockPosition::Bottom => {
+                surface.set_anchor(Anchor::BOTTOM | Anchor::LEFT);
+                let left = (anchor_pos.0 as i32 - (menu_w as i32) / 2)
+                    .clamp(8, (bar_size.0 as i32 - menu_w as i32 - 8).max(8));
+                let bottom = (self.dock_prefs.tile_size + 28) as i32;
+                surface.set_margin(0, 0, bottom, left);
+            }
+            meridian_dock::DockPosition::Left => {
+                surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+                let top = (anchor_pos.1 as i32 - (menu_h as i32) / 2)
+                    .clamp(32, (bar_size.1 as i32 - menu_h as i32 - 8).max(32));
+                let left = (self.dock_prefs.tile_size + 28) as i32;
+                surface.set_margin(top, 0, 0, left);
+            }
+            meridian_dock::DockPosition::Right => {
+                surface.set_anchor(Anchor::TOP | Anchor::RIGHT);
+                let top = (anchor_pos.1 as i32 - (menu_h as i32) / 2)
+                    .clamp(32, (bar_size.1 as i32 - menu_h as i32 - 8).max(32));
+                let right = (self.dock_prefs.tile_size + 28) as i32;
+                surface.set_margin(top, right, 0, 0);
+            }
+        }
+        surface.set_size(menu_w, menu_h);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.dock_menu = Some(MeridianDockMenuLayer {
+            surface,
+            pool: None,
+            configured: false,
+            rows,
+            selected: 0,
+            hovered: None,
+            pressed: None,
+        });
+        self.dock_menu_focused = false;
+    }
+
+    fn close_meridian_dock_menu(&mut self) {
+        self.dock_menu = None;
+        self.dock_menu_focused = false;
+    }
+
+    fn redraw_meridian_dock_menu(&mut self) {
+        let Some(menu) = self.dock_menu.as_mut() else {
+            return;
+        };
+        if !menu.configured {
+            return;
+        }
+        let width = meridian_dock::MENU_WIDTH;
+        let height = meridian_dock::menu_height(&menu.rows);
+        let surface = menu.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = menu.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        let highlighted = menu.hovered.or(Some(menu.selected));
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_dock::paint_menu(canvas, width, height, &menu.rows, highlighted, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            menu.surface.commit();
+        }
+    }
+
+    fn choose_meridian_dock_menu(&mut self, row_idx: usize, qh: &QueueHandle<Self>) {
+        let action = self
+            .dock_menu
+            .as_ref()
+            .and_then(|menu| menu.rows.get(row_idx))
+            .map(|row| row.action.clone());
+        self.close_meridian_dock_menu();
+        let Some(action) = action else {
+            return;
+        };
+        use meridian_dock::MenuAction;
+        match action {
+            MenuAction::FocusWindow(index) => {
+                if let Some(task) = self.tasks.get(index) {
+                    if task.minimized {
+                        task.handle.unset_minimized();
+                    }
+                    if let Some(seat) = self
+                        .seat_assignments
+                        .activation_seat_for(ActivationSource::Pointer)
+                    {
+                        task.handle.activate(seat);
+                    }
+                }
+            }
+            MenuAction::KeepInDock(pin) => {
+                if !self.dock_pins.contains(&pin) && self.dock_pins.len() < meridian_dock::MAX_PINS
+                {
+                    self.dock_pins.push(pin);
+                    let _ = meridian_dock::save_pins(&self.dock_pins);
+                }
+            }
+            MenuAction::RemoveFromDock(pin) => {
+                self.dock_pins.retain(|p| p != &pin);
+                let _ = meridian_dock::save_pins(&self.dock_pins);
+            }
+            MenuAction::ShowInFileManager(path) => {
+                if let Some(parent) = path.parent() {
+                    if let Ok(child) = Command::new("gio").arg("open").arg(parent).spawn() {
+                        self.file_launches.push(child);
+                    }
+                }
+            }
+            MenuAction::QuitApp(indices) => {
+                for index in indices {
+                    if let Some(task) = self.tasks.get(index) {
+                        task.handle.close();
+                    }
+                }
+            }
+            MenuAction::OpenTrash => {
+                self.activate_action("trash", qh);
+            }
+            MenuAction::ToggleAutoHide => {
+                self.dock_prefs.auto_hide = !self.dock_prefs.auto_hide;
+                let _ = meridian_dock::save_prefs(&self.dock_prefs);
+                self.apply_meridian_dock_prefs(qh);
+                return;
+            }
+            MenuAction::SetPosition(pos) => {
+                if self.dock_prefs.position != pos {
+                    self.dock_prefs.position = pos;
+                    let _ = meridian_dock::save_prefs(&self.dock_prefs);
+                    self.apply_meridian_dock_prefs(qh);
+                    return;
+                }
+            }
+            MenuAction::ToggleMagnification => {
+                self.dock_prefs.magnification = !self.dock_prefs.magnification;
+                let _ = meridian_dock::save_prefs(&self.dock_prefs);
+                self.apply_meridian_dock_prefs(qh);
+                return;
+            }
+        }
+        self.redraw_meridian_dock(qh);
     }
 
     fn apply_meridian_scheme(
@@ -5681,6 +6095,22 @@ impl RicePlate {
         request: luna_desktop_ipc::Request,
         qh: &QueueHandle<Self>,
     ) {
+        if request == luna_desktop_ipc::Request::FocusDock {
+            if let Some(extra_idx) = self.meridian_dock_bar_index() {
+                if self.extra_bars[extra_idx].collapsed {
+                    self.extra_bars[extra_idx].set_collapsed(false);
+                }
+                let surface = self.extra_bars[extra_idx].layer.wl_surface().clone();
+                self.extra_bars[extra_idx]
+                    .layer
+                    .set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+                self.extra_bars[extra_idx].layer.commit();
+                self.focused_panel = Some(surface);
+                self.dock_focused_entry = Some(0);
+                self.redraw_meridian_dock(qh);
+            }
+            return;
+        }
         if !self.recipe.has(Feature::DialogsXpSession) {
             return;
         }
@@ -5689,6 +6119,7 @@ impl RicePlate {
         }
         use luna_desktop_ipc::Request;
         match request {
+            Request::FocusDock => {}
             Request::Arrange => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
             }
@@ -9076,6 +9507,88 @@ impl RicePlate {
         let Some(bar) = self.extra_bars.get(extra_idx) else {
             return false;
         };
+        if Some(extra_idx) == self.meridian_dock_bar_index() {
+            let entries = self.meridian_dock_entries();
+            let selectable: Vec<usize> = entries
+                .iter()
+                .enumerate()
+                .filter_map(|(i, e)| {
+                    (!matches!(e, meridian_dock::DockEntry::Separator)).then_some(i)
+                })
+                .collect();
+            if selectable.is_empty() {
+                return false;
+            }
+            let cur_pos = self
+                .dock_focused_entry
+                .and_then(|idx| selectable.iter().position(|&s| s == idx))
+                .unwrap_or(0);
+            match key {
+                Keysym::Left | Keysym::Up | Keysym::ISO_Left_Tab => {
+                    let next = if cur_pos == 0 {
+                        selectable.len() - 1
+                    } else {
+                        cur_pos - 1
+                    };
+                    self.dock_focused_entry = Some(selectable[next]);
+                    self.redraw_meridian_dock(qh);
+                    return true;
+                }
+                Keysym::Right | Keysym::Down | Keysym::Tab => {
+                    let next = (cur_pos + 1) % selectable.len();
+                    self.dock_focused_entry = Some(selectable[next]);
+                    self.redraw_meridian_dock(qh);
+                    return true;
+                }
+                Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                    let idx = selectable[cur_pos];
+                    self.activate_dock_entry(idx, ActivationSource::Keyboard, qh);
+                    return true;
+                }
+                Keysym::Menu | Keysym::F10 => {
+                    let idx = selectable[cur_pos];
+                    let bar_size = (
+                        self.extra_bars[extra_idx].width,
+                        self.extra_bars[extra_idx].height,
+                    );
+                    let layout = meridian_dock::compute_layout(
+                        bar_size.0,
+                        bar_size.1,
+                        &self.dock_prefs,
+                        &entries,
+                        None,
+                        self.meridian_dock_spacing(),
+                    );
+                    let anchor = layout.items.iter().find(|p| p.entry_index == idx).map_or(
+                        (bar_size.0 as f64 / 2.0, bar_size.1 as f64 / 2.0),
+                        |p| {
+                            (
+                                p.rect.x as f64 + p.rect.w as f64 / 2.0,
+                                p.rect.y as f64 + p.rect.h as f64 / 2.0,
+                            )
+                        },
+                    );
+                    let rows = match &entries[idx] {
+                        meridian_dock::DockEntry::App(app) => meridian_dock::app_menu_rows(app),
+                        meridian_dock::DockEntry::Trash { .. } => meridian_dock::trash_menu_rows(),
+                        meridian_dock::DockEntry::Separator => Vec::new(),
+                    };
+                    self.open_meridian_dock_menu(rows, anchor, bar_size, qh);
+                    return true;
+                }
+                Keysym::Escape => {
+                    self.dock_focused_entry = None;
+                    self.extra_bars[extra_idx]
+                        .layer
+                        .set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+                    self.extra_bars[extra_idx].layer.commit();
+                    self.focused_panel = None;
+                    self.redraw_meridian_dock(qh);
+                    return true;
+                }
+                _ => return false,
+            }
+        }
         let bar_index = bar.bar_index;
         let (width, offset) = match mirror_idx {
             Some(m) => bar
@@ -14037,6 +14550,13 @@ impl RicePlate {
             return;
         }
         let groups = self.grouped_tasks();
+        let is_meridian_dock = Some(extra_idx) == self.meridian_dock_bar_index();
+        let dock_entries = if is_meridian_dock {
+            self.meridian_dock_entries()
+        } else {
+            Vec::new()
+        };
+        let dock_spacing = self.meridian_dock_spacing();
         let wl_surface = match mirror_idx {
             Some(m) => self.extra_bars[extra_idx].mirrors[m]
                 .surface
@@ -14086,6 +14606,38 @@ impl RicePlate {
             for pixel in canvas.chunks_exact_mut(4) {
                 pixel.copy_from_slice(&bar_bg.to_le_bytes());
             }
+        } else if is_meridian_dock {
+            let layout = meridian_dock::compute_layout(
+                width,
+                height,
+                &self.dock_prefs,
+                &dock_entries,
+                self.dock_pointer,
+                dock_spacing,
+            );
+            let drag_out = self
+                .dock_drag
+                .as_ref()
+                .filter(|d| d.moved && d.out_of_dock)
+                .map(|d| d.pin_index);
+            let bounce_phase = self
+                .dock_launching
+                .values()
+                .next()
+                .map_or(0.0, |started| started.elapsed().as_secs_f64() * 8.0);
+            raster::with_paint_scale(plan.scale120, || {
+                meridian_dock::paint_dock(
+                    canvas,
+                    width,
+                    height,
+                    &self.recipe,
+                    &layout,
+                    &dock_entries,
+                    self.dock_focused_entry,
+                    drag_out,
+                    bounce_phase,
+                );
+            });
         } else {
             let tray_state = &self.tray_state;
             self.recipe.with_bar(bar_index, |bar_style| {
@@ -18948,6 +19500,34 @@ impl LayerShellHandler for RicePlate {
             return;
         }
         if self
+            .dock_menu
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
+        {
+            let height = self
+                .dock_menu
+                .as_ref()
+                .map_or(0, |menu| meridian_dock::menu_height(&menu.rows));
+            if config.new_size != (meridian_dock::MENU_WIDTH, height) {
+                self.close_meridian_dock_menu();
+                return;
+            }
+            let menu = self.dock_menu.as_mut().expect("matched dock menu");
+            if menu.pool.is_none() {
+                let bytes = (meridian_dock::MENU_WIDTH * height * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => menu.pool = Some(pool),
+                    Err(_) => {
+                        self.close_meridian_dock_menu();
+                        return;
+                    }
+                }
+            }
+            menu.configured = true;
+            self.redraw_meridian_dock_menu();
+            return;
+        }
+        if self
             .file_context
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
@@ -19824,6 +20404,15 @@ impl KeyboardHandler for RicePlate {
             self.close_file_context();
         }
         if self
+            .dock_menu
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == surface)
+        {
+            self.dock_menu_focused = true;
+            self.redraw_meridian_dock_menu();
+            return;
+        }
+        if self
             .task_menu
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == surface)
@@ -20121,6 +20710,43 @@ impl KeyboardHandler for RicePlate {
                         dialog.state.cursor
                     );
                 }
+            }
+            return;
+        }
+        if self.dock_menu_focused {
+            let mut invoke = None;
+            let mut redraw = false;
+            if let Some(menu) = self.dock_menu.as_mut() {
+                let len = menu.rows.len();
+                match event.keysym {
+                    Keysym::Escape => {
+                        self.close_meridian_dock_menu();
+                        return;
+                    }
+                    Keysym::Up | Keysym::ISO_Left_Tab if len > 0 => {
+                        menu.selected = if menu.selected == 0 {
+                            len - 1
+                        } else {
+                            menu.selected - 1
+                        };
+                        menu.hovered = None;
+                        redraw = true;
+                    }
+                    Keysym::Down | Keysym::Tab if len > 0 => {
+                        menu.selected = (menu.selected + 1) % len;
+                        menu.hovered = None;
+                        redraw = true;
+                    }
+                    Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                        invoke = Some(menu.selected);
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(row) = invoke {
+                self.choose_meridian_dock_menu(row, qh);
+            } else if redraw {
+                self.redraw_meridian_dock_menu();
             }
             return;
         }
@@ -21100,6 +21726,65 @@ impl RicePlate {
                     self.choose_task_menu(row, qh);
                 } else if repaint {
                     self.redraw_task_menu();
+                }
+                continue;
+            }
+            if self
+                .dock_menu
+                .as_ref()
+                .is_some_and(|menu| menu.surface.wl_surface() == &event.surface)
+            {
+                let mut invoke = None;
+                let mut repaint = false;
+                let mut dismiss = false;
+                let focused = self.dock_menu_focused;
+                if let Some(menu) = self.dock_menu.as_mut() {
+                    let hit =
+                        meridian_dock::menu_hit(&menu.rows, event.position.0, event.position.1);
+                    match event.kind {
+                        PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                            if menu.hovered != hit {
+                                menu.hovered = hit;
+                                if let Some(row) = hit {
+                                    menu.selected = row;
+                                }
+                                repaint = true;
+                            }
+                        }
+                        PointerEventKind::Leave { .. } => {
+                            menu.hovered = None;
+                            menu.pressed = None;
+                            repaint = true;
+                            dismiss = !focused;
+                        }
+                        PointerEventKind::Press {
+                            button: BTN_LEFT, ..
+                        } => {
+                            menu.pressed = hit;
+                            repaint = true;
+                        }
+                        PointerEventKind::Release {
+                            button: BTN_LEFT, ..
+                        } => {
+                            if menu
+                                .pressed
+                                .take()
+                                .is_some_and(|pressed| Some(pressed) == hit)
+                            {
+                                invoke = hit;
+                            } else {
+                                repaint = true;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if dismiss {
+                    self.close_meridian_dock_menu();
+                } else if let Some(row) = invoke {
+                    self.choose_meridian_dock_menu(row, qh);
+                } else if repaint {
+                    self.redraw_meridian_dock_menu();
                 }
                 continue;
             }
@@ -22192,6 +22877,133 @@ impl RicePlate {
             }
             if let Some((extra_idx, extra_mirror_idx)) = self.find_extra_bar_surface(&event.surface)
             {
+                if Some(extra_idx) == self.meridian_dock_bar_index() && extra_mirror_idx.is_none() {
+                    let auto_hide = self.extra_bars[extra_idx].spec.auto_hide;
+                    let ew = self.extra_bars[extra_idx].width;
+                    let eh = self.extra_bars[extra_idx].height;
+                    match event.kind {
+                        PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                            self.extra_bars[extra_idx].pointer_inside = true;
+                            if auto_hide && self.extra_bars[extra_idx].set_collapsed(false) {
+                                continue;
+                            }
+                            self.dock_pointer = Some(event.position);
+                            let mut need_redraw = self.dock_prefs.magnification;
+                            if self.dock_drag.is_some() {
+                                let entries = self.meridian_dock_entries();
+                                let layout = meridian_dock::compute_layout(
+                                    ew,
+                                    eh,
+                                    &self.dock_prefs,
+                                    &entries,
+                                    self.dock_pointer,
+                                    self.meridian_dock_spacing(),
+                                );
+                                if let Some(mut drag) = self.dock_drag.take() {
+                                    if drag.update(
+                                        event.position,
+                                        &layout,
+                                        &entries,
+                                        &mut self.dock_pins,
+                                    ) {
+                                        need_redraw = true;
+                                    }
+                                    self.dock_drag = Some(drag);
+                                }
+                            }
+                            if need_redraw {
+                                self.redraw_meridian_dock(qh);
+                            }
+                        }
+                        PointerEventKind::Leave { .. } => {
+                            self.extra_bars[extra_idx].pointer_inside = false;
+                            let had_pointer = self.dock_pointer.take().is_some();
+                            if let Some(drag) = self.dock_drag.take() {
+                                if drag.moved && drag.pin_index < self.dock_pins.len() {
+                                    self.dock_pins.remove(drag.pin_index);
+                                    let _ = meridian_dock::save_pins(&self.dock_pins);
+                                }
+                            }
+                            self.dock_pressed = None;
+                            if auto_hide && self.dock_menu.is_none() {
+                                self.extra_bars[extra_idx].set_collapsed(true);
+                            } else if had_pointer {
+                                self.redraw_meridian_dock(qh);
+                            }
+                        }
+                        PointerEventKind::Press { button, .. }
+                            if button == BTN_LEFT || button == BTN_RIGHT =>
+                        {
+                            self.close_meridian_dock_menu();
+                            let entries = self.meridian_dock_entries();
+                            let layout = meridian_dock::compute_layout(
+                                ew,
+                                eh,
+                                &self.dock_prefs,
+                                &entries,
+                                self.dock_pointer.or(Some(event.position)),
+                                self.meridian_dock_spacing(),
+                            );
+                            let hit = layout.hit(event.position.0, event.position.1, &entries);
+                            if button == BTN_LEFT {
+                                if let meridian_dock::DockHit::Entry(entry_idx) = hit {
+                                    self.dock_pressed = Some(entry_idx);
+                                    if let Some(meridian_dock::DockEntry::App(app)) =
+                                        entries.get(entry_idx)
+                                    {
+                                        if let Some(pin_index) = app.pin_index {
+                                            self.dock_drag = Some(meridian_dock::DockDrag {
+                                                pin_index,
+                                                origin: event.position,
+                                                moved: false,
+                                                out_of_dock: false,
+                                            });
+                                        }
+                                    }
+                                }
+                            } else {
+                                let rows = match hit {
+                                    meridian_dock::DockHit::Entry(entry_idx) => {
+                                        match &entries[entry_idx] {
+                                            meridian_dock::DockEntry::App(app) => {
+                                                meridian_dock::app_menu_rows(app)
+                                            }
+                                            meridian_dock::DockEntry::Trash { .. } => {
+                                                meridian_dock::trash_menu_rows()
+                                            }
+                                            meridian_dock::DockEntry::Separator => Vec::new(),
+                                        }
+                                    }
+                                    meridian_dock::DockHit::EmptyPill => {
+                                        meridian_dock::empty_dock_menu_rows(&self.dock_prefs)
+                                    }
+                                    meridian_dock::DockHit::Outside => Vec::new(),
+                                };
+                                self.open_meridian_dock_menu(rows, event.position, (ew, eh), qh);
+                            }
+                        }
+                        PointerEventKind::Release {
+                            button: BTN_LEFT, ..
+                        } => {
+                            let pressed = self.dock_pressed.take();
+                            if let Some(drag) = self.dock_drag.take() {
+                                if drag.moved {
+                                    if drag.out_of_dock && drag.pin_index < self.dock_pins.len() {
+                                        self.dock_pins.remove(drag.pin_index);
+                                    }
+                                    let _ = meridian_dock::save_pins(&self.dock_pins);
+                                    self.redraw_meridian_dock(qh);
+                                    continue;
+                                }
+                            }
+                            if let Some(entry_idx) = pressed {
+                                self.activate_dock_entry(entry_idx, ActivationSource::Pointer, qh);
+                            }
+                        }
+                        _ => {}
+                    }
+                    continue;
+                }
                 let bar_index = self.extra_bars[extra_idx].bar_index;
                 let bar_id = self.extra_bars[extra_idx].spec.id.clone();
                 let auto_hide = self.extra_bars[extra_idx].spec.auto_hide;

@@ -37,6 +37,8 @@ pub enum Request {
     MediaStop,
     BluetoothToggle,
     WifiToggle,
+    /// M3-2: Ctrl+F3 moves keyboard focus to the Meridian Dock.
+    FocusDock,
 }
 
 impl Request {
@@ -60,6 +62,7 @@ impl Request {
             "media-stop" => Some(Self::MediaStop),
             "bluetooth-toggle" => Some(Self::BluetoothToggle),
             "wifi-toggle" => Some(Self::WifiToggle),
+            "focus-dock" => Some(Self::FocusDock),
             _ => None,
         }
     }
@@ -83,6 +86,7 @@ impl Request {
             Self::MediaStop => b"media-stop",
             Self::BluetoothToggle => b"bluetooth-toggle",
             Self::WifiToggle => b"wifi-toggle",
+            Self::FocusDock => b"focus-dock",
         }
     }
     pub fn decode(raw: &[u8]) -> Option<Self> {

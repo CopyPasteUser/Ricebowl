@@ -207,6 +207,37 @@ type StartKey = (PathBuf, u32);
 thread_local! {
     static START_CACHE: RefCell<HashMap<StartKey, Option<Rc<Bitmap>>>> =
         RefCell::new(HashMap::new());
+    static APP_ID_BITMAP_CACHE: RefCell<HashMap<(String, u32), Option<Rc<Bitmap>>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// Resolve an application `app_id` directly to a cached `size x size` straight-alpha
+/// RGBA bitmap (8..=128 px) from XDG icon themes / pixmaps. Used by Meridian Dock
+/// for unpinned running windows without a matched `.desktop` file.
+pub fn sized_bitmap(app_id: &str, size: u32) -> Option<Rc<Bitmap>> {
+    if app_id.is_empty() || !(START_MIN..=START_MAX).contains(&size) {
+        return None;
+    }
+    let key = (app_id.chars().take(128).collect::<String>(), size);
+    if let Some(hit) = APP_ID_BITMAP_CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        return hit;
+    }
+    let found = resolve_sized(&key.0, size, &data_dirs(), &icon_dirs())
+        .and_then(|path| decode_icon(&path, size))
+        .map(|(rgba, n)| {
+            Rc::new(Bitmap {
+                size,
+                rgba: resample(&rgba, n, size as usize),
+            })
+        });
+    APP_ID_BITMAP_CACHE.with(|c| {
+        let mut cache = c.borrow_mut();
+        if cache.len() >= START_CACHE_LIMIT {
+            cache.clear();
+        }
+        cache.insert(key, found.clone());
+    });
+    found
 }
 
 pub fn clear_start_cache() {
