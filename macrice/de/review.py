@@ -95,6 +95,22 @@ def _manifest(recipe: recipes.PanelRecipe) -> dict[str, Any]:
     if recipe.shell is not None:
         result["shell"] = {"profile": recipe.shell.profile,
                            "features": list(recipe.shell.features)}
+    if recipe.bars is not None:
+        result["bars"] = [
+            {
+                "id": bar.bar_id,
+                "edge": bar.edge,
+                "height": bar.height,
+                "exclusive_zone": bar.exclusive_zone,
+                "outputs": bar.outputs,
+                **({"auto_hide": bar.auto_hide} if bar.auto_hide else {}),
+                "layout": dict(zip(
+                    recipes.SECTIONS,
+                    ([recipes.layout_node_json(node) for node in part] for part in bar.layout),
+                )),
+            }
+            for bar in recipe.bars
+        ]
     return result
 
 
@@ -151,6 +167,7 @@ def _fields(manifest: dict[str, Any]) -> dict[str, Any]:
             "responsive", {}).get("compact_layout", {}).get(section)
     result["/shell/profile"] = manifest.get("shell", {}).get("profile")
     result["/shell/features"] = manifest.get("shell", {}).get("features")
+    result["/bars"] = manifest.get("bars")
     return result
 
 

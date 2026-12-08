@@ -30,11 +30,7 @@ pub struct TrayPopupLayer {
 }
 
 pub fn osd_top_margin(recipe: &PanelStyle) -> i32 {
-    if recipe.top {
-        recipe.height as i32 + 16
-    } else {
-        16
-    }
+    crate::bars::osd_top_margin(&recipe.bars)
 }
 
 pub struct PanelMirror {

@@ -21,6 +21,7 @@ use chrono::{Local, Timelike};
 mod accessibility;
 mod app_icons;
 mod auto_rotate;
+mod bars;
 mod bidi_layout;
 mod bidi_mirroring;
 mod bluetooth;
@@ -709,23 +710,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("Native menu preview requires schema v4/v5".into());
     }
     let clock_present = recipe
-        .sections
-        .iter()
-        .flatten()
-        .any(|widget| *widget == Widget::Clock)
-        || recipe.compact.as_ref().is_some_and(|(_, sections)| {
-            sections
-                .iter()
-                .flatten()
-                .any(|widget| *widget == Widget::Clock)
-        });
-    let status_present = |widget| {
-        recipe.sections.iter().flatten().any(|&item| item == widget)
-            || recipe
-                .compact
-                .as_ref()
-                .is_some_and(|(_, sections)| sections.iter().flatten().any(|&item| item == widget))
-    };
+        .all_bar_widgets()
+        .any(|widget| widget == Widget::Clock);
+    let status_present = |widget| recipe.all_bar_widgets().any(|item| item == widget);
     // O-8: Luna's own network icon replaces nm-applet's duplicate SNI item.
     let hide_nm_applet = recipe.has(Feature::TrayStatusCards) && status_present(Widget::Network);
     let menu_controls: Vec<_> = recipe
@@ -879,8 +866,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     // Honor Auto-hide from the first committed layer-shell frame; do not
     // briefly reserve 40 pixels until the pointer happens to leave.
-    let initial_panel_height =
-        luna_taskbar::panel_height(luna_options, luna_options.auto_hide, recipe.height);
+    let primary_bar = &recipe.bars[0];
+    let initial_panel_height = if recipe.has(Feature::TaskbarXpChrome) {
+        luna_taskbar::panel_height(luna_options, luna_options.auto_hide, recipe.height)
+    } else {
+        bars::effective_thickness(primary_bar, primary_bar.auto_hide)
+    };
     let initial_panel_collapsed = initial_panel_height < recipe.height;
     let layer = layer_shell.create_layer_surface(
         &qh,
@@ -889,16 +880,28 @@ fn main() -> Result<(), Box<dyn Error>> {
         Some("riceplate-preview"),
         None,
     );
-    let edge = if recipe.top {
-        Anchor::TOP
+    let (primary_w, primary_h) = bars::size_for_edge(primary_bar.edge, initial_panel_height);
+    let initial_zone = if recipe.has(Feature::TaskbarXpChrome) {
+        initial_panel_height as i32
     } else {
-        Anchor::BOTTOM
+        bars::effective_exclusive_zone(primary_bar, initial_panel_collapsed)
     };
-    layer.set_anchor(edge | Anchor::LEFT | Anchor::RIGHT);
-    layer.set_size(0, initial_panel_height);
-    layer.set_exclusive_zone(initial_panel_height as i32);
+    layer.set_anchor(bars::anchor_for_edge(primary_bar.edge));
+    layer.set_size(primary_w, primary_h);
+    layer.set_exclusive_zone(initial_zone);
     layer.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
     layer.commit();
+
+    // Additional bars declared by schema v14 `"bars"` (`bars[1..]`).
+    let extra_bars: Vec<bars::ExtraBar> = recipe
+        .bars
+        .iter()
+        .enumerate()
+        .skip(1)
+        .map(|(bar_index, spec)| {
+            bars::ExtraBar::create(&layer_shell, &compositor, &qh, bar_index, spec.clone())
+        })
+        .collect();
 
     // XP Luna only: one transparent Bottom-layer surface under the icons so a
     // click on empty desktop is a real event (rubber band, desktop menu). It
@@ -1169,6 +1172,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         shm,
         layer,
         mirrors: Vec::new(),
+        extra_bars,
         icon_layers,
         file_layers,
         file_desktop,
@@ -2577,6 +2581,7 @@ struct RicePlate {
     dnd: dnd_wayland::DropTarget,
     layer: LayerSurface,
     mirrors: Vec<PanelMirror>,
+    extra_bars: Vec<bars::ExtraBar>,
     icon_layers: Vec<IconLayer>,
     file_layers: Vec<FileIconLayer>,
     file_desktop: Option<std::path::PathBuf>,
@@ -8975,6 +8980,100 @@ impl RicePlate {
             .map(|(index, mirror)| (Some(index), mirror.width, mirror.task_offset))
     }
 
+    fn find_extra_bar_surface(
+        &self,
+        surface: &wl_surface::WlSurface,
+    ) -> Option<(usize, Option<usize>)> {
+        for (extra_idx, bar) in self.extra_bars.iter().enumerate() {
+            if bar.layer.wl_surface() == surface {
+                return Some((extra_idx, None));
+            }
+            if let Some(mirror_idx) = bar
+                .mirrors
+                .iter()
+                .position(|mirror| mirror.surface.wl_surface() == surface)
+            {
+                return Some((extra_idx, Some(mirror_idx)));
+            }
+        }
+        None
+    }
+
+    fn handle_extra_bar_key(
+        &mut self,
+        extra_idx: usize,
+        mirror_idx: Option<usize>,
+        key: Keysym,
+        qh: &QueueHandle<Self>,
+    ) -> bool {
+        let Some(bar) = self.extra_bars.get(extra_idx) else {
+            return false;
+        };
+        let bar_index = bar.bar_index;
+        let (width, offset) = match mirror_idx {
+            Some(m) => bar
+                .mirrors
+                .get(m)
+                .map_or((0, 0), |mirror| (mirror.width, mirror.task_offset)),
+            None => (bar.width, bar.task_offset),
+        };
+        let groups = self.grouped_tasks();
+        let count = groups.len();
+        let tray_slots = self.tray_keyboard_slots();
+        match input_core::panel_key(key) {
+            Some(PanelKey::Step(delta)) => {
+                let (next_target, next_offset) = self.recipe.with_bar(bar_index, |style| {
+                    let target = task_navigation::advance(
+                        style,
+                        width,
+                        count,
+                        self.focused_target,
+                        delta,
+                        tray_slots,
+                    );
+                    let revealed = task_navigation::reveal(style, width, count, offset, target);
+                    (target, revealed)
+                });
+                self.focused_target = next_target;
+                if let Some(bar) = self.extra_bars.get_mut(extra_idx) {
+                    if let Some(m) = mirror_idx {
+                        if let Some(mirror) = bar.mirrors.get_mut(m) {
+                            mirror.task_offset = next_offset;
+                        }
+                    } else {
+                        bar.task_offset = next_offset;
+                    }
+                }
+                self.request_redraw(qh);
+                true
+            }
+            Some(PanelKey::Invoke) => {
+                match self.focused_target {
+                    Some(KeyboardTarget::Launcher) => self.activate_launcher(None, qh),
+                    Some(KeyboardTarget::Action(index)) => {
+                        if let Some(action_id) = self
+                            .recipe
+                            .actions
+                            .get(index as usize)
+                            .map(|a| a.id.clone())
+                        {
+                            self.activate_action(&action_id, qh);
+                        }
+                    }
+                    Some(KeyboardTarget::Task(index)) => {
+                        self.activate_group(index, ActivationSource::Keyboard);
+                    }
+                    Some(KeyboardTarget::Clock) => {
+                        self.toggle_calendar_for_panel(None, qh);
+                    }
+                    _ => {}
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
     fn activate_launcher(&mut self, mirror: Option<usize>, qh: &QueueHandle<Self>) {
         if self.menu_layer.is_some() {
             self.toggle_menu_for_panel(mirror, qh);
@@ -9085,6 +9184,9 @@ impl RicePlate {
         let Some(surface) = self.focused_panel.clone() else {
             return false;
         };
+        if let Some((extra_idx, mirror_idx)) = self.find_extra_bar_surface(&surface) {
+            return self.handle_extra_bar_key(extra_idx, mirror_idx, key, qh);
+        }
         let Some((mirror, width, offset)) = self.panel_geometry(&surface) else {
             return false;
         };
@@ -9223,9 +9325,10 @@ impl RicePlate {
             .filter(|output| self.logical_output_size(output).is_some())
             .take(MAX_OUTPUT_PANELS)
             .collect();
+        let primary_mirrors_enabled = bars::should_mirror(self.recipe.bars[0].outputs);
         let old_count = self.mirrors.len();
         self.mirrors
-            .retain(|mirror| outputs.contains(&mirror.output));
+            .retain(|mirror| primary_mirrors_enabled && outputs.contains(&mirror.output));
         if old_count != self.mirrors.len() {
             eprintln!(
                 "RicePlate: secondary panels removed: {} -> {}",
@@ -9233,38 +9336,65 @@ impl RicePlate {
                 self.mirrors.len()
             );
         }
-        for output in outputs.iter().cloned() {
-            if self.mirrors.iter().any(|mirror| mirror.output == output) {
-                continue;
+        if primary_mirrors_enabled {
+            for output in outputs.iter().cloned() {
+                if self.mirrors.iter().any(|mirror| mirror.output == output) {
+                    continue;
+                }
+                eprintln!("RicePlate: creating secondary panel on {output:?}");
+                let surface = self.layer_shell.create_layer_surface(
+                    qh,
+                    self.compositor.create_surface(qh),
+                    Layer::Top,
+                    Some("riceplate-output-panel"),
+                    Some(&output),
+                );
+                let primary_bar = &self.recipe.bars[0];
+                surface.set_anchor(bars::anchor_for_edge(primary_bar.edge));
+                let height = if self.recipe.has(Feature::TaskbarXpChrome) {
+                    luna_taskbar::panel_height(
+                        self.luna_options,
+                        self.panel_collapsed,
+                        self.recipe.height,
+                    )
+                } else {
+                    bars::effective_thickness(primary_bar, self.panel_collapsed)
+                };
+                let (w, h) = bars::size_for_edge(primary_bar.edge, height);
+                let zone = if self.recipe.has(Feature::TaskbarXpChrome) {
+                    height as i32
+                } else {
+                    bars::effective_exclusive_zone(primary_bar, self.panel_collapsed)
+                };
+                surface.set_size(w, h);
+                surface.set_exclusive_zone(zone);
+                surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+                surface.commit();
+                self.mirrors.push(PanelMirror {
+                    output,
+                    surface,
+                    pool: None,
+                    width: 0,
+                    height: 0,
+                    configured: false,
+                    frame: FrameGate::default(),
+                    task_offset: 0,
+                });
             }
-            eprintln!("RicePlate: creating secondary panel on {output:?}");
-            let surface = self.layer_shell.create_layer_surface(
-                qh,
-                self.compositor.create_surface(qh),
-                Layer::Top,
-                Some("riceplate-output-panel"),
-                Some(&output),
-            );
-            surface.set_anchor(panel_layers::horizontal_edge_anchor(self.recipe.top));
-            let height = luna_taskbar::panel_height(
-                self.luna_options,
-                self.panel_collapsed,
-                self.recipe.height,
-            );
-            surface.set_size(0, height);
-            surface.set_exclusive_zone(height as i32);
-            surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
-            surface.commit();
-            self.mirrors.push(PanelMirror {
-                output,
-                surface,
-                pool: None,
-                width: 0,
-                height: 0,
-                configured: false,
-                frame: FrameGate::default(),
-                task_offset: 0,
-            });
+        }
+        for bar in &mut self.extra_bars {
+            let allow_mirrors = bars::should_mirror(bar.spec.outputs);
+            bar.mirrors
+                .retain(|mirror| allow_mirrors && outputs.contains(&mirror.output));
+            if allow_mirrors {
+                for output in outputs.iter().cloned() {
+                    if bar.mirrors.iter().any(|mirror| mirror.output == output) {
+                        continue;
+                    }
+                    let mirror = bar.create_mirror(&self.layer_shell, &self.compositor, qh, output);
+                    bar.mirrors.push(mirror);
+                }
+            }
         }
         // Desktop shortcut surfaces follow the same explicit secondary output
         // ownership as panels. No full-screen input-grabbing wallpaper layer.
@@ -13763,6 +13893,149 @@ impl RicePlate {
                 self.redraw_mirror(index, qh);
             }
         }
+        for extra_idx in 0..self.extra_bars.len() {
+            if self.extra_bars[extra_idx].frame.invalidate() {
+                self.redraw_extra_bar(extra_idx, None, qh);
+            }
+            let mirror_count = self.extra_bars[extra_idx].mirrors.len();
+            for mirror_idx in 0..mirror_count {
+                if self.extra_bars[extra_idx].mirrors[mirror_idx]
+                    .frame
+                    .invalidate()
+                {
+                    self.redraw_extra_bar(extra_idx, Some(mirror_idx), qh);
+                }
+            }
+        }
+    }
+
+    fn redraw_extra_bar(
+        &mut self,
+        extra_idx: usize,
+        mirror_idx: Option<usize>,
+        qh: &QueueHandle<Self>,
+    ) {
+        let Some((bar_index, configured, width, height, task_offset, collapsed, auto_hide)) = self
+            .extra_bars
+            .get(extra_idx)
+            .and_then(|bar| match mirror_idx {
+                Some(m) => bar.mirrors.get(m).map(|mirror| {
+                    (
+                        bar.bar_index,
+                        mirror.configured,
+                        mirror.width,
+                        mirror.height,
+                        mirror.task_offset,
+                        bar.collapsed,
+                        bar.spec.auto_hide,
+                    )
+                }),
+                None => Some((
+                    bar.bar_index,
+                    bar.configured,
+                    bar.width,
+                    bar.height,
+                    bar.task_offset,
+                    bar.collapsed,
+                    bar.spec.auto_hide,
+                )),
+            })
+        else {
+            return;
+        };
+        if !configured || width == 0 || height == 0 {
+            return;
+        }
+        let groups = self.grouped_tasks();
+        let wl_surface = match mirror_idx {
+            Some(m) => self.extra_bars[extra_idx].mirrors[m]
+                .surface
+                .wl_surface()
+                .clone(),
+            None => self.extra_bars[extra_idx].layer.wl_surface().clone(),
+        };
+        let selected = self.panel_keyboard_selection(&wl_surface);
+        let visual = self.panel_pointer_visual(&wl_surface);
+        let plan = self.surface_scales.prepare(&wl_surface, (width, height));
+        let stride = (plan.buffer.0 * 4) as i32;
+        let pool = match mirror_idx {
+            Some(m) => self.extra_bars[extra_idx].mirrors[m].pool.as_mut(),
+            None => self.extra_bars[extra_idx].pool.as_mut(),
+        };
+        let Some(pool) = pool else {
+            return;
+        };
+        let (buffer, canvas) = match pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            stride,
+            wl_shm::Format::Argb8888,
+        ) {
+            Ok(result) => result,
+            Err(error) => {
+                eprintln!("RicePlate: deferring busy extra-bar Wayland buffer: {error}");
+                wl_surface.frame(qh, FrameCallbackData(wl_surface.clone()));
+                if let Some(m) = mirror_idx {
+                    self.extra_bars[extra_idx].mirrors[m].frame.buffer_busy();
+                    self.extra_bars[extra_idx].mirrors[m].surface.commit();
+                } else {
+                    self.extra_bars[extra_idx].frame.buffer_busy();
+                    self.extra_bars[extra_idx].layer.commit();
+                }
+                return;
+            }
+        };
+        let bar_bg = self.recipe.background;
+        let clock = self.clock.clone();
+        let power = self.power.clone();
+        let system_status = self.system_status.clone();
+        let control_pending = self.control_pending;
+        let control_result = self.control_result;
+        let worker_ready = self.control_sender.is_some();
+        if auto_hide && collapsed && height <= bars::AUTO_HIDE_STRIP_PX {
+            for pixel in canvas.chunks_exact_mut(4) {
+                pixel.copy_from_slice(&bar_bg.to_le_bytes());
+            }
+        } else {
+            let tray_state = &self.tray_state;
+            self.recipe.with_bar(bar_index, |bar_style| {
+                raster::with_paint_scale(plan.scale120, || {
+                    paint_panel_pointer(
+                        canvas,
+                        width,
+                        height,
+                        bar_style,
+                        &groups,
+                        &clock,
+                        &power,
+                        &system_status,
+                        tray_state,
+                        task_offset,
+                        selected,
+                        control_pending,
+                        control_result,
+                        worker_ready,
+                        visual,
+                    );
+                });
+            });
+        }
+        self.surface_scales
+            .apply(&wl_surface, (width, height), plan);
+        wl_surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if let Err(error) = buffer.attach_to(&wl_surface) {
+            eprintln!("RicePlate: failed to attach extra-bar Wayland buffer: {error}");
+            self.closed = true;
+            return;
+        }
+        wl_surface.frame(qh, FrameCallbackData(wl_surface.clone()));
+        if let Some(m) = mirror_idx {
+            self.extra_bars[extra_idx].mirrors[m].frame.submitted();
+            self.extra_bars[extra_idx].mirrors[m].surface.commit();
+        } else {
+            self.extra_bars[extra_idx].frame.submitted();
+            self.extra_bars[extra_idx].layer.commit();
+        }
     }
 
     fn reveal_task(&mut self, index: usize) {
@@ -18000,6 +18273,14 @@ impl CompositorHandler for RicePlate {
                 if self.mirrors[index].frame.frame_ready() {
                     self.redraw_mirror(index, qh);
                 }
+            } else if let Some((extra_idx, mirror_idx)) = self.find_extra_bar_surface(surface) {
+                let ready = match mirror_idx {
+                    Some(m) => self.extra_bars[extra_idx].mirrors[m].frame.frame_ready(),
+                    None => self.extra_bars[extra_idx].frame.frame_ready(),
+                };
+                if ready {
+                    self.redraw_extra_bar(extra_idx, mirror_idx, qh);
+                }
             }
             return;
         }
@@ -18665,6 +18946,52 @@ impl LayerShellHandler for RicePlate {
             self.redraw_widget(index);
             return;
         }
+        if let Some((extra_idx, mirror_idx)) = self.find_extra_bar_surface(layer.wl_surface()) {
+            let (width, height) = config.new_size;
+            if width == 0 || width > MAX_WIDTH || height == 0 || height > MAX_HEIGHT {
+                eprintln!("RicePlate: compositor proposed unsupported extra-bar dimensions");
+                return;
+            }
+            let (old_w, old_h) = match mirror_idx {
+                Some(m) => {
+                    let mirror = &self.extra_bars[extra_idx].mirrors[m];
+                    (mirror.width, mirror.height)
+                }
+                None => {
+                    let bar = &self.extra_bars[extra_idx];
+                    (bar.width, bar.height)
+                }
+            };
+            if (width, height) != (old_w, old_h) {
+                let byte_count = width as usize * height as usize * 4 * 2;
+                match SlotPool::new(byte_count, &self.shm) {
+                    Ok(pool) => match mirror_idx {
+                        Some(m) => self.extra_bars[extra_idx].mirrors[m].pool = Some(pool),
+                        None => self.extra_bars[extra_idx].pool = Some(pool),
+                    },
+                    Err(error) => {
+                        eprintln!("RicePlate: cannot allocate extra-bar shared memory: {error}");
+                        return;
+                    }
+                }
+            }
+            match mirror_idx {
+                Some(m) => {
+                    let mirror = &mut self.extra_bars[extra_idx].mirrors[m];
+                    mirror.width = width;
+                    mirror.height = height;
+                    mirror.configured = true;
+                }
+                None => {
+                    let bar = &mut self.extra_bars[extra_idx];
+                    bar.width = width;
+                    bar.height = height;
+                    bar.configured = true;
+                }
+            }
+            self.redraw_extra_bar(extra_idx, mirror_idx, qh);
+            return;
+        }
         if layer.wl_surface() != self.layer.wl_surface() {
             return;
         }
@@ -19100,6 +19427,30 @@ impl KeyboardHandler for RicePlate {
                 self.mirrors[index].task_offset = next;
             } else {
                 self.task_offset = next;
+            }
+            self.request_redraw(qh);
+        } else if let Some((extra_idx, mirror_idx)) = self.find_extra_bar_surface(surface) {
+            let bar = &self.extra_bars[extra_idx];
+            let bar_index = bar.bar_index;
+            let (width, offset) = match mirror_idx {
+                Some(m) => (bar.mirrors[m].width, bar.mirrors[m].task_offset),
+                None => (bar.width, bar.task_offset),
+            };
+            let groups = self.grouped_tasks();
+            let active = groups.iter().position(|group| group.active);
+            let tray_slots = self.tray_keyboard_slots();
+            let (target, next_offset) = self.recipe.with_bar(bar_index, |style| {
+                let target =
+                    task_navigation::initial(style, width, groups.len(), active, tray_slots);
+                let revealed = task_navigation::reveal(style, width, groups.len(), offset, target);
+                (target, revealed)
+            });
+            self.focused_panel = Some(surface.clone());
+            self.focused_target = target;
+            if let Some(m) = mirror_idx {
+                self.extra_bars[extra_idx].mirrors[m].task_offset = next_offset;
+            } else {
+                self.extra_bars[extra_idx].task_offset = next_offset;
             }
             self.request_redraw(qh);
         } else if self.focused_panel.take().is_some() {
@@ -21591,6 +21942,92 @@ impl RicePlate {
                 }
                 continue;
             }
+            if let Some((extra_idx, extra_mirror_idx)) = self.find_extra_bar_surface(&event.surface)
+            {
+                let bar_index = self.extra_bars[extra_idx].bar_index;
+                let bar_id = self.extra_bars[extra_idx].spec.id.clone();
+                let auto_hide = self.extra_bars[extra_idx].spec.auto_hide;
+                if auto_hide {
+                    match event.kind {
+                        PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                            self.extra_bars[extra_idx].pointer_inside = true;
+                            if self.extra_bars[extra_idx].set_collapsed(false) {
+                                continue;
+                            }
+                        }
+                        PointerEventKind::Leave { .. } => {
+                            self.extra_bars[extra_idx].pointer_inside = false;
+                            if !self.menu_state.visible && !self.tray_popup_open() {
+                                self.extra_bars[extra_idx].set_collapsed(true);
+                            }
+                            continue;
+                        }
+                        _ => {}
+                    }
+                }
+                let (ew, eh, eoff) = match extra_mirror_idx {
+                    Some(m) => {
+                        let mirror = &self.extra_bars[extra_idx].mirrors[m];
+                        (mirror.width, mirror.height, mirror.task_offset)
+                    }
+                    None => {
+                        let bar = &self.extra_bars[extra_idx];
+                        (bar.width, bar.height, bar.task_offset)
+                    }
+                };
+                if let PointerEventKind::Press { button, .. } = event.kind {
+                    if (button == BTN_LEFT || button == BTN_RIGHT)
+                        && event.position.0 >= 0.0
+                        && event.position.1 >= 0.0
+                        && event.position.0 < f64::from(ew)
+                        && event.position.1 < f64::from(eh)
+                    {
+                        let groups = self.grouped_tasks();
+                        let hit = self.recipe.with_bar(bar_index, |bar_style| {
+                            input_core::panel_hit(
+                                bar_style,
+                                ew,
+                                eh,
+                                event.position,
+                                groups.len(),
+                                eoff,
+                            )
+                        });
+                        if std::env::var("RICEBOWL_DE_TRACE_BARS").as_deref() == Ok("1") {
+                            eprintln!(
+                                "RicePlate: bar={bar_id} button={button} local={:?} size={ew}x{eh} hit={hit:?}",
+                                event.position
+                            );
+                        }
+                        match hit {
+                            Some(Hit::Launcher) if button == BTN_LEFT => {
+                                self.activate_launcher(None, qh);
+                            }
+                            Some(Hit::Action(index)) if button == BTN_LEFT => {
+                                if let Some(action_id) = self
+                                    .recipe
+                                    .actions
+                                    .get(index as usize)
+                                    .map(|a| a.id.clone())
+                                {
+                                    self.activate_action(&action_id, qh);
+                                }
+                            }
+                            Some(Hit::Task(index)) if button == BTN_LEFT => {
+                                self.activate_group(index, ActivationSource::Pointer);
+                            }
+                            Some(Hit::Clock) if button == BTN_LEFT => {
+                                self.toggle_calendar_for_panel(None, qh);
+                            }
+                            Some(Hit::Status(widget)) => {
+                                self.open_luna_status_menu(widget, &event.surface, qh);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                continue;
+            }
             let mirror_index = self
                 .mirrors
                 .iter()
@@ -21734,6 +22171,21 @@ impl RicePlate {
                         }
                     }
                     let groups = self.grouped_tasks();
+                    if std::env::var("RICEBOWL_DE_TRACE_BARS").as_deref() == Ok("1") {
+                        let bar_id = &self.recipe.bars[0].id;
+                        eprintln!(
+                            "RicePlate: bar={bar_id} button={button} local={:?} size={panel_width}x{panel_height} hit={:?}",
+                            event.position,
+                            input_core::panel_hit(
+                                &self.recipe,
+                                panel_width,
+                                panel_height,
+                                event.position,
+                                groups.len(),
+                                panel_offset,
+                            )
+                        );
+                    }
                     if self.recipe.has(Feature::TrayStatusCards)
                         && std::env::var("RICEBOWL_DE_TRACE_TRAY").as_deref() == Ok("1")
                     {

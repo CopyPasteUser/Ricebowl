@@ -78,6 +78,77 @@ pub const MAX_START_PINNED: usize = 4;
 pub const MAX_START_FREQUENT: usize = 8;
 pub const MAX_START_LEFT_ITEMS: usize = 10;
 pub const MAX_SHELL_FEATURES: usize = 16;
+pub const MAX_BARS: usize = 4;
+
+/// Screen edge where a shell bar is anchored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BarEdge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+impl BarEdge {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "top" => Some(Self::Top),
+            "bottom" => Some(Self::Bottom),
+            "left" => Some(Self::Left),
+            "right" => Some(Self::Right),
+            _ => None,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Bottom => "bottom",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+
+    pub const fn is_vertical(self) -> bool {
+        matches!(self, Self::Left | Self::Right)
+    }
+}
+
+/// Multi-display placement policy for a bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BarOutputPolicy {
+    All,
+    Primary,
+}
+
+impl BarOutputPolicy {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "all" => Some(Self::All),
+            "primary" => Some(Self::Primary),
+            _ => None,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Primary => "primary",
+        }
+    }
+}
+
+/// One validated shell bar (schema v14 `"bars"` entry, or synthesized from `"panel"`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BarSpec {
+    pub id: String,
+    pub edge: BarEdge,
+    pub height: u32,
+    pub exclusive_zone: i32,
+    pub outputs: BarOutputPolicy,
+    pub auto_hide: bool,
+    pub sections: [Vec<Widget>; 3],
+}
 
 /// Known shell profiles for schema v14 `"shell": {"profile": ..., "features": [...]}`.
 /// `macrice/de/recipes.py` keeps the identical vocabulary; `tests/test_recipe_v14_parity.py`
@@ -435,6 +506,9 @@ pub struct PanelStyle {
     /// Effective shell profile and capability flags (schema v14 `"shell"` or
     /// implicit Luna profile for legacy `schema_version <= 13` Luna recipes).
     pub shell: ShellConfig,
+    /// Ordered list of shell bars (length 1..=MAX_BARS). For schema <= 13 and
+    /// v14 recipes without `"bars"`, this contains one bar synthesized from `"panel"`.
+    pub bars: Vec<BarSpec>,
 }
 
 impl PanelStyle {
@@ -444,6 +518,40 @@ impl PanelStyle {
 
     pub fn profile(&self) -> ShellProfileKind {
         self.shell.profile
+    }
+
+    /// Temporarily project `bars[bar_index]` onto the panel fields (`top`,
+    /// `height`, `sections`, `compact`) while running `f`, then restore them.
+    /// Bar 0 is a zero-cost no-op.
+    pub fn with_bar<R>(&mut self, bar_index: usize, f: impl FnOnce(&Self) -> R) -> R {
+        if bar_index == 0 || bar_index >= self.bars.len() {
+            return f(self);
+        }
+        let prev_top = self.top;
+        let prev_height = self.height;
+        let prev_sections =
+            std::mem::replace(&mut self.sections, self.bars[bar_index].sections.clone());
+        let prev_compact = self.compact.take();
+        self.top = self.bars[bar_index].edge == BarEdge::Top;
+        self.height = self.bars[bar_index].height;
+        let out = f(self);
+        self.top = prev_top;
+        self.height = prev_height;
+        self.sections = prev_sections;
+        self.compact = prev_compact;
+        out
+    }
+
+    /// Iterate over every widget across all bars (and compact layout, if any).
+    pub fn all_bar_widgets(&self) -> impl Iterator<Item = Widget> + '_ {
+        self.bars
+            .iter()
+            .flat_map(|bar| bar.sections.iter().flatten().copied())
+            .chain(
+                self.compact
+                    .iter()
+                    .flat_map(|(_, sections)| sections.iter().flatten().copied()),
+            )
     }
 }
 
@@ -479,6 +587,8 @@ struct Recipe {
     artwork: Option<Artwork>,
     #[serde(default, deserialize_with = "deserialize_present")]
     shell: Option<ShellInput>,
+    #[serde(default, deserialize_with = "deserialize_present")]
+    bars: Option<Vec<BarInput>>,
 }
 
 #[derive(Deserialize)]
@@ -486,6 +596,19 @@ struct Recipe {
 struct ShellInput {
     profile: String,
     features: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BarInput {
+    id: String,
+    edge: String,
+    height: u32,
+    exclusive_zone: i32,
+    outputs: String,
+    #[serde(default, deserialize_with = "deserialize_present")]
+    auto_hide: Option<bool>,
+    layout: LayoutSections,
 }
 
 #[derive(Deserialize)]
@@ -1298,6 +1421,79 @@ fn validate_shell(input: ShellInput) -> Result<ShellConfig, Box<dyn Error>> {
 /// schema versions <= 13 (so saved selections keep working).
 pub const LEGACY_LUNA_RECIPE_ID: &str = "xp-luna-columns";
 
+fn validate_bars(
+    inputs: Vec<BarInput>,
+    version: u32,
+    components: &[ComponentInput],
+    labels: &mut Vec<String>,
+    actions: &mut Vec<PanelAction>,
+) -> Result<Vec<BarSpec>, Box<dyn Error>> {
+    if inputs.is_empty() || inputs.len() > MAX_BARS {
+        return Err("Bars list requires 1..=4 entries".into());
+    }
+    let mut ids = HashSet::with_capacity(inputs.len());
+    let mut bars = Vec::with_capacity(inputs.len());
+    for bar in inputs {
+        let id = bar.id.as_bytes();
+        if !(2..=24).contains(&id.len())
+            || !id[0].is_ascii_lowercase()
+            || !id
+                .iter()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+            || !ids.insert(bar.id.clone())
+        {
+            return Err("Invalid or duplicate bar ID".into());
+        }
+        let Some(edge) = BarEdge::parse(&bar.edge) else {
+            return Err("Bar edge must be top, bottom, left or right".into());
+        };
+        if !(20..=128).contains(&bar.height) {
+            return Err("Bar height must be 20..=128 logical pixels".into());
+        }
+        if !(-1..=128).contains(&bar.exclusive_zone) {
+            return Err("Bar exclusive_zone must be -1..=128".into());
+        }
+        let Some(outputs) = BarOutputPolicy::parse(&bar.outputs) else {
+            return Err("Bar outputs policy must be all or primary".into());
+        };
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut bar_sections: [Vec<Widget>; 3] = std::array::from_fn(|_| Vec::new());
+        let mut counts = [0_usize, 0_usize];
+        let source = [bar.layout.start, bar.layout.center, bar.layout.end];
+        for (index, nodes) in source.iter().enumerate() {
+            if nodes.len() > 8 {
+                return Err("Too many bar layout roots".into());
+            }
+            for node in nodes {
+                expand_layout(
+                    node,
+                    1,
+                    &mut counts,
+                    &mut seen,
+                    &mut bar_sections[index],
+                    labels,
+                    actions,
+                    version,
+                    components,
+                )?;
+            }
+        }
+        if bar_sections.iter().all(Vec::is_empty) {
+            return Err("Bar layout must contain at least one item".into());
+        }
+        bars.push(BarSpec {
+            id: bar.id,
+            edge,
+            height: bar.height,
+            exclusive_zone: bar.exclusive_zone,
+            outputs,
+            auto_hide: bar.auto_hide.unwrap_or(false),
+            sections: bar_sections,
+        });
+    }
+    Ok(bars)
+}
+
 fn implicit_shell_profile(schema_version: u32, id: &str) -> ShellConfig {
     if schema_version <= 13 && id == LEGACY_LUNA_RECIPE_ID {
         ShellConfig::xp_luna()
@@ -1607,16 +1803,62 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         (1..=3, None, None, None, None) => {}
         _ => return Err("Shell menu, desktop, tokens and responsive require schema v4".into()),
     }
+    let (bars, bar_labels, bar_actions) = match (recipe.schema_version, recipe.bars) {
+        (14, Some(inputs)) => {
+            let mut bar_labels = Vec::new();
+            let mut bar_actions = Vec::new();
+            let parsed = validate_bars(
+                inputs,
+                recipe.schema_version,
+                &components,
+                &mut bar_labels,
+                &mut bar_actions,
+            )?;
+            (parsed, Some(bar_labels), Some(bar_actions))
+        }
+        (1..=14, None) => (
+            vec![BarSpec {
+                id: "primary".to_owned(),
+                edge: if recipe.panel.position == "top" {
+                    BarEdge::Top
+                } else {
+                    BarEdge::Bottom
+                },
+                height: recipe.panel.height,
+                exclusive_zone: recipe.panel.height as i32,
+                outputs: BarOutputPolicy::All,
+                auto_hide: false,
+                sections: sections.clone(),
+            }],
+            None,
+            None,
+        ),
+        _ => return Err("Multiple bars require schema v14".into()),
+    };
+    let primary_bar = &bars[0];
+    let has_explicit_bars = bar_actions.is_some();
     Ok(PanelStyle {
         id: recipe.id,
         keyboard_label: None,
-        height: recipe.panel.height,
-        top: recipe.panel.position == "top",
+        height: if has_explicit_bars {
+            primary_bar.height
+        } else {
+            recipe.panel.height
+        },
+        top: if has_explicit_bars {
+            primary_bar.edge == BarEdge::Top
+        } else {
+            recipe.panel.position == "top"
+        },
         widths,
-        sections,
-        labels,
-        actions,
-        compact,
+        sections: if has_explicit_bars {
+            primary_bar.sections.clone()
+        } else {
+            sections
+        },
+        labels: bar_labels.unwrap_or(labels),
+        actions: bar_actions.unwrap_or(actions),
+        compact: if has_explicit_bars { None } else { compact },
         label_padding,
         task_radius,
         font_scale,
@@ -1636,6 +1878,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         native_art: None,
         hide_battery: false,
         shell,
+        bars,
     })
 }
 

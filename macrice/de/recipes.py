@@ -126,6 +126,9 @@ SHIPPED_PRESETS = {
 }
 
 MAX_SHELL_FEATURES = 16
+MAX_BARS = 4
+BAR_EDGES = frozenset(("top", "bottom", "left", "right"))
+BAR_OUTPUT_POLICIES = frozenset(("all", "primary"))
 SHELL_PROFILES = frozenset(("generic", "xp-luna", "meridian"))
 SHELL_FEATURES = frozenset((
     "clock.luna_format",
@@ -341,6 +344,62 @@ def _parse_shell(raw: Any) -> ShellConfig:
 
 
 @dataclass(frozen=True)
+class BarSpec:
+    bar_id: str
+    edge: str
+    height: int
+    exclusive_zone: int
+    outputs: str
+    layout: tuple[tuple[LayoutNode, ...], ...]
+    auto_hide: bool = False
+
+
+def _parse_bars(raw: Any, *, schema_version: int,
+                components: dict[str, ComponentDefinition]) -> tuple[BarSpec, ...]:
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_BARS:
+        raise RecipeError("Bars list requires 1–4 entries")
+    seen_ids: set[str] = set()
+    parsed: list[BarSpec] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            raise RecipeError("Bar entry must be a JSON object")
+        allowed = {"id", "edge", "height", "exclusive_zone", "outputs", "layout"}
+        if "auto_hide" in entry:
+            allowed.add("auto_hide")
+        bar = _strict_keys(entry, allowed, "Bar")
+        bar_id = bar["id"]
+        if (type(bar_id) is not str
+                or re.fullmatch(r"[a-z][a-z0-9-]{1,23}", bar_id) is None
+                or bar_id in seen_ids):
+            raise RecipeError("Invalid or duplicate bar ID")
+        seen_ids.add(bar_id)
+        edge = bar["edge"]
+        if type(edge) is not str or edge not in BAR_EDGES:
+            raise RecipeError("Bar edge must be top, bottom, left or right")
+        height = bar["height"]
+        if type(height) is not int or not 20 <= height <= 128:
+            raise RecipeError("Bar height must be 20–128 logical pixels")
+        exclusive_zone = bar["exclusive_zone"]
+        if type(exclusive_zone) is not int or not -1 <= exclusive_zone <= 128:
+            raise RecipeError("Bar exclusive_zone must be -1–128")
+        outputs = bar["outputs"]
+        if type(outputs) is not str or outputs not in BAR_OUTPUT_POLICIES:
+            raise RecipeError("Bar outputs policy must be all or primary")
+        auto_hide = bar.get("auto_hide", False)
+        if type(auto_hide) is not bool:
+            raise RecipeError("Bar auto_hide must be a boolean")
+        layout_nodes, all_widgets = _parse_layout(bar["layout"], schema_version=schema_version,
+                                                  components=components)
+        if len(all_widgets) != len(set(all_widgets)):
+            raise RecipeError("A bar widget may appear only once per bar")
+        if all(not section for section in layout_nodes):
+            raise RecipeError("Bar layout must contain at least one item")
+        parsed.append(BarSpec(bar_id, edge, height, exclusive_zone, outputs,
+                              layout_nodes, auto_hide))
+    return tuple(parsed)
+
+
+@dataclass(frozen=True)
 class PanelRecipe:
     recipe_id: str
     name: str
@@ -364,6 +423,18 @@ class PanelRecipe:
     launcher: LauncherDecoration | None = None
     menu_palette: MenuPalette | None = None
     shell: ShellConfig | None = None
+    bars: tuple[BarSpec, ...] | None = None
+
+    @property
+    def effective_bars(self) -> tuple[BarSpec, ...]:
+        if self.bars is not None:
+            return self.bars
+        layout = self.layout or tuple(
+            tuple(LayoutNode("widget", widget) for widget in section)
+            for section in self.sections
+        )
+        return (BarSpec("primary", self.position, self.height, self.height,
+                        "all", layout, False),)
 
     @property
     def effective_shell(self) -> ShellConfig:
@@ -790,9 +861,13 @@ def parse(raw: bytes) -> PanelRecipe:
         expected.add("artwork")
     if version >= 14 and "shell" in data:
         expected.add("shell")
+    if version >= 14 and "bars" in data:
+        expected.add("bars")
     data = _strict_keys(data, expected, "Recipe")
     shell = _parse_shell(data["shell"]) if "shell" in data else None
     components = _parse_components(data["components"]) if version >= 9 else {}
+    bars = (_parse_bars(data["bars"], schema_version=version, components=components)
+            if "bars" in data else None)
     appearance = _parse_appearance(data["appearance"]) if version >= 10 else None
     artwork = _parse_artwork(data["artwork"], schema_version=version) if version >= 11 else None
     recipe_id = data["id"]
@@ -920,7 +995,7 @@ def parse(raw: bytes) -> PanelRecipe:
                        desktop_icons,
                        data["menu"].get("presentation", "tabs") if version >= 6 else "tabs",
                        composition, tuple(components.values()), appearance, artwork,
-                       launcher, menu_palette, shell)
+                       launcher, menu_palette, shell, bars)
 
 
 def _unshadowed_shipped_preset(token: str) -> Path | None:

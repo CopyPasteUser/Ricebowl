@@ -214,6 +214,209 @@
       "base": "examples/wayland/xp-luna-columns.json",
       "ops": [["set", "/schema_version", 15]],
       "valid": false
+    },
+    {
+      "name": "v14-bars-top-and-bottom-valid",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        ["set", "/id", "dual-bar-test"],
+        ["set", "/shell", {"profile": "meridian", "features": []}],
+        [
+          "set",
+          "/bars",
+          [
+            {
+              "id": "top-bar",
+              "edge": "top",
+              "height": 24,
+              "exclusive_zone": 24,
+              "outputs": "all",
+              "layout": {
+                "start": [{"type": "action", "id": "settings", "label": "Menu"}],
+                "center": [],
+                "end": [{"type": "widget", "id": "clock"}]
+              }
+            },
+            {
+              "id": "bottom-dock",
+              "edge": "bottom",
+              "height": 48,
+              "exclusive_zone": 48,
+              "outputs": "primary",
+              "auto_hide": true,
+              "layout": {
+                "start": [{"type": "widget", "id": "launcher"}],
+                "center": [{"type": "widget", "id": "tasks"}],
+                "end": [{"type": "action", "id": "terminal", "label": "Term"}]
+              }
+            }
+          ]
+        ]
+      ],
+      "valid": true
+    },
+    {
+      "name": "v14-bars-left-and-right-valid",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        ["set", "/id", "side-bar-test"],
+        [
+          "set",
+          "/bars",
+          [
+            {
+              "id": "left-dock",
+              "edge": "left",
+              "height": 56,
+              "exclusive_zone": 56,
+              "outputs": "primary",
+              "layout": {
+                "start": [{"type": "widget", "id": "launcher"}],
+                "center": [],
+                "end": []
+              }
+            },
+            {
+              "id": "right-strip",
+              "edge": "right",
+              "height": 28,
+              "exclusive_zone": -1,
+              "outputs": "all",
+              "layout": {
+                "start": [],
+                "center": [],
+                "end": [{"type": "widget", "id": "clock"}]
+              }
+            }
+          ]
+        ]
+      ],
+      "valid": true
+    },
+    {
+      "name": "bars-rejected-in-v13",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        [
+          "set",
+          "/bars",
+          [
+            {
+              "id": "top-bar",
+              "edge": "top",
+              "height": 24,
+              "exclusive_zone": 24,
+              "outputs": "all",
+              "layout": {"start": [{"type": "widget", "id": "clock"}], "center": [], "end": []}
+            }
+          ]
+        ]
+      ],
+      "valid": false
+    },
+    {
+      "name": "bars-empty-list-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/bars", []]],
+      "valid": false
+    },
+    {
+      "name": "bars-duplicate-id-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        [
+          "set",
+          "/bars",
+          [
+            {
+              "id": "same-bar",
+              "edge": "top",
+              "height": 24,
+              "exclusive_zone": 24,
+              "outputs": "all",
+              "layout": {"start": [{"type": "widget", "id": "clock"}], "center": [], "end": []}
+            },
+            {
+              "id": "same-bar",
+              "edge": "bottom",
+              "height": 40,
+              "exclusive_zone": 40,
+              "outputs": "primary",
+              "layout": {"start": [{"type": "widget", "id": "launcher"}], "center": [], "end": []}
+            }
+          ]
+        ]
+      ],
+      "valid": false
+    },
+    {
+      "name": "bars-bad-edge-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        [
+          "set",
+          "/bars",
+          [
+            {
+              "id": "bad-edge",
+              "edge": "center",
+              "height": 24,
+              "exclusive_zone": 24,
+              "outputs": "all",
+              "layout": {"start": [{"type": "widget", "id": "clock"}], "center": [], "end": []}
+            }
+          ]
+        ]
+      ],
+      "valid": false
+    },
+    {
+      "name": "bars-bad-outputs-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        [
+          "set",
+          "/bars",
+          [
+            {
+              "id": "bad-out",
+              "edge": "top",
+              "height": 24,
+              "exclusive_zone": 24,
+              "outputs": "secondary",
+              "layout": {"start": [{"type": "widget", "id": "clock"}], "center": [], "end": []}
+            }
+          ]
+        ]
+      ],
+      "valid": false
+    },
+    {
+      "name": "bars-empty-layout-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        [
+          "set",
+          "/bars",
+          [
+            {
+              "id": "empty-bar",
+              "edge": "top",
+              "height": 24,
+              "exclusive_zone": 24,
+              "outputs": "all",
+              "layout": {"start": [], "center": [], "end": []}
+            }
+          ]
+        ]
+      ],
+      "valid": false
     }
   ]
 }
