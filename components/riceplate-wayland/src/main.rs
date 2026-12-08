@@ -12205,7 +12205,7 @@ impl RicePlate {
         };
         if let Some(card) = card
             .as_mut()
-            .filter(|c| c.kind == luna_popups::Kind::Volume)
+            .filter(|c| luna_popups::has_brightness(c.kind))
         {
             card.brightness = brightness::read_level();
         }
@@ -12350,7 +12350,7 @@ impl RicePlate {
         if let Some(card) = self
             .luna_card
             .as_mut()
-            .filter(|c| c.kind == luna_popups::Kind::Volume)
+            .filter(|c| luna_popups::has_brightness(c.kind))
         {
             if !own_write && !card.dragging_brightness {
                 card.brightness = Some(level);
@@ -12392,7 +12392,7 @@ impl RicePlate {
         if let Some(card) = self
             .luna_card
             .as_mut()
-            .filter(|c| c.kind == luna_popups::Kind::Volume)
+            .filter(|c| luna_popups::has_brightness(c.kind))
         {
             card.brightness_error = !ok;
             if idle && !card.dragging_brightness {
@@ -12829,13 +12829,13 @@ impl RicePlate {
                         }
                     }
                     Hit::Brightness(level) => {
-                        let enabled = self
+                        let row = self
                             .tray_menu_state
                             .rows()
-                            .get(1)
-                            .is_some_and(|row| row.id == luna_popups::ID_BRIGHT && row.enabled);
-                        if enabled {
-                            self.tray_menu_state.selected = 1;
+                            .iter()
+                            .position(|row| row.id == luna_popups::ID_BRIGHT && row.enabled);
+                        if let Some(row) = row {
+                            self.tray_menu_state.selected = row;
                             if let Some(card) = self.luna_card.as_mut() {
                                 card.dragging_brightness = true;
                             }
@@ -12862,7 +12862,8 @@ impl RicePlate {
                     .as_ref()
                     .is_some_and(|c| c.dragging_brightness);
                 if dragging_brightness {
-                    self.set_brightness_from_card(luna_popups::brightness_slider_value(position.1));
+                    let level = luna_popups::brightness_drag_value(kind, position.0, position.1);
+                    self.set_brightness_from_card(level);
                 } else if dragging {
                     self.set_volume_from_card(luna_popups::slider_value(position.1));
                 } else if let Hit::Row(index) = hit {
@@ -12924,7 +12925,20 @@ impl RicePlate {
                         luna_popups::scroll_first(first, steps as isize, networks);
                     self.redraw_tray_popup();
                 }
-                luna_popups::Kind::Power => {}
+                luna_popups::Kind::Power => {
+                    if matches!(hit, Hit::Brightness(_)) {
+                        let current = self.luna_card.as_ref().and_then(|c| c.shown_brightness());
+                        if let Some(next) = current.and_then(|c| {
+                            luna_popups::brightness_wheel_value(
+                                c,
+                                vertical.discrete,
+                                vertical.absolute,
+                            )
+                        }) {
+                            self.set_brightness_from_card(next);
+                        }
+                    }
+                }
             },
             _ => {}
         }
@@ -13019,7 +13033,34 @@ impl RicePlate {
                 self.redraw_tray_popup();
                 true
             }
-            Kind::Power | Kind::Bluetooth | Kind::Notifications => false,
+            Kind::Power => {
+                let on_brightness = self
+                    .tray_menu_state
+                    .rows()
+                    .get(self.tray_menu_state.selected)
+                    .is_some_and(|row| row.id == luna_popups::ID_BRIGHT && row.enabled);
+                let slider_key = match key {
+                    Keysym::Right => SliderKey::Up,
+                    Keysym::Left => SliderKey::Down,
+                    Keysym::Prior => SliderKey::PageUp,
+                    Keysym::Next => SliderKey::PageDown,
+                    Keysym::Home => SliderKey::Home,
+                    Keysym::End => SliderKey::End,
+                    _ => return false,
+                };
+                if !on_brightness {
+                    return false;
+                }
+                let current = self.luna_card.as_ref().and_then(|c| c.shown_brightness());
+                if let Some(current) = current {
+                    let next = luna_popups::brightness_value(current, slider_key);
+                    if next != current {
+                        self.set_brightness_from_card(next);
+                    }
+                }
+                true
+            }
+            Kind::Bluetooth | Kind::Notifications => false,
         }
     }
 

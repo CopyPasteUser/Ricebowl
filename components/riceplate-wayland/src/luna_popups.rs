@@ -141,6 +141,29 @@ fn power_bright_rect(card: Rect) -> Rect {
     Rect::new(card.x + 12, card.y + 114, card.w - 24, 22)
 }
 
+/// The cards that carry a brightness slider. Every place that reads, shows or
+/// changes the level asks this, so no card can show a slider that is not fed.
+pub fn has_brightness(kind: Kind) -> bool {
+    matches!(kind, Kind::Volume | Kind::Power)
+}
+
+/// The Power Meter slider is horizontal.
+fn power_bright_value(x: f64) -> u16 {
+    let bright = power_bright_rect(card_rect(Kind::Power));
+    let left = f64::from(bright.x + 6);
+    let right = f64::from(bright.x + bright.w - 6);
+    let frac = ((x - left) / (right - left)).clamp(0.0, 1.0);
+    ((frac * 100.0).round() as u16).max(brightness::MIN_PERCENT)
+}
+
+/// Level under a dragged pointer, following that card's slider direction.
+pub fn brightness_drag_value(kind: Kind, x: f64, y: f64) -> u16 {
+    match kind {
+        Kind::Power => power_bright_value(x),
+        _ => brightness_slider_value(y),
+    }
+}
+
 fn sink_rect(index: usize) -> Rect {
     let card = card_rect(Kind::Volume);
     Rect::new(
@@ -1264,10 +1287,7 @@ pub fn hit(kind: Kind, rows: usize, first: usize, x: f64, y: f64) -> Hit {
             let bright = power_bright_rect(card);
             let link = Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22);
             if bright.contains(x, y) {
-                let left = f64::from(bright.x + 6);
-                let right = f64::from(bright.x + bright.w - 6);
-                let frac = ((x - left) / (right - left)).clamp(0.0, 1.0);
-                Hit::Brightness(((frac * 100.0).round() as u16).max(brightness::MIN_PERCENT))
+                Hit::Brightness(power_bright_value(x))
             } else if link.contains(x, y) && rows > 0 {
                 Hit::Row(rows - 1)
             } else {
@@ -2545,6 +2565,28 @@ mod tests {
         card.sink_pending = None;
         card.sink_error = Some("Audio service refused the change".into());
         assert!(sink_status_text(&card).unwrap().contains("refused"));
+    }
+
+    #[test]
+    fn both_brightness_sliders_are_fed_and_drag_along_their_own_axis() {
+        assert!(has_brightness(Kind::Volume) && has_brightness(Kind::Power));
+        for kind in [Kind::Network, Kind::Bluetooth, Kind::Notifications] {
+            assert!(!has_brightness(kind));
+        }
+        let bar = power_bright_rect(card_rect(Kind::Power));
+        let (left, right) = (f64::from(bar.x + 6), f64::from(bar.x + bar.w - 6));
+        let middle = (left + right) / 2.0;
+        // Power Meter: left to right; the pointer's height does not matter.
+        for y in [0.0, f64::from(bar.y), 500.0] {
+            assert_eq!(brightness_drag_value(Kind::Power, left, y), 1);
+            assert_eq!(brightness_drag_value(Kind::Power, middle, y), 50);
+            assert_eq!(brightness_drag_value(Kind::Power, right + 50.0, y), 100);
+        }
+        // Volume card: its vertical slider, unchanged.
+        assert_eq!(
+            brightness_drag_value(Kind::Volume, 3.0, 90.0),
+            brightness_slider_value(90.0)
+        );
     }
 
     #[test]

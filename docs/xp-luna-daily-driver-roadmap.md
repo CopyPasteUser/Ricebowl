@@ -481,6 +481,12 @@ Status (lane R):
   tests.test_measure_luna_perf tests.test_measure_luna_startup` (24 pass), `cargo +1.88.0
   clippy --example luna_latency_probe` and `rustfmt --check` clean.
 
+* 2026-12-08 **Power Meter brightness slider works (owner report: always "N/A").**
+  Only the volume card was ever given the backlight level, and its click, drag, wheel,
+  key and update paths were volume-only too. Both cards now share one rule; the Power
+  Meter slider drags horizontally. The earlier unit test set the level by hand, so it
+  could not see this. Seen in a private session with a simulated backlight (open, click,
+  drag, wheel, arrows, outside change); not yet seen by the owner on the real panel.
 * 2026-12-07 **Quick Launch is the user's list (owner request).** Right-click (or the
   Menu key) on a Quick Launch button opens, moves, removes or restores the defaults; on
   a Start or search application it pins to Start or adds to Quick Launch; on a task
