@@ -68,6 +68,12 @@ LABWC_THEMERC_KEYS = LABWC_071_THEMERC_KEYS & LABWC_072_THEMERC_KEYS
 LUNA_THEME_NAME = "RiceBowl-Luna"
 LUNA_THEME_SOURCE = (Path(__file__).resolve().parents[2] / "assets/themes"
                      / LUNA_THEME_NAME / "openbox-3")
+MERIDIAN_THEME_NAME = "RiceBowl-Meridian"
+MERIDIAN_DARK_THEME_NAME = "RiceBowl-Meridian-Dark"
+MERIDIAN_THEME_SOURCE = (Path(__file__).resolve().parents[2] / "assets/themes"
+                         / MERIDIAN_THEME_NAME / "openbox-3")
+MERIDIAN_DARK_THEME_SOURCE = (Path(__file__).resolve().parents[2] / "assets/themes"
+                              / MERIDIAN_DARK_THEME_NAME / "openbox-3")
 # labwc 0.7.x button file schema "BUTTON[_toggled][_hover]-{active,inactive}.png"
 # (theme.c load_buttons). There is no pressed state; SVG is not used because
 # the pinned 0.7.2 build has librsvg disabled.
@@ -126,6 +132,87 @@ def luna_themerc() -> str:
     return "\n".join(lines) + "\n"
 
 
+MERIDIAN_TITLEBAR_HEIGHT = 28
+MERIDIAN_CORNER_RADIUS = 10
+MERIDIAN_TITLE_FONT = "Inter,Liberation Sans,DejaVu Sans"
+MERIDIAN_LIGHT_THEMERC_VALUES = (
+    ("border.width", "1"),
+    ("titlebar.height", str(MERIDIAN_TITLEBAR_HEIGHT)),
+    ("window.active.title.bg.color", "#eceff4"),
+    ("window.inactive.title.bg.color", "#f4f6f9"),
+    ("window.active.border.color", "#c5ced9"),
+    ("window.inactive.border.color", "#d6dde6"),
+    ("window.active.label.text.color", "#1c222b"),
+    ("window.inactive.label.text.color", "#6f7a8a"),
+    ("window.label.text.justify", "Center"),
+    ("window.active.button.unpressed.image.color", "#5b6676"),
+    ("window.inactive.button.unpressed.image.color", "#9aa4b2"),
+    ("menu.items.bg.color", "#f5f7fa"),
+    ("menu.items.text.color", "#1c222b"),
+    ("menu.items.active.bg.color", "#2b6ef2"),
+    ("menu.items.active.text.color", "#ffffff"),
+    ("menu.items.padding.x", "12"),
+    ("menu.items.padding.y", "5"),
+    ("menu.separator.color", "#d5dce5"),
+    ("menu.width.min", "180"),
+    ("osd.bg.color", "#f5f7fa"),
+    ("osd.border.color", "#c5ced9"),
+    ("osd.border.width", "1"),
+    ("osd.label.text.color", "#1c222b"),
+    ("osd.window-switcher.width", "440"),
+    ("osd.window-switcher.padding", "8"),
+    ("osd.window-switcher.item.padding.x", "10"),
+    ("osd.window-switcher.item.padding.y", "6"),
+    ("osd.window-switcher.item.active.border.width", "2"),
+)
+MERIDIAN_DARK_THEMERC_VALUES = (
+    ("border.width", "1"),
+    ("titlebar.height", str(MERIDIAN_TITLEBAR_HEIGHT)),
+    ("window.active.title.bg.color", "#282f3b"),
+    ("window.inactive.title.bg.color", "#212630"),
+    ("window.active.border.color", "#424c5e"),
+    ("window.inactive.border.color", "#323a48"),
+    ("window.active.label.text.color", "#eef2f7"),
+    ("window.inactive.label.text.color", "#8b96a8"),
+    ("window.label.text.justify", "Center"),
+    ("window.active.button.unpressed.image.color", "#aeb8c7"),
+    ("window.inactive.button.unpressed.image.color", "#626d7f"),
+    ("menu.items.bg.color", "#252b36"),
+    ("menu.items.text.color", "#eef2f7"),
+    ("menu.items.active.bg.color", "#3a7ff5"),
+    ("menu.items.active.text.color", "#ffffff"),
+    ("menu.items.padding.x", "12"),
+    ("menu.items.padding.y", "5"),
+    ("menu.separator.color", "#3c4657"),
+    ("menu.width.min", "180"),
+    ("osd.bg.color", "#252b36"),
+    ("osd.border.color", "#424c5e"),
+    ("osd.border.width", "1"),
+    ("osd.label.text.color", "#eef2f7"),
+    ("osd.window-switcher.width", "440"),
+    ("osd.window-switcher.padding", "8"),
+    ("osd.window-switcher.item.padding.x", "10"),
+    ("osd.window-switcher.item.padding.y", "6"),
+    ("osd.window-switcher.item.active.border.width", "2"),
+)
+
+
+def meridian_themerc(*, dark: bool = False) -> str:
+    """Private Meridian labwc 0.7.x themerc (LABWC_THEMERC_KEYS only)."""
+    label = "Dark" if dark else "Light"
+    values = MERIDIAN_DARK_THEMERC_VALUES if dark else MERIDIAN_LIGHT_THEMERC_VALUES
+    lines = [
+        f"# RiceBowl Meridian ({label}): original, private labwc 0.7.x window chrome.",
+        "# Traffic-light button images sit on the right under labwc 0.7.x (see roadmap §4).",
+    ]
+    lines += [f"{key}: {value}" for key, value in values]
+    return "\n".join(lines) + "\n"
+
+
+def uses_meridian_theme(recipe: PanelRecipe | None) -> bool:
+    return recipe is not None and recipe.has_feature("window_chrome.meridian")
+
+
 def themerc_keys(text: str) -> list[str]:
     """Keys exactly as labwc's parse_config_line() reads them."""
     keys = []
@@ -141,13 +228,15 @@ def uses_luna_theme(recipe: PanelRecipe | None) -> bool:
             and recipe.menu_presentation == "columns" and recipe.menu_palette is not None)
 
 
-def labwc_chrome(recipe: PanelRecipe) -> str | None:
-    """Use matching compositor chrome for explicit two-column menu rices.
+def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False) -> str | None:
+    """Use matching compositor chrome for Meridian and explicit two-column rices.
 
     Existing tabs/sidebar recipes retain labwc's usual theme. The palette has
     already been validated as six-digit hexadecimal colors by recipe parsing.
     Client-side decorated GTK/Qt windows remain outside labwc's control.
     """
+    if uses_meridian_theme(recipe):
+        return meridian_themerc(dark=dark)
     palette = recipe.menu_palette
     if recipe.menu_presentation != "columns" or palette is None:
         return None
@@ -216,21 +305,44 @@ def without_luna_rc(source: str) -> str:
     return ET.tostring(root, encoding="unicode") if removed else source
 
 
-def labwc_rc(base: str, recipe: PanelRecipe | None) -> str:
+def _meridian_rc_elements(*, dark: bool = False) -> tuple[ET.Element, ET.Element, ET.Element]:
+    theme = ET.Element("theme")
+    ET.SubElement(theme, "name").text = (MERIDIAN_DARK_THEME_NAME if dark else MERIDIAN_THEME_NAME)
+    ET.SubElement(theme, "cornerRadius").text = str(MERIDIAN_CORNER_RADIUS)
+    for place, size, weight in (("ActiveWindow", "10", "semibold"),
+                                ("InactiveWindow", "10", "normal"),
+                                ("MenuItem", "10", "normal"), ("OSD", "10", "normal")):
+        font = ET.SubElement(theme, "font", place=place)
+        ET.SubElement(font, "name").text = MERIDIAN_TITLE_FONT
+        ET.SubElement(font, "size").text = size
+        ET.SubElement(font, "slant").text = "normal"
+        ET.SubElement(font, "weight").text = weight
+    switcher = ET.Element("windowSwitcher", show="yes", preview="yes", outlines="yes")
+    fields = ET.SubElement(switcher, "fields")
+    ET.SubElement(fields, "field", content="title", width="100%")
+    core = ET.Element("core")
+    ET.SubElement(core, "decoration").text = "server"
+    return theme, switcher, core
+
+
+def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> str:
     """Compile the rice's labwc <theme>/<windowSwitcher>/<core> into a private rc.
 
-    Every rice but XP Luna gets ``base`` back byte for byte, so switching
-    away from Luna (or rolling back) restores the earlier rc exactly.
+    Every rice without a dedicated compositor theme gets ``base`` back byte for
+    byte, so switching away restores the earlier rc exactly.
     """
-    if not uses_luna_theme(recipe):
+    if uses_luna_theme(recipe):
+        theme, switcher, core = _luna_rc_elements()
+    elif uses_meridian_theme(recipe):
+        theme, switcher, core = _meridian_rc_elements(dark=dark)
+    else:
         return base
     root = _rc_root(base)
     for child in list(root):
         if child.tag in ("theme", "windowSwitcher", "core"):
             # A disposable RiceBowl copy of resources/labwc/rc.xml, never
-            # the user's ~/.config/labwc; Luna owns these sections.
+            # the user's ~/.config/labwc; the rice owns these sections.
             root.remove(child)
-    theme, switcher, core = _luna_rc_elements()
     root.insert(0, core)
     root.insert(0, switcher)
     root.insert(0, theme)
@@ -386,4 +498,41 @@ def write_luna_lock_backdrop(target: Path, width: int = 320, height: int = 180) 
 
 def private_theme_installed(config: Path) -> bool:
     target = private_data_dir(config) / "themes" / LUNA_THEME_NAME / "openbox-3"
+    return all((target / name).is_file() for name in LUNA_THEME_FILES)
+
+
+def install_private_meridian_theme(config: Path, *, dark: bool = False,
+                                   source: Path | None = None) -> Path:
+    """Copy a reviewed Meridian labwc theme into ``<config>/share/themes`` (owner-only)."""
+    theme_name = MERIDIAN_DARK_THEME_NAME if dark else MERIDIAN_THEME_NAME
+    if source is None:
+        source = MERIDIAN_DARK_THEME_SOURCE if dark else MERIDIAN_THEME_SOURCE
+    share = private_data_dir(config)
+    target = share / "themes" / theme_name / "openbox-3"
+    for directory in (share, share / "themes", target.parent, target):
+        try:
+            directory.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+        info = os.lstat(directory)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+            raise OSError(f"Unsafe private Meridian theme directory: {directory}")
+    for name in LUNA_THEME_FILES:
+        origin = source / name
+        info = os.lstat(origin)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_THEME_FILE:
+            raise OSError(f"Meridian theme file is not a bounded regular file: {name}")
+        temporary = target / f".{name}.tmp"
+        temporary.unlink(missing_ok=True)
+        with origin.open("rb") as reader, os.fdopen(os.open(
+                temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600),
+                "wb") as writer:
+            shutil.copyfileobj(reader, writer)
+        os.replace(temporary, target / name)
+    return target
+
+
+def private_meridian_theme_installed(config: Path, *, dark: bool = False) -> bool:
+    theme_name = MERIDIAN_DARK_THEME_NAME if dark else MERIDIAN_THEME_NAME
+    target = private_data_dir(config) / "themes" / theme_name / "openbox-3"
     return all((target / name).is_file() for name in LUNA_THEME_FILES)

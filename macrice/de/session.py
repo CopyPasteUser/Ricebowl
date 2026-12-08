@@ -222,7 +222,9 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
         window_chrome.private_data_dir(directory).mkdir(mode=0o700)
         if recipe is not None:
             (directory / "menu.xml").write_text(labwc_menu(recipe, nested=nested), encoding="utf-8")
-            chrome = window_chrome.labwc_chrome(recipe)
+            from . import meridian_appearance
+            meridian_dark = meridian_appearance.prefers_dark(recipe)
+            chrome = window_chrome.labwc_chrome(recipe, dark=meridian_dark)
             if chrome is not None:
                 _atomic_labwc_text(directory / "themerc-override", chrome)
         if preferences is not None:
@@ -235,6 +237,11 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
         if window_chrome.uses_luna_theme(recipe):
             _install_luna_theme(directory)
             _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe))
+        elif window_chrome.uses_meridian_theme(recipe):
+            from . import meridian_appearance
+            meridian_dark = meridian_appearance.prefers_dark(recipe)
+            _install_meridian_themes(directory)
+            _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe, dark=meridian_dark))
         if native_luna_hotkeys and recipe is not None and recipe.has_feature("hotkeys.luna"):
             from . import luna_hotkeys
             _atomic_labwc_text(rc, luna_hotkeys.render(rc.read_text(encoding="utf-8"), True,
@@ -258,6 +265,17 @@ def _install_luna_theme(directory: Path) -> None:
     except OSError as error:
         print(f"RiceBowl: Luna window buttons unavailable, using labwc glyphs: {error}",
               file=sys.stderr)
+
+
+def _install_meridian_themes(directory: Path) -> None:
+    """Copy the Meridian light/dark labwc themes privately; degrade honestly if broken."""
+    from . import window_chrome
+    for dark in (False, True):
+        try:
+            window_chrome.install_private_meridian_theme(directory, dark=dark)
+        except OSError as error:
+            print(f"RiceBowl: Meridian window buttons unavailable, using labwc glyphs: {error}",
+                  file=sys.stderr)
 
 
 def _cleanup_labwc_config(env: Mapping[str, str]) -> None:
@@ -525,8 +543,10 @@ def start(
     # Session-only Luna app appearance (GTK/icons/cursor/font/Qt) for labwc
     # and every child; any other rice restores the pre-Luna variables, e.g.
     # for a nested preview started from inside a Luna session.
-    from . import luna_appearance
+    from . import luna_appearance, meridian_appearance
     env = luna_appearance.environment(env, luna_appearance.prepare(
+        config, loaded_recipe, env, which=which))
+    env = meridian_appearance.environment(env, meridian_appearance.prepare(
         config, loaded_recipe, env, which=which))
     try:
         riceprofile.ProfileSession.prepare(config, env, loaded_recipe or load("classic"), which=which)
@@ -1017,14 +1037,18 @@ class _LiveSwitch:
                 (directory / name).write_text(content, encoding="utf-8")
             command = [binary, "--config", str(directory / "config.jsonc"),
                        "--style", str(directory / "style.css")]
-        from . import luna_appearance
+        from . import luna_appearance, meridian_appearance
         # The panel (and every app it launches) follows the rice it shows:
-        # Luna gets its private appearance, any other rice the pre-Luna
-        # variables back. labwc's own environment cannot be changed live.
+        # Luna/Meridian get their private appearance, any other rice restores
+        # the originals. labwc's own environment cannot be changed live.
         spawn_env = luna_appearance.environment(
             {**self.env, "RICEBOWL_DE_RECIPE": recipes.native_token(token)},
             luna_appearance.prepare(Path(self.env["RICEBOWL_DE_SESSION_CONFIG"]), recipe,
                                     self.env, which=self.which))
+        spawn_env = meridian_appearance.environment(
+            spawn_env,
+            meridian_appearance.prepare(Path(self.env["RICEBOWL_DE_SESSION_CONFIG"]), recipe,
+                                        spawn_env, which=self.which))
         if not native:
             # XFCE/X11 may export GDK_BACKEND=x11. Waybar is a Wayland-only
             # layer-shell client; scope the override to this child process.
@@ -1186,12 +1210,15 @@ class _LiveSwitch:
             new_menu = (recipes.labwc_menu(recipe, nested=self.nested) if recipe.menu is not None else
                         (resources() / "labwc/menu.xml").read_text(encoding="utf-8"))
             old_menu = self.menu.read_text(encoding="utf-8")
-            new_chrome = window_chrome.labwc_chrome(recipe)
+            from . import meridian_appearance
+            meridian_dark = meridian_appearance.prefers_dark(recipe, self.env)
+            new_chrome = window_chrome.labwc_chrome(recipe, dark=meridian_dark)
             old_chrome = self.chrome.read_text(encoding="utf-8") if self.chrome.exists() else None
             self._refresh_base_rc()
             old_rc = (self.rc.read_text(encoding="utf-8")
                       if self._base_rc is not None else None)
-            new_rc = (luna_hotkeys.render(window_chrome.labwc_rc(self._base_rc, recipe),
+            new_rc = (luna_hotkeys.render(
+                window_chrome.labwc_rc(self._base_rc, recipe, dark=meridian_dark),
                 self.mode == "native" and not self.fallback and not self.nested
                 and recipe.has_feature("hotkeys.luna"), power_button=_power_button())
                 if self._base_rc is not None else None)
@@ -1200,6 +1227,10 @@ class _LiveSwitch:
                 # Additive and private: an unused theme dir is harmless if
                 # this switch later fails, so it needs no rollback.
                 _install_luna_theme(self.menu.parent)
+            if (window_chrome.uses_meridian_theme(recipe)
+                    and not window_chrome.private_meridian_theme_installed(
+                        self.menu.parent, dark=meridian_dark)):
+                _install_meridian_themes(self.menu.parent)
             old_digest = self.active_digest
             prepared_profiles = self.profile.preflight(recipe) if self.profile else {}
             selection_before = recipes._selection_snapshot() if not self.nested else None

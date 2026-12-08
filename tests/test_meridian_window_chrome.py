@@ -1,0 +1,111 @@
+"""M2-4: Meridian labwc 0.7.x window chrome and private GTK CSD decoration layout."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from macrice.de import meridian_appearance, recipes, window_chrome
+from macrice.de.window_chrome import (
+    LABWC_THEMERC_KEYS,
+    MERIDIAN_CORNER_RADIUS,
+    MERIDIAN_DARK_THEME_NAME,
+    MERIDIAN_DARK_THEME_SOURCE,
+    MERIDIAN_THEME_NAME,
+    MERIDIAN_THEME_SOURCE,
+    labwc_chrome,
+    labwc_rc,
+    meridian_themerc,
+    themerc_keys,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE_RC = (ROOT / "macrice/de/resources/labwc/rc.xml").read_text(encoding="utf-8")
+
+
+class MeridianWindowChromeTests(unittest.TestCase):
+    def _meridian(self):
+        return recipes.load("meridian")
+
+    def test_meridian_themerc_uses_only_shared_labwc_071_072_keys(self):
+        meridian = self._meridian()
+        for dark, tracked in ((False, MERIDIAN_THEME_SOURCE), (True, MERIDIAN_DARK_THEME_SOURCE)):
+            with self.subTest(dark=dark):
+                text = labwc_chrome(meridian, dark=dark)
+                self.assertEqual(text, meridian_themerc(dark=dark))
+                self.assertEqual((tracked / "themerc").read_text(encoding="utf-8"), text)
+                keys = themerc_keys(text)
+                self.assertTrue(keys)
+                self.assertEqual([k for k in keys if k not in LABWC_THEMERC_KEYS], [])
+                self.assertEqual(len(keys), len(set(keys)))
+                self.assertIn("window.label.text.justify: Center", text)
+
+    def test_meridian_rc_sets_inter_font_corner_radius_10_and_theme_name(self):
+        meridian = self._meridian()
+        for dark, expected_name in ((False, MERIDIAN_THEME_NAME), (True, MERIDIAN_DARK_THEME_NAME)):
+            with self.subTest(dark=dark):
+                root = ET.fromstring(labwc_rc(BASE_RC, meridian, dark=dark))
+                self.assertEqual(root.findtext("theme/name"), expected_name)
+                self.assertEqual(root.findtext("theme/cornerRadius"), str(MERIDIAN_CORNER_RADIUS))
+                fonts = {f.get("place"): f for f in root.findall("theme/font")}
+                self.assertEqual(set(fonts), {"ActiveWindow", "InactiveWindow", "MenuItem", "OSD"})
+                self.assertTrue(fonts["ActiveWindow"].findtext("name").startswith("Inter,"))
+                self.assertIn("Liberation Sans", fonts["ActiveWindow"].findtext("name"))
+                self.assertEqual(root.findtext("core/decoration"), "server")
+
+    def test_luna_and_classic_rc_stay_unchanged(self):
+        luna = recipes.load("xp-luna-columns")
+        classic = recipes.load("classic")
+        self.assertIs(labwc_rc(BASE_RC, classic), BASE_RC)
+        luna_root = ET.fromstring(labwc_rc(BASE_RC, luna))
+        self.assertEqual(luna_root.findtext("theme/name"), window_chrome.LUNA_THEME_NAME)
+        self.assertEqual(luna_root.findtext("theme/cornerRadius"), str(window_chrome.LUNA_CORNER_RADIUS))
+
+    def test_install_private_meridian_theme_copies_bounded_files_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "ricebowl-labwc-test"
+            config.mkdir(mode=0o700)
+            for dark in (False, True):
+                window_chrome.install_private_meridian_theme(config, dark=dark)
+                self.assertTrue(window_chrome.private_meridian_theme_installed(config, dark=dark))
+
+    def test_private_gtk_csd_layout_never_touches_home_config_and_restores_env(self):
+        meridian = self._meridian()
+        luna = recipes.load("xp-luna-columns")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            home.mkdir(mode=0o700)
+            config = root / "runtime/ricebowl-labwc-test"
+            config.mkdir(parents=True, mode=0o700)
+            base_env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_CONFIG_DIRS": "/etc/xdg",
+            }
+            # Non-Meridian recipes produce empty overrides and write nothing.
+            self.assertEqual(meridian_appearance.prepare(config, luna, base_env), {})
+            self.assertFalse((config / "meridian-gtk").exists())
+
+            overrides = meridian_appearance.prepare(config, meridian, base_env, dark=False)
+            self.assertIn("XDG_CONFIG_DIRS", overrides)
+            self.assertTrue(overrides["XDG_CONFIG_DIRS"].startswith(str(config / "meridian-gtk") + ":"))
+            for subdir in ("gtk-3.0", "gtk-4.0"):
+                ini = (config / "meridian-gtk" / subdir / "settings.ini").read_text(encoding="utf-8")
+                self.assertIn("gtk-decoration-layout=close,minimize,maximize:", ini)
+            # Never writes ~/.config/gtk-*
+            self.assertFalse((home / ".config/gtk-3.0").exists())
+            self.assertFalse((home / ".config/gtk-4.0").exists())
+
+            # Switching back to another rice restores the original env exactly.
+            applied = meridian_appearance.environment(base_env, overrides)
+            self.assertIn(meridian_appearance.BASE_KEY, applied)
+            restored = meridian_appearance.environment(applied, {})
+            self.assertEqual(restored, base_env)
+
+
+if __name__ == "__main__":
+    unittest.main()

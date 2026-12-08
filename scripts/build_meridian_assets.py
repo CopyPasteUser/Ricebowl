@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter  # noqa: E402
+from macrice.de.window_chrome import meridian_themerc  # noqa: E402
 
 WALLPAPER_DIR = ROOT / "assets/wallpapers"
 GLYPH_DIR = ROOT / "assets/status/meridian"
@@ -47,70 +48,8 @@ BUTTON_IMAGES = tuple(
     for state in ("active", "inactive")
 )
 
-# Strictly LABWC_THEMERC_KEYS (understood by both labwc 0.7.1 and 0.7.2).
-MERIDIAN_LIGHT_THEMERC = """# RiceBowl Meridian (Light): original, private labwc 0.7.x window chrome.
-# Traffic-light button images sit on the right under labwc 0.7.x (see roadmap §4).
-border.width: 1
-titlebar.height: 28
-window.active.title.bg.color: #eceff4
-window.inactive.title.bg.color: #f4f6f9
-window.active.border.color: #c5ced9
-window.inactive.border.color: #d6dde6
-window.active.label.text.color: #1c222b
-window.inactive.label.text.color: #6f7a8a
-window.label.text.justify: Center
-window.active.button.unpressed.image.color: #5b6676
-window.inactive.button.unpressed.image.color: #9aa4b2
-menu.items.bg.color: #f5f7fa
-menu.items.text.color: #1c222b
-menu.items.active.bg.color: #2b6ef2
-menu.items.active.text.color: #ffffff
-menu.items.padding.x: 12
-menu.items.padding.y: 5
-menu.separator.color: #d5dce5
-menu.width.min: 180
-osd.bg.color: #f5f7fa
-osd.border.color: #c5ced9
-osd.border.width: 1
-osd.label.text.color: #1c222b
-osd.window-switcher.width: 440
-osd.window-switcher.padding: 8
-osd.window-switcher.item.padding.x: 10
-osd.window-switcher.item.padding.y: 6
-osd.window-switcher.item.active.border.width: 2
-"""
-
-MERIDIAN_DARK_THEMERC = """# RiceBowl Meridian (Dark): original, private labwc 0.7.x window chrome.
-# Traffic-light button images sit on the right under labwc 0.7.x (see roadmap §4).
-border.width: 1
-titlebar.height: 28
-window.active.title.bg.color: #282f3b
-window.inactive.title.bg.color: #212630
-window.active.border.color: #424c5e
-window.inactive.border.color: #323a48
-window.active.label.text.color: #eef2f7
-window.inactive.label.text.color: #8b96a8
-window.label.text.justify: Center
-window.active.button.unpressed.image.color: #aeb8c7
-window.inactive.button.unpressed.image.color: #626d7f
-menu.items.bg.color: #252b36
-menu.items.text.color: #eef2f7
-menu.items.active.bg.color: #3a7ff5
-menu.items.active.text.color: #ffffff
-menu.items.padding.x: 12
-menu.items.padding.y: 5
-menu.separator.color: #3c4657
-menu.width.min: 180
-osd.bg.color: #252b36
-osd.border.color: #424c5e
-osd.border.width: 1
-osd.label.text.color: #eef2f7
-osd.window-switcher.width: 440
-osd.window-switcher.padding: 8
-osd.window-switcher.item.padding.x: 10
-osd.window-switcher.item.padding.y: 6
-osd.window-switcher.item.active.border.width: 2
-"""
+MERIDIAN_LIGHT_THEMERC = meridian_themerc(dark=False)
+MERIDIAN_DARK_THEMERC = meridian_themerc(dark=True)
 
 
 def _lerp_rgb(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
