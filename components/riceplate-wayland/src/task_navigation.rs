@@ -1,7 +1,7 @@
 //! Pure keyboard navigation for a panel with a launcher and grouped windows.
 //! The same model is reused by primary and secondary Wayland panels.
 
-use crate::recipe::{self, PanelStyle, Widget};
+use crate::recipe::{self, Feature, PanelStyle, Widget};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
@@ -39,7 +39,7 @@ fn available(style: &PanelStyle, width: u32, task_count: usize, tray_count: usiz
             {
                 targets.push(Target::Status(item.widget))
             }
-            Widget::Clock if style.id == "xp-luna-columns" => targets.push(Target::Clock),
+            Widget::Clock if style.has(Feature::ClockLunaFormat) => targets.push(Target::Clock),
             _ => {}
         }
     }

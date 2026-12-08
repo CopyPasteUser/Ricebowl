@@ -599,7 +599,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     // Reading the owner-private setting is optional and confined to Luna.
     // Other rices always retain the exact existing 24-hour clock behavior.
-    let mut clock_format = if recipe.id == "xp-luna-columns" {
+    let mut clock_format = if recipe.has(Feature::ClockLunaFormat) {
         luna_clock::load()
     } else {
         luna_clock::ClockFormat::Hour24
@@ -7585,7 +7585,7 @@ impl RicePlate {
                         base + 2,
                         base,
                         AccessibleRole::Button,
-                        if self.recipe.id == "xp-luna-columns" {
+                        if self.recipe.has(Feature::ClockLunaFormat) {
                             ui_language::tf("Clock {}, open Date and Time", &[&self.clock])
                         } else {
                             ui_language::tf("Clock {}, open calendar", &[&self.clock])
@@ -8781,7 +8781,7 @@ impl RicePlate {
             Target::PanelAction(action) => self.activate_action(&action, qh),
             Target::Task(index) => self.activate_group(index, ActivationSource::Assistive),
             Target::Clock => {
-                if self.recipe.id == "xp-luna-columns" {
+                if self.recipe.has(Feature::ClockLunaFormat) {
                     self.launch_luna_settings("timezone");
                 } else {
                     self.toggle_calendar_for_panel(None, qh);
@@ -9191,7 +9191,7 @@ impl RicePlate {
                     if key == Keysym::Menu {
                         let source = surface.clone();
                         self.open_luna_status_menu(Widget::Clock, &source, qh);
-                    } else if self.recipe.id == "xp-luna-columns" {
+                    } else if self.recipe.has(Feature::ClockLunaFormat) {
                         self.launch_luna_settings("timezone");
                     } else {
                         self.toggle_calendar_for_panel(mirror, qh);
@@ -14303,13 +14303,13 @@ fn paint_panel_pointer(
             Widget::Clock => {
                 // Center the shorter/longer Luna time inside its reserved slot.
                 // The previous 24h 5x8 width remains unchanged for other rices.
-                let label_width = if style.id == "xp-luna-columns" {
+                let label_width = if style.has(Feature::ClockLunaFormat) {
                     rice_text_width(clock, style)
                 } else {
                     40 * style.font_scale
                 };
                 // P2-2: XP keeps the time right-aligned with ~11 px of padding.
-                let left = if style.id == "xp-luna-columns" {
+                let left = if style.has(Feature::ClockLunaFormat) {
                     placed.x + placed.width.saturating_sub(label_width + 11)
                 } else {
                     placed.x + placed.width.saturating_sub(label_width) / 2
@@ -21808,7 +21808,7 @@ impl RicePlate {
                             self.open_luna_status_menu(widget, &event.surface, qh);
                         }
                         Some(Hit::Clock)
-                            if button == BTN_RIGHT && self.recipe.id == "xp-luna-columns" =>
+                            if button == BTN_RIGHT && self.recipe.has(Feature::ClockLunaFormat) =>
                         {
                             self.open_luna_status_menu(Widget::Clock, &event.surface, qh);
                         }
@@ -21875,7 +21875,7 @@ impl RicePlate {
                         }
                         Some(Hit::Clock) => {
                             if button == BTN_LEFT {
-                                if self.recipe.id == "xp-luna-columns" {
+                                if self.recipe.has(Feature::ClockLunaFormat) {
                                     // P2-5 (D-T5): XP shows a date tooltip on hover and opens
                                     // Date and Time Properties on double-click (no Win10 month panel).
                                     if luna_clock_double_click(
