@@ -30,6 +30,8 @@ _BUNDLED_LABELS = {
     "frutiger-future": "Frutiger Future",
     "ten-blue": "Ten Blue",
     "ten-midnight": "Ten Midnight",
+    "meridian-day": "Meridian Day",
+    "meridian-night": "Meridian Night",
 }
 
 

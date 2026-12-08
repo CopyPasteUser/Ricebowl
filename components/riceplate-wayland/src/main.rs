@@ -27,6 +27,7 @@ mod bidi_mirroring;
 mod bluetooth;
 mod brightness;
 mod calendar;
+mod color_scheme;
 mod control_feedback;
 mod desktop_context;
 mod desktop_file_menu;
@@ -683,6 +684,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(selection) = recipe.artwork.as_ref() {
         recipe.native_art = Some(style_art::load(selection, recipe.font_scale)?);
     }
+    let initial_portal_scheme = if let Some(theme) = recipe.theme.as_ref() {
+        let portal = color_scheme::query_portal_scheme();
+        let override_prefs = color_scheme::load_override();
+        let resolved = color_scheme::resolve_scheme(theme.mode, override_prefs.mode, portal);
+        recipe.apply_color_scheme(resolved, override_prefs.accent);
+        portal
+    } else {
+        None
+    };
     let icon_outputs = icon_positions::restore(&mut recipe).unwrap_or_else(|error| {
         eprintln!("RicePlate: ignored invalid saved desktop icon positions: {error}");
         icon_positions::OutputPositions::default()
@@ -1326,6 +1336,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         quick_launch_defaults,
         live_prefs: None,
         live_prefs_dirty: false,
+        portal_scheme: initial_portal_scheme,
+        color_scheme_watcher: None,
         panel_collapsed: initial_panel_collapsed,
         panel_pointer_inside: false,
         task_offset: 0,
@@ -1347,8 +1359,21 @@ fn main() -> Result<(), Box<dyn Error>> {
         let (surface, size) = (menu.surface.wl_surface().clone(), menu.size);
         app.surface_scales.prepare(&surface, size);
     }
-    if app.recipe.has(Feature::TaskbarXpChrome) {
+    if app.recipe.has(Feature::TaskbarXpChrome) || app.recipe.theme.is_some() {
         app.arm_live_prefs(&event_loop.handle());
+    }
+    if app.recipe.theme.is_some() {
+        let (scheme_tx, scheme_rx) = channel::channel::<recipe::ColorScheme>();
+        let scheme_qh = qh.clone();
+        event_loop
+            .handle()
+            .insert_source(scheme_rx, move |event, _, app: &mut RicePlate| {
+                if let channel::Event::Msg(scheme) = event {
+                    app.apply_meridian_scheme(Some(scheme), &scheme_qh);
+                }
+            })?;
+        app.color_scheme_watcher =
+            color_scheme::PortalWatcher::start(move |scheme| scheme_tx.send(scheme).is_ok());
     }
     if let Some(watcher) = app.file_watcher.as_ref() {
         if let Err(error) = register_file_watch(&event_loop.handle(), watcher) {
@@ -1844,6 +1869,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.reload_keyboard_state();
             app.reload_touch_prefs();
             app.apply_luna_options(luna_taskbar::load(), clock_format, &qh);
+            app.reload_meridian_appearance(&qh);
         }
         if std::mem::take(&mut app.panel_ring_stale) {
             app.request_redraw(&qh);
@@ -1989,7 +2015,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 bridge.sync(model);
             }
         }
-        if app.live_prefs.is_none() && app.recipe.has(Feature::TaskbarXpChrome) {
+        if app.live_prefs.is_none()
+            && (app.recipe.has(Feature::TaskbarXpChrome) || app.recipe.theme.is_some())
+        {
             // The private settings directory may be created after login.
             app.arm_live_prefs(&event_loop.handle());
             if app.live_prefs.is_some() {
@@ -2756,6 +2784,8 @@ struct RicePlate {
     quick_launch_defaults: Vec<String>,
     live_prefs: Option<luna_live_prefs::Watch>,
     live_prefs_dirty: bool,
+    portal_scheme: Option<recipe::ColorScheme>,
+    color_scheme_watcher: Option<color_scheme::PortalWatcher>,
     panel_collapsed: bool,
     // Actual compositor pointer focus, not a timer or guessed screen coordinates.
     panel_pointer_inside: bool,
@@ -5393,6 +5423,34 @@ impl RicePlate {
         match registered {
             Ok(_) => self.live_prefs = Some(watch),
             Err(error) => eprintln!("RicePlate: live settings watch unavailable: {error}"),
+        }
+    }
+
+    /// Re-read `meridian-appearance.json` and apply light/dark + accent live
+    /// without restarting the shell. No-op for recipes without `"theme"`.
+    fn reload_meridian_appearance(&mut self, qh: &QueueHandle<Self>) {
+        self.apply_meridian_scheme(self.portal_scheme, qh);
+    }
+
+    fn apply_meridian_scheme(
+        &mut self,
+        portal: Option<recipe::ColorScheme>,
+        qh: &QueueHandle<Self>,
+    ) {
+        self.portal_scheme = portal;
+        let Some(mode) = self.recipe.theme.as_ref().map(|theme| theme.mode) else {
+            return;
+        };
+        let override_prefs = color_scheme::load_override();
+        let resolved = color_scheme::resolve_scheme(mode, override_prefs.mode, self.portal_scheme);
+        if self
+            .recipe
+            .apply_color_scheme(resolved, override_prefs.accent)
+        {
+            self.request_redraw(qh);
+            for index in 0..self.icon_layers.len() {
+                self.redraw_icon(index);
+            }
         }
     }
 

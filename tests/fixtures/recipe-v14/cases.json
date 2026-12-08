@@ -417,6 +417,216 @@
         ]
       ],
       "valid": false
+    },
+    {
+      "name": "v14-theme-design-tokens-valid",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        ["set", "/id", "meridian-tokens"],
+        ["set", "/shell", {"profile": "meridian", "features": ["meridian.desktop", "meridian.menubar", "meridian.dock", "window_chrome.meridian", "typography.proportional_ui"]}],
+        ["set", "/artwork/font", "builtin-meridian-ui"],
+        [
+          "set",
+          "/theme",
+          {
+            "mode": "system",
+            "accent": "#2b6ef2",
+            "light": {
+              "bar_background": "#e8eef5",
+              "bar_foreground": "#1c222b",
+              "bar_border": "#c5ced9",
+              "dock_background": "#e6edf5",
+              "dock_border": "#c2ccd8",
+              "surface": "#f5f7fa",
+              "surface_foreground": "#1c222b",
+              "surface_muted": "#5d6878",
+              "surface_border": "#cdd5df",
+              "hover": "#dce5f2",
+              "focus": "#2b6ef2",
+              "disabled": "#9aa4b2",
+              "wallpaper": "meridian-day"
+            },
+            "dark": {
+              "bar_background": "#1f242d",
+              "bar_foreground": "#eef2f7",
+              "bar_border": "#384150",
+              "dock_background": "#232934",
+              "dock_border": "#3f495a",
+              "surface": "#252b36",
+              "surface_foreground": "#eef2f7",
+              "surface_muted": "#9aa6b8",
+              "surface_border": "#3c4657",
+              "hover": "#313a49",
+              "focus": "#5a96ff",
+              "disabled": "#667183",
+              "wallpaper": "meridian-night"
+            },
+            "radii": {"bar": 0, "dock": 18, "tile": 11, "card": 14, "control": 8, "window": 10},
+            "metrics": {
+              "menubar_height": 24,
+              "dock_tile_size": 48,
+              "dock_tile_min": 32,
+              "dock_tile_max": 96,
+              "dock_padding": 8,
+              "dock_spacing": 8,
+              "menubar_item_spacing": 10
+            },
+            "typography": {
+              "family": "Inter",
+              "weights": {"regular": 400, "medium": 500, "semibold": 600, "bold": 700}
+            }
+          }
+        ]
+      ],
+      "valid": true,
+      "effective_shell": {
+        "profile": "meridian",
+        "features": ["meridian.desktop", "meridian.menubar", "meridian.dock", "window_chrome.meridian", "typography.proportional_ui"]
+      }
+    },
+    {
+      "name": "theme-rejected-in-v13",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        [
+          "set",
+          "/theme",
+          {
+            "mode": "system",
+            "accent": "#2b6ef2",
+            "light": {
+              "bar_background": "#e8eef5", "bar_foreground": "#1c222b", "bar_border": "#c5ced9",
+              "dock_background": "#e6edf5", "dock_border": "#c2ccd8",
+              "surface": "#f5f7fa", "surface_foreground": "#1c222b", "surface_muted": "#5d6878",
+              "surface_border": "#cdd5df", "hover": "#dce5f2", "focus": "#2b6ef2", "disabled": "#9aa4b2",
+              "wallpaper": "meridian-day"
+            },
+            "dark": {
+              "bar_background": "#1f242d", "bar_foreground": "#eef2f7", "bar_border": "#384150",
+              "dock_background": "#232934", "dock_border": "#3f495a",
+              "surface": "#252b36", "surface_foreground": "#eef2f7", "surface_muted": "#9aa6b8",
+              "surface_border": "#3c4657", "hover": "#313a49", "focus": "#5a96ff", "disabled": "#667183",
+              "wallpaper": "meridian-night"
+            },
+            "radii": {"bar": 0, "dock": 18, "tile": 11, "card": 14, "control": 8, "window": 10},
+            "metrics": {
+              "menubar_height": 24, "dock_tile_size": 48, "dock_tile_min": 32, "dock_tile_max": 96,
+              "dock_padding": 8, "dock_spacing": 8, "menubar_item_spacing": 10
+            },
+            "typography": {"family": "Inter", "weights": {"regular": 400, "medium": 500, "semibold": 600, "bold": 700}}
+          }
+        ]
+      ],
+      "valid": false
+    },
+    {
+      "name": "theme-unknown-mode-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        [
+          "set",
+          "/theme",
+          {
+            "mode": "midnight",
+            "accent": "#2b6ef2",
+            "light": {
+              "bar_background": "#e8eef5", "bar_foreground": "#1c222b", "bar_border": "#c5ced9",
+              "dock_background": "#e6edf5", "dock_border": "#c2ccd8",
+              "surface": "#f5f7fa", "surface_foreground": "#1c222b", "surface_muted": "#5d6878",
+              "surface_border": "#cdd5df", "hover": "#dce5f2", "focus": "#2b6ef2", "disabled": "#9aa4b2",
+              "wallpaper": "meridian-day"
+            },
+            "dark": {
+              "bar_background": "#1f242d", "bar_foreground": "#eef2f7", "bar_border": "#384150",
+              "dock_background": "#232934", "dock_border": "#3f495a",
+              "surface": "#252b36", "surface_foreground": "#eef2f7", "surface_muted": "#9aa6b8",
+              "surface_border": "#3c4657", "hover": "#313a49", "focus": "#5a96ff", "disabled": "#667183",
+              "wallpaper": "meridian-night"
+            },
+            "radii": {"bar": 0, "dock": 18, "tile": 11, "card": 14, "control": 8, "window": 10},
+            "metrics": {
+              "menubar_height": 24, "dock_tile_size": 48, "dock_tile_min": 32, "dock_tile_max": 96,
+              "dock_padding": 8, "dock_spacing": 8, "menubar_item_spacing": 10
+            },
+            "typography": {"family": "Inter", "weights": {"regular": 400, "medium": 500, "semibold": 600, "bold": 700}}
+          }
+        ]
+      ],
+      "valid": false
+    },
+    {
+      "name": "theme-dock-tile-outside-bounds-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        [
+          "set",
+          "/theme",
+          {
+            "mode": "system",
+            "accent": "#2b6ef2",
+            "light": {
+              "bar_background": "#e8eef5", "bar_foreground": "#1c222b", "bar_border": "#c5ced9",
+              "dock_background": "#e6edf5", "dock_border": "#c2ccd8",
+              "surface": "#f5f7fa", "surface_foreground": "#1c222b", "surface_muted": "#5d6878",
+              "surface_border": "#cdd5df", "hover": "#dce5f2", "focus": "#2b6ef2", "disabled": "#9aa4b2",
+              "wallpaper": "meridian-day"
+            },
+            "dark": {
+              "bar_background": "#1f242d", "bar_foreground": "#eef2f7", "bar_border": "#384150",
+              "dock_background": "#232934", "dock_border": "#3f495a",
+              "surface": "#252b36", "surface_foreground": "#eef2f7", "surface_muted": "#9aa6b8",
+              "surface_border": "#3c4657", "hover": "#313a49", "focus": "#5a96ff", "disabled": "#667183",
+              "wallpaper": "meridian-night"
+            },
+            "radii": {"bar": 0, "dock": 18, "tile": 11, "card": 14, "control": 8, "window": 10},
+            "metrics": {
+              "menubar_height": 24, "dock_tile_size": 120, "dock_tile_min": 32, "dock_tile_max": 96,
+              "dock_padding": 8, "dock_spacing": 8, "menubar_item_spacing": 10
+            },
+            "typography": {"family": "Inter", "weights": {"regular": 400, "medium": 500, "semibold": 600, "bold": 700}}
+          }
+        ]
+      ],
+      "valid": false
+    },
+    {
+      "name": "theme-unknown-font-family-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        [
+          "set",
+          "/theme",
+          {
+            "mode": "system",
+            "accent": "#2b6ef2",
+            "light": {
+              "bar_background": "#e8eef5", "bar_foreground": "#1c222b", "bar_border": "#c5ced9",
+              "dock_background": "#e6edf5", "dock_border": "#c2ccd8",
+              "surface": "#f5f7fa", "surface_foreground": "#1c222b", "surface_muted": "#5d6878",
+              "surface_border": "#cdd5df", "hover": "#dce5f2", "focus": "#2b6ef2", "disabled": "#9aa4b2",
+              "wallpaper": "meridian-day"
+            },
+            "dark": {
+              "bar_background": "#1f242d", "bar_foreground": "#eef2f7", "bar_border": "#384150",
+              "dock_background": "#232934", "dock_border": "#3f495a",
+              "surface": "#252b36", "surface_foreground": "#eef2f7", "surface_muted": "#9aa6b8",
+              "surface_border": "#3c4657", "hover": "#313a49", "focus": "#5a96ff", "disabled": "#667183",
+              "wallpaper": "meridian-night"
+            },
+            "radii": {"bar": 0, "dock": 18, "tile": 11, "card": 14, "control": 8, "window": 10},
+            "metrics": {
+              "menubar_height": 24, "dock_tile_size": 48, "dock_tile_min": 32, "dock_tile_max": 96,
+              "dock_padding": 8, "dock_spacing": 8, "menubar_item_spacing": 10
+            },
+            "typography": {"family": "SF Pro", "weights": {"regular": 400, "medium": 500, "semibold": 600, "bold": 700}}
+          }
+        ]
+      ],
+      "valid": false
     }
   ]
 }

@@ -188,12 +188,16 @@ pub enum Feature {
     HotkeysLuna,
     LockXpScene,
     MenuXpContextMenus,
+    MeridianDesktop,
+    MeridianDock,
+    MeridianMenubar,
     StartMenuColumns,
     TaskbarQuickLaunch,
     TaskbarXpChrome,
     TrayStatusCards,
     TypographyProportionalUi,
     WindowChromeLuna,
+    WindowChromeMeridian,
 }
 
 impl Feature {
@@ -220,12 +224,16 @@ impl Feature {
             "hotkeys.luna" => Some(Self::HotkeysLuna),
             "lock.xp_scene" => Some(Self::LockXpScene),
             "menu.xp_context_menus" => Some(Self::MenuXpContextMenus),
+            "meridian.desktop" => Some(Self::MeridianDesktop),
+            "meridian.dock" => Some(Self::MeridianDock),
+            "meridian.menubar" => Some(Self::MeridianMenubar),
             "start_menu.columns" => Some(Self::StartMenuColumns),
             "taskbar.quick_launch" => Some(Self::TaskbarQuickLaunch),
             "taskbar.xp_chrome" => Some(Self::TaskbarXpChrome),
             "tray.status_cards" => Some(Self::TrayStatusCards),
             "typography.proportional_ui" => Some(Self::TypographyProportionalUi),
             "window_chrome.luna" => Some(Self::WindowChromeLuna),
+            "window_chrome.meridian" => Some(Self::WindowChromeMeridian),
             _ => None,
         }
     }
@@ -238,12 +246,148 @@ impl Feature {
             Self::HotkeysLuna => "hotkeys.luna",
             Self::LockXpScene => "lock.xp_scene",
             Self::MenuXpContextMenus => "menu.xp_context_menus",
+            Self::MeridianDesktop => "meridian.desktop",
+            Self::MeridianDock => "meridian.dock",
+            Self::MeridianMenubar => "meridian.menubar",
             Self::StartMenuColumns => "start_menu.columns",
             Self::TaskbarQuickLaunch => "taskbar.quick_launch",
             Self::TaskbarXpChrome => "taskbar.xp_chrome",
             Self::TrayStatusCards => "tray.status_cards",
             Self::TypographyProportionalUi => "typography.proportional_ui",
             Self::WindowChromeLuna => "window_chrome.luna",
+            Self::WindowChromeMeridian => "window_chrome.meridian",
+        }
+    }
+}
+
+/// Bundled wallpapers accepted by both `desktop.wallpaper` and `theme.{light,dark}.wallpaper`.
+pub const BUNDLED_WALLPAPERS: &[&str] = &[
+    "aero-seven-blue",
+    "aero-seven-night",
+    "luna-hills",
+    "classic-teal",
+    "ten-blue",
+    "ten-midnight",
+    "chrome-pastel",
+    "frutiger-future",
+    "aurora-day",
+    "aurora-night",
+    "meridian-day",
+    "meridian-night",
+];
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ThemeMode {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl ThemeMode {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "system" => Some(Self::System),
+            "light" => Some(Self::Light),
+            "dark" => Some(Self::Dark),
+            _ => None,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ColorScheme {
+    #[default]
+    Light,
+    Dark,
+}
+
+impl ColorScheme {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThemePalette {
+    pub bar_background: u32,
+    pub bar_foreground: u32,
+    pub bar_border: u32,
+    pub dock_background: u32,
+    pub dock_border: u32,
+    pub surface: u32,
+    pub surface_foreground: u32,
+    pub surface_muted: u32,
+    pub surface_border: u32,
+    pub hover: u32,
+    pub focus: u32,
+    pub disabled: u32,
+    pub wallpaper: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThemeRadii {
+    pub bar: u32,
+    pub dock: u32,
+    pub tile: u32,
+    pub card: u32,
+    pub control: u32,
+    pub window: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThemeMetrics {
+    pub menubar_height: u32,
+    pub dock_tile_size: u32,
+    pub dock_tile_min: u32,
+    pub dock_tile_max: u32,
+    pub dock_padding: u32,
+    pub dock_spacing: u32,
+    pub menubar_item_spacing: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThemeWeights {
+    pub regular: u32,
+    pub medium: u32,
+    pub semibold: u32,
+    pub bold: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThemeTypography {
+    pub family: String,
+    pub weights: ThemeWeights,
+}
+
+/// Declarative, recipe-owned design tokens for dual-palette shells (schema v14).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThemeTokens {
+    pub mode: ThemeMode,
+    pub accent: u32,
+    pub light: ThemePalette,
+    pub dark: ThemePalette,
+    pub radii: ThemeRadii,
+    pub metrics: ThemeMetrics,
+    pub typography: ThemeTypography,
+}
+
+impl ThemeTokens {
+    pub fn palette(&self, scheme: ColorScheme) -> &ThemePalette {
+        match scheme {
+            ColorScheme::Light => &self.light,
+            ColorScheme::Dark => &self.dark,
         }
     }
 }
@@ -509,6 +653,13 @@ pub struct PanelStyle {
     /// Ordered list of shell bars (length 1..=MAX_BARS). For schema <= 13 and
     /// v14 recipes without `"bars"`, this contains one bar synthesized from `"panel"`.
     pub bars: Vec<BarSpec>,
+    /// Optional schema v14 dual-palette design tokens (light/dark, accent,
+    /// radii, metrics, typography).
+    pub theme: Option<ThemeTokens>,
+    /// Currently resolved light/dark scheme (relevant when `theme.is_some()`).
+    pub active_scheme: ColorScheme,
+    /// Optional user accent override from `meridian-appearance.json`.
+    pub accent_override: Option<u32>,
 }
 
 impl PanelStyle {
@@ -518,6 +669,46 @@ impl PanelStyle {
 
     pub fn profile(&self) -> ShellProfileKind {
         self.shell.profile
+    }
+
+    pub fn active_palette(&self) -> Option<&ThemePalette> {
+        self.theme
+            .as_ref()
+            .map(|theme| theme.palette(self.active_scheme))
+    }
+
+    pub fn active_accent(&self) -> u32 {
+        self.accent_override
+            .or_else(|| self.theme.as_ref().map(|theme| theme.accent))
+            .unwrap_or(self.active)
+    }
+
+    /// Apply a resolved light/dark scheme (plus optional accent override) to
+    /// the live panel colors without restarting the shell. Returns `true` when
+    /// any rendered value changed. No-op for recipes without `"theme"`.
+    pub fn apply_color_scheme(&mut self, scheme: ColorScheme, accent: Option<u32>) -> bool {
+        let Some(theme) = self.theme.as_ref() else {
+            return false;
+        };
+        let palette = theme.palette(scheme);
+        let new_accent = accent.unwrap_or(theme.accent);
+        let changed = self.active_scheme != scheme
+            || self.accent_override != accent
+            || self.background != palette.bar_background
+            || self.foreground != palette.bar_foreground
+            || self.active != new_accent
+            || self.hover != palette.hover
+            || self.focus != palette.focus
+            || self.disabled != palette.disabled;
+        self.active_scheme = scheme;
+        self.accent_override = accent;
+        self.background = palette.bar_background;
+        self.foreground = palette.bar_foreground;
+        self.active = new_accent;
+        self.hover = palette.hover;
+        self.focus = palette.focus;
+        self.disabled = palette.disabled;
+        changed
     }
 
     /// Temporarily project `bars[bar_index]` onto the panel fields (`top`,
@@ -589,6 +780,77 @@ struct Recipe {
     shell: Option<ShellInput>,
     #[serde(default, deserialize_with = "deserialize_present")]
     bars: Option<Vec<BarInput>>,
+    #[serde(default, deserialize_with = "deserialize_present")]
+    theme: Option<ThemeInput>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ThemeInput {
+    mode: String,
+    accent: String,
+    light: ThemePaletteInput,
+    dark: ThemePaletteInput,
+    radii: ThemeRadiiInput,
+    metrics: ThemeMetricsInput,
+    typography: ThemeTypographyInput,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ThemePaletteInput {
+    bar_background: String,
+    bar_foreground: String,
+    bar_border: String,
+    dock_background: String,
+    dock_border: String,
+    surface: String,
+    surface_foreground: String,
+    surface_muted: String,
+    surface_border: String,
+    hover: String,
+    focus: String,
+    disabled: String,
+    wallpaper: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ThemeRadiiInput {
+    bar: u32,
+    dock: u32,
+    tile: u32,
+    card: u32,
+    control: u32,
+    window: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ThemeMetricsInput {
+    menubar_height: u32,
+    dock_tile_size: u32,
+    dock_tile_min: u32,
+    dock_tile_max: u32,
+    dock_padding: u32,
+    dock_spacing: u32,
+    menubar_item_spacing: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ThemeWeightsInput {
+    regular: u32,
+    medium: u32,
+    semibold: u32,
+    bold: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ThemeTypographyInput {
+    family: String,
+    weights: ThemeWeightsInput,
 }
 
 #[derive(Deserialize)]
@@ -1494,6 +1756,97 @@ fn validate_bars(
     Ok(bars)
 }
 
+fn validate_theme_palette(input: ThemePaletteInput) -> Result<ThemePalette, Box<dyn Error>> {
+    if !BUNDLED_WALLPAPERS.contains(&input.wallpaper.as_str()) {
+        return Err("Theme palette wallpaper must name a bundled wallpaper".into());
+    }
+    Ok(ThemePalette {
+        bar_background: color(&input.bar_background)?,
+        bar_foreground: color(&input.bar_foreground)?,
+        bar_border: color(&input.bar_border)?,
+        dock_background: color(&input.dock_background)?,
+        dock_border: color(&input.dock_border)?,
+        surface: color(&input.surface)?,
+        surface_foreground: color(&input.surface_foreground)?,
+        surface_muted: color(&input.surface_muted)?,
+        surface_border: color(&input.surface_border)?,
+        hover: color(&input.hover)?,
+        focus: color(&input.focus)?,
+        disabled: color(&input.disabled)?,
+        wallpaper: input.wallpaper,
+    })
+}
+
+fn validate_theme(input: ThemeInput) -> Result<ThemeTokens, Box<dyn Error>> {
+    let Some(mode) = ThemeMode::parse(&input.mode) else {
+        return Err("Theme mode must be system, light or dark".into());
+    };
+    let accent = color(&input.accent)?;
+    let light = validate_theme_palette(input.light)?;
+    let dark = validate_theme_palette(input.dark)?;
+    let r = input.radii;
+    if r.bar > 32 || r.dock > 32 || r.tile > 32 || r.card > 32 || r.control > 32 || r.window > 32 {
+        return Err("Theme corner radii must be 0..=32 logical pixels".into());
+    }
+    let m = input.metrics;
+    if !(20..=40).contains(&m.menubar_height)
+        || !(24..=64).contains(&m.dock_tile_min)
+        || !(48..=128).contains(&m.dock_tile_max)
+        || m.dock_tile_min > m.dock_tile_max
+        || !(m.dock_tile_min..=m.dock_tile_max).contains(&m.dock_tile_size)
+        || m.dock_padding > 24
+        || m.dock_spacing > 24
+        || !(2..=24).contains(&m.menubar_item_spacing)
+    {
+        return Err("Theme metrics exceed bounded layout limits".into());
+    }
+    if !["Inter", "Liberation Sans"].contains(&input.typography.family.as_str()) {
+        return Err("Theme typography family must be Inter or Liberation Sans".into());
+    }
+    let w = input.typography.weights;
+    let weights_valid = [w.regular, w.medium, w.semibold, w.bold]
+        .iter()
+        .all(|weight| (100..=900).contains(weight))
+        && w.regular <= w.medium
+        && w.medium <= w.semibold
+        && w.semibold <= w.bold;
+    if !weights_valid {
+        return Err("Theme typography weights must be non-decreasing 100..=900".into());
+    }
+    Ok(ThemeTokens {
+        mode,
+        accent,
+        light,
+        dark,
+        radii: ThemeRadii {
+            bar: r.bar,
+            dock: r.dock,
+            tile: r.tile,
+            card: r.card,
+            control: r.control,
+            window: r.window,
+        },
+        metrics: ThemeMetrics {
+            menubar_height: m.menubar_height,
+            dock_tile_size: m.dock_tile_size,
+            dock_tile_min: m.dock_tile_min,
+            dock_tile_max: m.dock_tile_max,
+            dock_padding: m.dock_padding,
+            dock_spacing: m.dock_spacing,
+            menubar_item_spacing: m.menubar_item_spacing,
+        },
+        typography: ThemeTypography {
+            family: input.typography.family,
+            weights: ThemeWeights {
+                regular: w.regular,
+                medium: w.medium,
+                semibold: w.semibold,
+                bold: w.bold,
+            },
+        },
+    })
+}
+
 fn implicit_shell_profile(schema_version: u32, id: &str) -> ShellConfig {
     if schema_version <= 13 && id == LEGACY_LUNA_RECIPE_ID {
         ShellConfig::xp_luna()
@@ -1633,7 +1986,9 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         };
     let artwork = match (recipe.schema_version, recipe.artwork) {
         (11..=14, Some(value)) => Some(ArtworkSelection {
-            font: if recipe.schema_version >= 12 && value.font == "builtin-luna-ui" {
+            font: if (recipe.schema_version >= 12 && value.font == "builtin-luna-ui")
+                || (recipe.schema_version >= 14 && value.font == "builtin-meridian-ui")
+            {
                 Some(value.font.clone())
             } else {
                 asset_id(&value.font, "font-")?
@@ -1739,19 +2094,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
                 (5..=14, Some(icons)) => validate_icons(icons)?,
                 _ => return Err("Schema v5 requires icons; v4 forbids them".into()),
             };
-            let bundled = [
-                "aero-seven-blue",
-                "aero-seven-night",
-                "luna-hills",
-                "classic-teal",
-                "ten-blue",
-                "ten-midnight",
-                "chrome-pastel",
-                "frutiger-future",
-                "aurora-day",
-                "aurora-night",
-            ]
-            .contains(&desktop.wallpaper.as_str());
+            let bundled = BUNDLED_WALLPAPERS.contains(&desktop.wallpaper.as_str());
             let private_asset = version >= 6
                 && desktop.wallpaper.len() == 70
                 && desktop.wallpaper.starts_with("asset-")
@@ -1835,9 +2178,18 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         ),
         _ => return Err("Multiple bars require schema v14".into()),
     };
+    let theme = match (recipe.schema_version, recipe.theme) {
+        (14, Some(input)) => Some(validate_theme(input)?),
+        (1..=14, None) => None,
+        _ => return Err("Theme design tokens require schema v14".into()),
+    };
+    let initial_scheme = match theme.as_ref().map(|t| t.mode) {
+        Some(ThemeMode::Dark) => ColorScheme::Dark,
+        _ => ColorScheme::Light,
+    };
     let primary_bar = &bars[0];
     let has_explicit_bars = bar_actions.is_some();
-    Ok(PanelStyle {
+    let mut style = PanelStyle {
         id: recipe.id,
         keyboard_label: None,
         height: if has_explicit_bars {
@@ -1879,7 +2231,14 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         hide_battery: false,
         shell,
         bars,
-    })
+        theme,
+        active_scheme: initial_scheme,
+        accent_override: None,
+    };
+    if style.theme.is_some() {
+        style.apply_color_scheme(initial_scheme, None);
+    }
+    Ok(style)
 }
 
 pub fn load(name_or_path: &str) -> Result<PanelStyle, Box<dyn Error>> {
@@ -2350,6 +2709,35 @@ mod tests {
                 assert_eq!(actual, *expected, "{name}");
             }
         }
+    }
+
+    #[test]
+    fn v14_theme_switches_light_and_dark_without_restart() {
+        let mut luna = parse(XP_LUNA_COLUMNS, Some("xp-luna-columns")).unwrap();
+        assert!(luna.theme.is_none());
+        assert!(!luna.apply_color_scheme(ColorScheme::Dark, None));
+
+        let cases: serde_json::Value =
+            serde_json::from_str(&repository_file("tests/fixtures/recipe-v14/cases.json")).unwrap();
+        let case = cases["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == "v14-theme-design-tokens-valid")
+            .unwrap();
+        let base: serde_json::Value =
+            serde_json::from_str(&repository_file(case["base"].as_str().unwrap())).unwrap();
+        let document = apply_ops(base, case["ops"].as_array().unwrap());
+        let mut style = parse(&serde_json::to_string(&document).unwrap(), None).unwrap();
+        assert_eq!(style.active_scheme, ColorScheme::Light);
+        assert_eq!(style.background, 0xffe8_eef5);
+        assert!(style.apply_color_scheme(ColorScheme::Dark, None));
+        assert_eq!(style.active_scheme, ColorScheme::Dark);
+        assert_eq!(style.background, 0xff1f_242d);
+        assert!(!style.apply_color_scheme(ColorScheme::Dark, None));
+        assert!(style.apply_color_scheme(ColorScheme::Light, Some(0xff3a_7ff5)));
+        assert_eq!(style.active_accent(), 0xff3a_7ff5);
+        assert_eq!(style.background, 0xffe8_eef5);
     }
 
     #[test]

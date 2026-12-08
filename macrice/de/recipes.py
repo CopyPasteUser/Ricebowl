@@ -111,7 +111,8 @@ PANEL_ACTION_COMMANDS = {
 }
 WALLPAPERS = frozenset(("aero-seven-blue", "aero-seven-night", "luna-hills",
                         "classic-teal", "ten-blue", "ten-midnight", "chrome-pastel",
-                        "frutiger-future", "aurora-day", "aurora-night"))
+                        "frutiger-future", "aurora-day", "aurora-night",
+                        "meridian-day", "meridian-night"))
 BUILTINS = {
     "classic": Path(__file__).resolve().parent / "resources/recipes/classic.json",
     "chrome": Path(__file__).resolve().parent / "resources/recipes/chrome.json",
@@ -130,7 +131,9 @@ MAX_BARS = 4
 BAR_EDGES = frozenset(("top", "bottom", "left", "right"))
 BAR_OUTPUT_POLICIES = frozenset(("all", "primary"))
 SHELL_PROFILES = frozenset(("generic", "xp-luna", "meridian"))
-SHELL_FEATURES = frozenset((
+THEME_MODES = frozenset(("system", "light", "dark"))
+THEME_FONT_FAMILIES = frozenset(("Inter", "Liberation Sans"))
+LUNA_ONLY_FEATURES = frozenset((
     "clock.luna_format",
     "desktop.xp_icons",
     "dialogs.xp_session",
@@ -144,7 +147,13 @@ SHELL_FEATURES = frozenset((
     "typography.proportional_ui",
     "window_chrome.luna",
 ))
-LUNA_PROFILE_FEATURES = tuple(sorted(SHELL_FEATURES))
+SHELL_FEATURES = LUNA_ONLY_FEATURES | frozenset((
+    "meridian.desktop",
+    "meridian.dock",
+    "meridian.menubar",
+    "window_chrome.meridian",
+))
+LUNA_PROFILE_FEATURES = tuple(sorted(LUNA_ONLY_FEATURES))
 
 
 class RecipeError(ValueError):
@@ -239,7 +248,9 @@ def _parse_artwork(raw: Any, *, schema_version: int = 11) -> Artwork:
     data = _strict_keys(raw, {"font", "icons"}, "Artwork")
     names = _strict_keys(data["icons"], set(ICON_ACTIONS), "Desktop icon art")
     font = data["font"]
-    built_in_fonts = {"builtin", "builtin-luna-ui"} if schema_version >= 12 else {"builtin"}
+    built_in_fonts = ({"builtin", "builtin-luna-ui", "builtin-meridian-ui"}
+                      if schema_version >= 14 else
+                      {"builtin", "builtin-luna-ui"} if schema_version >= 12 else {"builtin"})
     if type(font) is not str or not (font in built_in_fonts or FONT_ID.fullmatch(font)):
         raise RecipeError("Font must name a builtin or content-addressed TrueType asset")
     icons = tuple(names[key] for key in ICON_ACTIONS)
@@ -400,6 +411,142 @@ def _parse_bars(raw: Any, *, schema_version: int,
 
 
 @dataclass(frozen=True)
+class ThemePalette:
+    bar_background: str
+    bar_foreground: str
+    bar_border: str
+    dock_background: str
+    dock_border: str
+    surface: str
+    surface_foreground: str
+    surface_muted: str
+    surface_border: str
+    hover: str
+    focus: str
+    disabled: str
+    wallpaper: str
+
+
+@dataclass(frozen=True)
+class ThemeRadii:
+    bar: int
+    dock: int
+    tile: int
+    card: int
+    control: int
+    window: int
+
+
+@dataclass(frozen=True)
+class ThemeMetrics:
+    menubar_height: int
+    dock_tile_size: int
+    dock_tile_min: int
+    dock_tile_max: int
+    dock_padding: int
+    dock_spacing: int
+    menubar_item_spacing: int
+
+
+@dataclass(frozen=True)
+class ThemeWeights:
+    regular: int
+    medium: int
+    semibold: int
+    bold: int
+
+
+@dataclass(frozen=True)
+class ThemeTypography:
+    family: str
+    weights: ThemeWeights
+
+
+@dataclass(frozen=True)
+class ThemeTokens:
+    mode: str
+    accent: str
+    light: ThemePalette
+    dark: ThemePalette
+    radii: ThemeRadii
+    metrics: ThemeMetrics
+    typography: ThemeTypography
+
+    def palette(self, scheme: str) -> ThemePalette:
+        return self.dark if scheme == "dark" else self.light
+
+
+def _parse_hex_color(value: Any, label: str) -> str:
+    if type(value) is not str or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        raise RecipeError(f"Invalid six-digit hexadecimal color: {label}")
+    return value
+
+
+def _parse_theme_palette(raw: Any, label: str) -> ThemePalette:
+    color_keys = (
+        "bar_background", "bar_foreground", "bar_border",
+        "dock_background", "dock_border",
+        "surface", "surface_foreground", "surface_muted", "surface_border",
+        "hover", "focus", "disabled",
+    )
+    data = _strict_keys(raw, set(color_keys) | {"wallpaper"}, f"Theme {label} palette")
+    parsed_colors = {key: _parse_hex_color(data[key], f"{label}.{key}") for key in color_keys}
+    wallpaper = data["wallpaper"]
+    if type(wallpaper) is not str or wallpaper not in WALLPAPERS:
+        raise RecipeError("Theme palette wallpaper must name a bundled wallpaper")
+    return ThemePalette(**parsed_colors, wallpaper=wallpaper)
+
+
+def _parse_theme(raw: Any) -> ThemeTokens:
+    data = _strict_keys(
+        raw,
+        {"mode", "accent", "light", "dark", "radii", "metrics", "typography"},
+        "Theme design tokens",
+    )
+    mode = data["mode"]
+    if type(mode) is not str or mode not in THEME_MODES:
+        raise RecipeError("Theme mode must be system, light or dark")
+    accent = _parse_hex_color(data["accent"], "theme.accent")
+    light = _parse_theme_palette(data["light"], "light")
+    dark = _parse_theme_palette(data["dark"], "dark")
+    radii_keys = ("bar", "dock", "tile", "card", "control", "window")
+    radii_raw = _strict_keys(data["radii"], set(radii_keys), "Theme radii")
+    for key in radii_keys:
+        val = radii_raw[key]
+        if type(val) is not int or not 0 <= val <= 32:
+            raise RecipeError("Theme corner radii must be 0–32 logical pixels")
+    radii = ThemeRadii(**{key: radii_raw[key] for key in radii_keys})
+    metrics_keys = (
+        "menubar_height", "dock_tile_size", "dock_tile_min", "dock_tile_max",
+        "dock_padding", "dock_spacing", "menubar_item_spacing",
+    )
+    m = _strict_keys(data["metrics"], set(metrics_keys), "Theme metrics")
+    if any(type(m[key]) is not int for key in metrics_keys):
+        raise RecipeError("Theme metrics must be integers")
+    if (not 20 <= m["menubar_height"] <= 40
+            or not 24 <= m["dock_tile_min"] <= 64
+            or not 48 <= m["dock_tile_max"] <= 128
+            or m["dock_tile_min"] > m["dock_tile_max"]
+            or not m["dock_tile_min"] <= m["dock_tile_size"] <= m["dock_tile_max"]
+            or not 0 <= m["dock_padding"] <= 24
+            or not 0 <= m["dock_spacing"] <= 24
+            or not 2 <= m["menubar_item_spacing"] <= 24):
+        raise RecipeError("Theme metrics exceed bounded layout limits")
+    metrics = ThemeMetrics(**{key: m[key] for key in metrics_keys})
+    typo = _strict_keys(data["typography"], {"family", "weights"}, "Theme typography")
+    family = typo["family"]
+    if type(family) is not str or family not in THEME_FONT_FAMILIES:
+        raise RecipeError("Theme typography family must be Inter or Liberation Sans")
+    weight_keys = ("regular", "medium", "semibold", "bold")
+    w = _strict_keys(typo["weights"], set(weight_keys), "Theme typography weights")
+    if (any(type(w[key]) is not int or not 100 <= w[key] <= 900 for key in weight_keys)
+            or not (w["regular"] <= w["medium"] <= w["semibold"] <= w["bold"])):
+        raise RecipeError("Theme typography weights must be non-decreasing 100–900")
+    weights = ThemeWeights(**{key: w[key] for key in weight_keys})
+    return ThemeTokens(mode, accent, light, dark, radii, metrics, ThemeTypography(family, weights))
+
+
+@dataclass(frozen=True)
 class PanelRecipe:
     recipe_id: str
     name: str
@@ -424,6 +571,7 @@ class PanelRecipe:
     menu_palette: MenuPalette | None = None
     shell: ShellConfig | None = None
     bars: tuple[BarSpec, ...] | None = None
+    theme: ThemeTokens | None = None
 
     @property
     def effective_bars(self) -> tuple[BarSpec, ...]:
@@ -863,11 +1011,14 @@ def parse(raw: bytes) -> PanelRecipe:
         expected.add("shell")
     if version >= 14 and "bars" in data:
         expected.add("bars")
+    if version >= 14 and "theme" in data:
+        expected.add("theme")
     data = _strict_keys(data, expected, "Recipe")
     shell = _parse_shell(data["shell"]) if "shell" in data else None
     components = _parse_components(data["components"]) if version >= 9 else {}
     bars = (_parse_bars(data["bars"], schema_version=version, components=components)
             if "bars" in data else None)
+    theme = _parse_theme(data["theme"]) if "theme" in data else None
     appearance = _parse_appearance(data["appearance"]) if version >= 10 else None
     artwork = _parse_artwork(data["artwork"], schema_version=version) if version >= 11 else None
     recipe_id = data["id"]
@@ -995,7 +1146,7 @@ def parse(raw: bytes) -> PanelRecipe:
                        desktop_icons,
                        data["menu"].get("presentation", "tabs") if version >= 6 else "tabs",
                        composition, tuple(components.values()), appearance, artwork,
-                       launcher, menu_palette, shell, bars)
+                       launcher, menu_palette, shell, bars, theme)
 
 
 def _unshadowed_shipped_preset(token: str) -> Path | None:
@@ -1739,9 +1890,12 @@ def waybar_output_configs(recipe: PanelRecipe,
     return json.dumps(bars, ensure_ascii=False, indent=2), "\n".join(styles)
 
 
-def wallpaper_path(recipe: PanelRecipe) -> Path:
+def wallpaper_path(recipe: PanelRecipe, *, scheme: str | None = None) -> Path:
     """Resolve bundled or private SHA-256 artwork, never recipe-supplied paths."""
-    name = recipe.wallpaper or "aero-seven-blue"
+    if scheme in ("light", "dark") and recipe.theme is not None:
+        name = recipe.theme.palette(scheme).wallpaper
+    else:
+        name = recipe.wallpaper or "aero-seven-blue"
     if recipe.schema_version >= 6:
         from . import assets
         if assets.ASSET_ID.fullmatch(name):

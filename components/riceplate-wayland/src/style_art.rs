@@ -330,11 +330,34 @@ fn luna_ui_face(tahoma: Option<Vec<u8>>, scale: u32) -> Result<FontSprites, Box<
     )
 }
 
+/// M2-1: Installed Inter (`fonts-inter`, SIL OFL) from compile-time trusted
+/// paths; never bundled. Unit tests stay on the bundled face for host
+/// determinism unless exercising `meridian_ui_face` explicitly.
+fn installed_inter() -> Option<Vec<u8>> {
+    if cfg!(test) {
+        return None;
+    }
+    crate::start_fonts::INTER_REGULAR_PATHS
+        .iter()
+        .find_map(|path| crate::start_fonts::read_face(std::path::Path::new(path)))
+}
+
+fn meridian_ui_face(inter: Option<Vec<u8>>, scale: u32) -> Result<FontSprites, Box<dyn Error>> {
+    if let Some(Ok(face)) = inter.map(|bytes| font_glyphs(bytes, scale, true)) {
+        return Ok(face);
+    }
+    font_glyphs(
+        include_bytes!("../../../assets/fonts/LiberationSans-Regular.ttf").to_vec(),
+        scale,
+        true,
+    )
+}
+
 pub fn load(selection: &ArtworkSelection, scale: u32) -> Result<LoadedArtwork, Box<dyn Error>> {
     let needs_files = selection
         .font
         .as_ref()
-        .is_some_and(|id| id != "builtin-luna-ui")
+        .is_some_and(|id| id != "builtin-luna-ui" && id != "builtin-meridian-ui")
         || selection
             .icons
             .iter()
@@ -356,6 +379,8 @@ pub fn load(selection: &ArtworkSelection, scale: u32) -> Result<LoadedArtwork, B
         .map(|id| {
             if id == "builtin-luna-ui" {
                 luna_ui_face(installed_tahoma(), scale)
+            } else if id == "builtin-meridian-ui" {
+                meridian_ui_face(installed_inter(), scale)
             } else {
                 let data = read_asset(
                     folder.as_ref().ok_or("Missing private font directory")?,
@@ -2305,5 +2330,21 @@ mod tests {
         assert!(face.resized(14.0).is_tahoma());
         // Tahoma is narrower than Liberation Sans for the same label.
         assert!(face.measure_text("Papierkorb") < fallback.measure_text("Papierkorb"));
+    }
+
+    #[test]
+    fn meridian_ui_face_prefers_installed_inter_and_falls_back_to_liberation() {
+        let fallback = meridian_ui_face(None, 1).unwrap();
+        assert!(fallback.is_proportional());
+        assert!(meridian_ui_face(Some(b"not a font".to_vec()), 1).is_ok());
+        let Some(bytes) = crate::start_fonts::INTER_REGULAR_PATHS
+            .iter()
+            .find_map(|path| crate::start_fonts::read_face(std::path::Path::new(path)))
+        else {
+            return; // fonts-inter not installed on this host
+        };
+        let face = meridian_ui_face(Some(bytes), 1).unwrap();
+        assert!(face.is_proportional());
+        assert!(face.measure_text("Meridian") > 0);
     }
 }

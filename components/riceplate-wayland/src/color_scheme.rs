@@ -1,0 +1,413 @@
+//! System color-scheme preference (`org.freedesktop.appearance color-scheme`
+//! via the XDG Desktop Portal) plus owner-private manual override
+//! (`~/.config/ricebowl/meridian-appearance.json`).
+//!
+//! Only activated for recipes that declare a schema v14 `"theme"` block.
+//! Zero polling: initial portal state is read once with a bounded timeout,
+//! runtime changes arrive through an event-driven `gdbus monitor` (or
+//! `busctl --user monitor`) child process that wakes the calloop event loop,
+//! and manual override edits arrive through the existing inotify watch.
+
+use std::{
+    env,
+    fs::{self, OpenOptions},
+    io::{self, BufRead, BufReader, Read},
+    os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    thread,
+};
+
+use serde::Deserialize;
+
+use crate::recipe::{ColorScheme, ThemeMode};
+
+const MAX_PREFS_BYTES: u64 = 1024;
+const PORTAL_TIMEOUT_MS: u64 = 1500;
+const PORTAL_DEST: &str = "org.freedesktop.portal.Desktop";
+const PORTAL_PATH: &str = "/org/freedesktop/portal/desktop";
+const PORTAL_IFACE: &str = "org.freedesktop.portal.Settings";
+const APPEARANCE_NS: &str = "org.freedesktop.appearance";
+const COLOR_SCHEME_KEY: &str = "color-scheme";
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppearanceOverride {
+    pub mode: Option<ThemeMode>,
+    pub accent: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SavedAppearance {
+    version: u8,
+    mode: String,
+    #[serde(default)]
+    accent: Option<String>,
+}
+
+fn parse_hex_color(value: &str) -> Option<u32> {
+    let bytes = value.as_bytes();
+    if bytes.len() != 7 || bytes[0] != b'#' {
+        return None;
+    }
+    let rgb = u32::from_str_radix(&value[1..], 16).ok()?;
+    Some(0xff00_0000 | rgb)
+}
+
+fn parse_override(data: &[u8]) -> Option<AppearanceOverride> {
+    let saved: SavedAppearance = serde_json::from_slice(data).ok()?;
+    if saved.version != 1 {
+        return None;
+    }
+    let mode = ThemeMode::parse(&saved.mode)?;
+    let accent = match saved.accent.as_deref() {
+        Some(raw) => Some(parse_hex_color(raw)?),
+        None => None,
+    };
+    Some(AppearanceOverride {
+        mode: Some(mode),
+        accent,
+    })
+}
+
+fn override_path() -> Option<PathBuf> {
+    let root = env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    root.is_absolute()
+        .then(|| root.join("ricebowl/meridian-appearance.json"))
+}
+
+fn read_override_at(path: &Path) -> io::Result<Option<AppearanceOverride>> {
+    let Some(directory) = path.parent() else {
+        return Ok(None);
+    };
+    let parent = fs::symlink_metadata(directory)?;
+    let uid = unsafe { libc::geteuid() };
+    if !parent.is_dir() || parent.uid() != uid || parent.permissions().mode() & 0o022 != 0 {
+        return Ok(None);
+    }
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+        .open(path)?;
+    let meta = file.metadata()?;
+    if !meta.is_file()
+        || meta.uid() != uid
+        || meta.permissions().mode() & 0o077 != 0
+        || meta.len() > MAX_PREFS_BYTES
+    {
+        return Ok(None);
+    }
+    let mut content = Vec::with_capacity(meta.len() as usize);
+    file.take(MAX_PREFS_BYTES + 1).read_to_end(&mut content)?;
+    if content.len() as u64 > MAX_PREFS_BYTES {
+        return Ok(None);
+    }
+    Ok(parse_override(&content))
+}
+
+/// Read the owner-private appearance override (`meridian-appearance.json`).
+/// Invalid or missing files degrade honestly to default (follow recipe/portal).
+pub fn load_override() -> AppearanceOverride {
+    let Some(path) = override_path() else {
+        return AppearanceOverride::default();
+    };
+    match read_override_at(&path) {
+        Ok(Some(value)) => value,
+        Ok(None) => AppearanceOverride::default(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => AppearanceOverride::default(),
+        Err(error) => {
+            eprintln!("RicePlate: Meridian appearance override ignored: {error}");
+            AppearanceOverride::default()
+        }
+    }
+}
+
+/// Convert XDG Desktop Portal `org.freedesktop.appearance color-scheme` uint32:
+/// `0` = No preference (Light), `1` = Prefer dark (Dark), `2` = Prefer light (Light).
+pub fn portal_value_to_scheme(value: u32) -> Option<ColorScheme> {
+    match value {
+        0 | 2 => Some(ColorScheme::Light),
+        1 => Some(ColorScheme::Dark),
+        _ => None,
+    }
+}
+
+/// Parse `busctl --user --json=short call ... Settings Read ...` JSON output.
+/// Example: `{"type":"v","data":[{"type":"v","data":{"type":"u","data":1}}]}`
+/// or `{"type":"v","data":[{"type":"u","data":1}]}`.
+pub fn parse_busctl_read(output: &str) -> Option<ColorScheme> {
+    let value: serde_json::Value = serde_json::from_str(output.trim()).ok()?;
+    fn extract_u32(node: &serde_json::Value, depth: u8) -> Option<u32> {
+        if depth > 6 {
+            return None;
+        }
+        if let Some(num) = node.as_u64() {
+            return u32::try_from(num).ok();
+        }
+        if let Some(arr) = node.as_array() {
+            for item in arr {
+                if let Some(found) = extract_u32(item, depth + 1) {
+                    return Some(found);
+                }
+            }
+        }
+        if let Some(obj) = node.as_object() {
+            if let Some(inner) = obj.get("data") {
+                return extract_u32(inner, depth + 1);
+            }
+        }
+        None
+    }
+    extract_u32(&value, 0).and_then(portal_value_to_scheme)
+}
+
+/// Parse `gdbus call --session ... Settings.Read ...` or `gdbus monitor` line.
+/// Examples:
+/// - `(<<uint32 1>>,)`
+/// - `/org/freedesktop/portal/desktop: org.freedesktop.portal.Settings.SettingChanged ('org.freedesktop.appearance', 'color-scheme', <uint32 1>)`
+pub fn parse_gdbus_value(output: &str) -> Option<ColorScheme> {
+    let marker = "uint32 ";
+    let idx = output.find(marker)?;
+    let rest = &output[idx + marker.len()..];
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let num: u32 = digits.parse().ok()?;
+    portal_value_to_scheme(num)
+}
+
+pub fn parse_gdbus_signal_line(line: &str) -> Option<ColorScheme> {
+    if !line.contains("SettingChanged")
+        || !line.contains(APPEARANCE_NS)
+        || !line.contains(COLOR_SCHEME_KEY)
+    {
+        return None;
+    }
+    parse_gdbus_value(line)
+}
+
+/// Read the current `org.freedesktop.appearance color-scheme` from the session
+/// portal once, with a bounded timeout. Returns `None` if no session bus or
+/// portal is running.
+pub fn query_portal_scheme() -> Option<ColorScheme> {
+    env::var_os("DBUS_SESSION_BUS_ADDRESS")?;
+    if let Some((true, out)) = crate::system_status::spawn_bounded_with(
+        "busctl",
+        &[
+            "--user",
+            "--json=short",
+            "call",
+            PORTAL_DEST,
+            PORTAL_PATH,
+            PORTAL_IFACE,
+            "Read",
+            "ss",
+            APPEARANCE_NS,
+            COLOR_SCHEME_KEY,
+        ],
+        true,
+        512,
+        PORTAL_TIMEOUT_MS,
+    ) {
+        if let Some(scheme) = parse_busctl_read(&out) {
+            return Some(scheme);
+        }
+    }
+    if let Some((true, out)) = crate::system_status::spawn_bounded_with(
+        "gdbus",
+        &[
+            "call",
+            "--session",
+            "--dest",
+            PORTAL_DEST,
+            "--object-path",
+            PORTAL_PATH,
+            "--method",
+            "org.freedesktop.portal.Settings.Read",
+            APPEARANCE_NS,
+            COLOR_SCHEME_KEY,
+        ],
+        true,
+        512,
+        PORTAL_TIMEOUT_MS,
+    ) {
+        return parse_gdbus_value(&out);
+    }
+    None
+}
+
+/// Resolve the active `ColorScheme` from recipe default, manual override, and
+/// live portal preference:
+/// - An explicit manual override (`Light` / `Dark`) always wins.
+/// - Manual override `System` follows the portal (defaulting to `Light`).
+/// - With no manual override, follow `recipe_mode`: `Light` / `Dark` is fixed,
+///   `System` follows the portal (defaulting to `Light`).
+pub fn resolve_scheme(
+    recipe_mode: ThemeMode,
+    override_mode: Option<ThemeMode>,
+    portal_scheme: Option<ColorScheme>,
+) -> ColorScheme {
+    let effective_mode = override_mode.unwrap_or(recipe_mode);
+    match effective_mode {
+        ThemeMode::Light => ColorScheme::Light,
+        ThemeMode::Dark => ColorScheme::Dark,
+        ThemeMode::System => portal_scheme.unwrap_or(ColorScheme::Light),
+    }
+}
+
+/// Event-driven XDG Desktop Portal color-scheme observer (`gdbus monitor` on
+/// `org.freedesktop.portal.Desktop`). Zero idle wakeups; child is terminated on
+/// drop.
+pub struct PortalWatcher {
+    child: Child,
+}
+
+impl PortalWatcher {
+    pub fn start(callback: impl Fn(ColorScheme) -> bool + Send + 'static) -> Option<Self> {
+        env::var_os("DBUS_SESSION_BUS_ADDRESS")?;
+        let mut child = Command::new("gdbus")
+            .args([
+                "monitor",
+                "--session",
+                "--dest",
+                PORTAL_DEST,
+                "--object-path",
+                PORTAL_PATH,
+            ])
+            .env("LC_ALL", "C")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
+        let output = child.stdout.take()?;
+        thread::spawn(move || {
+            for line in BufReader::new(output).lines() {
+                let Ok(line) = line else {
+                    break;
+                };
+                if let Some(scheme) = parse_gdbus_signal_line(&line) {
+                    if !callback(scheme) {
+                        break;
+                    }
+                }
+            }
+        });
+        Some(Self { child })
+    }
+}
+
+impl Drop for PortalWatcher {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::{symlink, DirBuilderExt};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn resolve_scheme_respects_manual_override_over_recipe_and_portal() {
+        assert_eq!(
+            resolve_scheme(ThemeMode::System, None, Some(ColorScheme::Dark)),
+            ColorScheme::Dark
+        );
+        assert_eq!(
+            resolve_scheme(ThemeMode::System, None, Some(ColorScheme::Light)),
+            ColorScheme::Light
+        );
+        assert_eq!(
+            resolve_scheme(ThemeMode::System, None, None),
+            ColorScheme::Light
+        );
+        assert_eq!(
+            resolve_scheme(
+                ThemeMode::System,
+                Some(ThemeMode::Light),
+                Some(ColorScheme::Dark)
+            ),
+            ColorScheme::Light
+        );
+        assert_eq!(
+            resolve_scheme(
+                ThemeMode::Light,
+                Some(ThemeMode::Dark),
+                Some(ColorScheme::Light)
+            ),
+            ColorScheme::Dark
+        );
+        assert_eq!(
+            resolve_scheme(
+                ThemeMode::Dark,
+                Some(ThemeMode::System),
+                Some(ColorScheme::Light)
+            ),
+            ColorScheme::Light
+        );
+    }
+
+    #[test]
+    fn parses_busctl_and_gdbus_portal_outputs() {
+        let busctl_dark = r#"{"type":"v","data":[{"type":"v","data":{"type":"u","data":1}}]}"#;
+        let busctl_light = r#"{"type":"v","data":[{"type":"u","data":2}]}"#;
+        let busctl_none = r#"{"type":"v","data":[{"type":"u","data":0}]}"#;
+        assert_eq!(parse_busctl_read(busctl_dark), Some(ColorScheme::Dark));
+        assert_eq!(parse_busctl_read(busctl_light), Some(ColorScheme::Light));
+        assert_eq!(parse_busctl_read(busctl_none), Some(ColorScheme::Light));
+        assert_eq!(parse_busctl_read("not json"), None);
+
+        assert_eq!(
+            parse_gdbus_value("(<<uint32 1>>,)"),
+            Some(ColorScheme::Dark)
+        );
+        assert_eq!(
+            parse_gdbus_value("(<<uint32 2>>,)"),
+            Some(ColorScheme::Light)
+        );
+        let signal = "/org/freedesktop/portal/desktop: org.freedesktop.portal.Settings.SettingChanged ('org.freedesktop.appearance', 'color-scheme', <uint32 1>)";
+        assert_eq!(parse_gdbus_signal_line(signal), Some(ColorScheme::Dark));
+        let unrelated = "/org/freedesktop/portal/desktop: org.freedesktop.portal.Settings.SettingChanged ('org.freedesktop.appearance', 'contrast', <uint32 1>)";
+        assert_eq!(parse_gdbus_signal_line(unrelated), None);
+    }
+
+    #[test]
+    fn override_reader_parses_valid_private_file_and_rejects_unsafe_ones() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = env::temp_dir().join(format!("riceplate-meridian-scheme-{stamp}"));
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&dir)
+            .expect("create temp dir");
+        let path = dir.join("meridian-appearance.json");
+        fs::write(&path, r##"{"version":1,"mode":"dark","accent":"#3a7ff5"}"##).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        let loaded = read_override_at(&path).unwrap().unwrap();
+        assert_eq!(loaded.mode, Some(ThemeMode::Dark));
+        assert_eq!(loaded.accent, Some(0xff3a_7ff5));
+
+        // Reject world-readable files.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(read_override_at(&path).unwrap(), None);
+
+        // Reject unknown fields or bad hex.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        fs::write(&path, r#"{"version":1,"mode":"dark","cmd":"evil"}"#).unwrap();
+        assert_eq!(read_override_at(&path).unwrap(), None);
+        fs::write(&path, r#"{"version":1,"mode":"dark","accent":"red"}"#).unwrap();
+        assert_eq!(read_override_at(&path).unwrap(), None);
+
+        // Reject symlinks.
+        let link = dir.join("link.json");
+        symlink(&path, &link).unwrap();
+        assert!(read_override_at(&link).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

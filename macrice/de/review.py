@@ -111,6 +111,9 @@ def _manifest(recipe: recipes.PanelRecipe) -> dict[str, Any]:
             }
             for bar in recipe.bars
         ]
+    if recipe.theme is not None:
+        from dataclasses import asdict
+        result["theme"] = asdict(recipe.theme)
     return result
 
 
@@ -168,6 +171,7 @@ def _fields(manifest: dict[str, Any]) -> dict[str, Any]:
     result["/shell/profile"] = manifest.get("shell", {}).get("profile")
     result["/shell/features"] = manifest.get("shell", {}).get("features")
     result["/bars"] = manifest.get("bars")
+    result["/theme"] = manifest.get("theme")
     return result
 
 

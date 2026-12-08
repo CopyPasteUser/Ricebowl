@@ -23,6 +23,17 @@ use crate::style_art::FontSprites;
 
 pub const TAHOMA_REGULAR: &str = "/usr/share/wine/fonts/tahoma.ttf";
 pub const TAHOMA_BOLD: &str = "/usr/share/wine/fonts/tahomabd.ttf";
+/// SIL OFL Inter (`fonts-inter`, Debian/Ubuntu); never bundled.
+pub const INTER_REGULAR_PATHS: &[&str] = &[
+    "/usr/share/fonts/opentype/inter/Inter-Regular.otf",
+    "/usr/share/fonts/truetype/inter/Inter-Regular.ttf",
+];
+pub const INTER_BOLD_PATHS: &[&str] = &[
+    "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf",
+    "/usr/share/fonts/opentype/inter/Inter-Bold.otf",
+    "/usr/share/fonts/truetype/inter/Inter-SemiBold.ttf",
+    "/usr/share/fonts/truetype/inter/Inter-Bold.ttf",
+];
 const MAX_FACE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_SIZES: usize = 6;
 const LIBERATION: &[u8] = include_bytes!("../../../assets/fonts/LiberationSans-Regular.ttf");

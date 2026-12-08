@@ -17,11 +17,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const WATCHED: [&[u8]; 4] = [
+const WATCHED: [&[u8]; 5] = [
     b"touch.json",
     b"luna-panel.json",
     b"luna-taskbar.json",
     b"keyboard-layout.json",
+    b"meridian-appearance.json",
 ];
 
 /// The same directory the loaders read, or `None` for a relative root.
