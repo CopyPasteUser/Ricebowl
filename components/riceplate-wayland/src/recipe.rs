@@ -77,6 +77,132 @@ pub const MAX_START_FOOTER_ACTIONS: usize = 2;
 pub const MAX_START_PINNED: usize = 4;
 pub const MAX_START_FREQUENT: usize = 8;
 pub const MAX_START_LEFT_ITEMS: usize = 10;
+pub const MAX_SHELL_FEATURES: usize = 16;
+
+/// Known shell profiles for schema v14 `"shell": {"profile": ..., "features": [...]}`.
+/// `macrice/de/recipes.py` keeps the identical vocabulary; `tests/test_recipe_v14_parity.py`
+/// checks both validators stay in sync.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ShellProfileKind {
+    Generic,
+    XpLuna,
+    Meridian,
+}
+
+impl ShellProfileKind {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "generic" => Some(Self::Generic),
+            "xp-luna" => Some(Self::XpLuna),
+            "meridian" => Some(Self::Meridian),
+            _ => None,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Generic => "generic",
+            Self::XpLuna => "xp-luna",
+            Self::Meridian => "meridian",
+        }
+    }
+}
+
+/// Named shell capabilities replacing recipe-ID checks (see `docs/meridian-capability-map.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Feature {
+    ClockLunaFormat,
+    DesktopXpIcons,
+    DialogsXpSession,
+    HotkeysLuna,
+    LockXpScene,
+    MenuXpContextMenus,
+    StartMenuColumns,
+    TaskbarQuickLaunch,
+    TaskbarXpChrome,
+    TrayStatusCards,
+    TypographyProportionalUi,
+    WindowChromeLuna,
+}
+
+impl Feature {
+    pub const ALL_LUNA: &'static [Self] = &[
+        Self::ClockLunaFormat,
+        Self::DesktopXpIcons,
+        Self::DialogsXpSession,
+        Self::HotkeysLuna,
+        Self::LockXpScene,
+        Self::MenuXpContextMenus,
+        Self::StartMenuColumns,
+        Self::TaskbarQuickLaunch,
+        Self::TaskbarXpChrome,
+        Self::TrayStatusCards,
+        Self::TypographyProportionalUi,
+        Self::WindowChromeLuna,
+    ];
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "clock.luna_format" => Some(Self::ClockLunaFormat),
+            "desktop.xp_icons" => Some(Self::DesktopXpIcons),
+            "dialogs.xp_session" => Some(Self::DialogsXpSession),
+            "hotkeys.luna" => Some(Self::HotkeysLuna),
+            "lock.xp_scene" => Some(Self::LockXpScene),
+            "menu.xp_context_menus" => Some(Self::MenuXpContextMenus),
+            "start_menu.columns" => Some(Self::StartMenuColumns),
+            "taskbar.quick_launch" => Some(Self::TaskbarQuickLaunch),
+            "taskbar.xp_chrome" => Some(Self::TaskbarXpChrome),
+            "tray.status_cards" => Some(Self::TrayStatusCards),
+            "typography.proportional_ui" => Some(Self::TypographyProportionalUi),
+            "window_chrome.luna" => Some(Self::WindowChromeLuna),
+            _ => None,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ClockLunaFormat => "clock.luna_format",
+            Self::DesktopXpIcons => "desktop.xp_icons",
+            Self::DialogsXpSession => "dialogs.xp_session",
+            Self::HotkeysLuna => "hotkeys.luna",
+            Self::LockXpScene => "lock.xp_scene",
+            Self::MenuXpContextMenus => "menu.xp_context_menus",
+            Self::StartMenuColumns => "start_menu.columns",
+            Self::TaskbarQuickLaunch => "taskbar.quick_launch",
+            Self::TaskbarXpChrome => "taskbar.xp_chrome",
+            Self::TrayStatusCards => "tray.status_cards",
+            Self::TypographyProportionalUi => "typography.proportional_ui",
+            Self::WindowChromeLuna => "window_chrome.luna",
+        }
+    }
+}
+
+/// Effective shell profile and enabled capabilities for a loaded recipe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShellConfig {
+    pub profile: ShellProfileKind,
+    pub features: Vec<Feature>,
+}
+
+impl ShellConfig {
+    pub fn generic() -> Self {
+        Self {
+            profile: ShellProfileKind::Generic,
+            features: Vec::new(),
+        }
+    }
+
+    pub fn xp_luna() -> Self {
+        Self {
+            profile: ShellProfileKind::XpLuna,
+            features: Feature::ALL_LUNA.to_vec(),
+        }
+    }
+
+    pub fn has(&self, feature: Feature) -> bool {
+        self.features.contains(&feature)
+    }
+}
 const PANEL_ACTIONS: &[&str] = &[
     "applications",
     "terminal",
@@ -306,6 +432,19 @@ pub struct PanelStyle {
     /// LX5: runtime flag; true when no system battery exists, so the battery
     /// item is not laid out at all (desktops and VMs show nothing).
     pub hide_battery: bool,
+    /// Effective shell profile and capability flags (schema v14 `"shell"` or
+    /// implicit Luna profile for legacy `schema_version <= 13` Luna recipes).
+    pub shell: ShellConfig,
+}
+
+impl PanelStyle {
+    pub fn has(&self, feature: Feature) -> bool {
+        self.shell.has(feature)
+    }
+
+    pub fn profile(&self) -> ShellProfileKind {
+        self.shell.profile
+    }
 }
 
 /// Content IDs only: a recipe never supplies a filesystem path.
@@ -338,6 +477,15 @@ struct Recipe {
     appearance: Option<Appearance>,
     #[serde(default, deserialize_with = "deserialize_present")]
     artwork: Option<Artwork>,
+    #[serde(default, deserialize_with = "deserialize_present")]
+    shell: Option<ShellInput>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShellInput {
+    profile: String,
+    features: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -1125,13 +1273,42 @@ fn expand_layout(
     Ok(())
 }
 
+fn validate_shell(input: ShellInput) -> Result<ShellConfig, Box<dyn Error>> {
+    let Some(profile) = ShellProfileKind::parse(&input.profile) else {
+        return Err("Unknown RicePlate shell profile".into());
+    };
+    if input.features.len() > MAX_SHELL_FEATURES {
+        return Err("Shell feature list exceeds maximum length".into());
+    }
+    let mut features = Vec::with_capacity(input.features.len());
+    let mut seen = HashSet::with_capacity(input.features.len());
+    for raw in input.features {
+        let Some(feature) = Feature::parse(&raw) else {
+            return Err("Unknown RicePlate shell feature".into());
+        };
+        if !seen.insert(feature) {
+            return Err("Duplicate RicePlate shell feature".into());
+        }
+        features.push(feature);
+    }
+    Ok(ShellConfig { profile, features })
+}
+
+fn implicit_shell_profile(schema_version: u32, id: &str) -> ShellConfig {
+    if schema_version <= 13 && id == "xp-luna-columns" {
+        ShellConfig::xp_luna()
+    } else {
+        ShellConfig::generic()
+    }
+}
+
 pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn Error>> {
     if raw.len() > MAX_RECIPE_BYTES {
         return Err("RicePlate recipe exceeds 64 KiB".into());
     }
     let recipe: Recipe = serde_json::from_str(raw)?;
     let id = recipe.id.as_bytes();
-    if !(1..=13).contains(&recipe.schema_version)
+    if !(1..=14).contains(&recipe.schema_version)
         || id.len() < 2
         || id.len() > 32
         || !id[0].is_ascii_lowercase()
@@ -1147,14 +1324,19 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
     {
         return Err("RicePlate recipe metadata or dimensions are invalid".into());
     }
+    let shell = match (recipe.schema_version, recipe.shell) {
+        (14, Some(input)) => validate_shell(input)?,
+        (1..=14, None) => implicit_shell_profile(recipe.schema_version, &recipe.id),
+        _ => return Err("Shell profile configuration requires schema v14".into()),
+    };
     let components = match (recipe.schema_version, recipe.components) {
-        (9..=13, Some(definitions)) => validate_components(definitions)?,
+        (9..=14, Some(definitions)) => validate_components(definitions)?,
         (1..=8, None) => Vec::new(),
         _ => return Err("Component library requires schema v9".into()),
     };
     let widths = match (recipe.schema_version, recipe.panel.metrics) {
         (1, None) => [LAUNCHER_WIDTH, TASK_WIDTH, CLOCK_WIDTH],
-        (2..=13, Some(metrics))
+        (2..=14, Some(metrics))
             if (64..=256).contains(&metrics.launcher_width)
                 && (96..=256).contains(&metrics.task_width)
                 && (64..=256).contains(&metrics.clock_width) =>
@@ -1200,7 +1382,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
                 }
             }
         }
-        (3..=13, None, Some(layout)) => {
+        (3..=14, None, Some(layout)) => {
             let source = [layout.start, layout.center, layout.end];
             let mut counts = [0_usize, 0_usize];
             for (index, nodes) in source.iter().enumerate() {
@@ -1232,7 +1414,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
     let mut task_radius = 4;
     let (font_scale, font_bold, item_spacing, hover, focus, disabled) =
         match (recipe.schema_version, recipe.appearance) {
-            (10..=13, Some(value))
+            (10..=14, Some(value))
                 if (1..=2).contains(&value.font_scale)
                     && ["regular", "bold"].contains(&value.font_weight.as_str())
                     && value.item_spacing <= 16 =>
@@ -1250,7 +1432,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
             _ => return Err("Appearance requires validated schema v10 tokens".into()),
         };
     let artwork = match (recipe.schema_version, recipe.artwork) {
-        (11..=13, Some(value)) => Some(ArtworkSelection {
+        (11..=14, Some(value)) => Some(ArtworkSelection {
             font: if recipe.schema_version >= 12 && value.font == "builtin-luna-ui" {
                 Some(value.font.clone())
             } else {
@@ -1266,7 +1448,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         _ => return Err("Visual artwork requires the complete schema v11 contract".into()),
     };
     let launcher = match (recipe.schema_version, recipe.panel.launcher) {
-        (12 | 13, Some(value)) if safe_label(&value.label, 16) && value.radius <= 20 => {
+        (12..=14, Some(value)) if safe_label(&value.label, 16) && value.radius <= 20 => {
             Some(LauncherDecoration {
                 label: value.label,
                 background: color(&value.background)?,
@@ -1274,13 +1456,13 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
                 radius: value.radius,
             })
         }
-        (1..=13, None) => None,
+        (1..=14, None) => None,
         _ => return Err("Launcher decoration requires bounded schema v12 tokens".into()),
     };
     let mut desktop_icons = Vec::new();
     let mut native_menu = None;
     let composition = match (recipe.schema_version, recipe.composition) {
-        (8..=13, Some(input)) => Some(validate_composition(
+        (8..=14, Some(input)) => Some(validate_composition(
             input,
             &components,
             recipe.schema_version,
@@ -1295,7 +1477,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         recipe.tokens,
         recipe.responsive,
     ) {
-        (version @ 4..=13, Some(menu), Some(desktop), Some(tokens), Some(responsive)) => {
+        (version @ 4..=14, Some(menu), Some(desktop), Some(tokens), Some(responsive)) => {
             let start = if is_start_menu(&menu, version) {
                 Some(validate_start_menu(&menu)?)
             } else {
@@ -1303,7 +1485,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
                 None
             };
             let palette = match (version, menu.colors) {
-                (12 | 13, Some(value)) => Some(MenuPalette {
+                (12..=14, Some(value)) => Some(MenuPalette {
                     background: color(&value.background)?,
                     foreground: color(&value.foreground)?,
                     header: color(&value.header)?,
@@ -1354,7 +1536,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
             });
             desktop_icons = match (version, desktop.icons) {
                 (4, None) => Vec::new(),
-                (5..=13, Some(icons)) => validate_icons(icons)?,
+                (5..=14, Some(icons)) => validate_icons(icons)?,
                 _ => return Err("Schema v5 requires icons; v4 forbids them".into()),
             };
             let bundled = [
@@ -1449,6 +1631,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         artwork,
         native_art: None,
         hide_battery: false,
+        shell,
     })
 }
 
@@ -1882,6 +2065,41 @@ mod tests {
             let control = raw.replacen(case["control_remove"].as_str().unwrap(), "", 1);
             assert_ne!(control, raw);
             assert_eq!(parse(&control, None).unwrap().id, "duplicate-start");
+        }
+    }
+
+    #[test]
+    fn v14_shared_fixture_cases_match_python() {
+        let cases: serde_json::Value =
+            serde_json::from_str(&repository_file("tests/fixtures/recipe-v14/cases.json")).unwrap();
+        assert_eq!(cases["fixture_version"], 1);
+        let list = cases["cases"].as_array().unwrap();
+        assert!(list.len() >= 18);
+        for case in list {
+            let name = case["name"].as_str().unwrap();
+            let base: serde_json::Value =
+                serde_json::from_str(&repository_file(case["base"].as_str().unwrap())).unwrap();
+            let document = apply_ops(base, case["ops"].as_array().unwrap());
+            let raw = serde_json::to_string_pretty(&document).unwrap();
+            let result = parse(&raw, None);
+            assert_eq!(
+                result.is_ok(),
+                case["valid"].as_bool().unwrap(),
+                "{name}: {:?}",
+                result.as_ref().err().map(ToString::to_string)
+            );
+            if let (Ok(style), Some(expected)) = (result, case.get("effective_shell")) {
+                let actual = serde_json::json!({
+                    "profile": style.profile().as_str(),
+                    "features": style
+                        .shell
+                        .features
+                        .iter()
+                        .map(|feature| feature.as_str())
+                        .collect::<Vec<_>>(),
+                });
+                assert_eq!(actual, *expected, "{name}");
+            }
         }
     }
 

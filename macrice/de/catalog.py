@@ -28,7 +28,7 @@ def describe() -> dict[str, object]:
         "scope": "wayland-shell-preview",
         "complete_desktop_environment": False,
         "recipe": {
-            "schema_versions": list(range(1, 14)),
+            "schema_versions": list(range(1, 15)),
             "maximum_bytes": MAX_RECIPE_BYTES,
             "sections": ["start", "center", "end"],
             "unique_widgets": True,

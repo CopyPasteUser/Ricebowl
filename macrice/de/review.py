@@ -92,6 +92,9 @@ def _manifest(recipe: recipes.PanelRecipe) -> dict[str, Any]:
         from .style_assets import ICON_ACTIONS
         result["artwork"] = {"font": recipe.artwork.font,
                              "icons": dict(zip(ICON_ACTIONS, recipe.artwork.icons))}
+    if recipe.shell is not None:
+        result["shell"] = {"profile": recipe.shell.profile,
+                           "features": list(recipe.shell.features)}
     return result
 
 
@@ -146,6 +149,8 @@ def _fields(manifest: dict[str, Any]) -> dict[str, Any]:
     for section in recipes.SECTIONS:
         result[f"/responsive/compact_layout/{section}"] = manifest.get(
             "responsive", {}).get("compact_layout", {}).get(section)
+    result["/shell/profile"] = manifest.get("shell", {}).get("profile")
+    result["/shell/features"] = manifest.get("shell", {}).get("features")
     return result
 
 

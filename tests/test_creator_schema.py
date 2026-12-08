@@ -45,14 +45,14 @@ class CreatorPropertySchemaTests(unittest.TestCase):
         self.assertIn("/menu/colors", _paths(schemas[11]))
 
     def test_schema_rejects_unsupported_versions(self):
-        for version in (0, 14, True, "11", 1.5):
+        for version in (0, 15, True, "11", 1.5):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 creator_schema.describe(version)
 
     @unittest.skipUnless(importlib.util.find_spec("jsonschema"), "optional JSON Schema validator unavailable")
     def test_standard_jsonschema_rejects_malformed_and_executable_edits(self):
         import jsonschema
-        for version in range(1, 14):
+        for version in range(1, 15):
             jsonschema.Draft202012Validator.check_schema(creator_schema.describe(version))
         schema = creator_schema.describe(11)
         valid = (

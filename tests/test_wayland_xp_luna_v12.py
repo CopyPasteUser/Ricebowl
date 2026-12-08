@@ -141,7 +141,7 @@ class WaylandLunaTests(unittest.TestCase):
         del unthemed["menu"]["colors"]
         with self.assertRaises(recipes.RecipeError):
             recipes.parse(json.dumps(unthemed).encode("utf-8"))
-        self.assertEqual(catalog.describe()["recipe"]["schema_versions"][-1], 13)
+        self.assertEqual(catalog.describe()["recipe"]["schema_versions"][-1], 14)
         self.assertIn("columns", catalog.describe()["recipe"]["menu"]["presentation"]["variants"]
                       if "menu" in catalog.describe()["recipe"] else
                       json.dumps(catalog.describe()))
@@ -170,7 +170,7 @@ class WaylandLunaTests(unittest.TestCase):
         self.assertNotIn("network", json.dumps(json.loads(compact)["modules-right"]))
 
     def test_v12_visual_fields_are_bounded_and_forbidden_in_v11(self):
-        self.assertEqual(catalog.describe()["recipe"]["schema_versions"][-1], 13)
+        self.assertEqual(catalog.describe()["recipe"]["schema_versions"][-1], 14)
         bad = copy.deepcopy(self.source)
         bad["schema_version"] = 11
         with self.assertRaises(recipes.RecipeError):

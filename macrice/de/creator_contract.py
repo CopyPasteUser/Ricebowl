@@ -127,7 +127,7 @@ def describe_ricepack() -> dict[str, object]:
         "entries": ["ricepack.json", "recipe.json", "assets/wallpaper.png (v3/v4)",
                     "assets/font.ttf (v4)", "assets/icons/{action}.png (v4)"],
         "maximum_archive_bytes": 6 * 1024 * 1024,
-        "recipe_schema_versions": list(range(1, 14)),
+        "recipe_schema_versions": list(range(1, 15)),
         "asset_support": "SHA-256 PNG; one TTF; three 48px icons",
         "asset_manifest": {"since_version": 2, "version": 2,
                            "fields": ["id", "sha256", "provenance"],
@@ -243,7 +243,7 @@ def describe_creator_api() -> dict[str, object]:
         "discovery": "ricebowl de creator-api --json",
         "feature_negotiation": {
             "mode": "read-only-discovery-before-use",
-            "recipe_schema_versions": list(range(1, 14)),
+            "recipe_schema_versions": list(range(1, 15)),
             "recommended_authoring_schema": 11,
             "catalog_version": 14,
             "features": [

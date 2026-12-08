@@ -12,7 +12,7 @@
     {"name": "v12-columns-palette-free-bumped-to-v13", "base": "tests/fixtures/recipe-v12/xp-luna-columns-v12.json", "ops": [["set", "/schema_version", 13], ["delete", "/menu/colors"], ["set", "/menu/groups/1/actions", ["documents", "computer"]], ["set", "/menu/groups/0/content/1/limit", 2]], "valid": true, "start": null},
     {"name": "v12-luna-shape-is-not-a-v13-start-menu", "base": "tests/fixtures/recipe-v12/xp-luna-columns-v12.json", "ops": [["set", "/schema_version", 13]], "valid": false},
     {"name": "start-structure-rejected-in-v12", "base": "examples/wayland/xp-luna-columns.json", "ops": [["set", "/schema_version", 12]], "valid": false},
-    {"name": "schema-v14-unknown", "base": "examples/wayland/xp-luna-columns.json", "ops": [["set", "/schema_version", 14]], "valid": false},
+    {"name": "schema-v15-unknown", "base": "examples/wayland/xp-luna-columns.json", "ops": [["set", "/schema_version", 15]], "valid": false},
     {"name": "unknown-action", "base": "examples/wayland/xp-luna-columns.json", "ops": [["set", "/menu/groups/1/actions/1", "browser"]], "valid": false},
     {"name": "free-form-command", "base": "examples/wayland/xp-luna-columns.json", "ops": [["set", "/menu/groups/0/actions/0", "firefox --new-window"]], "valid": false},
     {"name": "separator-is-not-an-action", "base": "examples/wayland/xp-luna-columns.json", "ops": [["set", "/menu/groups/1/actions/5", "separator"]], "valid": false},

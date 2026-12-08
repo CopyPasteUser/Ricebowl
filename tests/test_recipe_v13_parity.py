@@ -232,7 +232,7 @@ class ShippedLunaTests(unittest.TestCase):
 
     def test_catalog_and_contracts_describe_v13(self):
         info = catalog.describe()
-        self.assertEqual(info["recipe"]["schema_versions"][-1], 13)
+        self.assertEqual(info["recipe"]["schema_versions"][-1], 14)
         catalog.validate_catalog_contract()
         menu = next(item for item in info["shell_components"] if item["id"] == "native-menu")
         self.assertEqual(menu["start_menu"]["since_schema"], 13)
@@ -278,7 +278,7 @@ class CreatorV13Tests(unittest.TestCase):
         self.assertFalse(recipes.START_MENU_ACTIONS & set(old["actions"]["items"]["enum"]))
         self.assertNotIn("frequent", old["content"]["items"]["properties"]["type"]["enum"])
         with self.assertRaises(ValueError):
-            creator_schema.describe(14)
+            creator_schema.describe(15)
 
     def test_drafts_accept_start_groups_only_from_v13(self):
         groups = json.loads(SHIPPED.read_text())["menu"]["groups"]

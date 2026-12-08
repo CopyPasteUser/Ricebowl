@@ -1,0 +1,219 @@
+{
+  "fixture_version": 1,
+  "description": "Shared schema-v14 shell profile and capability cases. tests/test_recipe_v14_parity.py and recipe.rs both apply each case's ordered ops and must agree on validity and effective_shell.",
+  "cases": [
+    {
+      "name": "v13-luna-gets-implicit-xp-luna-profile",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [],
+      "valid": true,
+      "effective_shell": {
+        "profile": "xp-luna",
+        "features": [
+          "clock.luna_format",
+          "desktop.xp_icons",
+          "dialogs.xp_session",
+          "hotkeys.luna",
+          "lock.xp_scene",
+          "menu.xp_context_menus",
+          "start_menu.columns",
+          "taskbar.quick_launch",
+          "taskbar.xp_chrome",
+          "tray.status_cards",
+          "typography.proportional_ui",
+          "window_chrome.luna"
+        ]
+      }
+    },
+    {
+      "name": "v12-luna-gets-implicit-xp-luna-profile",
+      "base": "tests/fixtures/recipe-v12/xp-luna-columns-v12.json",
+      "ops": [],
+      "valid": true,
+      "effective_shell": {
+        "profile": "xp-luna",
+        "features": [
+          "clock.luna_format",
+          "desktop.xp_icons",
+          "dialogs.xp_session",
+          "hotkeys.luna",
+          "lock.xp_scene",
+          "menu.xp_context_menus",
+          "start_menu.columns",
+          "taskbar.quick_launch",
+          "taskbar.xp_chrome",
+          "tray.status_cards",
+          "typography.proportional_ui",
+          "window_chrome.luna"
+        ]
+      }
+    },
+    {
+      "name": "v12-non-luna-gets-generic-profile",
+      "base": "examples/wayland/xp-luna.json",
+      "ops": [],
+      "valid": true,
+      "effective_shell": {
+        "profile": "generic",
+        "features": []
+      }
+    },
+    {
+      "name": "v14-without-shell-defaults-to-generic",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14]],
+      "valid": true,
+      "effective_shell": {
+        "profile": "generic",
+        "features": []
+      }
+    },
+    {
+      "name": "v14-explicit-xp-luna-subset",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        ["set", "/id", "custom-luna"],
+        ["set", "/shell", {"profile": "xp-luna", "features": ["taskbar.xp_chrome", "clock.luna_format"]}]
+      ],
+      "valid": true,
+      "effective_shell": {
+        "profile": "xp-luna",
+        "features": ["taskbar.xp_chrome", "clock.luna_format"]
+      }
+    },
+    {
+      "name": "v14-explicit-meridian-empty-features",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        ["set", "/id", "meridian-preview"],
+        ["set", "/shell", {"profile": "meridian", "features": []}]
+      ],
+      "valid": true,
+      "effective_shell": {
+        "profile": "meridian",
+        "features": []
+      }
+    },
+    {
+      "name": "v14-explicit-generic-with-typography",
+      "base": "examples/wayland/xp-luna.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        ["set", "/shell", {"profile": "generic", "features": ["typography.proportional_ui"]}]
+      ],
+      "valid": true,
+      "effective_shell": {
+        "profile": "generic",
+        "features": ["typography.proportional_ui"]
+      }
+    },
+    {
+      "name": "shell-rejected-in-v13",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/shell", {"profile": "xp-luna", "features": []}]],
+      "valid": false
+    },
+    {
+      "name": "shell-null-rejected-in-v14",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", null]],
+      "valid": false
+    },
+    {
+      "name": "shell-unknown-profile-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", {"profile": "macos", "features": []}]],
+      "valid": false
+    },
+    {
+      "name": "shell-profile-wrong-type-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", {"profile": 42, "features": []}]],
+      "valid": false
+    },
+    {
+      "name": "shell-missing-features-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", {"profile": "generic"}]],
+      "valid": false
+    },
+    {
+      "name": "shell-missing-profile-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", {"features": []}]],
+      "valid": false
+    },
+    {
+      "name": "shell-extra-key-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", {"profile": "generic", "features": [], "exec": "sh"}]],
+      "valid": false
+    },
+    {
+      "name": "shell-unknown-feature-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", {"profile": "meridian", "features": ["dock.magic"]}]],
+      "valid": false
+    },
+    {
+      "name": "shell-duplicate-feature-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", {"profile": "xp-luna", "features": ["clock.luna_format", "clock.luna_format"]}]],
+      "valid": false
+    },
+    {
+      "name": "shell-too-many-features-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [
+        ["set", "/schema_version", 14],
+        [
+          "set",
+          "/shell",
+          {
+            "profile": "xp-luna",
+            "features": [
+              "clock.luna_format",
+              "desktop.xp_icons",
+              "dialogs.xp_session",
+              "hotkeys.luna",
+              "lock.xp_scene",
+              "menu.xp_context_menus",
+              "start_menu.columns",
+              "taskbar.quick_launch",
+              "taskbar.xp_chrome",
+              "tray.status_cards",
+              "typography.proportional_ui",
+              "window_chrome.luna",
+              "clock.luna_format",
+              "desktop.xp_icons",
+              "dialogs.xp_session",
+              "hotkeys.luna",
+              "lock.xp_scene"
+            ]
+          }
+        ]
+      ],
+      "valid": false
+    },
+    {
+      "name": "shell-features-not-array-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", {"profile": "generic", "features": "clock.luna_format"}]],
+      "valid": false
+    },
+    {
+      "name": "shell-feature-wrong-element-type-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 14], ["set", "/shell", {"profile": "generic", "features": [true]}]],
+      "valid": false
+    },
+    {
+      "name": "schema-v15-rejected",
+      "base": "examples/wayland/xp-luna-columns.json",
+      "ops": [["set", "/schema_version", 15]],
+      "valid": false
+    }
+  ]
+}

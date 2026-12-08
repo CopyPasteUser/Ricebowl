@@ -15,7 +15,7 @@ class ComponentCatalogTests(unittest.TestCase):
         self.assertEqual(info["catalog_version"], 14)
         self.assertEqual(info["scope"], "wayland-shell-preview")
         self.assertFalse(info["complete_desktop_environment"])
-        self.assertEqual(info["recipe"]["schema_versions"], list(range(1, 14)))
+        self.assertEqual(info["recipe"]["schema_versions"], list(range(1, 15)))
         self.assertFalse(info["recipe"]["custom_commands"])
         self.assertFalse(info["recipe"]["custom_actions"])
         self.assertIn("TTF", info["recipe"]["external_assets"])

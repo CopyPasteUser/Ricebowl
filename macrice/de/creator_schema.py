@@ -223,8 +223,8 @@ def _properties(schema_version: int) -> dict[str, dict[str, Any]]:
 
 def describe(schema_version: int) -> dict[str, Any]:
     """Return a standalone, read-only edit JSON Schema for one recipe version."""
-    if type(schema_version) is not int or not 1 <= schema_version <= 13:
-        raise ValueError("Creator edit schema requires recipe schema v1–v13")
+    if type(schema_version) is not int or not 1 <= schema_version <= 14:
+        raise ValueError("Creator edit schema requires recipe schema v1–v14")
     properties = _properties(schema_version)
     alternatives = [_object({"op": {"const": "set"}, "path": {"const": path},
                              "value": constraint})

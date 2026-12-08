@@ -125,6 +125,24 @@ SHIPPED_PRESETS = {
                        / "examples/wayland/xp-luna-columns.json",
 }
 
+MAX_SHELL_FEATURES = 16
+SHELL_PROFILES = frozenset(("generic", "xp-luna", "meridian"))
+SHELL_FEATURES = frozenset((
+    "clock.luna_format",
+    "desktop.xp_icons",
+    "dialogs.xp_session",
+    "hotkeys.luna",
+    "lock.xp_scene",
+    "menu.xp_context_menus",
+    "start_menu.columns",
+    "taskbar.quick_launch",
+    "taskbar.xp_chrome",
+    "tray.status_cards",
+    "typography.proportional_ui",
+    "window_chrome.luna",
+))
+LUNA_PROFILE_FEATURES = tuple(sorted(SHELL_FEATURES))
+
 
 class RecipeError(ValueError):
     """Invalid or unsupported RicePlate recipe; no desktop changes made."""
@@ -297,6 +315,32 @@ class DesktopComposition:
 
 
 @dataclass(frozen=True)
+class ShellConfig:
+    profile: str
+    features: tuple[str, ...]
+
+
+def _parse_shell(raw: Any) -> ShellConfig:
+    data = _strict_keys(raw, {"profile", "features"}, "Shell configuration")
+    profile = data["profile"]
+    features = data["features"]
+    if type(profile) is not str or profile not in SHELL_PROFILES:
+        raise RecipeError("Unknown RicePlate shell profile")
+    if not isinstance(features, list) or len(features) > MAX_SHELL_FEATURES:
+        raise RecipeError("Shell feature list must be a bounded array")
+    seen: set[str] = set()
+    parsed: list[str] = []
+    for item in features:
+        if type(item) is not str or item not in SHELL_FEATURES:
+            raise RecipeError("Unknown RicePlate shell feature")
+        if item in seen:
+            raise RecipeError("Duplicate RicePlate shell feature")
+        seen.add(item)
+        parsed.append(item)
+    return ShellConfig(profile, tuple(parsed))
+
+
+@dataclass(frozen=True)
 class PanelRecipe:
     recipe_id: str
     name: str
@@ -319,6 +363,24 @@ class PanelRecipe:
     artwork: Artwork | None = None
     launcher: LauncherDecoration | None = None
     menu_palette: MenuPalette | None = None
+    shell: ShellConfig | None = None
+
+    @property
+    def effective_shell(self) -> ShellConfig:
+        if self.shell is not None:
+            return self.shell
+        if self.schema_version <= 13 and self.recipe_id == "xp-luna-columns":
+            return ShellConfig("xp-luna", LUNA_PROFILE_FEATURES)
+        return ShellConfig("generic", ())
+
+    @property
+    def shell_profile(self) -> str:
+        return self.effective_shell.profile
+
+    def has_feature(self, feature: str) -> bool:
+        if feature not in SHELL_FEATURES:
+            raise ValueError(f"Unknown shell feature: {feature!r}")
+        return feature in self.effective_shell.features
 
 
 def _parse_components(raw: Any) -> dict[str, ComponentDefinition]:
@@ -713,7 +775,7 @@ def parse(raw: bytes) -> PanelRecipe:
     if not isinstance(data, dict):
         raise RecipeError("Recipe must be a JSON object")
     version = data.get("schema_version")
-    if type(version) is not int or version not in range(1, 14):
+    if type(version) is not int or version not in range(1, 15):
         raise RecipeError("Unsupported RicePlate recipe schema version")
     expected = {"schema_version", "id", "name", "panel", "colors"}
     if version >= 4:
@@ -726,7 +788,10 @@ def parse(raw: bytes) -> PanelRecipe:
         expected.add("appearance")
     if version >= 11:
         expected.add("artwork")
+    if version >= 14 and "shell" in data:
+        expected.add("shell")
     data = _strict_keys(data, expected, "Recipe")
+    shell = _parse_shell(data["shell"]) if "shell" in data else None
     components = _parse_components(data["components"]) if version >= 9 else {}
     appearance = _parse_appearance(data["appearance"]) if version >= 10 else None
     artwork = _parse_artwork(data["artwork"], schema_version=version) if version >= 11 else None
@@ -855,7 +920,7 @@ def parse(raw: bytes) -> PanelRecipe:
                        desktop_icons,
                        data["menu"].get("presentation", "tabs") if version >= 6 else "tabs",
                        composition, tuple(components.values()), appearance, artwork,
-                       launcher, menu_palette)
+                       launcher, menu_palette, shell)
 
 
 def _unshadowed_shipped_preset(token: str) -> Path | None:
