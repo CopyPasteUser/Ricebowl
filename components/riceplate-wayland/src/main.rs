@@ -902,7 +902,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // click on empty desktop is a real event (rubber band, desktop menu). It
     // is created BEFORE the icons so they stack above it.
     let mut desktop_canvases = Vec::new();
-    if recipe.id == "xp-luna-columns" {
+    if recipe.has(Feature::DesktopXpIcons) {
         desktop_canvases.push(new_desktop_canvas(
             &layer_shell,
             &compositor,
@@ -3328,7 +3328,7 @@ impl RicePlate {
     }
 
     fn open_shortcut_keyboard_focus(&mut self, index: usize, qh: &QueueHandle<Self>) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::DesktopXpIcons) {
             return;
         }
         if self.can_reuse_shortcut_keyboard_focus(index) {
@@ -4085,7 +4085,7 @@ impl RicePlate {
                     height,
                     self.recipe.top,
                     self.recipe.height,
-                    self.recipe.id == "xp-luna-columns",
+                    self.recipe.has(Feature::DesktopXpIcons),
                 )
             });
             let placement = entries
@@ -5817,7 +5817,7 @@ impl RicePlate {
     }
 
     fn select_luna_icon_mode(&mut self, index: usize, mode: desktop_selection::Mode) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::DesktopXpIcons) {
             return;
         }
         let peers = self.luna_icon_peers(index);
@@ -5831,7 +5831,7 @@ impl RicePlate {
     }
 
     fn select_all_luna_icons(&mut self, index: usize) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::DesktopXpIcons) {
             return;
         }
         let peers = self.luna_icon_peers(index);
@@ -5841,7 +5841,7 @@ impl RicePlate {
     }
 
     fn clear_luna_selection(&mut self) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::DesktopXpIcons) {
             return;
         }
         for changed in self.desktop_selection.clear_all() {
@@ -6749,7 +6749,7 @@ impl RicePlate {
             if let Some(drag) = self.icon_drag.take() {
                 if drag.index < self.icon_layers.len() {
                     trace_desktop(format_args!("icon drag cancelled"));
-                    if self.recipe.id == "xp-luna-columns" {
+                    if self.recipe.has(Feature::DesktopXpIcons) {
                         // Nothing was saved while held: the saved cell is drawn.
                         self.reflow_icons();
                     } else {
@@ -6833,7 +6833,7 @@ impl RicePlate {
     /// a first move changes only the moved icon and never re-derives the
     /// others from the recipe's pixel positions.
     fn luna_materialize_layout(&self, outputs: &mut icon_positions::OutputPositions, name: &str) {
-        if self.recipe.id != "xp-luna-columns"
+        if !self.recipe.has(Feature::DesktopXpIcons)
             || outputs
                 .for_output(name, self.recipe.desktop_icons.len())
                 .is_some()
@@ -6883,7 +6883,7 @@ impl RicePlate {
 
     /// Keyboard move: take exactly `wanted` if it is a free cell, else stay.
     fn step_icon_to_cell(&mut self, index: usize, wanted: (u32, u32)) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::DesktopXpIcons) {
             self.move_icon(index, wanted);
             return;
         }
@@ -6913,7 +6913,7 @@ impl RicePlate {
 
     /// Drop a held icon: it takes the nearest cell free of every other icon.
     fn snap_icon_to_grid(&mut self, index: usize, dropped: (u32, u32)) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::DesktopXpIcons) {
             return;
         }
         let Some(slot) = self.icon_layers.get(index).map(|icon| icon.recipe_index) else {
@@ -6952,7 +6952,7 @@ impl RicePlate {
     /// Give every unsaved file the cell it is drawn on (XP "auto arrange"
     /// off), so moving another icon never makes it slide into a freed cell.
     fn freeze_file_cells(&mut self) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::DesktopXpIcons) {
             return;
         }
         let mut changed = false;
@@ -6995,7 +6995,7 @@ impl RicePlate {
     /// A dropped file is saved on the cell it resolved to, never as the raw
     /// pixel it was released at.
     fn settle_file_on_cell(&mut self, key: &desktop_layout::inventory::Key) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::DesktopXpIcons) {
             return;
         }
         let Some(layer) = self
@@ -7760,7 +7760,7 @@ impl RicePlate {
                         .icon_outputs
                         .owner(icon.recipe_index)
                         .map_or("mirrored on all displays", |_| "assigned to one display");
-                    let selection_state = if self.recipe.id == "xp-luna-columns" {
+                    let selection_state = if self.recipe.has(Feature::DesktopXpIcons) {
                         if self.desktop_selection.is_selected(index) {
                             ", selected"
                         } else {
@@ -9337,7 +9337,7 @@ impl RicePlate {
             self.rubber_band = None;
         }
         for output in &outputs {
-            if self.recipe.id == "xp-luna-columns"
+            if self.recipe.has(Feature::DesktopXpIcons)
                 && !self
                     .desktop_canvases
                     .iter()
@@ -11219,7 +11219,8 @@ impl RicePlate {
                 .and_then(|art| art.icons[which].as_ref())
         });
         let focused = self.focused_icon == Some(index)
-            || (self.recipe.id == "xp-luna-columns" && self.desktop_selection.is_selected(index));
+            || (self.recipe.has(Feature::DesktopXpIcons)
+                && self.desktop_selection.is_selected(index));
         raster::with_paint_scale(plan.scale120, || {
             paint_icon(canvas, icon, &self.recipe, focused, icon_pixels)
         });
@@ -11715,7 +11716,7 @@ impl RicePlate {
             // held icon floats without taking a cell. Saved positions that
             // are not free cells are normalized and written back, so what
             // is saved is exactly what is drawn.
-            let luna = if self.recipe.id == "xp-luna-columns" {
+            let luna = if self.recipe.has(Feature::DesktopXpIcons) {
                 self.luna_requests(index, true)
             } else {
                 None
@@ -11942,7 +11943,7 @@ impl RicePlate {
 
     /// What is drawn, by recipe slot (primary output), for the smoke.
     fn trace_desktop_layout(&self) {
-        if self.recipe.id == "xp-luna-columns"
+        if self.recipe.has(Feature::DesktopXpIcons)
             && std::env::var("RICEBOWL_DE_TRACE_DESKTOP").as_deref() == Ok("1")
         {
             let icons: Vec<_> = self
@@ -17576,7 +17577,7 @@ fn paint_icon(
     let active = style.active;
     let foreground = style.foreground;
     canvas.fill(0); // Leave the surrounding desktop visible.
-    if focused && style.id != "xp-luna-columns" {
+    if focused && !style.has(Feature::DesktopXpIcons) {
         // Other recipes retain their original focus frame. Classic Luna
         // highlights only the label, like its X11 counterpart, instead of
         // drawing a visible 104x88 box around every selected desktop icon.
@@ -17678,7 +17679,7 @@ fn paint_icon(
     // Classic XP desktop labels float directly above the wallpaper, with a
     // small dark text shadow instead of permanent translucent black pills.
     // Selection alone receives a cobalt label background (#316ac5) + dotted focus.
-    if style.id == "xp-luna-columns" {
+    if style.has(Feature::DesktopXpIcons) {
         if focused {
             fill_rounded_rect(canvas, width, height, 2, 58, 100, 26, 4, 0xd025_5ed3);
             for dx in (3..101).step_by(2) {
@@ -17716,7 +17717,7 @@ fn paint_icon(
     // marker; it now ends in an ellipsis, and a fitting label is unchanged.
     let label = fit_rice_text(&icon.label, 100, style);
     let label_x = width.saturating_sub(rice_text_width(&label, style)) / 2;
-    if style.id == "xp-luna-columns" && !focused {
+    if style.has(Feature::DesktopXpIcons) && !focused {
         draw_rice_text(
             canvas,
             width,
@@ -17768,7 +17769,7 @@ fn paint_file_icon(
 ) {
     let (w, h) = (recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
     canvas.fill(0);
-    if style.id == "xp-luna-columns" {
+    if style.has(Feature::DesktopXpIcons) {
         // Native file-backed Desktop icons now share the visual language of
         // Luna shortcut artwork: dimensional 48px symbols, no words painted
         // over the icon and no permanent translucent label pill.
@@ -19896,7 +19897,7 @@ impl KeyboardHandler for RicePlate {
                     if let Some(next) = desktop_layout::navigate(&visible, index, delta) {
                         self.focused_icon = Some(next);
                         let mode = if self.selection_modifiers.shift
-                            && self.recipe.id == "xp-luna-columns"
+                            && self.recipe.has(Feature::DesktopXpIcons)
                         {
                             desktop_selection::Mode::Range
                         } else {
@@ -19908,12 +19909,14 @@ impl KeyboardHandler for RicePlate {
                     }
                 }
                 Keysym::a | Keysym::A
-                    if self.selection_modifiers.ctrl && self.recipe.id == "xp-luna-columns" =>
+                    if self.selection_modifiers.ctrl
+                        && self.recipe.has(Feature::DesktopXpIcons) =>
                 {
                     self.select_all_luna_icons(index);
                 }
                 Keysym::space
-                    if self.selection_modifiers.ctrl && self.recipe.id == "xp-luna-columns" =>
+                    if self.selection_modifiers.ctrl
+                        && self.recipe.has(Feature::DesktopXpIcons) =>
                 {
                     self.select_luna_icon_mode(index, desktop_selection::Mode::Toggle);
                 }
@@ -21416,7 +21419,7 @@ impl RicePlate {
                         button: BTN_LEFT, ..
                     } => {
                         self.close_desktop_context();
-                        let mode = if self.recipe.id == "xp-luna-columns" {
+                        let mode = if self.recipe.has(Feature::DesktopXpIcons) {
                             if self.selection_modifiers.ctrl {
                                 desktop_selection::Mode::Toggle
                             } else if self.selection_modifiers.shift {
@@ -21476,7 +21479,7 @@ impl RicePlate {
                                 let output = layer.bound_output.clone().or(layer.output.clone());
                                 self.open_gesture_keyboard_focus(surface, output, qh);
                             }
-                            if moved && self.recipe.id == "xp-luna-columns" {
+                            if moved && self.recipe.has(Feature::DesktopXpIcons) {
                                 if first_move {
                                     self.luna_materialize_for_drag(index);
                                     self.freeze_file_cells();
@@ -21500,7 +21503,7 @@ impl RicePlate {
                                 // XP native-only: a first click selects, a
                                 // second short click opens. Keyboard/AT-SPI
                                 // activation remains immediate.
-                                let open = if self.recipe.id == "xp-luna-columns" {
+                                let open = if self.recipe.has(Feature::DesktopXpIcons) {
                                     self.desktop_selection.release(
                                         index,
                                         event.position,
@@ -21516,7 +21519,7 @@ impl RicePlate {
                                         .action
                                         .clone();
                                     self.activate_action(&action, qh);
-                                } else if self.recipe.id == "xp-luna-columns" {
+                                } else if self.recipe.has(Feature::DesktopXpIcons) {
                                     // An ordinary first click explicitly selects this icon.
                                     // Request a bounded focus surface only AFTER release,
                                     // keeping double-click action semantics intact.
@@ -21538,7 +21541,9 @@ impl RicePlate {
                                                     // surface as the compositor last saw it,
                                                     // which lags a moved icon. The held icon
                                                     // and its grab offset are authoritative.
-                                                    let at = if self.recipe.id == "xp-luna-columns"
+                                                    let at = if self
+                                                        .recipe
+                                                        .has(Feature::DesktopXpIcons)
                                                     {
                                                         (
                                                             f64::from(drag.hover.0) + drag.anchor.0,
@@ -21556,7 +21561,7 @@ impl RicePlate {
                                     if outside {
                                         // Released beyond the output: cancel the move.
                                         trace_desktop(format_args!("icon drag cancelled"));
-                                        if self.recipe.id == "xp-luna-columns" {
+                                        if self.recipe.has(Feature::DesktopXpIcons) {
                                             // Nothing was saved while held.
                                             self.reflow_icons();
                                         } else {
