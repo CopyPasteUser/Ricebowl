@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>RiceBowl Meridian Settings</title>
+  <circle cx="12" cy="12" r="3.1" fill="none" stroke="#1c222b" stroke-width="1.8"/>
+  <path fill="none" stroke="#1c222b" stroke-width="1.7" stroke-linejoin="round" d="M10.4 3.4h3.2l.6 2.2 1.8.8 2-1.1 2.2 2.2-1.1 2 .8 1.8 2.2.6v3.2l-2.2.6-.8 1.8 1.1 2-2.2 2.2-2-1.1-1.8.8-.6 2.2h-3.2l-.6-2.2-1.8-.8-2 1.1-2.2-2.2 1.1-2-.8-1.8 -2.2-.6v-3.2l2.2-.6.8-1.8-1.1-2 2.2-2.2 2 1.1 1.8-.8z"/>
+</svg>

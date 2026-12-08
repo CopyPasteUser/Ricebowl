@@ -1,0 +1,507 @@
+#!/usr/bin/env python3
+"""Generate RiceBowl's original Meridian wallpapers, glyphs and labwc chrome (M2-2).
+
+Everything is synthesized deterministically offline from pure math, geometry and
+RiceBowl's Meridian palette (no photographs, no AI inference, no Apple logos,
+icons, wallpapers or font assets). All outputs are original RiceBowl work under
+the repository's MIT licence.
+
+Outputs:
+  * assets/wallpapers/meridian-day.jpg          (1920x1080 light coastal ridge)
+  * assets/wallpapers/meridian-night.jpg        (1920x1080 dark twilight ridge)
+  * assets/status/meridian/*.svg                (12 original 24x24 system glyphs)
+  * assets/themes/RiceBowl-Meridian/openbox-3/  (light labwc 0.7.x theme + 20 PNGs)
+  * assets/themes/RiceBowl-Meridian-Dark/openbox-3/ (dark labwc 0.7.x theme + 20 PNGs)
+
+Usage:
+    python3 scripts/build_meridian_assets.py           # regenerate tracked files
+    python3 scripts/build_meridian_assets.py --check   # exit 1 if assets differ
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter  # noqa: E402
+
+WALLPAPER_DIR = ROOT / "assets/wallpapers"
+GLYPH_DIR = ROOT / "assets/status/meridian"
+LIGHT_THEME_DIR = ROOT / "assets/themes/RiceBowl-Meridian/openbox-3"
+DARK_THEME_DIR = ROOT / "assets/themes/RiceBowl-Meridian-Dark/openbox-3"
+
+WALLPAPER_SIZE = (1920, 1080)
+BUTTON_SIZE = 21
+BUTTON_SS = 4
+
+BUTTONS = ("menu", "iconify", "max", "max_toggled", "close")
+BUTTON_IMAGES = tuple(
+    f"{name}{hover}-{state}.png"
+    for name in BUTTONS
+    for hover in ("", "_hover")
+    for state in ("active", "inactive")
+)
+
+# Strictly LABWC_THEMERC_KEYS (understood by both labwc 0.7.1 and 0.7.2).
+MERIDIAN_LIGHT_THEMERC = """# RiceBowl Meridian (Light): original, private labwc 0.7.x window chrome.
+# Traffic-light button images sit on the right under labwc 0.7.x (see roadmap §4).
+border.width: 1
+titlebar.height: 28
+window.active.title.bg.color: #eceff4
+window.inactive.title.bg.color: #f4f6f9
+window.active.border.color: #c5ced9
+window.inactive.border.color: #d6dde6
+window.active.label.text.color: #1c222b
+window.inactive.label.text.color: #6f7a8a
+window.label.text.justify: Center
+window.active.button.unpressed.image.color: #5b6676
+window.inactive.button.unpressed.image.color: #9aa4b2
+menu.items.bg.color: #f5f7fa
+menu.items.text.color: #1c222b
+menu.items.active.bg.color: #2b6ef2
+menu.items.active.text.color: #ffffff
+menu.items.padding.x: 12
+menu.items.padding.y: 5
+menu.separator.color: #d5dce5
+menu.width.min: 180
+osd.bg.color: #f5f7fa
+osd.border.color: #c5ced9
+osd.border.width: 1
+osd.label.text.color: #1c222b
+osd.window-switcher.width: 440
+osd.window-switcher.padding: 8
+osd.window-switcher.item.padding.x: 10
+osd.window-switcher.item.padding.y: 6
+osd.window-switcher.item.active.border.width: 2
+"""
+
+MERIDIAN_DARK_THEMERC = """# RiceBowl Meridian (Dark): original, private labwc 0.7.x window chrome.
+# Traffic-light button images sit on the right under labwc 0.7.x (see roadmap §4).
+border.width: 1
+titlebar.height: 28
+window.active.title.bg.color: #282f3b
+window.inactive.title.bg.color: #212630
+window.active.border.color: #424c5e
+window.inactive.border.color: #323a48
+window.active.label.text.color: #eef2f7
+window.inactive.label.text.color: #8b96a8
+window.label.text.justify: Center
+window.active.button.unpressed.image.color: #aeb8c7
+window.inactive.button.unpressed.image.color: #626d7f
+menu.items.bg.color: #252b36
+menu.items.text.color: #eef2f7
+menu.items.active.bg.color: #3a7ff5
+menu.items.active.text.color: #ffffff
+menu.items.padding.x: 12
+menu.items.padding.y: 5
+menu.separator.color: #3c4657
+menu.width.min: 180
+osd.bg.color: #252b36
+osd.border.color: #424c5e
+osd.border.width: 1
+osd.label.text.color: #eef2f7
+osd.window-switcher.width: 440
+osd.window-switcher.padding: 8
+osd.window-switcher.item.padding.x: 10
+osd.window-switcher.item.padding.y: 6
+osd.window-switcher.item.active.border.width: 2
+"""
+
+
+def _lerp_rgb(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+    t = max(0.0, min(1.0, t))
+    return (
+        int(round(a[0] + (b[0] - a[0]) * t)),
+        int(round(a[1] + (b[1] - a[1]) * t)),
+        int(round(a[2] + (b[2] - a[2]) * t)),
+    )
+
+
+def _render_wallpaper(*, dark: bool) -> Image.Image:
+    """Original procedural coastal-ridge horizon wallpaper (1920x1080)."""
+    width, height = WALLPAPER_SIZE
+    image = Image.new("RGB", (width, height))
+    draw = ImageDraw.Draw(image)
+
+    # Smooth multi-stop sky gradient.
+    if dark:
+        stops = (
+            (0.00, (14, 21, 38)),
+            (0.32, (23, 35, 62)),
+            (0.62, (38, 52, 86)),
+            (0.84, (54, 68, 102)),
+            (1.00, (19, 27, 44)),
+        )
+    else:
+        stops = (
+            (0.00, (142, 184, 232)),
+            (0.30, (186, 214, 242)),
+            (0.58, (230, 236, 242)),
+            (0.76, (242, 224, 206)),
+            (1.00, (164, 190, 218)),
+        )
+
+    for y in range(height):
+        t = y / (height - 1)
+        color = stops[-1][1]
+        for idx in range(len(stops) - 1):
+            p0, c0 = stops[idx]
+            p1, c1 = stops[idx + 1]
+            if p0 <= t <= p1:
+                color = _lerp_rgb(c0, c1, (t - p0) / max(1e-6, p1 - p0))
+                break
+        draw.line([(0, y), (width - 1, y)], fill=color)
+
+    # Soft luminous atmospheric halo behind the ridge crest.
+    glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(glow)
+    cx, cy = int(width * 0.64), int(height * 0.44)
+    if dark:
+        halo_colors = (
+            (580, (92, 134, 214, 48)),
+            (360, (124, 162, 236, 56)),
+            (190, (176, 196, 245, 52)),
+        )
+    else:
+        halo_colors = (
+            (620, (255, 238, 214, 88)),
+            (380, (255, 246, 230, 96)),
+            (200, (255, 252, 244, 110)),
+        )
+    for radius, rgba in halo_colors:
+        gdraw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=rgba)
+    glow = glow.filter(ImageFilter.GaussianBlur(radius=64))
+    image = Image.alpha_composite(image.convert("RGBA"), glow)
+
+    # Five flowing abstract alpine/coastal ridge bands with soft mist highlights.
+    if dark:
+        layers = (
+            (0.54, 0.055, 1.3, 0.4, (45, 62, 98, 230), (88, 116, 174, 90)),
+            (0.62, 0.068, 1.8, 1.6, (35, 50, 82, 242), (74, 102, 158, 85)),
+            (0.70, 0.060, 2.3, 2.9, (27, 40, 68, 248), (62, 88, 140, 75)),
+            (0.79, 0.048, 1.6, 4.1, (21, 32, 56, 252), (52, 74, 120, 68)),
+            (0.87, 0.036, 2.5, 5.2, (15, 23, 42, 255), (42, 60, 100, 60)),
+        )
+    else:
+        layers = (
+            (0.54, 0.055, 1.3, 0.4, (178, 198, 222, 226), (244, 248, 254, 115)),
+            (0.62, 0.068, 1.8, 1.6, (140, 170, 206, 238), (226, 238, 250, 105)),
+            (0.70, 0.060, 2.3, 2.9, (104, 140, 184, 246), (194, 214, 236, 95)),
+            (0.79, 0.048, 1.6, 4.1, (72, 108, 156, 252), (156, 184, 216, 85)),
+            (0.87, 0.036, 2.5, 5.2, (48, 80, 126, 255), (122, 152, 192, 78)),
+        )
+
+    step = 12
+    for base_y, amp, freq, phase, fill_rgba, rim_rgba in layers:
+        band = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        bdraw = ImageDraw.Draw(band)
+        crest: list[tuple[int, int]] = []
+        for x in range(0, width + step, step):
+            nx = x / width
+            wave = (
+                math.sin(nx * math.tau * freq + phase) * 0.62
+                + math.cos(nx * math.tau * (freq * 0.55) - phase * 0.7) * 0.38
+            )
+            y = int(round((base_y + amp * wave) * height))
+            crest.append((x, y))
+        polygon = [(0, height)] + crest + [(width, height)]
+        bdraw.polygon(polygon, fill=fill_rgba)
+        bdraw.line(crest, fill=rim_rgba, width=6)
+        band = band.filter(ImageFilter.GaussianBlur(radius=3))
+        image = Image.alpha_composite(image, band)
+
+    return image.convert("RGB")
+
+
+def _s(value: float) -> int:
+    return int(round(value * BUTTON_SS))
+
+
+def _traffic_button(kind: str, state: str, hover: bool, *, dark: bool) -> Image.Image:
+    """Original anti-aliased circular traffic-light button for labwc 0.7.x."""
+    size = BUTTON_SIZE * BUTTON_SS
+    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    cx = (size - 1) / 2.0
+    cy = (size - 1) / 2.0
+
+    if kind == "menu":
+        # Subtle window-menu disc on the left of labwc's titlebar.
+        radius = _s(4.6)
+        if state == "active":
+            fill = (165, 176, 194, 150) if dark else (120, 132, 150, 130)
+            if hover:
+                fill = (196, 206, 222, 220) if dark else (86, 98, 118, 210)
+        else:
+            fill = (110, 120, 136, 95) if dark else (164, 172, 184, 95)
+            if hover:
+                fill = (145, 156, 172, 165) if dark else (130, 140, 154, 165)
+        draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=fill)
+        inner = _s(1.6)
+        dot = (40, 47, 59, 230) if dark else (245, 247, 250, 235)
+        draw.ellipse((cx - inner, cy - inner, cx + inner, cy + inner), fill=dot)
+        out = image.resize((BUTTON_SIZE, BUTTON_SIZE), Image.Resampling.LANCZOS)
+        return _clean_alpha(out)
+
+    # Traffic-light colours (original matte coral/amber/emerald tones).
+    if state == "inactive" and not hover:
+        fill = (74, 82, 96, 255) if dark else (198, 204, 212, 255)
+        rim = (58, 66, 78, 255) if dark else (175, 182, 192, 255)
+        glyph_color = (0, 0, 0, 0)
+    else:
+        palette = {
+            "close": ((232, 86, 74, 255), (201, 64, 53, 255), (92, 20, 14, 230)),
+            "iconify": ((229, 169, 53, 255), (196, 139, 31, 255), (104, 68, 8, 230)),
+            "max": ((60, 184, 87, 255), (40, 153, 65, 255), (14, 82, 28, 230)),
+            "max_toggled": ((60, 184, 87, 255), (40, 153, 65, 255), (14, 82, 28, 230)),
+        }
+        fill, rim, glyph_color = palette[kind]
+
+    radius = _s(6.2)
+    draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=rim)
+    inner_r = _s(5.3)
+    draw.ellipse((cx - inner_r, cy - inner_r, cx + inner_r, cy + inner_r), fill=fill)
+
+    if hover and glyph_color[3] > 0:
+        stroke = max(1, _s(1.35))
+        if kind == "close":
+            d = _s(2.4)
+            draw.line([(cx - d, cy - d), (cx + d, cy + d)], fill=glyph_color, width=stroke)
+            draw.line([(cx + d, cy - d), (cx - d, cy + d)], fill=glyph_color, width=stroke)
+        elif kind == "iconify":
+            d = _s(2.9)
+            draw.line([(cx - d, cy), (cx + d, cy)], fill=glyph_color, width=stroke)
+        elif kind == "max":
+            d = _s(2.6)
+            draw.polygon([(cx - d, cy - d), (cx + d * 0.4, cy - d), (cx - d, cy + d * 0.4)],
+                         fill=glyph_color)
+            draw.polygon([(cx + d, cy + d), (cx - d * 0.4, cy + d), (cx + d, cy - d * 0.4)],
+                         fill=glyph_color)
+        elif kind == "max_toggled":
+            d = _s(2.6)
+            draw.polygon([(cx - d * 0.2, cy - d * 0.2), (cx - d, cy - d * 0.2),
+                          (cx - d * 0.2, cy - d)], fill=glyph_color)
+            draw.polygon([(cx + d * 0.2, cy + d * 0.2), (cx + d, cy + d * 0.2),
+                          (cx + d * 0.2, cy + d)], fill=glyph_color)
+
+    out = image.resize((BUTTON_SIZE, BUTTON_SIZE), Image.Resampling.LANCZOS)
+    return _clean_alpha(out)
+
+
+def _clean_alpha(image: Image.Image) -> Image.Image:
+    alpha = image.getchannel("A").point(lambda v: 0 if v < 12 else v)
+    image.putalpha(alpha)
+    return image
+
+
+def render_theme_buttons(*, dark: bool) -> dict[str, Image.Image]:
+    images: dict[str, Image.Image] = {}
+    for name in BUTTON_IMAGES:
+        stem, state = name[:-len(".png")].rsplit("-", 1)
+        hover = stem.endswith("_hover")
+        kind = stem[:-len("_hover")] if hover else stem
+        images[name] = _traffic_button(kind, state, hover, dark=dark)
+    return images
+
+
+def _svg(title: str, body: str) -> str:
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">\n'
+        f"  <title>RiceBowl Meridian {title}</title>\n"
+        f"{body}\n"
+        "</svg>\n"
+    )
+
+
+def render_glyphs() -> dict[str, str]:
+    """Twelve original geometric system glyphs for Meridian (MIT, repo-owned)."""
+    return {
+        "wifi.svg": _svg(
+            "Wi-Fi",
+            '  <g fill="none" stroke="#1c222b" stroke-width="1.8" stroke-linecap="round">\n'
+            '    <path d="M3.5 9.2a12.2 12.2 0 0 1 17 0"/>\n'
+            '    <path d="M6.8 12.6a7.6 7.6 0 0 1 10.4 0"/>\n'
+            '    <path d="M9.8 15.8a3.2 3.2 0 0 1 4.4 0"/>\n'
+            '  </g>\n'
+            '  <circle cx="12" cy="18.6" r="1.4" fill="#1c222b"/>',
+        ),
+        "bluetooth.svg": _svg(
+            "Bluetooth",
+            '  <path fill="none" stroke="#1c222b" stroke-width="1.8" stroke-linecap="round" '
+            'stroke-linejoin="round" d="M7.5 7.5L16.5 16l-4.5 4V4l4.5 4-9 8.5"/>',
+        ),
+        "battery.svg": _svg(
+            "Battery",
+            '  <rect x="2.5" y="7" width="16.5" height="10" rx="2.4" fill="none" '
+            'stroke="#1c222b" stroke-width="1.7"/>\n'
+            '  <rect x="4.8" y="9.3" width="10.2" height="5.4" rx="1.1" fill="#1c222b"/>\n'
+            '  <rect x="20.2" y="10" width="1.8" height="4" rx="0.9" fill="#1c222b"/>',
+        ),
+        "volume.svg": _svg(
+            "Volume",
+            '  <path fill="#1c222b" d="M4 9.5h3.6L12 5.8v12.4l-4.4-3.7H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/>\n'
+            '  <g fill="none" stroke="#1c222b" stroke-width="1.7" stroke-linecap="round">\n'
+            '    <path d="M15.2 9.1a4.2 4.2 0 0 1 0 5.8"/>\n'
+            '    <path d="M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/>\n'
+            '  </g>',
+        ),
+        "brightness.svg": _svg(
+            "Brightness",
+            '  <circle cx="12" cy="12" r="4.1" fill="none" stroke="#1c222b" stroke-width="1.8"/>\n'
+            '  <g stroke="#1c222b" stroke-width="1.8" stroke-linecap="round">\n'
+            '    <line x1="12" y1="3" x2="12" y2="5.2"/>\n'
+            '    <line x1="12" y1="18.8" x2="12" y2="21"/>\n'
+            '    <line x1="3" y1="12" x2="5.2" y2="12"/>\n'
+            '    <line x1="18.8" y1="12" x2="21" y2="12"/>\n'
+            '    <line x1="5.6" y1="5.6" x2="7.2" y2="7.2"/>\n'
+            '    <line x1="16.8" y1="16.8" x2="18.4" y2="18.4"/>\n'
+            '    <line x1="18.4" y1="5.6" x2="16.8" y2="7.2"/>\n'
+            '    <line x1="7.2" y1="16.8" x2="5.6" y2="18.4"/>\n'
+            '  </g>',
+        ),
+        "control-center.svg": _svg(
+            "Control Center",
+            '  <rect x="3" y="5" width="18" height="5.5" rx="2.75" fill="none" '
+            'stroke="#1c222b" stroke-width="1.6"/>\n'
+            '  <circle cx="15.5" cy="7.75" r="2.1" fill="#2b6ef2"/>\n'
+            '  <rect x="3" y="13.5" width="18" height="5.5" rx="2.75" fill="none" '
+            'stroke="#1c222b" stroke-width="1.6"/>\n'
+            '  <circle cx="8.5" cy="16.25" r="2.1" fill="#1c222b"/>',
+        ),
+        "search.svg": _svg(
+            "Search",
+            '  <circle cx="10.6" cy="10.6" r="6.1" fill="none" stroke="#1c222b" stroke-width="1.9"/>\n'
+            '  <line x1="15.2" y1="15.2" x2="20.2" y2="20.2" stroke="#1c222b" '
+            'stroke-width="2" stroke-linecap="round"/>',
+        ),
+        "trash-empty.svg": _svg(
+            "Trash Empty",
+            '  <path fill="none" stroke="#1c222b" stroke-width="1.7" stroke-linecap="round" '
+            'stroke-linejoin="round" d="M4.5 6.5h15M9 6.5V4.8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.7'
+            'M6.5 6.5l1 13a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-13"/>\n'
+            '  <line x1="10" y1="10.2" x2="10.4" y2="17.2" stroke="#1c222b" stroke-width="1.5" '
+            'stroke-linecap="round"/>\n'
+            '  <line x1="14" y1="10.2" x2="13.6" y2="17.2" stroke="#1c222b" stroke-width="1.5" '
+            'stroke-linecap="round"/>',
+        ),
+        "trash-full.svg": _svg(
+            "Trash Full",
+            '  <path fill="#dce5f2" stroke="#1c222b" stroke-width="1.4" stroke-linejoin="round" '
+            'd="M7.5 6.5l2.2-2.6 2.8 1.3 2.5-1.6 1.6 2.9z"/>\n'
+            '  <path fill="none" stroke="#1c222b" stroke-width="1.7" stroke-linecap="round" '
+            'stroke-linejoin="round" d="M4.5 6.5h15M6.5 6.5l1 13a1.5 1.5 0 0 0 1.5 1.4h6'
+            'a1.5 1.5 0 0 0 1.5-1.4l1-13"/>\n'
+            '  <path fill="#9aa4b2" d="M8.3 10.5h7.4l-.6 7.8H8.9z"/>',
+        ),
+        "launchpad.svg": _svg(
+            "Launchpad",
+            '  <rect x="3" y="3" width="5" height="5" rx="1.4" fill="#2b6ef2"/>\n'
+            '  <rect x="9.5" y="3" width="5" height="5" rx="1.4" fill="#46a6c9"/>\n'
+            '  <rect x="16" y="3" width="5" height="5" rx="1.4" fill="#3cb857"/>\n'
+            '  <rect x="3" y="9.5" width="5" height="5" rx="1.4" fill="#7c6be6"/>\n'
+            '  <rect x="9.5" y="9.5" width="5" height="5" rx="1.4" fill="#5b6676"/>\n'
+            '  <rect x="16" y="9.5" width="5" height="5" rx="1.4" fill="#e5a935"/>\n'
+            '  <rect x="3" y="16" width="5" height="5" rx="1.4" fill="#e8564a"/>\n'
+            '  <rect x="9.5" y="16" width="5" height="5" rx="1.4" fill="#d46aa8"/>\n'
+            '  <rect x="16" y="16" width="5" height="5" rx="1.4" fill="#4d8af0"/>',
+        ),
+        "files.svg": _svg(
+            "Files",
+            '  <path fill="#4d8af0" d="M3 6.6A2.1 2.1 0 0 1 5.1 4.5h4.2l1.8 2h7.8'
+            'A2.1 2.1 0 0 1 21 8.6v9.8a2.1 2.1 0 0 1-2.1 2.1H5.1A2.1 2.1 0 0 1 3 18.4z"/>\n'
+            '  <rect x="3" y="8.8" width="18" height="11.7" rx="2.1" fill="#2b6ef2"/>\n'
+            '  <rect x="6" y="12.2" width="12" height="1.5" rx="0.75" fill="#dce8ff"/>\n'
+            '  <rect x="6" y="15.3" width="8.2" height="1.5" rx="0.75" fill="#bfd6ff"/>',
+        ),
+        "settings.svg": _svg(
+            "Settings",
+            '  <circle cx="12" cy="12" r="3.1" fill="none" stroke="#1c222b" stroke-width="1.8"/>\n'
+            '  <path fill="none" stroke="#1c222b" stroke-width="1.7" stroke-linejoin="round" '
+            'd="M10.4 3.4h3.2l.6 2.2 1.8.8 2-1.1 2.2 2.2-1.1 2 .8 1.8 2.2.6v3.2l-2.2.6-.8 1.8 '
+            '1.1 2-2.2 2.2-2-1.1-1.8.8-.6 2.2h-3.2l-.6-2.2-1.8-.8-2 1.1-2.2-2.2 1.1-2-.8-1.8 '
+            '-2.2-.6v-3.2l2.2-.6.8-1.8-1.1-2 2.2-2.2 2 1.1 1.8-.8z"/>',
+        ),
+    }
+
+
+def _same_image(a: Image.Image, b: Image.Image) -> bool:
+    return a.size == b.size and ImageChops.difference(
+        a.convert("RGBA"), b.convert("RGBA")
+    ).getbbox() is None
+
+
+def _check_all() -> int:
+    stale: list[str] = []
+    for name, dark in (("meridian-day.jpg", False), ("meridian-night.jpg", True)):
+        path = WALLPAPER_DIR / name
+        if not path.is_file():
+            stale.append(str(path.relative_to(ROOT)))
+        else:
+            with Image.open(path) as tracked:
+                if tracked.size != WALLPAPER_SIZE or tracked.format != "JPEG":
+                    stale.append(str(path.relative_to(ROOT)))
+
+    for name, svg in render_glyphs().items():
+        path = GLYPH_DIR / name
+        if not path.is_file() or path.read_text(encoding="utf-8") != svg:
+            stale.append(str(path.relative_to(ROOT)))
+
+    for folder, themerc, dark in (
+        (LIGHT_THEME_DIR, MERIDIAN_LIGHT_THEMERC, False),
+        (DARK_THEME_DIR, MERIDIAN_DARK_THEMERC, True),
+    ):
+        merc = folder / "themerc"
+        if not merc.is_file() or merc.read_text(encoding="utf-8") != themerc:
+            stale.append(str(merc.relative_to(ROOT)))
+        for name, img in render_theme_buttons(dark=dark).items():
+            path = folder / name
+            try:
+                with Image.open(path) as tracked:
+                    if not _same_image(tracked, img):
+                        stale.append(str(path.relative_to(ROOT)))
+            except OSError:
+                stale.append(str(path.relative_to(ROOT)))
+
+    if stale:
+        print("Meridian assets are stale: " + ", ".join(stale), file=sys.stderr)
+        return 1
+    return 0
+
+
+def _write_all() -> int:
+    WALLPAPER_DIR.mkdir(parents=True, exist_ok=True)
+    for name, dark in (("meridian-day.jpg", False), ("meridian-night.jpg", True)):
+        _render_wallpaper(dark=dark).save(
+            WALLPAPER_DIR / name, format="JPEG", quality=92, optimize=True
+        )
+
+    GLYPH_DIR.mkdir(parents=True, exist_ok=True)
+    for name, svg in render_glyphs().items():
+        (GLYPH_DIR / name).write_text(svg, encoding="utf-8")
+
+    for folder, themerc, dark in (
+        (LIGHT_THEME_DIR, MERIDIAN_LIGHT_THEMERC, False),
+        (DARK_THEME_DIR, MERIDIAN_DARK_THEMERC, True),
+    ):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "themerc").write_text(themerc, encoding="utf-8")
+        for name, img in render_theme_buttons(dark=dark).items():
+            img.save(folder / name, format="PNG", optimize=True)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
+    return _check_all() if args.check else _write_all()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

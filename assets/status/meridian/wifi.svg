@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>RiceBowl Meridian Wi-Fi</title>
+  <g fill="none" stroke="#1c222b" stroke-width="1.8" stroke-linecap="round">
+    <path d="M3.5 9.2a12.2 12.2 0 0 1 17 0"/>
+    <path d="M6.8 12.6a7.6 7.6 0 0 1 10.4 0"/>
+    <path d="M9.8 15.8a3.2 3.2 0 0 1 4.4 0"/>
+  </g>
+  <circle cx="12" cy="18.6" r="1.4" fill="#1c222b"/>
+</svg>

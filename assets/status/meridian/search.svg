@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>RiceBowl Meridian Search</title>
+  <circle cx="10.6" cy="10.6" r="6.1" fill="none" stroke="#1c222b" stroke-width="1.9"/>
+  <line x1="15.2" y1="15.2" x2="20.2" y2="20.2" stroke="#1c222b" stroke-width="2" stroke-linecap="round"/>
+</svg>

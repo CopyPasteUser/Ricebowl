@@ -1,0 +1,30 @@
+# RiceBowl Meridian (Dark): original, private labwc 0.7.x window chrome.
+# Traffic-light button images sit on the right under labwc 0.7.x (see roadmap §4).
+border.width: 1
+titlebar.height: 28
+window.active.title.bg.color: #282f3b
+window.inactive.title.bg.color: #212630
+window.active.border.color: #424c5e
+window.inactive.border.color: #323a48
+window.active.label.text.color: #eef2f7
+window.inactive.label.text.color: #8b96a8
+window.label.text.justify: Center
+window.active.button.unpressed.image.color: #aeb8c7
+window.inactive.button.unpressed.image.color: #626d7f
+menu.items.bg.color: #252b36
+menu.items.text.color: #eef2f7
+menu.items.active.bg.color: #3a7ff5
+menu.items.active.text.color: #ffffff
+menu.items.padding.x: 12
+menu.items.padding.y: 5
+menu.separator.color: #3c4657
+menu.width.min: 180
+osd.bg.color: #252b36
+osd.border.color: #424c5e
+osd.border.width: 1
+osd.label.text.color: #eef2f7
+osd.window-switcher.width: 440
+osd.window-switcher.padding: 8
+osd.window-switcher.item.padding.x: 10
+osd.window-switcher.item.padding.y: 6
+osd.window-switcher.item.active.border.width: 2

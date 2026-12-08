@@ -365,3 +365,19 @@ inventory carries the per-pack field.
 - [x] Sign-off recorded here; WP4.5 row in `docs/sg-remaining-work-packages.md` marked DONE.
 
 Sign-off: repository owner (delegated to Claude Code), 28 Nov 2026, commit `ea1daeb`.
+
+## Post-sign-off additions: Meridian Wayland rice (M2-2, 8 Dec 2026)
+
+All Meridian assets are generated offline and deterministically by
+`scripts/build_meridian_assets.py` (MIT, repo-wide `LICENSE`; no photographs, no
+AI inference, no Apple logos, icons, wallpapers, cursors, sounds or font files).
+Reproduction and bounds are enforced by `tests/test_meridian_assets.py` and
+`tests/test_sg4_asset_inventory.py`:
+
+| Set | Files | Origin / generator | Flags |
+| --- | ---: | --- | --- |
+| `assets/wallpapers/meridian-{day,night}.jpg` | 2 | `scripts/build_meridian_assets.py`: 1920×1080 procedural coastal-ridge horizons in light and dark palettes | - |
+| `assets/status/meridian/*.svg` | 12 | `scripts/build_meridian_assets.py`: original 24×24 geometric system glyphs (`wifi`, `bluetooth`, `battery`, `volume`, `brightness`, `control-center`, `search`, `trash-empty`, `trash-full`, `launchpad`, `files`, `settings`) using RiceBowl's `#2b6ef2` accent | - |
+| `assets/themes/RiceBowl-Meridian/openbox-3/*` | 21 | `scripts/build_meridian_assets.py`: light labwc 0.7.x `themerc` (`LABWC_THEMERC_KEYS` only) + 20 anti-aliased 21×21 traffic-light title button PNGs | - |
+| `assets/themes/RiceBowl-Meridian-Dark/openbox-3/*` | 21 | `scripts/build_meridian_assets.py`: dark labwc 0.7.x `themerc` (`LABWC_THEMERC_KEYS` only) + 20 anti-aliased 21×21 traffic-light title button PNGs | - |
+| UI typeface (`Inter`, SIL OFL) | 0 | Runtime dependency (`fonts-inter`, `/usr/share/fonts/opentype/inter/`), never bundled; falls back to embedded Liberation Sans (OFL-1.1) | - |

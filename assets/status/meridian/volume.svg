@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>RiceBowl Meridian Volume</title>
+  <path fill="#1c222b" d="M4 9.5h3.6L12 5.8v12.4l-4.4-3.7H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/>
+  <g fill="none" stroke="#1c222b" stroke-width="1.7" stroke-linecap="round">
+    <path d="M15.2 9.1a4.2 4.2 0 0 1 0 5.8"/>
+    <path d="M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/>
+  </g>
+</svg>

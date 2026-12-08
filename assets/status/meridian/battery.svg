@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>RiceBowl Meridian Battery</title>
+  <rect x="2.5" y="7" width="16.5" height="10" rx="2.4" fill="none" stroke="#1c222b" stroke-width="1.7"/>
+  <rect x="4.8" y="9.3" width="10.2" height="5.4" rx="1.1" fill="#1c222b"/>
+  <rect x="20.2" y="10" width="1.8" height="4" rx="0.9" fill="#1c222b"/>
+</svg>
