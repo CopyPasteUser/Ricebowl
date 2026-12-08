@@ -1353,7 +1353,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The real login uses the legacy owner-private runtime socket. A nested
     // preview instead binds under its unique validated labwc config, so its
     // root-menu commands work without touching any full-login Luna session.
-    let desktop_listener = if app.recipe.id == "xp-luna-columns" {
+    let desktop_listener = if app.recipe.has(Feature::DialogsXpSession) {
         match luna_desktop_ipc::bind() {
             Ok(listener) => Some(listener),
             Err(error) => {
@@ -5506,7 +5506,7 @@ impl RicePlate {
                 eprintln!("RicePlate: close-windows reply failed: {error}");
             }
         };
-        if self.recipe.id != "xp-luna-columns" || self.toplevel_manager.is_none() {
+        if !self.recipe.has(Feature::DialogsXpSession) || self.toplevel_manager.is_none() {
             answer(&reply, window_close::Reply::Unavailable);
             return;
         }
@@ -5646,7 +5646,7 @@ impl RicePlate {
         request: luna_desktop_ipc::Request,
         qh: &QueueHandle<Self>,
     ) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::DialogsXpSession) {
             return;
         }
         if std::env::var("RICEBOWL_DE_TRACE_SHORTCUTS").as_deref() == Ok("1") {
