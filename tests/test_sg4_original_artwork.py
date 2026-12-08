@@ -43,9 +43,15 @@ class OriginalArtworkTests(unittest.TestCase):
                 self.assertLess(mean, 4.0, f"{rel} no longer matches scripts/build_original_artwork.py")
 
     def test_every_bundled_wallpaper_has_an_in_repo_generator(self):
-        # SG4 RF04/RF05: no undocumented or AI-generated raster remains; chrome-pastel and
-        # classic-teal come from build_chrome_assets.py / build_heritage_assets.py.
-        other_generators = {"assets/wallpapers/chrome-pastel.jpg", "assets/wallpapers/classic-teal.jpg"}
+        # SG4 RF04/RF05: no undocumented or AI-generated raster remains; chrome-pastel,
+        # classic-teal and meridian-{day,night} come from build_chrome_assets.py,
+        # build_heritage_assets.py and build_meridian_assets.py.
+        other_generators = {
+            "assets/wallpapers/chrome-pastel.jpg",
+            "assets/wallpapers/classic-teal.jpg",
+            "assets/wallpapers/meridian-day.jpg",
+            "assets/wallpapers/meridian-night.jpg",
+        }
         tracked = {p.relative_to(ROOT).as_posix() for p in (ROOT / "assets/wallpapers").iterdir()}
         self.assertEqual(tracked - set(art.WALLPAPERS) - other_generators, set())
         for name in ("frutiger-future", "aurora-day", "aurora-night", "aero-seven-blue", "aero-seven-night"):
