@@ -604,7 +604,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     } else {
         luna_clock::ClockFormat::Hour24
     };
-    let luna_options = if recipe.id == "xp-luna-columns" {
+    let luna_options = if recipe.has(Feature::TaskbarXpChrome) {
         luna_taskbar::load()
     } else {
         luna_taskbar::Options::default()
@@ -1338,7 +1338,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let (surface, size) = (menu.surface.wl_surface().clone(), menu.size);
         app.surface_scales.prepare(&surface, size);
     }
-    if app.recipe.id == "xp-luna-columns" {
+    if app.recipe.has(Feature::TaskbarXpChrome) {
         app.arm_live_prefs(&event_loop.handle());
     }
     if let Some(watcher) = app.file_watcher.as_ref() {
@@ -1980,7 +1980,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 bridge.sync(model);
             }
         }
-        if app.live_prefs.is_none() && app.recipe.id == "xp-luna-columns" {
+        if app.live_prefs.is_none() && app.recipe.has(Feature::TaskbarXpChrome) {
             // The private settings directory may be created after login.
             app.arm_live_prefs(&event_loop.handle());
             if app.live_prefs.is_some() {
@@ -4534,7 +4534,7 @@ impl RicePlate {
         mirror: Option<usize>,
         qh: &QueueHandle<Self>,
     ) {
-        if self.recipe.id != "xp-luna-columns"
+        if !self.recipe.has(Feature::TaskbarXpChrome)
             || self.tooltip_target != Some(target)
             || self.menu_state.visible
             || self.calendar_state.visible
@@ -5377,7 +5377,7 @@ impl RicePlate {
             || self.task_menu.is_some()
             || self.file_context.is_some();
         if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some()
-            && self.recipe.id == "xp-luna-columns"
+            && self.recipe.has(Feature::TaskbarXpChrome)
         {
             eprintln!(
                 "RicePlate: Luna auto-hide pointer_inside={} popup_open={} collapsed={}",
@@ -7485,7 +7485,7 @@ impl RicePlate {
     }
 
     fn panel_pointer_visual(&self, surface: &wl_surface::WlSurface) -> PanelPointerVisual {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::TaskbarXpChrome) {
             return PanelPointerVisual::default();
         }
         let for_surface = |entry: &Option<(wl_surface::WlSurface, Hit)>| {
@@ -13961,12 +13961,12 @@ fn paint_panel_pointer(
 ) {
     // Unrelated recipes and the original xp-luna preview retain byte-identical
     // historical framebuffers: native pointer effects are strictly opt in.
-    let visual = if style.id == "xp-luna-columns" {
+    let visual = if style.has(Feature::TaskbarXpChrome) {
         visual
     } else {
         PanelPointerVisual::default()
     };
-    if style.id == "xp-luna-columns" && height < style.height {
+    if style.has(Feature::TaskbarXpChrome) && height < style.height {
         // The auto-hidden reveal strip deliberately has no controls and
         // cannot run the full taskbar painter at a three-pixel height.
         for pixel in canvas.chunks_exact_mut(4) {
@@ -14011,7 +14011,7 @@ fn paint_panel_pointer(
         }
         match placed.widget {
             Widget::Launcher => {
-                let luna_start = style.id == "xp-luna-columns" && style.launcher.is_some();
+                let luna_start = style.has(Feature::TaskbarXpChrome) && style.launcher.is_some();
                 if luna_start {
                     // Anti-aliased XP Luna Start capsule, seal and label.
                     luna_chrome::start_button(
@@ -14037,7 +14037,7 @@ fn paint_panel_pointer(
                         launcher,
                         visual.button(Hit::Launcher),
                     );
-                    if style.id == "xp-luna-columns" {
+                    if style.has(Feature::TaskbarXpChrome) {
                         panel_chrome::luna_launcher_finish(
                             canvas,
                             width,
@@ -14242,7 +14242,7 @@ fn paint_panel_pointer(
                         task_visual,
                     );
                     let label = fitted_task_label(group, cell_width, style);
-                    let luna_icon = style.id == "xp-luna-columns";
+                    let luna_icon = style.has(Feature::TaskbarXpChrome);
                     if luna_icon {
                         app_icons::blit(
                             canvas,
@@ -17978,7 +17978,7 @@ fn paint_desktop_widget(
 /// The XP taskband must preserve a visible grouped-window count even when
 /// a proportionally rendered title needs ellipsis inside the button geometry.
 fn fitted_task_label(group: &task_groups::TaskGroup, cell: u32, style: &PanelStyle) -> String {
-    if style.id != "xp-luna-columns" {
+    if !style.has(Feature::TaskbarXpChrome) {
         return task_groups::visible_label(group, cell);
     }
     // LX5: the 16 px application icon and its gap precede the label.
@@ -21651,7 +21651,7 @@ impl RicePlate {
                     }
                 }
             }
-            if self.luna_options.auto_hide && self.recipe.id == "xp-luna-columns" {
+            if self.luna_options.auto_hide && self.recipe.has(Feature::TaskbarXpChrome) {
                 match event.kind {
                     PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                         self.panel_pointer_inside = true;
@@ -21676,7 +21676,7 @@ impl RicePlate {
             }
             // Physical feedback is per surface, while the shared recipe hit
             // geometry stays authoritative for actual activation.
-            if self.recipe.id == "xp-luna-columns" {
+            if self.recipe.has(Feature::TaskbarXpChrome) {
                 let raw_hit = input_core::panel_hit(
                     &self.recipe,
                     panel_width,
@@ -21831,7 +21831,7 @@ impl RicePlate {
                             self.open_quick_launch_menu(index, event.position.0, mirror_index, qh);
                         }
                         _ if button == BTN_RIGHT => {
-                            if self.recipe.id == "xp-luna-columns" {
+                            if self.recipe.has(Feature::TaskbarXpChrome) {
                                 // Right-clicking empty taskbar opens
                                 // the existing genuine RiceSpice taskbar page.
                                 // Provider-owned tray and clock menus win above.

@@ -41,7 +41,7 @@ pub fn background(
         return;
     }
 
-    if style.id == "xp-luna-columns" {
+    if style.has(crate::recipe::Feature::TaskbarXpChrome) {
         // Luna's taskband has three distinct optical zones: a narrow sky-blue
         // rim, a saturated cobalt face, and a deep bottom edge. The gradient
         // is calculated once per scanline and remains entirely opaque.
@@ -503,7 +503,7 @@ pub fn task_button(
         return;
     }
 
-    if style.id == "xp-luna-columns" {
+    if style.has(crate::recipe::Feature::TaskbarXpChrome) {
         crate::luna_chrome::task_button(
             canvas,
             width,
@@ -559,7 +559,7 @@ pub fn task_button(
 /// toward the button face so it reads as "not on screen" next to the active
 /// (recessed) and normal buttons; other rices keep their foreground.
 pub fn task_label_color(style: &PanelStyle, minimized: bool) -> u32 {
-    if minimized && style.id == "xp-luna-columns" && style.launcher.is_some() {
+    if minimized && style.has(crate::recipe::Feature::TaskbarXpChrome) && style.launcher.is_some() {
         mix_rgb(style.foreground, 0xff39_7cda, 110)
     } else {
         style.foreground
@@ -578,7 +578,7 @@ pub fn task_button_visual(
     style: &PanelStyle,
     visual: ButtonVisual,
 ) {
-    if style.id == "xp-luna-columns" && style.launcher.is_some() {
+    if style.has(crate::recipe::Feature::TaskbarXpChrome) && style.launcher.is_some() {
         crate::luna_chrome::task_button(canvas, width, height, x, span, active, visual);
         return;
     }
