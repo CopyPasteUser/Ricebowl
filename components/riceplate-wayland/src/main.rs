@@ -207,7 +207,7 @@ fn try_queue_control(
 }
 use calendar::{CalendarState, Hit as CalendarHit};
 use desktop_context::Action as DesktopContextAction;
-use recipe::{Hit, PanelStyle, Widget};
+use recipe::{Feature, Hit, PanelStyle, Widget};
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region},
     delegate_registry,
@@ -14771,7 +14771,7 @@ fn paint_popup_label(
     color: u32,
     style: &PanelStyle,
 ) {
-    if style.id == "xp-luna-columns" {
+    if style.has(Feature::TypographyProportionalUi) {
         draw_rice_text(canvas, width, height, x, y, label, color, style);
     } else {
         draw_text(canvas, width, height, x, y, label, color);
@@ -14796,7 +14796,7 @@ fn paint_popup_label_in(
     let base = text_render::label_direction(source);
     if base == bidi_layout::BaseDirection::Ltr {
         paint_popup_label(canvas, width, height, span.0, y, label, color, style);
-    } else if style.id == "xp-luna-columns" {
+    } else if style.has(Feature::TypographyProportionalUi) {
         text_render::draw_rice_text_in(canvas, width, height, span, y, label, base, color, style);
     } else {
         let line = bidi_layout::LineLayout::from_visual_measure(label, base, |visual| {

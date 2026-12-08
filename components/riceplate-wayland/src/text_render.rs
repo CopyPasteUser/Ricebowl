@@ -62,7 +62,7 @@ pub(crate) fn text_pixel_width(text: &str, scale: u32) -> u32 {
 /// Use measured glyph advances for native Luna rather than assumed 8px cells.
 /// Other rices deliberately retain their historical bitmap layout.
 pub(crate) fn rice_text_width(text: &str, style: &PanelStyle) -> u32 {
-    if style.id == "xp-luna-columns" {
+    if style.has(crate::recipe::Feature::TypographyProportionalUi) {
         if let Some(font) = style.native_art.as_ref().and_then(|art| art.font.as_ref()) {
             return font.measure_text(text);
         }
@@ -86,7 +86,7 @@ pub(crate) fn fit_rice_text(label: &str, available: u32, style: &PanelStyle) -> 
     // With a proportional face, measuring graphemes independently loses
     // kerning across their boundaries (including the final ellipsis). Use
     // the font's exact advance model in a single linear pass instead.
-    if style.id == "xp-luna-columns" {
+    if style.has(crate::recipe::Feature::TypographyProportionalUi) {
         if let Some(font) = style.native_art.as_ref().and_then(|art| art.font.as_ref()) {
             let end = font.fitting_prefix_end(label, available, '…');
             let mut fitted = String::with_capacity(end + suffix.len());
