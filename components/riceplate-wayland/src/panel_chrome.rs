@@ -26,6 +26,14 @@ fn mix_rgb(base: u32, tint: u32, weight: u32) -> u32 {
     0xff00_0000 | (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
+fn premultiply_argb(rgb: u32, alpha: u8) -> u32 {
+    let a = u32::from(alpha);
+    let r = (((rgb >> 16) & 0xff) * a + 127) / 255;
+    let g = (((rgb >> 8) & 0xff) * a + 127) / 255;
+    let b = ((rgb & 0xff) * a + 127) / 255;
+    (a << 24) | (r << 16) | (g << 8) | b
+}
+
 pub fn background(
     canvas: &mut [u8],
     width: u32,
@@ -33,6 +41,85 @@ pub fn background(
     style: &PanelStyle,
     layout: &[PlacedWidget],
 ) {
+    if style.has(crate::recipe::Feature::MeridianMenubar) && style.top {
+        let palette = style.active_palette();
+        let bg_rgb = palette.map_or(style.background, |p| p.bar_background);
+        let border_rgb = palette.map_or(style.active, |p| p.bar_border);
+        let fill = premultiply_argb(bg_rgb, 0xe8);
+        for pixel in canvas.chunks_exact_mut(4) {
+            pixel.copy_from_slice(&fill.to_le_bytes());
+        }
+        if height > 1 {
+            fill_rect(
+                canvas,
+                width,
+                height,
+                0,
+                height - 1,
+                width,
+                1,
+                premultiply_argb(border_rgb, 0xcc),
+            );
+        }
+        return;
+    }
+
+    if style.has(crate::recipe::Feature::MeridianDock) && !style.top {
+        // Transparent layer surface around a centered floating rounded dock pill.
+        canvas.fill(0);
+        let palette = style.active_palette();
+        let dock_bg = palette.map_or(style.background, |p| p.dock_background);
+        let dock_border = palette.map_or(style.active, |p| p.dock_border);
+        let (radius, padding) = style
+            .theme
+            .as_ref()
+            .map_or((18, 12), |t| (t.radii.dock, t.metrics.dock_padding.max(10)));
+        let (min_x, max_x) = layout
+            .iter()
+            .filter(|item| !matches!(item.widget, Widget::Gap(_) | Widget::Divider(_)))
+            .fold((u32::MAX, 0_u32), |(lo, hi), item| {
+                (lo.min(item.x), hi.max(item.x.saturating_add(item.width)))
+            });
+        let pill_w = if min_x < max_x {
+            (max_x - min_x)
+                .saturating_add(padding.saturating_mul(2))
+                .max(220)
+                .min(width.saturating_sub(16))
+        } else {
+            240_u32.min(width.saturating_sub(16))
+        };
+        let pill_x = width.saturating_sub(pill_w) / 2;
+        let bottom_margin = 4_u32.min(height / 8);
+        let top_margin = 4_u32.min(height / 8);
+        let pill_h = height.saturating_sub(top_margin + bottom_margin);
+        if pill_w > 8 && pill_h > 8 {
+            let r = radius.min(pill_h / 2);
+            fill_rounded_rect(
+                canvas,
+                width,
+                height,
+                pill_x,
+                top_margin,
+                pill_w,
+                pill_h,
+                r,
+                premultiply_argb(dock_border, 0xd8),
+            );
+            fill_rounded_rect(
+                canvas,
+                width,
+                height,
+                pill_x + 1,
+                top_margin + 1,
+                pill_w.saturating_sub(2),
+                pill_h.saturating_sub(2),
+                r.saturating_sub(1),
+                premultiply_argb(dock_bg, 0xe4),
+            );
+        }
+        return;
+    }
+
     if style.launcher.is_none() {
         // Preserve historical flat-panel output, including all existing rices.
         for pixel in canvas.chunks_exact_mut(4) {

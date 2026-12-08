@@ -938,9 +938,18 @@ fn main() -> Result<(), Box<dyn Error>> {
             Some("riceplate-desktop-icon"),
             None,
         );
-        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        let right_desktop = recipe.has(Feature::MeridianDesktop);
+        surface.set_anchor(if right_desktop {
+            Anchor::TOP | Anchor::RIGHT
+        } else {
+            Anchor::TOP | Anchor::LEFT
+        });
         surface.set_size(recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
-        surface.set_margin(icon.y as i32, 0, 0, icon.x as i32);
+        if right_desktop {
+            surface.set_margin(icon.y as i32, icon.x as i32, 0, 0);
+        } else {
+            surface.set_margin(icon.y as i32, 0, 0, icon.x as i32);
+        }
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         surface.commit();
@@ -9513,9 +9522,18 @@ impl RicePlate {
                     Some("riceplate-output-desktop-icon"),
                     Some(output),
                 );
-                surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+                let right_desktop = self.recipe.has(Feature::MeridianDesktop);
+                surface.set_anchor(if right_desktop {
+                    Anchor::TOP | Anchor::RIGHT
+                } else {
+                    Anchor::TOP | Anchor::LEFT
+                });
                 surface.set_size(recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
-                surface.set_margin(icon.y as i32, 0, 0, icon.x as i32);
+                if right_desktop {
+                    surface.set_margin(icon.y as i32, icon.x as i32, 0, 0);
+                } else {
+                    surface.set_margin(icon.y as i32, 0, 0, icon.x as i32);
+                }
                 surface.set_exclusive_zone(-1);
                 surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
                 surface.commit();
@@ -11954,18 +11972,32 @@ impl RicePlate {
                 }
                 let restored = layer.placed.is_none() && placement.is_some();
                 layer.placed = placement;
+                let right_desktop = self.recipe.has(Feature::MeridianDesktop);
                 if let Some((x, y)) = placement {
-                    layer.surface.set_margin(y as i32, 0, 0, x as i32);
+                    if right_desktop {
+                        layer.surface.set_margin(y as i32, x as i32, 0, 0);
+                    } else {
+                        layer.surface.set_margin(y as i32, 0, 0, x as i32);
+                    }
                 } else {
                     // Keep the layer-shell role mapped: a null-buffer commit
                     // would permanently destroy it under the protocol. Park
                     // the icon beyond the output until room is available.
-                    layer.surface.set_margin(
-                        height as i32 + recipe::ICON_HEIGHT as i32,
-                        0,
-                        0,
-                        width as i32 + recipe::ICON_WIDTH as i32,
-                    );
+                    if right_desktop {
+                        layer.surface.set_margin(
+                            height as i32 + recipe::ICON_HEIGHT as i32,
+                            width as i32 + recipe::ICON_WIDTH as i32,
+                            0,
+                            0,
+                        );
+                    } else {
+                        layer.surface.set_margin(
+                            height as i32 + recipe::ICON_HEIGHT as i32,
+                            0,
+                            0,
+                            width as i32 + recipe::ICON_WIDTH as i32,
+                        );
+                    }
                 }
                 layer.surface.commit();
                 restored && layer.configured
@@ -14449,7 +14481,153 @@ fn paint_panel_pointer(
                         ControlFeedback::snapshot(item, status, pending, result, worker_ready)
                     });
                     let available = feedback.is_none_or(ControlFeedback::is_actionable);
-                    if available {
+                    let is_meridian_menubar = style.has(Feature::MeridianMenubar) && style.top;
+                    let is_meridian_dock = style.has(Feature::MeridianDock) && !style.top;
+                    if is_meridian_dock {
+                        let (tile_bg, tile_border, tile_r, tile_size) = style
+                            .theme
+                            .as_ref()
+                            .map_or((style.active, style.foreground, 11, 48), |t| {
+                                let p = t.palette(style.active_scheme);
+                                (
+                                    p.surface,
+                                    p.surface_border,
+                                    t.radii.tile,
+                                    t.metrics.dock_tile_size,
+                                )
+                            });
+                        let side = tile_size.min(placed.width).min(height.saturating_sub(16));
+                        let tx = placed.x + placed.width.saturating_sub(side) / 2;
+                        let ty = height.saturating_sub(side) / 2;
+                        if side > 8 {
+                            let r = tile_r.min(side / 2);
+                            fill_rounded_rect(
+                                canvas,
+                                width,
+                                height,
+                                tx,
+                                ty,
+                                side,
+                                side,
+                                r,
+                                tile_border,
+                            );
+                            fill_rounded_rect(
+                                canvas,
+                                width,
+                                height,
+                                tx + 1,
+                                ty + 1,
+                                side.saturating_sub(2),
+                                side.saturating_sub(2),
+                                r.saturating_sub(1),
+                                tile_bg,
+                            );
+                            match action.id.as_str() {
+                                "applications" => {
+                                    let colors = [
+                                        0xff2b_6ef2,
+                                        0xff46_a6c9,
+                                        0xff3c_b857,
+                                        0xff7c_6be6,
+                                        0xff5b_6676,
+                                        0xffe5_a935,
+                                        0xffe8_564a,
+                                        0xffd4_6aa8,
+                                        0xff4d_8af0,
+                                    ];
+                                    let cell = (side / 5).max(5);
+                                    let gap = (cell / 3).max(2);
+                                    let grid = cell * 3 + gap * 2;
+                                    let gx = tx + side.saturating_sub(grid) / 2;
+                                    let gy = ty + side.saturating_sub(grid) / 2;
+                                    for (i, &c) in colors.iter().enumerate() {
+                                        let col = (i % 3) as u32;
+                                        let row = (i / 3) as u32;
+                                        fill_rounded_rect(
+                                            canvas,
+                                            width,
+                                            height,
+                                            gx + col * (cell + gap),
+                                            gy + row * (cell + gap),
+                                            cell,
+                                            cell,
+                                            2,
+                                            c,
+                                        );
+                                    }
+                                }
+                                "terminal" => {
+                                    let pad = (side / 7).max(4);
+                                    let inner = side.saturating_sub(pad * 2);
+                                    fill_rounded_rect(
+                                        canvas,
+                                        width,
+                                        height,
+                                        tx + pad,
+                                        ty + pad,
+                                        inner,
+                                        inner,
+                                        6,
+                                        0xff1b_222d,
+                                    );
+                                    draw_rice_text(
+                                        canvas,
+                                        width,
+                                        height,
+                                        tx + pad + 6,
+                                        ty + side / 2 - 5,
+                                        ">_",
+                                        0xff8f_e3a0,
+                                        style,
+                                    );
+                                }
+                                _ => {
+                                    let pad = (side / 5).max(8);
+                                    let inner = side.saturating_sub(pad * 2);
+                                    let accent = style.active_accent();
+                                    fill_rounded_rect(
+                                        canvas,
+                                        width,
+                                        height,
+                                        tx + pad,
+                                        ty + pad,
+                                        inner,
+                                        inner,
+                                        inner / 2,
+                                        accent,
+                                    );
+                                    let hole = (inner / 2).max(6);
+                                    fill_rounded_rect(
+                                        canvas,
+                                        width,
+                                        height,
+                                        tx + (side - hole) / 2,
+                                        ty + (side - hole) / 2,
+                                        hole,
+                                        hole,
+                                        hole / 2,
+                                        tile_bg,
+                                    );
+                                }
+                            }
+                        }
+                        if selected == Some(KeyboardTarget::Action(index)) {
+                            paint_focus_border(
+                                canvas,
+                                width,
+                                height,
+                                placed.x,
+                                placed.width,
+                                if style.focus != 0 {
+                                    style.focus
+                                } else {
+                                    style.foreground
+                                },
+                            );
+                        }
+                        continue;
+                    } else if available && !is_meridian_menubar {
                         fill_rounded_rect(
                             canvas,
                             width,
@@ -18018,8 +18196,20 @@ fn paint_icon(
             style,
         );
     }
+    let label_color = if style.has(Feature::MeridianDesktop) {
+        0xffff_ffff
+    } else {
+        foreground
+    };
     draw_rice_text(
-        canvas, width, height, label_x, 66, &label, foreground, style,
+        canvas,
+        width,
+        height,
+        label_x,
+        66,
+        &label,
+        label_color,
+        style,
     );
 }
 

@@ -124,6 +124,8 @@ BUILTINS = {
 SHIPPED_PRESETS = {
     "xp-luna-columns": Path(__file__).resolve().parents[2]
                        / "examples/wayland/xp-luna-columns.json",
+    "meridian": Path(__file__).resolve().parents[2]
+                / "examples/wayland/meridian.json",
 }
 
 MAX_SHELL_FEATURES = 16

@@ -12,7 +12,7 @@
  },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
-  "total": 1104,
+  "total": 1105,
   "by_category": {
    "component-icon": 4,
    "dock-theme": 6,
@@ -24,7 +24,7 @@
    "icon-theme-config": 6,
    "logo-or-mark": 11,
    "preview-image": 6,
-   "recipe-pack": 11,
+   "recipe-pack": 12,
    "sound": 5,
    "status-icon": 78,
    "theme-config": 18,
@@ -36,9 +36,9 @@
    "RF10": 118,
    "RF11": 7,
    "RF13": 1,
-   "RF14": 11
+   "RF14": 12
   },
-  "flagged_files": 142
+  "flagged_files": 143
  },
  "flag_catalogue": {
   "RF01": {
@@ -9340,7 +9340,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/bluetooth.svg",
@@ -9359,7 +9359,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/brightness.svg",
@@ -9378,7 +9378,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/control-center.svg",
@@ -9397,7 +9397,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/files.svg",
@@ -9416,7 +9416,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/launchpad.svg",
@@ -9435,7 +9435,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/search.svg",
@@ -9454,7 +9454,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/settings.svg",
@@ -9473,7 +9473,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/trash-empty.svg",
@@ -9492,7 +9492,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/trash-full.svg",
@@ -9511,7 +9511,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/volume.svg",
@@ -9530,7 +9530,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/meridian/wifi.svg",
@@ -9549,7 +9549,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/status/winclassic/battery-0.svg",
@@ -10522,7 +10522,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/close-inactive.png",
@@ -10547,7 +10547,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/close_hover-active.png",
@@ -10563,7 +10563,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/close_hover-inactive.png",
@@ -10579,7 +10579,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/iconify-active.png",
@@ -10595,7 +10595,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/iconify-inactive.png",
@@ -10611,7 +10611,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/iconify_hover-active.png",
@@ -10627,7 +10627,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/iconify_hover-inactive.png",
@@ -10643,7 +10643,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/max-active.png",
@@ -10659,7 +10659,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/max-inactive.png",
@@ -10675,7 +10675,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/max_hover-active.png",
@@ -10691,7 +10691,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/max_hover-inactive.png",
@@ -10707,7 +10707,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/max_toggled-active.png",
@@ -10723,7 +10723,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/max_toggled-inactive.png",
@@ -10739,7 +10739,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/max_toggled_hover-active.png",
@@ -10755,7 +10755,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/max_toggled_hover-inactive.png",
@@ -10771,7 +10771,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/menu-active.png",
@@ -10795,7 +10795,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/menu-inactive.png",
@@ -10819,7 +10819,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/menu_hover-active.png",
@@ -10835,7 +10835,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/menu_hover-inactive.png",
@@ -10851,7 +10851,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/themerc",
@@ -10867,7 +10867,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/close-active.png",
@@ -10896,7 +10896,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/close-inactive.png",
@@ -10921,7 +10921,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/close_hover-active.png",
@@ -10937,7 +10937,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/close_hover-inactive.png",
@@ -10953,7 +10953,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/iconify-active.png",
@@ -10969,7 +10969,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/iconify-inactive.png",
@@ -10985,7 +10985,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/iconify_hover-active.png",
@@ -11001,7 +11001,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/iconify_hover-inactive.png",
@@ -11017,7 +11017,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/max-active.png",
@@ -11033,7 +11033,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/max-inactive.png",
@@ -11049,7 +11049,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/max_hover-active.png",
@@ -11065,7 +11065,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/max_hover-inactive.png",
@@ -11081,7 +11081,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/max_toggled-active.png",
@@ -11097,7 +11097,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/max_toggled-inactive.png",
@@ -11113,7 +11113,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/max_toggled_hover-active.png",
@@ -11129,7 +11129,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/max_toggled_hover-inactive.png",
@@ -11145,7 +11145,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/menu-active.png",
@@ -11169,7 +11169,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/menu-inactive.png",
@@ -11193,7 +11193,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/menu_hover-active.png",
@@ -11209,7 +11209,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/menu_hover-inactive.png",
@@ -11225,7 +11225,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/themerc",
@@ -11241,7 +11241,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/themes/RiceHub-Aero/gtk-3.0/gtk.css",
@@ -20176,6 +20176,7 @@
     "macrice/de/recipes.py",
     "macrice/de/wallpaper_prefs.py",
     "scripts/build_meridian_assets.py",
+    "scripts/capture_meridian_m2.sh",
     "tests/fixtures/recipe-v14/cases.json",
     "tests/test_meridian_assets.py"
    ],
@@ -20184,7 +20185,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/wallpapers/meridian-night.jpg",
@@ -20199,6 +20200,7 @@
     "macrice/de/recipes.py",
     "macrice/de/wallpaper_prefs.py",
     "scripts/build_meridian_assets.py",
+    "scripts/capture_meridian_m2.sh",
     "tests/fixtures/recipe-v14/cases.json",
     "tests/test_meridian_assets.py"
    ],
@@ -20207,7 +20209,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "c9f35c79 2026-12-08"
   },
   {
    "path": "assets/wallpapers/ten-blue.jpg",
@@ -20541,6 +20543,24 @@
     "RF14"
    ],
    "first_commit": "9c7991ac 2026-11-06"
+  },
+  {
+   "path": "examples/wayland/meridian.json",
+   "sha256": "42d5afe0698d9266197cd8b911e03be8e2ec2d00e2075f6f22a680ec7d76a384",
+   "size": 6137,
+   "category": "recipe-pack",
+   "rices": [
+    "meridian"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project-authored recipe JSON",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [
+    "RF14"
+   ],
+   "first_commit": null
   },
   {
    "path": "examples/wayland/orbit-atelier.json",

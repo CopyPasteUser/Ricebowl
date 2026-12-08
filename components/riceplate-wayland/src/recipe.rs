@@ -2255,11 +2255,15 @@ pub fn load(name_or_path: &str) -> Result<PanelStyle, Box<dyn Error>> {
             include_str!("../../../examples/wayland/xp-luna-columns.json").into(),
             Some("xp-luna-columns"),
         ),
+        "meridian" => (
+            include_str!("../../../examples/wayland/meridian.json").into(),
+            Some("meridian"),
+        ),
         path => {
             let path = Path::new(path);
             if !path.is_absolute() {
                 return Err(
-                    "Choose classic, chrome, xp-luna-columns or an absolute private JSON path"
+                    "Choose classic, chrome, xp-luna-columns, meridian or an absolute private JSON path"
                         .into(),
                 );
             }
@@ -2326,6 +2330,12 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
                 + style.label_padding * 2
         }
         Widget::Action(index) => {
+            if style.has(Feature::MeridianDock) && !style.top {
+                return style
+                    .theme
+                    .as_ref()
+                    .map_or(48, |theme| theme.metrics.dock_tile_size);
+            }
             let action = &style.actions[index as usize];
             if style.has(Feature::TaskbarQuickLaunch)
                 && crate::quick_launch::is_icon_button(&action.id)
@@ -2738,6 +2748,33 @@ mod tests {
         assert!(style.apply_color_scheme(ColorScheme::Light, Some(0xff3a_7ff5)));
         assert_eq!(style.active_accent(), 0xff3a_7ff5);
         assert_eq!(style.background, 0xffe8_eef5);
+    }
+
+    #[test]
+    fn bundled_meridian_loads_with_dual_bars_and_theme() {
+        let style = load("meridian").expect("bundled meridian recipe must parse");
+        assert_eq!(style.id, "meridian");
+        assert_eq!(style.profile(), ShellProfileKind::Meridian);
+        assert!(style.has(Feature::MeridianMenubar));
+        assert!(style.has(Feature::MeridianDock));
+        assert!(style.has(Feature::MeridianDesktop));
+        assert!(style.has(Feature::WindowChromeMeridian));
+        assert!(!style.has(Feature::TaskbarXpChrome));
+        assert_eq!(style.bars.len(), 2);
+        assert_eq!(style.bars[0].id, "menubar");
+        assert_eq!(style.bars[0].edge, BarEdge::Top);
+        assert_eq!(style.bars[0].height, 24);
+        assert_eq!(style.bars[0].outputs, BarOutputPolicy::All);
+        assert_eq!(style.bars[1].id, "dock");
+        assert_eq!(style.bars[1].edge, BarEdge::Bottom);
+        assert_eq!(style.bars[1].outputs, BarOutputPolicy::Primary);
+        assert!(style
+            .all_bar_widgets()
+            .all(|w| !matches!(w, Widget::Launcher | Widget::Tasks)));
+        let theme = style.theme.as_ref().expect("meridian theme tokens");
+        assert_eq!(theme.metrics.menubar_height, 24);
+        assert_eq!(theme.metrics.dock_tile_size, 48);
+        assert_eq!(theme.typography.family, "Inter");
     }
 
     #[test]

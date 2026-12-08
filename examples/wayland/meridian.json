@@ -1,0 +1,308 @@
+{
+  "schema_version": 14,
+  "id": "meridian",
+  "name": "Meridian (RiceBowl Wayland)",
+  "shell": {
+    "profile": "meridian",
+    "features": [
+      "meridian.desktop",
+      "meridian.dock",
+      "meridian.menubar",
+      "typography.proportional_ui",
+      "window_chrome.meridian"
+    ]
+  },
+  "theme": {
+    "mode": "system",
+    "accent": "#2b6ef2",
+    "light": {
+      "bar_background": "#e8eef5",
+      "bar_foreground": "#1c222b",
+      "bar_border": "#c5ced9",
+      "dock_background": "#e6edf5",
+      "dock_border": "#c2ccd8",
+      "surface": "#f5f7fa",
+      "surface_foreground": "#1c222b",
+      "surface_muted": "#5d6878",
+      "surface_border": "#cdd5df",
+      "hover": "#dce5f2",
+      "focus": "#2b6ef2",
+      "disabled": "#9aa4b2",
+      "wallpaper": "meridian-day"
+    },
+    "dark": {
+      "bar_background": "#1f242d",
+      "bar_foreground": "#eef2f7",
+      "bar_border": "#384150",
+      "dock_background": "#232934",
+      "dock_border": "#3f495a",
+      "surface": "#252b36",
+      "surface_foreground": "#eef2f7",
+      "surface_muted": "#9aa6b8",
+      "surface_border": "#3c4657",
+      "hover": "#313a49",
+      "focus": "#5a96ff",
+      "disabled": "#667183",
+      "wallpaper": "meridian-night"
+    },
+    "radii": {
+      "bar": 0,
+      "dock": 18,
+      "tile": 11,
+      "card": 14,
+      "control": 8,
+      "window": 10
+    },
+    "metrics": {
+      "menubar_height": 24,
+      "dock_tile_size": 48,
+      "dock_tile_min": 32,
+      "dock_tile_max": 96,
+      "dock_padding": 8,
+      "dock_spacing": 8,
+      "menubar_item_spacing": 10
+    },
+    "typography": {
+      "family": "Inter",
+      "weights": {
+        "regular": 400,
+        "medium": 500,
+        "semibold": 600,
+        "bold": 700
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "bluetooth-indicator",
+      "role": "status",
+      "binding": "bluetooth",
+      "label": "Bluetooth"
+    },
+    {
+      "id": "network-indicator",
+      "role": "status",
+      "binding": "network",
+      "label": "Network"
+    },
+    {
+      "id": "volume-indicator",
+      "role": "status",
+      "binding": "audio",
+      "label": "Volume"
+    }
+  ],
+  "bars": [
+    {
+      "id": "menubar",
+      "edge": "top",
+      "height": 24,
+      "exclusive_zone": 24,
+      "outputs": "all",
+      "layout": {
+        "start": [
+          {
+            "type": "label",
+            "text": "Meridian"
+          }
+        ],
+        "center": [],
+        "end": [
+          {
+            "type": "component",
+            "ref": "bluetooth-indicator"
+          },
+          {
+            "type": "component",
+            "ref": "network-indicator"
+          },
+          {
+            "type": "component",
+            "ref": "volume-indicator"
+          },
+          {
+            "type": "widget",
+            "id": "battery"
+          },
+          {
+            "type": "widget",
+            "id": "clock"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dock",
+      "edge": "bottom",
+      "height": 68,
+      "exclusive_zone": 68,
+      "outputs": "primary",
+      "layout": {
+        "start": [],
+        "center": [
+          {
+            "type": "action",
+            "id": "applications",
+            "label": "Apps"
+          },
+          {
+            "type": "gap",
+            "width": 8
+          },
+          {
+            "type": "action",
+            "id": "terminal",
+            "label": "Terminal"
+          },
+          {
+            "type": "gap",
+            "width": 8
+          },
+          {
+            "type": "action",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "end": []
+      }
+    }
+  ],
+  "panel": {
+    "position": "top",
+    "height": 28,
+    "metrics": {
+      "launcher_width": 84,
+      "task_width": 144,
+      "clock_width": 96
+    },
+    "layout": {
+      "start": [
+        {
+          "type": "widget",
+          "id": "launcher"
+        }
+      ],
+      "center": [],
+      "end": [
+        {
+          "type": "component",
+          "ref": "network-indicator"
+        },
+        {
+          "type": "component",
+          "ref": "volume-indicator"
+        },
+        {
+          "type": "widget",
+          "id": "battery"
+        },
+        {
+          "type": "widget",
+          "id": "clock"
+        }
+      ]
+    }
+  },
+  "colors": {
+    "background": "#e8eef5",
+    "foreground": "#1c222b",
+    "active": "#2b6ef2"
+  },
+  "menu": {
+    "title": "Meridian",
+    "groups": [
+      {
+        "title": "Applications",
+        "actions": [
+          "applications",
+          "terminal"
+        ]
+      },
+      {
+        "title": "System",
+        "actions": [
+          "settings",
+          "lock"
+        ]
+      }
+    ]
+  },
+  "desktop": {
+    "wallpaper": "meridian-day",
+    "icons": [
+      {
+        "label": "Files",
+        "action": "documents",
+        "x": 24,
+        "y": 88
+      },
+      {
+        "label": "Trash",
+        "action": "trash",
+        "x": 24,
+        "y": 192
+      }
+    ]
+  },
+  "tokens": {
+    "label_padding": 8,
+    "task_radius": 8
+  },
+  "appearance": {
+    "font_scale": 1,
+    "font_weight": "regular",
+    "item_spacing": 6,
+    "hover": "#dce5f2",
+    "focus": "#2b6ef2",
+    "disabled": "#9aa4b2"
+  },
+  "responsive": {
+    "compact_max_width": 1024,
+    "compact_layout": {
+      "start": [
+        {
+          "type": "widget",
+          "id": "launcher"
+        }
+      ],
+      "center": [],
+      "end": [
+        {
+          "type": "component",
+          "ref": "network-indicator"
+        },
+        {
+          "type": "component",
+          "ref": "volume-indicator"
+        },
+        {
+          "type": "widget",
+          "id": "battery"
+        },
+        {
+          "type": "widget",
+          "id": "clock"
+        }
+      ]
+    }
+  },
+  "composition": {
+    "widgets": [],
+    "window_region": {
+      "x": 2,
+      "y": 4,
+      "width": 96,
+      "height": 84
+    },
+    "compact_hide_widgets": []
+  },
+  "artwork": {
+    "font": "builtin-meridian-ui",
+    "icons": {
+      "applications": "builtin",
+      "terminal": "builtin",
+      "lock": "builtin"
+    }
+  }
+}
