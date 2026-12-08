@@ -55,6 +55,22 @@ class MeridianWindowChromeTests(unittest.TestCase):
                 self.assertTrue(fonts["ActiveWindow"].findtext("name").startswith("Inter,"))
                 self.assertIn("Liberation Sans", fonts["ActiveWindow"].findtext("name"))
                 self.assertEqual(root.findtext("core/decoration"), "server")
+                keybinds = {
+                    kb.get("key"): kb.findtext("action/command")
+                    for kb in root.findall("keyboard/keybind")
+                }
+                self.assertEqual(
+                    keybinds.get("C-F3"),
+                    "riceplate-native --desktop-command focus-dock",
+                )
+                self.assertEqual(
+                    keybinds.get("C-F2"),
+                    "riceplate-native --desktop-command focus-menubar",
+                )
+                self.assertEqual(
+                    keybinds.get("F10"),
+                    "riceplate-native --desktop-command focus-menubar",
+                )
 
     def test_luna_and_classic_rc_stay_unchanged(self):
         luna = recipes.load("xp-luna-columns")

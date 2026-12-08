@@ -141,6 +141,27 @@ impl Language {
             Self::German => WEEKDAYS_SHORT_DE,
         }
     }
+
+    /// 3-letter English or 2-letter German weekday abbreviation for the menu bar clock.
+    pub fn menubar_weekday(self, index: usize) -> &'static str {
+        const EN: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        match self {
+            Self::English => EN[index % 7],
+            Self::German => WEEKDAYS_SHORT_DE[index % 7],
+        }
+    }
+
+    /// 3-letter localized month abbreviation (`month` is 1..=12).
+    pub fn menubar_month(self, month: u32) -> &'static str {
+        const EN: [&str; 12] = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        let idx = month.saturating_sub(1).min(11) as usize;
+        match self {
+            Self::English => EN[idx],
+            Self::German => MONTHS_SHORT_DE[idx],
+        }
+    }
 }
 
 /// The session language, read once from the environment. Unit tests start in
@@ -293,6 +314,7 @@ pub const SAME_IN_GERMAN: &[&str] = &[
     "Filter",
     "Status",
     "Multimedia",
+    "Kernel",
 ];
 
 /// English msgid → XP-era German. Sorted by area, not alphabetically.
@@ -1059,6 +1081,41 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Position: Bottom", "Position: Unten"),
     ("Position: Left", "Position: Links"),
     ("Position: Right", "Position: Rechts"),
+    // Meridian Menu Bar & modals (M4)
+    ("Files", "Dateien"),
+    ("About This Computer", "Über diesen Computer"),
+    ("System Settings...", "Systemeinstellungen..."),
+    ("Force Quit...", "Sofort beenden..."),
+    ("Sleep", "Ruhezustand"),
+    ("Restart...", "Neustart..."),
+    ("Shut Down...", "Ausschalten..."),
+    ("Lock Screen", "Bildschirm sperren"),
+    ("Log Out {}...", "{} abmelden..."),
+    ("About {}", "Über {}"),
+    ("Hide {}", "{} ausblenden"),
+    ("Hide Others", "Andere ausblenden"),
+    ("Show All", "Alle einblenden"),
+    ("Quit {}", "{} beenden"),
+    ("New Window", "Neues Fenster"),
+    ("Close Window", "Fenster schließen"),
+    ("Zoom", "Zoomen"),
+    ("Tile Window to Left of Screen", "Fenster links anordnen"),
+    ("Tile Window to Right of Screen", "Fenster rechts anordnen"),
+    ("Bring All to Front", "Alle nach vorne bringen"),
+    ("No description available.", "Keine Beschreibung verfügbar."),
+    ("Hostname", "Rechnername"),
+    ("Operating System", "Betriebssystem"),
+    ("Kernel", "Kernel"),
+    ("Processor", "Prozessor"),
+    ("Memory", "Arbeitsspeicher"),
+    ("Display", "Bildschirm"),
+    ("Force Quit Applications", "Programme sofort beenden"),
+    ("Select an application to close its windows.", "Wählen Sie ein Programm aus, um seine Fenster zu schließen."),
+    ("No running applications.", "Keine laufenden Programme."),
+    ("Force Quit", "Sofort beenden"),
+    ("Control Center", "Kontrollzentrum"),
+    ("Super+Alt+Left", "Super+Alt+Links"),
+    ("Super+Alt+Right", "Super+Alt+Rechts"),
 ];
 
 #[cfg(test)]

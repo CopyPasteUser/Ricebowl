@@ -354,6 +354,13 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
             kb = ET.SubElement(keyboard, "keybind", key="C-F3")
             action = ET.SubElement(kb, "action", name="Execute")
             ET.SubElement(action, "command").text = "riceplate-native --desktop-command focus-dock"
+        for menubar_key in ("C-F2", "F10"):
+            if keyboard.find(f"keybind[@key='{menubar_key}']") is None:
+                kb = ET.SubElement(keyboard, "keybind", key=menubar_key)
+                action = ET.SubElement(kb, "action", name="Execute")
+                ET.SubElement(action, "command").text = (
+                    "riceplate-native --desktop-command focus-menubar"
+                )
     return ET.tostring(root, encoding="unicode")
 
 

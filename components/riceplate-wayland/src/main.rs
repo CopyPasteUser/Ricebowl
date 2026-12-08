@@ -58,7 +58,9 @@ mod media_keys;
 mod menu_chrome;
 mod menu_pins;
 mod menu_recents;
+mod meridian_cards;
 mod meridian_dock;
+mod meridian_menubar;
 mod native_clipboard;
 mod native_ime;
 mod native_menu;
@@ -1139,7 +1141,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         && std::env::var("RICEBOWL_DE_NESTED").as_deref() == Ok("1")
         && std::env::var("RICEBOWL_DE_CALENDAR_OUTPUT").as_deref() == Ok("secondary");
 
-    let tray_popup_layer = use_tray.then(|| {
+    let use_tray_popup = use_tray || recipe.has(Feature::MeridianMenubar);
+    let tray_popup_layer = use_tray_popup.then(|| {
         let surface = layer_shell.create_layer_surface(
             &qh,
             compositor.create_surface(&qh),
@@ -1374,6 +1377,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         dock_launching: std::collections::HashMap::new(),
         dock_menu: None,
         dock_menu_focused: false,
+        menubar_dropdown: None,
+        menubar_dropdown_focused: false,
+        menubar_hovered: None,
+        menubar_focused_menu: None,
+        meridian_modal: None,
+        meridian_modal_focused: false,
         panel_collapsed: initial_panel_collapsed,
         panel_pointer_inside: false,
         task_offset: 0,
@@ -1420,18 +1429,20 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The real login uses the legacy owner-private runtime socket. A nested
     // preview instead binds under its unique validated labwc config, so its
     // root-menu commands work without touching any full-login Luna session.
-    let desktop_listener =
-        if app.recipe.has(Feature::DialogsXpSession) || app.recipe.has(Feature::MeridianDock) {
-            match luna_desktop_ipc::bind() {
-                Ok(listener) => Some(listener),
-                Err(error) => {
-                    eprintln!("RicePlate: desktop context commands unavailable: {error}");
-                    None
-                }
+    let desktop_listener = if app.recipe.has(Feature::DialogsXpSession)
+        || app.recipe.has(Feature::MeridianDock)
+        || app.recipe.has(Feature::MeridianMenubar)
+    {
+        match luna_desktop_ipc::bind() {
+            Ok(listener) => Some(listener),
+            Err(error) => {
+                eprintln!("RicePlate: desktop context commands unavailable: {error}");
+                None
             }
-        } else {
-            None
-        };
+        }
+    } else {
+        None
+    };
     if let Some(listener) = desktop_listener.as_ref() {
         let registered = listener.try_clone()?;
         let reader = listener.try_clone()?;
@@ -2566,6 +2577,27 @@ struct MeridianDockMenuLayer {
     pressed: Option<usize>,
 }
 
+struct MeridianMenubarDropdownLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    kind: meridian_menubar::MenuKind,
+    rows: Vec<meridian_menubar::DropdownRow>,
+    selected: Option<usize>,
+    hovered: Option<usize>,
+    pressed: Option<usize>,
+    bar_width: u32,
+    bar_mirror: Option<usize>,
+    opened_by_hover: bool,
+}
+
+struct MeridianModalLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    modal: meridian_menubar::MeridianModal,
+}
+
 struct FileContextLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
@@ -2849,6 +2881,12 @@ struct RicePlate {
     dock_launching: std::collections::HashMap<String, Instant>,
     dock_menu: Option<MeridianDockMenuLayer>,
     dock_menu_focused: bool,
+    menubar_dropdown: Option<MeridianMenubarDropdownLayer>,
+    menubar_dropdown_focused: bool,
+    menubar_hovered: Option<meridian_menubar::MenubarHit>,
+    menubar_focused_menu: Option<meridian_menubar::MenuKind>,
+    meridian_modal: Option<MeridianModalLayer>,
+    meridian_modal_focused: bool,
     panel_collapsed: bool,
     // Actual compositor pointer focus, not a timer or guessed screen coordinates.
     panel_pointer_inside: bool,
@@ -5853,6 +5891,544 @@ impl RicePlate {
         self.redraw_meridian_dock(qh);
     }
 
+    // ---- Meridian top menu bar (Phase M4) ----------------------------------
+
+    fn meridian_active_app_context(&self) -> meridian_menubar::ActiveAppContext {
+        let focused = self
+            .tasks
+            .iter()
+            .enumerate()
+            .find(|(_, t)| t.active && !t.minimized);
+        let any_minimized = self.tasks.iter().any(|t| t.minimized);
+        let Some((_, focused_task)) = focused else {
+            let visible_any = self.tasks.iter().filter(|t| !t.minimized).count();
+            return meridian_menubar::ActiveAppContext {
+                display_name: ui_language::t("Files").to_owned(),
+                app_id: String::new(),
+                desktop_path: None,
+                has_focused_window: false,
+                focused_maximized: false,
+                app_window_count: 0,
+                app_visible_count: 0,
+                other_visible_count: visible_any,
+                any_minimized,
+                has_new_window_action: false,
+                app_windows: Vec::new(),
+            };
+        };
+        let target_app_id = focused_task.app_id.clone();
+        let (display_name, desktop_path) =
+            meridian_menubar::resolve_active_app(Some(&target_app_id), &self.dock_apps);
+        let mut app_windows = Vec::new();
+        let mut app_visible_count = 0;
+        let mut other_visible_count = 0;
+        for (idx, task) in self.tasks.iter().enumerate() {
+            if task.app_id.eq_ignore_ascii_case(&target_app_id) {
+                if !task.minimized {
+                    app_visible_count += 1;
+                }
+                app_windows.push((idx, task.title.clone(), task.active));
+            } else if !task.minimized {
+                other_visible_count += 1;
+            }
+        }
+        let has_new_window_action = desktop_path
+            .as_deref()
+            .and_then(installed_apps::new_window_launch_spec)
+            .is_some();
+        meridian_menubar::ActiveAppContext {
+            display_name,
+            app_id: target_app_id,
+            desktop_path,
+            has_focused_window: true,
+            focused_maximized: focused_task.maximized,
+            app_window_count: app_windows.len(),
+            app_visible_count,
+            other_visible_count,
+            any_minimized,
+            has_new_window_action,
+            app_windows,
+        }
+    }
+
+    fn meridian_menubar_clock(&self) -> String {
+        let fmt = luna_clock::load();
+        meridian_menubar::format_clock(chrono::Local::now(), fmt, ui_language::session())
+    }
+
+    fn meridian_keyboard_code(&self) -> Option<String> {
+        let state = self.layout_state.as_ref()?;
+        if state.layouts.len() <= 1 {
+            return None;
+        }
+        Some(luna_keyboard::label(&state.active))
+    }
+
+    fn meridian_maximized_touching(&self) -> bool {
+        self.tasks.iter().any(|t| t.maximized && !t.minimized)
+    }
+
+    fn paint_meridian_menubar(
+        &self,
+        canvas: &mut [u8],
+        width: u32,
+        height: u32,
+    ) -> meridian_menubar::MenubarLayout {
+        let ctx = self.meridian_active_app_context();
+        let clock = self.meridian_menubar_clock();
+        let kb = self.meridian_keyboard_code();
+        let snap = meridian_menubar::MenubarSnapshot {
+            active_app_name: &ctx.display_name,
+            clock: &clock,
+            status: &self.system_status,
+            power: &self.power,
+            keyboard_code: kb.as_deref(),
+            maximized_touching: self.meridian_maximized_touching(),
+            open_menu: self.menubar_dropdown.as_ref().map(|d| d.kind),
+            focused_menu: self.menubar_focused_menu,
+            hovered: self.menubar_hovered,
+        };
+        meridian_menubar::paint_menubar(canvas, width, height, &self.recipe, &snap)
+    }
+
+    fn meridian_menubar_layout(&self, width: u32) -> meridian_menubar::MenubarLayout {
+        let ctx = self.meridian_active_app_context();
+        let clock = self.meridian_menubar_clock();
+        let kb = self.meridian_keyboard_code();
+        let snap = meridian_menubar::MenubarSnapshot {
+            active_app_name: &ctx.display_name,
+            clock: &clock,
+            status: &self.system_status,
+            power: &self.power,
+            keyboard_code: kb.as_deref(),
+            maximized_touching: self.meridian_maximized_touching(),
+            open_menu: self.menubar_dropdown.as_ref().map(|d| d.kind),
+            focused_menu: self.menubar_focused_menu,
+            hovered: self.menubar_hovered,
+        };
+        meridian_menubar::compute_layout(width, &self.recipe, &snap)
+    }
+
+    fn open_meridian_menubar_dropdown(
+        &mut self,
+        kind: meridian_menubar::MenuKind,
+        mirror_index: Option<usize>,
+        bar_width: u32,
+        qh: &QueueHandle<Self>,
+    ) {
+        self.set_tray_popup_visible(false, qh);
+        self.close_meridian_dock_menu();
+        self.close_meridian_menubar_dropdown(qh);
+        let ctx = self.meridian_active_app_context();
+        let rows = match kind {
+            meridian_menubar::MenuKind::RiceBowl => meridian_menubar::build_ricebowl_menu(
+                &meridian_menubar::current_username(),
+                logout_available(),
+            ),
+            meridian_menubar::MenuKind::App => meridian_menubar::build_app_menu(&ctx),
+            meridian_menubar::MenuKind::File => meridian_menubar::build_file_menu(&ctx),
+            meridian_menubar::MenuKind::Window => meridian_menubar::build_window_menu(&ctx),
+        };
+        let layout = self.meridian_menubar_layout(bar_width);
+        let menu_w = meridian_menubar::DROPDOWN_WIDTH;
+        let menu_h = meridian_menubar::dropdown_height(&rows);
+        let anchor_x = layout
+            .menu_x(kind)
+            .min(bar_width.saturating_sub(menu_w + 4));
+        let output = match mirror_index {
+            Some(idx) => self.mirrors.get(idx).map(|m| m.output.clone()),
+            None => self.primary_output.clone(),
+        };
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-menubar-menu"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        surface.set_size(menu_w, menu_h);
+        surface.set_margin(self.recipe.height as i32 + 2, 0, 0, anchor_x as i32);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        let selected = meridian_menubar::next_enabled_row(&rows, None, 1);
+        self.menubar_dropdown = Some(MeridianMenubarDropdownLayer {
+            surface,
+            pool: None,
+            configured: false,
+            kind,
+            rows,
+            selected,
+            hovered: None,
+            pressed: None,
+            bar_width,
+            bar_mirror: mirror_index,
+            opened_by_hover: false,
+        });
+        self.menubar_dropdown_focused = false;
+        self.menubar_focused_menu = Some(kind);
+        self.request_redraw(qh);
+    }
+
+    fn close_meridian_menubar_dropdown(&mut self, qh: &QueueHandle<Self>) {
+        let had = self.menubar_dropdown.take().is_some();
+        self.menubar_dropdown_focused = false;
+        self.menubar_focused_menu = None;
+        if had {
+            self.request_redraw(qh);
+        }
+    }
+
+    fn redraw_meridian_menubar_dropdown(&mut self) {
+        let Some(menu) = self.menubar_dropdown.as_mut() else {
+            return;
+        };
+        if !menu.configured {
+            return;
+        }
+        let width = meridian_menubar::DROPDOWN_WIDTH;
+        let height = meridian_menubar::dropdown_height(&menu.rows);
+        let surface = menu.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = menu.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        let highlighted = menu.hovered.or(menu.selected);
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_menubar::paint_dropdown(
+                canvas,
+                width,
+                height,
+                &menu.rows,
+                highlighted,
+                &self.recipe,
+            );
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            menu.surface.commit();
+        }
+    }
+
+    fn open_meridian_modal(
+        &mut self,
+        modal: meridian_menubar::MeridianModal,
+        qh: &QueueHandle<Self>,
+    ) {
+        self.close_meridian_modal();
+        let (mw, mh) = modal.size();
+        let output = self
+            .primary_output
+            .clone()
+            .or_else(|| self.outputs.outputs().next());
+        let screen = output
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .unwrap_or((self.width.max(800), 600));
+        let x = screen.0.saturating_sub(mw) / 2;
+        let y = screen.1.saturating_sub(mh) / 2;
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-modal"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        surface.set_size(mw, mh);
+        surface.set_margin(y as i32, 0, 0, x as i32);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.meridian_modal = Some(MeridianModalLayer {
+            surface,
+            pool: None,
+            configured: false,
+            modal,
+        });
+        self.meridian_modal_focused = false;
+    }
+
+    fn close_meridian_modal(&mut self) {
+        self.meridian_modal = None;
+        self.meridian_modal_focused = false;
+    }
+
+    fn redraw_meridian_modal(&mut self) {
+        let Some(layer) = self.meridian_modal.as_mut() else {
+            return;
+        };
+        if !layer.configured {
+            return;
+        }
+        let (width, height) = layer.modal.size();
+        let surface = layer.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = layer.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_menubar::paint_modal(canvas, &layer.modal, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            layer.surface.commit();
+        }
+    }
+
+    fn force_quit_entries(&self) -> Vec<meridian_menubar::ForceQuitEntry> {
+        let mut by_id: Vec<meridian_menubar::ForceQuitEntry> = Vec::new();
+        for task in &self.tasks {
+            if let Some(existing) = by_id
+                .iter_mut()
+                .find(|e| e.app_id.eq_ignore_ascii_case(&task.app_id))
+            {
+                existing.window_count += 1;
+            } else {
+                let (display_name, _) =
+                    meridian_menubar::resolve_active_app(Some(&task.app_id), &self.dock_apps);
+                by_id.push(meridian_menubar::ForceQuitEntry {
+                    app_id: task.app_id.clone(),
+                    display_name,
+                    window_count: 1,
+                });
+            }
+        }
+        by_id
+    }
+
+    fn invoke_meridian_force_quit_selected(&mut self) {
+        let target_app_id = match self.meridian_modal.as_ref().map(|m| &m.modal) {
+            Some(meridian_menubar::MeridianModal::ForceQuit { apps, selected }) => {
+                apps.get(*selected).map(|e| e.app_id.clone())
+            }
+            _ => None,
+        };
+        let Some(target) = target_app_id else {
+            return;
+        };
+        for task in &self.tasks {
+            if task.app_id.eq_ignore_ascii_case(&target) {
+                task.handle.close();
+            }
+        }
+        let next_entries: Vec<_> = self
+            .force_quit_entries()
+            .into_iter()
+            .filter(|e| !e.app_id.eq_ignore_ascii_case(&target))
+            .collect();
+        if let Some(layer) = self.meridian_modal.as_mut() {
+            if let meridian_menubar::MeridianModal::ForceQuit { apps, selected } = &mut layer.modal
+            {
+                *apps = next_entries;
+                if *selected >= apps.len() {
+                    *selected = apps.len().saturating_sub(1);
+                }
+            }
+        }
+        self.redraw_meridian_modal();
+    }
+
+    fn choose_meridian_menubar_row(&mut self, row_idx: usize, qh: &QueueHandle<Self>) {
+        let row = self
+            .menubar_dropdown
+            .as_ref()
+            .and_then(|menu| menu.rows.get(row_idx))
+            .filter(|row| row.enabled)
+            .cloned();
+        self.close_meridian_menubar_dropdown(qh);
+        let Some(row) = row else {
+            return;
+        };
+        use meridian_menubar::MenuAction;
+        match row.action {
+            MenuAction::AboutComputer => {
+                let display = self
+                    .primary_output
+                    .as_ref()
+                    .and_then(|o| self.logical_output_size(o))
+                    .unwrap_or((self.width, self.height));
+                let info = meridian_menubar::AboutComputerInfo::read(display);
+                self.open_meridian_modal(meridian_menubar::MeridianModal::AboutComputer(info), qh);
+            }
+            MenuAction::SystemSettings => {
+                self.activate_action("settings", qh);
+            }
+            MenuAction::ForceQuit => {
+                let apps = self.force_quit_entries();
+                self.open_meridian_modal(
+                    meridian_menubar::MeridianModal::ForceQuit { apps, selected: 0 },
+                    qh,
+                );
+            }
+            MenuAction::Sleep | MenuAction::Restart | MenuAction::ShutDown => {
+                self.open_luna_dialog(luna_dialog::Kind::TurnOff, qh);
+                if let Some(dialog) = self.luna_dialog.as_mut() {
+                    let target = match row.action {
+                        MenuAction::Sleep => luna_dialog::Choice::StandBy,
+                        MenuAction::Restart => luna_dialog::Choice::Restart,
+                        _ => luna_dialog::Choice::TurnOff,
+                    };
+                    if let Some(pos) = dialog.state.choices().iter().position(|c| *c == target) {
+                        dialog.state.focus = pos;
+                    }
+                }
+            }
+            MenuAction::LockScreen => {
+                self.activate_action("lock", qh);
+            }
+            MenuAction::LogOut => {
+                self.open_luna_dialog(luna_dialog::Kind::LogOff, qh);
+            }
+            MenuAction::AboutApp => {
+                let ctx = self.meridian_active_app_context();
+                let comment = ctx
+                    .desktop_path
+                    .as_deref()
+                    .and_then(installed_apps::app_comment);
+                self.open_meridian_modal(
+                    meridian_menubar::MeridianModal::AboutApp {
+                        name: ctx.display_name,
+                        comment,
+                        app_id: ctx.app_id,
+                    },
+                    qh,
+                );
+            }
+            MenuAction::HideApp => {
+                let ctx = self.meridian_active_app_context();
+                if !ctx.app_id.is_empty() {
+                    for task in &self.tasks {
+                        if task.app_id.eq_ignore_ascii_case(&ctx.app_id) && !task.minimized {
+                            task.handle.set_minimized();
+                        }
+                    }
+                }
+            }
+            MenuAction::HideOthers => {
+                let ctx = self.meridian_active_app_context();
+                if !ctx.app_id.is_empty() {
+                    for task in &self.tasks {
+                        if !task.app_id.eq_ignore_ascii_case(&ctx.app_id) && !task.minimized {
+                            task.handle.set_minimized();
+                        }
+                    }
+                }
+            }
+            MenuAction::ShowAll => {
+                for task in &self.tasks {
+                    if task.minimized {
+                        task.handle.unset_minimized();
+                    }
+                }
+            }
+            MenuAction::QuitApp => {
+                let ctx = self.meridian_active_app_context();
+                if !ctx.app_id.is_empty() {
+                    for task in &self.tasks {
+                        if task.app_id.eq_ignore_ascii_case(&ctx.app_id) {
+                            task.handle.close();
+                        }
+                    }
+                }
+            }
+            MenuAction::NewWindow => {
+                let ctx = self.meridian_active_app_context();
+                if let Some(spec) = ctx
+                    .desktop_path
+                    .as_deref()
+                    .and_then(installed_apps::new_window_launch_spec)
+                {
+                    let spawned = if spec.terminal {
+                        spawn_terminal_desktop_spec(&spec)
+                    } else if let Some((program, args)) = spec.exec_argv.split_first() {
+                        let mut cmd = Command::new(program);
+                        cmd.args(args);
+                        if let Some(dir) = spec.work_dir.as_ref().filter(|d| d.is_dir()) {
+                            cmd.current_dir(dir);
+                        }
+                        cmd.spawn().ok()
+                    } else {
+                        None
+                    };
+                    if let Some(child) = spawned {
+                        self.app_launches.push((ctx.app_id, child));
+                    }
+                }
+            }
+            MenuAction::CloseWindow => {
+                if let Some(task) = self.tasks.iter().find(|t| t.active && !t.minimized) {
+                    task.handle.close();
+                }
+            }
+            MenuAction::MinimizeWindow => {
+                if let Some(task) = self.tasks.iter().find(|t| t.active && !t.minimized) {
+                    task.handle.set_minimized();
+                }
+            }
+            MenuAction::ZoomWindow => {
+                if let Some(task) = self.tasks.iter().find(|t| t.active && !t.minimized) {
+                    if task.maximized {
+                        task.handle.unset_maximized();
+                    } else {
+                        task.handle.set_maximized();
+                    }
+                }
+            }
+            MenuAction::BringAllToFront => {
+                let ctx = self.meridian_active_app_context();
+                let seat = self
+                    .seat_assignments
+                    .activation_seat_for(ActivationSource::Pointer)
+                    .cloned();
+                for task in &self.tasks {
+                    if !ctx.app_id.is_empty() && task.app_id.eq_ignore_ascii_case(&ctx.app_id) {
+                        if task.minimized {
+                            task.handle.unset_minimized();
+                        }
+                        if let Some(seat) = seat.as_ref() {
+                            task.handle.activate(seat);
+                        }
+                    }
+                }
+            }
+            MenuAction::FocusWindow(index) => {
+                if let Some(task) = self.tasks.get(index) {
+                    if task.minimized {
+                        task.handle.unset_minimized();
+                    }
+                    if let Some(seat) = self
+                        .seat_assignments
+                        .activation_seat_for(ActivationSource::Pointer)
+                    {
+                        task.handle.activate(seat);
+                    }
+                }
+            }
+            MenuAction::InfoOnly => {}
+        }
+        self.request_redraw(qh);
+    }
+
     fn apply_meridian_scheme(
         &mut self,
         portal: Option<recipe::ColorScheme>,
@@ -6109,6 +6685,18 @@ impl RicePlate {
             }
             return;
         }
+        if request == luna_desktop_ipc::Request::FocusMenubar {
+            if self.recipe.has(Feature::MeridianMenubar) {
+                let width = self.width.max(800);
+                self.open_meridian_menubar_dropdown(
+                    meridian_menubar::MenuKind::RiceBowl,
+                    None,
+                    width,
+                    qh,
+                );
+            }
+            return;
+        }
         if !self.recipe.has(Feature::DialogsXpSession) {
             return;
         }
@@ -6117,7 +6705,7 @@ impl RicePlate {
         }
         use luna_desktop_ipc::Request;
         match request {
-            Request::FocusDock => {}
+            Request::FocusDock | Request::FocusMenubar => {}
             Request::Arrange => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
             }
@@ -10450,6 +11038,15 @@ impl RicePlate {
             .get(index)
             .map(|mirror| self.panel_pointer_visual(mirror.surface.wl_surface()))
             .unwrap_or_default();
+        let is_meridian_menubar = self.recipe.has(Feature::MeridianMenubar);
+        let meridian_ctx = is_meridian_menubar.then(|| {
+            (
+                self.meridian_active_app_context(),
+                self.meridian_menubar_clock(),
+                self.meridian_keyboard_code(),
+                self.meridian_maximized_touching(),
+            )
+        });
         let Some(mirror) = self.mirrors.get_mut(index) else {
             return;
         };
@@ -10478,25 +11075,48 @@ impl RicePlate {
                 return;
             }
         };
-        raster::with_paint_scale(plan.scale120, || {
-            paint_panel_pointer(
-                canvas,
-                mirror.width,
-                mirror.height,
-                &self.recipe,
-                &groups,
-                &self.clock,
-                &self.power,
-                &self.system_status,
-                &self.tray_state,
-                mirror.task_offset,
-                selected,
-                self.control_pending,
-                self.control_result,
-                self.control_sender.is_some(),
-                visual,
-            )
-        });
+        if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
+            let snap = meridian_menubar::MenubarSnapshot {
+                active_app_name: &ctx.display_name,
+                clock,
+                status: &self.system_status,
+                power: &self.power,
+                keyboard_code: kb.as_deref(),
+                maximized_touching: *maximized_touching,
+                open_menu: self.menubar_dropdown.as_ref().map(|d| d.kind),
+                focused_menu: self.menubar_focused_menu,
+                hovered: self.menubar_hovered,
+            };
+            raster::with_paint_scale(plan.scale120, || {
+                meridian_menubar::paint_menubar(
+                    canvas,
+                    mirror.width,
+                    mirror.height,
+                    &self.recipe,
+                    &snap,
+                );
+            });
+        } else {
+            raster::with_paint_scale(plan.scale120, || {
+                paint_panel_pointer(
+                    canvas,
+                    mirror.width,
+                    mirror.height,
+                    &self.recipe,
+                    &groups,
+                    &self.clock,
+                    &self.power,
+                    &self.system_status,
+                    &self.tray_state,
+                    mirror.task_offset,
+                    selected,
+                    self.control_pending,
+                    self.control_result,
+                    self.control_sender.is_some(),
+                    visual,
+                )
+            });
+        }
         let logical = (mirror.width, mirror.height);
         self.surface_scales.apply(surface, logical, plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -12874,7 +13494,8 @@ impl RicePlate {
         source: &wl_surface::WlSurface,
         qh: &QueueHandle<Self>,
     ) {
-        if !self.recipe.has(Feature::TrayStatusCards) {
+        if !(self.recipe.has(Feature::TrayStatusCards) || self.recipe.has(Feature::MeridianMenubar))
+        {
             return;
         }
         // The Bluetooth icon exists only with a real adapter.
@@ -13501,7 +14122,13 @@ impl RicePlate {
         use luna_popups::Hit;
         let rows = self.tray_menu_state.rows().len();
         let first = self.tray_menu_state.first;
-        let hit = luna_popups::hit(kind, rows, first, position.0, position.1);
+        let y_shift = if self.recipe.has(Feature::MeridianMenubar) {
+            f64::from(meridian_cards::top_anchor_shift(&self.recipe, kind))
+        } else {
+            0.0
+        };
+        let shifted_y = position.1 + y_shift;
+        let hit = luna_popups::hit(kind, rows, first, position.0, shifted_y);
         match event_kind {
             PointerEventKind::Press { button, .. } if tray::menu_activation_button(*button) => {
                 match hit {
@@ -13555,10 +14182,10 @@ impl RicePlate {
                     .as_ref()
                     .is_some_and(|c| c.dragging_brightness);
                 if dragging_brightness {
-                    let level = luna_popups::brightness_drag_value(kind, position.0, position.1);
+                    let level = luna_popups::brightness_drag_value(kind, position.0, shifted_y);
                     self.set_brightness_from_card(level);
                 } else if dragging {
-                    self.set_volume_from_card(luna_popups::slider_value(position.1));
+                    self.set_volume_from_card(luna_popups::slider_value(shifted_y));
                 } else if let Hit::Row(index) = hit {
                     if self
                         .tray_menu_state
@@ -14378,7 +15005,11 @@ impl RicePlate {
                 wifi_radio: self.system_status.wifi,
             };
             raster::with_paint_scale(plan.scale120, || {
-                luna_popups::paint(canvas, &self.recipe, &view)
+                if self.recipe.has(Feature::MeridianMenubar) {
+                    meridian_cards::paint(canvas, &self.recipe, &view);
+                } else {
+                    luna_popups::paint(canvas, &self.recipe, &view);
+                }
             });
         } else if self.tray_menu_state.visible {
             raster::with_paint_scale(plan.scale120, || {
@@ -14723,6 +15354,14 @@ impl RicePlate {
         let visual = self.panel_pointer_visual(surface);
         let plan = self.surface_scales.prepare(surface, (width, height));
         let stride = (plan.buffer.0 * 4) as i32;
+        let meridian_ctx = self.recipe.has(Feature::MeridianMenubar).then(|| {
+            (
+                self.meridian_active_app_context(),
+                self.meridian_menubar_clock(),
+                self.meridian_keyboard_code(),
+                self.meridian_maximized_touching(),
+            )
+        });
         let pool = self
             .pool
             .as_mut()
@@ -14744,25 +15383,42 @@ impl RicePlate {
                 return;
             }
         };
-        raster::with_paint_scale(plan.scale120, || {
-            paint_panel_pointer(
-                canvas,
-                width,
-                height,
-                &self.recipe,
-                &groups,
-                &self.clock,
-                &self.power,
-                &self.system_status,
-                &self.tray_state,
-                self.task_offset,
-                selected,
-                self.control_pending,
-                self.control_result,
-                self.control_sender.is_some(),
-                visual,
-            )
-        });
+        if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
+            let snap = meridian_menubar::MenubarSnapshot {
+                active_app_name: &ctx.display_name,
+                clock,
+                status: &self.system_status,
+                power: &self.power,
+                keyboard_code: kb.as_deref(),
+                maximized_touching: *maximized_touching,
+                open_menu: self.menubar_dropdown.as_ref().map(|d| d.kind),
+                focused_menu: self.menubar_focused_menu,
+                hovered: self.menubar_hovered,
+            };
+            raster::with_paint_scale(plan.scale120, || {
+                meridian_menubar::paint_menubar(canvas, width, height, &self.recipe, &snap);
+            });
+        } else {
+            raster::with_paint_scale(plan.scale120, || {
+                paint_panel_pointer(
+                    canvas,
+                    width,
+                    height,
+                    &self.recipe,
+                    &groups,
+                    &self.clock,
+                    &self.power,
+                    &self.system_status,
+                    &self.tray_state,
+                    self.task_offset,
+                    selected,
+                    self.control_pending,
+                    self.control_result,
+                    self.control_sender.is_some(),
+                    visual,
+                )
+            });
+        }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
@@ -17854,7 +18510,11 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
 
 fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog::State) {
     if state.is_session() {
-        paint_session_dialog(canvas, style, state);
+        if style.has(Feature::MeridianMenubar) {
+            meridian_cards::paint_session_dialog(canvas, style, state);
+        } else {
+            paint_session_dialog(canvas, style, state);
+        }
         return;
     }
     let (w, h) = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
@@ -19262,6 +19922,18 @@ impl LayerShellHandler for RicePlate {
                 self.set_calendar_visible(false, qh);
             }
         } else if self
+            .menubar_dropdown
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_meridian_menubar_dropdown(qh);
+        } else if self
+            .meridian_modal
+            .as_ref()
+            .is_some_and(|modal| modal.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_meridian_modal();
+        } else if self
             .osd_layer
             .as_ref()
             .is_some_and(|osd| osd.surface.wl_surface() == layer.wl_surface())
@@ -19523,6 +20195,68 @@ impl LayerShellHandler for RicePlate {
             }
             menu.configured = true;
             self.redraw_meridian_dock_menu();
+            return;
+        }
+        if self
+            .menubar_dropdown
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
+        {
+            let height = self
+                .menubar_dropdown
+                .as_ref()
+                .map_or(0, |menu| meridian_menubar::dropdown_height(&menu.rows));
+            if config.new_size != (meridian_menubar::DROPDOWN_WIDTH, height) {
+                self.close_meridian_menubar_dropdown(qh);
+                return;
+            }
+            let menu = self
+                .menubar_dropdown
+                .as_mut()
+                .expect("matched menubar dropdown");
+            if menu.pool.is_none() {
+                let bytes = (meridian_menubar::DROPDOWN_WIDTH * height * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => menu.pool = Some(pool),
+                    Err(_) => {
+                        self.close_meridian_menubar_dropdown(qh);
+                        return;
+                    }
+                }
+            }
+            menu.configured = true;
+            self.redraw_meridian_menubar_dropdown();
+            return;
+        }
+        if self
+            .meridian_modal
+            .as_ref()
+            .is_some_and(|modal| modal.surface.wl_surface() == layer.wl_surface())
+        {
+            let expected = self
+                .meridian_modal
+                .as_ref()
+                .map_or((0, 0), |modal| modal.modal.size());
+            if config.new_size != expected {
+                self.close_meridian_modal();
+                return;
+            }
+            let modal = self
+                .meridian_modal
+                .as_mut()
+                .expect("matched meridian modal");
+            if modal.pool.is_none() {
+                let bytes = (expected.0 * expected.1 * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => modal.pool = Some(pool),
+                    Err(_) => {
+                        self.close_meridian_modal();
+                        return;
+                    }
+                }
+            }
+            modal.configured = true;
+            self.redraw_meridian_modal();
             return;
         }
         if self
@@ -20221,6 +20955,18 @@ impl KeyboardHandler for RicePlate {
             .task_menu
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == surface);
+        self.dock_menu_focused = self
+            .dock_menu
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == surface);
+        self.menubar_dropdown_focused = self
+            .menubar_dropdown
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == surface);
+        self.meridian_modal_focused = self
+            .meridian_modal
+            .as_ref()
+            .is_some_and(|modal| modal.surface.wl_surface() == surface);
         self.menu_focused = self.menu_state.visible && self.active_menu.as_ref() == Some(surface);
         self.sync_menu_ime(ChangeCause::Other);
         self.calendar_focused =
@@ -20405,10 +21151,24 @@ impl KeyboardHandler for RicePlate {
             .dock_menu
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == surface)
+            && self.dock_menu_focused
         {
-            self.dock_menu_focused = true;
-            self.redraw_meridian_dock_menu();
-            return;
+            self.close_meridian_dock_menu();
+        }
+        if self
+            .menubar_dropdown
+            .as_ref()
+            .is_some_and(|menu| menu.surface.wl_surface() == surface)
+            && self.menubar_dropdown_focused
+        {
+            self.close_meridian_menubar_dropdown(qh);
+        }
+        if self
+            .meridian_modal
+            .as_ref()
+            .is_some_and(|modal| modal.surface.wl_surface() == surface)
+        {
+            self.meridian_modal_focused = false;
         }
         if self
             .task_menu
@@ -20708,6 +21468,94 @@ impl KeyboardHandler for RicePlate {
                         dialog.state.cursor
                     );
                 }
+            }
+            return;
+        }
+        if self.meridian_modal_focused {
+            let mut close = false;
+            let mut do_fq = false;
+            let mut redraw = false;
+            if let Some(layer) = self.meridian_modal.as_mut() {
+                match (&mut layer.modal, event.keysym) {
+                    (_, Keysym::Escape) => close = true,
+                    (
+                        meridian_menubar::MeridianModal::AboutComputer(_)
+                        | meridian_menubar::MeridianModal::AboutApp { .. },
+                        Keysym::Return | Keysym::KP_Enter | Keysym::space,
+                    ) => close = true,
+                    (meridian_menubar::MeridianModal::ForceQuit { apps, selected }, Keysym::Up)
+                        if !apps.is_empty() =>
+                    {
+                        *selected = if *selected == 0 {
+                            apps.len() - 1
+                        } else {
+                            *selected - 1
+                        };
+                        redraw = true;
+                    }
+                    (
+                        meridian_menubar::MeridianModal::ForceQuit { apps, selected },
+                        Keysym::Down,
+                    ) if !apps.is_empty() => {
+                        *selected = (*selected + 1) % apps.len();
+                        redraw = true;
+                    }
+                    (
+                        meridian_menubar::MeridianModal::ForceQuit { apps, .. },
+                        Keysym::Return | Keysym::KP_Enter,
+                    ) if !apps.is_empty() => do_fq = true,
+                    _ => {}
+                }
+            }
+            if close {
+                self.close_meridian_modal();
+            } else if do_fq {
+                self.invoke_meridian_force_quit_selected();
+            } else if redraw {
+                self.redraw_meridian_modal();
+            }
+            return;
+        }
+        if self.menubar_dropdown_focused {
+            let mut invoke = None;
+            let mut switch_to = None;
+            let mut redraw = false;
+            if let Some(menu) = self.menubar_dropdown.as_mut() {
+                match event.keysym {
+                    Keysym::Escape => {
+                        self.close_meridian_menubar_dropdown(qh);
+                        return;
+                    }
+                    Keysym::Left => {
+                        switch_to = Some((menu.kind.prev(), menu.bar_mirror, menu.bar_width));
+                    }
+                    Keysym::Right => {
+                        switch_to = Some((menu.kind.next(), menu.bar_mirror, menu.bar_width));
+                    }
+                    Keysym::Up | Keysym::ISO_Left_Tab => {
+                        menu.selected =
+                            meridian_menubar::next_enabled_row(&menu.rows, menu.selected, -1);
+                        menu.hovered = None;
+                        redraw = true;
+                    }
+                    Keysym::Down | Keysym::Tab => {
+                        menu.selected =
+                            meridian_menubar::next_enabled_row(&menu.rows, menu.selected, 1);
+                        menu.hovered = None;
+                        redraw = true;
+                    }
+                    Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                        invoke = menu.selected;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some((next_kind, mirror, bw)) = switch_to {
+                self.open_meridian_menubar_dropdown(next_kind, mirror, bw, qh);
+            } else if let Some(row) = invoke {
+                self.choose_meridian_menubar_row(row, qh);
+            } else if redraw {
+                self.redraw_meridian_menubar_dropdown();
             }
             return;
         }
@@ -21783,6 +22631,99 @@ impl RicePlate {
                     self.choose_meridian_dock_menu(row, qh);
                 } else if repaint {
                     self.redraw_meridian_dock_menu();
+                }
+                continue;
+            }
+            if self
+                .menubar_dropdown
+                .as_ref()
+                .is_some_and(|menu| menu.surface.wl_surface() == &event.surface)
+            {
+                let mut invoke = None;
+                let mut repaint = false;
+                if let Some(menu) = self.menubar_dropdown.as_mut() {
+                    let hit = meridian_menubar::dropdown_hit(
+                        &menu.rows,
+                        event.position.0,
+                        event.position.1,
+                    );
+                    match event.kind {
+                        PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                            if menu.hovered != hit {
+                                menu.hovered = hit;
+                                if let Some(row) = hit {
+                                    if menu.rows.get(row).is_some_and(|r| r.enabled) {
+                                        menu.selected = Some(row);
+                                    }
+                                }
+                                repaint = true;
+                            }
+                        }
+                        PointerEventKind::Leave { .. } => {
+                            menu.hovered = None;
+                            menu.pressed = None;
+                            repaint = true;
+                        }
+                        PointerEventKind::Press {
+                            button: BTN_LEFT, ..
+                        } => {
+                            menu.pressed = hit;
+                            repaint = true;
+                        }
+                        PointerEventKind::Release {
+                            button: BTN_LEFT, ..
+                        } => {
+                            if menu
+                                .pressed
+                                .take()
+                                .is_some_and(|pressed| Some(pressed) == hit)
+                            {
+                                invoke = hit;
+                            } else {
+                                repaint = true;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if let Some(row) = invoke {
+                    self.choose_meridian_menubar_row(row, qh);
+                } else if repaint {
+                    self.redraw_meridian_menubar_dropdown();
+                }
+                continue;
+            }
+            if self
+                .meridian_modal
+                .as_ref()
+                .is_some_and(|modal| modal.surface.wl_surface() == &event.surface)
+            {
+                if let PointerEventKind::Press {
+                    button: BTN_LEFT, ..
+                } = event.kind
+                {
+                    let hit = self
+                        .meridian_modal
+                        .as_ref()
+                        .and_then(|m| m.modal.hit(event.position.0, event.position.1));
+                    match hit {
+                        Some(meridian_menubar::ModalHit::Close) => self.close_meridian_modal(),
+                        Some(meridian_menubar::ModalHit::ForceQuitButton) => {
+                            self.invoke_meridian_force_quit_selected();
+                        }
+                        Some(meridian_menubar::ModalHit::Row(row)) => {
+                            if let Some(layer) = self.meridian_modal.as_mut() {
+                                if let meridian_menubar::MeridianModal::ForceQuit {
+                                    selected, ..
+                                } = &mut layer.modal
+                                {
+                                    *selected = row;
+                                }
+                            }
+                            self.redraw_meridian_modal();
+                        }
+                        None => {}
+                    }
                 }
                 continue;
             }
@@ -23098,6 +24039,102 @@ impl RicePlate {
             } else {
                 continue;
             };
+            if self.recipe.has(Feature::MeridianMenubar) {
+                let layout = self.meridian_menubar_layout(panel_width);
+                let hit = layout.hit(event.position.0, event.position.1, panel_height);
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if self.menubar_hovered != hit {
+                            self.menubar_hovered = hit;
+                            if let (
+                                Some(open),
+                                Some(meridian_menubar::MenubarHit::Menu(next_kind)),
+                            ) = (self.menubar_dropdown.as_ref().map(|d| d.kind), hit)
+                            {
+                                if open != next_kind {
+                                    self.open_meridian_menubar_dropdown(
+                                        next_kind,
+                                        mirror_index,
+                                        panel_width,
+                                        qh,
+                                    );
+                                    if let Some(d) = self.menubar_dropdown.as_mut() {
+                                        d.opened_by_hover = true;
+                                    }
+                                    continue;
+                                }
+                            }
+                            self.request_redraw(qh);
+                        }
+                    }
+                    PointerEventKind::Leave { .. } => {
+                        if self.menubar_hovered.take().is_some() {
+                            self.request_redraw(qh);
+                        }
+                    }
+                    PointerEventKind::Axis { vertical, .. } => {
+                        if hit
+                            == Some(meridian_menubar::MenubarHit::Right(
+                                meridian_menubar::RightItem::Audio,
+                            ))
+                        {
+                            match system_status::wheel_volume_action(
+                                vertical.discrete,
+                                vertical.absolute,
+                            ) {
+                                Some(ControlAction::AudioUp) => {
+                                    self.activate_action("audio-up", qh)
+                                }
+                                Some(_) => self.activate_action("audio-down", qh),
+                                None => {}
+                            }
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } => {
+                        use meridian_menubar::{MenubarHit, RightItem};
+                        match hit {
+                            Some(MenubarHit::Menu(kind)) => {
+                                if let Some(d) =
+                                    self.menubar_dropdown.as_mut().filter(|d| d.kind == kind)
+                                {
+                                    if d.opened_by_hover {
+                                        d.opened_by_hover = false;
+                                    } else {
+                                        self.close_meridian_menubar_dropdown(qh);
+                                    }
+                                } else {
+                                    self.open_meridian_menubar_dropdown(
+                                        kind,
+                                        mirror_index,
+                                        panel_width,
+                                        qh,
+                                    );
+                                }
+                            }
+                            Some(MenubarHit::Right(item)) => {
+                                self.close_meridian_menubar_dropdown(qh);
+                                let widget = match item {
+                                    RightItem::Bluetooth => Widget::Bluetooth,
+                                    RightItem::Network => Widget::Network,
+                                    RightItem::Audio | RightItem::ControlCenter => Widget::Audio,
+                                    RightItem::Battery => Widget::Battery,
+                                    RightItem::Keyboard => Widget::Keyboard,
+                                    RightItem::Clock => Widget::Notifications,
+                                };
+                                self.open_luna_status_menu(widget, &event.surface, qh);
+                            }
+                            None => {
+                                self.close_meridian_menubar_dropdown(qh);
+                                self.set_tray_popup_visible(false, qh);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             // A panel keyboard lease is anchored to the pointer being on that
             // panel: an Exclusive grab must not outlive the user moving on to
             // a window (labwc refuses to focus toplevels while it is held).

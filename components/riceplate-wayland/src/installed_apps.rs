@@ -645,6 +645,86 @@ pub fn parse_launch_spec(path: &Path) -> Option<LaunchSpec> {
     })
 }
 
+/// Localized `Comment=` from `[Desktop Entry]` for Meridian's "About <app>"
+/// dialog (M4-2). Returns `None` if absent, empty, or oversized.
+pub fn app_comment(path: &Path) -> Option<String> {
+    let fields = desktop_entry_fields(path)?;
+    let comment = if crate::ui_language::session() == crate::ui_language::Language::German {
+        fields
+            .get("Comment[de]")
+            .or_else(|| fields.get("Comment[de_DE]"))
+            .or_else(|| fields.get("Comment"))
+    } else {
+        fields.get("Comment")
+    };
+    comment
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty() && !s.chars().any(char::is_control))
+        .map(str::to_owned)
+}
+
+/// Parse `[Desktop Action new-window]` only when `[Desktop Entry]` lists
+/// `new-window` in `Actions=` (M4-2). Never invokes a shell.
+pub fn new_window_launch_spec(path: &Path) -> Option<LaunchSpec> {
+    let meta = fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
+        return None;
+    }
+    let data = fs::read_to_string(path).ok()?;
+    let mut section = "";
+    let mut has_new_window_action = false;
+    let mut entry_terminal = false;
+    let mut entry_work_dir: Option<PathBuf> = None;
+    let mut action_exec: Option<String> = None;
+    let mut action_terminal: Option<bool> = None;
+    let mut action_work_dir: Option<PathBuf> = None;
+    for line in data.lines() {
+        let line = line.trim();
+        if line.starts_with('[') && line.ends_with(']') {
+            section = line;
+            continue;
+        }
+        if section == "[Desktop Entry]" {
+            if let Some(v) = line.strip_prefix("Actions=") {
+                has_new_window_action = v.split(';').any(|part| part.trim() == "new-window");
+            } else if let Some(v) = line.strip_prefix("Terminal=") {
+                entry_terminal = v.trim().eq_ignore_ascii_case("true");
+            } else if let Some(v) = line.strip_prefix("Path=") {
+                let trimmed = v.trim();
+                if !trimmed.is_empty() {
+                    entry_work_dir = Some(PathBuf::from(trimmed));
+                }
+            }
+        } else if section == "[Desktop Action new-window]" {
+            if let Some(v) = line.strip_prefix("Exec=") {
+                action_exec = Some(v.trim().to_owned());
+            } else if let Some(v) = line.strip_prefix("Terminal=") {
+                action_terminal = Some(v.trim().eq_ignore_ascii_case("true"));
+            } else if let Some(v) = line.strip_prefix("Path=") {
+                let trimmed = v.trim();
+                if !trimmed.is_empty() {
+                    action_work_dir = Some(PathBuf::from(trimmed));
+                }
+            }
+        }
+    }
+    if !has_new_window_action {
+        return None;
+    }
+    let exec_argv = parse_desktop_exec(action_exec.as_deref()?)?;
+    let desktop_id = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_owned();
+    Some(LaunchSpec {
+        exec_argv,
+        terminal: action_terminal.unwrap_or(entry_terminal),
+        work_dir: action_work_dir.or(entry_work_dir),
+        desktop_id,
+    })
+}
+
 /// Tokenize an XDG `Exec=` value without a shell, unquoting and stripping
 /// XDG field codes (`%f`, `%F`, `%u`, `%U`, `%i`, `%c`, `%k`, etc.).
 pub fn parse_desktop_exec(raw: &str) -> Option<Vec<String>> {
@@ -1211,5 +1291,36 @@ mod tests {
             assert!(!valid_desktop_id(bad), "{bad:?}");
         }
         assert!(!valid_desktop_id(&format!("{}.desktop", "x".repeat(160))));
+    }
+
+    #[test]
+    fn app_comment_and_new_window_action_parse_honestly() {
+        let base =
+            std::env::temp_dir().join(format!("riceplate-m4-desktop-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let with_action = base.join("demo.desktop");
+        fs::write(
+            &with_action,
+            "[Desktop Entry]\nType=Application\nName=Demo\nComment=Fast demo editor\nComment[de]=Schneller Demo-Editor\nExec=demo %F\nActions=new-window;prefs;\n\n[Desktop Action new-window]\nName=New Window\nExec=demo --new-window\n",
+        )
+        .unwrap();
+        assert_eq!(
+            app_comment(&with_action).as_deref(),
+            Some("Fast demo editor")
+        );
+        let spec = new_window_launch_spec(&with_action).expect("new-window spec");
+        assert_eq!(spec.exec_argv, vec!["demo", "--new-window"]);
+        assert!(!spec.terminal);
+
+        let without_action = base.join("plain.desktop");
+        fs::write(
+            &without_action,
+            "[Desktop Entry]\nType=Application\nName=Plain\nExec=plain\n\n[Desktop Action new-window]\nName=Orphan\nExec=plain --new\n",
+        )
+        .unwrap();
+        assert_eq!(app_comment(&without_action), None);
+        assert_eq!(new_window_launch_spec(&without_action), None);
+        fs::remove_dir_all(&base).unwrap();
     }
 }

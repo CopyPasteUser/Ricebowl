@@ -54,9 +54,9 @@ pub const MAX_NETWORKS: usize = 12;
 pub const NET_WINDOW: usize = 5;
 /// Status strip under the title bar: two 12 px lines (y 28..56) so a long
 /// reason wraps instead of being cut; the list starts below it.
-const NET_STRIP_H: i32 = 28;
-const NET_ROW_TOP: u32 = 58;
-const NET_ROW_H: u32 = 22;
+pub(crate) const NET_STRIP_H: i32 = 28;
+pub(crate) const NET_ROW_TOP: u32 = 58;
+pub(crate) const NET_ROW_H: u32 = 22;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -104,26 +104,26 @@ pub fn card_rect(kind: Kind) -> Rect {
 // ---- volume slider -------------------------------------------------------
 
 const TRACK_TOP: i32 = 38;
-const TRACK_LEN: i32 = 80;
+pub(crate) const TRACK_LEN: i32 = 80;
 
 /// Rows every volume card has before its output-device rows: the volume
 /// slider; Mute and the Sound link follow the devices.
-const VOLUME_LEADING_ROWS: usize = 1;
+pub(crate) const VOLUME_LEADING_ROWS: usize = 1;
 /// Four device rows end at 152 + 4 * 14 = 208, clear of the rule above Mute (212).
-const SINK_TOP: i32 = 152;
-const SINK_H: i32 = 14;
+pub(crate) const SINK_TOP: i32 = 152;
+pub(crate) const SINK_H: i32 = 14;
 
-struct VolumeLayout {
-    card: Rect,
-    track_x: i32,
-    track_top: i32,
-    track_bottom: i32,
-    slider: Rect,
-    mute: Rect,
-    link: Rect,
+pub(crate) struct VolumeLayout {
+    pub(crate) card: Rect,
+    pub(crate) track_x: i32,
+    pub(crate) track_top: i32,
+    pub(crate) track_bottom: i32,
+    pub(crate) slider: Rect,
+    pub(crate) mute: Rect,
+    pub(crate) link: Rect,
 }
 
-fn volume_layout() -> VolumeLayout {
+pub(crate) fn volume_layout() -> VolumeLayout {
     let card = card_rect(Kind::Volume);
     let track_top = card.y + TRACK_TOP;
     VolumeLayout {
@@ -137,7 +137,7 @@ fn volume_layout() -> VolumeLayout {
     }
 }
 
-fn power_bright_rect(card: Rect) -> Rect {
+pub(crate) fn power_bright_rect(card: Rect) -> Rect {
     Rect::new(card.x + 12, card.y + 114, card.w - 24, 22)
 }
 
@@ -164,7 +164,7 @@ pub fn brightness_drag_value(kind: Kind, x: f64, y: f64) -> u16 {
     }
 }
 
-fn sink_rect(index: usize) -> Rect {
+pub(crate) fn sink_rect(index: usize) -> Rect {
     let card = card_rect(Kind::Volume);
     Rect::new(
         card.x + 6,
@@ -1123,7 +1123,7 @@ pub fn notifications_rows(card: &CardState) -> Vec<MenuRow> {
     rows
 }
 
-fn notifications_buttons(card: Rect) -> [Rect; 3] {
+pub(crate) fn notifications_buttons(card: Rect) -> [Rect; 3] {
     [
         Rect::new(card.x + 8, card.y + card.h - 84, card.w - 16, 22),
         Rect::new(card.x + 8, card.y + card.h - 58, card.w - 16, 22),
@@ -1218,7 +1218,7 @@ pub enum Hit {
     Row(usize),
 }
 
-fn net_footer(index: u32) -> Rect {
+pub(crate) fn net_footer(index: u32) -> Rect {
     Rect::new(8, 172 + index as i32 * 26, W as i32 - 16, 24)
 }
 
