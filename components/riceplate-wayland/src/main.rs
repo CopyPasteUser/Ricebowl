@@ -612,7 +612,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // P1-5: the layout indicator exists only in a Luna session that records a
     // real, switchable layout; it is injected into the layout here, before the
     // unfiltered copy below is taken, so Quick Launch toggles keep it.
-    let keyboard = if recipe.id == "xp-luna-columns" {
+    let keyboard = if recipe.has(Feature::TrayStatusCards) {
         luna_keyboard::load()
     } else {
         None
@@ -624,7 +624,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The notification-area bell opens the notification card. It needs the
     // Start menu's "Notifications" row (the card's link to the full center),
     // so a Luna recipe without that row gets no bell.
-    if recipe.id == "xp-luna-columns"
+    if recipe.has(Feature::TrayStatusCards)
         && std::env::var_os("RICEBOWL_LUNA_NOTIFICATION_ICON").is_none_or(|value| value != "0")
         && recipe.menu.as_ref().is_some_and(|menu| {
             menu.groups
@@ -659,7 +659,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             |id| quick_launch_label(&apps, id),
         );
     }
-    if recipe.id == "xp-luna-columns"
+    if recipe.has(Feature::TrayStatusCards)
         && recipe
             .sections
             .iter()
@@ -721,8 +721,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .is_some_and(|(_, sections)| sections.iter().flatten().any(|&item| item == widget))
     };
     // O-8: Luna's own network icon replaces nm-applet's duplicate SNI item.
-    let hide_nm_applet =
-        recipe.id == luna_popups::LUNA_RECIPE_ID && status_present(Widget::Network);
+    let hide_nm_applet = recipe.has(Feature::TrayStatusCards) && status_present(Widget::Network);
     let menu_controls: Vec<_> = recipe
         .menu
         .as_ref()
@@ -1099,7 +1098,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let surface = layer_shell.create_layer_surface(
             &qh,
             compositor.create_surface(&qh),
-            luna_popups::tray_popup_layer(&recipe.id),
+            luna_popups::tray_popup_layer(&recipe),
             Some("riceplate-native-tray-overflow"),
             None,
         );
@@ -7639,7 +7638,7 @@ impl RicePlate {
                         }
                     }
                     Widget::Network | Widget::Audio | Widget::Battery | Widget::Bluetooth => {
-                        let luna = self.recipe.id == "xp-luna-columns";
+                        let luna = self.recipe.has(Feature::TrayStatusCards);
                         let (number, label) = match placed.widget {
                             Widget::Network => (
                                 5,
@@ -9684,7 +9683,7 @@ impl RicePlate {
                 let surface = self.layer_shell.create_layer_surface(
                     qh,
                     self.compositor.create_surface(qh),
-                    luna_popups::tray_popup_layer(&self.recipe.id),
+                    luna_popups::tray_popup_layer(&self.recipe),
                     Some("riceplate-output-tray-overflow"),
                     Some(output),
                 );
@@ -12181,7 +12180,7 @@ impl RicePlate {
         source: &wl_surface::WlSurface,
         qh: &QueueHandle<Self>,
     ) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::TrayStatusCards) {
             return;
         }
         // The Bluetooth icon exists only with a real adapter.
@@ -13980,7 +13979,7 @@ fn paint_panel_pointer(
         // Keyboard focus on a status icon or the clock (Tab reaches them and
         // Enter opens their card) needs a visible ring like every other
         // control. Luna only: other recipes keep their historical pixels.
-        let status_focused = style.id == "xp-luna-columns"
+        let status_focused = style.has(Feature::TrayStatusCards)
             && match placed.widget {
                 Widget::Network
                 | Widget::Audio
@@ -14329,7 +14328,7 @@ fn paint_panel_pointer(
             }
             Widget::Battery => {
                 let label = power.label();
-                if style.id == "xp-luna-columns" {
+                if style.has(Feature::TrayStatusCards) {
                     panel_chrome::status_icon(
                         canvas,
                         width,
@@ -14392,7 +14391,7 @@ fn paint_panel_pointer(
                     false,
                 );
             }
-            Widget::Bluetooth if style.id == "xp-luna-columns" => {
+            Widget::Bluetooth if style.has(Feature::TrayStatusCards) => {
                 // Present only with a real adapter; dimmed with a badge when off.
                 if status.bluetooth != system_status::BluetoothRadio::Unavailable {
                     panel_chrome::status_icon(
@@ -14426,7 +14425,7 @@ fn paint_panel_pointer(
                 );
             }
             Widget::Network | Widget::Audio => {
-                if style.id == "xp-luna-columns" {
+                if style.has(Feature::TrayStatusCards) {
                     use system_status::Network;
                     let unavailable = if placed.widget == Widget::Network {
                         matches!(status.network, Network::Offline | Network::Unavailable)
@@ -14516,7 +14515,7 @@ fn paint_panel_pointer(
                 }
                 let overflow = tray_state.overflow_count();
                 if overflow > 0 {
-                    if style.id == "xp-luna-columns" {
+                    if style.has(Feature::TrayStatusCards) {
                         panel_chrome::tray_overflow_chevron(
                             canvas,
                             width,
@@ -14689,7 +14688,7 @@ fn paint_osd(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
     // Luna status notices (no level bar) are balloons. The volume and
     // brightness bar notices keep their stripe + bar layout, which the SG3
     // RicePop driver reads back pixel for pixel.
-    if style.id == "xp-luna-columns"
+    if style.has(Feature::TrayStatusCards)
         && notice.fill.is_none()
         && style
             .native_art
@@ -14721,7 +14720,7 @@ fn paint_osd(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
         style,
     );
     // Fixed generic text is fitted to the surface for any font or language.
-    let native_face = style.id == "xp-luna-columns"
+    let native_face = style.has(Feature::TrayStatusCards)
         && style
             .native_art
             .as_ref()
@@ -14819,7 +14818,7 @@ fn paint_tray_popup(
 ) {
     let width = tray::POPUP_WIDTH;
     let height = tray::POPUP_HEIGHT;
-    let luna = style.id == "xp-luna-columns";
+    let luna = style.has(Feature::TrayStatusCards);
     let bg = if luna { 0xfff8_f6ee } else { style.background };
     let fg = if luna { 0xff21_293c } else { style.foreground };
     let header = if luna { 0xff1a_56b0 } else { style.active };
@@ -15093,7 +15092,7 @@ fn luna_status_rows(
 
 fn paint_tray_menu(canvas: &mut [u8], style: &PanelStyle, popup: &tray::MenuPopup) {
     let (width, height) = (tray::POPUP_WIDTH, tray::POPUP_HEIGHT);
-    let luna = style.id == "xp-luna-columns";
+    let luna = style.has(Feature::TrayStatusCards);
     let bg = if luna { 0xfff8_f6ee } else { style.background };
     let fg = if luna { 0xff20_2020 } else { style.foreground };
     let header = if luna { 0xff1a_56b0 } else { style.active };
@@ -21722,7 +21721,7 @@ impl RicePlate {
             }
             // XP: the wheel over the tray volume icon steps the volume.
             if let PointerEventKind::Axis { vertical, .. } = event.kind {
-                if self.recipe.id == "xp-luna-columns"
+                if self.recipe.has(Feature::TrayStatusCards)
                     && event.position.1 >= 0.0
                     && event.position.1 < f64::from(panel_height)
                     && matches!(
@@ -21767,7 +21766,7 @@ impl RicePlate {
                         }
                     }
                     let groups = self.grouped_tasks();
-                    if self.recipe.id == "xp-luna-columns"
+                    if self.recipe.has(Feature::TrayStatusCards)
                         && std::env::var("RICEBOWL_DE_TRACE_TRAY").as_deref() == Ok("1")
                     {
                         // A real compositor pointer receipt, not an inferred

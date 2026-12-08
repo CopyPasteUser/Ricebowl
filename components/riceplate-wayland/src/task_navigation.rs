@@ -35,7 +35,7 @@ fn available(style: &PanelStyle, width: u32, task_count: usize, tray_count: usiz
             | Widget::Bluetooth
             | Widget::Keyboard
             | Widget::Notifications
-                if style.id == "xp-luna-columns" =>
+                if style.has(Feature::TrayStatusCards) =>
             {
                 targets.push(Target::Status(item.widget))
             }

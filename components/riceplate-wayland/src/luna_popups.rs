@@ -12,7 +12,7 @@ use crate::{
     luna_notifications::{self, Dnd, DndReason},
     power::{ChargeState, Detail},
     raster::fill_rect,
-    recipe::PanelStyle,
+    recipe::{Feature, PanelStyle},
     system_status::{self, Audio, Sink, SinkList, SystemStatus, WifiRadio},
     text_render::{rice_text_width, wrap_rice_text},
     tray::{self, MenuKind, MenuRow},
@@ -480,17 +480,15 @@ pub fn change_connection(ssid: &str, connect: bool) -> Result<(), String> {
 /// layer to stay above a balloon that arrives while it is open.
 pub const TRAY_POPUP_LAYER: Layer = Layer::Overlay;
 
-/// Layer for the tray popup surfaces of `recipe_id`. Only the Luna cards move
+/// Layer for the tray popup surfaces of `style`. Only status-card profiles move
 /// up; other rices keep their existing Top-layer overflow popups.
-pub fn tray_popup_layer(recipe_id: &str) -> Layer {
-    if recipe_id == LUNA_RECIPE_ID {
+pub fn tray_popup_layer(style: &PanelStyle) -> Layer {
+    if style.has(Feature::TrayStatusCards) {
         TRAY_POPUP_LAYER
     } else {
         Layer::Top
     }
 }
-
-pub const LUNA_RECIPE_ID: &str = "xp-luna-columns";
 
 const NMCLI: &str = "nmcli";
 /// WPA passphrases are 8..=63 characters (or 64 hex); nothing longer is valid.
@@ -3348,9 +3346,11 @@ mod tests {
     #[test]
     fn tray_popups_of_luna_are_above_mako_balloons_others_unchanged() {
         // Mako balloons are `top`; the Luna cards must be strictly higher.
-        assert_eq!(tray_popup_layer(LUNA_RECIPE_ID), Layer::Overlay);
+        let luna_style = luna();
+        let classic_style = crate::recipe::load("classic").unwrap();
+        assert_eq!(tray_popup_layer(&luna_style), Layer::Overlay);
         assert_eq!(TRAY_POPUP_LAYER, Layer::Overlay);
-        assert_eq!(tray_popup_layer("some-other-rice"), Layer::Top);
+        assert_eq!(tray_popup_layer(&classic_style), Layer::Top);
     }
 
     #[test]

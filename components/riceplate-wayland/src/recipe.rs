@@ -1700,11 +1700,11 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
         | Widget::Bluetooth
         | Widget::Keyboard
         | Widget::Notifications
-            if style.id == "xp-luna-columns" =>
+            if style.has(Feature::TrayStatusCards) =>
         {
             28
         }
-        Widget::Battery if style.id == "xp-luna-columns" => 70,
+        Widget::Battery if style.has(Feature::TrayStatusCards) => 70,
         Widget::Battery
         | Widget::Network
         | Widget::Audio
@@ -1807,7 +1807,7 @@ pub fn layout(style: &PanelStyle, screen_width: u32, tasks: usize) -> Vec<Placed
         let slots = screen_width.saturating_sub(next_width + 8) / style.widths[1];
         // XP always reserves its notification-area icons when one task slot
         // remains. Other rices retain the original task-first policy.
-        let fits = if style.id == "xp-luna-columns" {
+        let fits = if style.has(Feature::TrayStatusCards) {
             slots >= 1
         } else {
             slots >= tasks.min(MAX_TRACKED_TASKS) as u32 || slots == baseline_slots
@@ -1951,7 +1951,7 @@ pub fn hit(
             | Widget::Bluetooth
             | Widget::Keyboard
             | Widget::Notifications
-                if style.id == "xp-luna-columns" =>
+                if style.has(Feature::TrayStatusCards) =>
             {
                 Some(Hit::Status(item.widget))
             }
