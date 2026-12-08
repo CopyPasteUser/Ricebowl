@@ -4740,7 +4740,7 @@ impl RicePlate {
         mirror: Option<usize>,
         qh: &QueueHandle<Self>,
     ) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::MenuXpContextMenus) {
             return;
         }
         let groups = self.grouped_tasks();
@@ -5119,7 +5119,7 @@ impl RicePlate {
     }
 
     fn open_file_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::MenuXpContextMenus) {
             return;
         }
         let Some(icon) = self.file_layers.get(index) else {
@@ -7050,7 +7050,7 @@ impl RicePlate {
         pointer: (f64, f64),
         qh: &QueueHandle<Self>,
     ) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::MenuXpContextMenus) {
             return;
         }
         let Some(layer) = self.desktop_canvases.get(canvas) else {
@@ -7269,7 +7269,7 @@ impl RicePlate {
     }
 
     fn open_desktop_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::MenuXpContextMenus) {
             return;
         }
         let Some(icon) = self.icon_layers.get(index) else {
@@ -19920,11 +19920,12 @@ impl KeyboardHandler for RicePlate {
                 {
                     self.select_luna_icon_mode(index, desktop_selection::Mode::Toggle);
                 }
-                Keysym::Menu if self.recipe.id == "xp-luna-columns" => {
+                Keysym::Menu if self.recipe.has(Feature::MenuXpContextMenus) => {
                     self.open_desktop_context(index, (52.0, 42.0), qh);
                 }
                 Keysym::F10
-                    if self.recipe.id == "xp-luna-columns" && self.selection_modifiers.shift =>
+                    if self.recipe.has(Feature::MenuXpContextMenus)
+                        && self.selection_modifiers.shift =>
                 {
                     // Standard keyboard equivalent of the context-menu key.
                     // The popup still targets just the focused shortcut.
@@ -21823,7 +21824,8 @@ impl RicePlate {
                             self.open_luna_status_menu(Widget::Clock, &event.surface, qh);
                         }
                         Some(Hit::Task(index))
-                            if button == BTN_RIGHT && self.recipe.id == "xp-luna-columns" =>
+                            if button == BTN_RIGHT
+                                && self.recipe.has(Feature::MenuXpContextMenus) =>
                         {
                             // LX5: the XP task button menu (Minimize/Restore,
                             // Close) replaces the settings shortcut here.

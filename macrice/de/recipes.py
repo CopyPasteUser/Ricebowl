@@ -1704,7 +1704,7 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
         # dialog, so it compiles to the same direct Exit as logout.
         "log-off": ("Log Off", "Exit", None),
     }
-    if recipe.recipe_id == "xp-luna-columns":
+    if recipe.has_feature("menu.xp_context_menus"):
         # Labwc already handles right-click on the wallpaper. Keep this
         # native desktop context inside the disposable session config; no
         # fullscreen transparent input layer or global labwc menu mutation.
@@ -1760,7 +1760,7 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
         ET.SubElement(menu, "separator")
         emergency = ET.SubElement(menu, "item", {"label": "Log out of RiceBowl"})
         ET.SubElement(emergency, "action", {"name": "Exit"})
-    if recipe.recipe_id == "xp-luna-columns":
+    if recipe.has_feature("menu.xp_context_menus"):
         # XP window menu (Alt+Space / titlebar menu button). labwc 0.7.x
         # cannot grey items by window state and has no "unmaximize" action:
         # Restore toggles maximize, Move/Size start pointer-driven
