@@ -235,7 +235,7 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
         if window_chrome.uses_luna_theme(recipe):
             _install_luna_theme(directory)
             _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe))
-        if native_luna_hotkeys and getattr(recipe, "recipe_id", None) == "xp-luna-columns":
+        if native_luna_hotkeys and recipe is not None and recipe.has_feature("hotkeys.luna"):
             from . import luna_hotkeys
             _atomic_labwc_text(rc, luna_hotkeys.render(rc.read_text(encoding="utf-8"), True,
                                                           power_button=_power_button()))
@@ -1193,7 +1193,7 @@ class _LiveSwitch:
                       if self._base_rc is not None else None)
             new_rc = (luna_hotkeys.render(window_chrome.labwc_rc(self._base_rc, recipe),
                 self.mode == "native" and not self.fallback and not self.nested
-                and recipe.recipe_id == "xp-luna-columns", power_button=_power_button())
+                and recipe.has_feature("hotkeys.luna"), power_button=_power_button())
                 if self._base_rc is not None else None)
             if (window_chrome.uses_luna_theme(recipe)
                     and not window_chrome.private_theme_installed(self.menu.parent)):

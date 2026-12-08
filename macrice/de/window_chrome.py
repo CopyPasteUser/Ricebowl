@@ -65,7 +65,6 @@ LABWC_072_THEMERC_KEYS = LABWC_071_THEMERC_KEYS | LABWC_072_ONLY_THEMERC_KEYS
 # The only keys RiceBowl may emit: understood by every supported labwc.
 LABWC_THEMERC_KEYS = LABWC_071_THEMERC_KEYS & LABWC_072_THEMERC_KEYS
 
-LUNA_RECIPE_ID = "xp-luna-columns"
 LUNA_THEME_NAME = "RiceBowl-Luna"
 LUNA_THEME_SOURCE = (Path(__file__).resolve().parents[2] / "assets/themes"
                      / LUNA_THEME_NAME / "openbox-3")
@@ -138,7 +137,7 @@ def themerc_keys(text: str) -> list[str]:
 
 
 def uses_luna_theme(recipe: PanelRecipe | None) -> bool:
-    return (recipe is not None and recipe.recipe_id == LUNA_RECIPE_ID
+    return (recipe is not None and recipe.has_feature("window_chrome.luna")
             and recipe.menu_presentation == "columns" and recipe.menu_palette is not None)
 
 
