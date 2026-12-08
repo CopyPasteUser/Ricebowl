@@ -1116,6 +1116,13 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Control Center", "Kontrollzentrum"),
     ("Super+Alt+Left", "Super+Alt+Links"),
     ("Super+Alt+Right", "Super+Alt+Rechts"),
+    // Meridian M5: App Switcher, Mission Control, Spaces, Hot Corners
+    ("Space {}", "Schreibtisch {}"),
+    ("Add Space", "Schreibtisch hinzufügen"),
+    ("Remove Space", "Schreibtisch entfernen"),
+    ("No open windows", "Keine offenen Fenster"),
+    ("Press Esc to close", "Esc zum Schließen drücken"),
+    ("Mission Control", "Fensterübersicht"),
 ];
 
 #[cfg(test)]

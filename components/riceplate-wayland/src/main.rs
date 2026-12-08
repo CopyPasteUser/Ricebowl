@@ -61,6 +61,7 @@ mod menu_recents;
 mod meridian_cards;
 mod meridian_dock;
 mod meridian_menubar;
+mod meridian_windows;
 mod native_clipboard;
 mod native_ime;
 mod native_menu;
@@ -1383,6 +1384,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         menubar_focused_menu: None,
         meridian_modal: None,
         meridian_modal_focused: false,
+        app_switcher: None,
+        app_switcher_focused: false,
+        mission_control: None,
+        mission_control_focused: false,
+        meridian_spaces_count: meridian_windows::DEFAULT_SPACES,
+        meridian_active_space: 0,
+        hot_corners_prefs: meridian_windows::load_hot_corners(),
+        hot_corner_layers: Vec::new(),
         panel_collapsed: initial_panel_collapsed,
         panel_pointer_inside: false,
         task_offset: 0,
@@ -1397,6 +1406,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         accessibility: None,
     };
     app.reload_touch_prefs();
+    app.sync_hot_corners(&qh);
     // The Start surface shares the shell's output-scale registry (like every
     // other surface); tracked from creation so its first paint already uses
     // the compositor's preference.
@@ -2598,6 +2608,27 @@ struct MeridianModalLayer {
     modal: meridian_menubar::MeridianModal,
 }
 
+struct MeridianAppSwitcherLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    state: meridian_windows::AppSwitcherState,
+}
+
+struct MeridianMissionControlLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    state: meridian_windows::MissionControlState,
+}
+
+struct MeridianHotCornerLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    action: meridian_windows::CornerAction,
+}
+
 struct FileContextLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
@@ -2887,6 +2918,14 @@ struct RicePlate {
     menubar_focused_menu: Option<meridian_menubar::MenuKind>,
     meridian_modal: Option<MeridianModalLayer>,
     meridian_modal_focused: bool,
+    app_switcher: Option<MeridianAppSwitcherLayer>,
+    app_switcher_focused: bool,
+    mission_control: Option<MeridianMissionControlLayer>,
+    mission_control_focused: bool,
+    meridian_spaces_count: usize,
+    meridian_active_space: usize,
+    hot_corners_prefs: meridian_windows::HotCornersPrefs,
+    hot_corner_layers: Vec<MeridianHotCornerLayer>,
     panel_collapsed: bool,
     // Actual compositor pointer focus, not a timer or guessed screen coordinates.
     panel_pointer_inside: bool,
@@ -5543,6 +5582,11 @@ impl RicePlate {
                 self.dock_prefs = prefs;
                 self.apply_meridian_dock_prefs(qh);
             }
+            let hc = meridian_windows::load_hot_corners();
+            if hc != self.hot_corners_prefs {
+                self.hot_corners_prefs = hc;
+                self.sync_hot_corners(qh);
+            }
         }
     }
 
@@ -6429,6 +6473,303 @@ impl RicePlate {
         self.request_redraw(qh);
     }
 
+    // ---- Meridian M5: App Switcher, Mission Control, Spaces, Hot Corners ---
+
+    fn meridian_window_snapshots(&self) -> Vec<meridian_windows::WindowSnapshot> {
+        self.tasks
+            .iter()
+            .enumerate()
+            .map(|(index, t)| meridian_windows::WindowSnapshot {
+                index,
+                app_id: t.app_id.clone(),
+                title: t.title.clone(),
+                active: t.active,
+                minimized: t.minimized,
+                maximized: t.maximized,
+            })
+            .collect()
+    }
+
+    fn open_or_step_app_switcher(&mut self, qh: &QueueHandle<Self>) {
+        if let Some(layer) = self.app_switcher.as_mut() {
+            layer.state.step(1);
+            self.redraw_app_switcher();
+            return;
+        }
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_mission_control();
+        let wins = self.meridian_window_snapshots();
+        let Some(state) = meridian_windows::AppSwitcherState::build(&wins, &self.dock_apps) else {
+            return;
+        };
+        let (sw, sh) = state.size();
+        let output = self
+            .primary_output
+            .clone()
+            .or_else(|| self.outputs.outputs().next());
+        let screen = output
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .unwrap_or((self.width.max(800), 600));
+        let x = screen.0.saturating_sub(sw) / 2;
+        let y = screen.1.saturating_sub(sh) / 2;
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-app-switcher"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        surface.set_size(sw, sh);
+        surface.set_margin(y as i32, 0, 0, x as i32);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.app_switcher = Some(MeridianAppSwitcherLayer {
+            surface,
+            pool: None,
+            configured: false,
+            state,
+        });
+        self.app_switcher_focused = false;
+    }
+
+    fn close_app_switcher(&mut self) {
+        self.app_switcher = None;
+        self.app_switcher_focused = false;
+    }
+
+    fn redraw_app_switcher(&mut self) {
+        let Some(layer) = self.app_switcher.as_mut() else {
+            return;
+        };
+        if !layer.configured {
+            return;
+        }
+        let (width, height) = layer.state.size();
+        let surface = layer.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = layer.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_windows::paint_app_switcher(canvas, &layer.state, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            layer.surface.commit();
+        }
+    }
+
+    fn activate_app_switcher_selected(&mut self, source: ActivationSource) {
+        let indices = self
+            .app_switcher
+            .as_ref()
+            .and_then(|l| l.state.selected_app())
+            .map(|a| a.window_indices.clone());
+        self.close_app_switcher();
+        let Some(indices) = indices else {
+            return;
+        };
+        let seat = self.seat_assignments.activation_seat_for(source).cloned();
+        for idx in indices {
+            if let Some(task) = self.tasks.get(idx) {
+                if task.minimized {
+                    task.handle.unset_minimized();
+                }
+                if let Some(seat) = seat.as_ref() {
+                    task.handle.activate(seat);
+                }
+            }
+        }
+    }
+
+    fn cycle_same_app_window(&mut self) {
+        let wins = self.meridian_window_snapshots();
+        let Some(next_idx) = meridian_windows::next_window_of_same_app(&wins) else {
+            return;
+        };
+        if let Some(task) = self.tasks.get(next_idx) {
+            if task.minimized {
+                task.handle.unset_minimized();
+            }
+            if let Some(seat) = self
+                .seat_assignments
+                .activation_seat_for(ActivationSource::Keyboard)
+            {
+                task.handle.activate(seat);
+            }
+        }
+    }
+
+    fn toggle_mission_control(&mut self, qh: &QueueHandle<Self>) {
+        if self.mission_control.is_some() {
+            self.close_mission_control();
+            return;
+        }
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_app_switcher();
+        self.close_meridian_dock_menu();
+        let output = self
+            .primary_output
+            .clone()
+            .or_else(|| self.outputs.outputs().next());
+        let (sw, sh) = output
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .unwrap_or((self.width.max(1024), 768));
+        let wins = self.meridian_window_snapshots();
+        let state = meridian_windows::MissionControlState::build(
+            sw,
+            sh,
+            self.meridian_spaces_count,
+            self.meridian_active_space,
+            &wins,
+            &self.dock_apps,
+        );
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-mission-control"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT | Anchor::RIGHT | Anchor::BOTTOM);
+        surface.set_size(sw, sh);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.mission_control = Some(MeridianMissionControlLayer {
+            surface,
+            pool: None,
+            configured: false,
+            state,
+        });
+        self.mission_control_focused = false;
+    }
+
+    fn close_mission_control(&mut self) {
+        self.mission_control = None;
+        self.mission_control_focused = false;
+    }
+
+    fn redraw_mission_control(&mut self) {
+        let Some(layer) = self.mission_control.as_mut() else {
+            return;
+        };
+        if !layer.configured {
+            return;
+        }
+        let (width, height) = (layer.state.width, layer.state.height);
+        let surface = layer.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = layer.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_windows::paint_mission_control(canvas, &layer.state, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            layer.surface.commit();
+        }
+    }
+
+    fn activate_mission_control_card(&mut self, card_idx: usize, source: ActivationSource) {
+        let win_idx = self
+            .mission_control
+            .as_ref()
+            .and_then(|l| l.state.cards.get(card_idx))
+            .map(|c| c.window_index);
+        self.close_mission_control();
+        let Some(win_idx) = win_idx else {
+            return;
+        };
+        if let Some(task) = self.tasks.get(win_idx) {
+            if task.minimized {
+                task.handle.unset_minimized();
+            }
+            if let Some(seat) = self.seat_assignments.activation_seat_for(source) {
+                task.handle.activate(seat);
+            }
+        }
+    }
+
+    fn sync_hot_corners(&mut self, qh: &QueueHandle<Self>) {
+        self.hot_corner_layers.clear();
+        if !self.recipe.has(Feature::MeridianMenubar) {
+            return;
+        }
+        let active = self.hot_corners_prefs.active_corners();
+        if active.is_empty() {
+            return;
+        }
+        let output = self
+            .primary_output
+            .clone()
+            .or_else(|| self.outputs.outputs().next());
+        for (corner, action) in active {
+            let anchor = match corner {
+                meridian_windows::Corner::TopLeft => Anchor::TOP | Anchor::LEFT,
+                meridian_windows::Corner::TopRight => Anchor::TOP | Anchor::RIGHT,
+                meridian_windows::Corner::BottomLeft => Anchor::BOTTOM | Anchor::LEFT,
+                meridian_windows::Corner::BottomRight => Anchor::BOTTOM | Anchor::RIGHT,
+            };
+            let surface = self.layer_shell.create_layer_surface(
+                qh,
+                self.compositor.create_surface(qh),
+                Layer::Overlay,
+                Some("riceplate-meridian-hot-corner"),
+                output.as_ref(),
+            );
+            surface.set_anchor(anchor);
+            surface.set_size(2, 2);
+            surface.set_exclusive_zone(-1);
+            surface.set_keyboard_interactivity(KeyboardInteractivity::None);
+            surface.commit();
+            self.hot_corner_layers.push(MeridianHotCornerLayer {
+                surface,
+                pool: None,
+                configured: false,
+                action,
+            });
+        }
+    }
+
+    fn trigger_hot_corner(
+        &mut self,
+        action: meridian_windows::CornerAction,
+        qh: &QueueHandle<Self>,
+    ) {
+        use meridian_windows::CornerAction;
+        match action {
+            CornerAction::Off => {}
+            CornerAction::MissionControl => self.toggle_mission_control(qh),
+            CornerAction::Desktop => self.toggle_show_desktop(qh),
+            CornerAction::Launchpad => self.activate_action("applications", qh),
+            CornerAction::Lock => self.activate_action("lock", qh),
+        }
+    }
+
     fn apply_meridian_scheme(
         &mut self,
         portal: Option<recipe::ColorScheme>,
@@ -6697,6 +7038,57 @@ impl RicePlate {
             }
             return;
         }
+        if matches!(
+            request,
+            luna_desktop_ipc::Request::AppSwitcher
+                | luna_desktop_ipc::Request::NextAppWindow
+                | luna_desktop_ipc::Request::QuitApp
+                | luna_desktop_ipc::Request::HideApp
+                | luna_desktop_ipc::Request::ForceQuit
+                | luna_desktop_ipc::Request::MissionControl
+                | luna_desktop_ipc::Request::Spotlight
+                | luna_desktop_ipc::Request::Launchpad
+        ) {
+            if self.recipe.has(Feature::MeridianMenubar) || self.recipe.has(Feature::MeridianDock) {
+                use luna_desktop_ipc::Request as Req;
+                match request {
+                    Req::AppSwitcher => self.open_or_step_app_switcher(qh),
+                    Req::NextAppWindow => self.cycle_same_app_window(),
+                    Req::QuitApp => {
+                        let ctx = self.meridian_active_app_context();
+                        if !ctx.app_id.is_empty() {
+                            for task in &self.tasks {
+                                if task.app_id.eq_ignore_ascii_case(&ctx.app_id) {
+                                    task.handle.close();
+                                }
+                            }
+                        }
+                    }
+                    Req::HideApp => {
+                        let ctx = self.meridian_active_app_context();
+                        if !ctx.app_id.is_empty() {
+                            for task in &self.tasks {
+                                if task.app_id.eq_ignore_ascii_case(&ctx.app_id) && !task.minimized
+                                {
+                                    task.handle.set_minimized();
+                                }
+                            }
+                        }
+                    }
+                    Req::ForceQuit => {
+                        let apps = self.force_quit_entries();
+                        self.open_meridian_modal(
+                            meridian_menubar::MeridianModal::ForceQuit { apps, selected: 0 },
+                            qh,
+                        );
+                    }
+                    Req::MissionControl => self.toggle_mission_control(qh),
+                    Req::Spotlight | Req::Launchpad => self.activate_action("applications", qh),
+                    _ => {}
+                }
+            }
+            return;
+        }
         if !self.recipe.has(Feature::DialogsXpSession) {
             return;
         }
@@ -6705,7 +7097,16 @@ impl RicePlate {
         }
         use luna_desktop_ipc::Request;
         match request {
-            Request::FocusDock | Request::FocusMenubar => {}
+            Request::FocusDock
+            | Request::FocusMenubar
+            | Request::AppSwitcher
+            | Request::NextAppWindow
+            | Request::QuitApp
+            | Request::HideApp
+            | Request::ForceQuit
+            | Request::MissionControl
+            | Request::Spotlight
+            | Request::Launchpad => {}
             Request::Arrange => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
             }
@@ -19934,6 +20335,18 @@ impl LayerShellHandler for RicePlate {
         {
             self.close_meridian_modal();
         } else if self
+            .app_switcher
+            .as_ref()
+            .is_some_and(|sw| sw.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_app_switcher();
+        } else if self
+            .mission_control
+            .as_ref()
+            .is_some_and(|mc| mc.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_mission_control();
+        } else if self
             .osd_layer
             .as_ref()
             .is_some_and(|osd| osd.surface.wl_surface() == layer.wl_surface())
@@ -20257,6 +20670,97 @@ impl LayerShellHandler for RicePlate {
             }
             modal.configured = true;
             self.redraw_meridian_modal();
+            return;
+        }
+        if self
+            .app_switcher
+            .as_ref()
+            .is_some_and(|sw| sw.surface.wl_surface() == layer.wl_surface())
+        {
+            let expected = self
+                .app_switcher
+                .as_ref()
+                .map_or((0, 0), |sw| sw.state.size());
+            if config.new_size != expected {
+                self.close_app_switcher();
+                return;
+            }
+            let sw = self.app_switcher.as_mut().expect("matched app switcher");
+            if sw.pool.is_none() {
+                let bytes = (expected.0 * expected.1 * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => sw.pool = Some(pool),
+                    Err(_) => {
+                        self.close_app_switcher();
+                        return;
+                    }
+                }
+            }
+            sw.configured = true;
+            self.redraw_app_switcher();
+            return;
+        }
+        if self
+            .mission_control
+            .as_ref()
+            .is_some_and(|mc| mc.surface.wl_surface() == layer.wl_surface())
+        {
+            let (nw, nh) = config.new_size;
+            if nw == 0 || nh == 0 {
+                self.close_mission_control();
+                return;
+            }
+            let wins = self.meridian_window_snapshots();
+            let mc = self
+                .mission_control
+                .as_mut()
+                .expect("matched mission control");
+            if (nw, nh) != (mc.state.width, mc.state.height) {
+                mc.state = meridian_windows::MissionControlState::build(
+                    nw,
+                    nh,
+                    self.meridian_spaces_count,
+                    self.meridian_active_space,
+                    &wins,
+                    &self.dock_apps,
+                );
+            }
+            if mc.pool.is_none() {
+                let bytes = (nw * nh * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => mc.pool = Some(pool),
+                    Err(_) => {
+                        self.close_mission_control();
+                        return;
+                    }
+                }
+            }
+            mc.configured = true;
+            self.redraw_mission_control();
+            return;
+        }
+        if let Some(hc) = self
+            .hot_corner_layers
+            .iter_mut()
+            .find(|hc| hc.surface.wl_surface() == layer.wl_surface())
+        {
+            if hc.pool.is_none() {
+                if let Ok(pool) = SlotPool::new(2 * 2 * 4 * 2, &self.shm) {
+                    hc.pool = Some(pool);
+                }
+            }
+            hc.configured = true;
+            if let Some(pool) = hc.pool.as_mut() {
+                if let Ok((buffer, canvas)) = pool.create_buffer(2, 2, 8, wl_shm::Format::Argb8888)
+                {
+                    canvas.fill(0);
+                    let surf = hc.surface.wl_surface();
+                    surf.damage_buffer(0, 0, 2, 2);
+                    if buffer.attach_to(surf).is_ok() {
+                        hc.surface.commit();
+                    }
+                }
+            }
             return;
         }
         if self
@@ -20967,6 +21471,14 @@ impl KeyboardHandler for RicePlate {
             .meridian_modal
             .as_ref()
             .is_some_and(|modal| modal.surface.wl_surface() == surface);
+        self.app_switcher_focused = self
+            .app_switcher
+            .as_ref()
+            .is_some_and(|sw| sw.surface.wl_surface() == surface);
+        self.mission_control_focused = self
+            .mission_control
+            .as_ref()
+            .is_some_and(|mc| mc.surface.wl_surface() == surface);
         self.menu_focused = self.menu_state.visible && self.active_menu.as_ref() == Some(surface);
         self.sync_menu_ime(ChangeCause::Other);
         self.calendar_focused =
@@ -21169,6 +21681,20 @@ impl KeyboardHandler for RicePlate {
             .is_some_and(|modal| modal.surface.wl_surface() == surface)
         {
             self.meridian_modal_focused = false;
+        }
+        if self
+            .app_switcher
+            .as_ref()
+            .is_some_and(|sw| sw.surface.wl_surface() == surface)
+        {
+            self.app_switcher_focused = false;
+        }
+        if self
+            .mission_control
+            .as_ref()
+            .is_some_and(|mc| mc.surface.wl_surface() == surface)
+        {
+            self.mission_control_focused = false;
         }
         if self
             .task_menu
@@ -21468,6 +21994,84 @@ impl KeyboardHandler for RicePlate {
                         dialog.state.cursor
                     );
                 }
+            }
+            return;
+        }
+        if self.mission_control_focused {
+            match event.keysym {
+                Keysym::Escape => self.close_mission_control(),
+                Keysym::Left | Keysym::Up | Keysym::ISO_Left_Tab => {
+                    if let Some(mc) = self.mission_control.as_mut() {
+                        mc.state.step(-1);
+                    }
+                    self.redraw_mission_control();
+                }
+                Keysym::Right | Keysym::Down | Keysym::Tab => {
+                    if let Some(mc) = self.mission_control.as_mut() {
+                        mc.state.step(1);
+                    }
+                    self.redraw_mission_control();
+                }
+                Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                    if let Some(sel) = self.mission_control.as_ref().map(|mc| mc.state.selected) {
+                        self.activate_mission_control_card(sel, ActivationSource::Keyboard);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+        if self.app_switcher_focused {
+            match event.keysym {
+                Keysym::Escape => self.close_app_switcher(),
+                Keysym::Left | Keysym::ISO_Left_Tab => {
+                    if let Some(sw) = self.app_switcher.as_mut() {
+                        sw.state.step(-1);
+                    }
+                    self.redraw_app_switcher();
+                }
+                Keysym::Right | Keysym::Tab => {
+                    if let Some(sw) = self.app_switcher.as_mut() {
+                        sw.state.step(1);
+                    }
+                    self.redraw_app_switcher();
+                }
+                Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                    self.activate_app_switcher_selected(ActivationSource::Keyboard);
+                }
+                Keysym::q | Keysym::Q => {
+                    if let Some(indices) = self
+                        .app_switcher
+                        .as_ref()
+                        .and_then(|sw| sw.state.selected_app())
+                        .map(|a| a.window_indices.clone())
+                    {
+                        self.close_app_switcher();
+                        for idx in indices {
+                            if let Some(t) = self.tasks.get(idx) {
+                                t.handle.close();
+                            }
+                        }
+                    }
+                }
+                Keysym::h | Keysym::H => {
+                    if let Some(indices) = self
+                        .app_switcher
+                        .as_ref()
+                        .and_then(|sw| sw.state.selected_app())
+                        .map(|a| a.window_indices.clone())
+                    {
+                        self.close_app_switcher();
+                        for idx in indices {
+                            if let Some(t) = self.tasks.get(idx) {
+                                if !t.minimized {
+                                    t.handle.set_minimized();
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
             }
             return;
         }
@@ -22724,6 +23328,119 @@ impl RicePlate {
                         }
                         None => {}
                     }
+                }
+                continue;
+            }
+            if let Some(action) = self
+                .hot_corner_layers
+                .iter()
+                .find(|hc| hc.surface.wl_surface() == &event.surface)
+                .map(|hc| hc.action)
+            {
+                if matches!(event.kind, PointerEventKind::Enter { .. }) {
+                    self.trigger_hot_corner(action, qh);
+                }
+                continue;
+            }
+            if self
+                .app_switcher
+                .as_ref()
+                .is_some_and(|sw| sw.surface.wl_surface() == &event.surface)
+            {
+                let hit = self
+                    .app_switcher
+                    .as_ref()
+                    .and_then(|sw| sw.state.hit(event.position.0, event.position.1));
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if let Some(sw) = self.app_switcher.as_mut() {
+                            if sw.state.hovered != hit {
+                                sw.state.hovered = hit;
+                                if let Some(idx) = hit {
+                                    sw.state.selected = idx;
+                                }
+                                self.redraw_app_switcher();
+                            }
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } => {
+                        if let Some(idx) = hit {
+                            if let Some(sw) = self.app_switcher.as_mut() {
+                                sw.state.selected = idx;
+                            }
+                            self.activate_app_switcher_selected(ActivationSource::Pointer);
+                        } else {
+                            self.close_app_switcher();
+                        }
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if self
+                .mission_control
+                .as_ref()
+                .is_some_and(|mc| mc.surface.wl_surface() == &event.surface)
+            {
+                let hit = self
+                    .mission_control
+                    .as_ref()
+                    .and_then(|mc| mc.state.hit(event.position.0, event.position.1));
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if let Some(mc) = self.mission_control.as_mut() {
+                            if mc.state.hovered != hit {
+                                mc.state.hovered = hit;
+                                if let Some(meridian_windows::MissionHit::Card(idx)) = hit {
+                                    mc.state.selected = idx;
+                                }
+                                self.redraw_mission_control();
+                            }
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } => {
+                        use meridian_windows::MissionHit;
+                        match hit {
+                            Some(MissionHit::Card(idx)) => {
+                                self.activate_mission_control_card(idx, ActivationSource::Pointer);
+                            }
+                            Some(MissionHit::Space(idx)) => {
+                                self.meridian_active_space = idx;
+                                if let Some(mc) = self.mission_control.as_mut() {
+                                    mc.state.active_space = idx;
+                                }
+                                self.redraw_mission_control();
+                            }
+                            Some(MissionHit::AddSpace) => {
+                                if self.meridian_spaces_count < meridian_windows::MAX_SPACES {
+                                    self.meridian_spaces_count += 1;
+                                    if let Some(mc) = self.mission_control.as_mut() {
+                                        mc.state.spaces_count = self.meridian_spaces_count;
+                                    }
+                                    self.redraw_mission_control();
+                                }
+                            }
+                            Some(MissionHit::RemoveSpace) => {
+                                if self.meridian_spaces_count > meridian_windows::MIN_SPACES {
+                                    self.meridian_spaces_count -= 1;
+                                    self.meridian_active_space = self
+                                        .meridian_active_space
+                                        .min(self.meridian_spaces_count - 1);
+                                    if let Some(mc) = self.mission_control.as_mut() {
+                                        mc.state.spaces_count = self.meridian_spaces_count;
+                                        mc.state.active_space = self.meridian_active_space;
+                                    }
+                                    self.redraw_mission_control();
+                                }
+                            }
+                            None => self.close_mission_control(),
+                        }
+                    }
+                    _ => {}
                 }
                 continue;
             }

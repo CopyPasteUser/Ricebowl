@@ -347,21 +347,70 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
     root.insert(0, switcher)
     root.insert(0, theme)
     if uses_meridian_theme(recipe):
+        # M5-4: centered window placement and 4 default Spaces (labwc 0.7.x XML).
+        for child in list(root):
+            if child.tag in ("placement", "desktops"):
+                root.remove(child)
+        placement = ET.Element("placement")
+        ET.SubElement(placement, "policy").text = "center"
+        desktops = ET.Element("desktops", number="4")
+        ET.SubElement(desktops, "popupTime").text = "600"
+        root.insert(3, placement)
+        root.insert(4, desktops)
+
         keyboard = root.find("keyboard")
         if keyboard is None:
             keyboard = ET.SubElement(root, "keyboard")
-        if keyboard.find("keybind[@key='C-F3']") is None:
-            kb = ET.SubElement(keyboard, "keybind", key="C-F3")
-            action = ET.SubElement(kb, "action", name="Execute")
-            ET.SubElement(action, "command").text = "riceplate-native --desktop-command focus-dock"
-        for menubar_key in ("C-F2", "F10"):
-            if keyboard.find(f"keybind[@key='{menubar_key}']") is None:
-                kb = ET.SubElement(keyboard, "keybind", key=menubar_key)
-                action = ET.SubElement(kb, "action", name="Execute")
-                ET.SubElement(action, "command").text = (
-                    "riceplate-native --desktop-command focus-menubar"
-                )
+        _apply_meridian_keybinds(keyboard)
     return ET.tostring(root, encoding="unicode")
+
+
+# M5-1 Meridian shell shortcuts (Super as Cmd, labwc 0.7.x compatible).
+# Never emitted for XP Luna or Classic profiles (Gate G-LUNA).
+MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
+    ("C-F3", "riceplate-native --desktop-command focus-dock"),
+    ("C-F2", "riceplate-native --desktop-command focus-menubar"),
+    ("F10", "riceplate-native --desktop-command focus-menubar"),
+    ("W-space", "riceplate-native --desktop-command spotlight"),
+    ("W-Tab", "riceplate-native --desktop-command app-switcher"),
+    ("W-grave", "riceplate-native --desktop-command next-app-window"),
+    ("W-q", "riceplate-native --desktop-command quit-app"),
+    ("W-h", "riceplate-native --desktop-command hide-app"),
+    ("W-A-Escape", "riceplate-native --desktop-command force-quit"),
+    ("C-Up", "riceplate-native --desktop-command mission-control"),
+    ("F4", "riceplate-native --desktop-command launchpad"),
+    ("W-C-q", "ricebowl de lock"),
+    ("W-S-3", "ricebowl de screenshot"),
+    ("W-S-4", "ricebowl de screenshot --window"),
+)
+
+MERIDIAN_LABWC_KEYBINDS: tuple[tuple[str, str, dict[str, str]], ...] = (
+    ("W-w", "Close", {}),
+    ("W-m", "Iconify", {}),
+    ("C-Left", "GoToDesktop", {"to": "left", "wrap": "no"}),
+    ("C-Right", "GoToDesktop", {"to": "right", "wrap": "no"}),
+    ("C-S-Left", "SendToDesktop", {"to": "left", "follow": "yes", "wrap": "no"}),
+    ("C-S-Right", "SendToDesktop", {"to": "right", "follow": "yes", "wrap": "no"}),
+    ("W-A-Left", "SnapToEdge", {"direction": "left"}),
+    ("W-A-Right", "SnapToEdge", {"direction": "right"}),
+)
+
+
+def _apply_meridian_keybinds(keyboard: ET.Element) -> None:
+    """Insert or replace Meridian M5 keybinds inside ``<keyboard>``."""
+    owned_keys = {k for k, _ in MERIDIAN_EXECUTE_KEYBINDS} | {
+        k for k, _, _ in MERIDIAN_LABWC_KEYBINDS
+    }
+    for existing in list(keyboard):
+        if existing.tag == "keybind" and existing.get("key") in owned_keys:
+            keyboard.remove(existing)
+    for key, cmd in MERIDIAN_EXECUTE_KEYBINDS:
+        kb = ET.SubElement(keyboard, "keybind", key=key)
+        action = ET.SubElement(kb, "action", name="Execute")
+        ET.SubElement(action, "command").text = cmd
+    for key, action_name, attrs in MERIDIAN_LABWC_KEYBINDS:
+        kb = ET.SubElement(keyboard, "keybind", key=key)
+        ET.SubElement(kb, "action", name=action_name, **attrs)
 
 
 def session_shows_luna(env: Mapping[str, str]) -> bool:

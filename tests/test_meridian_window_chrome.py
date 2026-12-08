@@ -55,22 +55,29 @@ class MeridianWindowChromeTests(unittest.TestCase):
                 self.assertTrue(fonts["ActiveWindow"].findtext("name").startswith("Inter,"))
                 self.assertIn("Liberation Sans", fonts["ActiveWindow"].findtext("name"))
                 self.assertEqual(root.findtext("core/decoration"), "server")
+                self.assertEqual(root.findtext("placement/policy"), "center")
+                desktops = root.find("desktops")
+                self.assertIsNotNone(desktops)
+                self.assertEqual(desktops.get("number"), "4")
                 keybinds = {
                     kb.get("key"): kb.findtext("action/command")
                     for kb in root.findall("keyboard/keybind")
                 }
-                self.assertEqual(
-                    keybinds.get("C-F3"),
-                    "riceplate-native --desktop-command focus-dock",
-                )
-                self.assertEqual(
-                    keybinds.get("C-F2"),
-                    "riceplate-native --desktop-command focus-menubar",
-                )
-                self.assertEqual(
-                    keybinds.get("F10"),
-                    "riceplate-native --desktop-command focus-menubar",
-                )
+                for key, expected_cmd in window_chrome.MERIDIAN_EXECUTE_KEYBINDS:
+                    self.assertEqual(keybinds.get(key), expected_cmd, key)
+                actions = {
+                    kb.get("key"): kb.find("action")
+                    for kb in root.findall("keyboard/keybind")
+                }
+                for key, expected_name, expected_attrs in window_chrome.MERIDIAN_LABWC_KEYBINDS:
+                    act = actions.get(key)
+                    self.assertIsNotNone(act, key)
+                    self.assertEqual(act.get("name"), expected_name, key)
+                    for attr, val in expected_attrs.items():
+                        self.assertEqual(act.get(attr), val, f"{key}:{attr}")
+                # Base W-space (fuzzel) must be replaced, never duplicated.
+                w_space = root.findall("keyboard/keybind[@key='W-space']")
+                self.assertEqual(len(w_space), 1)
 
     def test_luna_and_classic_rc_stay_unchanged(self):
         luna = recipes.load("xp-luna-columns")

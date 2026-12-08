@@ -1,0 +1,48 @@
+# Meridian Keyboard Shortcuts (Help)
+
+Meridian uses **Super** (the Windows/Meta key) in the role of **Cmd** for shell
+actions. XP Luna keeps its own shortcuts unchanged (`hotkeys.luna`).
+
+## Shell & Apps
+
+| Shortcut | Action |
+| --- | --- |
+| `Super+Space` | Open Spotlight search (M7) / application launcher |
+| `Super+Tab` | Open Meridian App Switcher (grouped by app; `Left`/`Right`/`Tab` to select, `Enter` to switch, `Q` to quit, `H` to hide, `Esc` to cancel) |
+| ``Super+` `` | Switch to the next window of the active application |
+| `Super+Q` | Quit active application (closes all its windows via `wlr-foreign-toplevel`) |
+| `Super+H` | Hide active application (minimizes all its windows) |
+| `Super+Alt+Esc` | Open **Force Quit Applications** dialog |
+| `F4` | Open Launchpad (M7) / application launcher |
+| `Ctrl+F2` / `F10` | Move keyboard focus to the top menu bar |
+| `Ctrl+F3` | Move keyboard focus to the Dock |
+
+## Windows & Spaces
+
+| Shortcut | Action |
+| --- | --- |
+| `Super+W` | Close active window |
+| `Super+M` | Minimize active window |
+| `Super+Alt+Left` | Tile active window to left half of screen (`SnapToEdge`) |
+| `Super+Alt+Right` | Tile active window to right half of screen (`SnapToEdge`) |
+| `Ctrl+Up` | Open **Mission Control** (grouped window cards + Spaces strip; arrows/`Tab` to choose, `Enter` to activate, `Esc` to close) |
+| `Ctrl+Left` / `Ctrl+Right` | Switch to previous / next Space (`GoToDesktop`) |
+| `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Move active window to previous / next Space (`SendToDesktop`) |
+
+## Screenshots & Session
+
+| Shortcut | Action |
+| --- | --- |
+| `Super+Shift+3` | Capture full-screen screenshot (`ricebowl de screenshot`) |
+| `Super+Shift+4` | Capture selected region screenshot (`ricebowl de screenshot --window`) |
+| `Super+Ctrl+Q` | Lock screen (`ricebowl de lock`) |
+
+## Platform Limits (labwc 0.7.x)
+
+- **Mission Control thumbnails:** labwc 0.7 does not expose per-window live
+  capture or per-Space membership over `wlr-foreign-toplevel`, so Mission Control
+  displays clean app-grouped window cards with app icons, window titles, and
+  state indicators.
+- **Touchpad gestures:** System-wide touchpad swipe gestures are not bound under
+  labwc 0.7 (O-M2 default); use `Ctrl+Up`, `Ctrl+Left`/`Right`, and optional Hot
+  Corners (`~/.config/ricebowl/meridian-hot-corners.json`, off by default).

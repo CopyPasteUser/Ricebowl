@@ -41,6 +41,15 @@ pub enum Request {
     FocusDock,
     /// M4-5: F10 / Ctrl+F2 moves keyboard focus to the Meridian menu bar.
     FocusMenubar,
+    /// M5-1 / M5-2: Meridian shell shortcuts (Super as Cmd) & Mission Control.
+    AppSwitcher,
+    NextAppWindow,
+    QuitApp,
+    HideApp,
+    ForceQuit,
+    MissionControl,
+    Spotlight,
+    Launchpad,
 }
 
 impl Request {
@@ -66,6 +75,14 @@ impl Request {
             "wifi-toggle" => Some(Self::WifiToggle),
             "focus-dock" => Some(Self::FocusDock),
             "focus-menubar" => Some(Self::FocusMenubar),
+            "app-switcher" => Some(Self::AppSwitcher),
+            "next-app-window" => Some(Self::NextAppWindow),
+            "quit-app" => Some(Self::QuitApp),
+            "hide-app" => Some(Self::HideApp),
+            "force-quit" => Some(Self::ForceQuit),
+            "mission-control" => Some(Self::MissionControl),
+            "spotlight" => Some(Self::Spotlight),
+            "launchpad" => Some(Self::Launchpad),
             _ => None,
         }
     }
@@ -91,6 +108,14 @@ impl Request {
             Self::WifiToggle => b"wifi-toggle",
             Self::FocusDock => b"focus-dock",
             Self::FocusMenubar => b"focus-menubar",
+            Self::AppSwitcher => b"app-switcher",
+            Self::NextAppWindow => b"next-app-window",
+            Self::QuitApp => b"quit-app",
+            Self::HideApp => b"hide-app",
+            Self::ForceQuit => b"force-quit",
+            Self::MissionControl => b"mission-control",
+            Self::Spotlight => b"spotlight",
+            Self::Launchpad => b"launchpad",
         }
     }
     pub fn decode(raw: &[u8]) -> Option<Self> {
