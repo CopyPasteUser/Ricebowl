@@ -65,6 +65,7 @@ mod output_handoff;
 mod output_watch;
 mod overlay_renderer;
 mod panel_chrome;
+mod panel_layers;
 mod panel_tooltip;
 mod power;
 mod quick_launch;
@@ -100,6 +101,7 @@ use native_menu::{Hit as MenuHit, MenuState};
 #[cfg(test)]
 use overlay_renderer::draw_notification_text;
 use overlay_renderer::{paint_calendar, paint_compact_notifications, paint_notifications};
+use panel_layers::{osd_top_margin, CalendarLayer, OsdLayer, PanelMirror, TrayPopupLayer};
 use power::PowerStatus;
 use raster::{fill_rect, fill_rounded_rect};
 use ricepop::{
@@ -2558,45 +2560,6 @@ impl MenuLayer {
             self.resize.barrier = None;
         }
     }
-}
-
-struct CalendarLayer {
-    surface: LayerSurface,
-    pool: Option<SlotPool>,
-    configured: bool,
-    output: Option<wl_output::WlOutput>,
-}
-
-struct OsdLayer {
-    surface: LayerSurface,
-    pool: Option<SlotPool>,
-    configured: bool,
-}
-
-struct TrayPopupLayer {
-    surface: LayerSurface,
-    pool: Option<SlotPool>,
-    configured: bool,
-    output: Option<wl_output::WlOutput>,
-}
-
-fn osd_top_margin(recipe: &PanelStyle) -> i32 {
-    if recipe.top {
-        recipe.height as i32 + 16
-    } else {
-        16
-    }
-}
-
-struct PanelMirror {
-    output: wl_output::WlOutput,
-    surface: LayerSurface,
-    pool: Option<SlotPool>,
-    width: u32,
-    height: u32,
-    configured: bool,
-    frame: FrameGate,
-    task_offset: usize,
 }
 
 struct RicePlate {
@@ -9282,12 +9245,7 @@ impl RicePlate {
                 Some("riceplate-output-panel"),
                 Some(&output),
             );
-            let edge = if self.recipe.top {
-                Anchor::TOP
-            } else {
-                Anchor::BOTTOM
-            };
-            surface.set_anchor(edge | Anchor::LEFT | Anchor::RIGHT);
+            surface.set_anchor(panel_layers::horizontal_edge_anchor(self.recipe.top));
             let height = luna_taskbar::panel_height(
                 self.luna_options,
                 self.panel_collapsed,
