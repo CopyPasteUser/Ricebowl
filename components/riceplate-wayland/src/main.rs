@@ -637,11 +637,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The unfiltered layout, so a live Quick Launch change can restore it.
     let mut full_layout = (recipe.sections.clone(), recipe.compact.clone());
     let quick_launch_defaults = quick_launch::defaults(&recipe);
-    if recipe.id == "xp-luna-columns" && !luna_options.quick_launch {
+    if recipe.has(Feature::TaskbarQuickLaunch) && !luna_options.quick_launch {
         luna_taskbar::hide_quick_launch(&mut recipe);
     }
     let mut quick_launch_items = Vec::new();
-    if recipe.id == "xp-luna-columns" {
+    if recipe.has(Feature::TaskbarQuickLaunch) {
         quick_launch_items = quick_launch::load().unwrap_or_else(|| quick_launch_defaults.clone());
         let apps = if quick_launch_items
             .iter()
@@ -4783,7 +4783,7 @@ impl RicePlate {
     }
 
     fn quick_launch_id(&self, index: u8) -> Option<String> {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::TaskbarQuickLaunch) {
             return None;
         }
         let action = self.recipe.actions.get(index as usize)?;
@@ -14107,7 +14107,9 @@ fn paint_panel_pointer(
             }
             Widget::Action(index) => {
                 if let Some(action) = style.actions.get(index as usize) {
-                    if style.id == "xp-luna-columns" && quick_launch::is_icon_button(&action.id) {
+                    if style.has(Feature::TaskbarQuickLaunch)
+                        && quick_launch::is_icon_button(&action.id)
+                    {
                         // Actual 32px input targets; flat original 16 px
                         // glyphs with an XP hover/pressed bevel (P2-2).
                         luna_chrome::quick_launch(
