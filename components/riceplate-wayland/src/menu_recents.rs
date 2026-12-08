@@ -20,7 +20,6 @@ use std::{
 /// Most distinct programs tracked (XP shows six; extra rows absorb removals).
 pub const MAX_RECENT: usize = 16;
 const MAX_BYTES: u64 = 4096;
-const RICE_ID: &str = "xp-luna-columns";
 /// One launch adds this many points; scores are bounded integers.
 pub const LAUNCH_POINTS: u32 = 100;
 const MAX_SCORE: u32 = 100 * LAUNCH_POINTS;
@@ -162,8 +161,17 @@ impl Frequency {
     }
 }
 
+fn valid_recipe_id(id: &str) -> bool {
+    let bytes = id.as_bytes();
+    (2..=32).contains(&bytes.len())
+        && bytes[0].is_ascii_lowercase()
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+}
+
 fn path(id: &str) -> Option<PathBuf> {
-    if id != RICE_ID || env::var("RICEBOWL_DE_NESTED").ok().as_deref() == Some("1") {
+    if !valid_recipe_id(id) || env::var("RICEBOWL_DE_NESTED").ok().as_deref() == Some("1") {
         return None;
     }
     let config = env::var_os("XDG_CONFIG_HOME")
@@ -195,7 +203,7 @@ struct Version {
 /// Schema 1 (ordered recents) is migrated in memory; schema 2 is native.
 fn parse_frequency(bytes: &[u8], id: &str) -> Result<Frequency, Box<dyn Error>> {
     let version: Version = serde_json::from_slice(bytes)?;
-    if id != RICE_ID {
+    if !valid_recipe_id(id) {
         return Err("Invalid XP Luna recent applications".into());
     }
     match version.schema_version {
@@ -487,7 +495,11 @@ fn save_frequency_at(
     id: &str,
     frequency: &Frequency,
 ) -> Result<(), Box<dyn Error>> {
-    if id != RICE_ID || !frequency.valid() {
+    let expected_name = format!("{id}.json");
+    if !valid_recipe_id(id)
+        || !frequency.valid()
+        || location.file_name().and_then(|name| name.to_str()) != Some(expected_name.as_str())
+    {
         return Err("Unsupported XP Luna app history".into());
     }
     let directory =
@@ -498,7 +510,7 @@ fn save_frequency_at(
 /// Explicit privacy escape hatch, anchored to the same private directory FD.
 /// A successful unlink is synced so deletion survives a sudden power loss.
 pub fn clear() -> Result<(), Box<dyn Error>> {
-    let Some(location) = path(RICE_ID) else {
+    let Some(location) = path(crate::recipe::LEGACY_LUNA_RECIPE_ID) else {
         return Err("History clearing is disabled in nested preview mode".into());
     };
     clear_at(&location)
@@ -527,6 +539,8 @@ mod tests {
     use super::*;
     use std::fs;
     use std::os::unix::fs::symlink;
+
+    const RICE_ID: &str = "xp-luna-columns";
 
     fn location() -> PathBuf {
         let nonce = SystemTime::now()

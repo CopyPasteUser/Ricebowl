@@ -1294,8 +1294,12 @@ fn validate_shell(input: ShellInput) -> Result<ShellConfig, Box<dyn Error>> {
     Ok(ShellConfig { profile, features })
 }
 
+/// The single recipe ID that receives the XP Luna profile implicitly on
+/// schema versions <= 13 (so saved selections keep working).
+pub const LEGACY_LUNA_RECIPE_ID: &str = "xp-luna-columns";
+
 fn implicit_shell_profile(schema_version: u32, id: &str) -> ShellConfig {
-    if schema_version <= 13 && id == "xp-luna-columns" {
+    if schema_version <= 13 && id == LEGACY_LUNA_RECIPE_ID {
         ShellConfig::xp_luna()
     } else {
         ShellConfig::generic()

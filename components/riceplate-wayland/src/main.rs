@@ -690,10 +690,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             Vec::new()
         })
     });
-    let saved_menu_recents = menu_recents::restore(&recipe.id).unwrap_or_else(|error| {
-        eprintln!("RicePlate: ignored invalid XP Luna recent applications: {error}");
+    let saved_menu_recents = if recipe.has(Feature::StartMenuColumns) {
+        menu_recents::restore(&recipe.id).unwrap_or_else(|error| {
+            eprintln!("RicePlate: ignored invalid XP Luna recent applications: {error}");
+            menu_recents::Frequency::default()
+        })
+    } else {
         menu_recents::Frequency::default()
-    });
+    };
     if (preview_menu
         || preview_notifications
         || preview_notification_detail
@@ -4224,7 +4228,7 @@ impl RicePlate {
         if any_hard_failure {
             self.show_failure(osd::Failure::AppStart);
         }
-        if changed && self.recipe.id == "xp-luna-columns" {
+        if changed && self.recipe.has(Feature::StartMenuColumns) {
             if let Err(error) = menu_recents::save(&self.recipe.id, self.menu_state.frequency()) {
                 eprintln!("RicePlate: cannot save XP Luna recents: {error}");
             }
@@ -4800,7 +4804,7 @@ impl RicePlate {
         position: (f64, f64),
         qh: &QueueHandle<Self>,
     ) -> bool {
-        if self.recipe.id != "xp-luna-columns" {
+        if !self.recipe.has(Feature::StartMenuColumns) {
             return false;
         }
         let app = match action {
@@ -10082,7 +10086,7 @@ impl RicePlate {
                     // desktop opener reaper instead of adding a new thread.
                     self.app_launches.push((action.to_owned(), child));
                     if self.menu_state.record_app_launch(action)
-                        && self.recipe.id == "xp-luna-columns"
+                        && self.recipe.has(Feature::StartMenuColumns)
                     {
                         if let Err(error) =
                             menu_recents::save(&self.recipe.id, self.menu_state.frequency())
@@ -10240,7 +10244,7 @@ impl RicePlate {
             self.request_notifications(NotificationIntent::Refresh, qh);
             return;
         }
-        if action == "settings" && self.recipe.id == "xp-luna-columns" {
+        if action == "settings" && self.recipe.has(Feature::StartMenuColumns) {
             if self.menu_state.visible {
                 self.set_menu_visible(false, qh);
             }
@@ -10293,7 +10297,7 @@ impl RicePlate {
             action,
             "documents" | "computer" | "pictures" | "music" | "network" | "trash" | "files"
         ) {
-            luna_places::launch(action, self.recipe.id == "xp-luna-columns");
+            luna_places::launch(action, self.recipe.has(Feature::StartMenuColumns));
             return;
         }
         if action.starts_with("desktop:") {
@@ -10894,7 +10898,7 @@ impl RicePlate {
                     controls,
                 );
             }
-            if self.recipe.id == "xp-luna-columns"
+            if self.recipe.has(Feature::StartMenuColumns)
                 && !self.notification_state.open
                 && layer.size.0 > native_menu::WIDTH
                 && layer.size.1 > native_menu::HEIGHT
@@ -13192,7 +13196,7 @@ impl RicePlate {
 
     /// Start flyout commands (`start:*`): fixed internal identifiers only.
     fn activate_start_command(&mut self, command: &str, qh: &QueueHandle<Self>) {
-        let luna = self.recipe.id == "xp-luna-columns";
+        let luna = self.recipe.has(Feature::StartMenuColumns);
         if self.menu_state.visible {
             self.set_menu_visible(false, qh);
         }
