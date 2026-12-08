@@ -5701,27 +5701,25 @@ impl RicePlate {
             Some("riceplate-meridian-dock-menu"),
             None,
         );
+        let clearance = self.dock_prefs.surface_thickness().saturating_sub(10) as i32;
         match self.dock_prefs.position {
             meridian_dock::DockPosition::Bottom => {
                 surface.set_anchor(Anchor::BOTTOM | Anchor::LEFT);
                 let left = (anchor_pos.0 as i32 - (menu_w as i32) / 2)
                     .clamp(8, (bar_size.0 as i32 - menu_w as i32 - 8).max(8));
-                let bottom = (self.dock_prefs.tile_size + 28) as i32;
-                surface.set_margin(0, 0, bottom, left);
+                surface.set_margin(0, 0, clearance, left);
             }
             meridian_dock::DockPosition::Left => {
                 surface.set_anchor(Anchor::TOP | Anchor::LEFT);
                 let top = (anchor_pos.1 as i32 - (menu_h as i32) / 2)
                     .clamp(32, (bar_size.1 as i32 - menu_h as i32 - 8).max(32));
-                let left = (self.dock_prefs.tile_size + 28) as i32;
-                surface.set_margin(top, 0, 0, left);
+                surface.set_margin(top, 0, 0, clearance);
             }
             meridian_dock::DockPosition::Right => {
                 surface.set_anchor(Anchor::TOP | Anchor::RIGHT);
                 let top = (anchor_pos.1 as i32 - (menu_h as i32) / 2)
                     .clamp(32, (bar_size.1 as i32 - menu_h as i32 - 8).max(32));
-                let right = (self.dock_prefs.tile_size + 28) as i32;
-                surface.set_margin(top, right, 0, 0);
+                surface.set_margin(top, clearance, 0, 0);
             }
         }
         surface.set_size(menu_w, menu_h);
