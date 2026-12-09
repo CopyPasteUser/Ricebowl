@@ -246,27 +246,30 @@ kill -0 "$PANEL_PID" 2>/dev/null || { echo "panel died" >&2; cat "$WORK/panel-fu
 
 capture "$WORK/base.png"
 
-# Find Control Center glyph just left of clock (~x=878..904, y=12).
-# Measure exact clock right-edge offset: clock is ~100-118 px at right margin 6px,
-# so Control Center 26px slot sits around x=885..910. Try 896 then 882 if needed.
-CC_X=894
-click "$CC_X" 12
-sleep 0.7
-capture "$WORK/cc-full.png"
-if ! python3 - "$WORK/base.png" "$WORK/cc-full.png" <<'PY'
+# Control Center 26px slot sits immediately left of the localized clock (~96-118px
+# at right margin 6px), spanning ~x=894..922. Probe candidate x positions and verify
+# pixels changed in (840, 30, 1016, 460) — strictly outside centered Spotlight (x<=812).
+CC_X=906
+for cand in 906 896 886; do
+    CC_X="$cand"
+    click "$CC_X" 12
+    sleep 0.6
+    capture "$WORK/cc-full.png"
+    if python3 - "$WORK/base.png" "$WORK/cc-full.png" <<'PY'
 import sys
 from PIL import Image
-a = Image.open(sys.argv[1]).convert("RGB").crop((700, 30, 1020, 420))
-b = Image.open(sys.argv[2]).convert("RGB").crop((700, 30, 1020, 420))
+a = Image.open(sys.argv[1]).convert("RGB").crop((840, 30, 1016, 420))
+b = Image.open(sys.argv[2]).convert("RGB").crop((840, 30, 1016, 420))
 diff = sum(1 for p1, p2 in zip(a.getdata(), b.getdata()) if p1 != p2)
-sys.exit(0 if diff >= 5000 else 1)
+sys.exit(0 if diff >= 15000 else 1)
 PY
-then
-    CC_X=880
-    click "$CC_X" 12
-    sleep 0.7
-    capture "$WORK/cc-full.png"
-fi
+    then
+        break
+    fi
+    # Close any accidental Spotlight/menu before trying next candidate
+    wtype -k Escape 2>/dev/null || true
+    sleep 0.25
+done
 click --move-only 512 384
 sleep 0.15
 capture "$WORK/cc-full.png"

@@ -108,6 +108,17 @@ stop_sub_pids() {
     sleep 0.3
 }
 
+wait_for_plate() {
+    rt="$1"; pid="$2"; log="$3"
+    i=0
+    while [ ! -S "$rt/riceplate-luna-desktop.sock" ] && [ "$i" -lt 150 ]; do
+        kill -0 "$pid" 2>/dev/null || { echo "M10 smoke: riceplate exited early" >&2; cat "$log" >&2; exit 1; }
+        sleep 0.1
+        i=$((i + 1))
+    done
+    sleep 0.8
+}
+
 # ---- Part A: single-output sizes, HiDPI, and portrait narrow screen ----
 start_session "single" 1
 wlr-randr --output HEADLESS-1 --custom-mode 1366x768@60Hz --scale 1
@@ -115,7 +126,7 @@ swaybg -i "$REPO/assets/wallpapers/meridian-day.jpg" -m fill >"$WORK/single/sway
 BG_PID=$!; PIDS="$PIDS $BG_PID"
 "$BIN" --recipe "$WORK/meridian.json" >"$WORK/single/plate.log" 2>&1 &
 PLATE_PID=$!; PIDS="$PIDS $PLATE_PID"
-sleep 1.2
+wait_for_plate "$WORK/single/run" "$PLATE_PID" "$WORK/single/plate.log"
 
 check_single_frame() {
     label="$1"; mode="$2"; scale="$3"; out_png="$4"
@@ -165,7 +176,7 @@ swaybg -i "$REPO/assets/wallpapers/meridian-day.jpg" -m fill >"$WORK/multi/swayb
 BG2_PID=$!; PIDS="$PIDS $BG2_PID"
 "$BIN" --recipe "$WORK/meridian.json" >"$WORK/multi/plate.log" 2>&1 &
 PLATE2_PID=$!; PIDS="$PIDS $PLATE2_PID"
-sleep 1.4
+wait_for_plate "$WORK/multi/run" "$PLATE2_PID" "$WORK/multi/plate.log"
 
 grim "$WORK/multi/before.png"
 # Click RiceBowl menu on secondary output HEADLESS-2 (x=1042, y=12)
