@@ -1,0 +1,22 @@
+/* Original RiceBowl Meridian Light GTK3 overlay (MIT) */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk.css");
+
+@define-color theme_bg_color #f5f7fa;
+@define-color theme_fg_color #1c222b;
+@define-color theme_base_color #ffffff;
+@define-color theme_text_color #1c222b;
+@define-color theme_selected_bg_color #2b6ef2;
+@define-color theme_selected_fg_color #ffffff;
+@define-color borders #d2d7e0;
+@define-color accent_bg_color #2b6ef2;
+@define-color accent_color #1e5ae0;
+@define-color accent_fg_color #ffffff;
+
+selection, *:selected { background-color: #2b6ef2; color: #ffffff; }
+button.suggested-action { background-image: none; background-color: #2b6ef2; color: #ffffff; border-color: #1f5ad1; }
+switch:checked { background-color: #2b6ef2; border-color: #1f5ad1; }
+check:checked, radio:checked { background-image: none; background-color: #2b6ef2; border-color: #1f5ad1; }
+headerbar, .titlebar { background-image: none; background-color: #eceff4; color: #1c222b; border-bottom-color: #d2d7e0; }
+headerbar button.titlebutton.close { color: #e54d42; }
+headerbar button.titlebutton.minimize { color: #d99b1e; }
+headerbar button.titlebutton.maximize { color: #24a83b; }

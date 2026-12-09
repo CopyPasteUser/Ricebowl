@@ -125,9 +125,43 @@ class MeridianWindowChromeTests(unittest.TestCase):
 
             # Switching back to another rice restores the original env exactly.
             applied = meridian_appearance.environment(base_env, overrides)
+            self.assertEqual(applied.get("GTK_THEME"), "RiceBowl-Meridian")
+            self.assertNotIn("XCURSOR_THEME", applied)
+            self.assertNotIn("XCURSOR_SIZE", applied)
             self.assertIn(meridian_appearance.BASE_KEY, applied)
             restored = meridian_appearance.environment(applied, {})
             self.assertEqual(restored, base_env)
+
+            # Dark mode selects RiceBowl-Meridian-Dark and copies gtk-{3,4}.0/gtk.css
+            dark_overrides = meridian_appearance.prepare(config, meridian, base_env, dark=True)
+            self.assertEqual(dark_overrides.get("GTK_THEME"), "RiceBowl-Meridian-Dark")
+            self.assertTrue((config / "share/themes/RiceBowl-Meridian-Dark/gtk-3.0/gtk.css").is_file())
+            self.assertTrue((config / "share/themes/RiceBowl-Meridian-Dark/gtk-4.0/gtk.css").is_file())
+            ini_dark = (config / "meridian-gtk/gtk-3.0/settings.ini").read_text(encoding="utf-8")
+            self.assertIn("gtk-application-prefer-dark-theme=1", ini_dark)
+            self.assertNotIn("gtk-font-name=Inter", ini_dark)  # O-M5 default
+
+            # HighContrast accessibility theme always wins over GTK_THEME
+            hc_env = {**base_env, "GTK_THEME": "HighContrast"}
+            hc_overrides = meridian_appearance.prepare(config, meridian, hc_env, dark=True)
+            self.assertNotIn("GTK_THEME", hc_overrides)
+
+            # Opt-in app_font_inter=true enables Inter in session settings.ini only
+            rb_cfg = home / ".config/ricebowl"
+            rb_cfg.mkdir(parents=True, mode=0o700)
+            app_json = rb_cfg / "meridian-appearance.json"
+            app_json.write_text('{"version":1,"mode":"dark","app_font_inter":true}\n', encoding="utf-8")
+            os.chmod(app_json, 0o600)
+            opt_overrides = meridian_appearance.prepare(config, meridian, base_env, dark=True)
+            self.assertEqual(opt_overrides.get("GTK_THEME"), "RiceBowl-Meridian-Dark")
+            ini_opt = (config / "meridian-gtk/gtk-3.0/settings.ini").read_text(encoding="utf-8")
+            self.assertIn("gtk-font-name=Inter 10", ini_opt)
+
+            # Honest diagnostics report GTK, dconf, Qt, cursor, and O-M5 font state
+            rows = {name: status for name, status, _label, _detail in meridian_appearance.checks(base_env)}
+            self.assertEqual(rows["meridian_gtk"], "ok")
+            self.assertEqual(rows["meridian_cursor"], "ok")
+            self.assertEqual(rows["meridian_app_font"], "ok")
 
 
 if __name__ == "__main__":

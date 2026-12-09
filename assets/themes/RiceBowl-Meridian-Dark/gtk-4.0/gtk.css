@@ -1,0 +1,21 @@
+/* Original RiceBowl Meridian Dark GTK4 overlay (MIT) */
+@define-color window_bg_color #232730;
+@define-color window_fg_color #eef2f7;
+@define-color view_bg_color #1c2028;
+@define-color view_fg_color #eef2f7;
+@define-color headerbar_bg_color #2a2f3a;
+@define-color headerbar_fg_color #eef2f7;
+@define-color card_bg_color #2a2f3a;
+@define-color card_fg_color #eef2f7;
+@define-color popover_bg_color #2a2f3a;
+@define-color popover_fg_color #eef2f7;
+@define-color accent_bg_color #2b6ef2;
+@define-color accent_color #5a96ff;
+@define-color accent_fg_color #ffffff;
+@define-color theme_selected_bg_color #2b6ef2;
+@define-color theme_selected_fg_color #ffffff;
+
+window, .background { background-color: @window_bg_color; color: @window_fg_color; }
+headerbar { background-color: @headerbar_bg_color; color: @headerbar_fg_color; }
+textview, textview text { background-color: @view_bg_color; color: @view_fg_color; }
+selection { background-color: @accent_bg_color; color: @accent_fg_color; }

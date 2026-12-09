@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=RiceBowl-Meridian-Dark
+Comment=Original RiceBowl Meridian dark GTK3/GTK4 accent overlay over Adwaita.
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=RiceBowl-Meridian-Dark

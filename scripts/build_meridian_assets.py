@@ -33,8 +33,123 @@ from macrice.de.window_chrome import meridian_themerc  # noqa: E402
 
 WALLPAPER_DIR = ROOT / "assets/wallpapers"
 GLYPH_DIR = ROOT / "assets/status/meridian"
-LIGHT_THEME_DIR = ROOT / "assets/themes/RiceBowl-Meridian/openbox-3"
-DARK_THEME_DIR = ROOT / "assets/themes/RiceBowl-Meridian-Dark/openbox-3"
+LIGHT_THEME_ROOT = ROOT / "assets/themes/RiceBowl-Meridian"
+DARK_THEME_ROOT = ROOT / "assets/themes/RiceBowl-Meridian-Dark"
+LIGHT_THEME_DIR = LIGHT_THEME_ROOT / "openbox-3"
+DARK_THEME_DIR = DARK_THEME_ROOT / "openbox-3"
+
+def render_gtk_files(*, dark: bool) -> dict[str, str]:
+    """Original lightweight GTK3/GTK4 Meridian accent overlays (MIT, no third-party theme)."""
+    name = "RiceBowl-Meridian-Dark" if dark else "RiceBowl-Meridian"
+    comment = (
+        "Original RiceBowl Meridian dark GTK3/GTK4 accent overlay over Adwaita."
+        if dark
+        else "Original RiceBowl Meridian light GTK3/GTK4 accent overlay over Adwaita."
+    )
+    index_theme = (
+        "[Desktop Entry]\n"
+        "Type=X-GNOME-Metatheme\n"
+        f"Name={name}\n"
+        f"Comment={comment}\n"
+        "Encoding=UTF-8\n\n"
+        "[X-GNOME-Metatheme]\n"
+        f"GtkTheme={name}\n"
+    )
+    if dark:
+        gtk3 = (
+            '/* Original RiceBowl Meridian Dark GTK3 overlay (MIT) */\n'
+            '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-dark.css");\n\n'
+            '@define-color theme_bg_color #232730;\n'
+            '@define-color theme_fg_color #eef2f7;\n'
+            '@define-color theme_base_color #1c2028;\n'
+            '@define-color theme_text_color #eef2f7;\n'
+            '@define-color theme_selected_bg_color #2b6ef2;\n'
+            '@define-color theme_selected_fg_color #ffffff;\n'
+            '@define-color borders #3a4150;\n'
+            '@define-color accent_bg_color #2b6ef2;\n'
+            '@define-color accent_color #5a96ff;\n'
+            '@define-color accent_fg_color #ffffff;\n\n'
+            'selection, *:selected { background-color: #2b6ef2; color: #ffffff; }\n'
+            'button.suggested-action { background-image: none; background-color: #2b6ef2; color: #ffffff; border-color: #1f5ad1; }\n'
+            'switch:checked { background-color: #2b6ef2; border-color: #1f5ad1; }\n'
+            'check:checked, radio:checked { background-image: none; background-color: #2b6ef2; border-color: #1f5ad1; }\n'
+            'headerbar, .titlebar { background-image: none; background-color: #2a2f3a; color: #eef2f7; border-bottom-color: #3a4150; }\n'
+            'headerbar button.titlebutton.close { color: #ff5f57; }\n'
+            'headerbar button.titlebutton.minimize { color: #febc2e; }\n'
+            'headerbar button.titlebutton.maximize { color: #28c840; }\n'
+        )
+        gtk4 = (
+            '/* Original RiceBowl Meridian Dark GTK4 overlay (MIT) */\n'
+            '@define-color window_bg_color #232730;\n'
+            '@define-color window_fg_color #eef2f7;\n'
+            '@define-color view_bg_color #1c2028;\n'
+            '@define-color view_fg_color #eef2f7;\n'
+            '@define-color headerbar_bg_color #2a2f3a;\n'
+            '@define-color headerbar_fg_color #eef2f7;\n'
+            '@define-color card_bg_color #2a2f3a;\n'
+            '@define-color card_fg_color #eef2f7;\n'
+            '@define-color popover_bg_color #2a2f3a;\n'
+            '@define-color popover_fg_color #eef2f7;\n'
+            '@define-color accent_bg_color #2b6ef2;\n'
+            '@define-color accent_color #5a96ff;\n'
+            '@define-color accent_fg_color #ffffff;\n'
+            '@define-color theme_selected_bg_color #2b6ef2;\n'
+            '@define-color theme_selected_fg_color #ffffff;\n\n'
+            'window, .background { background-color: @window_bg_color; color: @window_fg_color; }\n'
+            'headerbar { background-color: @headerbar_bg_color; color: @headerbar_fg_color; }\n'
+            'textview, textview text { background-color: @view_bg_color; color: @view_fg_color; }\n'
+            'selection { background-color: @accent_bg_color; color: @accent_fg_color; }\n'
+        )
+    else:
+        gtk3 = (
+            '/* Original RiceBowl Meridian Light GTK3 overlay (MIT) */\n'
+            '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk.css");\n\n'
+            '@define-color theme_bg_color #f5f7fa;\n'
+            '@define-color theme_fg_color #1c222b;\n'
+            '@define-color theme_base_color #ffffff;\n'
+            '@define-color theme_text_color #1c222b;\n'
+            '@define-color theme_selected_bg_color #2b6ef2;\n'
+            '@define-color theme_selected_fg_color #ffffff;\n'
+            '@define-color borders #d2d7e0;\n'
+            '@define-color accent_bg_color #2b6ef2;\n'
+            '@define-color accent_color #1e5ae0;\n'
+            '@define-color accent_fg_color #ffffff;\n\n'
+            'selection, *:selected { background-color: #2b6ef2; color: #ffffff; }\n'
+            'button.suggested-action { background-image: none; background-color: #2b6ef2; color: #ffffff; border-color: #1f5ad1; }\n'
+            'switch:checked { background-color: #2b6ef2; border-color: #1f5ad1; }\n'
+            'check:checked, radio:checked { background-image: none; background-color: #2b6ef2; border-color: #1f5ad1; }\n'
+            'headerbar, .titlebar { background-image: none; background-color: #eceff4; color: #1c222b; border-bottom-color: #d2d7e0; }\n'
+            'headerbar button.titlebutton.close { color: #e54d42; }\n'
+            'headerbar button.titlebutton.minimize { color: #d99b1e; }\n'
+            'headerbar button.titlebutton.maximize { color: #24a83b; }\n'
+        )
+        gtk4 = (
+            '/* Original RiceBowl Meridian Light GTK4 overlay (MIT) */\n'
+            '@define-color window_bg_color #f5f7fa;\n'
+            '@define-color window_fg_color #1c222b;\n'
+            '@define-color view_bg_color #ffffff;\n'
+            '@define-color view_fg_color #1c222b;\n'
+            '@define-color headerbar_bg_color #eceff4;\n'
+            '@define-color headerbar_fg_color #1c222b;\n'
+            '@define-color card_bg_color #ffffff;\n'
+            '@define-color card_fg_color #1c222b;\n'
+            '@define-color popover_bg_color #ffffff;\n'
+            '@define-color popover_fg_color #1c222b;\n'
+            '@define-color accent_bg_color #2b6ef2;\n'
+            '@define-color accent_color #1e5ae0;\n'
+            '@define-color accent_fg_color #ffffff;\n'
+            '@define-color theme_selected_bg_color #2b6ef2;\n'
+            '@define-color theme_selected_fg_color #ffffff;\n\n'
+            'window, .background { background-color: @window_bg_color; color: @window_fg_color; }\n'
+            'headerbar { background-color: @headerbar_bg_color; color: @headerbar_fg_color; }\n'
+            'textview, textview text { background-color: @view_bg_color; color: @view_fg_color; }\n'
+            'selection { background-color: @accent_bg_color; color: @accent_fg_color; }\n'
+        )
+    return {
+        "index.theme": index_theme,
+        "gtk-3.0/gtk.css": gtk3,
+        "gtk-4.0/gtk.css": gtk4,
+    }
 
 WALLPAPER_SIZE = (1920, 1080)
 BUTTON_SIZE = 21
@@ -391,9 +506,9 @@ def _check_all() -> int:
         if not path.is_file() or path.read_text(encoding="utf-8") != svg:
             stale.append(str(path.relative_to(ROOT)))
 
-    for folder, themerc, dark in (
-        (LIGHT_THEME_DIR, MERIDIAN_LIGHT_THEMERC, False),
-        (DARK_THEME_DIR, MERIDIAN_DARK_THEMERC, True),
+    for root_dir, folder, themerc, dark in (
+        (LIGHT_THEME_ROOT, LIGHT_THEME_DIR, MERIDIAN_LIGHT_THEMERC, False),
+        (DARK_THEME_ROOT, DARK_THEME_DIR, MERIDIAN_DARK_THEMERC, True),
     ):
         merc = folder / "themerc"
         if not merc.is_file() or merc.read_text(encoding="utf-8") != themerc:
@@ -405,6 +520,10 @@ def _check_all() -> int:
                     if not _same_image(tracked, img):
                         stale.append(str(path.relative_to(ROOT)))
             except OSError:
+                stale.append(str(path.relative_to(ROOT)))
+        for rel, expected in render_gtk_files(dark=dark).items():
+            path = root_dir / rel
+            if not path.is_file() or path.read_text(encoding="utf-8") != expected:
                 stale.append(str(path.relative_to(ROOT)))
 
     if stale:
@@ -424,14 +543,18 @@ def _write_all() -> int:
     for name, svg in render_glyphs().items():
         (GLYPH_DIR / name).write_text(svg, encoding="utf-8")
 
-    for folder, themerc, dark in (
-        (LIGHT_THEME_DIR, MERIDIAN_LIGHT_THEMERC, False),
-        (DARK_THEME_DIR, MERIDIAN_DARK_THEMERC, True),
+    for root_dir, folder, themerc, dark in (
+        (LIGHT_THEME_ROOT, LIGHT_THEME_DIR, MERIDIAN_LIGHT_THEMERC, False),
+        (DARK_THEME_ROOT, DARK_THEME_DIR, MERIDIAN_DARK_THEMERC, True),
     ):
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "themerc").write_text(themerc, encoding="utf-8")
         for name, img in render_theme_buttons(dark=dark).items():
             img.save(folder / name, format="PNG", optimize=True)
+        for rel, text in render_gtk_files(dark=dark).items():
+            out_path = root_dir / rel
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(text, encoding="utf-8")
     return 0
 
 

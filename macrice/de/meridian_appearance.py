@@ -33,10 +33,11 @@ from pathlib import Path
 from . import luna_appearance, window_chrome
 
 DECORATION_LAYOUT = "close,minimize,maximize:"
-MANAGED = ("XDG_CONFIG_DIRS", "DCONF_PROFILE", "QT_QPA_PLATFORMTHEME")
+MANAGED = ("GTK_THEME", "XDG_CONFIG_DIRS", "DCONF_PROFILE", "QT_QPA_PLATFORMTHEME")
 BASE_KEY = "RICEBOWL_DE_MERIDIAN_APPEARANCE_BASE"
 WM_PREFS = "org/gnome/desktop/wm/preferences"
 INTERFACE = "org/gnome/desktop/interface"
+ASSETS_THEMES = Path(__file__).resolve().parents[2] / "assets" / "themes"
 _MAX_OVERRIDE_BYTES = 1024
 
 
@@ -66,8 +67,8 @@ def _write(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
-def _read_appearance_override(env: Mapping[str, str] | None = None) -> str | None:
-    """Read optional owner-private ~/.config/ricebowl/meridian-appearance.json mode."""
+def _read_appearance_json(env: Mapping[str, str] | None = None) -> dict[str, object] | None:
+    """Read optional owner-private ~/.config/ricebowl/meridian-appearance.json."""
     source = os.environ if env is None else env
     raw_cfg = source.get("XDG_CONFIG_HOME")
     if raw_cfg:
@@ -96,8 +97,21 @@ def _read_appearance_override(env: Mapping[str, str] | None = None) -> str | Non
         return None
     if not isinstance(data, dict) or data.get("version") != 1:
         return None
+    return data
+
+
+def _read_appearance_override(env: Mapping[str, str] | None = None) -> str | None:
+    data = _read_appearance_json(env)
+    if data is None:
+        return None
     mode = data.get("mode")
     return mode if mode in ("system", "light", "dark") else None
+
+
+def prefers_inter_app_font(env: Mapping[str, str] | None = None) -> bool:
+    """O-M5 default: only the shell uses Inter unless the owner explicitly opts in."""
+    data = _read_appearance_json(env)
+    return bool(data is not None and data.get("app_font_inter") is True)
 
 
 def prefers_dark(recipe: object | None, env: Mapping[str, str] | None = None) -> bool:
@@ -146,17 +160,50 @@ def environment(env: Mapping[str, str], values: Mapping[str, str]) -> dict[str, 
     return result
 
 
-def gtk_settings_ini(*, dark: bool = False) -> str:
+def gtk_settings_ini(*, dark: bool = False, theme_name: str | None = None,
+                     inter_font: bool = False) -> str:
     lines = [
-        "# RiceBowl Meridian: session-only GTK CSD layout; never writes ~/.config/gtk-*.",
+        "# RiceBowl Meridian: session-only GTK appearance; never writes ~/.config/gtk-*.",
         "[Settings]",
         f"gtk-decoration-layout={DECORATION_LAYOUT}",
         f"gtk-application-prefer-dark-theme={'1' if dark else '0'}",
     ]
+    if theme_name:
+        lines.append(f"gtk-theme-name={theme_name}")
+    if inter_font:
+        lines.append("gtk-font-name=Inter 10")
     return "\n".join(lines) + "\n"
 
 
-def _write_dconf(config: Path, *, dark: bool, env: Mapping[str, str], dconf: str,
+def _theme_source(dark: bool) -> tuple[str, Path]:
+    name = (
+        window_chrome.MERIDIAN_DARK_THEME_NAME
+        if dark
+        else window_chrome.MERIDIAN_THEME_NAME
+    )
+    return name, ASSETS_THEMES / name
+
+
+def _install_private_gtk_theme(config: Path, *, dark: bool) -> str | None:
+    """Copy Meridian's original GTK3/GTK4 CSS into ``<config>/share/themes`` (0600)."""
+    name, source = _theme_source(dark)
+    files = ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css")
+    if not all((source / rel).is_file() for rel in files):
+        return None
+    share = _private_dir(window_chrome.private_data_dir(config))
+    themes = _private_dir(share / "themes")
+    root = _private_dir(themes / name)
+    for rel in files:
+        src = source / rel
+        dst = root / rel
+        if dst.parent != root:
+            _private_dir(dst.parent)
+        _write(dst, src.read_text(encoding="utf-8"))
+    return name
+
+
+def _write_dconf(config: Path, *, dark: bool, theme_name: str | None, inter_font: bool,
+                 env: Mapping[str, str], dconf: str,
                  run: Callable[..., subprocess.CompletedProcess]) -> Path | None:
     share = window_chrome.private_data_dir(config)
     lines = luna_appearance.base_profile(env, share)
@@ -170,18 +217,21 @@ def _write_dconf(config: Path, *, dark: bool, env: Mapping[str, str], dconf: str
     source = _private_dir(directory / "ricebowl-meridian.d")
     locks = _private_dir(source / "locks")
     scheme = "'prefer-dark'" if dark else "'prefer-light'"
+    iface_lines = [f"[{INTERFACE}]", f"color-scheme={scheme}"]
+    lock_lines = [f"/{WM_PREFS}/button-layout", f"/{INTERFACE}/color-scheme"]
+    if theme_name:
+        iface_lines.append(f"gtk-theme='{theme_name}'")
+        lock_lines.append(f"/{INTERFACE}/gtk-theme")
+    if inter_font:
+        iface_lines.append("font-name='Inter 10'")
+        lock_lines.append(f"/{INTERFACE}/font-name")
     _write(
         source / "00-ricebowl-meridian",
         f"[{WM_PREFS}]\n"
         f"button-layout='{DECORATION_LAYOUT}'\n\n"
-        f"[{INTERFACE}]\n"
-        f"color-scheme={scheme}\n",
+        + "\n".join(iface_lines) + "\n",
     )
-    _write(
-        locks / "00-ricebowl-meridian",
-        f"/{WM_PREFS}/button-layout\n"
-        f"/{INTERFACE}/color-scheme\n",
-    )
+    _write(locks / "00-ricebowl-meridian", "\n".join(lock_lines) + "\n")
     temporary = directory / ".ricebowl-meridian.tmp"
     temporary.unlink(missing_ok=True)
     run(
@@ -206,18 +256,31 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             which: Callable[[str], str | None] = shutil.which,
             run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
             ) -> dict[str, str]:
-    """Write private Meridian GTK settings.ini & dconf overlay; return env overrides.
+    """Write private Meridian GTK theme, settings.ini & dconf overlay; return env overrides.
 
-    Non-Meridian rices get ``{}`` and nothing is written.
+    Non-Meridian rices get ``{}`` and nothing is written. System cursor theme is
+    never modified, and HighContrast GTK accessibility themes always win.
     """
     if not window_chrome.uses_meridian_theme(recipe):  # type: ignore[arg-type]
         return {}
     base = base_environment(env)
     use_dark = prefers_dark(recipe, base) if dark is None else dark
+    high_contrast = base.get("GTK_THEME") in luna_appearance.HIGH_CONTRAST_THEMES
+    inter_font = prefers_inter_app_font(base)
     values: dict[str, str] = {}
+
+    theme_name: str | None = None
+    if not high_contrast:
+        try:
+            theme_name = _install_private_gtk_theme(config, dark=use_dark)
+        except OSError as error:
+            _warn(f"private Meridian GTK theme unavailable: {error}")
+        if theme_name is not None:
+            values["GTK_THEME"] = theme_name
+
     try:
         gtk_root = _private_dir(config / "meridian-gtk")
-        ini = gtk_settings_ini(dark=use_dark)
+        ini = gtk_settings_ini(dark=use_dark, theme_name=theme_name, inter_font=inter_font)
         for subdir in ("gtk-3.0", "gtk-4.0"):
             target = _private_dir(gtk_root / subdir)
             _write(target / "settings.ini", ini)
@@ -229,12 +292,53 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
     host = luna_appearance.detect(which)
     if host.qt:
         values["QT_QPA_PLATFORMTHEME"] = "gtk3"
+    elif which("qt6ct"):
+        values["QT_QPA_PLATFORMTHEME"] = "qt6ct"
     if host.dconf and "DCONF_PROFILE" not in base:
         try:
-            profile = _write_dconf(config, dark=use_dark, env=base, dconf=host.dconf, run=run)
+            profile = _write_dconf(
+                config, dark=use_dark, theme_name=theme_name, inter_font=inter_font,
+                env=base, dconf=host.dconf, run=run,
+            )
         except (OSError, subprocess.SubprocessError) as error:
             _warn(f"session dconf profile unavailable: {error}")
             profile = None
         if profile is not None:
             values["DCONF_PROFILE"] = str(profile)
     return values
+
+
+def checks(env: Mapping[str, str] | None = None,
+           which: Callable[[str], str | None] = shutil.which) -> tuple[tuple[str, str, str, str], ...]:
+    """Honest diagnostic rows for Meridian session-private app theming (M9)."""
+    source = os.environ if env is None else env
+    light_ok = all((ASSETS_THEMES / window_chrome.MERIDIAN_THEME_NAME / p).is_file()
+                   for p in ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css"))
+    dark_ok = all((ASSETS_THEMES / window_chrome.MERIDIAN_DARK_THEME_NAME / p).is_file()
+                  for p in ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css"))
+    host = luna_appearance.detect(which)
+    qt_note = (
+        f"QT_QPA_PLATFORMTHEME=gtk3 via {', '.join(host.qt)} platform plugin(s); "
+        "custom-painted Qt widgets and apps overriding palette stay unthemed."
+        if host.qt
+        else ("qt6ct available" if which("qt6ct")
+              else "No Qt gtk3/qt6ct platform theme plugin installed; Qt apps keep default style.")
+    )
+    return (
+        ("meridian_gtk", "ok" if (light_ok and dark_ok) else "missing",
+         "Meridian session GTK3/GTK4 accent overlay",
+         "Light and dark CSS overlays ready (session-private, ~/.config/gtk-* untouched)."
+         if (light_ok and dark_ok) else "Meridian GTK3/GTK4 CSS overlays are missing."),
+        ("meridian_dconf", "ok" if host.dconf else "optional",
+         "Meridian session dconf color-scheme & CSD layout",
+         "dconf available for session-private color-scheme and left CSD button-layout."
+         if host.dconf else "dconf-cli missing; GTK falls back to session settings.ini."),
+        ("meridian_qt", "ok" if (host.qt or which("qt6ct")) else "optional",
+         "Meridian Qt palette integration", qt_note),
+        ("meridian_cursor", "ok", "System cursor theme",
+         "Preserved untouched by Meridian (XCURSOR_THEME/XCURSOR_SIZE unmanaged)."),
+        ("meridian_app_font", "ok", "Application interface font",
+         "Opt-in Inter enabled via meridian-appearance.json."
+         if prefers_inter_app_font(source)
+         else "System app font preserved (shell uses Inter; O-M5 default)."),
+    )
