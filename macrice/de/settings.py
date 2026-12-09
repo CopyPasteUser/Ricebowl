@@ -1797,7 +1797,9 @@ class RiceSpiceWindow:
             self._meridian_dock_menubar()
         elif name == "about":
             self._meridian_about()
-        elif name in ("keyboard", "trackpad"):
+        elif name == "keyboard":
+            self._meridian_keyboard()
+        elif name == "trackpad":
             self._preferences("input")
         elif name == "timezone":
             self._timezone()
@@ -4209,6 +4211,55 @@ class RiceSpiceWindow:
             self._show_content()
 
         self._background(notifications.dnd_status, present)
+
+    def _meridian_keyboard(self) -> None:
+        self._text("Meridian Shortcuts", css="ricespice-section")
+        self._text(
+            "Customize shell shortcuts and apply them live to the running Meridian session.",
+            css="ricespice-note",
+        )
+        current = meridian_settings.load_shortcuts()
+        entries: dict[str, Any] = {}
+        specs = (
+            ("spotlight", "Spotlight / App Finder", ("Super_L", "W-space", "A-space")),
+            ("control_center", "Control Center", ("Control_R", "W-c", "")),
+            ("launchpad", "Launchpad", ("F4", "W-a")),
+            ("mission_control", "Mission Control", ("C-Up", "W-Up")),
+            ("notif_center", "Notification Center", ("W-n", "")),
+            ("lock_screen", "Lock Screen", ("W-C-q", "W-l")),
+        )
+        for key_id, title, presets in specs:
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            lbl = self.Gtk.Label(label=_(title))
+            lbl.set_xalign(0.0)
+            lbl.set_size_request(180, -1)
+            entry = self.Gtk.Entry()
+            entry.set_text(current.get(key_id, ""))
+            entry.set_width_chars(14)
+            entries[key_id] = entry
+            row.pack_start(lbl, False, False, 0)
+            row.pack_start(entry, False, False, 0)
+            for preset in presets:
+                btn_lbl = preset if preset else _("Off")
+                btn = self.Gtk.Button(label=btn_lbl)
+                btn.connect("clicked", lambda _b, e=entry, v=preset: e.set_text(v))
+                row.pack_start(btn, False, False, 0)
+            self.content.pack_start(row, False, False, 0)
+
+        def _save_shortcuts(_btn: Any) -> None:
+            payload = {k: e.get_text().strip() for k, e in entries.items()}
+            self._background(
+                lambda: meridian_settings.save_shortcuts(payload),
+                lambda _saved: self._state("Meridian shortcuts saved and reloaded"),
+            )
+
+        save_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        save_btn = self.Gtk.Button(label=_("Apply shortcuts"))
+        save_btn.get_style_context().add_class("suggested-action")
+        save_btn.connect("clicked", _save_shortcuts)
+        save_row.pack_start(save_btn, False, False, 0)
+        self.content.pack_start(save_row, False, False, 0)
+        self._preferences("input")
 
     def _meridian_wallpaper(self) -> None:
         self._text("Appearance", css="ricespice-section")

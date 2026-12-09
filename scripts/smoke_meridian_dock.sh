@@ -312,9 +312,9 @@ if [ -n "$CAPTURE_DIR" ]; then
     cp "$WORK/dock-menu.png" "$CAPTURE_DIR/meridian-dock-menu.png"
 fi
 # Menu for unpinned foot has rows: [0: window title, sep, 1: Keep in Dock, 2: Show in File Manager, sep, 3: Quit]
-# Menu height = 4*28 + 2*9 + 12 = 142, anchored bottom margin = surface_thickness(119) - 10 = 109 -> menu y = 768 - 109 - 142 = 517
-# Row 1 ("Keep in Dock") y = 517 + 6 + 28 + 9 + 14 = 574, x = 540
-click 540 574 1024 768
+# Menu height = 4*28 + 2*9 + 12 = 142, anchored bottom margin = surface_thickness(139) - 10 = 129 -> menu y = 768 - 129 - 142 = 497
+# Row 1 ("Keep in Dock") y = 497 + 6 + 28 + 9 + 14 = 554, x = 540
+click 540 554 1024 768
 sleep 0.4
 grep -q "desktop:foot.desktop" "$WORK/config/ricebowl/meridian-dock.json" || {
     echo "FAIL: Keep in Dock did not save desktop:foot.desktop" >&2
@@ -325,10 +325,10 @@ echo "PASS: Keep in Dock persisted foot.desktop"
 
 # Now right-click foot (now pinned as index 2; 3 pins + sep + trash -> total=234, start_x=395:
 # pin0=395..443(419), pin1=451..499(475), pin2=507..555(531), sep=563..573, trash=581..629(605))
-# and click Remove from Dock (row 1, same y=574)
+# and click Remove from Dock (row 1, same y=554)
 click --right-click 531 722 1024 768
 sleep 0.4
-click 531 574 1024 768
+click 531 554 1024 768
 sleep 0.4
 if grep -q "desktop:foot.desktop" "$WORK/config/ricebowl/meridian-dock.json"; then
     echo "FAIL: Remove from Dock did not remove desktop:foot.desktop" >&2

@@ -526,6 +526,20 @@ fn layout_report(
     .to_string())
 }
 
+/// Resolve the installed RiceBowl CLI binary without depending on `/usr/lib/ricebowl-wayland/bin`
+/// being on `PATH` (in `.deb` installs `/usr/bin/ricebowl-wayland-app` is always on `PATH`).
+fn ricebowl_cli_program() -> &'static str {
+    for candidate in [
+        "/usr/bin/ricebowl-wayland-app",
+        "/usr/lib/ricebowl-wayland/bin/ricebowl",
+    ] {
+        if std::path::Path::new(candidate).is_file() {
+            return candidate;
+        }
+    }
+    "ricebowl"
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // Explicit test entrypoint for CI and packagers; no Wayland connection.
@@ -873,6 +887,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let text_input_manager: Option<ZwpTextInputManagerV3> = globals.bind(&qh, 1..=2, ()).ok();
     // LX4/P0-1: the native XP Luna shell (Start, taskbar, desktop, popups,
     // dialogs) renders at the preferred buffer scale; other rices stay 1:1.
+    let meridian_hidpi = recipe.has(Feature::MeridianMenubar) || recipe.has(Feature::MeridianDock);
     let start_native = recipe
         .menu
         .as_ref()
@@ -1361,7 +1376,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         primary_output_handoff: output_handoff::PrimaryOutputHandoff::default(),
         toplevel_manager,
         surface_scales: surface_scale::SurfaceScales::new(
-            start_native,
+            start_native || meridian_hidpi,
             fractional_manager.clone(),
             viewporter.clone(),
             qh.clone(),
@@ -1372,6 +1387,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         trace_frames: std::env::var("RICEBOWL_DE_TRACE_FRAMES").as_deref() == Ok("1"),
         ready_fd,
         tasks: Vec::new(),
+        last_active_toplevel: None,
         show_desktop: window_lifecycle::ShowDesktop::default(),
         taskbar_actions: window_lifecycle::TaskbarWindowActions::default(),
         luna_options,
@@ -2985,6 +3001,9 @@ struct RicePlate {
     trace_frames: bool,
     ready_fd: Option<std::fs::File>,
     tasks: Vec<Task>,
+    /// Last focused non-minimized toplevel so Meridian Menu Bar actions (Close Window,
+    /// Zoom, Bring All to Front) stay enabled after the menu bar takes focus.
+    last_active_toplevel: Option<ZwlrForeignToplevelHandleV1>,
     // Only windows actually minimized by Show Desktop are restored.
     show_desktop: window_lifecycle::ShowDesktop<ZwlrForeignToplevelHandleV1>,
     taskbar_actions: window_lifecycle::TaskbarWindowActions<ZwlrForeignToplevelHandleV1>,
@@ -6121,12 +6140,23 @@ impl RicePlate {
 
     // ---- Meridian top menu bar (Phase M4) ----------------------------------
 
-    fn meridian_active_app_context(&self) -> meridian_menubar::ActiveAppContext {
-        let focused = self
-            .tasks
+    fn meridian_target_task(&self) -> Option<(usize, &Task)> {
+        self.tasks
             .iter()
             .enumerate()
-            .find(|(_, t)| t.active && !t.minimized);
+            .find(|(_, t)| t.active && !t.minimized)
+            .or_else(|| {
+                let handle = self.last_active_toplevel.as_ref()?;
+                self.tasks
+                    .iter()
+                    .enumerate()
+                    .find(|(_, t)| &t.handle == handle && !t.minimized)
+            })
+            .or_else(|| self.tasks.iter().enumerate().find(|(_, t)| !t.minimized))
+    }
+
+    fn meridian_active_app_context(&self) -> meridian_menubar::ActiveAppContext {
+        let focused = self.meridian_target_task();
         let any_minimized = self.tasks.iter().any(|t| t.minimized);
         let Some((_, focused_task)) = focused else {
             let visible_any = self.tasks.iter().filter(|t| !t.minimized).count();
@@ -6499,7 +6529,14 @@ impl RicePlate {
                 self.open_meridian_modal(meridian_menubar::MeridianModal::AboutComputer(info), qh);
             }
             MenuAction::SystemSettings => {
-                self.activate_action("settings", qh);
+                self.watch_helper(
+                    osd::Failure::Settings,
+                    Some(HELPER_START_WINDOW),
+                    Command::new(ricebowl_cli_program())
+                        .args(["de", "settings", "--meridian"])
+                        .spawn(),
+                    "open meridian settings",
+                );
             }
             MenuAction::ForceQuit => {
                 let apps = self.force_quit_entries();
@@ -6604,17 +6641,17 @@ impl RicePlate {
                 }
             }
             MenuAction::CloseWindow => {
-                if let Some(task) = self.tasks.iter().find(|t| t.active && !t.minimized) {
+                if let Some((_, task)) = self.meridian_target_task() {
                     task.handle.close();
                 }
             }
             MenuAction::MinimizeWindow => {
-                if let Some(task) = self.tasks.iter().find(|t| t.active && !t.minimized) {
+                if let Some((_, task)) = self.meridian_target_task() {
                     task.handle.set_minimized();
                 }
             }
             MenuAction::ZoomWindow => {
-                if let Some(task) = self.tasks.iter().find(|t| t.active && !t.minimized) {
+                if let Some((_, task)) = self.meridian_target_task() {
                     if task.maximized {
                         task.handle.unset_maximized();
                     } else {
@@ -7405,8 +7442,8 @@ impl RicePlate {
                 self.watch_helper(
                     osd::Failure::Settings,
                     Some(HELPER_START_WINDOW),
-                    Command::new("ricebowl")
-                        .args(["de", "settings", "--page", page])
+                    Command::new(ricebowl_cli_program())
+                        .args(["de", "settings", "--meridian", "--page", page])
                         .spawn(),
                     "open meridian settings page",
                 );
@@ -7860,11 +7897,14 @@ impl RicePlate {
                 }
             }
             (MenuTarget::EmptyDesktop, MenuItem::ChangeDesktopBackground) => {
-                let mut cmd = Command::new("ricebowl");
-                cmd.args(["de", "settings", "--meridian", "--page", "wallpaper"]);
-                if let Ok(child) = cmd.spawn() {
-                    self.file_launches.push(child);
-                }
+                self.watch_helper(
+                    osd::Failure::Settings,
+                    Some(HELPER_START_WINDOW),
+                    Command::new(ricebowl_cli_program())
+                        .args(["de", "settings", "--meridian", "--page", "wallpaper"])
+                        .spawn(),
+                    "open meridian wallpaper settings",
+                );
             }
             (MenuTarget::EmptyDesktop, MenuItem::GetInfo) => {
                 let loc = self
@@ -8387,6 +8427,8 @@ impl RicePlate {
                 | luna_desktop_ipc::Request::MissionControl
                 | luna_desktop_ipc::Request::Spotlight
                 | luna_desktop_ipc::Request::Launchpad
+                | luna_desktop_ipc::Request::ControlCenter
+                | luna_desktop_ipc::Request::NotifCenter
         ) {
             if self.recipe.has(Feature::MeridianMenubar) || self.recipe.has(Feature::MeridianDock) {
                 use luna_desktop_ipc::Request as Req;
@@ -8424,6 +8466,11 @@ impl RicePlate {
                     Req::MissionControl => self.toggle_mission_control(qh),
                     Req::Spotlight => self.toggle_spotlight(qh),
                     Req::Launchpad => self.toggle_launchpad(qh),
+                    Req::ControlCenter => {
+                        let source = self.layer.wl_surface().clone();
+                        self.toggle_control_center(&source, None, qh);
+                    }
+                    Req::NotifCenter => self.toggle_notif_drawer(None, qh),
                     Req::NewFolder
                         if self.recipe.has(Feature::MeridianDesktop)
                             && std::env::var("RICEBOWL_DE_NESTED").as_deref() != Ok("1") =>
@@ -8454,7 +8501,9 @@ impl RicePlate {
             | Request::ForceQuit
             | Request::MissionControl
             | Request::Spotlight
-            | Request::Launchpad => {}
+            | Request::Launchpad
+            | Request::ControlCenter
+            | Request::NotifCenter => {}
             Request::Arrange => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
             }
@@ -13661,7 +13710,7 @@ impl RicePlate {
                     return;
                 }
             },
-            "settings" => ("ricebowl", vec!["de", "settings"]),
+            "settings" => (ricebowl_cli_program(), vec!["de", "settings"]),
             // Strict, fixed argv: opens only the GTK browser, no watcher.
             "clip-history" => ("ricebowl", vec!["de", "clip", "--clip-op", "gui"]),
             "lock" => ("ricebowl", vec!["de", "lock"]),
@@ -16618,8 +16667,12 @@ impl RicePlate {
                 self.settings_pid = None;
             }
         }
-        let mut command = Command::new("ricebowl");
-        command.args(["de", "settings", "--luna"]);
+        let mut command = Command::new(ricebowl_cli_program());
+        if self.recipe.has(Feature::MeridianMenubar) || self.recipe.has(Feature::MeridianDock) {
+            command.args(["de", "settings", "--meridian"]);
+        } else {
+            command.args(["de", "settings", "--luna"]);
+        }
         if page != "home" {
             command.args(["--page", page]);
         }
@@ -17155,6 +17208,46 @@ impl RicePlate {
             .any(|l| is(&l.surface))
         {
             self.redraw_tray_popup();
+        } else if let Some((extra_idx, mirror_idx)) = self.find_extra_bar_surface(surface) {
+            self.redraw_extra_bar(extra_idx, mirror_idx, qh);
+        } else if self.control_center.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_control_center();
+        } else if self
+            .menubar_dropdown
+            .as_ref()
+            .is_some_and(|l| is(&l.surface))
+        {
+            self.redraw_meridian_menubar_dropdown();
+        } else if self.dock_menu.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_meridian_dock_menu();
+        } else if self.spotlight.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_spotlight();
+        } else if self.launchpad.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_launchpad();
+        } else if self.notif_drawer.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_notif_drawer();
+        } else if self
+            .meridian_desktop_menu
+            .as_ref()
+            .is_some_and(|l| is(&l.surface))
+        {
+            self.redraw_meridian_desktop_menu();
+        } else if self
+            .meridian_info_sheet
+            .as_ref()
+            .is_some_and(|l| is(&l.surface))
+        {
+            self.redraw_meridian_info_sheet();
+        } else if self.meridian_modal.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_meridian_modal();
+        } else if self.app_switcher.as_ref().is_some_and(|l| is(&l.surface)) {
+            self.redraw_app_switcher();
+        } else if self
+            .mission_control
+            .as_ref()
+            .is_some_and(|l| is(&l.surface))
+        {
+            self.redraw_mission_control();
         }
     }
 
@@ -28388,6 +28481,9 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                     task.maximized = window_state.maximized;
                     task.state_seen = true;
                     application_activated = window_state.active;
+                    if window_state.active && !window_state.minimized {
+                        state.last_active_toplevel = Some(proxy.clone());
+                    }
                 }
                 zwlr_foreign_toplevel_handle_v1::Event::Done => {
                     task.ready = true;

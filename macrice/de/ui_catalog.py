@@ -27,6 +27,7 @@ _SAME = frozenset({
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
     "Input", "Audio", "Display", "Desktop", "Updates", "E-Mail", "Sound", "Pause", "IBus",
     "Ethernet", "VPN", "WireGuard", "Hardware", "Dock", "System", "Trackpad", "Kernel", "Linux",
+    "Launchpad", "Mission Control",
 })
 
 GERMAN: dict[str, str] = {
@@ -1061,6 +1062,16 @@ GERMAN: dict[str, str] = {
         "Erscheinungsbild muss system, light oder dark sein",
     "Unsupported hot-corner action: {}":
         "Nicht unterstützte aktive Ecke: {}",
+    "Meridian Shortcuts": "Meridian-Tastenkürzel",
+    "Customize shell shortcuts and apply them live to the running Meridian session.":
+        "Shell-Tastenkürzel anpassen und sofort in der laufenden Meridian-Sitzung übernehmen.",
+    "Spotlight / App Finder": "Spotlight / App-Suche",
+    "Control Center": "Kontrollzentrum",
+    "Notification Center": "Mitteilungszentrale",
+    "Apply shortcuts": "Tastenkürzel übernehmen",
+    "Meridian shortcuts saved and reloaded":
+        "Meridian-Tastenkürzel gespeichert und neu geladen",
+    "Invalid shortcut key: {}": "Ungültige Tastenkombination: {}",
 }
 
 # What the service layers (settings_backend, hardware_status, ...) report; see the module.
@@ -1072,6 +1083,7 @@ GERMAN.update(GERMAN_BACKEND)
 # desktop-entry keys, toolkit names and internal integrity errors.
 NOT_UI = NOT_UI_BACKEND | frozenset({
     "Gtk", "HasAccelerometer", "Gdk", "Chrome", "Classic", "Meridian", "Monospace", "Sans", "Serif", "Campus-WiFi",
+    "W-space", "A-space", "W-c", "W-a", "C-Up", "W-Up", "W-n", "W-C-q", "W-l",
     "TryExec", "Type", "Exec", "Hidden", "MimeType", "Categories", "TerminalEmulator",
     "Name", "Application", "LoginResult({}, {})", "RiceSpice",
     "Invalid saved monitor count", "Invalid saved monitor entry", "Invalid saved monitor JSON",

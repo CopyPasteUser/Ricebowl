@@ -102,10 +102,10 @@ impl DockPrefs {
     }
 
     /// Logical thickness of the dock layer surface (accommodating magnified
-    /// tiles + launch bounce without shifting tiled/maximized windows).
+    /// tiles, launch bounce, and floating hover tooltip pill without shifting windows).
     pub fn surface_thickness(&self) -> u32 {
         let max_tile = (self.tile_size as f64 * self.effective_scale()).ceil() as u32;
-        max_tile + PILL_PAD_CROSS * 2 + EDGE_MARGIN + DOT_BAND + 12
+        max_tile + PILL_PAD_CROSS * 2 + EDGE_MARGIN + DOT_BAND + 32
     }
 
     /// Logical exclusive zone reserved from maximized windows (`0` when auto-hiding).
@@ -597,6 +597,7 @@ pub struct DockLayout {
     pub pill: Rect,
     pub items: Vec<PlacedEntry>,
     pub position: DockPosition,
+    pub hovered_entry: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -795,10 +796,18 @@ pub fn compute_layout(
         pos = pos.saturating_add(sz + gap);
     }
 
+    let hovered_entry = pointer.and_then(|(px, py)| {
+        items.iter().find_map(|item| {
+            (!matches!(entries.get(item.entry_index), Some(DockEntry::Separator))
+                && item.rect.contains(px, py))
+            .then_some(item.entry_index)
+        })
+    });
     DockLayout {
         pill,
         items,
         position: prefs.position,
+        hovered_entry,
     }
 }
 
@@ -1161,7 +1170,22 @@ pub fn paint_dock(
 
     let p = layout.pill;
     let r = pill_r.min(p.w / 2).min(p.h / 2);
+    let dark_mode = ((dock_bg >> 16) & 0xff) < 0x80;
     if p.w > 4 && p.h > 4 {
+        // Soft multi-layer drop shadow under the floating glass pill.
+        if p.x >= 2 && p.y + p.h + 3 <= height {
+            raster::fill_rounded_rect(
+                canvas,
+                width,
+                height,
+                p.x.saturating_sub(2),
+                p.y + 2,
+                (p.w + 4).min(width.saturating_sub(p.x.saturating_sub(2))),
+                (p.h + 1).min(height.saturating_sub(p.y + 2)),
+                r.saturating_add(2),
+                0x2600_0000,
+            );
+        }
         raster::fill_rounded_rect(
             canvas,
             width,
@@ -1171,7 +1195,7 @@ pub fn paint_dock(
             p.w,
             p.h,
             r,
-            premultiply(dock_border, 0xd8),
+            premultiply(dock_border, if dark_mode { 0xe6 } else { 0xdc }),
         );
         raster::fill_rounded_rect(
             canvas,
@@ -1182,8 +1206,25 @@ pub fn paint_dock(
             p.w.saturating_sub(2),
             p.h.saturating_sub(2),
             r.saturating_sub(1),
-            premultiply(dock_bg, 0xe4),
+            premultiply(dock_bg, if dark_mode { 0xd8 } else { 0xd4 }),
         );
+        // Subtle 1 px top specular glass highlight inside the dock pill.
+        if p.w > r * 2 + 4 {
+            raster::fill_rect(
+                canvas,
+                width,
+                height,
+                p.x + r,
+                p.y + 1,
+                p.w.saturating_sub(r * 2),
+                1,
+                if dark_mode {
+                    0x2a_ff_ff_ff
+                } else {
+                    0x66_ff_ff_ff
+                },
+            );
+        }
     }
 
     let scale120 = raster::paint_scale();
@@ -1376,111 +1417,131 @@ pub fn paint_dock(
             DockEntry::Trash { full } => {
                 let rect = placed.rect;
                 let tr = tile_r.min(rect.w / 2).min(rect.h / 2);
-                raster::fill_rounded_rect(
-                    canvas,
-                    width,
-                    height,
-                    rect.x,
-                    rect.y,
-                    rect.w,
-                    rect.h,
-                    tr,
-                    surface_border,
-                );
-                raster::fill_rounded_rect(
-                    canvas,
-                    width,
-                    height,
-                    rect.x + 1,
-                    rect.y + 1,
-                    rect.w.saturating_sub(2),
-                    rect.h.saturating_sub(2),
-                    tr.saturating_sub(1),
-                    surface_bg,
-                );
-                // Clean geometric basket with empty vs full paper contents.
-                let bw = (rect.w * 56 / 100).max(14);
-                let bh = (rect.h * 54 / 100).max(14);
-                let bx = rect.x + (rect.w - bw) / 2;
-                let by = rect.y + (rect.h - bh) / 2 + 2;
-                if *full {
-                    // Visible crumpled paper sheet peeking above the rim.
+                let phys_rect = raster::scaled_rect(rect.x, rect.y, rect.w, rect.h);
+                let icon_size = phys_rect.2.clamp(16, 128);
+                let trash_icon_name = if *full {
+                    "user-trash-full"
+                } else {
+                    "user-trash"
+                };
+                if let Some(bmp) = app_icons::sized_bitmap(trash_icon_name, icon_size) {
+                    raster::blit_rgba_px(
+                        canvas,
+                        (buf_w, buf_h),
+                        phys_rect,
+                        (bmp.size, bmp.size),
+                        |x, y| {
+                            let idx = ((y * bmp.size + x) * 4) as usize;
+                            [
+                                bmp.rgba[idx],
+                                bmp.rgba[idx + 1],
+                                bmp.rgba[idx + 2],
+                                bmp.rgba[idx + 3],
+                            ]
+                        },
+                    );
+                } else {
                     raster::fill_rounded_rect(
                         canvas,
                         width,
                         height,
-                        bx + 3,
-                        by.saturating_sub(5),
-                        bw.saturating_sub(6),
-                        8,
+                        rect.x,
+                        rect.y,
+                        rect.w,
+                        rect.h,
+                        tr,
+                        surface_border,
+                    );
+                    raster::fill_rounded_rect(
+                        canvas,
+                        width,
+                        height,
+                        rect.x + 1,
+                        rect.y + 1,
+                        rect.w.saturating_sub(2),
+                        rect.h.saturating_sub(2),
+                        tr.saturating_sub(1),
+                        surface_bg,
+                    );
+                    // Clean geometric basket with empty vs full paper contents.
+                    let bw = (rect.w * 56 / 100).max(14);
+                    let bh = (rect.h * 54 / 100).max(14);
+                    let bx = rect.x + (rect.w - bw) / 2;
+                    let by = rect.y + (rect.h - bh) / 2 + 2;
+                    if *full {
+                        raster::fill_rounded_rect(
+                            canvas,
+                            width,
+                            height,
+                            bx + 3,
+                            by.saturating_sub(5),
+                            bw.saturating_sub(6),
+                            8,
+                            3,
+                            0xffff_fdf4,
+                        );
+                        raster::fill_rounded_rect(
+                            canvas,
+                            width,
+                            height,
+                            bx + 5,
+                            by.saturating_sub(3),
+                            bw.saturating_sub(10),
+                            5,
+                            2,
+                            0xffdc_e5f2,
+                        );
+                    }
+                    raster::fill_rounded_rect(
+                        canvas,
+                        width,
+                        height,
+                        bx.saturating_sub(2),
+                        by,
+                        bw + 4,
                         3,
-                        0xffff_fdf4,
-                    );
-                    raster::fill_rounded_rect(
-                        canvas,
-                        width,
-                        height,
-                        bx + 5,
-                        by.saturating_sub(3),
-                        bw.saturating_sub(10),
-                        5,
-                        2,
-                        0xffdc_e5f2,
-                    );
-                }
-                // Lid bar
-                raster::fill_rounded_rect(
-                    canvas,
-                    width,
-                    height,
-                    bx.saturating_sub(2),
-                    by,
-                    bw + 4,
-                    3,
-                    1,
-                    fg,
-                );
-                // Basket body
-                let body_fill = if *full { 0xff9a_a6b8 } else { surface_border };
-                raster::fill_rounded_rect(
-                    canvas,
-                    width,
-                    height,
-                    bx + 1,
-                    by + 4,
-                    bw.saturating_sub(2),
-                    bh.saturating_sub(4),
-                    3,
-                    body_fill,
-                );
-                if *full {
-                    // Inner fill accent stripe distinguishing full state clearly.
-                    raster::fill_rect(
-                        canvas,
-                        width,
-                        height,
-                        bx + 4,
-                        by + 7,
-                        bw.saturating_sub(8),
-                        bh.saturating_sub(10),
-                        0xffdc_e5f2,
-                    );
-                }
-                // Vertical ribs
-                let rib_y = by + 7;
-                let rib_h = bh.saturating_sub(10);
-                if rib_h > 2 {
-                    raster::fill_rect(canvas, width, height, bx + bw / 3, rib_y, 2, rib_h, fg);
-                    raster::fill_rect(
-                        canvas,
-                        width,
-                        height,
-                        bx + (bw * 2) / 3,
-                        rib_y,
-                        2,
-                        rib_h,
+                        1,
                         fg,
                     );
+                    let body_fill = if *full { 0xff9a_a6b8 } else { surface_border };
+                    raster::fill_rounded_rect(
+                        canvas,
+                        width,
+                        height,
+                        bx + 1,
+                        by + 4,
+                        bw.saturating_sub(2),
+                        bh.saturating_sub(4),
+                        3,
+                        body_fill,
+                    );
+                    if *full {
+                        raster::fill_rect(
+                            canvas,
+                            width,
+                            height,
+                            bx + 4,
+                            by + 7,
+                            bw.saturating_sub(8),
+                            bh.saturating_sub(10),
+                            0xffdc_e5f2,
+                        );
+                    }
+                    let rib_y = by + 7;
+                    let rib_h = bh.saturating_sub(10);
+                    if rib_h > 2 {
+                        raster::fill_rect(canvas, width, height, bx + bw / 3, rib_y, 2, rib_h, fg);
+                        raster::fill_rect(
+                            canvas,
+                            width,
+                            height,
+                            bx + (bw * 2) / 3,
+                            rib_y,
+                            2,
+                            rib_h,
+                            fg,
+                        );
+                    }
                 }
                 if focused_entry == Some(placed.entry_index) {
                     raster::fill_rect(canvas, width, height, rect.x, rect.y, rect.w, 2, accent);
@@ -1504,6 +1565,66 @@ pub fn paint_dock(
                         2,
                         rect.h,
                         accent,
+                    );
+                }
+            }
+        }
+    }
+
+    // Floating macOS-style hover tooltip pill above the hovered Dock icon (bottom edge).
+    if layout.position == DockPosition::Bottom {
+        if let Some(hovered_idx) = layout.hovered_entry {
+            if let (Some(entry), Some(placed)) = (
+                entries.get(hovered_idx),
+                layout.items.iter().find(|i| i.entry_index == hovered_idx),
+            ) {
+                let label = match entry {
+                    DockEntry::App(app) => Some(app.label.as_str()),
+                    DockEntry::Trash { .. } => Some(ui_language::t("Trash")),
+                    DockEntry::Separator => None,
+                };
+                if let Some(text) = label {
+                    let fitted = crate::text_render::fit_rice_text(text, 180, style);
+                    let tw = crate::text_render::rice_text_width(&fitted, style);
+                    let pill_w = (tw + 20).min(width.saturating_sub(8));
+                    let pill_h = 22_u32;
+                    let cx = placed.rect.x + placed.rect.w / 2;
+                    let tx = cx
+                        .saturating_sub(pill_w / 2)
+                        .min(width.saturating_sub(pill_w + 4))
+                        .max(4);
+                    let ty = placed.rect.y.saturating_sub(pill_h + 6).max(2);
+                    raster::fill_rounded_rect(
+                        canvas,
+                        width,
+                        height,
+                        tx,
+                        ty,
+                        pill_w,
+                        pill_h,
+                        8,
+                        premultiply(surface_border, 0xe8),
+                    );
+                    raster::fill_rounded_rect(
+                        canvas,
+                        width,
+                        height,
+                        tx + 1,
+                        ty + 1,
+                        pill_w.saturating_sub(2),
+                        pill_h.saturating_sub(2),
+                        7,
+                        premultiply(surface_bg, 0xf2),
+                    );
+                    crate::text_render::draw_rice_text(
+                        canvas,
+                        width,
+                        height,
+                        tx + (pill_w.saturating_sub(tw)) / 2,
+                        ty + (pill_h.saturating_sub(12)) / 2,
+                        &fitted,
+                        fg,
+                        style,
                     );
                 }
             }

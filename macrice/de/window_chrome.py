@@ -365,6 +365,12 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
     return ET.tostring(root, encoding="unicode")
 
 
+def _ricebowl_cli() -> str:
+    if Path("/usr/bin/ricebowl-wayland-app").is_file():
+        return "/usr/bin/ricebowl-wayland-app"
+    return "ricebowl"
+
+
 # M5-1 Meridian shell shortcuts (Super as Cmd, labwc 0.7.x compatible).
 # Never emitted for XP Luna or Classic profiles (Gate G-LUNA).
 MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
@@ -372,6 +378,7 @@ MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
     ("C-F2", "riceplate-native --desktop-command focus-menubar"),
     ("F10", "riceplate-native --desktop-command focus-menubar"),
     ("W-space", "riceplate-native --desktop-command spotlight"),
+    ("Control_R", "riceplate-native --desktop-command control-center"),
     ("W-Tab", "riceplate-native --desktop-command app-switcher"),
     ("W-grave", "riceplate-native --desktop-command next-app-window"),
     ("W-q", "riceplate-native --desktop-command quit-app"),
@@ -396,15 +403,56 @@ MERIDIAN_LABWC_KEYBINDS: tuple[tuple[str, str, dict[str, str]], ...] = (
 )
 
 
-def _apply_meridian_keybinds(keyboard: ET.Element) -> None:
-    """Insert or replace Meridian M5 keybinds inside ``<keyboard>``."""
-    owned_keys = {k for k, _ in MERIDIAN_EXECUTE_KEYBINDS} | {
-        k for k, _, _ in MERIDIAN_LABWC_KEYBINDS
-    }
+def _meridian_execute_keybinds(env: Mapping[str, str] | None = None) -> list[tuple[str, str]]:
+    """Build Meridian execute keybinds honoring owner overrides in meridian-shortcuts.json."""
+    from . import meridian_settings
+
+    custom = meridian_settings.load_shortcuts(env)
+    cli = _ricebowl_cli()
+    binds: list[tuple[str, str]] = [
+        ("C-F3", "riceplate-native --desktop-command focus-dock"),
+        ("C-F2", "riceplate-native --desktop-command focus-menubar"),
+        ("F10", "riceplate-native --desktop-command focus-menubar"),
+        ("W-Tab", "riceplate-native --desktop-command app-switcher"),
+        ("W-grave", "riceplate-native --desktop-command next-app-window"),
+        ("W-q", "riceplate-native --desktop-command quit-app"),
+        ("W-h", "riceplate-native --desktop-command hide-app"),
+        ("W-A-Escape", "riceplate-native --desktop-command force-quit"),
+        ("W-S-3", f"{cli} de screenshot"),
+        ("W-S-4", f"{cli} de screenshot --window"),
+    ]
+    configurable = (
+        ("spotlight", "riceplate-native --desktop-command spotlight"),
+        ("control_center", "riceplate-native --desktop-command control-center"),
+        ("launchpad", "riceplate-native --desktop-command launchpad"),
+        ("mission_control", "riceplate-native --desktop-command mission-control"),
+        ("notif_center", "riceplate-native --desktop-command notif-center"),
+        ("lock_screen", f"{cli} de lock"),
+    )
+    for slot, cmd in configurable:
+        key = custom.get(slot, "").strip()
+        if key:
+            binds.append((key, cmd))
+    return binds
+
+
+def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None = None) -> None:
+    """Insert or replace Meridian M5/M12 keybinds inside ``<keyboard>``."""
+    execute_binds = _meridian_execute_keybinds(env)
+    managed_cmds = {cmd for _, cmd in execute_binds} | {cmd for _, cmd in MERIDIAN_EXECUTE_KEYBINDS}
+    owned_keys = (
+        {k for k, _ in execute_binds}
+        | {k for k, _ in MERIDIAN_EXECUTE_KEYBINDS}
+        | {k for k, _, _ in MERIDIAN_LABWC_KEYBINDS}
+    )
     for existing in list(keyboard):
-        if existing.tag == "keybind" and existing.get("key") in owned_keys:
+        if existing.tag != "keybind":
+            continue
+        cmd_el = existing.find("./action[@name='Execute']/command")
+        cmd_text = cmd_el.text.strip() if (cmd_el is not None and cmd_el.text) else ""
+        if existing.get("key") in owned_keys or cmd_text in managed_cmds:
             keyboard.remove(existing)
-    for key, cmd in MERIDIAN_EXECUTE_KEYBINDS:
+    for key, cmd in execute_binds:
         kb = ET.SubElement(keyboard, "keybind", key=key)
         action = ET.SubElement(kb, "action", name="Execute")
         ET.SubElement(action, "command").text = cmd

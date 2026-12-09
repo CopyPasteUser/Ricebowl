@@ -102,8 +102,8 @@ fn active_profile() -> ThemeProfile {
     THEME_PROFILE.with(|slot| *slot.borrow())
 }
 
-/// Largest physical edge a task icon is cached at (4x of 16 px).
-const SIZED_MAX: u32 = 64;
+/// Largest physical edge a task/dock icon is cached at (supports magnified HiDPI dock tiles).
+const SIZED_MAX: u32 = 128;
 const SIZED_CACHE_LIMIT: usize = 64;
 
 /// Cached icon for a toplevel `app_id`; never fails (generic fallback).

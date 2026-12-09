@@ -485,7 +485,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/accessories-calculator.svg",
@@ -508,7 +508,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/accessories-text-editor.svg",
@@ -530,7 +530,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/image-viewer.svg",
@@ -548,7 +548,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/mail-client.svg",
@@ -566,7 +566,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/multimedia-audio-player.svg",
@@ -584,7 +584,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/office-calendar.svg",
@@ -602,7 +602,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/preferences-system.svg",
@@ -625,7 +625,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/system-file-manager.svg",
@@ -643,14 +643,15 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
-    "tests/test_frutiger_aero.py"
+    "tests/test_frutiger_aero.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/utilities-terminal.svg",
@@ -666,14 +667,15 @@
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/view-app-grid.svg",
@@ -691,7 +693,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/web-browser.svg",
@@ -717,7 +719,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/devices/drive-removable-media.svg",
@@ -735,7 +737,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/places/folder.svg",
@@ -754,6 +756,7 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py",
     "tests/test_win7_aero.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -761,7 +764,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/places/user-trash-full.svg",
@@ -779,7 +782,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/places/user-trash.svg",
@@ -802,7 +805,7 @@
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "3a6597dc 2026-12-09"
   },
   {
    "path": "assets/icons/RiceHub-Aero/index.theme",
@@ -1118,7 +1121,8 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
-    "tests/test_frutiger_aero.py"
+    "tests/test_frutiger_aero.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -1141,7 +1145,8 @@
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -1587,6 +1592,7 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py",
     "tests/test_win7_aero.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -1886,7 +1892,8 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
-    "tests/test_frutiger_aero.py"
+    "tests/test_frutiger_aero.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -1909,7 +1916,8 @@
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -2149,6 +2157,7 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py",
     "tests/test_win7_aero.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -2500,7 +2509,8 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
-    "tests/test_frutiger_aero.py"
+    "tests/test_frutiger_aero.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -2555,7 +2565,8 @@
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -2795,6 +2806,7 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py",
     "tests/test_win7_aero.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -3115,7 +3127,8 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
-    "tests/test_frutiger_aero.py"
+    "tests/test_frutiger_aero.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -3138,7 +3151,8 @@
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -3378,6 +3392,7 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py",
     "tests/test_win7_aero.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -7969,7 +7984,8 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
-    "tests/test_frutiger_aero.py"
+    "tests/test_frutiger_aero.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -8056,7 +8072,8 @@
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -8296,6 +8313,7 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py",
     "tests/test_win7_aero.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -8573,7 +8591,8 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
-    "tests/test_frutiger_aero.py"
+    "tests/test_frutiger_aero.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -8596,7 +8615,8 @@
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
-    "scripts/ricebowl_artwork.py"
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -8693,6 +8713,7 @@
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py",
     "tests/test_win7_aero.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -10893,8 +10914,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/gtk-3.0/gtk.css",
-   "sha256": "a368dd43b09a41e4d990df358ec25d5567565dc23f47f72f111fe3ae63a2e943",
-   "size": 1180,
+   "sha256": "596b7167c8354acf18ccc2073bd3a00ad081b3cf8292394df9fba0864cd80804",
+   "size": 1744,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, dark)"
@@ -10909,8 +10930,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/gtk-4.0/gtk.css",
-   "sha256": "fd9b7fde00fd3c10a09a0493fe23e1d962bd79e86872038045e71701f5e35b1f",
-   "size": 982,
+   "sha256": "3ef5949dac4d57df73b597f66a4985d6d9daa20d9e5d31bc065e17c53ab2fd86",
+   "size": 1504,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, dark)"
@@ -11328,8 +11349,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/gtk-3.0/gtk.css",
-   "sha256": "af985e8feb303c996201dadb075ed17487232d68b728822eb5720ba974a98b72",
-   "size": 1176,
+   "sha256": "564cd57ad9f8176624d17d0ab409b0520985a4da27d3485dc81f4d8969c2a026",
+   "size": 1740,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, light)"
@@ -11344,8 +11365,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/gtk-4.0/gtk.css",
-   "sha256": "5c83e7690ae5b429f63e731de33fabc1be74163d22a870642f5b9aef62b7ba14",
-   "size": 983,
+   "sha256": "754dccf5ed4252d827cde7a8357747f4814b9164ef6dfed91bcccc61e33d40ae",
+   "size": 1505,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, light)"

@@ -377,3 +377,91 @@ def about_info(env: Mapping[str, str] | None = None) -> list[tuple[str, str]]:
         ("Desktop Session", source.get("XDG_SESSION_TYPE", "unknown")),
         ("Active Rice", running),
     ]
+
+
+DEFAULT_SHORTCUTS: dict[str, str] = {
+    "spotlight": "W-space",
+    "control_center": "Control_R",
+    "launchpad": "F4",
+    "mission_control": "C-Up",
+    "notif_center": "",
+    "lock_screen": "W-C-q",
+}
+_SHORTCUT_KEY_ALLOWED = set(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_+"
+)
+
+
+def _valid_shortcut(value: object) -> bool:
+    if not isinstance(value, str) or len(value) > 40:
+        return False
+    return all(ch in _SHORTCUT_KEY_ALLOWED for ch in value)
+
+
+def load_shortcuts(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Read owner-private Meridian shortcuts override (`meridian-shortcuts.json`)."""
+    result = dict(DEFAULT_SHORTCUTS)
+    cfg = _config_dir(env)
+    if cfg is None:
+        return result
+    data = _read_private_json(cfg / "meridian-shortcuts.json")
+    if data is None:
+        return result
+    for key in DEFAULT_SHORTCUTS:
+        val = data.get(key)
+        if _valid_shortcut(val):
+            result[key] = str(val)
+    return result
+
+
+def save_shortcuts(shortcuts: Mapping[str, str], env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Save owner-private Meridian shortcuts and reconfigure the active labwc session if running."""
+    cfg = _config_dir(env)
+    if cfg is None:
+        raise RuntimeError("Owner-private RiceBowl config directory is unavailable")
+    merged = load_shortcuts(env)
+    for key in DEFAULT_SHORTCUTS:
+        if key in shortcuts:
+            val = str(shortcuts[key]).strip()
+            if not _valid_shortcut(val):
+                raise ValueError(f"Invalid shortcut key: {val}")
+            merged[key] = val
+    _write_private_json(cfg / "meridian-shortcuts.json", {"version": 1, **merged})
+    apply_shortcuts_live(env)
+    return merged
+
+
+def apply_shortcuts_live(env: Mapping[str, str] | None = None) -> bool:
+    """Update the running Meridian session's private rc.xml and call `labwc --reconfigure`."""
+    import shutil
+    import subprocess
+    import xml.etree.ElementTree as ET
+    from . import window_chrome
+
+    source = os.environ if env is None else env
+    raw_dir = source.get("RICEBOWL_DE_SESSION_CONFIG", "")
+    if not raw_dir:
+        return False
+    cfg_dir = Path(raw_dir)
+    rc_path = cfg_dir / "rc.xml"
+    if not cfg_dir.is_absolute() or not cfg_dir.name.startswith("ricebowl-labwc-") or not rc_path.is_file():
+        return False
+    try:
+        root = ET.fromstring(rc_path.read_text(encoding="utf-8"))
+        keyboard = root.find("keyboard")
+        if keyboard is None:
+            keyboard = ET.SubElement(root, "keyboard")
+        window_chrome._apply_meridian_keybinds(keyboard, env=source)
+        text = ET.tostring(root, encoding="unicode")
+        tmp = rc_path.with_name(".rc.xml.tmp")
+        tmp.unlink(missing_ok=True)
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, rc_path)
+        labwc = shutil.which("labwc")
+        if labwc:
+            subprocess.run([labwc, "--reconfigure"], check=False, timeout=5,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except (OSError, ET.ParseError, subprocess.SubprocessError):
+        return False

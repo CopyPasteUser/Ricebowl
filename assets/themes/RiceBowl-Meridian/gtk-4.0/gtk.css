@@ -17,5 +17,12 @@
 
 window, .background { background-color: @window_bg_color; color: @window_fg_color; }
 headerbar { background-color: @headerbar_bg_color; color: @headerbar_fg_color; }
+windowcontrols button { min-width: 14px; min-height: 14px; padding: 0; margin: 0 3px; border-radius: 9999px; }
+windowcontrols button.close { background-color: #ff5f57; color: transparent; }
+windowcontrols button.close:hover { color: #5c0c08; }
+windowcontrols button.minimize { background-color: #febc2e; color: transparent; }
+windowcontrols button.minimize:hover { color: #634200; }
+windowcontrols button.maximize { background-color: #28c840; color: transparent; }
+windowcontrols button.maximize:hover { color: #0b4f15; }
 textview, textview text { background-color: @view_bg_color; color: @view_fg_color; }
 selection { background-color: @accent_bg_color; color: @accent_fg_color; }

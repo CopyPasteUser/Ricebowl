@@ -17,6 +17,12 @@ button.suggested-action { background-image: none; background-color: #2b6ef2; col
 switch:checked { background-color: #2b6ef2; border-color: #1f5ad1; }
 check:checked, radio:checked { background-image: none; background-color: #2b6ef2; border-color: #1f5ad1; }
 headerbar, .titlebar { background-image: none; background-color: #eceff4; color: #1c222b; border-bottom-color: #d2d7e0; }
-headerbar button.titlebutton.close { color: #e54d42; }
-headerbar button.titlebutton.minimize { color: #d99b1e; }
-headerbar button.titlebutton.maximize { color: #24a83b; }
+headerbar button.titlebutton.close, headerbar button.titlebutton.minimize, headerbar button.titlebutton.maximize {
+  min-width: 14px; min-height: 14px; padding: 0; margin: 0 3px; border-radius: 9999px; border: 1px solid rgba(0,0,0,0.16); background-image: none; box-shadow: none;
+}
+headerbar button.titlebutton.close { background-color: #ff5f57; color: transparent; }
+headerbar button.titlebutton.close:hover { color: #5c0c08; }
+headerbar button.titlebutton.minimize { background-color: #febc2e; color: transparent; }
+headerbar button.titlebutton.minimize:hover { color: #634200; }
+headerbar button.titlebutton.maximize { background-color: #28c840; color: transparent; }
+headerbar button.titlebutton.maximize:hover { color: #0b4f15; }

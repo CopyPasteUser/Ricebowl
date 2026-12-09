@@ -32,7 +32,7 @@ from pathlib import Path
 
 from . import luna_appearance, window_chrome
 
-DECORATION_LAYOUT = "close,minimize,maximize:"
+DECORATION_LAYOUT = ":minimize,maximize,close"
 MANAGED = ("GTK_THEME", "XDG_CONFIG_DIRS", "DCONF_PROFILE", "QT_QPA_PLATFORMTHEME")
 BASE_KEY = "RICEBOWL_DE_MERIDIAN_APPEARANCE_BASE"
 WM_PREFS = "org/gnome/desktop/wm/preferences"

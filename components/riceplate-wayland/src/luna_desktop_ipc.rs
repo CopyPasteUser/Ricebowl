@@ -50,6 +50,9 @@ pub enum Request {
     MissionControl,
     Spotlight,
     Launchpad,
+    /// M12: user-bindable shortcuts for Control Center (e.g. Control_R) and Notification Center.
+    ControlCenter,
+    NotifCenter,
 }
 
 impl Request {
@@ -83,6 +86,8 @@ impl Request {
             "mission-control" => Some(Self::MissionControl),
             "spotlight" => Some(Self::Spotlight),
             "launchpad" => Some(Self::Launchpad),
+            "control-center" => Some(Self::ControlCenter),
+            "notif-center" => Some(Self::NotifCenter),
             _ => None,
         }
     }
@@ -116,6 +121,8 @@ impl Request {
             Self::MissionControl => b"mission-control",
             Self::Spotlight => b"spotlight",
             Self::Launchpad => b"launchpad",
+            Self::ControlCenter => b"control-center",
+            Self::NotifCenter => b"notif-center",
         }
     }
     pub fn decode(raw: &[u8]) -> Option<Self> {

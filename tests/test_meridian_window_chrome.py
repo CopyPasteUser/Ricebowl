@@ -63,7 +63,7 @@ class MeridianWindowChromeTests(unittest.TestCase):
                     kb.get("key"): kb.findtext("action/command")
                     for kb in root.findall("keyboard/keybind")
                 }
-                for key, expected_cmd in window_chrome.MERIDIAN_EXECUTE_KEYBINDS:
+                for key, expected_cmd in window_chrome._meridian_execute_keybinds():
                     self.assertEqual(keybinds.get(key), expected_cmd, key)
                 actions = {
                     kb.get("key"): kb.find("action")
@@ -118,7 +118,7 @@ class MeridianWindowChromeTests(unittest.TestCase):
             self.assertTrue(overrides["XDG_CONFIG_DIRS"].startswith(str(config / "meridian-gtk") + ":"))
             for subdir in ("gtk-3.0", "gtk-4.0"):
                 ini = (config / "meridian-gtk" / subdir / "settings.ini").read_text(encoding="utf-8")
-                self.assertIn("gtk-decoration-layout=close,minimize,maximize:", ini)
+                self.assertIn("gtk-decoration-layout=:minimize,maximize,close", ini)
             # Never writes ~/.config/gtk-*
             self.assertFalse((home / ".config/gtk-3.0").exists())
             self.assertFalse((home / ".config/gtk-4.0").exists())
