@@ -1276,14 +1276,16 @@ pub fn paint_dock(
                 let tile_alpha = if faded { 0x66 } else { 0xff };
                 let tr = tile_r.min(rect.w / 2).min(rect.h / 2);
 
-                // Try real installed icon theme bitmap first.
+                // Fetch Dock icons at a single fixed high-res cache size (96 px) so
+                // continuous pointer magnification NEVER misses SIZED_CACHE or spawns
+                // rsvg-convert during motion; raster::blit_rgba_px scales in-memory (<1 ms).
+                const DOCK_ICON_CACHE_PX: u32 = 96;
                 let phys_rect = raster::scaled_rect(rect.x, rect.y, rect.w, rect.h);
-                let icon_size = phys_rect.2.clamp(16, 128);
                 let bitmap = app
                     .desktop_path
                     .as_deref()
-                    .and_then(|path| app_icons::start_icon(path, icon_size))
-                    .or_else(|| app_icons::sized_bitmap(&app.app_id, icon_size));
+                    .and_then(|path| app_icons::start_icon(path, DOCK_ICON_CACHE_PX))
+                    .or_else(|| app_icons::sized_bitmap(&app.app_id, DOCK_ICON_CACHE_PX));
 
                 if let Some(bmp) = bitmap {
                     raster::blit_rgba_px(
@@ -1417,14 +1419,14 @@ pub fn paint_dock(
             DockEntry::Trash { full } => {
                 let rect = placed.rect;
                 let tr = tile_r.min(rect.w / 2).min(rect.h / 2);
+                const DOCK_TRASH_CACHE_PX: u32 = 96;
                 let phys_rect = raster::scaled_rect(rect.x, rect.y, rect.w, rect.h);
-                let icon_size = phys_rect.2.clamp(16, 128);
                 let trash_icon_name = if *full {
                     "user-trash-full"
                 } else {
                     "user-trash"
                 };
-                if let Some(bmp) = app_icons::sized_bitmap(trash_icon_name, icon_size) {
+                if let Some(bmp) = app_icons::sized_bitmap(trash_icon_name, DOCK_TRASH_CACHE_PX) {
                     raster::blit_rgba_px(
                         canvas,
                         (buf_w, buf_h),

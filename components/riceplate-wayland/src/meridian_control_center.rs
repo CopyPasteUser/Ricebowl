@@ -1012,8 +1012,10 @@ fn draw_small_tile(
 }
 
 fn draw_slider(canvas: &mut [u8], w: u32, h: u32, track: Rect, value: Option<u16>, c: Colors) {
-    let bar_y = (track.y + 6) as u32;
-    let bar_h = 10_u32;
+    // Modern macOS-style 20 px tall capsule slider with white progress fill & knob.
+    let bar_y = (track.y + 1) as u32;
+    let bar_h = 20_u32;
+    let bar_r = bar_h / 2;
     raster::fill_rounded_rect(
         canvas,
         w,
@@ -1022,51 +1024,42 @@ fn draw_slider(canvas: &mut [u8], w: u32, h: u32, track: Rect, value: Option<u16
         bar_y,
         track.w as u32,
         bar_h,
-        5,
-        c.track,
-    );
-    let Some(level) = value else {
-        return;
-    };
-    let pct = u32::from(level.min(100));
-    let fill_w = (track.w as u32 * pct / 100).max(if pct > 0 { 12 } else { 0 });
-    if fill_w > 0 {
-        raster::fill_rounded_rect(
-            canvas,
-            w,
-            h,
-            track.x as u32,
-            bar_y,
-            fill_w,
-            bar_h,
-            5,
-            c.accent,
-        );
-    }
-    let thumb_x = (track.x as u32 + fill_w.saturating_sub(8))
-        .clamp(track.x as u32, (track.x + track.w - 16) as u32);
-    raster::fill_rounded_rect(
-        canvas,
-        w,
-        h,
-        thumb_x,
-        bar_y.saturating_sub(3),
-        16,
-        16,
-        8,
+        bar_r,
         c.border,
     );
     raster::fill_rounded_rect(
         canvas,
         w,
         h,
-        thumb_x + 1,
-        bar_y.saturating_sub(2),
-        14,
-        14,
-        7,
-        0xffff_ffff,
+        (track.x + 1) as u32,
+        bar_y + 1,
+        (track.w - 2).max(2) as u32,
+        bar_h - 2,
+        bar_r.saturating_sub(1),
+        c.track,
     );
+    let Some(level) = value else {
+        return;
+    };
+    let pct = u32::from(level.min(100));
+    let inner_w = (track.w - 2).max(2) as u32;
+    let fill_w = (inner_w * pct / 100).max(if pct > 0 { 18 } else { 0 });
+    if fill_w > 0 {
+        raster::fill_rounded_rect(
+            canvas,
+            w,
+            h,
+            (track.x + 1) as u32,
+            bar_y + 1,
+            fill_w.min(inner_w),
+            bar_h - 2,
+            bar_r.saturating_sub(1),
+            c.accent,
+        );
+    }
+    let thumb_x = (track.x as u32 + fill_w.saturating_sub(17))
+        .clamp((track.x + 1) as u32, (track.x + track.w - 19) as u32);
+    raster::fill_rounded_rect(canvas, w, h, thumb_x, bar_y + 1, 18, 18, 9, 0xffff_ffff);
 }
 
 fn draw_media_btn(canvas: &mut [u8], w: u32, h: u32, r: Rect, hovered: bool, c: Colors, kind: u8) {

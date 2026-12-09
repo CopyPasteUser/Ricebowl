@@ -378,6 +378,7 @@ MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
     ("C-F2", "riceplate-native --desktop-command focus-menubar"),
     ("F10", "riceplate-native --desktop-command focus-menubar"),
     ("W-space", "riceplate-native --desktop-command spotlight"),
+    ("Super_L", "riceplate-native --desktop-command spotlight"),
     ("Control_R", "riceplate-native --desktop-command control-center"),
     ("W-Tab", "riceplate-native --desktop-command app-switcher"),
     ("W-grave", "riceplate-native --desktop-command next-app-window"),
@@ -420,6 +421,7 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None) -> list[tup
         ("W-A-Escape", "riceplate-native --desktop-command force-quit"),
         ("W-S-3", f"{cli} de screenshot"),
         ("W-S-4", f"{cli} de screenshot --window"),
+        ("W-space", "riceplate-native --desktop-command spotlight"),
     ]
     configurable = (
         ("spotlight", "riceplate-native --desktop-command spotlight"),
@@ -429,10 +431,12 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None) -> list[tup
         ("notif_center", "riceplate-native --desktop-command notif-center"),
         ("lock_screen", f"{cli} de lock"),
     )
+    seen_keys = {k for k, _ in binds}
     for slot, cmd in configurable:
         key = custom.get(slot, "").strip()
-        if key:
+        if key and key not in seen_keys:
             binds.append((key, cmd))
+            seen_keys.add(key)
     return binds
 
 

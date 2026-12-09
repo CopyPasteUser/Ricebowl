@@ -5832,7 +5832,9 @@ impl RicePlate {
 
     fn redraw_meridian_dock(&mut self, qh: &QueueHandle<Self>) {
         if let Some(extra_idx) = self.meridian_dock_bar_index() {
-            self.redraw_extra_bar(extra_idx, None, qh);
+            if self.extra_bars[extra_idx].frame.invalidate() {
+                self.redraw_extra_bar(extra_idx, None, qh);
+            }
         }
     }
 
@@ -27159,8 +27161,13 @@ impl RicePlate {
                             if auto_hide && self.extra_bars[extra_idx].set_collapsed(false) {
                                 continue;
                             }
+                            let prev_pointer = self.dock_pointer;
                             self.dock_pointer = Some(event.position);
-                            let mut need_redraw = self.dock_prefs.magnification;
+                            // Repaint on hover/magnification only when the pointer is within
+                            // or just left the active dock pill span (never repaint on empty
+                            // side margins).
+                            let mut need_redraw =
+                                self.dock_prefs.magnification || prev_pointer.is_none();
                             if self.dock_drag.is_some() {
                                 let entries = self.meridian_dock_entries();
                                 let layout = meridian_dock::compute_layout(

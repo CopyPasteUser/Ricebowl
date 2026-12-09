@@ -76,66 +76,145 @@ DOCK_POSITIONS = ("bottom", "left", "right")
 HOT_CORNER_ACTIONS = ("none", "mission-control", "launchpad", "show-desktop", "lock-screen")
 
 MERIDIAN_LIGHT_CSS = """
-window.ricespice-meridian { background: #f5f5f7; color: #1d1d1f; font-family: "Inter", sans-serif; }
-window.ricespice-meridian .ricespice-nav { background: #ebebef; border-right: 1px solid #d4d4dc; padding: 12px 10px; }
+window.ricespice-meridian {
+  background-color: #f5f5f7; color: #1d1d1f; font-family: "Inter", sans-serif; font-size: 13px;
+}
+window.ricespice-meridian .ricespice-nav {
+  background-color: #ececef; border-right: 1px solid rgba(0,0,0,0.09); padding: 14px 10px;
+}
 window.ricespice-meridian .ricespice-nav togglebutton {
-  background: transparent; color: #1d1d1f; border: none; border-radius: 7px;
-  padding: 7px 10px; margin: 1px 0; font-weight: 500;
+  background-image: none; background-color: transparent; color: #1d1d1f; border: none;
+  box-shadow: none; border-radius: 8px; padding: 8px 12px; margin: 1px 0; font-weight: 500;
 }
-window.ricespice-meridian .ricespice-nav togglebutton:hover { background: rgba(0,0,0,0.06); }
-window.ricespice-meridian .ricespice-nav togglebutton:checked { background: #2b6ef2; color: #ffffff; }
+window.ricespice-meridian .ricespice-nav togglebutton:hover {
+  background-color: rgba(0,0,0,0.06);
+}
+window.ricespice-meridian .ricespice-nav togglebutton:checked {
+  background-color: #2b6ef2; color: #ffffff; font-weight: 600;
+}
 window.ricespice-meridian .meridian-search {
-  background: #ffffff; color: #1d1d1f; border: 1px solid #cfd3dc; border-radius: 8px;
-  padding: 5px 8px; margin-bottom: 10px;
+  background-color: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.14);
+  border-radius: 9px; padding: 7px 11px; margin-bottom: 12px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
 }
-window.ricespice-meridian .ricespice-content { background: #f5f5f7; padding: 20px 26px; }
-window.ricespice-meridian .ricespice-title { color: #1d1d1f; font-size: 19px; font-weight: 700; }
-window.ricespice-meridian .ricespice-desc { color: #5b6270; font-size: 12.5px; }
-window.ricespice-meridian .ricespice-section { color: #1d1d1f; font-size: 13.5px; font-weight: 600; margin-top: 8px; }
-window.ricespice-meridian .ricespice-note { color: #4f5664; font-size: 12.5px; }
+window.ricespice-meridian .meridian-search:focus {
+  border-color: #2b6ef2; box-shadow: 0 0 0 3px rgba(43,110,242,0.24);
+}
+window.ricespice-meridian .ricespice-content {
+  background-color: #f5f5f7; padding: 24px 30px;
+}
+window.ricespice-meridian .ricespice-title {
+  color: #1d1d1f; font-size: 21px; font-weight: 700; margin-bottom: 2px;
+}
+window.ricespice-meridian .ricespice-desc {
+  color: #636975; font-size: 12.5px; margin-bottom: 14px;
+}
+window.ricespice-meridian .ricespice-section {
+  color: #1d1d1f; font-size: 13.5px; font-weight: 600; margin-top: 10px; margin-bottom: 4px;
+}
+window.ricespice-meridian .ricespice-note {
+  color: #5b6270; font-size: 12.5px;
+}
 window.ricespice-meridian .ricespice-card {
-  background: #ffffff; border: 1px solid #dcdce2; border-radius: 10px; padding: 12px 14px;
+  background-color: #ffffff; border: 1px solid rgba(0,0,0,0.08); border-radius: 12px;
+  padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
 }
 window.ricespice-meridian button {
-  background: #ffffff; color: #1d1d1f; border: 1px solid #c9cdd6; border-radius: 7px; padding: 6px 12px;
+  background-image: none; background-color: #ffffff; color: #1d1d1f;
+  border: 1px solid rgba(0,0,0,0.15); border-radius: 8px; padding: 7px 14px;
+  font-weight: 500; box-shadow: 0 1px 1px rgba(0,0,0,0.04);
 }
+window.ricespice-meridian button:hover { background-color: #f0f2f6; }
 window.ricespice-meridian button.suggested-action {
-  background: #2b6ef2; color: #ffffff; border-color: #1f5ad1;
+  background-color: #2b6ef2; color: #ffffff; border-color: #1f5ad1; font-weight: 600;
+}
+window.ricespice-meridian button.suggested-action:hover { background-color: #1f5fe0; }
+window.ricespice-meridian entry {
+  background-color: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.16);
+  border-radius: 8px; padding: 6px 10px;
+}
+window.ricespice-meridian entry:focus {
+  border-color: #2b6ef2; box-shadow: 0 0 0 3px rgba(43,110,242,0.22);
+}
+window.ricespice-meridian switch {
+  border-radius: 9999px; background-color: #d2d6de; border: none; min-width: 40px; min-height: 22px;
+}
+window.ricespice-meridian switch:checked { background-color: #2b6ef2; }
+window.ricespice-meridian switch slider {
+  border-radius: 9999px; background-color: #ffffff; margin: 2px; min-width: 18px; min-height: 18px;
 }
 window.ricespice-meridian .ricespice-state {
-  background: #ebebef; color: #1d1d1f; border-top: 1px solid #d4d4dc; padding: 8px 16px;
+  background-color: #ececef; color: #1d1d1f; border-top: 1px solid rgba(0,0,0,0.09); padding: 9px 18px;
 }
 """
 
 MERIDIAN_DARK_CSS = """
-window.ricespice-meridian { background: #1e2128; color: #eef1f6; font-family: "Inter", sans-serif; }
-window.ricespice-meridian .ricespice-nav { background: #262a33; border-right: 1px solid #383e4b; padding: 12px 10px; }
+window.ricespice-meridian {
+  background-color: #1b1e24; color: #eef1f6; font-family: "Inter", sans-serif; font-size: 13px;
+}
+window.ricespice-meridian .ricespice-nav {
+  background-color: #22262f; border-right: 1px solid rgba(255,255,255,0.08); padding: 14px 10px;
+}
 window.ricespice-meridian .ricespice-nav togglebutton {
-  background: transparent; color: #e5e9f0; border: none; border-radius: 7px;
-  padding: 7px 10px; margin: 1px 0; font-weight: 500;
+  background-image: none; background-color: transparent; color: #e5e9f0; border: none;
+  box-shadow: none; border-radius: 8px; padding: 8px 12px; margin: 1px 0; font-weight: 500;
 }
-window.ricespice-meridian .ricespice-nav togglebutton:hover { background: rgba(255,255,255,0.08); }
-window.ricespice-meridian .ricespice-nav togglebutton:checked { background: #2b6ef2; color: #ffffff; }
+window.ricespice-meridian .ricespice-nav togglebutton:hover {
+  background-color: rgba(255,255,255,0.08);
+}
+window.ricespice-meridian .ricespice-nav togglebutton:checked {
+  background-color: #2b6ef2; color: #ffffff; font-weight: 600;
+}
 window.ricespice-meridian .meridian-search {
-  background: #1b1e24; color: #eef1f6; border: 1px solid #404756; border-radius: 8px;
-  padding: 5px 8px; margin-bottom: 10px;
+  background-color: #171a20; color: #eef1f6; border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 9px; padding: 7px 11px; margin-bottom: 12px;
 }
-window.ricespice-meridian .ricespice-content { background: #1e2128; padding: 20px 26px; }
-window.ricespice-meridian .ricespice-title { color: #f5f7fa; font-size: 19px; font-weight: 700; }
-window.ricespice-meridian .ricespice-desc { color: #a7b0c0; font-size: 12.5px; }
-window.ricespice-meridian .ricespice-section { color: #eef1f6; font-size: 13.5px; font-weight: 600; margin-top: 8px; }
-window.ricespice-meridian .ricespice-note { color: #b4bccb; font-size: 12.5px; }
+window.ricespice-meridian .meridian-search:focus {
+  border-color: #5a96ff; box-shadow: 0 0 0 3px rgba(90,150,255,0.28);
+}
+window.ricespice-meridian .ricespice-content {
+  background-color: #1b1e24; padding: 24px 30px;
+}
+window.ricespice-meridian .ricespice-title {
+  color: #f5f7fa; font-size: 21px; font-weight: 700; margin-bottom: 2px;
+}
+window.ricespice-meridian .ricespice-desc {
+  color: #9da7b8; font-size: 12.5px; margin-bottom: 14px;
+}
+window.ricespice-meridian .ricespice-section {
+  color: #eef1f6; font-size: 13.5px; font-weight: 600; margin-top: 10px; margin-bottom: 4px;
+}
+window.ricespice-meridian .ricespice-note {
+  color: #aeb7c6; font-size: 12.5px;
+}
 window.ricespice-meridian .ricespice-card {
-  background: #272c36; border: 1px solid #39404e; border-radius: 10px; padding: 12px 14px;
+  background-color: #252a34; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+  padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.26);
 }
 window.ricespice-meridian button {
-  background: #2f3542; color: #eef1f6; border: 1px solid #475062; border-radius: 7px; padding: 6px 12px;
+  background-image: none; background-color: #2e3442; color: #eef1f6;
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 7px 14px; font-weight: 500;
 }
+window.ricespice-meridian button:hover { background-color: #384051; }
 window.ricespice-meridian button.suggested-action {
-  background: #2b6ef2; color: #ffffff; border-color: #3d7cf5;
+  background-color: #2b6ef2; color: #ffffff; border-color: #3d7cf5; font-weight: 600;
+}
+window.ricespice-meridian button.suggested-action:hover { background-color: #3b7bf6; }
+window.ricespice-meridian entry {
+  background-color: #171a20; color: #eef1f6; border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 8px; padding: 6px 10px;
+}
+window.ricespice-meridian entry:focus {
+  border-color: #5a96ff; box-shadow: 0 0 0 3px rgba(90,150,255,0.28);
+}
+window.ricespice-meridian switch {
+  border-radius: 9999px; background-color: #3d4555; border: none; min-width: 40px; min-height: 22px;
+}
+window.ricespice-meridian switch:checked { background-color: #2b6ef2; }
+window.ricespice-meridian switch slider {
+  border-radius: 9999px; background-color: #ffffff; margin: 2px; min-width: 18px; min-height: 18px;
 }
 window.ricespice-meridian .ricespice-state {
-  background: #262a33; color: #eef1f6; border-top: 1px solid #383e4b; padding: 8px 16px;
+  background-color: #22262f; color: #eef1f6; border-top: 1px solid rgba(255,255,255,0.08); padding: 9px 18px;
 }
 """
 
@@ -380,7 +459,7 @@ def about_info(env: Mapping[str, str] | None = None) -> list[tuple[str, str]]:
 
 
 DEFAULT_SHORTCUTS: dict[str, str] = {
-    "spotlight": "W-space",
+    "spotlight": "Super_L",
     "control_center": "Control_R",
     "launchpad": "F4",
     "mission_control": "C-Up",

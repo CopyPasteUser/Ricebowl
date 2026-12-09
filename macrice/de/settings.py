@@ -4213,11 +4213,19 @@ class RiceSpiceWindow:
         self._background(notifications.dnd_status, present)
 
     def _meridian_keyboard(self) -> None:
-        self._text("Meridian Shortcuts", css="ricespice-section")
-        self._text(
-            "Customize shell shortcuts and apply them live to the running Meridian session.",
-            css="ricespice-note",
+        card = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=10)
+        card.get_style_context().add_class("ricespice-card")
+        title_lbl = self.Gtk.Label(label=_("Meridian Shortcuts"))
+        title_lbl.set_xalign(0.0)
+        title_lbl.get_style_context().add_class("ricespice-section")
+        card.pack_start(title_lbl, False, False, 0)
+        note_lbl = self.Gtk.Label(
+            label=_("Customize shell shortcuts and apply them live to the running Meridian session.")
         )
+        note_lbl.set_xalign(0.0)
+        note_lbl.set_line_wrap(True)
+        note_lbl.get_style_context().add_class("ricespice-note")
+        card.pack_start(note_lbl, False, False, 0)
         current = meridian_settings.load_shortcuts()
         entries: dict[str, Any] = {}
         specs = (
@@ -4244,7 +4252,7 @@ class RiceSpiceWindow:
                 btn = self.Gtk.Button(label=btn_lbl)
                 btn.connect("clicked", lambda _b, e=entry, v=preset: e.set_text(v))
                 row.pack_start(btn, False, False, 0)
-            self.content.pack_start(row, False, False, 0)
+            card.pack_start(row, False, False, 0)
 
         def _save_shortcuts(_btn: Any) -> None:
             payload = {k: e.get_text().strip() for k, e in entries.items()}
@@ -4258,7 +4266,8 @@ class RiceSpiceWindow:
         save_btn.get_style_context().add_class("suggested-action")
         save_btn.connect("clicked", _save_shortcuts)
         save_row.pack_start(save_btn, False, False, 0)
-        self.content.pack_start(save_row, False, False, 0)
+        card.pack_start(save_row, False, False, 0)
+        self.content.pack_start(card, False, False, 0)
         self._preferences("input")
 
     def _meridian_wallpaper(self) -> None:

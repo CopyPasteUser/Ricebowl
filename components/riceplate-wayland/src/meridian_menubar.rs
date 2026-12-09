@@ -296,8 +296,8 @@ fn bar_colors(style: &PanelStyle, maximized_touching: bool) -> (u32, u32, u32, u
     let bg = if maximized_touching {
         base_bg | 0xff00_0000
     } else {
-        // Matte translucent over desktop (premultiplied ARGB8888, ~85% alpha).
-        premultiply(base_bg, 0xd8)
+        // Sleek frosted translucent menu bar over desktop (~82% alpha).
+        premultiply(base_bg, 0xd2)
     };
     let pill = if is_dark {
         premultiply(0xffff_ffff, 0x34)
@@ -931,7 +931,7 @@ pub fn paint_dropdown(
         menu_chrome::blend(surface, 0xff00_0000, 26)
     };
     canvas.fill(0);
-    raster::fill_rounded_rect(canvas, width, height, 0, 0, width, height, 10, border);
+    raster::fill_rounded_rect(canvas, width, height, 0, 0, width, height, 12, border);
     raster::fill_rounded_rect(
         canvas,
         width,
@@ -940,7 +940,7 @@ pub fn paint_dropdown(
         1,
         width.saturating_sub(2),
         height.saturating_sub(2),
-        9,
+        11,
         surface,
     );
 
