@@ -25,9 +25,17 @@ every variable cleanly when switching back to XP Luna or logging out.
 - **Accessibility & cursor:** `HighContrast` / `HighContrastInverse` GTK themes
   always win and are never overridden. The system cursor theme
   (`XCURSOR_THEME` / `XCURSOR_SIZE`) is left untouched.
-- **Interface font (O-M5 default):** By default only the Meridian shell uses
-  `Inter`; third-party GTK apps keep the system UI font unless the owner sets
-  `"app_font_inter": true` in `~/.config/ricebowl/meridian-appearance.json`.
+- **Icon theme (O-M3):** Original MIT-licensed `RiceBowl-Meridian-Icons` squircle
+  theme (15 geometric SVGs for core apps/places/devices) installed into
+  `<config>/share/icons/` and wired via session-private `gtk-icon-theme-name` and
+  `dconf` (`icon-theme`), inheriting `Papirus` / `Papirus-Dark` / `Adwaita` /
+  `hicolor` for all remaining apps. `riceplate-native` uses the same Meridian icon
+  order while leaving XP Luna's `RiceHub-Luna-Icons` order untouched.
+- **Interface font (O-M5):** Enabled by default per owner decision (2026-12-09):
+  Meridian sets `gtk-font-name=Inter 10` (and dconf `font-name='Inter 10'`) inside
+  the session-private overlay so GTK apps match the shell's `Inter` typography.
+  Setting `"app_font_inter": false` in `~/.config/ricebowl/meridian-appearance.json`
+  restores the host system font.
 
 ## Honest limits (what stays unthemed)
 

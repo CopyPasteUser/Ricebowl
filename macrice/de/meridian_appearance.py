@@ -38,6 +38,8 @@ BASE_KEY = "RICEBOWL_DE_MERIDIAN_APPEARANCE_BASE"
 WM_PREFS = "org/gnome/desktop/wm/preferences"
 INTERFACE = "org/gnome/desktop/interface"
 ASSETS_THEMES = Path(__file__).resolve().parents[2] / "assets" / "themes"
+ASSETS_ICONS = Path(__file__).resolve().parents[2] / "assets" / "icons"
+MERIDIAN_ICON_THEME_NAME = "RiceBowl-Meridian-Icons"
 _MAX_OVERRIDE_BYTES = 1024
 
 
@@ -109,9 +111,11 @@ def _read_appearance_override(env: Mapping[str, str] | None = None) -> str | Non
 
 
 def prefers_inter_app_font(env: Mapping[str, str] | None = None) -> bool:
-    """O-M5 default: only the shell uses Inter unless the owner explicitly opts in."""
+    """O-M5 owner decision (2026-12-09): use Inter for GTK apps in Meridian unless opted out."""
     data = _read_appearance_json(env)
-    return bool(data is not None and data.get("app_font_inter") is True)
+    if data is not None and data.get("app_font_inter") is False:
+        return False
+    return True
 
 
 def prefers_dark(recipe: object | None, env: Mapping[str, str] | None = None) -> bool:
@@ -161,7 +165,8 @@ def environment(env: Mapping[str, str], values: Mapping[str, str]) -> dict[str, 
 
 
 def gtk_settings_ini(*, dark: bool = False, theme_name: str | None = None,
-                     inter_font: bool = False) -> str:
+                     icon_theme_name: str | None = None,
+                     inter_font: bool = True) -> str:
     lines = [
         "# RiceBowl Meridian: session-only GTK appearance; never writes ~/.config/gtk-*.",
         "[Settings]",
@@ -170,6 +175,8 @@ def gtk_settings_ini(*, dark: bool = False, theme_name: str | None = None,
     ]
     if theme_name:
         lines.append(f"gtk-theme-name={theme_name}")
+    if icon_theme_name:
+        lines.append(f"gtk-icon-theme-name={icon_theme_name}")
     if inter_font:
         lines.append("gtk-font-name=Inter 10")
     return "\n".join(lines) + "\n"
@@ -202,7 +209,35 @@ def _install_private_gtk_theme(config: Path, *, dark: bool) -> str | None:
     return name
 
 
-def _write_dconf(config: Path, *, dark: bool, theme_name: str | None, inter_font: bool,
+def _install_private_icon_theme(config: Path, *, dark: bool) -> str | None:
+    """Copy Meridian's original squircle icon theme into ``<config>/share/icons`` (O-M3)."""
+    source = ASSETS_ICONS / MERIDIAN_ICON_THEME_NAME
+    index = source / "index.theme"
+    if not index.is_file():
+        return None
+    share = _private_dir(window_chrome.private_data_dir(config))
+    icons = _private_dir(share / "icons")
+    root = _private_dir(icons / MERIDIAN_ICON_THEME_NAME)
+    index_text = index.read_text(encoding="utf-8")
+    if dark:
+        index_text = index_text.replace(
+            "Inherits=Papirus,Adwaita,hicolor",
+            "Inherits=Papirus-Dark,Papirus,Adwaita,hicolor",
+        )
+    _write(root / "index.theme", index_text)
+    for subdir in ("scalable/apps", "scalable/places", "scalable/devices"):
+        src_dir = source / subdir
+        if not src_dir.is_dir():
+            continue
+        parent = _private_dir(root / "scalable")
+        dst_dir = _private_dir(parent / Path(subdir).name)
+        for svg in sorted(src_dir.glob("*.svg")):
+            _write(dst_dir / svg.name, svg.read_text(encoding="utf-8"))
+    return MERIDIAN_ICON_THEME_NAME
+
+
+def _write_dconf(config: Path, *, dark: bool, theme_name: str | None,
+                 icon_theme_name: str | None, inter_font: bool,
                  env: Mapping[str, str], dconf: str,
                  run: Callable[..., subprocess.CompletedProcess]) -> Path | None:
     share = window_chrome.private_data_dir(config)
@@ -222,6 +257,9 @@ def _write_dconf(config: Path, *, dark: bool, theme_name: str | None, inter_font
     if theme_name:
         iface_lines.append(f"gtk-theme='{theme_name}'")
         lock_lines.append(f"/{INTERFACE}/gtk-theme")
+    if icon_theme_name:
+        iface_lines.append(f"icon-theme='{icon_theme_name}'")
+        lock_lines.append(f"/{INTERFACE}/icon-theme")
     if inter_font:
         iface_lines.append("font-name='Inter 10'")
         lock_lines.append(f"/{INTERFACE}/font-name")
@@ -270,6 +308,7 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
     values: dict[str, str] = {}
 
     theme_name: str | None = None
+    icon_theme_name: str | None = None
     if not high_contrast:
         try:
             theme_name = _install_private_gtk_theme(config, dark=use_dark)
@@ -277,10 +316,17 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             _warn(f"private Meridian GTK theme unavailable: {error}")
         if theme_name is not None:
             values["GTK_THEME"] = theme_name
+        try:
+            icon_theme_name = _install_private_icon_theme(config, dark=use_dark)
+        except OSError as error:
+            _warn(f"private Meridian icon theme unavailable: {error}")
 
     try:
         gtk_root = _private_dir(config / "meridian-gtk")
-        ini = gtk_settings_ini(dark=use_dark, theme_name=theme_name, inter_font=inter_font)
+        ini = gtk_settings_ini(
+            dark=use_dark, theme_name=theme_name,
+            icon_theme_name=icon_theme_name, inter_font=inter_font,
+        )
         for subdir in ("gtk-3.0", "gtk-4.0"):
             target = _private_dir(gtk_root / subdir)
             _write(target / "settings.ini", ini)
@@ -297,7 +343,8 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
     if host.dconf and "DCONF_PROFILE" not in base:
         try:
             profile = _write_dconf(
-                config, dark=use_dark, theme_name=theme_name, inter_font=inter_font,
+                config, dark=use_dark, theme_name=theme_name,
+                icon_theme_name=icon_theme_name, inter_font=inter_font,
                 env=base, dconf=host.dconf, run=run,
             )
         except (OSError, subprocess.SubprocessError) as error:
@@ -316,6 +363,7 @@ def checks(env: Mapping[str, str] | None = None,
                    for p in ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css"))
     dark_ok = all((ASSETS_THEMES / window_chrome.MERIDIAN_DARK_THEME_NAME / p).is_file()
                   for p in ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css"))
+    icons_ok = (ASSETS_ICONS / MERIDIAN_ICON_THEME_NAME / "index.theme").is_file()
     host = luna_appearance.detect(which)
     qt_note = (
         f"QT_QPA_PLATFORMTHEME=gtk3 via {', '.join(host.qt)} platform plugin(s); "
@@ -337,8 +385,12 @@ def checks(env: Mapping[str, str] | None = None,
          "Meridian Qt palette integration", qt_note),
         ("meridian_cursor", "ok", "System cursor theme",
          "Preserved untouched by Meridian (XCURSOR_THEME/XCURSOR_SIZE unmanaged)."),
+        ("meridian_icons", "ok" if icons_ok else "missing",
+         "Meridian squircle icon theme (O-M3)",
+         "RiceBowl-Meridian-Icons (inheriting Papirus/Adwaita) ready (session-private)."
+         if icons_ok else "RiceBowl-Meridian-Icons is missing."),
         ("meridian_app_font", "ok", "Application interface font",
-         "Opt-in Inter enabled via meridian-appearance.json."
+         "Inter enabled for GTK apps in Meridian (O-M5; session-private)."
          if prefers_inter_app_font(source)
-         else "System app font preserved (shell uses Inter; O-M5 default)."),
+         else "System app font restored via meridian-appearance.json (app_font_inter=false)."),
     )

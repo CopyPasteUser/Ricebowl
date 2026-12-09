@@ -26,7 +26,7 @@ _SAME = frozenset({
     "Bluetooth", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
     "Input", "Audio", "Display", "Desktop", "Updates", "E-Mail", "Sound", "Pause", "IBus",
-    "Ethernet", "VPN", "WireGuard", "Hardware", "Dock", "System", "Trackpad", "Kernel",
+    "Ethernet", "VPN", "WireGuard", "Hardware", "Dock", "System", "Trackpad", "Kernel", "Linux",
 })
 
 GERMAN: dict[str, str] = {
@@ -1051,6 +1051,16 @@ GERMAN: dict[str, str] = {
         "Oben links: {} · Oben rechts: {} · Unten links: {} · Unten rechts: {}",
     "Choose either Luna or Meridian settings view":
         "Entweder die Luna- oder die Meridian-Einstellungsansicht wählen",
+    "Not in RiceBowl Wayland session":
+        "Nicht in einer RiceBowl-Wayland-Sitzung",
+    "Owner-private RiceBowl config directory is unavailable":
+        "Privates RiceBowl-Konfigurationsverzeichnis ist nicht verfügbar",
+    "Unsupported Dock position":
+        "Nicht unterstützte Dock-Position",
+    "Appearance mode must be system, light, or dark":
+        "Erscheinungsbild muss system, light oder dark sein",
+    "Unsupported hot-corner action: {}":
+        "Nicht unterstützte aktive Ecke: {}",
 }
 
 # What the service layers (settings_backend, hardware_status, ...) report; see the module.

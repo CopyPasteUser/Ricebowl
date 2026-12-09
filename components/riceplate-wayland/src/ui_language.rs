@@ -1138,6 +1138,12 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Playing", "Wiedergabe"),
     // Meridian M7: Spotlight, Launchpad, Notification Center
     ("Spotlight Search", "Spotlight-Suche"),
+    ("Meridian menu bar", "Meridian-Menüleiste"),
+    ("RiceBowl menu", "RiceBowl-Menü"),
+    ("Notification Center, {}", "Mitteilungszentrale, {}"),
+    ("Meridian Dock", "Meridian-Dock"),
+    ("Search applications", "Anwendungen durchsuchen"),
+    ("App Switcher", "App-Umschalter"),
     ("Search apps, settings, recent files, or math...", "Programme, Einstellungen, Dateien oder Rechnungen..."),
     ("Calculator", "Rechner"),
     ("Recent Document", "Zuletzt verwendet"),
@@ -1567,6 +1573,9 @@ mod tests {
             "Accelerometer orientation changed:",
             "RicePlate",
             "RiceHub-Luna-Icons",
+            "RiceBowl-Meridian-Icons",
+            "Papirus",
+            "Papirus-Dark",
             "Adwaita",
         ];
         let german: std::collections::HashSet<&str> = CATALOG

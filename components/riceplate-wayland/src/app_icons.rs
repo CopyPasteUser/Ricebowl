@@ -29,7 +29,33 @@ const MAX_DESKTOP_BYTES: u64 = 64 * 1024;
 const MAX_SCANNED_DESKTOP_FILES: usize = 4000;
 const CACHE_LIMIT: usize = 64;
 const THEMES: [&str; 3] = ["RiceHub-Luna-Icons", "hicolor", "Adwaita"];
+const MERIDIAN_LIGHT_THEMES: [&str; 4] =
+    ["RiceBowl-Meridian-Icons", "Papirus", "hicolor", "Adwaita"];
+const MERIDIAN_DARK_THEMES: [&str; 5] = [
+    "RiceBowl-Meridian-Icons",
+    "Papirus-Dark",
+    "Papirus",
+    "hicolor",
+    "Adwaita",
+];
 const SIZES: [u32; 10] = [16, 22, 24, 32, 48, 64, 96, 128, 256, 512];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ThemeProfile {
+    Luna,
+    MeridianLight,
+    MeridianDark,
+}
+
+impl ThemeProfile {
+    fn themes(self) -> &'static [&'static str] {
+        match self {
+            Self::Luna => &THEMES,
+            Self::MeridianLight => &MERIDIAN_LIGHT_THEMES,
+            Self::MeridianDark => &MERIDIAN_DARK_THEMES,
+        }
+    }
+}
 
 /// Straight-alpha 16 x 16 RGBA pixels, plus the key to look the same icon up
 /// again at another size for a buffer scale above 1 (P1-2).
@@ -42,10 +68,38 @@ pub struct Icon {
 }
 
 thread_local! {
+    static THEME_PROFILE: RefCell<ThemeProfile> = const { RefCell::new(ThemeProfile::Luna) };
     static CACHE: RefCell<HashMap<String, Rc<Icon>>> = RefCell::new(HashMap::new());
     /// Task icons at a physical edge for a scaled buffer (P1-2).
     static SIZED_CACHE: RefCell<HashMap<(String, u32), Rc<Bitmap>>> =
         RefCell::new(HashMap::new());
+}
+
+/// Switch icon theme lookup order for Meridian sessions (O-M3); XP Luna stays
+/// on [`ThemeProfile::Luna`] so its icon resolution never changes.
+pub fn set_meridian_themes(dark: bool) {
+    let next = if dark {
+        ThemeProfile::MeridianDark
+    } else {
+        ThemeProfile::MeridianLight
+    };
+    let changed = THEME_PROFILE.with(|slot| {
+        let mut guard = slot.borrow_mut();
+        if *guard == next {
+            false
+        } else {
+            *guard = next;
+            true
+        }
+    });
+    if changed {
+        CACHE.with(|cache| cache.borrow_mut().clear());
+        SIZED_CACHE.with(|cache| cache.borrow_mut().clear());
+    }
+}
+
+fn active_profile() -> ThemeProfile {
+    THEME_PROFILE.with(|slot| *slot.borrow())
 }
 
 /// Largest physical edge a task icon is cached at (4x of 16 px).
@@ -327,7 +381,7 @@ fn theme_png_for(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<PathBuf
 fn theme_png_sized(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<(PathBuf, u32)> {
     let mut order: Vec<u32> = SIZES.iter().copied().filter(|s| *s >= size).collect();
     order.extend(SIZES.iter().rev().copied().filter(|s| *s < size));
-    for theme in THEMES {
+    for theme in active_profile().themes() {
         for edge in &order {
             for root in icon_dirs {
                 let path = root
@@ -346,15 +400,32 @@ fn theme_png_sized(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<(Path
 
 /// Scalable SVG fallback in XDG themes when no PNG rendition exists (P2-7).
 fn theme_svg(name: &str, icon_dirs: &[PathBuf]) -> Option<PathBuf> {
-    for theme in THEMES {
-        for root in icon_dirs {
-            let path = root
-                .join(theme)
-                .join("scalable")
-                .join("apps")
-                .join(format!("{name}.svg"));
-            if path.is_file() {
-                return Some(path);
+    let profile = active_profile();
+    let subdirs: &[(&str, &str)] = match profile {
+        ThemeProfile::Luna => &[("scalable", "apps")],
+        ThemeProfile::MeridianLight | ThemeProfile::MeridianDark => &[
+            ("scalable", "apps"),
+            ("scalable", "places"),
+            ("scalable", "devices"),
+            ("64x64", "apps"),
+            ("48x48", "apps"),
+            ("64x64", "places"),
+            ("48x48", "places"),
+            ("64x64", "devices"),
+            ("48x48", "devices"),
+        ],
+    };
+    for theme in profile.themes() {
+        for &(size_dir, category) in subdirs {
+            for root in icon_dirs {
+                let path = root
+                    .join(theme)
+                    .join(size_dir)
+                    .join(category)
+                    .join(format!("{name}.svg"));
+                if path.is_file() {
+                    return Some(path);
+                }
             }
         }
     }

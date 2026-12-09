@@ -33,10 +33,192 @@ from macrice.de.window_chrome import meridian_themerc  # noqa: E402
 
 WALLPAPER_DIR = ROOT / "assets/wallpapers"
 GLYPH_DIR = ROOT / "assets/status/meridian"
+ICON_THEME_ROOT = ROOT / "assets/icons/RiceBowl-Meridian-Icons"
 LIGHT_THEME_ROOT = ROOT / "assets/themes/RiceBowl-Meridian"
 DARK_THEME_ROOT = ROOT / "assets/themes/RiceBowl-Meridian-Dark"
 LIGHT_THEME_DIR = LIGHT_THEME_ROOT / "openbox-3"
 DARK_THEME_DIR = DARK_THEME_ROOT / "openbox-3"
+
+def _squircle_svg(grad_top: str, grad_bot: str, inner: str, *, border: str = "rgba(255,255,255,0.28)") -> str:
+    """Original 64x64 Big-Sur-inspired squircle icon (MIT, zero Apple assets)."""
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">\n'
+        '  <defs>\n'
+        '    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">\n'
+        f'      <stop offset="0%" stop-color="{grad_top}"/>\n'
+        f'      <stop offset="100%" stop-color="{grad_bot}"/>\n'
+        '    </linearGradient>\n'
+        '  </defs>\n'
+        '  <rect x="4" y="5" width="56" height="56" rx="13.5" fill="#000000" fill-opacity="0.16"/>\n'
+        '  <rect x="4" y="4" width="56" height="56" rx="13.5" fill="url(#bg)"/>\n'
+        f'  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="12.75" fill="none" stroke="{border}" stroke-width="1.5"/>\n'
+        f'{inner}\n'
+        '</svg>\n'
+    )
+
+
+def render_icon_theme(*, dark: bool = False) -> dict[str, str]:
+    """Original RiceBowl-Meridian-Icons squircle icon theme inheriting Papirus/Adwaita (O-M3)."""
+    inherits = (
+        "Papirus-Dark,Papirus,Adwaita,hicolor"
+        if dark
+        else "Papirus,Adwaita,hicolor"
+    )
+    index_theme = (
+        "[Icon Theme]\n"
+        "Name=RiceBowl Meridian Icons\n"
+        "Comment=Original RiceBowl Meridian squircle icons; inherits Papirus and Adwaita fallbacks\n"
+        f"Inherits={inherits}\n"
+        "Directories=scalable/apps,scalable/places,scalable/devices\n\n"
+        "[scalable/apps]\n"
+        "Size=64\n"
+        "Context=Applications\n"
+        "Type=Scalable\n"
+        "MinSize=16\n"
+        "MaxSize=256\n\n"
+        "[scalable/places]\n"
+        "Size=64\n"
+        "Context=Places\n"
+        "Type=Scalable\n"
+        "MinSize=16\n"
+        "MaxSize=256\n\n"
+        "[scalable/devices]\n"
+        "Size=64\n"
+        "Context=Devices\n"
+        "Type=Scalable\n"
+        "MinSize=16\n"
+        "MaxSize=256\n"
+    )
+    return {
+        "index.theme": index_theme,
+        "scalable/apps/system-file-manager.svg": _squircle_svg(
+            "#4da1ff", "#2060e0",
+            '  <path d="M32 4 H46.5 A13.5 13.5 0 0 1 60 17.5 V46.5 A13.5 13.5 0 0 1 46.5 60 H32 Z" fill="#e8f2ff" fill-opacity="0.92"/>\n'
+            '  <path d="M32 4 C29 20 29 36 33 42 H30 V60" fill="none" stroke="#1845a8" stroke-width="2.2" stroke-linecap="round"/>\n'
+            '  <circle cx="21" cy="26" r="2.6" fill="#ffffff"/>\n'
+            '  <circle cx="43" cy="26" r="2.6" fill="#1d56cc"/>\n'
+            '  <path d="M19 41 Q32 49 45 41" fill="none" stroke="#1845a8" stroke-width="2.8" stroke-linecap="round"/>',
+        ),
+        "scalable/apps/utilities-terminal.svg": _squircle_svg(
+            "#2a3140", "#141821",
+            '  <rect x="8.5" y="8.5" width="47" height="47" rx="9.5" fill="#0d1118" stroke="#3d4759" stroke-width="1.2"/>\n'
+            '  <path d="M18 24 L27 31 L18 38" fill="none" stroke="#62d69b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>\n'
+            '  <line x1="31" y1="38" x2="44" y2="38" stroke="#e6edf7" stroke-width="3.2" stroke-linecap="round"/>',
+            border="rgba(255,255,255,0.18)",
+        ),
+        "scalable/apps/preferences-system.svg": _squircle_svg(
+            "#dfe4ec", "#9ca6b5",
+            '  <circle cx="32" cy="32" r="15" fill="none" stroke="#394352" stroke-width="5.5" stroke-dasharray="5.5 4.2"/>\n'
+            '  <circle cx="32" cy="32" r="11.5" fill="#eef2f7" stroke="#4a5566" stroke-width="2"/>\n'
+            '  <circle cx="32" cy="32" r="5" fill="#2b6ef2"/>',
+        ),
+        "scalable/apps/web-browser.svg": _squircle_svg(
+            "#3c8dff", "#1a52cc",
+            '  <circle cx="32" cy="32" r="19" fill="none" stroke="#ffffff" stroke-opacity="0.88" stroke-width="2.4"/>\n'
+            '  <polygon points="32,16 37,32 32,29 27,32" fill="#ff5a4f"/>\n'
+            '  <polygon points="32,48 27,32 32,35 37,32" fill="#f2f6ff"/>\n'
+            '  <circle cx="32" cy="32" r="2.6" fill="#1a52cc"/>',
+        ),
+        "scalable/apps/accessories-text-editor.svg": _squircle_svg(
+            "#ffffff", "#e9eef5",
+            '  <line x1="15" y1="21" x2="49" y2="21" stroke="#c3cedd" stroke-width="2.2" stroke-linecap="round"/>\n'
+            '  <line x1="15" y1="30" x2="43" y2="30" stroke="#c3cedd" stroke-width="2.2" stroke-linecap="round"/>\n'
+            '  <line x1="15" y1="39" x2="38" y2="39" stroke="#c3cedd" stroke-width="2.2" stroke-linecap="round"/>\n'
+            '  <path d="M35 45 L49 31 L53 35 L39 49 L33 50 Z" fill="#2b6ef2"/>',
+            border="rgba(16,24,40,0.12)",
+        ),
+        "scalable/apps/accessories-calculator.svg": _squircle_svg(
+            "#3d4452", "#222730",
+            '  <rect x="13" y="13" width="38" height="11" rx="3.5" fill="#161a21"/>\n'
+            '  <circle cx="19" cy="33" r="4.2" fill="#636d80"/>\n'
+            '  <circle cx="32" cy="33" r="4.2" fill="#636d80"/>\n'
+            '  <circle cx="45" cy="33" r="4.2" fill="#f59a23"/>\n'
+            '  <circle cx="19" cy="45" r="4.2" fill="#636d80"/>\n'
+            '  <circle cx="32" cy="45" r="4.2" fill="#636d80"/>\n'
+            '  <circle cx="45" cy="45" r="4.2" fill="#f59a23"/>',
+            border="rgba(255,255,255,0.16)",
+        ),
+        "scalable/apps/multimedia-audio-player.svg": _squircle_svg(
+            "#ff6b81", "#d93258",
+            '  <path d="M26 42 V21 L44 17 V38" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>\n'
+            '  <circle cx="22.5" cy="42.5" r="5" fill="#ffffff"/>\n'
+            '  <circle cx="40.5" cy="38.5" r="5" fill="#ffffff"/>',
+        ),
+        "scalable/apps/image-viewer.svg": _squircle_svg(
+            "#eef5ff", "#cfe2fc",
+            '  <circle cx="43" cy="21" r="5.5" fill="#ffb838"/>\n'
+            '  <path d="M10 49 L25 29 L36 42 L43 34 L54 49 Z" fill="#2b6ef2" fill-opacity="0.88"/>\n'
+            '  <path d="M10 49 L25 29 L33 49 Z" fill="#1d4db8" fill-opacity="0.72"/>',
+            border="rgba(16,24,40,0.10)",
+        ),
+        "scalable/apps/mail-client.svg": _squircle_svg(
+            "#4ea3ff", "#2566e8",
+            '  <rect x="13" y="19" width="38" height="26" rx="4.5" fill="#ffffff"/>\n'
+            '  <path d="M15 21 L32 34 L49 21" fill="none" stroke="#2566e8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+        ),
+        "scalable/apps/office-calendar.svg": _squircle_svg(
+            "#ffffff", "#edf2f7",
+            '  <path d="M4 17.5 A13.5 13.5 0 0 1 17.5 4 H46.5 A13.5 13.5 0 0 1 60 17.5 V21 H4 Z" fill="#e5484d"/>\n'
+            '  <circle cx="21" cy="33" r="3" fill="#3a4557"/>\n'
+            '  <circle cx="32" cy="33" r="3" fill="#3a4557"/>\n'
+            '  <circle cx="43" cy="33" r="3" fill="#2b6ef2"/>\n'
+            '  <circle cx="21" cy="45" r="3" fill="#3a4557"/>\n'
+            '  <circle cx="32" cy="45" r="3" fill="#3a4557"/>\n'
+            '  <circle cx="43" cy="45" r="3" fill="#3a4557"/>',
+            border="rgba(16,24,40,0.12)",
+        ),
+        "scalable/apps/view-app-grid.svg": _squircle_svg(
+            "#3c475c", "#1f2633",
+            '  <rect x="14" y="14" width="9" height="9" rx="2.5" fill="#5da9ff"/>\n'
+            '  <rect x="27.5" y="14" width="9" height="9" rx="2.5" fill="#63d69b"/>\n'
+            '  <rect x="41" y="14" width="9" height="9" rx="2.5" fill="#ffb84d"/>\n'
+            '  <rect x="14" y="27.5" width="9" height="9" rx="2.5" fill="#ff6b81"/>\n'
+            '  <rect x="27.5" y="27.5" width="9" height="9" rx="2.5" fill="#c084fc"/>\n'
+            '  <rect x="41" y="27.5" width="9" height="9" rx="2.5" fill="#38bdf8"/>\n'
+            '  <rect x="14" y="41" width="9" height="9" rx="2.5" fill="#f8fafc"/>\n'
+            '  <rect x="27.5" y="41" width="9" height="9" rx="2.5" fill="#fb7185"/>\n'
+            '  <rect x="41" y="41" width="9" height="9" rx="2.5" fill="#4ade80"/>',
+            border="rgba(255,255,255,0.20)",
+        ),
+        "scalable/places/folder.svg": (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">\n'
+            '  <defs>\n'
+            '    <linearGradient id="fbg" x1="0" y1="0" x2="0" y2="1">\n'
+            '      <stop offset="0%" stop-color="#68b6ff"/>\n'
+            '      <stop offset="100%" stop-color="#2b74e8"/>\n'
+            '    </linearGradient>\n'
+            '  </defs>\n'
+            '  <path d="M7 16 A5 5 0 0 1 12 11 H25 L30 16 H52 A5 5 0 0 1 57 21 V26 H7 Z" fill="#3a86ef"/>\n'
+            '  <rect x="6" y="19" width="52" height="35" rx="7" fill="url(#fbg)"/>\n'
+            '  <rect x="6.75" y="19.75" width="50.5" height="33.5" rx="6.25" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="1.5"/>\n'
+            '</svg>\n'
+        ),
+        "scalable/places/user-trash.svg": _squircle_svg(
+            "#e8edf4", "#c5d0df",
+            '  <path d="M21 21 H43 L40.5 48 A3 3 0 0 1 37.5 50.5 H26.5 A3 3 0 0 1 23.5 48 Z" fill="#f7f9fc" stroke="#64748b" stroke-width="2.2"/>\n'
+            '  <line x1="19" y1="21" x2="45" y2="21" stroke="#475569" stroke-width="2.6" stroke-linecap="round"/>\n'
+            '  <line x1="28" y1="27" x2="29" y2="44" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>\n'
+            '  <line x1="36" y1="27" x2="35" y2="44" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>',
+            border="rgba(15,23,42,0.12)",
+        ),
+        "scalable/places/user-trash-full.svg": _squircle_svg(
+            "#e8edf4", "#c5d0df",
+            '  <polygon points="24,15 34,13 39,21 25,21" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>\n'
+            '  <path d="M21 21 H43 L40.5 48 A3 3 0 0 1 37.5 50.5 H26.5 A3 3 0 0 1 23.5 48 Z" fill="#f7f9fc" stroke="#475569" stroke-width="2.2"/>\n'
+            '  <line x1="19" y1="21" x2="45" y2="21" stroke="#334155" stroke-width="2.6" stroke-linecap="round"/>\n'
+            '  <line x1="28" y1="27" x2="29" y2="44" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>\n'
+            '  <line x1="36" y1="27" x2="35" y2="44" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>',
+            border="rgba(15,23,42,0.12)",
+        ),
+        "scalable/devices/drive-removable-media.svg": _squircle_svg(
+            "#e4e9f0", "#b6c0cf",
+            '  <rect x="13" y="23" width="38" height="20" rx="5.5" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>\n'
+            '  <line x1="19" y1="36" x2="35" y2="36" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/>\n'
+            '  <circle cx="43.5" cy="36" r="2.6" fill="#2b6ef2"/>',
+            border="rgba(15,23,42,0.12)",
+        ),
+    }
+
 
 def render_gtk_files(*, dark: bool) -> dict[str, str]:
     """Original lightweight GTK3/GTK4 Meridian accent overlays (MIT, no third-party theme)."""
@@ -526,6 +708,11 @@ def _check_all() -> int:
             if not path.is_file() or path.read_text(encoding="utf-8") != expected:
                 stale.append(str(path.relative_to(ROOT)))
 
+    for rel, expected in render_icon_theme().items():
+        path = ICON_THEME_ROOT / rel
+        if not path.is_file() or path.read_text(encoding="utf-8") != expected:
+            stale.append(str(path.relative_to(ROOT)))
+
     if stale:
         print("Meridian assets are stale: " + ", ".join(stale), file=sys.stderr)
         return 1
@@ -555,6 +742,10 @@ def _write_all() -> int:
             out_path = root_dir / rel
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(text, encoding="utf-8")
+    for rel, text in render_icon_theme().items():
+        out_path = ICON_THEME_ROOT / rel
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(text, encoding="utf-8")
     return 0
 
 

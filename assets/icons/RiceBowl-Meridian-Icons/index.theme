@@ -1,0 +1,26 @@
+[Icon Theme]
+Name=RiceBowl Meridian Icons
+Comment=Original RiceBowl Meridian squircle icons; inherits Papirus and Adwaita fallbacks
+Inherits=Papirus,Adwaita,hicolor
+Directories=scalable/apps,scalable/places,scalable/devices
+
+[scalable/apps]
+Size=64
+Context=Applications
+Type=Scalable
+MinSize=16
+MaxSize=256
+
+[scalable/places]
+Size=64
+Context=Places
+Type=Scalable
+MinSize=16
+MaxSize=256
+
+[scalable/devices]
+Size=64
+Context=Devices
+Type=Scalable
+MinSize=16
+MaxSize=256

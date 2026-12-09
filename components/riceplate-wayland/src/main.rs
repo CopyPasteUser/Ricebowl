@@ -703,6 +703,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         let override_prefs = color_scheme::load_override();
         let resolved = color_scheme::resolve_scheme(theme.mode, override_prefs.mode, portal);
         recipe.apply_color_scheme(resolved, override_prefs.accent);
+        if recipe.has(Feature::MeridianDock) || recipe.has(Feature::MeridianMenubar) {
+            app_icons::set_meridian_themes(matches!(resolved, recipe::ColorScheme::Dark));
+        }
         portal
     } else {
         None
@@ -8118,6 +8121,9 @@ impl RicePlate {
             .recipe
             .apply_color_scheme(resolved, override_prefs.accent)
         {
+            if self.recipe.has(Feature::MeridianDock) || self.recipe.has(Feature::MeridianMenubar) {
+                app_icons::set_meridian_themes(matches!(resolved, recipe::ColorScheme::Dark));
+            }
             self.request_redraw(qh);
             for index in 0..self.icon_layers.len() {
                 self.redraw_icon(index);
@@ -11560,6 +11566,7 @@ impl RicePlate {
                 model.focus = 50_100 + self.tray_popup_state.selected as u64;
             }
         }
+        self.append_meridian_accessibility(&mut model);
         if model.focus == accessibility::ROOT {
             if let Some(surface) = self.focused_panel.as_ref() {
                 if let Some((mirror, _, _)) = self.panel_geometry(surface) {
@@ -11601,8 +11608,231 @@ impl RicePlate {
             || self.context_focused
             || self.focused_panel.is_some()
             || self.keyboard_icon_surface.is_some()
-            || self.keyboard_widget_surface.is_some();
+            || self.keyboard_widget_surface.is_some()
+            || self.dock_menu_focused
+            || self.menubar_dropdown_focused
+            || self.meridian_modal_focused
+            || self.app_switcher_focused
+            || self.mission_control_focused
+            || self.control_center_focused
+            || self.spotlight_focused
+            || self.launchpad_focused
+            || self.notif_drawer_focused
+            || self.meridian_desktop_menu_focused
+            || self.meridian_info_sheet_focused;
         model
+    }
+
+    /// M10: AT-SPI nodes for Meridian surfaces (strictly gated on Meridian
+    /// features/surfaces so XP Luna's accessibility tree stays identical).
+    fn append_meridian_accessibility(&self, model: &mut accessibility::Model) {
+        use accessibility::ROOT;
+        if self.recipe.has(Feature::MeridianMenubar) {
+            model.add(
+                80_000,
+                ROOT,
+                AccessibleRole::Toolbar,
+                ui_language::t("Meridian menu bar"),
+                None,
+            );
+            model.add(
+                80_001,
+                80_000,
+                AccessibleRole::Button,
+                ui_language::t("RiceBowl menu"),
+                None,
+            );
+            model.add(
+                80_002,
+                80_000,
+                AccessibleRole::Button,
+                ui_language::t("Spotlight Search"),
+                None,
+            );
+            model.add(
+                80_003,
+                80_000,
+                AccessibleRole::Button,
+                ui_language::t("Control Center"),
+                None,
+            );
+            model.add(
+                80_004,
+                80_000,
+                AccessibleRole::Button,
+                ui_language::tf("Notification Center, {}", &[&self.clock]),
+                None,
+            );
+        }
+        if self.recipe.has(Feature::MeridianDock) {
+            model.add(
+                81_000,
+                ROOT,
+                AccessibleRole::Toolbar,
+                ui_language::t("Meridian Dock"),
+                None,
+            );
+            model.add(
+                81_001,
+                81_000,
+                AccessibleRole::Button,
+                ui_language::t("Launchpad"),
+                None,
+            );
+            for (index, app_id) in self.dock_pins.iter().enumerate().take(64) {
+                let label = self
+                    .dock_apps
+                    .iter()
+                    .find(|app| app.action.eq_ignore_ascii_case(app_id))
+                    .map_or_else(|| app_id.clone(), |app| app.name.clone());
+                model.add(
+                    81_100 + index as u64,
+                    81_000,
+                    AccessibleRole::Button,
+                    label,
+                    None,
+                );
+            }
+            model.add(
+                81_900,
+                81_000,
+                AccessibleRole::Button,
+                ui_language::t("Trash"),
+                None,
+            );
+        }
+        if let Some(sp) = self.spotlight.as_ref() {
+            model.add(
+                82_000,
+                ROOT,
+                AccessibleRole::Dialog,
+                ui_language::t("Spotlight Search"),
+                None,
+            );
+            let len = sp.state.query.len();
+            model.add_text_input(
+                82_001,
+                82_000,
+                ui_language::t("Spotlight Search"),
+                &sp.state.query,
+                len,
+                None,
+            );
+            for (index, item) in sp.state.results.iter().enumerate().take(16) {
+                model.add(
+                    82_100 + index as u64,
+                    82_000,
+                    AccessibleRole::Button,
+                    format!("{}, {}", item.title, item.subtitle),
+                    None,
+                );
+            }
+            if self.spotlight_focused {
+                model.focus = 82_001;
+            }
+        }
+        if let Some(lp) = self.launchpad.as_ref() {
+            model.add(
+                83_000,
+                ROOT,
+                AccessibleRole::Dialog,
+                ui_language::t("Launchpad"),
+                None,
+            );
+            let len = lp.state.query.len();
+            model.add_text_input(
+                83_001,
+                83_000,
+                ui_language::t("Search applications"),
+                &lp.state.query,
+                len,
+                None,
+            );
+            if self.launchpad_focused {
+                model.focus = 83_001;
+            }
+        }
+        if self.control_center.is_some() {
+            model.add(
+                84_000,
+                ROOT,
+                AccessibleRole::Dialog,
+                ui_language::t("Control Center"),
+                None,
+            );
+            if self.control_center_focused {
+                model.focus = 84_000;
+            }
+        }
+        if self.notif_drawer.is_some() {
+            model.add(
+                85_000,
+                ROOT,
+                AccessibleRole::Dialog,
+                ui_language::t("Notification Center"),
+                None,
+            );
+            if self.notif_drawer_focused {
+                model.focus = 85_000;
+            }
+        }
+        if self.mission_control.is_some() {
+            model.add(
+                86_000,
+                ROOT,
+                AccessibleRole::Dialog,
+                ui_language::t("Mission Control"),
+                None,
+            );
+            if self.mission_control_focused {
+                model.focus = 86_000;
+            }
+        }
+        if self.app_switcher.is_some() {
+            model.add(
+                87_000,
+                ROOT,
+                AccessibleRole::Dialog,
+                ui_language::t("App Switcher"),
+                None,
+            );
+            if self.app_switcher_focused {
+                model.focus = 87_000;
+            }
+        }
+        if let Some(menu) = self.meridian_desktop_menu.as_ref() {
+            model.add(
+                88_000,
+                ROOT,
+                AccessibleRole::Menu,
+                ui_language::t("Desktop actions"),
+                None,
+            );
+            for (index, (item, _enabled)) in menu.state.items.iter().enumerate() {
+                model.add(
+                    88_100 + index as u64,
+                    88_000,
+                    AccessibleRole::MenuItem,
+                    item.label(),
+                    None,
+                );
+            }
+            if self.meridian_desktop_menu_focused {
+                model.focus = 88_100 + menu.state.selected as u64;
+            }
+        }
+        if let Some(sheet) = self.meridian_info_sheet.as_ref() {
+            model.add(
+                89_000,
+                ROOT,
+                AccessibleRole::Dialog,
+                sheet.state.title.clone(),
+                None,
+            );
+            if self.meridian_info_sheet_focused {
+                model.focus = 89_000;
+            }
+        }
     }
 
     fn handle_accessibility_action(&mut self, request: &ActionRequest, qh: &QueueHandle<Self>) {

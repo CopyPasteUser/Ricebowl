@@ -216,12 +216,18 @@ def host_info(native: str | None, labwc: str | None) -> dict:
     }
 
 
-def taskbar_painted(env: dict[str, str], size: tuple[int, int] | None) -> bool:
-    """True when a grim screenshot of the bottom strip is mostly Luna blue."""
+def taskbar_painted(env: dict[str, str], size: tuple[int, int] | None,
+                    recipe: str = "xp-luna-columns") -> bool:
+    """True when the shell's primary bar has painted its first non-blank frame."""
     if size is None:
         return False
     width, height = size
-    region = f"{width // 4},{height - 12} {width // 2}x8"
+    meridian = recipe == "meridian"
+    region = (
+        f"{width // 4},4 {width // 2}x12"
+        if meridian
+        else f"{width // 4},{height - 12} {width // 2}x8"
+    )
     try:
         done = subprocess.run(["grim", "-g", region, "-t", "ppm", "-"],
                               capture_output=True, timeout=5, env=env, check=False)
@@ -238,6 +244,12 @@ def taskbar_painted(env: dict[str, str], size: tuple[int, int] | None) -> bool:
         return False
     if len(pixels) < w * h * 3 or w * h == 0:
         return False
+    if meridian:
+        painted = sum(
+            (pixels[i] + pixels[i + 1] + pixels[i + 2]) >= 45
+            for i in range(0, w * h * 3, 3)
+        )
+        return painted * 10 >= w * h * 8
     blue = sum(_is_taskbar_blue(pixels[i], pixels[i + 1], pixels[i + 2])
                for i in range(0, w * h * 3, 3))
     return blue * 10 >= w * h * 8
@@ -331,7 +343,7 @@ def one_run(index: int, args: argparse.Namespace, release_dir: Path, keep: Path 
                     and now >= next_pixel):
                 next_pixel = now + PIXEL_POLL_S
                 size = size or output_size(wl_env)
-                if taskbar_painted(wl_env, size):
+                if taskbar_painted(wl_env, size, args.recipe):
                     record["panel_pixels_s"] = round(time.monotonic() - started, 3)
             if "panel_ipc_s" in record and ("panel_pixels_s" in record or not have_grim):
                 break

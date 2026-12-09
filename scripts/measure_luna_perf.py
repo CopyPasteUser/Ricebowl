@@ -465,7 +465,7 @@ def one_run(index: int, args: argparse.Namespace, keep: Path | None) -> dict:
             if "labwc_socket_s" in record and "first_frame_s" not in record and now >= next_pixel:
                 next_pixel = now + base.PIXEL_POLL_S
                 size = size or base.output_size(wl_env)
-                if base.taskbar_painted(wl_env, size):
+                if base.taskbar_painted(wl_env, size, args.recipe):
                     record["first_frame_s"] = round(time.monotonic() - started, 3)
             if "panel_ipc_s" in record and "first_frame_s" in record:
                 break

@@ -12,7 +12,7 @@
  },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
-  "total": 1111,
+  "total": 1127,
   "by_category": {
    "component-icon": 4,
    "dock-theme": 6,
@@ -20,8 +20,8 @@
    "font": 1,
    "font-licence": 1,
    "gtk-theme": 12,
-   "icon": 429,
-   "icon-theme-config": 6,
+   "icon": 444,
+   "icon-theme-config": 7,
    "logo-or-mark": 11,
    "preview-image": 6,
    "recipe-pack": 12,
@@ -459,6 +459,352 @@
    "first_commit": "0588c2e4 2026-11-03"
   },
   {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/index.theme",
+   "sha256": "ef99987027f4a41974d0d9d3e19d60dd01ea9fe7dda06caa8d76bada594924fc",
+   "size": 467,
+   "category": "icon-theme-config",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "RICEPACK_SPEC.md",
+    "WINDOWS7.md",
+    "assets/trusted-ricebowl-aero-seven-icons.json",
+    "assets/trusted-ricebowl-chrome-before-fidelity.json",
+    "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
+    "docs/sg4-asset-rights-audit.md",
+    "docs/xp-luna-daily-driver-roadmap.md",
+    "macrice/aero.py",
+    "macrice/asset_upgrade.py",
+    "macrice/de/luna_appearance.py",
+    "macrice/de/meridian_appearance.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/accessories-calculator.svg",
+   "sha256": "4c83a687a770cd9d75db8f022745de227ca72b4cee5d85595d0d932604b04684",
+   "size": 952,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "tests/test_ricebowl_artwork_generation.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/accessories-text-editor.svg",
+   "sha256": "36f1b552de5ab910dac100d3335fc5b9f20d30db7ba36d4d66509a853510dd4b",
+   "size": 941,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/image-viewer.svg",
+   "sha256": "778f52ea0427abf15e31dd74ba9d6d68d7e2c9f6c63ad67d0ef5ea495929878a",
+   "size": 781,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/mail-client.svg",
+   "sha256": "685066ded73663e118c42ff96b05cccd48c38f0ab69e9f5fffe879be5955cf00",
+   "size": 776,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/multimedia-audio-player.svg",
+   "sha256": "964a98ee862c5ba2ac74a28c601b1021eaab77469b48db98808c7231707da6fb",
+   "size": 812,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/office-calendar.svg",
+   "sha256": "44a1c06af4c2ea10556264fbd99dfc3777ddf11adacce556b38063772f962ade",
+   "size": 967,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/preferences-system.svg",
+   "sha256": "db65074828f44a49451759913d54683aac9527ea6386dbe7e6fac09f834f021c",
+   "size": 820,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/system-file-manager.svg",
+   "sha256": "986f6c421e57a4118c1a8438d561e614f26fc9787e50820280ab9b10732bc750",
+   "size": 1023,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_heritage_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py",
+    "tests/test_frutiger_aero.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/utilities-terminal.svg",
+   "sha256": "06bc14f74f5925bda758aa7d8fe857cc8cedb2fe70f18921c75361c2620ab31a",
+   "size": 915,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/view-app-grid.svg",
+   "sha256": "83d3e4dea00e56fdbd78566ab1203d85c49318dc6bd85ffa8cf20a3cd202ab04",
+   "size": 1208,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/web-browser.svg",
+   "sha256": "cb7def7669fb0f4537edea2b2ec26e652f120e691bd81c4592fba1b1e02ff657",
+   "size": 853,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricebowl-sg4-original-art.json",
+    "assets/trusted-ricehub-assets.json",
+    "docs/sg4-asset-rights-audit.md",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py",
+    "tests/test_sg4_original_artwork.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/devices/drive-removable-media.svg",
+   "sha256": "30d3b385e973ec9cb355e1cbba668e6e77ce7a2e3a6c1ff14aa354bb96782721",
+   "size": 831,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/places/folder.svg",
+   "sha256": "abae9340cdf64ffed613dc7e1622d41baa8e195ca31a51067aae91dab24b1d0c",
+   "size": 578,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricebowl-aero-seven-icons.json",
+    "assets/trusted-ricehub-assets.json",
+    "docs/xp-luna-daily-driver-roadmap.md",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py",
+    "tests/test_win7_aero.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/places/user-trash-full.svg",
+   "sha256": "8ec019513554571333e96eb766a883e3b1aec401efc39d710ae3387251d19d3e",
+   "size": 1101,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/places/user-trash.svg",
+   "sha256": "acd05b55f8e83f5ab4b3d3db1eaba910a3813264a697652bb0cf08b92be125c2",
+   "size": 1004,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
    "path": "assets/icons/RiceHub-Aero/index.theme",
    "sha256": "317946e6c7b32840b55da5753e18f69d1ad7f9dcef9960e274541cd0eab906ee",
    "size": 438,
@@ -472,13 +818,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -499,6 +845,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "tests/test_ricebowl_artwork_generation.py"
    ],
@@ -521,6 +868,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -567,6 +915,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -766,6 +1115,7 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_heritage_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_frutiger_aero.py"
@@ -789,6 +1139,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -813,6 +1164,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_sg4_original_artwork.py"
@@ -1025,7 +1377,9 @@
    "rices": [
     "aero"
    ],
-   "users": [],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": null,
@@ -1230,6 +1584,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -1309,6 +1664,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -1333,13 +1689,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -1362,6 +1718,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "tests/test_ricebowl_artwork_generation.py"
    ],
@@ -1384,6 +1741,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -1430,6 +1788,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -1524,6 +1883,7 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_heritage_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_frutiger_aero.py"
@@ -1547,6 +1907,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -1571,6 +1932,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_sg4_original_artwork.py"
@@ -1784,6 +2146,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -1865,6 +2228,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -1889,13 +2253,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -1918,6 +2282,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "tests/test_ricebowl_artwork_generation.py"
    ],
@@ -1940,6 +2305,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -2036,6 +2402,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -2130,6 +2497,7 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_heritage_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_frutiger_aero.py"
@@ -2185,6 +2553,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -2209,6 +2578,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_sg4_original_artwork.py"
@@ -2422,6 +2792,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -2503,6 +2874,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -2527,13 +2899,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -2556,6 +2928,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "tests/test_ricebowl_artwork_generation.py"
    ],
@@ -2578,6 +2951,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -2643,6 +3017,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -2737,6 +3112,7 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_heritage_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_frutiger_aero.py"
@@ -2760,6 +3136,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -2784,6 +3161,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_sg4_original_artwork.py"
@@ -2997,6 +3375,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -3078,6 +3457,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -6822,13 +7202,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -6869,6 +7249,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "tests/test_ricebowl_artwork_generation.py"
    ],
@@ -6891,6 +7272,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -6955,6 +7337,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -7583,6 +7966,7 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_heritage_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_frutiger_aero.py"
@@ -7670,6 +8054,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -7694,6 +8079,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_sg4_original_artwork.py"
@@ -7907,6 +8293,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -7988,6 +8375,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -8012,13 +8400,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -8039,6 +8427,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "tests/test_ricebowl_artwork_generation.py"
    ],
@@ -8061,6 +8450,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -8107,6 +8497,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -8179,6 +8570,7 @@
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
     "scripts/build_heritage_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_frutiger_aero.py"
@@ -8202,6 +8594,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -8226,6 +8619,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/sg4-asset-rights-audit.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_sg4_original_artwork.py"
@@ -8296,6 +8690,7 @@
     "assets/trusted-ricehub-assets.json",
     "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -8341,6 +8736,7 @@
     "WINDOWS7.md",
     "assets/trusted-ricehub-assets.json",
     "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
     "scripts/ricebowl_artwork.py"
    ],
@@ -10509,7 +10905,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "40b566f5 2026-12-09"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/gtk-4.0/gtk.css",
@@ -10525,7 +10921,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "40b566f5 2026-12-09"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/index.theme",
@@ -10541,20 +10937,20 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "40b566f5 2026-12-09"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/openbox-3/close-active.png",
@@ -10944,7 +11340,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "40b566f5 2026-12-09"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/gtk-4.0/gtk.css",
@@ -10960,7 +11356,7 @@
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "40b566f5 2026-12-09"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/index.theme",
@@ -10976,20 +11372,20 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
    "generated_by": "scripts/build_meridian_assets.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "40b566f5 2026-12-09"
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/openbox-3/close-active.png",
@@ -11395,13 +11791,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -12634,13 +13030,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -13875,13 +14271,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -15117,13 +15513,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -16372,13 +16768,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -17611,13 +18007,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -18850,13 +19246,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py",
-    "macrice/installer.py"
+    "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",

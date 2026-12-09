@@ -3767,4 +3767,51 @@ mod tests {
         data["desktop"]["wallpaper"] = serde_json::json!(format!("asset-{}", "A".repeat(64)));
         assert!(parse(&data.to_string(), None).is_err());
     }
+
+    fn relative_luminance(rgb: u32) -> f64 {
+        fn channel(byte: u8) -> f64 {
+            let s = f64::from(byte) / 255.0;
+            if s <= 0.03928 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        let r = channel(((rgb >> 16) & 0xff) as u8);
+        let g = channel(((rgb >> 8) & 0xff) as u8);
+        let b = channel((rgb & 0xff) as u8);
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    fn contrast_ratio(fg: u32, bg: u32) -> f64 {
+        let l1 = relative_luminance(fg);
+        let l2 = relative_luminance(bg);
+        let (hi, lo) = if l1 >= l2 { (l1, l2) } else { (l2, l1) };
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    #[test]
+    fn meridian_palette_meets_wcag_aa_contrast() {
+        let raw = include_str!("../../../examples/wayland/meridian.json");
+        let parsed = parse(raw, Some("meridian")).expect("valid meridian recipe");
+        let theme = parsed.theme.as_ref().expect("meridian theme");
+        for (name, palette) in [("light", &theme.light), ("dark", &theme.dark)] {
+            let bar = contrast_ratio(palette.bar_foreground, palette.bar_background);
+            assert!(bar >= 4.5, "{name} bar text contrast {bar:.2} < 4.5");
+            let primary = contrast_ratio(palette.surface_foreground, palette.surface);
+            assert!(
+                primary >= 4.5,
+                "{name} primary text contrast {primary:.2} < 4.5"
+            );
+            let muted = contrast_ratio(palette.surface_muted, palette.surface);
+            assert!(muted >= 4.5, "{name} muted text contrast {muted:.2} < 4.5");
+            let focus = contrast_ratio(palette.focus, palette.surface);
+            assert!(focus >= 3.0, "{name} focus ring contrast {focus:.2} < 3.0");
+        }
+        let accent_btn = contrast_ratio(0xffffff, theme.accent);
+        assert!(
+            accent_btn >= 4.5,
+            "white on meridian accent contrast {accent_btn:.2} < 4.5"
+        );
+    }
 }

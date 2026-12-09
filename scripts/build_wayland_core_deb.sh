@@ -40,6 +40,7 @@ git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/core-control packaging/wayland/ricebowl-wayland-app \
     packaging/wayland/ricebowl-wayland-command \
     launcher.py macrice assets/wallpapers assets/icons/RiceHub-Luna-Icons \
+    assets/icons/RiceBowl-Meridian-Icons \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
     assets/themes/RiceBowl-Meridian-Dark assets/themes/RiceHub-Luna/gtk-3.0 \
@@ -71,6 +72,7 @@ install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-wayland-command" \
 manifest="$work/tracked-files"
 git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
     launcher.py macrice assets/wallpapers assets/icons/RiceHub-Luna-Icons \
+    assets/icons/RiceBowl-Meridian-Icons \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
     assets/themes/RiceBowl-Meridian-Dark assets/themes/RiceHub-Luna/gtk-3.0 \
