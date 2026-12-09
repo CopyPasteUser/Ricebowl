@@ -133,6 +133,27 @@ LUNA_CRITICAL = ("[urgency=critical]\ndefault-timeout=0\n"
                  "border-color=#cc0000\nborder-size=2\n")
 LUNA_FONT = "Tahoma 9"
 
+# M7-3: Meridian top-right rounded Mako banners (light & dark), staying well
+# below the 2048-byte limit enforced by notifications._expected_mako_config.
+MERIDIAN_BANNER_COMMON = (
+    ("border-size", "1"), ("border-radius", "12"), ("padding", "10,14"),
+    ("margin", "32,12,0,0"), ("width", "336"), ("anchor", "top-right"),
+    ("format", r"<b>%s</b>\n%b"), ("layer", "top"), ("default-timeout", "7000"),
+    ("icons", "1"), ("icon-location", "left"), ("max-icon-size", "32"),
+    ("on-button-left", "dismiss"),
+)
+MERIDIAN_BANNER_LIGHT = (
+    ("background-color", "#f4f5f8"), ("text-color", "#1c2028"),
+    ("border-color", "#c8cdd8"),
+)
+MERIDIAN_BANNER_DARK = (
+    ("background-color", "#232730"), ("text-color", "#eef1f6"),
+    ("border-color", "#424a59"),
+)
+MERIDIAN_FONT = "Inter 10"
+MERIDIAN_CRITICAL = ("[urgency=critical]\ndefault-timeout=0\n"
+                     "border-color=#d9382e\nborder-size=2\n")
+
 
 def render(values: Mapping) -> str:
     """Only a small vetted subset of Mako's upstream configuration language."""
@@ -144,17 +165,35 @@ def render(values: Mapping) -> str:
 
 
 def render_session(values: Mapping | None, *, luna: bool,
+                   meridian: bool = False, meridian_dark: bool = False,
                    on_notify: str | None = None) -> str | None:
     """The Mako config for one login, or ``None`` for the shipped default.
 
-    Override order, lowest first: the rice's style (XP Luna balloons only),
-    then the user's saved RicePop choices (font, timeout, visible count; a
-    saved font replaces Luna's Tahoma), then the Do Not Disturb mode, which
-    must stay last so it can hide every popup. Non-Luna output is exactly
-    :func:`render` (or the shipped file), byte for byte.
+    Override order, lowest first: the rice's style (XP Luna balloons or
+    Meridian top-right banners), then the user's saved RicePop choices (font,
+    timeout, visible count), then the Do Not Disturb mode, which must stay last
+    so it can hide every popup. Non-Luna/non-Meridian output is byte-identical
+    to :func:`render` (or the shipped file).
     """
-    if not luna:
+    if not luna and not meridian:
         return None if values is None else render(values)
+    if meridian and not luna:
+        lines = [_HEADER, "# Meridian notification banners (session-only)\n"]
+        palette = MERIDIAN_BANNER_DARK if meridian_dark else MERIDIAN_BANNER_LIGHT
+        for key, value in (*palette, *MERIDIAN_BANNER_COMMON):
+            if values is not None and key == "default-timeout":
+                continue
+            lines.append(f"{key}={value}\n")
+        if values is None:
+            lines.append(f"font={MERIDIAN_FONT}\n")
+        else:
+            value = validate(values)
+            lines += [f"font={value['font_family']} {value['font_size']}\n",
+                      f"default-timeout={value['default_timeout']}\n",
+                      f"max-visible={value['max_visible']}\n"]
+        lines.append(MERIDIAN_CRITICAL)
+        lines.append(_DND)
+        return "".join(lines)
     lines = [_HEADER, "# XP Luna balloon style (session-only)\n"]
     # A saved RicePop timeout replaces Luna's 10 s (one value per key).
     lines += [f"{key}={value}\n" for key, value in LUNA_BALLOON

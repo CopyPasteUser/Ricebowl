@@ -115,6 +115,21 @@ fn display_name(uri: &str) -> Option<String> {
     (!clean.trim().is_empty()).then_some(clean)
 }
 
+/// Decode a local `file:///...` URI to an absolute `PathBuf` (rejecting
+/// control characters and non-absolute paths). Used by Spotlight Super+Enter.
+pub fn uri_to_local_path(uri: &str) -> Option<PathBuf> {
+    let rest = uri.strip_prefix("file://")?;
+    if !rest.starts_with('/') {
+        return None;
+    }
+    let decoded = percent_decode(rest)?;
+    if decoded.chars().any(char::is_control) {
+        return None;
+    }
+    let path = PathBuf::from(decoded);
+    path.is_absolute().then_some(path)
+}
+
 /// `None` = not an xbel document. Malformed bookmarks are skipped.
 pub fn parse(text: &str) -> Option<Vec<Document>> {
     if !text.contains("<xbel") {

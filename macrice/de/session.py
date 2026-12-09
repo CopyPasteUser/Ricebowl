@@ -1512,11 +1512,19 @@ def shell(
             mako = which("mako") if not nested or private_bus else None
             if mako:
                 mako_config = base / "mako.conf"
-                from . import window_chrome
-                # The login rice's balloon style (XP Luna only) is not a user
-                # preference, so an isolated nested Mako shows it too.
-                luna_balloons = window_chrome.uses_luna_theme(load(selected or "classic"))
-                if env.get("RICEBOWL_DE_NESTED") == "0" or luna_balloons:
+                from . import meridian_appearance, window_chrome
+                # The login rice's notification style (XP Luna balloons or
+                # Meridian banners) is not a user preference, so isolated
+                # nested sessions show it too.
+                active_recipe = load(selected or "classic")
+                luna_balloons = window_chrome.uses_luna_theme(active_recipe)
+                meridian_banners = window_chrome.uses_meridian_theme(active_recipe)
+                meridian_dark = (
+                    meridian_appearance.prefers_dark(active_recipe, env)
+                    if meridian_banners
+                    else False
+                )
+                if env.get("RICEBOWL_DE_NESTED") == "0" or luna_balloons or meridian_banners:
                     from . import notification_prefs
                     appearance = None
                     if env.get("RICEBOWL_DE_NESTED") == "0":
@@ -1532,7 +1540,12 @@ def shell(
                                  if luna_balloons and env.get("RICEBOWL_DE_NESTED") == "0"
                                  else None)
                         rendered = notification_prefs.render_session(
-                            appearance, luna=luna_balloons, on_notify=chime)
+                            appearance,
+                            luna=luna_balloons,
+                            meridian=meridian_banners,
+                            meridian_dark=meridian_dark,
+                            on_notify=chime,
+                        )
                         if rendered is not None:
                             _check_runtime_dir(env)
                             private = Path(cleanup.enter_context(tempfile.TemporaryDirectory(

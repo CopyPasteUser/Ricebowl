@@ -67,6 +67,7 @@ pub enum RightItem {
     Audio,
     Battery,
     Keyboard,
+    Spotlight,
     ControlCenter,
     Clock,
 }
@@ -171,6 +172,7 @@ pub fn compute_layout(width: u32, style: &PanelStyle, snap: &MenubarSnapshot) ->
         .max(76);
     right_specs.push((RightItem::Clock, clock_w, snap.clock.to_owned()));
     right_specs.push((RightItem::ControlCenter, 26, String::new()));
+    right_specs.push((RightItem::Spotlight, 24, String::new()));
     if let Some(code) = snap.keyboard_code {
         let kw = rice_text_width(code, style).saturating_add(14).max(26);
         right_specs.push((RightItem::Keyboard, kw, code.to_owned()));
@@ -463,6 +465,9 @@ pub fn paint_menubar(
                     style,
                 );
             }
+            MenubarHit::Right(RightItem::Spotlight) => {
+                draw_spotlight_glyph(canvas, width, height, cx, cy, fg);
+            }
             MenubarHit::Right(RightItem::ControlCenter) => {
                 draw_control_center_glyph(canvas, width, height, cx, cy, fg);
             }
@@ -612,6 +617,23 @@ fn draw_battery_glyph(canvas: &mut [u8], w: u32, h: u32, x: u32, y: u32, pct: u8
     if fill_w > 0 {
         let fill_color = if pct <= 15 { 0xffd9_382e } else { color };
         raster::fill_rect(canvas, w, h, x + 2, y + 2, fill_w, 6, fill_color);
+    }
+}
+
+/// Subtle magnifying-glass glyph for Spotlight in the menu bar (M7-1).
+fn draw_spotlight_glyph(canvas: &mut [u8], w: u32, h: u32, cx: u32, cy: u32, color: u32) {
+    let lx = cx.saturating_sub(5);
+    let ly = cy.saturating_sub(5);
+    raster::fill_rect(canvas, w, h, lx + 2, ly, 4, 1, color);
+    raster::fill_rect(canvas, w, h, lx + 2, ly + 7, 4, 1, color);
+    raster::fill_rect(canvas, w, h, lx, ly + 2, 1, 4, color);
+    raster::fill_rect(canvas, w, h, lx + 7, ly + 2, 1, 4, color);
+    raster::fill_rect(canvas, w, h, lx + 1, ly + 1, 1, 1, color);
+    raster::fill_rect(canvas, w, h, lx + 6, ly + 1, 1, 1, color);
+    raster::fill_rect(canvas, w, h, lx + 1, ly + 6, 1, 1, color);
+    raster::fill_rect(canvas, w, h, lx + 6, ly + 6, 1, 1, color);
+    for i in 0..4_u32 {
+        raster::fill_rect(canvas, w, h, lx + 7 + i, ly + 7 + i, 2, 1, color);
     }
 }
 

@@ -62,6 +62,8 @@ mod meridian_cards;
 mod meridian_control_center;
 mod meridian_dock;
 mod meridian_menubar;
+mod meridian_notif_center;
+mod meridian_spotlight;
 mod meridian_windows;
 mod native_clipboard;
 mod native_ime;
@@ -169,6 +171,8 @@ enum StatusEvent {
     NowPlaying(Option<media_keys::NowPlaying>),
     /// M6 Control Center: keyboard backlight slider write finished.
     KbdBacklightWritten(bool),
+    /// M7 Notification Center drawer: real active + history notices from Mako/RicePop.
+    NotifDrawerSnapshot(Result<ricepop::Snapshot, &'static str>),
     WorkerStopped,
 }
 
@@ -1400,6 +1404,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         control_center: None,
         control_center_focused: false,
         kbd_writer: None,
+        spotlight: None,
+        spotlight_focused: false,
+        launchpad: None,
+        launchpad_focused: false,
+        notif_drawer: None,
+        notif_drawer_focused: false,
         panel_collapsed: initial_panel_collapsed,
         panel_pointer_inside: false,
         task_offset: 0,
@@ -1686,6 +1696,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                         }
                         StatusEvent::KbdBacklightWritten(ok) => {
                             app.kbd_backlight_written(ok);
+                            return;
+                        }
+                        StatusEvent::NotifDrawerSnapshot(res) => {
+                            app.apply_notif_drawer_snapshot(res);
                             return;
                         }
                         StatusEvent::WorkerStopped => {
@@ -2654,6 +2668,29 @@ struct MeridianControlCenterLayer {
     source_surface: wl_surface::WlSurface,
 }
 
+struct MeridianSpotlightLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    state: meridian_spotlight::SpotlightState,
+    recents: Vec<recent_documents::Document>,
+    height: u32,
+}
+
+struct MeridianLaunchpadLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    state: meridian_spotlight::LaunchpadState,
+}
+
+struct MeridianNotifDrawerLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    state: meridian_notif_center::NotifCenterState,
+}
+
 struct FileContextLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
@@ -2954,6 +2991,12 @@ struct RicePlate {
     control_center: Option<MeridianControlCenterLayer>,
     control_center_focused: bool,
     kbd_writer: Option<luna_popups::VolumeWriter>,
+    spotlight: Option<MeridianSpotlightLayer>,
+    spotlight_focused: bool,
+    launchpad: Option<MeridianLaunchpadLayer>,
+    launchpad_focused: bool,
+    notif_drawer: Option<MeridianNotifDrawerLayer>,
+    notif_drawer_focused: bool,
     panel_collapsed: bool,
     // Actual compositor pointer focus, not a timer or guessed screen coordinates.
     panel_pointer_inside: bool,
@@ -6793,7 +6836,7 @@ impl RicePlate {
             CornerAction::Off => {}
             CornerAction::MissionControl => self.toggle_mission_control(qh),
             CornerAction::Desktop => self.toggle_show_desktop(qh),
-            CornerAction::Launchpad => self.activate_action("applications", qh),
+            CornerAction::Launchpad => self.toggle_launchpad(qh),
             CornerAction::Lock => self.activate_action("lock", qh),
         }
     }
@@ -7127,6 +7170,408 @@ impl RicePlate {
         }
     }
 
+    // ---- Meridian M7: Spotlight, Launchpad, Notification Center ------------
+
+    fn toggle_spotlight(&mut self, qh: &QueueHandle<Self>) {
+        if self.spotlight.is_some() {
+            self.close_spotlight();
+            return;
+        }
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_control_center();
+        self.close_launchpad();
+        self.close_notif_drawer();
+        self.dock_apps = installed_apps::discover();
+        let recents = match recent_documents::load() {
+            recent_documents::Recent::Items(items) => items,
+            _ => Vec::new(),
+        };
+        let state = meridian_spotlight::SpotlightState::new(&self.dock_apps, &recents);
+        let height = meridian_spotlight::SPOTLIGHT_SURFACE_HEIGHT;
+        let output = self
+            .primary_output
+            .clone()
+            .or_else(|| self.outputs.outputs().next());
+        let screen = output
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .unwrap_or((self.width.max(1024), 768));
+        let x = screen.0.saturating_sub(meridian_spotlight::SPOTLIGHT_WIDTH) / 2;
+        let y = (screen.1 / 5).max(self.recipe.height + 24);
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-spotlight"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        surface.set_size(meridian_spotlight::SPOTLIGHT_WIDTH, height);
+        surface.set_margin(y as i32, 0, 0, x as i32);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.spotlight = Some(MeridianSpotlightLayer {
+            surface,
+            pool: None,
+            configured: false,
+            state,
+            recents,
+            height,
+        });
+        self.spotlight_focused = false;
+    }
+
+    fn close_spotlight(&mut self) {
+        self.spotlight = None;
+        self.spotlight_focused = false;
+    }
+
+    fn sync_spotlight_height(&mut self) {
+        self.redraw_spotlight();
+    }
+
+    fn redraw_spotlight(&mut self) {
+        let Some(sp) = self.spotlight.as_mut() else {
+            return;
+        };
+        if !sp.configured {
+            return;
+        }
+        let width = meridian_spotlight::SPOTLIGHT_WIDTH;
+        let height = sp.height;
+        let surface = sp.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = sp.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_spotlight::paint_spotlight(canvas, &sp.state, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            sp.surface.commit();
+        }
+    }
+
+    fn activate_spotlight_selected(&mut self, reveal_in_fm: bool, qh: &QueueHandle<Self>) {
+        let item = self
+            .spotlight
+            .as_ref()
+            .and_then(|sp| sp.state.results.get(sp.state.selected))
+            .cloned();
+        self.close_spotlight();
+        let Some(item) = item else {
+            return;
+        };
+        use meridian_spotlight::SpotlightKind;
+        match item.kind {
+            SpotlightKind::Calculator { .. } => {}
+            SpotlightKind::App { action, path, .. } => {
+                if reveal_in_fm {
+                    if let Some(parent) = path.parent() {
+                        if let Ok(child) = Command::new("gio").arg("open").arg(parent).spawn() {
+                            self.file_launches.push(child);
+                        }
+                    }
+                } else {
+                    self.menu_state.refresh_apps();
+                    self.launch_installed_app(&action);
+                }
+            }
+            SpotlightKind::Setting { page } => {
+                self.watch_helper(
+                    osd::Failure::Settings,
+                    Some(HELPER_START_WINDOW),
+                    Command::new("ricebowl")
+                        .args(["de", "settings", "--page", page])
+                        .spawn(),
+                    "open meridian settings page",
+                );
+            }
+            SpotlightKind::RecentDoc { uri } => {
+                if reveal_in_fm {
+                    if let Some(local) = recent_documents::uri_to_local_path(&uri) {
+                        if let Some(parent) = local.parent() {
+                            if let Ok(child) = Command::new("gio").arg("open").arg(parent).spawn() {
+                                self.file_launches.push(child);
+                            }
+                        }
+                    }
+                } else {
+                    self.open_recent_document(&uri, qh);
+                }
+            }
+        }
+    }
+
+    fn toggle_launchpad(&mut self, qh: &QueueHandle<Self>) {
+        if self.launchpad.is_some() {
+            self.close_launchpad();
+            return;
+        }
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_control_center();
+        self.close_spotlight();
+        self.close_notif_drawer();
+        self.close_mission_control();
+        self.dock_apps = installed_apps::discover();
+        let output = self
+            .primary_output
+            .clone()
+            .or_else(|| self.outputs.outputs().next());
+        let (sw, sh) = output
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .unwrap_or((self.width.max(1024), 768));
+        let state = meridian_spotlight::LaunchpadState::new(sw, sh, &self.dock_apps);
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-launchpad"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT | Anchor::RIGHT | Anchor::BOTTOM);
+        surface.set_size(sw, sh);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.launchpad = Some(MeridianLaunchpadLayer {
+            surface,
+            pool: None,
+            configured: false,
+            state,
+        });
+        self.launchpad_focused = false;
+    }
+
+    fn close_launchpad(&mut self) {
+        self.launchpad = None;
+        self.launchpad_focused = false;
+    }
+
+    fn redraw_launchpad(&mut self) {
+        let Some(lp) = self.launchpad.as_mut() else {
+            return;
+        };
+        if !lp.configured {
+            return;
+        }
+        let (width, height) = (lp.state.width, lp.state.height);
+        let surface = lp.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = lp.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_spotlight::paint_launchpad(canvas, &lp.state, &self.dock_apps, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            lp.surface.commit();
+        }
+    }
+
+    fn activate_launchpad_selected(&mut self) {
+        let action = self
+            .launchpad
+            .as_ref()
+            .and_then(|lp| lp.state.selected_app_index())
+            .and_then(|idx| self.dock_apps.get(idx))
+            .map(|app| app.action.clone());
+        self.close_launchpad();
+        if let Some(action) = action {
+            self.menu_state.refresh_apps();
+            self.launch_installed_app(&action);
+        }
+    }
+
+    fn toggle_notif_drawer(&mut self, mirror_index: Option<usize>, qh: &QueueHandle<Self>) {
+        if self.notif_drawer.is_some() {
+            self.close_notif_drawer();
+            return;
+        }
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_control_center();
+        self.close_spotlight();
+        self.close_launchpad();
+        self.set_tray_popup_visible(false, qh);
+        let output = match mirror_index {
+            Some(idx) => self.mirrors.get(idx).map(|m| m.output.clone()),
+            None => self.primary_output.clone(),
+        };
+        let screen_h = output
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .map_or(768, |(_, h)| h);
+        let top_margin = meridian_menubar::BAR_HEIGHT + 8;
+        let right_margin = 8_u32;
+        let bottom_margin = 12_u32;
+        let drawer_h = screen_h.saturating_sub(top_margin + bottom_margin).max(320);
+        let state = meridian_notif_center::NotifCenterState::new(drawer_h);
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-notif-center"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::RIGHT);
+        surface.set_size(meridian_notif_center::DRAWER_WIDTH, drawer_h);
+        surface.set_margin(top_margin as i32, right_margin as i32, 0, 0);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.notif_drawer = Some(MeridianNotifDrawerLayer {
+            surface,
+            pool: None,
+            configured: false,
+            state,
+        });
+        self.notif_drawer_focused = false;
+        if let Some(sender) = self.status_sender.clone() {
+            let s1 = sender.clone();
+            std::thread::spawn(move || {
+                let _ = s1.send(StatusEvent::Notifications {
+                    state: luna_notifications::read(),
+                    error: None,
+                });
+            });
+            std::thread::spawn(move || {
+                let res = ricepop::run(&ricepop::Request::Refresh(0));
+                let _ = sender.send(StatusEvent::NotifDrawerSnapshot(res));
+            });
+        }
+    }
+
+    fn close_notif_drawer(&mut self) {
+        if let Some(drawer) = self.notif_drawer.as_mut() {
+            drawer.state.clear_private_text();
+        }
+        self.notif_drawer = None;
+        self.notif_drawer_focused = false;
+    }
+
+    fn redraw_notif_drawer(&mut self) {
+        let Some(drawer) = self.notif_drawer.as_mut() else {
+            return;
+        };
+        if !drawer.configured {
+            return;
+        }
+        let (width, height) = (drawer.state.width, drawer.state.height);
+        let surface = drawer.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = drawer.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_notif_center::paint(canvas, &drawer.state, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            drawer.surface.commit();
+        }
+    }
+
+    fn apply_notif_drawer_snapshot(&mut self, res: Result<ricepop::Snapshot, &'static str>) {
+        if let Some(drawer) = self.notif_drawer.as_mut() {
+            if let Ok(snap) = res {
+                drawer.state.apply_snapshot(snap);
+            }
+            self.redraw_notif_drawer();
+        }
+    }
+
+    fn invoke_notif_drawer_hit(&mut self, hit: meridian_notif_center::DrawerHit) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        use meridian_notif_center::DrawerHit;
+        match hit {
+            DrawerHit::DndToggle => {
+                let Some(drawer) = self.notif_drawer.as_mut() else {
+                    return;
+                };
+                if drawer.state.dnd_busy {
+                    return;
+                }
+                let enable = match &drawer.state.card_state {
+                    luna_notifications::State::Ready(ready) => match ready.dnd {
+                        luna_notifications::Dnd::On => false,
+                        luna_notifications::Dnd::Off => true,
+                        luna_notifications::Dnd::Unavailable(_) => return,
+                    },
+                    _ => return,
+                };
+                drawer.state.dnd_busy = true;
+                drawer.state.dnd_error = None;
+                self.redraw_notif_drawer();
+                std::thread::spawn(move || {
+                    let error = luna_notifications::set_dnd(enable).err();
+                    let state = luna_notifications::read();
+                    let _ = sender.send(StatusEvent::Notifications { state, error });
+                });
+            }
+            DrawerHit::ClearAll => {
+                let owner_pid = self.notif_drawer.as_ref().and_then(|d| d.state.owner_pid);
+                if let Some(owner) = owner_pid {
+                    std::thread::spawn(move || {
+                        let _ = luna_notifications::clear_all(owner);
+                        let res = ricepop::run(&ricepop::Request::Refresh(0));
+                        let _ = sender.send(StatusEvent::NotifDrawerSnapshot(res));
+                    });
+                }
+            }
+            DrawerHit::DismissActive(idx) => {
+                let target = self.notif_drawer.as_ref().and_then(|d| {
+                    let owner = d.state.owner_pid?;
+                    let notice = d.state.active.get(idx)?.clone();
+                    Some((owner, notice))
+                });
+                if let Some((owner, expected)) = target {
+                    std::thread::spawn(move || {
+                        let res = ricepop::run(&ricepop::Request::Dismiss {
+                            revision: 0,
+                            id: expected.id,
+                            owner,
+                            expected,
+                        });
+                        let _ = sender.send(StatusEvent::NotifDrawerSnapshot(res));
+                    });
+                }
+            }
+        }
+    }
+
     fn apply_meridian_scheme(
         &mut self,
         portal: Option<recipe::ColorScheme>,
@@ -7440,7 +7885,8 @@ impl RicePlate {
                         );
                     }
                     Req::MissionControl => self.toggle_mission_control(qh),
-                    Req::Spotlight | Req::Launchpad => self.activate_action("applications", qh),
+                    Req::Spotlight => self.toggle_spotlight(qh),
+                    Req::Launchpad => self.toggle_launchpad(qh),
                     _ => {}
                 }
             }
@@ -14538,10 +14984,16 @@ impl RicePlate {
             card.notif_error = error;
         }
         if let Some(cc) = self.control_center.as_mut() {
-            cc.state.dnd = state;
+            cc.state.dnd = state.clone();
             cc.state.dnd_busy = false;
             cc.state.dnd_error = error;
             self.redraw_control_center();
+        }
+        if let Some(drawer) = self.notif_drawer.as_mut() {
+            drawer.state.card_state = state;
+            drawer.state.dnd_busy = false;
+            drawer.state.dnd_error = error;
+            self.redraw_notif_drawer();
         }
         self.refresh_luna_status_menu();
     }
@@ -20744,6 +21196,24 @@ impl LayerShellHandler for RicePlate {
         {
             self.close_control_center();
         } else if self
+            .spotlight
+            .as_ref()
+            .is_some_and(|sp| sp.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_spotlight();
+        } else if self
+            .launchpad
+            .as_ref()
+            .is_some_and(|lp| lp.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_launchpad();
+        } else if self
+            .notif_drawer
+            .as_ref()
+            .is_some_and(|nd| nd.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_notif_drawer();
+        } else if self
             .osd_layer
             .as_ref()
             .is_some_and(|osd| osd.surface.wl_surface() == layer.wl_surface())
@@ -21162,6 +21632,88 @@ impl LayerShellHandler for RicePlate {
             }
             cc.configured = true;
             self.redraw_control_center();
+            return;
+        }
+        if self
+            .spotlight
+            .as_ref()
+            .is_some_and(|sp| sp.surface.wl_surface() == layer.wl_surface())
+        {
+            let expected_h = self.spotlight.as_ref().map_or(0, |sp| sp.height);
+            if config.new_size != (meridian_spotlight::SPOTLIGHT_WIDTH, expected_h) {
+                self.close_spotlight();
+                return;
+            }
+            let sp = self.spotlight.as_mut().expect("matched spotlight");
+            if sp.pool.is_none() {
+                let bytes = (meridian_spotlight::SPOTLIGHT_WIDTH * expected_h * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => sp.pool = Some(pool),
+                    Err(_) => {
+                        self.close_spotlight();
+                        return;
+                    }
+                }
+            }
+            sp.configured = true;
+            self.redraw_spotlight();
+            return;
+        }
+        if self
+            .launchpad
+            .as_ref()
+            .is_some_and(|lp| lp.surface.wl_surface() == layer.wl_surface())
+        {
+            let (nw, nh) = config.new_size;
+            if nw == 0 || nh == 0 {
+                self.close_launchpad();
+                return;
+            }
+            let lp = self.launchpad.as_mut().expect("matched launchpad");
+            if (nw, nh) != (lp.state.width, lp.state.height) {
+                lp.state.width = nw;
+                lp.state.height = nh;
+                lp.pool = None;
+            }
+            if lp.pool.is_none() {
+                let bytes = (nw * nh * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => lp.pool = Some(pool),
+                    Err(_) => {
+                        self.close_launchpad();
+                        return;
+                    }
+                }
+            }
+            lp.configured = true;
+            self.redraw_launchpad();
+            return;
+        }
+        if self
+            .notif_drawer
+            .as_ref()
+            .is_some_and(|nd| nd.surface.wl_surface() == layer.wl_surface())
+        {
+            let (nw, nh) = config.new_size;
+            if nw == 0 || nh == 0 {
+                self.close_notif_drawer();
+                return;
+            }
+            let nd = self.notif_drawer.as_mut().expect("matched notif drawer");
+            nd.state.width = nw;
+            nd.state.height = nh;
+            if nd.pool.is_none() {
+                let bytes = (nw * nh * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => nd.pool = Some(pool),
+                    Err(_) => {
+                        self.close_notif_drawer();
+                        return;
+                    }
+                }
+            }
+            nd.configured = true;
+            self.redraw_notif_drawer();
             return;
         }
         if let Some(hc) = self
@@ -21908,6 +22460,18 @@ impl KeyboardHandler for RicePlate {
             .control_center
             .as_ref()
             .is_some_and(|cc| cc.surface.wl_surface() == surface);
+        self.spotlight_focused = self
+            .spotlight
+            .as_ref()
+            .is_some_and(|sp| sp.surface.wl_surface() == surface);
+        self.launchpad_focused = self
+            .launchpad
+            .as_ref()
+            .is_some_and(|lp| lp.surface.wl_surface() == surface);
+        self.notif_drawer_focused = self
+            .notif_drawer
+            .as_ref()
+            .is_some_and(|nd| nd.surface.wl_surface() == surface);
         self.menu_focused = self.menu_state.visible && self.active_menu.as_ref() == Some(surface);
         self.sync_menu_ime(ChangeCause::Other);
         self.calendar_focused =
@@ -22131,6 +22695,27 @@ impl KeyboardHandler for RicePlate {
             .is_some_and(|cc| cc.surface.wl_surface() == surface)
         {
             self.control_center_focused = false;
+        }
+        if self
+            .spotlight
+            .as_ref()
+            .is_some_and(|sp| sp.surface.wl_surface() == surface)
+        {
+            self.spotlight_focused = false;
+        }
+        if self
+            .launchpad
+            .as_ref()
+            .is_some_and(|lp| lp.surface.wl_surface() == surface)
+        {
+            self.launchpad_focused = false;
+        }
+        if self
+            .notif_drawer
+            .as_ref()
+            .is_some_and(|nd| nd.surface.wl_surface() == surface)
+        {
+            self.notif_drawer_focused = false;
         }
         if self
             .task_menu
@@ -22429,6 +23014,140 @@ impl KeyboardHandler for RicePlate {
                         dialog.state.input.chars().count(),
                         dialog.state.cursor
                     );
+                }
+            }
+            return;
+        }
+        if self.notif_drawer_focused {
+            if event.keysym == Keysym::Escape {
+                self.close_notif_drawer();
+            }
+            return;
+        }
+        if self.spotlight_focused {
+            match event.keysym {
+                Keysym::Escape => self.close_spotlight(),
+                Keysym::Up | Keysym::ISO_Left_Tab => {
+                    if let Some(sp) = self.spotlight.as_mut() {
+                        sp.state.step(-1);
+                    }
+                    self.redraw_spotlight();
+                }
+                Keysym::Down | Keysym::Tab => {
+                    if let Some(sp) = self.spotlight.as_mut() {
+                        sp.state.step(1);
+                    }
+                    self.redraw_spotlight();
+                }
+                Keysym::Return | Keysym::KP_Enter => {
+                    let reveal = self.selection_modifiers.logo;
+                    self.activate_spotlight_selected(reveal, qh);
+                }
+                Keysym::BackSpace => {
+                    if let Some(sp) = self.spotlight.as_mut() {
+                        sp.state.backspace(&self.dock_apps, &sp.recents);
+                    }
+                    self.sync_spotlight_height();
+                }
+                _ => {
+                    if !self.selection_modifiers.ctrl && !self.selection_modifiers.alt {
+                        if let Some(text) = event.utf8.as_deref() {
+                            let mut changed = false;
+                            if let Some(sp) = self.spotlight.as_mut() {
+                                for ch in text.chars() {
+                                    if !ch.is_control() {
+                                        sp.state.push_char(ch, &self.dock_apps, &sp.recents);
+                                        changed = true;
+                                    }
+                                }
+                            }
+                            if changed {
+                                self.sync_spotlight_height();
+                            }
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        if self.launchpad_focused {
+            match event.keysym {
+                Keysym::Escape => {
+                    let had_query = self
+                        .launchpad
+                        .as_ref()
+                        .is_some_and(|lp| !lp.state.query.is_empty());
+                    if had_query {
+                        if let Some(lp) = self.launchpad.as_mut() {
+                            lp.state.clear_query(&self.dock_apps);
+                        }
+                        self.redraw_launchpad();
+                    } else {
+                        self.close_launchpad();
+                    }
+                }
+                Keysym::Left => {
+                    if let Some(lp) = self.launchpad.as_mut() {
+                        lp.state.step(-1);
+                    }
+                    self.redraw_launchpad();
+                }
+                Keysym::Right => {
+                    if let Some(lp) = self.launchpad.as_mut() {
+                        lp.state.step(1);
+                    }
+                    self.redraw_launchpad();
+                }
+                Keysym::Up => {
+                    if let Some(lp) = self.launchpad.as_mut() {
+                        let cols = lp.state.grid_dims().0 as isize;
+                        lp.state.step(-cols);
+                    }
+                    self.redraw_launchpad();
+                }
+                Keysym::Down => {
+                    if let Some(lp) = self.launchpad.as_mut() {
+                        let cols = lp.state.grid_dims().0 as isize;
+                        lp.state.step(cols);
+                    }
+                    self.redraw_launchpad();
+                }
+                Keysym::Page_Up => {
+                    if let Some(lp) = self.launchpad.as_mut() {
+                        lp.state.turn_page(-1);
+                    }
+                    self.redraw_launchpad();
+                }
+                Keysym::Page_Down => {
+                    if let Some(lp) = self.launchpad.as_mut() {
+                        lp.state.turn_page(1);
+                    }
+                    self.redraw_launchpad();
+                }
+                Keysym::Return | Keysym::KP_Enter => self.activate_launchpad_selected(),
+                Keysym::BackSpace => {
+                    if let Some(lp) = self.launchpad.as_mut() {
+                        lp.state.backspace(&self.dock_apps);
+                    }
+                    self.redraw_launchpad();
+                }
+                _ => {
+                    if !self.selection_modifiers.ctrl && !self.selection_modifiers.alt {
+                        if let Some(text) = event.utf8.as_deref() {
+                            let mut changed = false;
+                            if let Some(lp) = self.launchpad.as_mut() {
+                                for ch in text.chars() {
+                                    if !ch.is_control() {
+                                        lp.state.push_char(ch, &self.dock_apps);
+                                        changed = true;
+                                    }
+                                }
+                            }
+                            if changed {
+                                self.redraw_launchpad();
+                            }
+                        }
+                    }
                 }
             }
             return;
@@ -24014,6 +24733,137 @@ impl RicePlate {
                 continue;
             }
             if self
+                .spotlight
+                .as_ref()
+                .is_some_and(|sp| sp.surface.wl_surface() == &event.surface)
+            {
+                let hit = self
+                    .spotlight
+                    .as_ref()
+                    .and_then(|sp| sp.state.hit(event.position.0, event.position.1));
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if let Some(sp) = self.spotlight.as_mut() {
+                            if sp.state.hovered != hit {
+                                sp.state.hovered = hit;
+                                if let Some(idx) = hit {
+                                    sp.state.selected = idx;
+                                }
+                                self.redraw_spotlight();
+                            }
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } => {
+                        if let Some(idx) = hit {
+                            if let Some(sp) = self.spotlight.as_mut() {
+                                sp.state.selected = idx;
+                            }
+                            self.activate_spotlight_selected(self.selection_modifiers.logo, qh);
+                        } else if self
+                            .spotlight
+                            .as_ref()
+                            .is_some_and(|sp| event.position.1 >= f64::from(sp.state.height()))
+                        {
+                            self.close_spotlight();
+                        }
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if self
+                .launchpad
+                .as_ref()
+                .is_some_and(|lp| lp.surface.wl_surface() == &event.surface)
+            {
+                let hit = self
+                    .launchpad
+                    .as_ref()
+                    .and_then(|lp| lp.state.hit(event.position.0, event.position.1));
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if let Some(lp) = self.launchpad.as_mut() {
+                            let hov = match hit {
+                                Some(meridian_spotlight::LaunchpadHit::Tile(slot)) => Some(slot),
+                                _ => None,
+                            };
+                            if lp.state.hovered != hov {
+                                lp.state.hovered = hov;
+                                if let Some(slot) = hov {
+                                    lp.state.selected = slot;
+                                }
+                                self.redraw_launchpad();
+                            }
+                        }
+                    }
+                    PointerEventKind::Axis { vertical, .. } => {
+                        let step = if vertical.discrete > 0 || vertical.absolute > 0.0 {
+                            1
+                        } else if vertical.discrete < 0 || vertical.absolute < 0.0 {
+                            -1
+                        } else {
+                            0
+                        };
+                        if step != 0 {
+                            if let Some(lp) = self.launchpad.as_mut() {
+                                lp.state.turn_page(step);
+                            }
+                            self.redraw_launchpad();
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } => match hit {
+                        Some(meridian_spotlight::LaunchpadHit::Tile(slot)) => {
+                            if let Some(lp) = self.launchpad.as_mut() {
+                                lp.state.selected = slot;
+                            }
+                            self.activate_launchpad_selected();
+                        }
+                        Some(meridian_spotlight::LaunchpadHit::Dot(page)) => {
+                            if let Some(lp) = self.launchpad.as_mut() {
+                                lp.state.page = page;
+                            }
+                            self.redraw_launchpad();
+                        }
+                        None => self.close_launchpad(),
+                    },
+                    _ => {}
+                }
+                continue;
+            }
+            if self
+                .notif_drawer
+                .as_ref()
+                .is_some_and(|nd| nd.surface.wl_surface() == &event.surface)
+            {
+                let hit = self
+                    .notif_drawer
+                    .as_ref()
+                    .and_then(|nd| nd.state.hit(event.position.0, event.position.1));
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if let Some(nd) = self.notif_drawer.as_mut() {
+                            if nd.state.hovered != hit {
+                                nd.state.hovered = hit;
+                                self.redraw_notif_drawer();
+                            }
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } => {
+                        if let Some(h) = hit {
+                            self.invoke_notif_drawer_hit(h);
+                        }
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if self
                 .file_context
                 .as_ref()
                 .is_some_and(|menu| menu.surface.wl_surface() == &event.surface)
@@ -25399,17 +26249,28 @@ impl RicePlate {
                                     );
                                 }
                             }
+                            Some(MenubarHit::Right(RightItem::Spotlight)) => {
+                                self.close_meridian_menubar_dropdown(qh);
+                                self.toggle_spotlight(qh);
+                            }
                             Some(MenubarHit::Right(RightItem::ControlCenter)) => {
                                 self.close_meridian_menubar_dropdown(qh);
                                 self.toggle_control_center(&event.surface, mirror_index, qh);
                             }
+                            Some(MenubarHit::Right(RightItem::Clock)) => {
+                                self.close_meridian_menubar_dropdown(qh);
+                                self.toggle_notif_drawer(mirror_index, qh);
+                            }
                             Some(MenubarHit::Right(item)) => {
                                 self.close_meridian_menubar_dropdown(qh);
                                 self.close_control_center();
+                                self.close_notif_drawer();
                                 let widget = match item {
                                     RightItem::Bluetooth => Widget::Bluetooth,
                                     RightItem::Network => Widget::Network,
-                                    RightItem::Audio | RightItem::ControlCenter => Widget::Audio,
+                                    RightItem::Audio
+                                    | RightItem::ControlCenter
+                                    | RightItem::Spotlight => Widget::Audio,
                                     RightItem::Battery => Widget::Battery,
                                     RightItem::Keyboard => Widget::Keyboard,
                                     RightItem::Clock => Widget::Notifications,
@@ -25419,6 +26280,7 @@ impl RicePlate {
                             None => {
                                 self.close_meridian_menubar_dropdown(qh);
                                 self.close_control_center();
+                                self.close_notif_drawer();
                                 self.set_tray_popup_visible(false, qh);
                             }
                         }

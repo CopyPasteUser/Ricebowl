@@ -315,6 +315,7 @@ pub const SAME_IN_GERMAN: &[&str] = &[
     "Status",
     "Multimedia",
     "Kernel",
+    "Launchpad",
 ];
 
 /// English msgid → XP-era German. Sorted by area, not alphabetically.
@@ -1135,6 +1136,27 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Media", "Medien"),
     ("Paused", "Pausiert"),
     ("Playing", "Wiedergabe"),
+    // Meridian M7: Spotlight, Launchpad, Notification Center
+    ("Spotlight Search", "Spotlight-Suche"),
+    ("Search apps, settings, recent files, or math...", "Programme, Einstellungen, Dateien oder Rechnungen..."),
+    ("Calculator", "Rechner"),
+    ("Recent Document", "Zuletzt verwendet"),
+    ("No results", "Keine Ergebnisse"),
+    ("Enter: Open   Super+Enter: Show in File Manager", "Enter: Öffnen   Super+Enter: Im Dateimanager"),
+    ("Launchpad", "Launchpad"),
+    ("Search applications...", "Programme suchen..."),
+    ("No notifications", "Keine Benachrichtigungen"),
+    ("Clear All", "Alle löschen"),
+    ("Earlier", "Früher"),
+    ("Displays", "Bildschirme"),
+    ("Accessibility", "Barrierefreiheit"),
+    ("Date & Time", "Datum & Uhrzeit"),
+    ("Appearance", "Erscheinungsbild"),
+    ("Language & Region", "Sprache & Region"),
+    ("Users", "Benutzer"),
+    ("Updates", "Aktualisierungen"),
+    ("Printers", "Drucker"),
+    ("Keyboard & Mouse", "Tastatur & Maus"),
 ];
 
 #[cfg(test)]
