@@ -17398,6 +17398,7 @@ impl RicePlate {
                 for pixel in canvas.chunks_exact_mut(4) {
                     pixel.copy_from_slice(&hit_px);
                 }
+                wl_surface.set_input_region(None);
             } else {
                 for pixel in canvas.chunks_exact_mut(4) {
                     pixel.copy_from_slice(&bar_bg.to_le_bytes());
@@ -17435,6 +17436,26 @@ impl RicePlate {
                     bounce_phase,
                 );
             });
+            // Restrict Dock pointer input strictly to the visible pill + magnified tiles
+            // so transparent headroom and side margins pass clicks/hover straight through
+            // to application windows underneath.
+            if let Ok(region) = Region::new(&self.compositor) {
+                region.add(
+                    layout.pill.x as i32,
+                    layout.pill.y as i32,
+                    layout.pill.w as i32,
+                    layout.pill.h as i32,
+                );
+                for item in &layout.items {
+                    region.add(
+                        item.rect.x as i32,
+                        item.rect.y as i32,
+                        item.rect.w as i32,
+                        item.rect.h as i32,
+                    );
+                }
+                wl_surface.set_input_region(Some(region.wl_region()));
+            }
         } else {
             let tray_state = &self.tray_state;
             self.recipe.with_bar(bar_index, |bar_style| {
