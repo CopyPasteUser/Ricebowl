@@ -4307,11 +4307,50 @@ class RiceSpiceWindow:
         self.content.pack_start(card, False, False, 0)
         self._preferences("input")
 
+    def _meridian_card(self, title: str | None = None) -> Any:
+        if title:
+            hdr = self.Gtk.Label(label=_(title), xalign=0.0)
+            hdr.get_style_context().add_class("meridian-group-title")
+            self.content.pack_start(hdr, False, False, 0)
+        card = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=4)
+        card.get_style_context().add_class("ricespice-card")
+        self.content.pack_start(card, False, False, 0)
+        return card
+
+    def _meridian_row(
+        self,
+        card: Any,
+        label: str,
+        control: Any,
+        *,
+        subtitle: str | None = None,
+        divider: bool = True,
+    ) -> None:
+        if divider and card.get_children():
+            sep = self.Gtk.Box()
+            sep.get_style_context().add_class("meridian-row-sep")
+            card.pack_start(sep, False, False, 0)
+        row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=12)
+        row.get_style_context().add_class("meridian-row")
+        left = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=2)
+        lbl = self.Gtk.Label(label=_(label), xalign=0.0)
+        lbl.get_style_context().add_class("meridian-row-label")
+        left.pack_start(lbl, False, False, 0)
+        if subtitle:
+            sub = self.Gtk.Label(label=_(subtitle), xalign=0.0)
+            sub.set_line_wrap(True)
+            sub.get_style_context().add_class("meridian-row-sub")
+            left.pack_start(sub, False, False, 0)
+        row.pack_start(left, True, True, 0)
+        if control is not None:
+            control.set_valign(self.Gtk.Align.CENTER)
+            row.pack_end(control, False, False, 0)
+        card.pack_start(row, False, False, 0)
+
     def _meridian_wallpaper(self) -> None:
-        self._text("Appearance", css="ricespice-section")
+        card = self._meridian_card("Appearance")
         current_mode = meridian_settings.load_appearance_mode()
-        self._text(f"Current mode: {current_mode}", css="ricespice-note")
-        row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
         for mode_id, label in (("light", "Light"), ("dark", "Dark"), ("system", "System")):
             btn = self.Gtk.Button(label=_(label))
             if mode_id == current_mode:
@@ -4324,64 +4363,54 @@ class RiceSpiceWindow:
                 ),
             )
             row.pack_start(btn, False, False, 0)
-        self.content.pack_start(row, False, False, 0)
+        self._meridian_row(card, "Appearance", row, subtitle=f"Current mode: {current_mode}")
         self._appearance()
 
     def _meridian_lockscreen(self) -> None:
-        self._text("Screen Lock", css="ricespice-section")
+        card = self._meridian_card("Screen Lock")
+        screen_off = 0
+        suspend_s = 0
         try:
             policy, _note = energy_policy.load()
             screen_off = policy.get("screen_off_s", 0)
             suspend_s = policy.get("suspend_idle_s", 0)
-            self._text(
-                f"Display sleep timeout: {screen_off}s · Idle suspend timeout: {suspend_s}s",
-                css="ricespice-note",
-            )
         except Exception as exc:  # noqa: BLE001
             self._state(f"Lock screen policy unavailable: {exc}")
-        self._text(
-            "Meridian uses swaylock (ext-session-lock) with a blurred wallpaper and centred avatar.",
-            css="ricespice-note",
-        )
-        self._button(
-            "Lock Screen Now",
-            lambda: self._background(
+        val_off = self.Gtk.Label(label=f"{screen_off}s")
+        val_off.get_style_context().add_class("meridian-row-value")
+        self._meridian_row(card, "Display sleep timeout", val_off)
+        val_sus = self.Gtk.Label(label=f"{suspend_s}s")
+        val_sus.get_style_context().add_class("meridian-row-value")
+        self._meridian_row(card, "Idle suspend timeout", val_sus)
+        btn_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        lock_btn = self.Gtk.Button(label=_("Lock Screen Now"))
+        lock_btn.get_style_context().add_class("suggested-action")
+        lock_btn.connect(
+            "clicked",
+            lambda _b: self._background(
                 lambda: lock.lock_screen(),
                 lambda _res: self._state("Screen lock requested"),
             ),
-            primary=True,
         )
-        self._button("Open Battery & Sleep timeouts…", lambda: self.show_page("battery"))
+        bat_btn = self.Gtk.Button(label=_("Open Battery & Sleep timeouts…"))
+        bat_btn.connect("clicked", lambda _b: self.show_page("battery"))
+        btn_box.pack_start(bat_btn, False, False, 0)
+        btn_box.pack_start(lock_btn, False, False, 0)
+        self._meridian_row(
+            card,
+            "Lock Screen",
+            btn_box,
+            subtitle="Meridian uses swaylock (ext-session-lock) with a blurred wallpaper and centred avatar.",
+        )
         self._show_content()
 
     def _meridian_dock_menubar(self) -> None:
         prefs = meridian_settings.load_dock_prefs()
         corners = meridian_settings.load_hot_corners()
 
-        self._text("Dock", css="ricespice-section")
-        self._text(
-            f"Position: {prefs['position']} · Icon size: {prefs['icon_size']} px · "
-            f"Magnification: {'on' if prefs['magnification'] else 'off'} · "
-            f"Auto-hide: {'on' if prefs['auto_hide'] else 'off'}",
-            css="ricespice-note",
-        )
+        dock_card = self._meridian_card("Dock")
 
-        pos_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
-        for pos, label in (("bottom", "Bottom"), ("left", "Left"), ("right", "Right")):
-            btn = self.Gtk.Button(label=_(label))
-            if prefs["position"] == pos:
-                btn.get_style_context().add_class("suggested-action")
-            btn.connect(
-                "clicked",
-                lambda _b, p=pos: self._background(
-                    lambda: meridian_settings.save_dock_prefs({**prefs, "position": p}),
-                    lambda _r: (self._state(f"Dock position saved: {p}"), self.show_page("dock")),
-                ),
-            )
-            pos_row.pack_start(btn, False, False, 0)
-        self.content.pack_start(pos_row, False, False, 0)
-
-        size_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        size_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
         for sz in (36, 48, 64, 80):
             btn = self.Gtk.Button(label=f"{sz} px")
             if prefs["icon_size"] == sz:
@@ -4394,58 +4423,79 @@ class RiceSpiceWindow:
                 ),
             )
             size_row.pack_start(btn, False, False, 0)
-        self.content.pack_start(size_row, False, False, 0)
+        self._meridian_row(dock_card, "Size", size_row)
 
-        toggle_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
-        mag_btn = self.Gtk.Button(
-            label=_("Disable Magnification" if prefs["magnification"] else "Enable Magnification")
-        )
-        mag_btn.connect(
-            "clicked",
-            lambda _b: self._background(
+        mag_sw = self.Gtk.Switch()
+        mag_sw.set_active(bool(prefs["magnification"]))
+        mag_sw.connect(
+            "notify::active",
+            lambda sw, _p: self._background(
                 lambda: meridian_settings.save_dock_prefs(
-                    {**prefs, "magnification": not prefs["magnification"]}
+                    {**prefs, "magnification": bool(sw.get_active())}
                 ),
-                lambda _r: (self._state("Dock magnification updated"), self.show_page("dock")),
+                lambda _r: self._state("Dock magnification updated"),
             ),
         )
-        hide_btn = self.Gtk.Button(
-            label=_("Disable Auto-Hide" if prefs["auto_hide"] else "Enable Auto-Hide")
-        )
-        hide_btn.connect(
-            "clicked",
-            lambda _b: self._background(
-                lambda: meridian_settings.save_dock_prefs(
-                    {**prefs, "auto_hide": not prefs["auto_hide"]}
+        self._meridian_row(dock_card, "Magnification", mag_sw)
+
+        pos_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        for pos, label in (("left", "Left"), ("bottom", "Bottom"), ("right", "Right")):
+            btn = self.Gtk.Button(label=_(label))
+            if prefs["position"] == pos:
+                btn.get_style_context().add_class("suggested-action")
+            btn.connect(
+                "clicked",
+                lambda _b, p=pos: self._background(
+                    lambda: meridian_settings.save_dock_prefs({**prefs, "position": p}),
+                    lambda _r: (self._state(f"Dock position saved: {p}"), self.show_page("dock")),
                 ),
-                lambda _r: (self._state("Dock auto-hide updated"), self.show_page("dock")),
+            )
+            pos_row.pack_start(btn, False, False, 0)
+        self._meridian_row(dock_card, "Position on Screen", pos_row)
+
+        hide_sw = self.Gtk.Switch()
+        hide_sw.set_active(bool(prefs["auto_hide"]))
+        hide_sw.connect(
+            "notify::active",
+            lambda sw, _p: self._background(
+                lambda: meridian_settings.save_dock_prefs(
+                    {**prefs, "auto_hide": bool(sw.get_active())}
+                ),
+                lambda _r: self._state("Dock auto-hide updated"),
             ),
         )
-        toggle_row.pack_start(mag_btn, False, False, 0)
-        toggle_row.pack_start(hide_btn, False, False, 0)
-        self.content.pack_start(toggle_row, False, False, 0)
+        self._meridian_row(dock_card, "Automatically hide and show the Dock", hide_sw)
 
-        self._text("Hot Corners", css="ricespice-section")
-        self._text(
-            f"Top-left: {corners['top_left']} · Top-right: {corners['top_right']} · "
-            f"Bottom-left: {corners['bottom_left']} · Bottom-right: {corners['bottom_right']}",
-            css="ricespice-note",
-        )
-        self._button(
-            "Reset Hot Corners to Off",
-            lambda: self._background(
+        hc_card = self._meridian_card("Hot Corners")
+        for corner_key, corner_label in (
+            ("top_left", "Top Left"),
+            ("top_right", "Top Right"),
+            ("bottom_left", "Bottom Left"),
+            ("bottom_right", "Bottom Right"),
+        ):
+            val = self.Gtk.Label(label=str(corners.get(corner_key, "none")))
+            val.get_style_context().add_class("meridian-row-value")
+            self._meridian_row(hc_card, corner_label, val)
+        reset_btn = self.Gtk.Button(label=_("Reset Hot Corners to Off"))
+        reset_btn.connect(
+            "clicked",
+            lambda _b: self._background(
                 lambda: meridian_settings.save_hot_corners(
                     {k: "none" for k in ("top_left", "top_right", "bottom_left", "bottom_right")}
                 ),
                 lambda _r: (self._state("Hot Corners reset to off"), self.show_page("dock")),
             ),
         )
+        self._meridian_row(hc_card, "Reset Hot Corners", reset_btn)
         self._show_content()
 
     def _meridian_about(self) -> None:
-        self._text("About This Computer", css="ricespice-section")
+        card = self._meridian_card("About This Computer")
         for label, value in meridian_settings.about_info():
-            self._text(f"{_(label)}: {value}", css="ricespice-note")
+            val = self.Gtk.Label(label=str(value))
+            val.set_selectable(True)
+            val.get_style_context().add_class("meridian-row-value")
+            self._meridian_row(card, label, val)
         self._show_content()
 
 

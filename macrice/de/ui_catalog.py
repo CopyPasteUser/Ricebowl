@@ -1072,6 +1072,17 @@ GERMAN: dict[str, str] = {
     "Meridian shortcuts saved and reloaded":
         "Meridian-Tastenkürzel gespeichert und neu geladen",
     "Invalid shortcut key: {}": "Ungültige Tastenkombination: {}",
+    "Display sleep timeout": "Bildschirmruhe",
+    "Idle suspend timeout": "Bereitschaft nach Inaktivität",
+    "Size": "Größe",
+    "Magnification": "Vergrößerung",
+    "Position on Screen": "Position auf dem Bildschirm",
+    "Automatically hide and show the Dock": "Dock automatisch ein- und ausblenden",
+    "Top Left": "Oben links",
+    "Top Right": "Oben rechts",
+    "Bottom Left": "Unten links",
+    "Bottom Right": "Unten rechts",
+    "Reset Hot Corners": "Aktive Ecken zurücksetzen",
 }
 
 # What the service layers (settings_backend, hardware_status, ...) report; see the module.

@@ -120,6 +120,16 @@ window.ricespice-meridian .meridian-badge-cyan { background-color: #0ea5e9; }
 window.ricespice-meridian .meridian-badge-green { background-color: #28b84b; }
 window.ricespice-meridian .meridian-badge-slate { background-color: #6b7280; }
 window.ricespice-meridian .meridian-badge-indigo { background-color: #4f46e5; }
+window.ricespice-meridian .meridian-group-title {
+  font-size: 13px; font-weight: 700; margin-top: 8px; margin-bottom: 4px; opacity: 0.92;
+}
+window.ricespice-meridian .meridian-row { padding: 4px 0; }
+window.ricespice-meridian .meridian-row-label { font-size: 13px; font-weight: 500; }
+window.ricespice-meridian .meridian-row-sub { font-size: 11.5px; opacity: 0.68; }
+window.ricespice-meridian .meridian-row-value { font-size: 12.5px; opacity: 0.78; }
+window.ricespice-meridian .meridian-row-sep {
+  min-height: 1px; margin: 6px 0; background-color: rgba(128,128,140,0.20);
+}
 """
 
 MERIDIAN_LIGHT_CSS = """

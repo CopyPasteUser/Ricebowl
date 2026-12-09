@@ -1454,6 +1454,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     app.reload_touch_prefs();
     app.sync_hot_corners(&qh);
     app.sync_meridian_drives(&qh);
+    app.apply_meridian_dock_prefs(&qh);
     // The Start surface shares the shell's output-scale registry (like every
     // other surface); tracked from creation so its first paint already uses
     // the compositor's preference.
@@ -5854,6 +5855,8 @@ impl RicePlate {
         bar.spec.auto_hide = auto_hide;
         if !auto_hide {
             bar.collapsed = false;
+        } else if !bar.pointer_inside && self.dock_menu.is_none() {
+            bar.collapsed = true;
         }
         let eff_thickness = if bar.collapsed {
             bars::AUTO_HIDE_STRIP_PX
@@ -17384,9 +17387,21 @@ impl RicePlate {
         let control_pending = self.control_pending;
         let control_result = self.control_result;
         let worker_ready = self.control_sender.is_some();
-        if auto_hide && collapsed && height <= bars::AUTO_HIDE_STRIP_PX {
-            for pixel in canvas.chunks_exact_mut(4) {
-                pixel.copy_from_slice(&bar_bg.to_le_bytes());
+        if auto_hide
+            && collapsed
+            && (height <= bars::AUTO_HIDE_STRIP_PX || width <= bars::AUTO_HIDE_STRIP_PX)
+        {
+            if is_meridian_dock {
+                // Nearly-transparent hit strip so labwc always delivers pointer Enter
+                // at the screen edge without painting a solid grey line across the desktop.
+                let hit_px = 0x0100_0000_u32.to_le_bytes();
+                for pixel in canvas.chunks_exact_mut(4) {
+                    pixel.copy_from_slice(&hit_px);
+                }
+            } else {
+                for pixel in canvas.chunks_exact_mut(4) {
+                    pixel.copy_from_slice(&bar_bg.to_le_bytes());
+                }
             }
         } else if is_meridian_dock {
             let layout = meridian_dock::compute_layout(
@@ -22532,17 +22547,25 @@ impl LayerShellHandler for RicePlate {
             .as_ref()
             .is_some_and(|cc| cc.surface.wl_surface() == layer.wl_surface())
         {
-            let expected_h = self.control_center.as_ref().map_or(0, |cc| cc.height);
-            if config.new_size != (meridian_control_center::WIDTH, expected_h) {
-                self.close_control_center();
+            if config.new_size.0 == 0 || config.new_size.1 == 0 {
                 return;
             }
+            let expected_h = self.control_center.as_ref().map_or(0, |cc| cc.height);
             let cc = self
                 .control_center
                 .as_mut()
                 .expect("matched control center");
+            // Never close Control Center on a stale configure height race (e.g. when async
+            // Now Playing or audio sinks resize the sheet right after opening): accept the
+            // configured height or re-request the latest target height cleanly.
+            if config.new_size.1 != expected_h && expected_h > 0 {
+                cc.surface
+                    .set_size(meridian_control_center::WIDTH, expected_h);
+                cc.surface.commit();
+                return;
+            }
             if cc.pool.is_none() {
-                let bytes = (meridian_control_center::WIDTH * expected_h * 4 * 2) as usize;
+                let bytes = (meridian_control_center::WIDTH * expected_h * 4 * 4) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => cc.pool = Some(pool),
                     Err(_) => {
