@@ -413,6 +413,28 @@ def _apply_meridian_keybinds(keyboard: ET.Element) -> None:
         ET.SubElement(kb, "action", name=action_name, **attrs)
 
 
+def _session_rc_theme_name(env: Mapping[str, str]) -> str | None:
+    """Read ``<theme><name>`` from the private session ``rc.xml``; fail safe to None."""
+    raw = env.get("RICEBOWL_DE_SESSION_CONFIG", "")
+    config = Path(raw)
+    if not raw or not config.is_absolute() or not config.name.startswith("ricebowl-labwc-"):
+        return None
+    try:
+        descriptor = os.open(config / "rc.xml",
+                             os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(descriptor, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                    or info.st_mode & 0o022):
+                return None
+            data = stream.read(65_537)
+        root = _rc_root(data.decode("utf-8"))
+    except (OSError, ValueError, ET.ParseError):
+        return None
+    theme = root.find("theme")
+    return theme.findtext("name") if theme is not None else None
+
+
 def session_shows_luna(env: Mapping[str, str]) -> bool:
     """True only while the running session's private labwc rc carries Luna.
 
@@ -422,24 +444,12 @@ def session_shows_luna(env: Mapping[str, str]) -> bool:
     Any doubt (no session, symlink, foreign owner, oversize, bad XML) is
     ``False``: callers then use their non-Luna default, never fail.
     """
-    raw = env.get("RICEBOWL_DE_SESSION_CONFIG", "")
-    config = Path(raw)
-    if not raw or not config.is_absolute() or not config.name.startswith("ricebowl-labwc-"):
-        return False
-    try:
-        descriptor = os.open(config / "rc.xml",
-                             os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-        with os.fdopen(descriptor, "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
-                    or info.st_mode & 0o022):
-                return False
-            data = stream.read(65_537)
-        root = _rc_root(data.decode("utf-8"))
-    except (OSError, ValueError, ET.ParseError):
-        return False
-    theme = root.find("theme")
-    return theme is not None and theme.findtext("name") == LUNA_THEME_NAME
+    return _session_rc_theme_name(env) == LUNA_THEME_NAME
+
+
+def session_shows_meridian(env: Mapping[str, str]) -> bool:
+    """True only while the running session's private labwc rc carries Meridian."""
+    return _session_rc_theme_name(env) in (MERIDIAN_THEME_NAME, MERIDIAN_DARK_THEME_NAME)
 
 
 def private_data_dir(config: Path) -> Path:

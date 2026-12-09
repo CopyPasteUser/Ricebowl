@@ -53,16 +53,24 @@ FIELD_THEMES = {
 }
 
 
-def render_ricefield(recipe: PanelRecipe) -> bytes:
+def render_ricefield(recipe: PanelRecipe, *, env: Mapping[str, str] | None = None) -> bytes:
     """Strict RiceField RiceProfile v1 TOML, matched to Taskotto's mapping."""
     base = taskotto.WALLPAPER_THEME.get(recipe.wallpaper)
     if base is None and recipe.recipe_id == "chrome":
         base = "chromeos"
+    if base is None and recipe.recipe_id == "meridian":
+        base = "macos"
     base = FIELD_THEMES.get(base, "win7")
     name = f"RiceBowl: {recipe.name}"
     if len(name) > 64 or any(ord(char) < 32 for char in name):
         raise ProfileError("RicePlate name does not fit the RiceProfile v1 contract")
     surface, text, accent = recipe.colors
+    if recipe.theme is not None and (recipe.recipe_id == "meridian" or base == "macos"):
+        from . import meridian_appearance
+        palette = recipe.theme.dark if meridian_appearance.prefers_dark(recipe, env) else recipe.theme.light
+        surface = palette.surface
+        text = palette.surface_foreground
+        accent = recipe.theme.accent
     return ("\n".join((
         f"format_version = {FORMAT_VERSION}",
         f"name = {json.dumps(name, ensure_ascii=True)}",

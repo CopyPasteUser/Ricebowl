@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "meridian-lock-scene",
+  "provenance": "Original RiceBowl Meridian lock scene specification drawn by macrice/de/lock_scene.py over the original meridian-day/meridian-night wallpapers. No Apple artwork, icon, font or name is used.",
+  "colors": {
+    "field": "1f2b3d",
+    "glow": "2b6ef2",
+    "top_band": "141a24",
+    "top_edge": "2b6ef2",
+    "bottom_band": "141a24",
+    "bottom_edge": "2b6ef2",
+    "divider": "ffffff",
+    "text": "ffffff",
+    "text_shadow": "0d121a",
+    "muted": "d6deec",
+    "avatar_placeholder": "33568a",
+    "avatar_figure": "eef3fc",
+    "wordmark_bowl": "ffffff",
+    "wordmark_rice": "eef3fc",
+    "halo": "ffffff"
+  },
+  "layout": {
+    "top_band": 0.0,
+    "bottom_band": 0.0,
+    "ring_radius": 0.075,
+    "ring_min": 44,
+    "ring_max": 84,
+    "ring_thickness_ratio": 0.08,
+    "divider_x": 0.5,
+    "tile_offset": 0.0,
+    "name_size": 0.032,
+    "state_size": 0.02,
+    "hint_size": 0.017,
+    "wordmark_size": 0.03,
+    "wordmark_bowl": 0.05
+  },
+  "strings": {
+    "state": "Enter Password",
+    "prompt": "Press Enter to unlock or Esc to clear.",
+    "left": "Locked",
+    "footer": "swaylock owns authentication and draws the live input ring.",
+    "name_fallback": "User"
+  }
+}

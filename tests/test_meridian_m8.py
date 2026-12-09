@@ -1,0 +1,297 @@
+"""Phase M8 unit and truthful-state tests (Desktop/Drives, RiceField, System Settings, Lock)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image
+
+from macrice import cli
+from macrice.de import (
+    lock,
+    lock_scene,
+    meridian_settings,
+    recipes,
+    riceprofile,
+    settings,
+    udisks_watch,
+    window_chrome,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class _FakeUdisksBus:
+    def __init__(self, initial_paths, blocks, drives, filesystems, events):
+        self._initial = list(initial_paths)
+        self._blocks = dict(blocks)
+        self._drives = dict(drives)
+        self._fs = dict(filesystems)
+        self._events = list(events)
+
+    def list_block_paths(self):
+        return list(self._initial)
+
+    def signals(self):
+        yield from self._events
+
+    def get_all(self, path, interface):
+        if interface.endswith(".Block"):
+            return dict(self._blocks.get(path, {}))
+        if interface.endswith(".Drive"):
+            return dict(self._drives.get(path, {}))
+        if interface.endswith(".Filesystem"):
+            return dict(self._fs.get(path, {}))
+        return {}
+
+    def call(self, path, interface, method):
+        return []
+
+
+class MeridianM8DesktopDrivesTests(unittest.TestCase):
+    def test_write_mounted_drives_state_is_private_and_bounded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chmod(tmp, 0o700)
+            vols = [
+                udisks_watch.Volume(
+                    "/org/freedesktop/UDisks2/block_devices/sdb1",
+                    "Travel USB",
+                    16_000_000_000,
+                    "/org/freedesktop/UDisks2/drives/usb0",
+                    ("/media/simon/Travel",),
+                ),
+                udisks_watch.Volume(
+                    "/org/freedesktop/UDisks2/block_devices/sdc1",
+                    "Unmounted",
+                    8_000_000_000,
+                    "/org/freedesktop/UDisks2/drives/usb1",
+                    (),
+                ),
+            ]
+            out = udisks_watch.write_mounted_drives_state(vols, runtime_dir=tmp)
+            self.assertIsNotNone(out)
+            self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o600)
+            data = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(data["version"], 1)
+            self.assertEqual(len(data["drives"]), 1)
+            self.assertEqual(data["drives"][0]["label"], "Travel USB")
+            self.assertEqual(data["drives"][0]["mountpoint"], "/media/simon/Travel")
+
+    def test_watch_publishes_initial_and_unplugged_mounted_drives(self):
+        p1 = "/org/freedesktop/UDisks2/block_devices/sdb1"
+        d1 = "/org/freedesktop/UDisks2/drives/usb0"
+        bus = _FakeUdisksBus(
+            [p1],
+            {p1: {"IdUsage": "filesystem", "IdLabel": "Backup", "Size": 32000000000, "Drive": d1}},
+            {d1: {"Removable": True}},
+            {p1: {"MountPoints": ["/media/simon/Backup"]}},
+            [("removed", p1, [udisks_watch.SERVICE + ".Filesystem"])],
+        )
+        snapshots: list[list[str]] = []
+        udisks_watch.watch(
+            bus,
+            notify=lambda *a: None,
+            opener=lambda *a: None,
+            spawn=lambda fn: fn(),
+            on_mounted_change=lambda vols: snapshots.append([v.label for v in vols]),
+        )
+        self.assertEqual(snapshots, [["Backup"], []])
+
+    def test_parse_signals_detects_mount_properties_changed(self):
+        line = (
+            "/org/freedesktop/UDisks2/block_devices/sdb1: "
+            "org.freedesktop.DBus.Properties.PropertiesChanged "
+            "('org.freedesktop.UDisks2.Filesystem', {'MountPoints': <[b'/media/a']>} , [])"
+        )
+        parsed = list(udisks_watch.parse_signals([line]))
+        self.assertEqual(
+            parsed,
+            [("changed", "/org/freedesktop/UDisks2/block_devices/sdb1", [udisks_watch.SERVICE + ".Filesystem"])],
+        )
+
+    def test_eject_by_path_rejects_untrusted_path(self):
+        ok, msg = udisks_watch.eject_by_path("/etc/passwd")
+        self.assertFalse(ok)
+        self.assertIn("Invalid", msg)
+
+
+class MeridianM8RiceFieldTests(unittest.TestCase):
+    def test_render_ricefield_meridian_uses_macos_and_light_dark_palettes(self):
+        meridian = recipes.parse((ROOT / "examples/wayland/meridian.json").read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "ricebowl"
+            cfg.mkdir(mode=0o700)
+            app_file = cfg / "meridian-appearance.json"
+
+            app_file.write_text('{"version":1,"mode":"light"}\n', encoding="utf-8")
+            os.chmod(app_file, 0o600)
+            light_toml = riceprofile.render_ricefield(meridian, env={"XDG_CONFIG_HOME": tmp}).decode()
+            self.assertIn('base_theme = "macos"', light_toml)
+            self.assertIn('surface = "#f5f7fa"', light_toml)
+
+            app_file.write_text('{"version":1,"mode":"dark"}\n', encoding="utf-8")
+            os.chmod(app_file, 0o600)
+            dark_toml = riceprofile.render_ricefield(meridian, env={"XDG_CONFIG_HOME": tmp}).decode()
+            self.assertIn('base_theme = "macos"', dark_toml)
+            self.assertIn('surface = "#252b36"', dark_toml)
+
+            if shutil.which("ricefield"):
+                target = Path(tmp) / "meridian.toml"
+                target.write_text(dark_toml, encoding="utf-8")
+                res = subprocess.run(
+                    ["ricefield", "--check-theme-file", str(target)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_luna_ricefield_profile_unchanged(self):
+        luna = recipes.parse((ROOT / "examples/wayland/xp-luna-columns.json").read_bytes())
+        toml = riceprofile.render_ricefield(luna).decode()
+        self.assertIn('base_theme = "xp-luna"', toml)
+
+
+class MeridianM8SystemSettingsTests(unittest.TestCase):
+    def test_all_15_sidebar_sections_and_search_en_de(self):
+        keys = [k for k, _, _ in meridian_settings.MERIDIAN_SECTIONS]
+        self.assertEqual(
+            keys,
+            [
+                "wifi", "bluetooth", "network", "notifications", "sound", "focus",
+                "displays", "wallpaper", "battery", "lockscreen", "keyboard",
+                "trackpad", "timezone", "dock", "about",
+            ],
+        )
+        self.assertIn("focus", meridian_settings.meridian_search_matches("nicht stören", lang="de"))
+        self.assertIn("dock", meridian_settings.meridian_search_matches("hot corners", lang="en"))
+        self.assertIn("about", meridian_settings.meridian_search_matches("kernel", lang="en"))
+        self.assertEqual(meridian_settings.resolve_page("audio"), "sound")
+        self.assertEqual(meridian_settings.resolve_page("appearance"), "wallpaper")
+        self.assertEqual(meridian_settings.resolve_page("taskbar"), "dock")
+
+    def test_dock_hot_corners_and_appearance_round_trip_owner_private(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"XDG_CONFIG_HOME": tmp}
+            saved = meridian_settings.save_dock_prefs(
+                {"position": "left", "icon_size": 64, "magnification": False, "auto_hide": True},
+                env=env,
+            )
+            self.assertEqual(saved["position"], "left")
+            self.assertEqual(meridian_settings.load_dock_prefs(env=env), saved)
+            dock_file = Path(tmp) / "ricebowl/meridian-dock-prefs.json"
+            self.assertEqual(stat.S_IMODE(dock_file.stat().st_mode), 0o600)
+
+            hc = meridian_settings.save_hot_corners(
+                {"top_left": "mission-control", "top_right": "none",
+                 "bottom_left": "none", "bottom_right": "launchpad"},
+                env=env,
+            )
+            self.assertEqual(meridian_settings.load_hot_corners(env=env), hc)
+            self.assertEqual(meridian_settings.save_appearance_mode("dark", env=env), "dark")
+            self.assertEqual(meridian_settings.load_appearance_mode(env=env), "dark")
+
+    def test_about_info_reads_real_system_facts(self):
+        rows = dict(meridian_settings.about_info(env={"XDG_SESSION_TYPE": "wayland", "RICEBOWL_DE_RECIPE": "meridian"}))
+        self.assertEqual(rows["Desktop Session"], "wayland")
+        self.assertEqual(rows["Active Rice"], "meridian")
+        self.assertTrue(rows["Computer Name"])
+        self.assertTrue(rows["Kernel"])
+
+    def test_truthful_focus_page_surfaces_dnd_error_without_faking(self):
+        """Mirrors tests/test_p0_lane_c_truthful_pages.py: backend failure must be shown honestly."""
+        class _Probe:
+            def __init__(self):
+                self.texts = []
+                self.buttons = []
+                self.states = []
+
+            def _text(self, text, css=""):
+                self.texts.append(text)
+
+            def _button(self, label, cb, primary=False):
+                self.buttons.append(label)
+
+            def _state(self, text):
+                self.states.append(text)
+
+            def _show_content(self):
+                pass
+
+            def _background(self, task, on_done):
+                try:
+                    on_done(task())
+                except Exception as exc:  # noqa: BLE001
+                    self._state(str(exc))
+
+            def show_page(self, name):
+                pass
+
+        probe = _Probe()
+        with mock.patch.object(
+            settings.notifications, "dnd_status",
+            side_effect=settings.notifications.NotificationBridgeError("Mako not running"),
+        ):
+            settings.RiceSpiceWindow._meridian_focus(probe)
+        self.assertIn("Mako not running", probe.states)
+        self.assertNotIn("Turn off Do Not Disturb", probe.buttons)
+
+    def test_cli_meridian_settings_and_mutex(self):
+        with mock.patch("macrice.de.settings.launch") as fake_launch:
+            self.assertEqual(cli.main(["de", "settings", "--meridian", "--page", "dock"]), 0)
+            fake_launch.assert_called_once_with(page="dock", meridian=True)
+        self.assertNotEqual(cli.main(["de", "settings", "--luna", "--meridian"]), 0)
+
+
+class MeridianM8LockScreenTests(unittest.TestCase):
+    def test_session_shows_meridian_and_swaylock_argv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "ricebowl-labwc-m8test"
+            cfg.mkdir(mode=0o700)
+            rc = cfg / "rc.xml"
+            rc.write_text(
+                '<?xml version="1.0"?><labwc_config><theme><name>RiceBowl-Meridian</name></theme></labwc_config>',
+                encoding="utf-8",
+            )
+            os.chmod(rc, 0o600)
+            env = {
+                "RICEBOWL_DE_SESSION_CONFIG": str(cfg),
+                "XDG_CONFIG_HOME": tmp,
+                "USER": "simon",
+            }
+            self.assertTrue(window_chrome.session_shows_meridian(env))
+            self.assertFalse(window_chrome.session_shows_luna(env))
+
+            from macrice.de import wayland_displays
+            parsed_outputs = wayland_displays.parse(
+                "HEADLESS-1 \"Headless\"\n  Enabled: yes\n  Modes:\n"
+                "    1024x768 px, 60.000000 Hz (current)\n  Position: 0,0\n"
+                "  Transform: normal\n  Scale: 1.000000\n"
+            )
+            scene = lock_scene.prepare_meridian(env, outputs=lambda _e: parsed_outputs)
+            self.assertIsNotNone(scene)
+            self.assertEqual(scene.layout, "centered")
+            self.assertEqual(len(scene.images), 1)
+            img_path = scene.images[0][1]
+            self.assertTrue(img_path.is_file())
+            self.assertEqual(stat.S_IMODE(img_path.stat().st_mode), 0o600)
+            with Image.open(img_path) as im:
+                self.assertEqual(im.size, (1024, 768))
+
+            with mock.patch.object(lock_scene, "prepare_meridian", return_value=scene):
+                argv = lock.swaylock_argv("/usr/bin/swaylock", env)
+            self.assertIn("--indicator-idle-visible", argv)
+            self.assertIn(f"HEADLESS-1:{img_path}", argv)
+            self.assertIn("Inter", argv)
+            self.assertIn("00000000", argv)
+
+
+if __name__ == "__main__":
+    unittest.main()

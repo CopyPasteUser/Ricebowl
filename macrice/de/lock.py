@@ -54,6 +54,27 @@ LUNA_SWAYLOCK_OPTIONS = (
 # opaque centre so their wording stays readable.
 LUNA_WELCOME_OVERRIDES = {"--inside-color": "00000000"}
 
+# Meridian lock ring options (M8-4): swaylock owns ext-session-lock and draws its own
+# live input indicator ring over the centred user avatar on the blurred wallpaper.
+MERIDIAN_SWAYLOCK_OPTIONS: tuple[tuple[str, str | None], ...] = (
+    ("--color", "1f2b3d"),
+    ("--inside-color", "00000000"), ("--ring-color", "ffffffcc"),
+    ("--line-color", "00000033"), ("--text-color", "ffffff"),
+    ("--key-hl-color", "2b6ef2"), ("--bs-hl-color", "d94a38"),
+    ("--separator-color", "00000000"),
+    ("--inside-clear-color", "232730e0"), ("--ring-clear-color", "d6deec"),
+    ("--line-clear-color", "00000033"), ("--text-clear-color", "ffffff"),
+    ("--inside-ver-color", "2b6ef2e6"), ("--ring-ver-color", "ffffff"),
+    ("--line-ver-color", "00000033"), ("--text-ver-color", "ffffff"),
+    ("--inside-wrong-color", "c4402be6"), ("--ring-wrong-color", "ffffff"),
+    ("--line-wrong-color", "00000033"), ("--text-wrong-color", "ffffff"),
+    ("--indicator-caps-lock", None),
+    ("--inside-caps-lock-color", "b45309e6"), ("--ring-caps-lock-color", "f7a933"),
+    ("--line-caps-lock-color", "00000033"), ("--text-caps-lock-color", "ffffff"),
+    ("--caps-lock-key-hl-color", "ffd27a"), ("--caps-lock-bs-hl-color", "c4402b"),
+    ("--font", "Inter"),
+)
+
 
 def swaylock_argv(locker: str, environment: Mapping[str, str] | None = None) -> list[str]:
     """The one swaylock command line for every RiceBowl lock path.
@@ -92,6 +113,25 @@ def swaylock_argv(locker: str, environment: Mapping[str, str] | None = None) -> 
             if scene.center is not None:
                 argv.extend(("--indicator-x-position", str(scene.center[0]),
                              "--indicator-y-position", str(scene.center[1])))
+        return argv
+    try:
+        meridian = window_chrome.session_shows_meridian(env)
+    except Exception:  # noqa: BLE001 - styling must never block locking
+        meridian = False
+    if meridian:
+        argv.append("--indicator-idle-visible")
+        scene = lock_scene.prepare_meridian(env)
+        if scene is not None:
+            for output, path in scene.images:
+                argv.extend(("--image", f"{output}:{path}"))
+            argv.extend(("--scaling", "stretch"))
+        for option, value in MERIDIAN_SWAYLOCK_OPTIONS:
+            argv.append(option)
+            if value is not None:
+                argv.append(value)
+        if scene is not None:
+            argv.extend(("--indicator-radius", str(scene.radius),
+                         "--indicator-thickness", str(scene.thickness)))
     return argv
 
 

@@ -1157,6 +1157,16 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Updates", "Aktualisierungen"),
     ("Printers", "Drucker"),
     ("Keyboard & Mouse", "Tastatur & Maus"),
+    // Meridian M8: Desktop context menu, Get Info, Removable drives
+    ("Get Info", "Informationen"),
+    ("Change Desktop Background...", "Schreibtischhintergrund ändern..."),
+    ("Move to Trash", "In den Papierkorb legen"),
+    ("Eject", "Auswerfen"),
+    ("Removable Drive", "Wechseldatenträger"),
+    ("Kind", "Art"),
+    ("Location", "Ort"),
+    ("Size", "Größe"),
+    ("Items", "Objekte"),
 ];
 
 #[cfg(test)]

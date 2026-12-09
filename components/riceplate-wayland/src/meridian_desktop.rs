@@ -1,0 +1,591 @@
+//! Meridian M8-1 Desktop: right-click context menu, read-only Get Info sheet,
+//! and mounted removable drive desktop icons (fed event-driven by udisks_watch.py).
+//!
+//! Zero polling: drive icons reload via inotify on `$XDG_RUNTIME_DIR/ricebowl-removable-drives.json`.
+//! All actions are bounded, allowlisted, and reuse existing real Linux helpers.
+
+use std::{
+    env,
+    fs::{self, OpenOptions},
+    io::Read,
+    os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
+    path::{Path, PathBuf},
+};
+
+use serde::Deserialize;
+
+use crate::{
+    menu_chrome, raster,
+    recipe::{ColorScheme, PanelStyle},
+    text_render::{draw_rice_text, rice_text_width},
+    ui_language::t,
+};
+
+pub const MENU_WIDTH: u32 = 236;
+const MENU_ROW_H: u32 = 28;
+const MENU_PAD_Y: u32 = 8;
+
+pub const INFO_WIDTH: u32 = 340;
+pub const INFO_HEIGHT: u32 = 216;
+const MAX_DRIVES_BYTES: u64 = 16 * 1024;
+const MAX_DRIVES: usize = 16;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MountedDrive {
+    pub path: String,
+    pub label: String,
+    pub mountpoint: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrivesStateFile {
+    version: u8,
+    drives: Vec<RawDrive>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawDrive {
+    path: String,
+    label: String,
+    mountpoint: String,
+    #[serde(default)]
+    size: u64,
+}
+
+fn is_valid_udisks_block_path(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("/org/freedesktop/UDisks2/block_devices/") else {
+        return false;
+    };
+    !rest.is_empty()
+        && rest.len() <= 64
+        && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+pub fn drives_state_path() -> Option<PathBuf> {
+    let root = env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from)?;
+    root.is_absolute()
+        .then(|| root.join("ricebowl-removable-drives.json"))
+}
+
+pub fn load_mounted_drives_at(path: &Path) -> Vec<MountedDrive> {
+    let Some(parent) = path.parent() else {
+        return Vec::new();
+    };
+    let Ok(parent_meta) = fs::symlink_metadata(parent) else {
+        return Vec::new();
+    };
+    let uid = unsafe { libc::geteuid() };
+    if !parent_meta.is_dir()
+        || parent_meta.uid() != uid
+        || parent_meta.permissions().mode() & 0o077 != 0
+    {
+        return Vec::new();
+    }
+    let Ok(file) = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+        .open(path)
+    else {
+        return Vec::new();
+    };
+    let Ok(meta) = file.metadata() else {
+        return Vec::new();
+    };
+    if !meta.is_file()
+        || meta.uid() != uid
+        || meta.permissions().mode() & 0o077 != 0
+        || meta.len() > MAX_DRIVES_BYTES
+    {
+        return Vec::new();
+    }
+    let mut raw = Vec::with_capacity(meta.len() as usize);
+    if file
+        .take(MAX_DRIVES_BYTES + 1)
+        .read_to_end(&mut raw)
+        .is_err()
+        || raw.len() as u64 > MAX_DRIVES_BYTES
+    {
+        return Vec::new();
+    }
+    let Ok(parsed) = serde_json::from_slice::<DrivesStateFile>(&raw) else {
+        return Vec::new();
+    };
+    if parsed.version != 1 {
+        return Vec::new();
+    }
+    parsed
+        .drives
+        .into_iter()
+        .filter(|d| is_valid_udisks_block_path(&d.path) && d.mountpoint.starts_with('/'))
+        .take(MAX_DRIVES)
+        .map(|d| MountedDrive {
+            path: d.path,
+            label: if d.label.trim().is_empty() {
+                t("Removable Drive").to_owned()
+            } else {
+                d.label.chars().take(80).collect()
+            },
+            mountpoint: d.mountpoint,
+            size: d.size,
+        })
+        .collect()
+}
+
+pub fn load_mounted_drives() -> Vec<MountedDrive> {
+    drives_state_path()
+        .map(|p| load_mounted_drives_at(&p))
+        .unwrap_or_default()
+}
+
+pub fn format_size(bytes: u64) -> String {
+    if bytes == 0 {
+        return "0 B".to_owned();
+    }
+    let units = ["B", "KB", "MB", "GB", "TB"];
+    let mut val = bytes as f64;
+    for unit in units {
+        if val < 1000.0 || unit == "TB" {
+            if unit == "B" || val >= 100.0 {
+                return format!("{val:.0} {unit}");
+            }
+            let s = format!("{val:.1}");
+            let trimmed = s.strip_suffix(".0").unwrap_or(&s);
+            return format!("{trimmed} {unit}");
+        }
+        val /= 1000.0;
+    }
+    format!("{bytes} B")
+}
+
+// ---- Desktop context menu --------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuTarget {
+    EmptyDesktop,
+    Shortcut(usize),
+    File(usize),
+    Drive(usize),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuItem {
+    NewFolder,
+    GetInfo,
+    ChangeDesktopBackground,
+    Open,
+    MoveToTrash,
+    Eject,
+}
+
+impl MenuItem {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::NewFolder => t("New Folder"),
+            Self::GetInfo => t("Get Info"),
+            Self::ChangeDesktopBackground => t("Change Desktop Background..."),
+            Self::Open => t("Open"),
+            Self::MoveToTrash => t("Move to Trash"),
+            Self::Eject => t("Eject"),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct MeridianDesktopMenuState {
+    pub target: MenuTarget,
+    pub items: Vec<(MenuItem, bool)>,
+    pub selected: usize,
+    pub hovered: Option<usize>,
+}
+
+impl MeridianDesktopMenuState {
+    pub fn new(target: MenuTarget, allow_new_folder: bool) -> Self {
+        let items = match target {
+            MenuTarget::EmptyDesktop => vec![
+                (MenuItem::NewFolder, allow_new_folder),
+                (MenuItem::GetInfo, true),
+                (MenuItem::ChangeDesktopBackground, true),
+            ],
+            MenuTarget::Shortcut(_) => vec![(MenuItem::Open, true), (MenuItem::GetInfo, true)],
+            MenuTarget::File(_) => vec![
+                (MenuItem::Open, true),
+                (MenuItem::GetInfo, true),
+                (MenuItem::MoveToTrash, true),
+            ],
+            MenuTarget::Drive(_) => vec![
+                (MenuItem::Open, true),
+                (MenuItem::GetInfo, true),
+                (MenuItem::Eject, true),
+            ],
+        };
+        let selected = items.iter().position(|(_, en)| *en).unwrap_or(0);
+        Self {
+            target,
+            items,
+            selected,
+            hovered: None,
+        }
+    }
+
+    pub fn height(&self) -> u32 {
+        MENU_PAD_Y * 2 + self.items.len() as u32 * MENU_ROW_H
+    }
+
+    pub fn hit(&self, x: f64, y: f64) -> Option<usize> {
+        let h = self.height();
+        if !x.is_finite()
+            || !y.is_finite()
+            || x < 6.0
+            || y < f64::from(MENU_PAD_Y)
+            || x >= f64::from(MENU_WIDTH - 6)
+            || y >= f64::from(h.saturating_sub(MENU_PAD_Y))
+        {
+            return None;
+        }
+        let idx = ((y as u32 - MENU_PAD_Y) / MENU_ROW_H) as usize;
+        self.items
+            .get(idx)
+            .and_then(|(_, enabled)| enabled.then_some(idx))
+    }
+
+    pub fn step(&mut self, delta: isize) {
+        let n = self.items.len();
+        if n == 0 {
+            return;
+        }
+        let mut cur = self.selected as isize;
+        for _ in 0..n {
+            cur = (cur + delta).rem_euclid(n as isize);
+            if self.items[cur as usize].1 {
+                self.selected = cur as usize;
+                self.hovered = Some(self.selected);
+                return;
+            }
+        }
+    }
+
+    pub fn active_item(&self) -> Option<MenuItem> {
+        let idx = self.hovered.unwrap_or(self.selected);
+        self.items
+            .get(idx)
+            .and_then(|&(item, en)| en.then_some(item))
+    }
+}
+
+fn theme_colors(style: &PanelStyle) -> (u32, u32, u32, u32) {
+    style
+        .theme
+        .as_ref()
+        .map_or((0xfff4_f5f8, 0xffc8_cdd8, 0xff1c_2028, 0xff2b_6ef2), |t| {
+            let p = t.palette(style.active_scheme);
+            (
+                p.surface | 0xff00_0000,
+                p.surface_border | 0xff00_0000,
+                p.surface_foreground | 0xff00_0000,
+                t.accent | 0xff00_0000,
+            )
+        })
+}
+
+pub fn paint_menu(canvas: &mut [u8], state: &MeridianDesktopMenuState, style: &PanelStyle) {
+    let w = MENU_WIDTH;
+    let h = state.height();
+    let is_dark = style.active_scheme == ColorScheme::Dark;
+    let (surface, border, ink, accent) = theme_colors(style);
+    let muted = menu_chrome::blend(ink, surface, if is_dark { 115 } else { 135 });
+    canvas.fill(0);
+    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 10, border);
+    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 9, surface);
+
+    let active = state.hovered.or(Some(state.selected));
+    for (idx, &(item, enabled)) in state.items.iter().enumerate() {
+        let ry = MENU_PAD_Y + idx as u32 * MENU_ROW_H;
+        let hl = enabled && active == Some(idx);
+        if hl {
+            raster::fill_rounded_rect(canvas, w, h, 6, ry + 1, w - 12, MENU_ROW_H - 2, 6, accent);
+        }
+        let fg = if hl {
+            0xffff_ffff
+        } else if enabled {
+            ink
+        } else {
+            muted
+        };
+        let text = fit_text(item.label(), w - 28, style);
+        draw_rice_text(canvas, w, h, 14, ry + 8, &text, fg, style);
+    }
+}
+
+// ---- Read-only Get Info sheet ----------------------------------------------
+
+#[derive(Debug, Clone)]
+pub struct InfoSheetState {
+    pub title: String,
+    pub rows: Vec<(&'static str, String)>,
+    pub close_hovered: bool,
+}
+
+impl InfoSheetState {
+    pub fn close_rect() -> (u32, u32, u32, u32) {
+        (INFO_WIDTH - 96, INFO_HEIGHT - 42, 80, 28)
+    }
+
+    pub fn hit_close(&self, x: f64, y: f64) -> bool {
+        if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
+            return false;
+        }
+        let (rx, ry, rw, rh) = Self::close_rect();
+        let (px, py) = (x as u32, y as u32);
+        px >= rx && px < rx + rw && py >= ry && py < ry + rh
+    }
+}
+
+pub fn paint_info_sheet(canvas: &mut [u8], state: &InfoSheetState, style: &PanelStyle) {
+    let (w, h) = (INFO_WIDTH, INFO_HEIGHT);
+    let is_dark = style.active_scheme == ColorScheme::Dark;
+    let (surface, border, ink, accent) = theme_colors(style);
+    let muted = menu_chrome::blend(ink, surface, if is_dark { 115 } else { 130 });
+    let divider = if is_dark {
+        menu_chrome::blend(surface, 0xffff_ffff, 32)
+    } else {
+        menu_chrome::blend(surface, 0xff00_0000, 24)
+    };
+    canvas.fill(0);
+    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 14, border);
+    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 13, surface);
+
+    let title = fit_text(&state.title, w - 36, style);
+    draw_rice_text(canvas, w, h, 18, 16, &title, ink, style);
+    raster::fill_rect(canvas, w, h, 16, 42, w - 32, 1, divider);
+
+    let mut y = 56_u32;
+    for (k, v) in state.rows.iter().take(4) {
+        let key_s = format!("{}:", t(k));
+        draw_rice_text(canvas, w, h, 18, y, &key_s, muted, style);
+        let val_fit = fit_text(v, w.saturating_sub(118), style);
+        draw_rice_text(canvas, w, h, 104, y, &val_fit, ink, style);
+        y += 28;
+    }
+
+    let (bx, by, bw, bh) = InfoSheetState::close_rect();
+    let bg = if state.close_hovered {
+        menu_chrome::blend(accent, 0xffff_ffff, 24)
+    } else {
+        accent
+    };
+    raster::fill_rounded_rect(canvas, w, h, bx, by, bw, bh, 8, bg);
+    let cl = t("Close");
+    let clw = rice_text_width(cl, style);
+    draw_rice_text(
+        canvas,
+        w,
+        h,
+        bx + bw.saturating_sub(clw) / 2,
+        by + 8,
+        cl,
+        0xffff_ffff,
+        style,
+    );
+}
+
+// ---- Removable drive desktop icon painter ----------------------------------
+
+pub fn paint_drive_icon(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    label: &str,
+    selected: bool,
+    hovered: bool,
+    style: &PanelStyle,
+) {
+    let (_, _, _, accent) = theme_colors(style);
+    canvas.fill(0);
+    if selected {
+        raster::fill_rounded_rect(
+            canvas,
+            width,
+            height,
+            4,
+            4,
+            width.saturating_sub(8),
+            height.saturating_sub(8),
+            10,
+            (accent & 0x00ff_ffff) | 0x7000_0000,
+        );
+    } else if hovered {
+        raster::fill_rounded_rect(
+            canvas,
+            width,
+            height,
+            4,
+            4,
+            width.saturating_sub(8),
+            height.saturating_sub(8),
+            10,
+            0x36ff_ffff,
+        );
+    }
+    // Geometric external-drive icon centred in upper 56px
+    let ix = width.saturating_sub(44) / 2;
+    let iy = 12_u32;
+    raster::fill_rounded_rect(canvas, width, height, ix, iy + 6, 44, 34, 7, 0xff8d_96a6);
+    raster::fill_rounded_rect(
+        canvas,
+        width,
+        height,
+        ix + 1,
+        iy + 7,
+        42,
+        32,
+        6,
+        0xffe4_e8f0,
+    );
+    raster::fill_rounded_rect(
+        canvas,
+        width,
+        height,
+        ix + 2,
+        iy + 28,
+        40,
+        10,
+        4,
+        0xffc4_cbd8,
+    );
+    // Activity LED + drive slot
+    raster::fill_rounded_rect(
+        canvas,
+        width,
+        height,
+        ix + 7,
+        iy + 32,
+        16,
+        2,
+        1,
+        0xff6e_7787,
+    );
+    raster::fill_rounded_rect(
+        canvas,
+        width,
+        height,
+        ix + 33,
+        iy + 31,
+        4,
+        4,
+        2,
+        0xff2b_a84a,
+    );
+
+    let shown = fit_text(label, width.saturating_sub(10), style);
+    let tw = rice_text_width(&shown, style);
+    let tx = width.saturating_sub(tw) / 2;
+    let ty = 60_u32;
+    draw_rice_text(
+        canvas,
+        width,
+        height,
+        tx + 1,
+        ty + 1,
+        &shown,
+        0xb000_0000,
+        style,
+    );
+    draw_rice_text(canvas, width, height, tx, ty, &shown, 0xffff_ffff, style);
+}
+
+fn fit_text(text: &str, max_width: u32, style: &PanelStyle) -> String {
+    if rice_text_width(text, style) <= max_width {
+        return text.to_owned();
+    }
+    let mut out = String::new();
+    for ch in text.chars() {
+        let cand = format!("{out}{ch}...");
+        if rice_text_width(&cand, style) > max_width {
+            break;
+        }
+        out.push(ch);
+    }
+    if out.is_empty() {
+        "...".into()
+    } else {
+        format!("{out}...")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+    use crate::recipe;
+
+    #[test]
+    fn desktop_menu_empty_and_drive_hit_and_paint() {
+        let style = recipe::load("meridian").expect("meridian");
+        let mut menu = MeridianDesktopMenuState::new(MenuTarget::EmptyDesktop, true);
+        assert_eq!(menu.items.len(), 3);
+        assert_eq!(menu.hit(40.0, f64::from(MENU_PAD_Y + 4)), Some(0));
+        assert_eq!(
+            menu.hit(40.0, f64::from(MENU_PAD_Y + MENU_ROW_H + 4)),
+            Some(1)
+        );
+        assert_eq!(
+            menu.hit(40.0, f64::from(MENU_PAD_Y + MENU_ROW_H * 2 + 4)),
+            Some(2)
+        );
+        menu.step(1);
+        assert_eq!(menu.active_item(), Some(MenuItem::GetInfo));
+        let mut canvas = vec![0_u8; (MENU_WIDTH * menu.height() * 4) as usize];
+        paint_menu(&mut canvas, &menu, &style);
+        assert!(canvas.iter().any(|&b| b != 0));
+
+        let drive_menu = MeridianDesktopMenuState::new(MenuTarget::Drive(0), true);
+        assert_eq!(drive_menu.items.len(), 3);
+        assert_eq!(drive_menu.items[2], (MenuItem::Eject, true));
+    }
+
+    #[test]
+    fn info_sheet_and_drive_icon_paint_and_load_mounted_drives() {
+        let style = recipe::load("meridian").expect("meridian");
+        let info = InfoSheetState {
+            title: "USB Backup".into(),
+            rows: vec![
+                ("Kind", "Removable Drive".into()),
+                ("Location", "/media/user/USB".into()),
+                ("Size", format_size(32_000_000_000)),
+            ],
+            close_hovered: false,
+        };
+        let (bx, by, _, _) = InfoSheetState::close_rect();
+        assert!(info.hit_close(f64::from(bx + 10), f64::from(by + 10)));
+        let mut canvas = vec![0_u8; (INFO_WIDTH * INFO_HEIGHT * 4) as usize];
+        paint_info_sheet(&mut canvas, &info, &style);
+        assert!(canvas.iter().any(|&b| b != 0));
+
+        let mut icon = vec![0_u8; (96 * 88 * 4) as usize];
+        paint_drive_icon(&mut icon, 96, 88, "USB Backup", true, false, &style);
+        assert!(icon.iter().any(|&b| b != 0));
+
+        let dir = env::temp_dir().join(format!("rb-m8-drives-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+        let file = dir.join("ricebowl-removable-drives.json");
+        fs::write(
+            &file,
+            r#"{"version":1,"drives":[{"path":"/org/freedesktop/UDisks2/block_devices/sdb1","label":"Travel USB","mountpoint":"/media/simon/Travel","size":16000000000},{"path":"/bad/path","label":"Ignored","mountpoint":"/tmp","size":1}]}"#,
+        )
+        .unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+        let drives = load_mounted_drives_at(&file);
+        assert_eq!(drives.len(), 1);
+        assert_eq!(drives[0].label, "Travel USB");
+        assert_eq!(drives[0].mountpoint, "/media/simon/Travel");
+        assert_eq!(format_size(drives[0].size), "16 GB");
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

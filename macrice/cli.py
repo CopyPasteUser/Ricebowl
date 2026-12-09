@@ -85,7 +85,9 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "drive-watch", "computer", "keyboard", "helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "drive-watch", "drive-eject", "computer", "keyboard", "helper"))
+    de.add_argument("--drive-path", metavar="OBJECT_PATH",
+                    help="de drive-eject: udisks2 block device object path to unmount and eject")
     de.add_argument("--helper-id", metavar="ID",
                     help="de helper: start this helper (terminal, launcher); without it, "
                          "print the state of every helper program (--json)")
@@ -112,9 +114,13 @@ def parser() -> argparse.ArgumentParser:
     de.add_argument("--page", choices=("network", "audio", "notifications", "bluetooth",
                     "displays", "input", "accessibility", "timezone", "power",
                     "appearance", "taskbar", "region", "users", "updates", "printers",
-                    "help"), help="Open one real RiceSpice settings page")
+                    "help", "wifi", "sound", "focus", "wallpaper", "battery",
+                    "lockscreen", "keyboard", "trackpad", "dock", "about"),
+                    help="Open one real RiceSpice settings page")
     de.add_argument("--luna", action="store_true",
                     help="Use XP Luna Control Panel chrome (de settings only)")
+    de.add_argument("--meridian", action="store_true",
+                    help="Use Meridian System Settings sidebar view (de settings only)")
     de.add_argument("--compare", help="Base recipe ID or owner-private absolute path for read-only de review")
     de.add_argument("--reference", type=Path, help="Reference PNG for de visual-compare")
     de.add_argument("--actual", type=Path, help="Real Wayland PNG capture for de visual-compare")
@@ -239,8 +245,10 @@ def main(argv: list[str] | None = None) -> int:
             from .riceware_cli import run as run_riceware
             return run_riceware(args)
         if args.command == "de":
-            if args.action != "settings" and (args.page is not None or args.luna):
-                raise ValueError("--page and --luna only apply to de settings")
+            if args.action != "settings" and (args.page is not None or args.luna or args.meridian):
+                raise ValueError("--page, --luna and --meridian only apply to de settings")
+            if args.action != "drive-eject" and args.drive_path is not None:
+                raise ValueError("--drive-path only applies to de drive-eject")
             if args.action != "support-bundle" and args.out is not None:
                 raise ValueError("--out only applies to de support-bundle")
             if args.action != "review" and args.compare is not None:
@@ -484,10 +492,14 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             if args.action == "settings":
                 if args.json or args.nested or args.recipe or args.panel != "waybar":
-                    raise ValueError("de settings accepts only --page and --luna")
+                    raise ValueError("de settings accepts only --page, --luna and --meridian")
+                if args.luna and args.meridian:
+                    raise ValueError("--luna and --meridian cannot be combined")
                 from .de.settings import launch
-                if args.page is None and not args.luna:
+                if args.page is None and not args.luna and not args.meridian:
                     launch()  # Keep the stable generic RiceSpice entrypoint contract.
+                elif args.meridian:
+                    launch(page=args.page or "wifi", meridian=True)
                 else:
                     launch(page=args.page or ("home" if args.luna else "network"), luna=args.luna)
                 return 0
@@ -1058,6 +1070,13 @@ def main(argv: list[str] | None = None) -> int:
                     return 2
                 print(json.dumps({"keyboard_version": 1, "ok": True, **report}))
                 return 0
+            if args.action == "drive-eject":
+                if not args.drive_path:
+                    raise ValueError("de drive-eject requires --drive-path")
+                from .de import udisks_watch
+                ok, message = udisks_watch.eject_by_path(args.drive_path)
+                print(message, file=sys.stdout if ok else sys.stderr)
+                return 0 if ok else 2
             if args.action in ("screenshot", "drive-watch", "computer"):
                 if args.nested or args.recipe or args.panel != "waybar" or args.json or args.output:
                     raise ValueError(f"de {args.action} takes no other options")

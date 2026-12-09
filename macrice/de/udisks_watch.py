@@ -15,21 +15,31 @@ timer. Without them the watcher says so once and exits.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import threading
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from . import helpers, session_text
 
 SERVICE = "org.freedesktop.UDisks2"
 ROOT = "/org/freedesktop/UDisks2"
+DRIVES_STATE_FILE = "ricebowl-removable-drives.json"
+MAX_DRIVES_STATE_BYTES = 16 * 1024
+_BLOCK_PATH_RE = re.compile(r"\A/org/freedesktop/UDisks2/block_devices/[A-Za-z0-9_]{1,64}\Z")
 _SIGNAL = re.compile(r"ObjectManager\.(InterfacesAdded|InterfacesRemoved) \(objectpath "
                      r"'(/org/freedesktop/UDisks2/block_devices/[A-Za-z0-9_]+)'")
+_PROP_SIGNAL = re.compile(
+    r"(/org/freedesktop/UDisks2/block_devices/[A-Za-z0-9_]+): "
+    r"org\.freedesktop\.DBus\.Properties\.PropertiesChanged \('org\.freedesktop\.UDisks2\.Filesystem',")
 _INTERFACE = re.compile(r"org\.freedesktop\.UDisks2\.[A-Za-z]+")
 TITLE = "Removable drive detected"  # msgid; shown through session_text.tr
 
@@ -45,12 +55,16 @@ class Bus(Protocol):
 
 
 def parse_signals(lines: Iterable[str]) -> Iterator[tuple[str, str, list[str]]]:
-    """``gdbus monitor`` lines to (``added``/``removed``, block object path, interfaces)."""
+    """``gdbus monitor`` lines to (``added``/``removed``/``changed``, block path, interfaces)."""
     for line in lines:
         match = _SIGNAL.search(line)
         if match:
             kind = "added" if match.group(1) == "InterfacesAdded" else "removed"
             yield kind, match.group(2), sorted(set(_INTERFACE.findall(line)))
+            continue
+        prop = _PROP_SIGNAL.search(line)
+        if prop:
+            yield "changed", prop.group(1), [SERVICE + ".Filesystem"]
 
 
 def _plain(value: Any) -> Any:
@@ -108,6 +122,16 @@ class GdbusBus:
 
     def call(self, path: str, interface: str, method: str) -> Any:
         return self._busctl_call(path, interface, method, "a{sv}", "0")
+
+    def list_block_paths(self) -> list[str]:
+        """List existing udisks2 block device paths once at watcher startup."""
+        try:
+            data = self._busctl_call(ROOT, "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
+        except BusError:
+            return []
+        if not data or not isinstance(data[0], dict):
+            return []
+        return sorted(path for path in data[0] if _BLOCK_PATH_RE.fullmatch(str(path)))
 
 
 @dataclass(frozen=True)
@@ -178,10 +202,79 @@ def eject_volume(bus: Bus, volume: Volume) -> str:
     return session_text.trf("{label} can now be removed.", label=volume.label)
 
 
+def write_mounted_drives_state(volumes: Iterable[Volume],
+                               runtime_dir: str | Path | None = None) -> Path | None:
+    """Atomically publish currently mounted removable drives for desktop icons (0600)."""
+    raw = os.environ.get("XDG_RUNTIME_DIR", "") if runtime_dir is None else str(runtime_dir)
+    if not raw:
+        return None
+    root = Path(raw)
+    if not root.is_absolute():
+        return None
+    try:
+        info = os.lstat(root)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            return None
+    except OSError:
+        return None
+    rows = []
+    for vol in sorted(volumes, key=lambda v: (v.label.lower(), v.path)):
+        if not vol.mountpoints or not _BLOCK_PATH_RE.fullmatch(vol.path):
+            continue
+        point = vol.mountpoints[0]
+        if not point.startswith("/"):
+            continue
+        rows.append({
+            "path": vol.path,
+            "label": vol.label[:80],
+            "mountpoint": point,
+            "size": max(0, int(vol.size)),
+        })
+        if len(rows) >= 16:
+            break
+    payload = (json.dumps({"version": 1, "drives": rows}, ensure_ascii=False) + "\n").encode("utf-8")
+    if len(payload) > MAX_DRIVES_STATE_BYTES:
+        return None
+    target = root / DRIVES_STATE_FILE
+    fd, tmp_name = tempfile.mkstemp(prefix=".ricebowl-drives-", dir=root)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+        os.replace(tmp_name, target)
+    except OSError:
+        if os.path.lexists(tmp_name):
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+        return None
+    return target
+
+
+def eject_by_path(path: str, which: Callable[[str], str | None] = shutil.which) -> tuple[bool, str]:
+    """Unmount and eject one validated removable block device via udisks2."""
+    if not _BLOCK_PATH_RE.fullmatch(path):
+        return False, "Invalid udisks2 block device path"
+    gdbus, busctl = which("gdbus"), which("busctl")
+    if not gdbus or not busctl:
+        return False, "udisks2 tools (gdbus/busctl) are not installed"
+    bus = GdbusBus(gdbus, busctl)
+    volume = describe(bus, path)
+    if volume is None:
+        return False, "Removable drive is no longer available"
+    try:
+        return True, eject_volume(bus, volume)
+    except BusError as exc:
+        return False, str(exc)
+
+
 def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
           opener: Callable[[str], object], *,
           spawn: Callable[[Callable[[], None]], object] | None = None,
-          say: Callable[[str, str], object] | None = None) -> None:
+          say: Callable[[str, str], object] | None = None,
+          on_mounted_change: Callable[[list[Volume]], object] | None = None) -> None:
     """Balloon once per plugged removable volume until the signal stream ends.
 
     ``notify(title, body, actions)`` blocks until the balloon closes and
@@ -196,6 +289,20 @@ def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
     if say is None:
         def say(title: str, body: str) -> None:
             notify(title, body, [])
+
+    mounted: dict[str, Volume] = {}
+
+    def publish() -> None:
+        if on_mounted_change is not None:
+            on_mounted_change(list(mounted.values()))
+
+    list_paths = getattr(bus, "list_block_paths", None)
+    if callable(list_paths):
+        for initial_path in list_paths():
+            vol = describe(bus, initial_path)
+            if vol is not None and vol.mountpoints:
+                mounted[initial_path] = vol
+        publish()
 
     def balloon(volume: Volume) -> None:
         body = volume.label + (f" ({size_text(volume.size)})" if volume.size else "")
@@ -214,10 +321,23 @@ def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
     for kind, path, interfaces in bus.signals():
         if kind == "removed":
             seen.discard(path)
+            if mounted.pop(path, None) is not None:
+                publish()
+        elif kind == "changed":
+            volume = describe(bus, path)
+            if volume is not None and volume.mountpoints:
+                if mounted.get(path) != volume:
+                    mounted[path] = volume
+                    publish()
+            elif mounted.pop(path, None) is not None:
+                publish()
         elif SERVICE + ".Filesystem" in interfaces and path not in seen:
             volume = describe(bus, path)
             if volume is not None:
                 seen.add(path)
+                if volume.mountpoints:
+                    mounted[path] = volume
+                    publish()
                 spawn(lambda volume=volume: balloon(volume))
 
 
@@ -252,7 +372,8 @@ def run(which: Callable[[str], str | None] = shutil.which,
             raise OSError(session_text.tr("Neither gio nor xdg-open is installed")) from exc
         subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True)
 
-    watch(GdbusBus(gdbus, busctl, popen), notify, opener)
+    watch(GdbusBus(gdbus, busctl, popen), notify, opener,
+          on_mounted_change=write_mounted_drives_state)
     print("RiceBowl: udisks2 monitor ended (udisks2 not running or unreachable); "
           "removable-drive balloons stopped", file=sys.stderr)
     return 1

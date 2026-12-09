@@ -30,6 +30,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SCENE_FILE = Path(__file__).resolve().parent / "resources" / "luna_lock_scene.json"
+MERIDIAN_SCENE_FILE = Path(__file__).resolve().parent / "resources" / "meridian_lock_scene.json"
+_WALLPAPER_DIRS = (
+    Path(__file__).resolve().parents[2] / "assets" / "wallpapers",
+    Path("/usr/share/ricebowl/assets/wallpapers"),
+)
 MAX_SCENE_BYTES = 8192
 MAX_AVATAR_BYTES = 1024 * 1024
 MAX_AVATAR_EDGE = 4096
@@ -264,18 +269,21 @@ def ring_geometry(scene: Scene, plans: list[OutputPlan], kind: str
 # ---------------------------------------------------------------- drawing
 
 class _Fonts:
-    """Tahoma if fontconfig resolves it, else Liberation Sans / DejaVu (one lookup per weight)."""
+    """Resolve requested family via fontconfig, else Liberation Sans / DejaVu."""
 
-    def __init__(self, runner: Callable[..., subprocess.CompletedProcess]) -> None:
+    def __init__(self, runner: Callable[..., subprocess.CompletedProcess],
+                 family: str = "Tahoma") -> None:
         self._runner = runner
+        self._family = family
         self._paths: dict[bool, str | None] = {}
 
     def _path(self, bold: bool) -> str | None:
         if bold not in self._paths:
             candidates: list[str] = []
             try:
+                query = f"{self._family}:bold" if bold else self._family
                 answer = self._runner(
-                    ["fc-match", "-f", "%{file}", "Tahoma:bold" if bold else "Tahoma"],
+                    ["fc-match", "-f", "%{file}", query],
                     capture_output=True, text=True, timeout=2, check=False)
                 if answer.returncode == 0 and answer.stdout.strip():
                     candidates.append(answer.stdout.strip())
@@ -492,13 +500,156 @@ def _write_png(image, target: Path) -> None:
     os.replace(temporary, target)
 
 
-def _prune(folder: Path, keep: set[str]) -> None:
-    for old in folder.glob("luna-lock-scene-*.png"):
+def _prune(folder: Path, keep: set[str], prefix: str = "luna-lock-scene-*.png") -> None:
+    for old in folder.glob(prefix):
         if old.name not in keep:
             try:
                 old.unlink()
             except OSError:
                 pass
+
+
+def _meridian_wallpaper_path(dark: bool) -> Path | None:
+    filename = "meridian-night.jpg" if dark else "meridian-day.jpg"
+    for root in _WALLPAPER_DIRS:
+        candidate = root / filename
+        try:
+            info = candidate.lstat()
+            if stat.S_ISREG(info.st_mode) and 0 < info.st_size <= 16 * 1024 * 1024:
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def _cover_blurred_wallpaper(width: int, height: int, dark: bool, blur_radius: float,
+                             fallback_rgb: tuple[int, int, int]):
+    """Load the Meridian wallpaper, scale-to-cover, blur, and apply a readable scrim."""
+    from PIL import Image, ImageFilter
+    source = _meridian_wallpaper_path(dark)
+    if source is not None:
+        try:
+            with Image.open(source) as raw:
+                img = raw.convert("RGB")
+                sw, sh = img.size
+                scale = max(width / max(1, sw), height / max(1, sh))
+                nw, nh = max(width, round(sw * scale)), max(height, round(sh * scale))
+                img = img.resize((nw, nh), Image.LANCZOS)
+                left = (nw - width) // 2
+                top = (nh - height) // 2
+                img = img.crop((left, top, left + width, top + height))
+                img = img.filter(ImageFilter.GaussianBlur(radius=blur_radius))
+                scrim_alpha = 115 if dark else 88
+                scrim = Image.new("RGBA", (width, height), (14, 18, 28, scrim_alpha))
+                return Image.alpha_composite(img.convert("RGBA"), scrim).convert("RGB")
+        except OSError:
+            pass
+    return Image.new("RGB", (width, height), fallback_rgb)
+
+
+def render_meridian(scene: Scene, *, name: str, avatar, logical: tuple[int, int], factor: int,
+                    radius: int, thickness: int, dark: bool = False,
+                    translate: Callable[[str], str] = lambda text: text,
+                    runner: Callable[..., subprocess.CompletedProcess] = subprocess.run):
+    """Render the Meridian lock backdrop: blurred wallpaper + centred avatar and user name.
+
+    swaylock owns the lock and draws its own live input indicator ring centred over the
+    avatar disc; no password, PAM or unlock logic lives here.
+    """
+    from PIL import ImageDraw
+    colors, layout = scene.colors, scene.layout
+    fonts = _Fonts(runner, family="Inter")
+    width, height = logical[0] * factor, logical[1] * factor
+
+    def px(value: float) -> int:
+        return round(value * factor)
+
+    image = _cover_blurred_wallpaper(
+        width, height, dark, blur_radius=max(14.0, float(px(22))),
+        fallback_rgb=colors["field"])
+    draw = ImageDraw.Draw(image)
+
+    ring_x, ring_y = width // 2, height // 2
+    r_px, t_px = px(radius), px(thickness)
+    diameter = 2 * r_px - t_px
+    disc = _avatar_disc(diameter, scene, avatar)
+    halo = _supersampled((diameter + px(14), diameter + px(14)), lambda d, k: d.ellipse(
+        (0, 0, (diameter + px(14)) * k - 1, (diameter + px(14)) * k - 1),
+        fill=colors["halo"] + (54,)))
+    image.paste(halo, (ring_x - halo.width // 2, ring_y - halo.height // 2), halo)
+    image.paste(disc, (ring_x - diameter // 2, ring_y - diameter // 2), disc)
+
+    name_font = fonts.get(True, height * layout["name_size"])
+    state_font = fonts.get(False, height * layout["state_size"])
+    hint_font = fonts.get(False, height * layout["hint_size"])
+    shadow = colors["text_shadow"]
+
+    def put(x: float, y: float, text: str, font, fill, anchor: str) -> None:
+        offset = max(1, factor // 2 + 1)
+        draw.text((x + offset, y + offset), text, font=font, fill=shadow, anchor=anchor)
+        draw.text((x, y), text, font=font, fill=fill, anchor=anchor)
+
+    label = _fit(name, name_font, width * 0.72)
+    name_y = ring_y + r_px + px(logical[1] * 0.055)
+    put(ring_x, name_y, label, name_font, colors["text"], "ms")
+    prompt = _fit(translate(scene.strings["state"]), state_font, width * 0.72)
+    put(ring_x, name_y + px(logical[1] * 0.042), prompt, state_font, colors["muted"], "ms")
+    footer = _fit(translate(scene.strings["prompt"]), hint_font, width * 0.85)
+    put(ring_x, height - px(logical[1] * 0.045), footer, hint_font, colors["muted"], "ms")
+    return image
+
+
+def prepare_meridian(env: Mapping[str, str], *,
+                     outputs: Callable[[Mapping[str, str]], tuple] | None = None,
+                     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+                     scene_file: Path = MERIDIAN_SCENE_FILE) -> LockScene | None:
+    """Render the Meridian blurred-wallpaper lock backdrops per active output; None on error."""
+    try:
+        from PIL import Image  # noqa: F401
+        from . import meridian_appearance, ui_catalog
+        scene = load_scene(scene_file)
+        folder = _private_dir(env)
+        if folder is None:
+            return None
+        if outputs is None:
+            outputs = lambda environment: inventory(environment, runner)  # noqa: E731
+        plans, _ = plan_outputs(outputs(env))
+        if not plans or len(plans) > 8:
+            return None
+        radius, thickness, _ = ring_geometry(scene, plans, "centered")
+        dark = meridian_appearance.prefers_dark(None, env)
+        translate = ui_catalog.translate
+        language = ui_catalog.language(env)
+        try:
+            login = pwd.getpwuid(os.getuid()).pw_name
+        except KeyError:
+            login = env.get("USER", "")
+        name = display_name(env, translate(scene.strings["name_fallback"], language))
+        found = find_avatar(env, login)
+        avatar = decode_avatar(found[0]) if found else None
+        identity = Identity(name, "generated" if avatar is None else found[1])
+        avatar_key = hashlib.sha256(found[0]).hexdigest() if avatar is not None else "-"
+        images: list[tuple[str, Path]] = []
+        for plan in plans:
+            factor = _factor(plan.scale, plan.logical)
+            key = hashlib.sha256("|".join((
+                "meridian", "dark" if dark else "light", name, avatar_key, language,
+                str(plan.logical), str(factor), str(radius), str(thickness),
+                scene_file.read_text(encoding="utf-8"),
+            )).encode()).hexdigest()[:20]
+            target = folder / f"meridian-lock-scene-{key}.png"
+            if not target.is_file() or target.is_symlink():
+                picture = render_meridian(
+                    scene, name=name, avatar=avatar, logical=plan.logical,
+                    factor=factor, radius=radius, thickness=thickness, dark=dark,
+                    translate=lambda text, _l=language: translate(text, _l),
+                    runner=runner)
+                _write_png(picture, target)
+            images.append((plan.name, target))
+        _prune(folder, {path.name for _, path in images}, prefix="meridian-lock-scene-*.png")
+        return LockScene(tuple(images), radius, thickness, None, "centered", identity)
+    except Exception:  # noqa: BLE001 - styling must never block locking
+        return None
 
 
 def _factor(scale: float, logical: tuple[int, int]) -> int:

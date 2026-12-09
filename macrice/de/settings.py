@@ -23,7 +23,7 @@ from . import touch_settings
 from . import audio_devices, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import input_method, ui_catalog
+from . import input_method, lock, meridian_appearance, meridian_settings, ui_catalog
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -429,6 +429,7 @@ LUNA_CSS = b"""
 
 
 RICE_NAMES = {"classic": "Classic", "chrome": "Chrome", "xp-luna-columns": "XP Luna"}
+RICE_NAMES["meridian"] = "Meridian"
 
 
 def _rice_label(token: str) -> str:
@@ -493,10 +494,17 @@ def recipes_default_luna(environ) -> str | None:
 
 class RiceSpiceWindow:
     def __init__(self, Gtk, Gdk, GLib, *, page: str = "network",
-                 luna: bool = False):
+                 luna: bool = False, meridian: bool = False):
+        if luna and meridian:
+            raise backend.SettingsError("Choose either Luna or Meridian settings view")
         self.Gtk, self.Gdk, self.GLib = Gtk, Gdk, GLib
         self.luna = luna
-        self.sections = LUNA_SECTIONS if luna else SECTIONS
+        self.meridian = meridian
+        if meridian:
+            self.sections = meridian_settings.MERIDIAN_SECTIONS
+            page = meridian_settings.resolve_page(page)
+        else:
+            self.sections = LUNA_SECTIONS if luna else SECTIONS
         valid_pages = {section[0] for section in self.sections}
         if luna:
             valid_pages.add("home")
@@ -519,19 +527,32 @@ class RiceSpiceWindow:
         self.page = "network"
         self._selecting_nav = False
         provider = Gtk.CssProvider()
-        # App-scoped provider (this process only); Luna rules only for Luna.
-        provider.load_from_data(cpl.stylesheet(CSS, LUNA_CSS, luna))
+        # App-scoped provider (this process only); Luna/Meridian rules scoped to each mode.
+        if meridian:
+            meridian_css = (
+                meridian_settings.MERIDIAN_DARK_CSS
+                if meridian_appearance.prefers_dark(None)
+                else meridian_settings.MERIDIAN_LIGHT_CSS
+            )
+            provider.load_from_data(CSS + b"\n" + meridian_css.encode("utf-8"))
+        else:
+            provider.load_from_data(cpl.stylesheet(CSS, LUNA_CSS, luna))
         if Gdk.Screen.get_default() is not None:
             Gtk.StyleContext.add_provider_for_screen(
                 Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        self.window = Gtk.Window(title=(_("Control Panel") if luna
-                                        else "RiceSpice · System settings"))
-        self.window.set_default_size(960 if luna else 810, 660 if luna else 580)
+        win_title = (
+            _("Control Panel") if luna
+            else (_("System Settings") if meridian else "RiceSpice · System settings")
+        )
+        self.window = Gtk.Window(title=win_title)
+        self.window.set_default_size(960 if luna else (920 if meridian else 810), 660 if (luna or meridian) else 580)
         self.window.set_size_request(580 if luna else 570, 450 if luna else 400)
         self.window.get_style_context().add_class("ricespice-window")
         if luna:
             self.window.get_style_context().add_class("ricespice-luna")
+        if meridian:
+            self.window.get_style_context().add_class("ricespice-meridian")
         self.window.connect("destroy", self._close)
         if luna:
             self.window.connect("key-press-event", self._luna_key_press)
@@ -634,6 +655,14 @@ class RiceSpiceWindow:
                 "Switch Control Panel category or classic view")
             self.luna_view_switch.connect("clicked", self._luna_switch_view)
             box.pack_start(self.luna_view_switch, False, False, 0)
+        elif meridian:
+            self.search_entry = Gtk.SearchEntry()
+            self.search_entry.set_placeholder_text(_("Search"))
+            self.search_entry.get_style_context().add_class("meridian-search")
+            self.search_entry.get_accessible().set_name("Search System Settings")
+            self.search_entry.connect("changed", self._meridian_search_changed)
+            self.search_entry.connect("activate", self._meridian_search_activate)
+            navigation.pack_start(self.search_entry, False, False, 0)
         else:
             brand = Gtk.Label(label="RiceSpice")
             brand.set_xalign(0)
@@ -714,6 +743,8 @@ class RiceSpiceWindow:
         Only allowlisted page IDs of this window's own flavour are shown. The
         window is raised either way so the caller always sees the one panel.
         """
+        if getattr(self, "meridian", False):
+            name = meridian_settings.resolve_page(name)
         valid = {section[0] for section in self.sections} | ({"home"} if self.luna else set())
         shown = False
         if not self.closed and name in valid:
@@ -1746,16 +1777,28 @@ class RiceSpiceWindow:
         self._text(title, css="ricespice-title")
         self._text(description, css="ricespice-desc")
         self._luna_sheet_begin(name)
-        if name == "network":
+        if name in ("network", "wifi"):
             self._network(rescan=rescan)
-        elif name == "audio":
+        elif name in ("audio", "sound"):
             self._audio()
         elif name == "notifications":
             self._notifications()
+        elif name == "focus":
+            self._meridian_focus()
         elif name == "bluetooth":
             self._bluetooth()
-        elif name == "power":
+        elif name in ("power", "battery"):
             self._power()
+        elif name == "lockscreen":
+            self._meridian_lockscreen()
+        elif name == "wallpaper":
+            self._meridian_wallpaper()
+        elif name == "dock":
+            self._meridian_dock_menubar()
+        elif name == "about":
+            self._meridian_about()
+        elif name in ("keyboard", "trackpad"):
+            self._preferences("input")
         elif name == "timezone":
             self._timezone()
         elif name == "region":
@@ -4132,11 +4175,193 @@ class RiceSpiceWindow:
         except (OSError, recipes.RecipeError) as exc:
             self._state(f"Rice selection unavailable: {exc}")
 
+    # ---- Meridian System Settings pages (M8-3, real shared backends) --------
 
-def launch(*, page: str = "network", luna: bool = False) -> None:
-    valid_pages = {section[0] for section in (LUNA_SECTIONS if luna else SECTIONS)}
-    if luna:
-        valid_pages.add("home")
+    def _meridian_search_changed(self, entry) -> None:
+        matches = set(meridian_settings.meridian_search_matches(entry.get_text()))
+        for key, button in self.nav_buttons.items():
+            button.set_visible(key in matches)
+
+    def _meridian_search_activate(self, entry) -> None:
+        matches = meridian_settings.meridian_search_matches(entry.get_text())
+        if matches:
+            self.show_page(matches[0])
+
+    def _meridian_focus(self) -> None:
+        self._text("Do Not Disturb", css="ricespice-section")
+        self._text(
+            "Silences incoming notification banners through the active RicePop/Mako notification service.",
+            css="ricespice-note",
+        )
+        self._button("Refresh Focus state", lambda: self.show_page("focus"))
+
+        def present(status):
+            enabled = bool(status["do_not_disturb"])
+            self._state(ricepop_i18n.text("dnd_on" if enabled else "dnd_off"))
+            self._button(
+                ricepop_i18n.text("toggle_off" if enabled else "toggle_on"),
+                lambda: self._background(
+                    lambda: notifications.set_dnd(not enabled, expected=enabled),
+                    lambda _res: self.show_page("focus"),
+                ),
+                primary=True,
+            )
+            self._show_content()
+
+        self._background(notifications.dnd_status, present)
+
+    def _meridian_wallpaper(self) -> None:
+        self._text("Appearance", css="ricespice-section")
+        current_mode = meridian_settings.load_appearance_mode()
+        self._text(f"Current mode: {current_mode}", css="ricespice-note")
+        row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        for mode_id, label in (("light", "Light"), ("dark", "Dark"), ("system", "System")):
+            btn = self.Gtk.Button(label=_(label))
+            if mode_id == current_mode:
+                btn.get_style_context().add_class("suggested-action")
+            btn.connect(
+                "clicked",
+                lambda _b, m=mode_id: self._background(
+                    lambda: meridian_settings.save_appearance_mode(m),
+                    lambda saved: (self._state(f"Appearance set to {saved}"), self.show_page("wallpaper")),
+                ),
+            )
+            row.pack_start(btn, False, False, 0)
+        self.content.pack_start(row, False, False, 0)
+        self._appearance()
+
+    def _meridian_lockscreen(self) -> None:
+        self._text("Screen Lock", css="ricespice-section")
+        try:
+            policy, _note = energy_policy.load()
+            screen_off = policy.get("screen_off_s", 0)
+            suspend_s = policy.get("suspend_idle_s", 0)
+            self._text(
+                f"Display sleep timeout: {screen_off}s · Idle suspend timeout: {suspend_s}s",
+                css="ricespice-note",
+            )
+        except Exception as exc:  # noqa: BLE001
+            self._state(f"Lock screen policy unavailable: {exc}")
+        self._text(
+            "Meridian uses swaylock (ext-session-lock) with a blurred wallpaper and centred avatar.",
+            css="ricespice-note",
+        )
+        self._button(
+            "Lock Screen Now",
+            lambda: self._background(
+                lambda: lock.lock_screen(),
+                lambda _res: self._state("Screen lock requested"),
+            ),
+            primary=True,
+        )
+        self._button("Open Battery & Sleep timeouts…", lambda: self.show_page("battery"))
+        self._show_content()
+
+    def _meridian_dock_menubar(self) -> None:
+        prefs = meridian_settings.load_dock_prefs()
+        corners = meridian_settings.load_hot_corners()
+
+        self._text("Dock", css="ricespice-section")
+        self._text(
+            f"Position: {prefs['position']} · Icon size: {prefs['icon_size']} px · "
+            f"Magnification: {'on' if prefs['magnification'] else 'off'} · "
+            f"Auto-hide: {'on' if prefs['auto_hide'] else 'off'}",
+            css="ricespice-note",
+        )
+
+        pos_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        for pos, label in (("bottom", "Bottom"), ("left", "Left"), ("right", "Right")):
+            btn = self.Gtk.Button(label=_(label))
+            if prefs["position"] == pos:
+                btn.get_style_context().add_class("suggested-action")
+            btn.connect(
+                "clicked",
+                lambda _b, p=pos: self._background(
+                    lambda: meridian_settings.save_dock_prefs({**prefs, "position": p}),
+                    lambda _r: (self._state(f"Dock position saved: {p}"), self.show_page("dock")),
+                ),
+            )
+            pos_row.pack_start(btn, False, False, 0)
+        self.content.pack_start(pos_row, False, False, 0)
+
+        size_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        for sz in (36, 48, 64, 80):
+            btn = self.Gtk.Button(label=f"{sz} px")
+            if prefs["icon_size"] == sz:
+                btn.get_style_context().add_class("suggested-action")
+            btn.connect(
+                "clicked",
+                lambda _b, s=sz: self._background(
+                    lambda: meridian_settings.save_dock_prefs({**prefs, "icon_size": s}),
+                    lambda _r: (self._state(f"Dock icon size saved: {s} px"), self.show_page("dock")),
+                ),
+            )
+            size_row.pack_start(btn, False, False, 0)
+        self.content.pack_start(size_row, False, False, 0)
+
+        toggle_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        mag_btn = self.Gtk.Button(
+            label=_("Disable Magnification" if prefs["magnification"] else "Enable Magnification")
+        )
+        mag_btn.connect(
+            "clicked",
+            lambda _b: self._background(
+                lambda: meridian_settings.save_dock_prefs(
+                    {**prefs, "magnification": not prefs["magnification"]}
+                ),
+                lambda _r: (self._state("Dock magnification updated"), self.show_page("dock")),
+            ),
+        )
+        hide_btn = self.Gtk.Button(
+            label=_("Disable Auto-Hide" if prefs["auto_hide"] else "Enable Auto-Hide")
+        )
+        hide_btn.connect(
+            "clicked",
+            lambda _b: self._background(
+                lambda: meridian_settings.save_dock_prefs(
+                    {**prefs, "auto_hide": not prefs["auto_hide"]}
+                ),
+                lambda _r: (self._state("Dock auto-hide updated"), self.show_page("dock")),
+            ),
+        )
+        toggle_row.pack_start(mag_btn, False, False, 0)
+        toggle_row.pack_start(hide_btn, False, False, 0)
+        self.content.pack_start(toggle_row, False, False, 0)
+
+        self._text("Hot Corners", css="ricespice-section")
+        self._text(
+            f"Top-left: {corners['top_left']} · Top-right: {corners['top_right']} · "
+            f"Bottom-left: {corners['bottom_left']} · Bottom-right: {corners['bottom_right']}",
+            css="ricespice-note",
+        )
+        self._button(
+            "Reset Hot Corners to Off",
+            lambda: self._background(
+                lambda: meridian_settings.save_hot_corners(
+                    {k: "none" for k in ("top_left", "top_right", "bottom_left", "bottom_right")}
+                ),
+                lambda _r: (self._state("Hot Corners reset to off"), self.show_page("dock")),
+            ),
+        )
+        self._show_content()
+
+    def _meridian_about(self) -> None:
+        self._text("About This Computer", css="ricespice-section")
+        for label, value in meridian_settings.about_info():
+            self._text(f"{_(label)}: {value}", css="ricespice-note")
+        self._show_content()
+
+
+def launch(*, page: str = "network", luna: bool = False, meridian: bool = False) -> None:
+    if luna and meridian:
+        raise backend.SettingsError("Choose either Luna or Meridian settings view")
+    if meridian:
+        page = meridian_settings.resolve_page(page)
+        valid_pages = {section[0] for section in meridian_settings.MERIDIAN_SECTIONS}
+    else:
+        valid_pages = {section[0] for section in (LUNA_SECTIONS if luna else SECTIONS)}
+        if luna:
+            valid_pages.add("home")
     if page not in valid_pages:
         raise backend.SettingsError("This settings page is unavailable")
     # One Control Panel per session: a second request re-points the open window.
@@ -4161,7 +4386,7 @@ def launch(*, page: str = "network", luna: bool = False) -> None:
             guard.release()
         raise backend.SettingsError("A working graphical display is required for RiceSpice")
     try:
-        window = RiceSpiceWindow(Gtk, Gdk, GLib, page=page, luna=luna)
+        window = RiceSpiceWindow(Gtk, Gdk, GLib, page=page, luna=luna, meridian=meridian)
         if guard is not None and guard.server is not None:
             GLib.io_add_watch(guard.server.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN,
                               lambda _fd, _cond: (guard.handle_ready(window.open_page), True)[1])

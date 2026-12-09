@@ -28,6 +28,8 @@ WALLPAPER_THEME = {
     "frutiger-future": "frutiger-aero",
     "aurora-day": "macos",
     "aurora-night": "macos",
+    "meridian-day": "macos",
+    "meridian-night": "macos",
 }
 
 

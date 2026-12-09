@@ -60,6 +60,7 @@ mod menu_pins;
 mod menu_recents;
 mod meridian_cards;
 mod meridian_control_center;
+mod meridian_desktop;
 mod meridian_dock;
 mod meridian_menubar;
 mod meridian_notif_center;
@@ -942,11 +943,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         })
         .collect();
 
-    // XP Luna only: one transparent Bottom-layer surface under the icons so a
-    // click on empty desktop is a real event (rubber band, desktop menu). It
-    // is created BEFORE the icons so they stack above it.
+    // XP Luna and Meridian: one transparent Bottom-layer surface under the icons
+    // so a click on empty desktop is a real event (rubber band, desktop menu).
+    // It is created BEFORE the icons so they stack above it.
     let mut desktop_canvases = Vec::new();
-    if recipe.has(Feature::DesktopXpIcons) {
+    if recipe.has(Feature::DesktopXpIcons) || recipe.has(Feature::MeridianDesktop) {
         desktop_canvases.push(new_desktop_canvas(
             &layer_shell,
             &compositor,
@@ -994,6 +995,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     // File surfaces are independent of the seven virtual recipe shortcuts.
     // Their hit regions remain bounded and start parked until output reflow.
+    let right_desktop = recipe.has(Feature::MeridianDesktop);
     let mut file_layers = Vec::new();
     if let Some(snapshot) = file_snapshot.as_ref() {
         for entry in &snapshot.entries {
@@ -1003,6 +1005,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 &qh,
                 entry.clone(),
                 None,
+                right_desktop,
             ));
         }
     }
@@ -1410,6 +1413,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         launchpad_focused: false,
         notif_drawer: None,
         notif_drawer_focused: false,
+        meridian_desktop_menu: None,
+        meridian_desktop_menu_focused: false,
+        meridian_info_sheet: None,
+        meridian_info_sheet_focused: false,
+        meridian_drives: Vec::new(),
+        meridian_drive_layers: Vec::new(),
         panel_collapsed: initial_panel_collapsed,
         panel_pointer_inside: false,
         task_offset: 0,
@@ -1425,6 +1434,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     app.reload_touch_prefs();
     app.sync_hot_corners(&qh);
+    app.sync_meridian_drives(&qh);
     // The Start surface shares the shell's output-scale registry (like every
     // other surface); tracked from creation so its first paint already uses
     // the compositor's preference.
@@ -2691,6 +2701,30 @@ struct MeridianNotifDrawerLayer {
     state: meridian_notif_center::NotifCenterState,
 }
 
+struct MeridianDesktopMenuLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    state: meridian_desktop::MeridianDesktopMenuState,
+}
+
+struct MeridianInfoSheetLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    state: meridian_desktop::InfoSheetState,
+}
+
+struct MeridianDriveLayer {
+    drive: meridian_desktop::MountedDrive,
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    selected: bool,
+    hovered: bool,
+    placed_y: u32,
+}
+
 struct FileContextLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
@@ -2997,6 +3031,12 @@ struct RicePlate {
     launchpad_focused: bool,
     notif_drawer: Option<MeridianNotifDrawerLayer>,
     notif_drawer_focused: bool,
+    meridian_desktop_menu: Option<MeridianDesktopMenuLayer>,
+    meridian_desktop_menu_focused: bool,
+    meridian_info_sheet: Option<MeridianInfoSheetLayer>,
+    meridian_info_sheet_focused: bool,
+    meridian_drives: Vec<meridian_desktop::MountedDrive>,
+    meridian_drive_layers: Vec<MeridianDriveLayer>,
     panel_collapsed: bool,
     // Actual compositor pointer focus, not a timer or guessed screen coordinates.
     panel_pointer_inside: bool,
@@ -3017,6 +3057,7 @@ fn new_file_layer(
     qh: &QueueHandle<RicePlate>,
     entry: desktop_layout::inventory::Entry,
     output: Option<&wl_output::WlOutput>,
+    right_aligned: bool,
 ) -> FileIconLayer {
     let surface = shell.create_layer_surface(
         qh,
@@ -3025,9 +3066,17 @@ fn new_file_layer(
         Some("riceplate-xdg-file"),
         output,
     );
-    surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+    surface.set_anchor(if right_aligned {
+        Anchor::TOP | Anchor::RIGHT
+    } else {
+        Anchor::TOP | Anchor::LEFT
+    });
     surface.set_size(recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
-    surface.set_margin(MAX_WIDTH as i32, 0, 0, MAX_WIDTH as i32);
+    if right_aligned {
+        surface.set_margin(MAX_WIDTH as i32, MAX_WIDTH as i32, 0, 0);
+    } else {
+        surface.set_margin(MAX_WIDTH as i32, 0, 0, MAX_WIDTH as i32);
+    }
     surface.set_exclusive_zone(-1);
     surface.set_keyboard_interactivity(KeyboardInteractivity::None);
     surface.commit();
@@ -4012,12 +4061,14 @@ impl RicePlate {
                 .iter()
                 .any(|l| l.entry.key == entry.key && l.bound_output.is_none())
             {
+                let right_aligned = self.recipe.has(Feature::MeridianDesktop);
                 self.file_layers.push(new_file_layer(
                     &self.layer_shell,
                     &self.compositor,
                     qh,
                     entry.clone(),
                     None,
+                    right_aligned,
                 ));
             }
         }
@@ -4035,12 +4086,14 @@ impl RicePlate {
                 {
                     continue;
                 }
+                let right_aligned = self.recipe.has(Feature::MeridianDesktop);
                 self.file_layers.push(new_file_layer(
                     &self.layer_shell,
                     &self.compositor,
                     qh,
                     entry.clone(),
                     Some(&output),
+                    right_aligned,
                 ));
             }
         }
@@ -4275,7 +4328,7 @@ impl RicePlate {
                     .as_ref()
                     .filter(|drag| drag.moved)
                     .map(|drag| drag.index);
-                let static_cells: Vec<_> = self
+                let mut static_cells: Vec<_> = self
                     .icon_layers
                     .iter()
                     .enumerate()
@@ -4283,6 +4336,11 @@ impl RicePlate {
                     .filter(|(_, icon)| icon.bound_output == layer.bound_output)
                     .map(|(_, icon)| icon.placed)
                     .collect();
+                if self.recipe.has(Feature::MeridianDesktop) && is_primary {
+                    for drive in &self.meridian_drive_layers {
+                        static_cells.push(Some((24, drive.placed_y)));
+                    }
+                }
                 desktop_layout::place_files_on_grid(
                     &entries,
                     &self.file_positions,
@@ -4301,6 +4359,7 @@ impl RicePlate {
                 .iter()
                 .position(|e| e.key == layer.entry.key)
                 .and_then(|i| placements.get(i).copied().flatten());
+            let right_aligned = self.recipe.has(Feature::MeridianDesktop);
             let layer = &mut self.file_layers[index];
             if placement == layer.placed {
                 continue;
@@ -4313,7 +4372,18 @@ impl RicePlate {
                         layer.entry.kind
                     );
                 }
-                layer.surface.set_margin(y as i32, 0, 0, x as i32);
+                if right_aligned {
+                    layer.surface.set_margin(y as i32, x as i32, 0, 0);
+                } else {
+                    layer.surface.set_margin(y as i32, 0, 0, x as i32);
+                }
+            } else if right_aligned {
+                layer.surface.set_margin(
+                    height.saturating_add(recipe::ICON_HEIGHT) as i32,
+                    width.saturating_add(recipe::ICON_WIDTH) as i32,
+                    0,
+                    0,
+                );
             } else {
                 layer.surface.set_margin(
                     height.saturating_add(recipe::ICON_HEIGHT) as i32,
@@ -5328,6 +5398,34 @@ impl RicePlate {
     }
 
     fn open_file_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
+        if self.recipe.has(Feature::MeridianDesktop) {
+            if let Some(icon) = self.file_layers.get(index) {
+                if let Some((rx, ry)) = icon.placed {
+                    let output = shortcut_focus::resolved_output(
+                        icon.bound_output.as_ref(),
+                        icon.output.as_ref(),
+                        self.primary_output.as_ref(),
+                    )
+                    .cloned();
+                    let screen = output
+                        .as_ref()
+                        .and_then(|o| self.logical_output_size(o))
+                        .unwrap_or((self.width.max(1024), 768));
+                    let sx = screen
+                        .0
+                        .saturating_sub(rx + recipe::ICON_WIDTH)
+                        .saturating_add(pointer.0 as u32);
+                    let sy = ry.saturating_add(pointer.1 as u32);
+                    self.open_meridian_desktop_menu(
+                        meridian_desktop::MenuTarget::File(index),
+                        (f64::from(sx), f64::from(sy)),
+                        output,
+                        qh,
+                    );
+                }
+            }
+            return;
+        }
         if !self.recipe.has(Feature::MenuXpContextMenus) {
             return;
         }
@@ -5616,6 +5714,15 @@ impl RicePlate {
         if let Some(session) = luna_keyboard::directory() {
             watch.add_directory(&session);
         }
+        if self.recipe.has(Feature::MeridianDesktop) {
+            if let Some(runtime_dir) =
+                std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from)
+            {
+                if runtime_dir.is_absolute() {
+                    watch.add_directory(&runtime_dir);
+                }
+            }
+        }
         let Ok(fd) = watch.duplicate_fd() else {
             return;
         };
@@ -5658,6 +5765,9 @@ impl RicePlate {
                 self.hot_corners_prefs = hc;
                 self.sync_hot_corners(qh);
             }
+        }
+        if self.recipe.has(Feature::MeridianDesktop) {
+            self.sync_meridian_drives(qh);
         }
     }
 
@@ -7471,6 +7581,427 @@ impl RicePlate {
         self.notif_drawer_focused = false;
     }
 
+    // ---- Meridian M8-1: Desktop context menu, Get Info, Removable drives ---
+
+    fn sync_meridian_drives(&mut self, qh: &QueueHandle<Self>) {
+        if !self.recipe.has(Feature::MeridianDesktop) {
+            return;
+        }
+        let next = meridian_desktop::load_mounted_drives();
+        if next == self.meridian_drives && self.meridian_drive_layers.len() == next.len() {
+            return;
+        }
+        self.meridian_drives = next;
+        self.meridian_drive_layers.clear();
+        let output = self
+            .primary_output
+            .clone()
+            .or_else(|| self.outputs.outputs().next());
+        let base_y = self
+            .recipe
+            .desktop_icons
+            .iter()
+            .map(|ic| ic.y.saturating_add(104))
+            .max()
+            .unwrap_or(296);
+        for (i, drive) in self.meridian_drives.iter().enumerate() {
+            let y = base_y.saturating_add(i as u32 * 104);
+            let surface = self.layer_shell.create_layer_surface(
+                qh,
+                self.compositor.create_surface(qh),
+                Layer::Bottom,
+                Some("riceplate-meridian-drive"),
+                output.as_ref(),
+            );
+            surface.set_anchor(Anchor::TOP | Anchor::RIGHT);
+            surface.set_size(recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
+            surface.set_margin(y as i32, 24, 0, 0);
+            surface.set_exclusive_zone(-1);
+            surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+            surface.commit();
+            self.meridian_drive_layers.push(MeridianDriveLayer {
+                drive: drive.clone(),
+                surface,
+                pool: None,
+                configured: false,
+                selected: false,
+                hovered: false,
+                placed_y: y,
+            });
+        }
+        self.reflow_file_layers();
+    }
+
+    fn redraw_meridian_drive(&mut self, index: usize) {
+        let Some(dl) = self.meridian_drive_layers.get_mut(index) else {
+            return;
+        };
+        if !dl.configured {
+            return;
+        }
+        let (width, height) = (recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
+        let surface = dl.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = dl.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_desktop::paint_drive_icon(
+                canvas,
+                width,
+                height,
+                &dl.drive.label,
+                dl.selected,
+                dl.hovered,
+                &self.recipe,
+            );
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            dl.surface.commit();
+        }
+    }
+
+    fn open_meridian_desktop_menu(
+        &mut self,
+        target: meridian_desktop::MenuTarget,
+        pointer: (f64, f64),
+        output: Option<wl_output::WlOutput>,
+        qh: &QueueHandle<Self>,
+    ) {
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_control_center();
+        self.close_spotlight();
+        self.close_launchpad();
+        self.close_notif_drawer();
+        self.close_meridian_desktop_menu();
+        self.close_meridian_info_sheet();
+        let allow_new_folder = std::env::var("RICEBOWL_DE_NESTED").as_deref() != Ok("1");
+        let state = meridian_desktop::MeridianDesktopMenuState::new(target, allow_new_folder);
+        let menu_w = meridian_desktop::MENU_WIDTH;
+        let menu_h = state.height();
+        let out = output
+            .or_else(|| self.primary_output.clone())
+            .or_else(|| self.outputs.outputs().next());
+        let (sw, sh) = out
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .unwrap_or((self.width.max(1024), 768));
+        let top_min = meridian_menubar::BAR_HEIGHT + 4;
+        let x = (pointer.0.max(0.0) as u32).min(sw.saturating_sub(menu_w + 8));
+        let y = (pointer.1.max(f64::from(top_min)) as u32).min(sh.saturating_sub(menu_h + 8));
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-desktop-menu"),
+            out.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        surface.set_size(menu_w, menu_h);
+        surface.set_margin(y as i32, 0, 0, x as i32);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.meridian_desktop_menu = Some(MeridianDesktopMenuLayer {
+            surface,
+            pool: None,
+            configured: false,
+            state,
+        });
+        self.meridian_desktop_menu_focused = false;
+    }
+
+    fn close_meridian_desktop_menu(&mut self) {
+        self.meridian_desktop_menu = None;
+        self.meridian_desktop_menu_focused = false;
+    }
+
+    fn redraw_meridian_desktop_menu(&mut self) {
+        let Some(menu) = self.meridian_desktop_menu.as_mut() else {
+            return;
+        };
+        if !menu.configured {
+            return;
+        }
+        let width = meridian_desktop::MENU_WIDTH;
+        let height = menu.state.height();
+        let surface = menu.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = menu.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_desktop::paint_menu(canvas, &menu.state, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            menu.surface.commit();
+        }
+    }
+
+    fn open_meridian_info_sheet(
+        &mut self,
+        state: meridian_desktop::InfoSheetState,
+        qh: &QueueHandle<Self>,
+    ) {
+        self.close_meridian_desktop_menu();
+        self.close_meridian_info_sheet();
+        let out = self
+            .primary_output
+            .clone()
+            .or_else(|| self.outputs.outputs().next());
+        let (sw, sh) = out
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .unwrap_or((self.width.max(1024), 768));
+        let x = sw.saturating_sub(meridian_desktop::INFO_WIDTH) / 2;
+        let y = sh.saturating_sub(meridian_desktop::INFO_HEIGHT) / 2;
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-info"),
+            out.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        surface.set_size(meridian_desktop::INFO_WIDTH, meridian_desktop::INFO_HEIGHT);
+        surface.set_margin(y as i32, 0, 0, x as i32);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.meridian_info_sheet = Some(MeridianInfoSheetLayer {
+            surface,
+            pool: None,
+            configured: false,
+            state,
+        });
+        self.meridian_info_sheet_focused = false;
+    }
+
+    fn close_meridian_info_sheet(&mut self) {
+        self.meridian_info_sheet = None;
+        self.meridian_info_sheet_focused = false;
+    }
+
+    fn redraw_meridian_info_sheet(&mut self) {
+        let Some(sheet) = self.meridian_info_sheet.as_mut() else {
+            return;
+        };
+        if !sheet.configured {
+            return;
+        }
+        let (width, height) = (meridian_desktop::INFO_WIDTH, meridian_desktop::INFO_HEIGHT);
+        let surface = sheet.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = sheet.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_desktop::paint_info_sheet(canvas, &sheet.state, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            sheet.surface.commit();
+        }
+    }
+
+    fn invoke_meridian_desktop_menu_item(
+        &mut self,
+        item: meridian_desktop::MenuItem,
+        qh: &QueueHandle<Self>,
+    ) {
+        let target = self.meridian_desktop_menu.as_ref().map(|m| m.state.target);
+        self.close_meridian_desktop_menu();
+        let Some(target) = target else {
+            return;
+        };
+        use meridian_desktop::{InfoSheetState, MenuItem, MenuTarget};
+        match (target, item) {
+            (MenuTarget::EmptyDesktop, MenuItem::NewFolder) => {
+                if std::env::var("RICEBOWL_DE_NESTED").as_deref() != Ok("1") {
+                    match luna_desktop_ipc::new_folder() {
+                        Ok(_) => self.refresh_file_desktop(qh),
+                        Err(err) => {
+                            eprintln!("RicePlate: Meridian New Folder failed: {err}");
+                            self.show_failure(osd::Failure::NewFolder);
+                        }
+                    }
+                }
+            }
+            (MenuTarget::EmptyDesktop, MenuItem::ChangeDesktopBackground) => {
+                let mut cmd = Command::new("ricebowl");
+                cmd.args(["de", "settings", "--meridian", "--page", "wallpaper"]);
+                if let Ok(child) = cmd.spawn() {
+                    self.file_launches.push(child);
+                }
+            }
+            (MenuTarget::EmptyDesktop, MenuItem::GetInfo) => {
+                let loc = self
+                    .file_desktop
+                    .as_ref()
+                    .map_or_else(|| "-".to_owned(), |p| p.display().to_string());
+                let count = self.file_layers.len() + self.meridian_drive_layers.len();
+                self.open_meridian_info_sheet(
+                    InfoSheetState {
+                        title: ui_language::t("Desktop").to_owned(),
+                        rows: vec![
+                            ("Kind", ui_language::t("Folder").to_owned()),
+                            ("Location", loc),
+                            ("Items", count.to_string()),
+                        ],
+                        close_hovered: false,
+                    },
+                    qh,
+                );
+            }
+            (MenuTarget::Shortcut(idx), MenuItem::Open) => {
+                if let Some(action) = self
+                    .icon_layers
+                    .get(idx)
+                    .and_then(|ic| self.recipe.desktop_icons.get(ic.recipe_index))
+                    .map(|ic| ic.action.clone())
+                {
+                    self.activate_action(&action, qh);
+                }
+            }
+            (MenuTarget::Shortcut(idx), MenuItem::GetInfo) => {
+                if let Some(icon) = self
+                    .icon_layers
+                    .get(idx)
+                    .and_then(|ic| self.recipe.desktop_icons.get(ic.recipe_index))
+                    .cloned()
+                {
+                    let (kind, detail) = desktop_context::details(&icon.action);
+                    self.open_meridian_info_sheet(
+                        InfoSheetState {
+                            title: ui_language::t(&icon.label).to_owned(),
+                            rows: vec![("Kind", kind.to_owned()), ("Location", detail.to_owned())],
+                            close_hovered: false,
+                        },
+                        qh,
+                    );
+                }
+            }
+            (MenuTarget::File(idx), MenuItem::Open) => {
+                if let Some(key) = self.file_layers.get(idx).map(|f| f.entry.key.clone()) {
+                    self.activate_file_mode(&key, desktop_layout::actions::OpenMode::Default);
+                }
+            }
+            (MenuTarget::File(idx), MenuItem::GetInfo) => {
+                if let Some(layer) = self.file_layers.get(idx) {
+                    let key = layer.entry.key.clone();
+                    let label = layer.entry.label.clone();
+                    let is_dir = layer.entry.kind == desktop_layout::inventory::Kind::Directory;
+                    let props = self
+                        .file_desktop
+                        .as_deref()
+                        .zip(self.file_snapshot.as_ref())
+                        .and_then(|(root, snap)| {
+                            let entry = snap.entries.iter().find(|e| e.key == key)?;
+                            desktop_layout::actions::properties(snap, root, entry).ok()
+                        });
+                    let mut rows = vec![(
+                        "Kind",
+                        if is_dir {
+                            ui_language::t("Folder").to_owned()
+                        } else {
+                            ui_language::t("File").to_owned()
+                        },
+                    )];
+                    if let Some(ref p) = props {
+                        rows.push(("Size", meridian_desktop::format_size(p.size)));
+                    }
+                    if let Some(root) = self.file_desktop.as_ref() {
+                        rows.push(("Location", root.display().to_string()));
+                    }
+                    self.open_meridian_info_sheet(
+                        InfoSheetState {
+                            title: label,
+                            rows,
+                            close_hovered: false,
+                        },
+                        qh,
+                    );
+                }
+            }
+            (MenuTarget::File(idx), MenuItem::MoveToTrash) => {
+                if let Some(key) = self.file_layers.get(idx).map(|f| f.entry.key.clone()) {
+                    self.open_file_modal(&key, luna_dialog::Kind::FileTrash, qh);
+                }
+            }
+            (MenuTarget::Drive(idx), MenuItem::Open) => {
+                if let Some(mp) = self
+                    .meridian_drive_layers
+                    .get(idx)
+                    .map(|d| d.drive.mountpoint.clone())
+                {
+                    if let Ok(child) = Command::new("gio").arg("open").arg(mp).spawn() {
+                        self.file_launches.push(child);
+                    }
+                }
+            }
+            (MenuTarget::Drive(idx), MenuItem::GetInfo) => {
+                if let Some(drive) = self.meridian_drive_layers.get(idx).map(|d| d.drive.clone()) {
+                    self.open_meridian_info_sheet(
+                        InfoSheetState {
+                            title: drive.label,
+                            rows: vec![
+                                ("Kind", ui_language::t("Removable Drive").to_owned()),
+                                ("Location", drive.mountpoint),
+                                ("Size", meridian_desktop::format_size(drive.size)),
+                            ],
+                            close_hovered: false,
+                        },
+                        qh,
+                    );
+                }
+            }
+            (MenuTarget::Drive(idx), MenuItem::Eject) => {
+                if let Some(path) = self
+                    .meridian_drive_layers
+                    .get(idx)
+                    .map(|d| d.drive.path.clone())
+                {
+                    if let Ok(child) = Command::new("ricebowl")
+                        .args(["de", "drive-eject", "--drive-path", &path])
+                        .spawn()
+                    {
+                        self.file_launches.push(child);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn redraw_notif_drawer(&mut self) {
         let Some(drawer) = self.notif_drawer.as_mut() else {
             return;
@@ -7887,6 +8418,14 @@ impl RicePlate {
                     Req::MissionControl => self.toggle_mission_control(qh),
                     Req::Spotlight => self.toggle_spotlight(qh),
                     Req::Launchpad => self.toggle_launchpad(qh),
+                    Req::NewFolder
+                        if self.recipe.has(Feature::MeridianDesktop)
+                            && std::env::var("RICEBOWL_DE_NESTED").as_deref() != Ok("1") =>
+                    {
+                        if luna_desktop_ipc::new_folder().is_ok() {
+                            self.refresh_file_desktop(qh);
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -8848,6 +9387,8 @@ impl RicePlate {
                     desktop_pointer::Press::BeginRubberBand => {
                         self.close_desktop_context();
                         self.close_file_context();
+                        self.close_meridian_desktop_menu();
+                        self.close_meridian_info_sheet();
                         self.close_desktop_keyboard_focus();
                         self.desktop_selection.cancel();
                         self.icon_drag = None;
@@ -9306,6 +9847,20 @@ impl RicePlate {
         pointer: (f64, f64),
         qh: &QueueHandle<Self>,
     ) {
+        if self.recipe.has(Feature::MeridianDesktop) {
+            let output = self
+                .desktop_canvases
+                .get(canvas)
+                .and_then(|c| c.bound_output.clone())
+                .or_else(|| self.primary_output.clone());
+            self.open_meridian_desktop_menu(
+                meridian_desktop::MenuTarget::EmptyDesktop,
+                pointer,
+                output,
+                qh,
+            );
+            return;
+        }
         if !self.recipe.has(Feature::MenuXpContextMenus) {
             return;
         }
@@ -9525,6 +10080,34 @@ impl RicePlate {
     }
 
     fn open_desktop_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
+        if self.recipe.has(Feature::MeridianDesktop) {
+            if let Some(icon) = self.icon_layers.get(index) {
+                if let Some((rx, ry)) = icon.placed {
+                    let output = shortcut_focus::resolved_output(
+                        icon.bound_output.as_ref(),
+                        icon.output.as_ref(),
+                        self.primary_output.as_ref(),
+                    )
+                    .cloned();
+                    let screen = output
+                        .as_ref()
+                        .and_then(|o| self.logical_output_size(o))
+                        .unwrap_or((self.width.max(1024), 768));
+                    let sx = screen
+                        .0
+                        .saturating_sub(rx + recipe::ICON_WIDTH)
+                        .saturating_add(pointer.0 as u32);
+                    let sy = ry.saturating_add(pointer.1 as u32);
+                    self.open_meridian_desktop_menu(
+                        meridian_desktop::MenuTarget::Shortcut(index),
+                        (f64::from(sx), f64::from(sy)),
+                        output,
+                        qh,
+                    );
+                }
+            }
+            return;
+        }
         if !self.recipe.has(Feature::MenuXpContextMenus) {
             return;
         }
@@ -11795,7 +12378,8 @@ impl RicePlate {
             self.rubber_band = None;
         }
         for output in &outputs {
-            if self.recipe.has(Feature::DesktopXpIcons)
+            if (self.recipe.has(Feature::DesktopXpIcons)
+                || self.recipe.has(Feature::MeridianDesktop))
                 && !self
                     .desktop_canvases
                     .iter()
@@ -21214,6 +21798,18 @@ impl LayerShellHandler for RicePlate {
         {
             self.close_notif_drawer();
         } else if self
+            .meridian_desktop_menu
+            .as_ref()
+            .is_some_and(|m| m.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_meridian_desktop_menu();
+        } else if self
+            .meridian_info_sheet
+            .as_ref()
+            .is_some_and(|s| s.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_meridian_info_sheet();
+        } else if self
             .osd_layer
             .as_ref()
             .is_some_and(|osd| osd.surface.wl_surface() == layer.wl_surface())
@@ -21714,6 +22310,81 @@ impl LayerShellHandler for RicePlate {
             }
             nd.configured = true;
             self.redraw_notif_drawer();
+            return;
+        }
+        if self
+            .meridian_desktop_menu
+            .as_ref()
+            .is_some_and(|m| m.surface.wl_surface() == layer.wl_surface())
+        {
+            let expected_h = self
+                .meridian_desktop_menu
+                .as_ref()
+                .map_or(0, |m| m.state.height());
+            if config.new_size != (meridian_desktop::MENU_WIDTH, expected_h) {
+                self.close_meridian_desktop_menu();
+                return;
+            }
+            let menu = self
+                .meridian_desktop_menu
+                .as_mut()
+                .expect("matched meridian desktop menu");
+            if menu.pool.is_none() {
+                let bytes = (meridian_desktop::MENU_WIDTH * expected_h * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => menu.pool = Some(pool),
+                    Err(_) => {
+                        self.close_meridian_desktop_menu();
+                        return;
+                    }
+                }
+            }
+            menu.configured = true;
+            self.redraw_meridian_desktop_menu();
+            return;
+        }
+        if self
+            .meridian_info_sheet
+            .as_ref()
+            .is_some_and(|s| s.surface.wl_surface() == layer.wl_surface())
+        {
+            if config.new_size != (meridian_desktop::INFO_WIDTH, meridian_desktop::INFO_HEIGHT) {
+                self.close_meridian_info_sheet();
+                return;
+            }
+            let sheet = self
+                .meridian_info_sheet
+                .as_mut()
+                .expect("matched meridian info sheet");
+            if sheet.pool.is_none() {
+                let bytes =
+                    (meridian_desktop::INFO_WIDTH * meridian_desktop::INFO_HEIGHT * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => sheet.pool = Some(pool),
+                    Err(_) => {
+                        self.close_meridian_info_sheet();
+                        return;
+                    }
+                }
+            }
+            sheet.configured = true;
+            self.redraw_meridian_info_sheet();
+            return;
+        }
+        if let Some(d_idx) = self
+            .meridian_drive_layers
+            .iter()
+            .position(|d| d.surface.wl_surface() == layer.wl_surface())
+        {
+            let dl = &mut self.meridian_drive_layers[d_idx];
+            if dl.pool.is_none() {
+                let bytes = (recipe::ICON_WIDTH * recipe::ICON_HEIGHT * 4 * 2) as usize;
+                if let Ok(pool) = SlotPool::new(bytes, &self.shm) {
+                    dl.pool = Some(pool);
+                }
+            }
+            dl.configured = true;
+            self.redraw_meridian_drive(d_idx);
             return;
         }
         if let Some(hc) = self
@@ -22472,6 +23143,14 @@ impl KeyboardHandler for RicePlate {
             .notif_drawer
             .as_ref()
             .is_some_and(|nd| nd.surface.wl_surface() == surface);
+        self.meridian_desktop_menu_focused = self
+            .meridian_desktop_menu
+            .as_ref()
+            .is_some_and(|m| m.surface.wl_surface() == surface);
+        self.meridian_info_sheet_focused = self
+            .meridian_info_sheet
+            .as_ref()
+            .is_some_and(|s| s.surface.wl_surface() == surface);
         self.menu_focused = self.menu_state.visible && self.active_menu.as_ref() == Some(surface);
         self.sync_menu_ime(ChangeCause::Other);
         self.calendar_focused =
@@ -22716,6 +23395,20 @@ impl KeyboardHandler for RicePlate {
             .is_some_and(|nd| nd.surface.wl_surface() == surface)
         {
             self.notif_drawer_focused = false;
+        }
+        if self
+            .meridian_desktop_menu
+            .as_ref()
+            .is_some_and(|m| m.surface.wl_surface() == surface)
+        {
+            self.meridian_desktop_menu_focused = false;
+        }
+        if self
+            .meridian_info_sheet
+            .as_ref()
+            .is_some_and(|s| s.surface.wl_surface() == surface)
+        {
+            self.meridian_info_sheet_focused = false;
         }
         if self
             .task_menu
@@ -23021,6 +23714,43 @@ impl KeyboardHandler for RicePlate {
         if self.notif_drawer_focused {
             if event.keysym == Keysym::Escape {
                 self.close_notif_drawer();
+            }
+            return;
+        }
+        if self.meridian_desktop_menu_focused {
+            match event.keysym {
+                Keysym::Escape => self.close_meridian_desktop_menu(),
+                Keysym::Up => {
+                    if let Some(m) = self.meridian_desktop_menu.as_mut() {
+                        m.state.step(-1);
+                    }
+                    self.redraw_meridian_desktop_menu();
+                }
+                Keysym::Down => {
+                    if let Some(m) = self.meridian_desktop_menu.as_mut() {
+                        m.state.step(1);
+                    }
+                    self.redraw_meridian_desktop_menu();
+                }
+                Keysym::Return | Keysym::KP_Enter => {
+                    if let Some(item) = self
+                        .meridian_desktop_menu
+                        .as_ref()
+                        .and_then(|m| m.state.active_item())
+                    {
+                        self.invoke_meridian_desktop_menu_item(item, qh);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+        if self.meridian_info_sheet_focused {
+            if matches!(
+                event.keysym,
+                Keysym::Escape | Keysym::Return | Keysym::KP_Enter | Keysym::space
+            ) {
+                self.close_meridian_info_sheet();
             }
             return;
         }
@@ -24858,6 +25588,150 @@ impl RicePlate {
                         if let Some(h) = hit {
                             self.invoke_notif_drawer_hit(h);
                         }
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if self
+                .meridian_desktop_menu
+                .as_ref()
+                .is_some_and(|m| m.surface.wl_surface() == &event.surface)
+            {
+                let hit = self
+                    .meridian_desktop_menu
+                    .as_ref()
+                    .and_then(|m| m.state.hit(event.position.0, event.position.1));
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if let Some(m) = self.meridian_desktop_menu.as_mut() {
+                            if m.state.hovered != hit {
+                                m.state.hovered = hit;
+                                if let Some(idx) = hit {
+                                    m.state.selected = idx;
+                                }
+                                self.redraw_meridian_desktop_menu();
+                            }
+                        }
+                    }
+                    PointerEventKind::Leave { .. } => {
+                        if let Some(m) = self.meridian_desktop_menu.as_mut() {
+                            if m.state.hovered.is_some() {
+                                m.state.hovered = None;
+                                self.redraw_meridian_desktop_menu();
+                            }
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } => {
+                        if let Some(idx) = hit {
+                            if let Some(item) = self
+                                .meridian_desktop_menu
+                                .as_ref()
+                                .and_then(|m| m.state.items.get(idx))
+                                .and_then(|&(it, en)| en.then_some(it))
+                            {
+                                self.invoke_meridian_desktop_menu_item(item, qh);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if self
+                .meridian_info_sheet
+                .as_ref()
+                .is_some_and(|s| s.surface.wl_surface() == &event.surface)
+            {
+                let over = self
+                    .meridian_info_sheet
+                    .as_ref()
+                    .is_some_and(|s| s.state.hit_close(event.position.0, event.position.1));
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if let Some(s) = self.meridian_info_sheet.as_mut() {
+                            if s.state.close_hovered != over {
+                                s.state.close_hovered = over;
+                                self.redraw_meridian_info_sheet();
+                            }
+                        }
+                    }
+                    PointerEventKind::Leave { .. } => {
+                        if let Some(s) = self.meridian_info_sheet.as_mut() {
+                            if s.state.close_hovered {
+                                s.state.close_hovered = false;
+                                self.redraw_meridian_info_sheet();
+                            }
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } if over => {
+                        self.close_meridian_info_sheet();
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if let Some(d_idx) = self
+                .meridian_drive_layers
+                .iter()
+                .position(|d| d.surface.wl_surface() == &event.surface)
+            {
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if !self.meridian_drive_layers[d_idx].hovered {
+                            self.meridian_drive_layers[d_idx].hovered = true;
+                            self.redraw_meridian_drive(d_idx);
+                        }
+                    }
+                    PointerEventKind::Leave { .. } => {
+                        if self.meridian_drive_layers[d_idx].hovered {
+                            self.meridian_drive_layers[d_idx].hovered = false;
+                            self.redraw_meridian_drive(d_idx);
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } => {
+                        self.close_meridian_desktop_menu();
+                        let was_selected = self.meridian_drive_layers[d_idx].selected;
+                        for (j, dl) in self.meridian_drive_layers.iter_mut().enumerate() {
+                            dl.selected = j == d_idx;
+                        }
+                        for j in 0..self.meridian_drive_layers.len() {
+                            self.redraw_meridian_drive(j);
+                        }
+                        if was_selected {
+                            let mp = self.meridian_drive_layers[d_idx].drive.mountpoint.clone();
+                            if let Ok(child) = Command::new("gio").arg("open").arg(mp).spawn() {
+                                self.file_launches.push(child);
+                            }
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_RIGHT, ..
+                    } => {
+                        let out = self.primary_output.clone();
+                        let screen = out
+                            .as_ref()
+                            .and_then(|o| self.logical_output_size(o))
+                            .unwrap_or((self.width.max(1024), 768));
+                        let sx = screen
+                            .0
+                            .saturating_sub(24 + recipe::ICON_WIDTH)
+                            .saturating_add(event.position.0 as u32);
+                        let sy = self.meridian_drive_layers[d_idx]
+                            .placed_y
+                            .saturating_add(event.position.1 as u32);
+                        self.open_meridian_desktop_menu(
+                            meridian_desktop::MenuTarget::Drive(d_idx),
+                            (f64::from(sx), f64::from(sy)),
+                            out,
+                            qh,
+                        );
                     }
                     _ => {}
                 }
