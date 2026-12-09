@@ -8254,7 +8254,10 @@ impl RicePlate {
                 eprintln!("RicePlate: close-windows reply failed: {error}");
             }
         };
-        if !self.recipe.has(Feature::DialogsXpSession) || self.toplevel_manager.is_none() {
+        if !(self.recipe.has(Feature::DialogsXpSession)
+            || self.recipe.has(Feature::MeridianMenubar))
+            || self.toplevel_manager.is_none()
+        {
             answer(&reply, window_close::Reply::Unavailable);
             return;
         }
