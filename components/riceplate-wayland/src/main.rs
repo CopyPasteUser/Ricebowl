@@ -59,6 +59,7 @@ mod menu_chrome;
 mod menu_pins;
 mod menu_recents;
 mod meridian_cards;
+mod meridian_control_center;
 mod meridian_dock;
 mod meridian_menubar;
 mod meridian_windows;
@@ -164,6 +165,10 @@ enum StatusEvent {
     },
     /// A Fn key (mic mute, media, Bluetooth) finished; shows its notice.
     Key(media_keys::Outcome),
+    /// M6 Control Center: active MPRIS metadata read (None = hide Now Playing).
+    NowPlaying(Option<media_keys::NowPlaying>),
+    /// M6 Control Center: keyboard backlight slider write finished.
+    KbdBacklightWritten(bool),
     WorkerStopped,
 }
 
@@ -1392,6 +1397,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         meridian_active_space: 0,
         hot_corners_prefs: meridian_windows::load_hot_corners(),
         hot_corner_layers: Vec::new(),
+        control_center: None,
+        control_center_focused: false,
+        kbd_writer: None,
         panel_collapsed: initial_panel_collapsed,
         panel_pointer_inside: false,
         task_offset: 0,
@@ -1670,6 +1678,14 @@ fn main() -> Result<(), Box<dyn Error>> {
                         }
                         StatusEvent::Key(outcome) => {
                             app.apply_key(outcome);
+                            return;
+                        }
+                        StatusEvent::NowPlaying(np) => {
+                            app.apply_control_center_now_playing(np);
+                            return;
+                        }
+                        StatusEvent::KbdBacklightWritten(ok) => {
+                            app.kbd_backlight_written(ok);
                             return;
                         }
                         StatusEvent::WorkerStopped => {
@@ -2629,6 +2645,15 @@ struct MeridianHotCornerLayer {
     action: meridian_windows::CornerAction,
 }
 
+struct MeridianControlCenterLayer {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    configured: bool,
+    state: meridian_control_center::ControlCenterState,
+    height: u32,
+    source_surface: wl_surface::WlSurface,
+}
+
 struct FileContextLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
@@ -2926,6 +2951,9 @@ struct RicePlate {
     meridian_active_space: usize,
     hot_corners_prefs: meridian_windows::HotCornersPrefs,
     hot_corner_layers: Vec<MeridianHotCornerLayer>,
+    control_center: Option<MeridianControlCenterLayer>,
+    control_center_focused: bool,
+    kbd_writer: Option<luna_popups::VolumeWriter>,
     panel_collapsed: bool,
     // Actual compositor pointer focus, not a timer or guessed screen coordinates.
     panel_pointer_inside: bool,
@@ -6767,6 +6795,335 @@ impl RicePlate {
             CornerAction::Desktop => self.toggle_show_desktop(qh),
             CornerAction::Launchpad => self.activate_action("applications", qh),
             CornerAction::Lock => self.activate_action("lock", qh),
+        }
+    }
+
+    // ---- Meridian M6: Control Center ---------------------------------------
+
+    fn toggle_control_center(
+        &mut self,
+        source: &wl_surface::WlSurface,
+        mirror_index: Option<usize>,
+        qh: &QueueHandle<Self>,
+    ) {
+        if self.control_center.is_some() {
+            self.close_control_center();
+            return;
+        }
+        self.close_meridian_menubar_dropdown(qh);
+        self.set_tray_popup_visible(false, qh);
+        self.close_meridian_dock_menu();
+        let display_bl = brightness::read_level();
+        let kbd_bl = brightness::detect_kbd_backlight().map(|k| k.level);
+        let state = meridian_control_center::ControlCenterState::new(display_bl, kbd_bl);
+        let layout = meridian_control_center::Layout::compute(&state);
+        let output = match mirror_index {
+            Some(idx) => self.mirrors.get(idx).map(|m| m.output.clone()),
+            None => self.primary_output.clone(),
+        };
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-control-center"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::RIGHT);
+        surface.set_size(meridian_control_center::WIDTH, layout.height);
+        surface.set_margin(self.recipe.height as i32 + 6, 8, 0, 0);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.control_center = Some(MeridianControlCenterLayer {
+            surface,
+            pool: None,
+            configured: false,
+            state,
+            height: layout.height,
+            source_surface: source.clone(),
+        });
+        self.control_center_focused = false;
+        // One-shot async reads on open (no idle polling timers).
+        if let Some(sender) = self.status_sender.clone() {
+            let s1 = sender.clone();
+            std::thread::spawn(move || {
+                let _ = s1.send(StatusEvent::Sinks(system_status::read_sinks()));
+            });
+            let s2 = sender.clone();
+            std::thread::spawn(move || {
+                let _ = s2.send(StatusEvent::Notifications {
+                    state: luna_notifications::read(),
+                    error: None,
+                });
+            });
+            let s3 = sender.clone();
+            std::thread::spawn(move || {
+                let _ = s3.send(StatusEvent::NowPlaying(media_keys::read_now_playing()));
+            });
+            std::thread::spawn(move || {
+                let _ = sender.send(StatusEvent::ObservedAudio(SystemStatus::read(
+                    false, true, false,
+                )));
+            });
+        }
+    }
+
+    fn close_control_center(&mut self) {
+        self.control_center = None;
+        self.control_center_focused = false;
+    }
+
+    fn sync_control_center_height(&mut self) {
+        let Some(cc) = self.control_center.as_mut() else {
+            return;
+        };
+        let next_h = meridian_control_center::Layout::compute(&cc.state).height;
+        if next_h != cc.height {
+            cc.height = next_h;
+            cc.configured = false;
+            cc.pool = None;
+            cc.surface.set_size(meridian_control_center::WIDTH, next_h);
+            cc.surface.commit();
+        } else {
+            self.redraw_control_center();
+        }
+    }
+
+    fn redraw_control_center(&mut self) {
+        let Some(cc) = self.control_center.as_mut() else {
+            return;
+        };
+        if !cc.configured {
+            return;
+        }
+        let width = meridian_control_center::WIDTH;
+        let height = cc.height;
+        let surface = cc.surface.wl_surface();
+        let plan = self.surface_scales.prepare(surface, (width, height));
+        let Some(pool) = cc.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            plan.buffer.0 as i32,
+            plan.buffer.1 as i32,
+            (plan.buffer.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        raster::with_paint_scale(plan.scale120, || {
+            meridian_control_center::paint(canvas, &cc.state, &self.system_status, &self.recipe);
+        });
+        self.surface_scales.apply(surface, (width, height), plan);
+        surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
+        if buffer.attach_to(surface).is_ok() {
+            cc.surface.commit();
+        }
+    }
+
+    fn apply_control_center_now_playing(&mut self, np: Option<media_keys::NowPlaying>) {
+        if let Some(cc) = self.control_center.as_mut() {
+            cc.state.now_playing = np;
+            cc.state.media_busy = false;
+            self.sync_control_center_height();
+        }
+    }
+
+    fn set_kbd_brightness_from_cc(&mut self, level: u16) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        if self.kbd_writer.is_none() {
+            self.kbd_writer = Some(luna_popups::VolumeWriter::start_with(
+                brightness::set_kbd_percent,
+                move |ok| {
+                    let _ = sender.send(StatusEvent::KbdBacklightWritten(ok));
+                },
+            ));
+        }
+        if let Some(cc) = self.control_center.as_mut() {
+            cc.state.kbd_override = Some(level);
+            cc.state.kbd_error = false;
+        }
+        if let Some(writer) = self.kbd_writer.as_ref() {
+            writer.set(level);
+        }
+        self.redraw_control_center();
+    }
+
+    fn kbd_backlight_written(&mut self, ok: bool) {
+        let idle = self.kbd_writer.as_ref().is_none_or(|w| w.idle());
+        let level = brightness::detect_kbd_backlight().map(|k| k.level);
+        if let Some(cc) = self.control_center.as_mut() {
+            cc.state.kbd_error = !ok;
+            if idle && !cc.state.dragging_kbd {
+                cc.state.kbd_override = None;
+                if let Some(lv) = level {
+                    cc.state.kbd_brightness = Some(lv);
+                }
+            }
+            self.redraw_control_center();
+        }
+    }
+
+    fn toggle_meridian_dark_mode(&mut self, qh: &QueueHandle<Self>) {
+        let next_mode = if self.recipe.active_scheme == recipe::ColorScheme::Dark {
+            recipe::ThemeMode::Light
+        } else {
+            recipe::ThemeMode::Dark
+        };
+        let existing = color_scheme::load_override();
+        let _ = color_scheme::save_override(next_mode, existing.accent);
+        self.apply_meridian_scheme(self.portal_scheme, qh);
+        self.redraw_control_center();
+    }
+
+    fn toggle_dnd_from_cc(&mut self) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        let Some(cc) = self.control_center.as_mut() else {
+            return;
+        };
+        if cc.state.dnd_busy {
+            return;
+        }
+        let enable = match &cc.state.dnd {
+            luna_notifications::State::Ready(ready) => match ready.dnd {
+                luna_notifications::Dnd::On => false,
+                luna_notifications::Dnd::Off => true,
+                luna_notifications::Dnd::Unavailable(_) => return,
+            },
+            _ => return,
+        };
+        cc.state.dnd_busy = true;
+        cc.state.dnd_error = None;
+        self.redraw_control_center();
+        std::thread::spawn(move || {
+            let error = luna_notifications::set_dnd(enable).err();
+            let state = luna_notifications::read();
+            let _ = sender.send(StatusEvent::Notifications { state, error });
+        });
+    }
+
+    fn choose_cc_sink(&mut self, index: usize) {
+        let Some(cc) = self.control_center.as_mut() else {
+            return;
+        };
+        let system_status::SinkList::Ready(backend, list) = cc.state.sinks.clone() else {
+            return;
+        };
+        let Some(sink) = list.get(index).cloned() else {
+            return;
+        };
+        if sink.default || cc.state.sink_pending.is_some() {
+            return;
+        }
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        cc.state.sink_pending = Some(sink.target.clone());
+        cc.state.sink_error = None;
+        std::thread::spawn(move || {
+            let result = system_status::set_default_sink(backend, &sink);
+            let _ = sender.send(StatusEvent::SinkChanged {
+                result,
+                list: system_status::read_sinks(),
+            });
+        });
+        self.redraw_control_center();
+    }
+
+    fn trigger_cc_media(&mut self, key: media_keys::Key) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        if let Some(cc) = self.control_center.as_mut() {
+            cc.state.media_busy = true;
+        }
+        std::thread::spawn(move || {
+            let _ = media_keys::run(key);
+            let _ = sender.send(StatusEvent::NowPlaying(media_keys::read_now_playing()));
+        });
+        self.redraw_control_center();
+    }
+
+    fn invoke_control_center_hit(
+        &mut self,
+        hit: meridian_control_center::Hit,
+        qh: &QueueHandle<Self>,
+    ) {
+        use meridian_control_center::Hit;
+        match hit {
+            Hit::WifiToggle => {
+                if let Some(cc) = self.control_center.as_mut() {
+                    cc.state.wifi_busy = true;
+                    cc.state.wifi_error = None;
+                }
+                self.activate_action("wifi-toggle", qh);
+                self.redraw_control_center();
+            }
+            Hit::WifiList => {
+                let source = self
+                    .control_center
+                    .as_ref()
+                    .map(|cc| cc.source_surface.clone());
+                self.close_control_center();
+                if let Some(source) = source {
+                    self.open_luna_status_menu(Widget::Network, &source, qh);
+                }
+            }
+            Hit::BtToggle => {
+                if let Some(cc) = self.control_center.as_mut() {
+                    cc.state.bt_busy = true;
+                    cc.state.bt_error = None;
+                }
+                self.activate_action("bluetooth-toggle", qh);
+                self.redraw_control_center();
+            }
+            Hit::BtList => {
+                let source = self
+                    .control_center
+                    .as_ref()
+                    .map(|cc| cc.source_surface.clone());
+                self.close_control_center();
+                if let Some(source) = source {
+                    self.open_luna_status_menu(Widget::Bluetooth, &source, qh);
+                }
+            }
+            Hit::FocusToggle => self.toggle_dnd_from_cc(),
+            Hit::DarkModeToggle => self.toggle_meridian_dark_mode(qh),
+            Hit::DisplaySlider(level) => {
+                if let Some(cc) = self.control_center.as_mut() {
+                    cc.state.dragging_display = true;
+                    cc.state.display_override = Some(level);
+                    cc.state.display_error = false;
+                }
+                self.set_brightness_from_card(level);
+                self.redraw_control_center();
+            }
+            Hit::SoundMute => {
+                self.activate_action("audio-mute", qh);
+                self.redraw_control_center();
+            }
+            Hit::SoundSlider(level) => {
+                if let Some(cc) = self.control_center.as_mut() {
+                    cc.state.dragging_volume = true;
+                    cc.state.volume_override = Some(level);
+                }
+                self.set_volume_from_card(level);
+                self.redraw_control_center();
+            }
+            Hit::SoundSink(idx) => self.choose_cc_sink(idx),
+            Hit::KbdSlider(level) => {
+                if let Some(cc) = self.control_center.as_mut() {
+                    cc.state.dragging_kbd = true;
+                }
+                self.set_kbd_brightness_from_cc(level);
+            }
+            Hit::MediaPrev => self.trigger_cc_media(media_keys::Key::Previous),
+            Hit::MediaPlayPause => self.trigger_cc_media(media_keys::Key::PlayPause),
+            Hit::MediaNext => self.trigger_cc_media(media_keys::Key::Next),
         }
     }
 
@@ -14010,9 +14367,15 @@ impl RicePlate {
             .as_mut()
             .filter(|c| c.kind == luna_popups::Kind::Volume)
         {
-            card.sinks = list;
+            card.sinks = list.clone();
             card.sink_pending = None;
-            card.sink_error = changed.and_then(Result::err);
+            card.sink_error = changed.as_ref().and_then(|r| r.as_ref().err().cloned());
+        }
+        if let Some(cc) = self.control_center.as_mut() {
+            cc.state.sinks = list;
+            cc.state.sink_pending = None;
+            cc.state.sink_error = changed.and_then(Result::err);
+            self.sync_control_center_height();
         }
         // A new default sink has its own volume: re-read it.
         if let Some(sender) = self.status_sender.clone() {
@@ -14072,6 +14435,13 @@ impl RicePlate {
                 card.brightness_override = None;
             }
         }
+        if let Some(cc) = self.control_center.as_mut() {
+            if !own_write && !cc.state.dragging_display {
+                cc.state.display_brightness = Some(level);
+                cc.state.display_override = None;
+                self.redraw_control_center();
+            }
+        }
         self.refresh_luna_status_menu();
     }
 
@@ -14115,6 +14485,16 @@ impl RicePlate {
                 card.brightness = level;
             }
         }
+        if let Some(cc) = self.control_center.as_mut() {
+            cc.state.display_error = !ok;
+            if idle && !cc.state.dragging_display {
+                cc.state.display_override = None;
+                if let Some(lv) = level {
+                    cc.state.display_brightness = Some(lv);
+                }
+            }
+            self.redraw_control_center();
+        }
         self.refresh_luna_status_menu();
     }
 
@@ -14132,7 +14512,12 @@ impl RicePlate {
         {
             card.bluetooth = state;
             card.bt_busy = false;
-            card.bt_error = error;
+            card.bt_error = error.clone();
+        }
+        if let Some(cc) = self.control_center.as_mut() {
+            cc.state.bt_busy = false;
+            cc.state.bt_error = error;
+            self.redraw_control_center();
         }
         self.redraw_widgets();
         self.refresh_luna_status_menu();
@@ -14148,9 +14533,15 @@ impl RicePlate {
             .as_mut()
             .filter(|c| c.kind == luna_popups::Kind::Notifications)
         {
-            card.notifications = state;
+            card.notifications = state.clone();
             card.notif_busy = false;
             card.notif_error = error;
+        }
+        if let Some(cc) = self.control_center.as_mut() {
+            cc.state.dnd = state;
+            cc.state.dnd_busy = false;
+            cc.state.dnd_error = error;
+            self.redraw_control_center();
         }
         self.refresh_luna_status_menu();
     }
@@ -20347,6 +20738,12 @@ impl LayerShellHandler for RicePlate {
         {
             self.close_mission_control();
         } else if self
+            .control_center
+            .as_ref()
+            .is_some_and(|cc| cc.surface.wl_surface() == layer.wl_surface())
+        {
+            self.close_control_center();
+        } else if self
             .osd_layer
             .as_ref()
             .is_some_and(|osd| osd.surface.wl_surface() == layer.wl_surface())
@@ -20737,6 +21134,34 @@ impl LayerShellHandler for RicePlate {
             }
             mc.configured = true;
             self.redraw_mission_control();
+            return;
+        }
+        if self
+            .control_center
+            .as_ref()
+            .is_some_and(|cc| cc.surface.wl_surface() == layer.wl_surface())
+        {
+            let expected_h = self.control_center.as_ref().map_or(0, |cc| cc.height);
+            if config.new_size != (meridian_control_center::WIDTH, expected_h) {
+                self.close_control_center();
+                return;
+            }
+            let cc = self
+                .control_center
+                .as_mut()
+                .expect("matched control center");
+            if cc.pool.is_none() {
+                let bytes = (meridian_control_center::WIDTH * expected_h * 4 * 2) as usize;
+                match SlotPool::new(bytes, &self.shm) {
+                    Ok(pool) => cc.pool = Some(pool),
+                    Err(_) => {
+                        self.close_control_center();
+                        return;
+                    }
+                }
+            }
+            cc.configured = true;
+            self.redraw_control_center();
             return;
         }
         if let Some(hc) = self
@@ -21479,6 +21904,10 @@ impl KeyboardHandler for RicePlate {
             .mission_control
             .as_ref()
             .is_some_and(|mc| mc.surface.wl_surface() == surface);
+        self.control_center_focused = self
+            .control_center
+            .as_ref()
+            .is_some_and(|cc| cc.surface.wl_surface() == surface);
         self.menu_focused = self.menu_state.visible && self.active_menu.as_ref() == Some(surface);
         self.sync_menu_ime(ChangeCause::Other);
         self.calendar_focused =
@@ -21695,6 +22124,13 @@ impl KeyboardHandler for RicePlate {
             .is_some_and(|mc| mc.surface.wl_surface() == surface)
         {
             self.mission_control_focused = false;
+        }
+        if self
+            .control_center
+            .as_ref()
+            .is_some_and(|cc| cc.surface.wl_surface() == surface)
+        {
+            self.control_center_focused = false;
         }
         if self
             .task_menu
@@ -21994,6 +22430,51 @@ impl KeyboardHandler for RicePlate {
                         dialog.state.cursor
                     );
                 }
+            }
+            return;
+        }
+        if self.control_center_focused {
+            match event.keysym {
+                Keysym::Escape => self.close_control_center(),
+                Keysym::Tab | Keysym::Down => {
+                    if let Some(cc) = self.control_center.as_mut() {
+                        let order =
+                            meridian_control_center::Layout::compute(&cc.state).focus_order();
+                        let pos = cc
+                            .state
+                            .focused
+                            .and_then(|f| order.iter().position(|x| x == &f))
+                            .map_or(0, |p| (p + 1) % order.len());
+                        cc.state.focused = order.get(pos).copied();
+                    }
+                    self.redraw_control_center();
+                }
+                Keysym::ISO_Left_Tab | Keysym::Up => {
+                    if let Some(cc) = self.control_center.as_mut() {
+                        let order =
+                            meridian_control_center::Layout::compute(&cc.state).focus_order();
+                        let pos = cc
+                            .state
+                            .focused
+                            .and_then(|f| order.iter().position(|x| x == &f))
+                            .map_or(order.len().saturating_sub(1), |p| {
+                                if p == 0 {
+                                    order.len().saturating_sub(1)
+                                } else {
+                                    p - 1
+                                }
+                            });
+                        cc.state.focused = order.get(pos).copied();
+                    }
+                    self.redraw_control_center();
+                }
+                Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                    if let Some(hit) = self.control_center.as_ref().and_then(|cc| cc.state.focused)
+                    {
+                        self.invoke_control_center_hit(hit, qh);
+                    }
+                }
+                _ => {}
             }
             return;
         }
@@ -23445,6 +23926,94 @@ impl RicePlate {
                 continue;
             }
             if self
+                .control_center
+                .as_ref()
+                .is_some_and(|cc| cc.surface.wl_surface() == &event.surface)
+            {
+                let layout = self
+                    .control_center
+                    .as_ref()
+                    .map(|cc| meridian_control_center::Layout::compute(&cc.state));
+                let hit = layout
+                    .as_ref()
+                    .and_then(|l| l.hit(event.position.0, event.position.1));
+                match event.kind {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        let (drag_disp, drag_vol, drag_kbd) =
+                            self.control_center
+                                .as_ref()
+                                .map_or((false, false, false), |cc| {
+                                    (
+                                        cc.state.dragging_display,
+                                        cc.state.dragging_volume,
+                                        cc.state.dragging_kbd,
+                                    )
+                                });
+                        if drag_disp {
+                            if let Some(track) = layout.as_ref().and_then(|l| l.display_track) {
+                                let level = meridian_control_center::Layout::slider_percent(
+                                    track,
+                                    event.position.0,
+                                    brightness::MIN_PERCENT,
+                                );
+                                if let Some(cc) = self.control_center.as_mut() {
+                                    cc.state.display_override = Some(level);
+                                }
+                                self.set_brightness_from_card(level);
+                                self.redraw_control_center();
+                            }
+                        } else if drag_vol {
+                            if let Some(l) = layout.as_ref() {
+                                let level = meridian_control_center::Layout::slider_percent(
+                                    l.sound_track,
+                                    event.position.0,
+                                    0,
+                                );
+                                if let Some(cc) = self.control_center.as_mut() {
+                                    cc.state.volume_override = Some(level);
+                                }
+                                self.set_volume_from_card(level);
+                                self.redraw_control_center();
+                            }
+                        } else if drag_kbd {
+                            if let Some(track) = layout.as_ref().and_then(|l| l.kbd_track) {
+                                let level = meridian_control_center::Layout::slider_percent(
+                                    track,
+                                    event.position.0,
+                                    0,
+                                );
+                                self.set_kbd_brightness_from_cc(level);
+                            }
+                        } else if let Some(cc) = self.control_center.as_mut() {
+                            if cc.state.hovered != hit {
+                                cc.state.hovered = hit;
+                                self.redraw_control_center();
+                            }
+                        }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_LEFT, ..
+                    } => {
+                        if let Some(h) = hit {
+                            self.invoke_control_center_hit(h, qh);
+                        }
+                    }
+                    PointerEventKind::Release { .. } => {
+                        if let Some(cc) = self.control_center.as_mut() {
+                            cc.state.dragging_display = false;
+                            cc.state.dragging_volume = false;
+                            cc.state.dragging_kbd = false;
+                        }
+                        self.settle_volume_override();
+                        self.backlight_written(true);
+                        self.kbd_backlight_written(true);
+                        self.redraw_control_center();
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if self
                 .file_context
                 .as_ref()
                 .is_some_and(|menu| menu.surface.wl_surface() == &event.surface)
@@ -24830,8 +25399,13 @@ impl RicePlate {
                                     );
                                 }
                             }
+                            Some(MenubarHit::Right(RightItem::ControlCenter)) => {
+                                self.close_meridian_menubar_dropdown(qh);
+                                self.toggle_control_center(&event.surface, mirror_index, qh);
+                            }
                             Some(MenubarHit::Right(item)) => {
                                 self.close_meridian_menubar_dropdown(qh);
+                                self.close_control_center();
                                 let widget = match item {
                                     RightItem::Bluetooth => Widget::Bluetooth,
                                     RightItem::Network => Widget::Network,
@@ -24844,6 +25418,7 @@ impl RicePlate {
                             }
                             None => {
                                 self.close_meridian_menubar_dropdown(qh);
+                                self.close_control_center();
                                 self.set_tray_popup_visible(false, qh);
                             }
                         }

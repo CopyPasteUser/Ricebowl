@@ -5,7 +5,10 @@
 //! kernel's backlight uevents (netlink, no polling); only the SG3 fixture
 //! directory (`RICEBOWL_BACKLIGHT_DIR`), which produces no uevents, polls.
 
-use std::{fs, path::PathBuf};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
 
 const SYSFS_CLASS: &str = "/sys/class/backlight";
 
@@ -154,6 +157,147 @@ pub fn set_percent(percent: u16) -> Result<(), String> {
         Some((false, _)) => Err("Brightness change refused by the system".into()),
         None => Err("Neither brightnessctl nor logind could set brightness".into()),
     }
+}
+
+/// Real keyboard backlight device under `/sys/class/leds/*kbd_backlight*` (M6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KbdBacklight {
+    pub name: String,
+    pub level: u16,
+    pub maximum: u64,
+}
+
+fn kbd_class_dir() -> PathBuf {
+    env::var_os("RICEBOWL_KBD_BACKLIGHT_DIR")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| PathBuf::from("/sys/class/leds"))
+}
+
+fn has_kbd_write_tool() -> bool {
+    let Some(paths) = env::var_os("PATH") else {
+        return false;
+    };
+    for dir in env::split_paths(&paths) {
+        for tool in ["brightnessctl", "busctl"] {
+            let cand = dir.join(tool);
+            if cand.is_file() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn valid_device_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':'))
+        && !name.starts_with('-')
+}
+
+/// Detect a real keyboard backlight LED (`*kbd_backlight*`) ONLY when a real
+/// write tool (`brightnessctl` or `busctl`) is also available (M6).
+pub fn detect_kbd_backlight() -> Option<KbdBacklight> {
+    if !has_kbd_write_tool() {
+        return None;
+    }
+    detect_kbd_backlight_in(&kbd_class_dir())
+}
+
+pub fn detect_kbd_backlight_in(root: &Path) -> Option<KbdBacklight> {
+    let entries = fs::read_dir(root).ok()?;
+    let mut best: Option<KbdBacklight> = None;
+    for entry in entries.flatten().take(64) {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.contains("kbd_backlight") || !valid_device_name(&name) {
+            continue;
+        }
+        let dir = entry.path();
+        let Some(maximum) = fs::read_to_string(dir.join("max_brightness"))
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .filter(|&m| m > 0)
+        else {
+            continue;
+        };
+        let Some(level) = fs::read_to_string(dir.join("brightness"))
+            .ok()
+            .and_then(|s| percentage(&s, maximum))
+        else {
+            continue;
+        };
+        if best.as_ref().is_none_or(|prev| maximum > prev.maximum) {
+            best = Some(KbdBacklight {
+                name,
+                level,
+                maximum,
+            });
+        }
+    }
+    best
+}
+
+pub fn kbd_brightnessctl_args(name: &str, percent: u16) -> Option<[String; 4]> {
+    if !valid_device_name(name) {
+        return None;
+    }
+    Some([
+        "--class=leds".to_owned(),
+        format!("--device={name}"),
+        "set".to_owned(),
+        format!("{}%", percent.min(100)),
+    ])
+}
+
+pub fn kbd_logind_args(name: &str, maximum: u64, percent: u16) -> Option<Vec<String>> {
+    if !valid_device_name(name) || maximum == 0 {
+        return None;
+    }
+    let pct = u64::from(percent.min(100));
+    let raw = if pct == 0 {
+        0
+    } else {
+        (maximum * pct).div_ceil(100).clamp(1, maximum)
+    };
+    Some(
+        [
+            "--system",
+            "call",
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1/session/auto",
+            "org.freedesktop.login1.Session",
+            "SetBrightness",
+            "ssu",
+            "leds",
+            name,
+            &raw.to_string(),
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+    )
+}
+
+/// Blocking; worker threads only. Allows 0% (keyboard backlight off).
+pub fn set_kbd_percent(percent: u16) -> bool {
+    let Some(kbd) = detect_kbd_backlight_in(&kbd_class_dir()) else {
+        return false;
+    };
+    if let Some(owned) = kbd_brightnessctl_args(&kbd.name, percent) {
+        let args: Vec<&str> = owned.iter().map(String::as_str).collect();
+        if crate::system_status::spawn_bounded_with("brightnessctl", &args, false, 256, 3000)
+            .is_some_and(|(ok, _)| ok)
+        {
+            return true;
+        }
+    }
+    let Some(logind) = kbd_logind_args(&kbd.name, kbd.maximum, percent) else {
+        return false;
+    };
+    let args: Vec<&str> = logind.iter().map(String::as_str).collect();
+    crate::system_status::spawn_bounded_with("busctl", &args, false, 256, 3000)
+        .is_some_and(|(ok, _)| ok)
 }
 
 /// True for a kernel uevent datagram about a backlight device. The kernel
@@ -327,5 +471,26 @@ mod tests {
             b"change@/x\0SUBSYSTEM=backlight-ish\0"
         ));
         assert!(!is_backlight_uevent(b""));
+    }
+
+    #[test]
+    fn kbd_backlight_detection_and_zero_percent_args() {
+        let dir = env::temp_dir().join(format!("riceplate-kbd-bl-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("tpacpi::kbd_backlight")).unwrap();
+        fs::write(dir.join("tpacpi::kbd_backlight/max_brightness"), "2\n").unwrap();
+        fs::write(dir.join("tpacpi::kbd_backlight/brightness"), "1\n").unwrap();
+        fs::create_dir_all(dir.join("input0::capslock")).unwrap();
+        fs::write(dir.join("input0::capslock/max_brightness"), "1\n").unwrap();
+        fs::write(dir.join("input0::capslock/brightness"), "0\n").unwrap();
+
+        let kbd = detect_kbd_backlight_in(&dir).expect("detect kbd backlight");
+        assert_eq!(kbd.name, "tpacpi::kbd_backlight");
+        assert_eq!(kbd.level, 50);
+        assert_eq!(kbd.maximum, 2);
+        assert_eq!(kbd_brightnessctl_args(&kbd.name, 0).unwrap()[3], "0%");
+        assert_eq!(kbd_logind_args(&kbd.name, 2, 0).unwrap()[9], "0");
+        assert_eq!(kbd_logind_args(&kbd.name, 2, 100).unwrap()[9], "2");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

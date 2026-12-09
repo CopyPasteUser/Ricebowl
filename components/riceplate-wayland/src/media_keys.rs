@@ -72,6 +72,72 @@ pub fn parse_playback(output: &str) -> Option<Playback> {
     }
 }
 
+/// Active MPRIS track summary for Meridian Control Center (M6).
+/// Hidden whenever nothing is playing/paused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowPlaying {
+    pub status: Playback,
+    pub title: String,
+    pub artist: String,
+}
+
+pub fn parse_now_playing(status_out: &str, metadata_out: &str) -> Option<NowPlaying> {
+    let status = parse_playback(status_out)?;
+    if status == Playback::Stopped {
+        return None;
+    }
+    let line = metadata_out.lines().next().unwrap_or("").trim();
+    let (title_raw, artist_raw) = line.split_once('\t').unwrap_or((line, ""));
+    let clean = |s: &str| {
+        s.chars()
+            .filter(|c| !c.is_control())
+            .take(80)
+            .collect::<String>()
+            .trim()
+            .to_owned()
+    };
+    let title = clean(title_raw);
+    let artist = clean(artist_raw);
+    if title.is_empty() && artist.is_empty() {
+        return None;
+    }
+    Some(NowPlaying {
+        status,
+        title,
+        artist,
+    })
+}
+
+/// Blocking; worker threads only. Returns `None` if `playerctl` is missing,
+/// no player is active, or playback is stopped.
+pub fn read_now_playing() -> Option<NowPlaying> {
+    let (ok, status_out) = spawn_bounded_with("playerctl", &["status"], true, 64, 2000)?;
+    if !ok {
+        return None;
+    }
+    let status = parse_playback(&status_out)?;
+    if status == Playback::Stopped {
+        return None;
+    }
+    let metadata_out = spawn_bounded_with(
+        "playerctl",
+        &["metadata", "--format", "{{title}}\t{{artist}}"],
+        true,
+        256,
+        2000,
+    )
+    .filter(|(ok, _)| *ok)
+    .map(|(_, text)| text)
+    .unwrap_or_default();
+    parse_now_playing(&status_out, &metadata_out).or_else(|| {
+        Some(NowPlaying {
+            status,
+            title: crate::ui_language::t("Media").to_owned(),
+            artist: String::new(),
+        })
+    })
+}
+
 /// Blocking; worker threads only.
 pub fn run(key: Key) -> Outcome {
     match key {
@@ -338,5 +404,18 @@ mod tests {
         assert_eq!(Key::Stop.playerctl(), Some("stop"));
         assert_eq!(Key::MicMute.playerctl(), None);
         assert_eq!(Key::Bluetooth.playerctl(), None);
+    }
+
+    #[test]
+    fn now_playing_parses_active_track_and_hides_when_stopped() {
+        let playing = parse_now_playing("Playing\n", "Nocturne\tMeridian Trio\n").unwrap();
+        assert_eq!(playing.status, Playback::Playing);
+        assert_eq!(playing.title, "Nocturne");
+        assert_eq!(playing.artist, "Meridian Trio");
+        assert_eq!(
+            parse_now_playing("Stopped\n", "Nocturne\tMeridian Trio\n"),
+            None
+        );
+        assert_eq!(parse_now_playing("", "Nocturne\tMeridian Trio\n"), None);
     }
 }

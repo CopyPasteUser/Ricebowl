@@ -11,8 +11,8 @@
 use std::{
     env,
     fs::{self, OpenOptions},
-    io::{self, BufRead, BufReader, Read},
-    os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
+    io::{self, BufRead, BufReader, Read, Write},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread,
@@ -122,6 +122,47 @@ pub fn load_override() -> AppearanceOverride {
             AppearanceOverride::default()
         }
     }
+}
+
+/// Atomically persist the owner-private `meridian-appearance.json` override
+/// (`0o700` dir, `0o600` temp + `O_NOFOLLOW` + rename), preserving `accent`.
+pub fn save_override(mode: ThemeMode, accent: Option<u32>) -> io::Result<()> {
+    let path = override_path()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "missing config dir"))?;
+    save_override_at(&path, mode, accent)
+}
+
+pub fn save_override_at(path: &Path, mode: ThemeMode, accent: Option<u32>) -> io::Result<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing parent dir"))?;
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(parent)?;
+    let tmp = parent.join(".meridian-appearance.json.tmp");
+    let _ = fs::remove_file(&tmp);
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(&tmp)?;
+    let mode_str = match mode {
+        ThemeMode::Light => "light",
+        ThemeMode::Dark => "dark",
+        ThemeMode::System => "system",
+    };
+    let body = match accent {
+        Some(rgb) => format!(
+            "{{\"version\":1,\"mode\":\"{mode_str}\",\"accent\":\"#{:06x}\"}}\n",
+            rgb & 0x00ff_ffff
+        ),
+        None => format!("{{\"version\":1,\"mode\":\"{mode_str}\"}}\n"),
+    };
+    file.write_all(body.as_bytes())?;
+    file.sync_all()?;
+    fs::rename(&tmp, path)
 }
 
 /// Convert XDG Desktop Portal `org.freedesktop.appearance color-scheme` uint32:
@@ -407,6 +448,13 @@ mod tests {
         let link = dir.join("link.json");
         symlink(&path, &link).unwrap();
         assert!(read_override_at(&link).is_err());
+
+        // Atomic save round-trip preserves mode & accent.
+        let saved = dir.join("saved.json");
+        save_override_at(&saved, ThemeMode::Light, Some(0xff2b_6ef2)).unwrap();
+        let reloaded = read_override_at(&saved).unwrap().unwrap();
+        assert_eq!(reloaded.mode, Some(ThemeMode::Light));
+        assert_eq!(reloaded.accent, Some(0xff2b_6ef2));
 
         let _ = fs::remove_dir_all(&dir);
     }

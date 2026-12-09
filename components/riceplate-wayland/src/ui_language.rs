@@ -1123,6 +1123,18 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("No open windows", "Keine offenen Fenster"),
     ("Press Esc to close", "Esc zum Schließen drücken"),
     ("Mission Control", "Fensterübersicht"),
+    // Meridian M6: Control Center
+    ("Wi-Fi", "WLAN"),
+    ("Focus", "Fokus"),
+    ("Dark Mode", "Dunkelmodus"),
+    ("Light Mode", "Hellmodus"),
+    ("Sound", "Ton"),
+    ("Keyboard Brightness", "Tastaturhelligkeit"),
+    ("Now Playing", "Aktuelle Wiedergabe"),
+    ("Loading...", "Wird geladen..."),
+    ("Media", "Medien"),
+    ("Paused", "Pausiert"),
+    ("Playing", "Wiedergabe"),
 ];
 
 #[cfg(test)]
