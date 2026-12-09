@@ -75,6 +75,53 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
 DOCK_POSITIONS = ("bottom", "left", "right")
 HOT_CORNER_ACTIONS = ("none", "mission-control", "launchpad", "show-desktop", "lock-screen")
 
+# Authentic macOS System Settings sidebar icon badges: (icon-name, color-class, group-break-after)
+MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
+    "wifi": ("network-wireless-symbolic", "meridian-badge-blue", False),
+    "bluetooth": ("bluetooth-active-symbolic", "meridian-badge-blue", False),
+    "network": ("network-wired-symbolic", "meridian-badge-blue", True),
+    "notifications": ("preferences-system-notifications-symbolic", "meridian-badge-red", False),
+    "sound": ("audio-volume-high-symbolic", "meridian-badge-pink", False),
+    "focus": ("weather-clear-night-symbolic", "meridian-badge-purple", True),
+    "displays": ("video-display-symbolic", "meridian-badge-blue", False),
+    "wallpaper": ("preferences-desktop-wallpaper-symbolic", "meridian-badge-cyan", True),
+    "battery": ("battery-full-symbolic", "meridian-badge-green", False),
+    "lockscreen": ("system-lock-screen-symbolic", "meridian-badge-slate", True),
+    "keyboard": ("input-keyboard-symbolic", "meridian-badge-slate", False),
+    "trackpad": ("input-touchpad-symbolic", "meridian-badge-slate", False),
+    "timezone": ("preferences-system-time-symbolic", "meridian-badge-blue", False),
+    "dock": ("view-grid-symbolic", "meridian-badge-indigo", True),
+    "about": ("emblem-system-symbolic", "meridian-badge-slate", False),
+}
+
+_MERIDIAN_BADGE_CSS = """
+window.ricespice-meridian .meridian-profile {
+  padding: 6px 6px 12px 6px; margin-bottom: 6px;
+  border-bottom: 1px solid rgba(128,128,140,0.22);
+}
+window.ricespice-meridian .meridian-avatar {
+  background: linear-gradient(180deg, #5ea5ff, #2b6ef2); color: #ffffff;
+  border-radius: 9999px; min-width: 38px; min-height: 38px;
+  font-size: 16px; font-weight: 700;
+}
+window.ricespice-meridian .meridian-profile-name { font-size: 13.5px; font-weight: 700; }
+window.ricespice-meridian .meridian-profile-sub { font-size: 11px; opacity: 0.72; }
+window.ricespice-meridian .meridian-nav-sep {
+  min-height: 1px; margin: 6px 8px; background-color: rgba(128,128,140,0.22);
+}
+window.ricespice-meridian .meridian-badge {
+  border-radius: 6px; min-width: 22px; min-height: 22px; padding: 3px; color: #ffffff;
+}
+window.ricespice-meridian .meridian-badge-blue { background-color: #2b6ef2; }
+window.ricespice-meridian .meridian-badge-red { background-color: #e5484d; }
+window.ricespice-meridian .meridian-badge-pink { background-color: #e64980; }
+window.ricespice-meridian .meridian-badge-purple { background-color: #7c5dfa; }
+window.ricespice-meridian .meridian-badge-cyan { background-color: #0ea5e9; }
+window.ricespice-meridian .meridian-badge-green { background-color: #28b84b; }
+window.ricespice-meridian .meridian-badge-slate { background-color: #6b7280; }
+window.ricespice-meridian .meridian-badge-indigo { background-color: #4f46e5; }
+"""
+
 MERIDIAN_LIGHT_CSS = """
 window.ricespice-meridian {
   background-color: #f5f5f7; color: #1d1d1f; font-family: "Inter", sans-serif; font-size: 13px;
@@ -145,7 +192,7 @@ window.ricespice-meridian switch slider {
 window.ricespice-meridian .ricespice-state {
   background-color: #ececef; color: #1d1d1f; border-top: 1px solid rgba(0,0,0,0.09); padding: 9px 18px;
 }
-"""
+""" + _MERIDIAN_BADGE_CSS
 
 MERIDIAN_DARK_CSS = """
 window.ricespice-meridian {
@@ -216,7 +263,7 @@ window.ricespice-meridian switch slider {
 window.ricespice-meridian .ricespice-state {
   background-color: #22262f; color: #eef1f6; border-top: 1px solid rgba(255,255,255,0.08); padding: 9px 18px;
 }
-"""
+""" + _MERIDIAN_BADGE_CSS
 
 
 def resolve_page(page: str) -> str:

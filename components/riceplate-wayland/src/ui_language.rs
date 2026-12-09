@@ -1144,6 +1144,7 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Meridian Dock", "Meridian-Dock"),
     ("Search applications", "Anwendungen durchsuchen"),
     ("App Switcher", "App-Umschalter"),
+    ("Log Out", "Abmelden"),
     ("Search apps, settings, recent files, or math...", "Programme, Einstellungen, Dateien oder Rechnungen..."),
     ("Calculator", "Rechner"),
     ("Recent Document", "Zuletzt verwendet"),

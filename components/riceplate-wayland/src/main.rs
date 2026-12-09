@@ -8035,7 +8035,7 @@ impl RicePlate {
                     .get(idx)
                     .map(|d| d.drive.path.clone())
                 {
-                    if let Ok(child) = Command::new("ricebowl")
+                    if let Ok(child) = Command::new(ricebowl_cli_program())
                         .args(["de", "drive-eject", "--drive-path", &path])
                         .spawn()
                     {
@@ -8996,7 +8996,7 @@ impl RicePlate {
         let spawned = std::thread::Builder::new()
             .name("riceplate-power".into())
             .spawn(move || {
-                let mut command = Command::new("ricebowl");
+                let mut command = Command::new(ricebowl_cli_program());
                 command.args(["de", "power"]);
                 match verb {
                     None => command.arg("--query"),
@@ -9097,7 +9097,7 @@ impl RicePlate {
                 self.watch_helper(
                     osd::Failure::Command,
                     Some(HELPER_START_WINDOW),
-                    Command::new("ricebowl")
+                    Command::new(ricebowl_cli_program())
                         .args(["de", "power", "--action", "log-off"])
                         .stdin(Stdio::null())
                         .stdout(Stdio::null())
@@ -16505,7 +16505,7 @@ impl RicePlate {
         let Some(args) = luna_keyboard::switch_args(code) else {
             return;
         };
-        let spawned = Command::new("ricebowl")
+        let spawned = Command::new(ricebowl_cli_program())
             .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())

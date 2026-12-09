@@ -1075,12 +1075,22 @@ pub fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_
 
     let title = match state.kind {
         DKind::TurnOff => t("Shut Down..."),
-        DKind::LogOff => t("Log Off"),
+        DKind::LogOff => t("Log Out"),
         DKind::CloseApps => t("Waiting for programs"),
         _ => "",
     };
-    draw_rice_text(canvas, w, h, 20, 16, title, c.ink, style);
-    raster::fill_rect(canvas, w, h, 16, 40, w - 32, 1, c.divider);
+    let tw = rice_text_width(title, style);
+    draw_rice_text(
+        canvas,
+        w,
+        h,
+        (w.saturating_sub(tw)) / 2,
+        16,
+        title,
+        c.ink,
+        style,
+    );
+    raster::fill_rect(canvas, w, h, 20, 42, w - 40, 1, c.divider);
 
     let choices = state.choices();
     if state.kind == DKind::CloseApps {
@@ -1118,15 +1128,15 @@ pub fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_
             c.pill_disabled
         } else if choice == Choice::TurnOff {
             RED
-        } else if choice == Choice::Restart {
+        } else if choice == Choice::Restart || choice == Choice::LogOff {
             c.accent
         } else {
-            AMBER
+            c.pill_bg
         };
         let face = if pressed {
-            menu_chrome::blend(base, 0xff00_0000, 60)
+            menu_chrome::blend(base, 0xff00_0000, 50)
         } else if hovered {
-            menu_chrome::blend(base, 0xffff_ffff, 45)
+            menu_chrome::blend(base, 0xffff_ffff, 35)
         } else {
             base
         };
@@ -1137,27 +1147,36 @@ pub fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_
                 w,
                 h,
                 (x as f32 - 4.0, y as f32 - 4.0, 56.0, 56.0),
-                luna_chrome::Corners::uniform(14.0),
+                luna_chrome::Corners::uniform(28.0),
                 &flat(c.accent),
                 1.0,
             );
         }
+        // Modern macOS circular icon badge (48x48 circle instead of chunky XP square).
         luna_chrome::shape(
             canvas,
             w,
             h,
             (x as f32, y as f32, 48.0, 48.0),
-            luna_chrome::Corners::uniform(12.0),
+            luna_chrome::Corners::uniform(24.0),
             &flat(face),
             1.0,
         );
-        let ink = if usable { 0xffff_ffff } else { c.muted };
+        let ink = if !usable {
+            c.muted
+        } else if choice == Choice::StandBy {
+            c.ink
+        } else {
+            0xffff_ffff
+        };
         match choice {
             Choice::LogOff => {
-                raster::fill_rounded_rect(canvas, w, h, x + 10, y + 14, 16, 16, 8, ink);
-                raster::fill_rounded_rect(canvas, w, h, x + 14, y + 18, 8, 8, 4, face);
-                raster::fill_rect(canvas, w, h, x + 25, y + 21, 14, 3, ink);
-                raster::fill_rect(canvas, w, h, x + 33, y + 24, 3, 6, ink);
+                // Clean macOS-style exit-door + outward arrow glyph.
+                raster::fill_rounded_rect(canvas, w, h, x + 12, y + 12, 13, 24, 3, ink);
+                raster::fill_rounded_rect(canvas, w, h, x + 15, y + 15, 10, 18, 2, face);
+                raster::fill_rect(canvas, w, h, x + 21, y + 23, 14, 3, ink);
+                raster::fill_rect(canvas, w, h, x + 30, y + 19, 3, 11, ink);
+                raster::fill_rect(canvas, w, h, x + 33, y + 21, 3, 7, ink);
             }
             Choice::Restart => {
                 raster::fill_rounded_rect(canvas, w, h, x + 11, y + 11, 26, 26, 13, ink);

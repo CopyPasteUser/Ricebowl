@@ -663,6 +663,24 @@ class RiceSpiceWindow:
             self.search_entry.connect("changed", self._meridian_search_changed)
             self.search_entry.connect("activate", self._meridian_search_activate)
             navigation.pack_start(self.search_entry, False, False, 0)
+            # macOS-style user profile card at top of sidebar.
+            import getpass
+            import socket as _socket
+            user_name = getpass.getuser() or "User"
+            prof = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            prof.get_style_context().add_class("meridian-profile")
+            avatar = Gtk.Label(label=user_name[:1].upper())
+            avatar.get_style_context().add_class("meridian-avatar")
+            prof.pack_start(avatar, False, False, 0)
+            p_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            p_name = Gtk.Label(label=user_name, xalign=0)
+            p_name.get_style_context().add_class("meridian-profile-name")
+            p_sub = Gtk.Label(label=_socket.gethostname(), xalign=0)
+            p_sub.get_style_context().add_class("meridian-profile-sub")
+            p_text.pack_start(p_name, False, False, 0)
+            p_text.pack_start(p_sub, False, False, 0)
+            prof.pack_start(p_text, True, True, 0)
+            navigation.pack_start(prof, False, False, 0)
         else:
             brand = Gtk.Label(label="RiceSpice")
             brand.set_xalign(0)
@@ -689,6 +707,21 @@ class RiceSpiceWindow:
                 label_box.pack_start(glyph, False, False, 0)
                 label_box.pack_start(label, True, True, 0)
                 button.add(label_box)
+            elif meridian:
+                button = Gtk.ToggleButton()
+                row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+                icon_name, badge_cls, _sep = meridian_settings.MERIDIAN_SIDEBAR_BADGES.get(
+                    key, ("emblem-system-symbolic", "meridian-badge-slate", False)
+                )
+                badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+                badge.get_style_context().add_class("meridian-badge")
+                badge.get_style_context().add_class(badge_cls)
+                img = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.MENU)
+                badge.pack_start(img, True, True, 0)
+                row_box.pack_start(badge, False, False, 0)
+                lbl = Gtk.Label(label=title, xalign=0)
+                row_box.pack_start(lbl, True, True, 0)
+                button.add(row_box)
             else:
                 button = Gtk.ToggleButton(label=title)
                 button.get_child().set_xalign(0)
@@ -697,6 +730,10 @@ class RiceSpiceWindow:
                            None if self._selecting_nav else self.show_page(name))
             parent.pack_start(button, False, False, 0)
             self.nav_buttons[key] = button
+            if meridian and meridian_settings.MERIDIAN_SIDEBAR_BADGES.get(key, ("", "", False))[2]:
+                sep = Gtk.Box()
+                sep.get_style_context().add_class("meridian-nav-sep")
+                parent.pack_start(sep, False, False, 0)
 
         if luna:
             for group_title, names in LUNA_GROUPS:

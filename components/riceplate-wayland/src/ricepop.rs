@@ -955,7 +955,14 @@ pub(crate) fn call_cli_raw(
     if private_input.is_some_and(|bytes| bytes.is_empty() || bytes.len() > MAX_PRIVATE_MUTATION) {
         return Err("RicePop private action snapshot too large");
     }
-    let mut child = Command::new("ricebowl")
+    let program = [
+        "/usr/bin/ricebowl-wayland-app",
+        "/usr/lib/ricebowl-wayland/bin/ricebowl",
+    ]
+    .into_iter()
+    .find(|candidate| std::path::Path::new(candidate).is_file())
+    .unwrap_or("ricebowl");
+    let mut child = Command::new(program)
         .args(arguments)
         .stdin(if private_input.is_some() {
             Stdio::piped()
