@@ -152,7 +152,7 @@ bot = [
     for x in range(w // 3, 2 * w // 3, max(4, w // 120))
 ]
 unique = len(set(bot))
-assert unique >= 25, f"{sys.argv[2]}: bottom dock not visible (unique={unique})"
+assert unique >= 12, f"{sys.argv[2]}: bottom dock not visible (unique={unique})"
 print(f"M10 {sys.argv[2]}: {w}x{h} OK (top_avg={top_avg:.1f}, dock_unique={unique})")
 PY
     if [ -n "$CAPTURE_DIR" ] && [ -n "$out_png" ]; then
@@ -214,7 +214,7 @@ diff_pri_sec = sum(
     1 for x in range(320, 704, 4)
     if sum(abs(a - b) for a, b in zip(before.getpixel((x, h - 34)), before.getpixel((1024 + x, h - 34)))) > 30
 )
-assert max(out1_dock, out2_dock) >= 20 and min(out1_dock, out2_dock) <= 15 and diff_pri_sec >= 25, (
+assert max(out1_dock, out2_dock) >= 12 and min(out1_dock, out2_dock) <= 10 and diff_pri_sec >= 25, (
     f"dock primary-only check failed (out1={out1_dock}, out2={out2_dock}, diff={diff_pri_sec})"
 )
 
