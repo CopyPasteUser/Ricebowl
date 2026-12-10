@@ -1889,6 +1889,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .menu
         .as_ref()
         .is_some_and(|menu| menu.start.is_some())
+        || app.recipe.has(Feature::MeridianMenubar)
     {
         let (sender, receiver) = channel::channel::<PowerEvent>();
         app.power_sender = Some(sender);
