@@ -860,6 +860,8 @@ pub const CATALOG: &[(&str, &str)] = &[
     ),
     ("Secured", "Gesichert"),
     ("Open network", "Offenes Netz"),
+    ("Known network", "Bekanntes Netz"),
+    (", known network", ", bekanntes Netz"),
     ("applying", "wird angewendet"),
     ("busy", "beschäftigt"),
     ("failed", "fehlgeschlagen"),

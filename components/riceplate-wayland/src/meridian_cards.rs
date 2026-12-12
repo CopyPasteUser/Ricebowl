@@ -706,7 +706,7 @@ fn signal_glyph(pen: &mut Pen, x: i32, y: i32, filled: u8, color: u32) {
 fn paint_network(pen: &mut Pen, view: &View) {
     let card = card_rect(Kind::Network);
     pen.card_frame(card);
-    pen.text(12, 9, t("Wireless Network Connection"), pen.colors.ink);
+    pen.text(12, 9, t("Wi-Fi"), pen.colors.ink);
     pen.close_dot(W as i32 - 24, 7);
     pen.rect(10, 27, W as i32 - 20, 1, pen.colors.divider);
 
@@ -835,6 +835,7 @@ fn paint_network(pen: &mut Pen, view: &View) {
                 (true, true, _) => t("Disconnect"),
                 (true, false, _) => t("Connected"),
                 (false, true, _) => t("Connect"),
+                (false, false, _) if net.known => t("Known network"),
                 (false, false, true) => t("Secured"),
                 (false, false, false) => t("Open network"),
             };

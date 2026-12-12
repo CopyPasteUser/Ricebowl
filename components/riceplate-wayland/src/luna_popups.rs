@@ -260,6 +260,8 @@ pub struct WifiNetwork {
     pub signal: u8,
     pub secured: bool,
     pub active: bool,
+    /// NetworkManager already has a saved profile for this SSID.
+    pub known: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -315,18 +317,45 @@ pub fn parse_wifi_list(output: &str) -> Vec<WifiNetwork> {
                 signal,
                 secured: !matches!(fields[3].trim(), "" | "--"),
                 active: fields[0].trim() == "*",
+                known: false,
             })
         })
         .collect();
     order_networks(networks)
 }
 
-/// Connected network first, then strongest signal, then name. Access points
+/// SSIDs that have a saved Wi-Fi profile, from `nmcli -t -f NAME,TYPE connection show`.
+pub fn parse_known_profiles(output: &str) -> std::collections::HashSet<String> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let fields = split_terse(line);
+            (fields.len() >= 2 && matches!(fields[1].trim(), "802-11-wireless" | "wifi"))
+                .then(|| clean_ssid(&fields[0]))
+        })
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// Flag networks with a saved profile and re-sort (connected, known, strongest).
+pub fn mark_known(
+    mut networks: Vec<WifiNetwork>,
+    known: &std::collections::HashSet<String>,
+) -> Vec<WifiNetwork> {
+    for net in &mut networks {
+        net.known = known.contains(&net.ssid);
+    }
+    order_networks(networks)
+}
+
+/// Connected network first, then saved ("known") networks, then strongest
+/// signal, then name. Access points
 /// sharing an SSID collapse to the connected (else strongest) one.
 pub fn order_networks(mut networks: Vec<WifiNetwork>) -> Vec<WifiNetwork> {
     let key = |n: &WifiNetwork| {
         (
             std::cmp::Reverse(n.active),
+            std::cmp::Reverse(n.known),
             std::cmp::Reverse(n.signal),
             n.ssid.to_lowercase(),
             n.ssid.clone(),
@@ -388,7 +417,19 @@ pub fn scan_wifi() -> WifiList {
         Some((false, _)) => {
             WifiList::Unavailable(t("NetworkManager could not list networks").into())
         }
-        Some((true, output)) => WifiList::Ready(parse_wifi_list(&output)),
+        Some((true, output)) => {
+            let networks = parse_wifi_list(&output);
+            // A failed profile query only means nothing is flagged as known.
+            let known = run(
+                "nmcli",
+                &["--wait", "2", "-t", "-f", "NAME,TYPE", "connection", "show"],
+                4000,
+            )
+            .filter(|(ok, _)| *ok)
+            .map(|(_, out)| parse_known_profiles(&out))
+            .unwrap_or_default();
+            WifiList::Ready(mark_known(networks, &known))
+        }
     }
 }
 
@@ -814,6 +855,7 @@ pub fn network_row(index: usize, net: &WifiNetwork, busy: bool) -> MenuRow {
         ID_WIFI_BASE + index as i32,
         tf("{}, signal {}%", &[&net.ssid, &net.signal])
             + t(if net.secured { ", secured" } else { ", open" })
+            + if net.known && !net.active { t(", known network") } else { "" }
             + if net.active { t(", connected") } else { "" },
         !busy,
         net.active,
@@ -2002,6 +2044,7 @@ fn paint_network(pen: &mut Pen, view: &View) {
                 (true, true, _) => t("Disconnect"),
                 (true, false, _) => t("Connected"),
                 (false, true, _) => t("Connect"),
+                (false, false, _) if net.known => t("Known network"),
                 (false, false, true) => t("Secured"),
                 (false, false, false) => t("Open network"),
             };
@@ -2271,12 +2314,31 @@ mod tests {
             signal,
             secured: true,
             active: false,
+            known: false,
         };
         let ordered = order_networks(vec![make("b", 50), make("A", 50), make("c", 50)]);
         let names: Vec<_> = ordered.iter().map(|n| n.ssid.as_str()).collect();
         assert_eq!(names, ["A", "b", "c"]);
         let many = (0..40).map(|i| make(&format!("n{i}"), i as u8)).collect();
         assert_eq!(order_networks(many).len(), MAX_NETWORKS);
+    }
+
+    #[test]
+    fn known_networks_sort_after_the_connected_one_and_before_stronger_unknown_ones() {
+        let known = parse_known_profiles(
+            "Home:802-11-wireless\nWired connection 1:802-11-ethernet\nCafe\\:Guest:802-11-wireless\nvpn0:vpn\n",
+        );
+        assert!(known.contains("Home") && known.contains("Cafe:Guest"));
+        assert!(!known.contains("Wired connection 1") && !known.contains("vpn0"));
+        let nets = mark_known(
+            parse_wifi_list(
+                " :Loud:95:WPA2\n :Home:40:WPA2\n*:Office:30:WPA2\n :Cafe\\:Guest:20:--\n",
+            ),
+            &known,
+        );
+        let order: Vec<&str> = nets.iter().map(|n| n.ssid.as_str()).collect();
+        assert_eq!(order, ["Office", "Home", "Cafe:Guest", "Loud"]);
+        assert!(nets[1].known && !nets[3].known);
     }
 
     #[test]
@@ -2326,6 +2388,7 @@ mod tests {
             signal: 62,
             secured: true,
             active: true,
+            known: true,
         };
         let row = network_row(0, &net, false);
         assert_eq!(row.id, ID_WIFI_BASE);
@@ -3340,6 +3403,7 @@ mod tests {
             signal: 60,
             secured,
             active,
+            known: false,
         }
     }
 
