@@ -5897,6 +5897,8 @@ impl RicePlate {
                     "cannot launch terminal application",
                 )
             })
+        } else if let Some(native) = spawn_native_replacement(path) {
+            native
         } else {
             Command::new("gio")
                 .arg("launch")
@@ -13531,6 +13533,8 @@ impl RicePlate {
                         "cannot launch terminal application",
                     )
                 })
+            } else if let Some(native) = spawn_native_replacement(&path) {
+                native
             } else {
                 Command::new("gio")
                     .arg("launch")
@@ -28267,6 +28271,21 @@ fn spawn_terminal_desktop_spec(spec: &installed_apps::LaunchSpec) -> Option<std:
         cmd.current_dir(dir);
     }
     cmd.spawn().ok()
+}
+
+/// Launcher entries for X11-only screenshot programs run RiceBowl's own capture instead
+/// (see `installed_apps::native_screenshot_args`). `None` for every other application.
+fn spawn_native_replacement(
+    path: &std::path::Path,
+) -> Option<std::io::Result<std::process::Child>> {
+    let spec = installed_apps::parse_launch_spec(path)?;
+    let args = installed_apps::native_screenshot_args(&spec.exec_argv)?;
+    let cli = if std::path::Path::new("/usr/bin/ricebowl-wayland-app").is_file() {
+        "/usr/bin/ricebowl-wayland-app"
+    } else {
+        "ricebowl"
+    };
+    Some(Command::new(cli).args(args).spawn())
 }
 
 fn spawn_desktop_fallback(path: &std::path::Path) -> Option<std::process::Child> {

@@ -547,6 +547,11 @@ def load_shortcuts(env: Mapping[str, str] | None = None) -> dict[str, str]:
         val = data.get(key)
         if _valid_shortcut(val):
             result[key] = str(val)
+    # S1.2: labwc 0.7.x fires a bare Super_L keybind on press, so it also fired on Super+Left,
+    # Super+Enter and every other Super combination. Older versions saved it as the default;
+    # use the new default instead of reviving the broken bind.
+    if result["spotlight"] == "Super_L":
+        result["spotlight"] = DEFAULT_SHORTCUTS["spotlight"]
     return result
 
 

@@ -86,6 +86,23 @@ class MeridianWindowChromeTests(unittest.TestCase):
         self.assertIn("W-space", keys)
         self.assertIn(("W-Return", "ToggleMaximize", {}), window_chrome.MERIDIAN_LABWC_KEYBINDS)
 
+    def test_saved_legacy_super_spotlight_is_migrated_to_default(self):
+        # S1.2: owners who saved the old bare Super_L default must not keep the broken bind.
+        from macrice.de import meridian_settings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "ricebowl"
+            cfg.mkdir(mode=0o700)
+            path = cfg / "meridian-shortcuts.json"
+            path.write_text('{"version": 1, "spotlight": "Super_L", "launchpad": "F4"}')
+            path.chmod(0o600)
+            env = {"XDG_CONFIG_HOME": tmp, "HOME": tmp}
+            loaded = meridian_settings.load_shortcuts(env)
+            self.assertEqual(loaded["spotlight"], meridian_settings.DEFAULT_SHORTCUTS["spotlight"])
+            self.assertNotEqual(loaded["spotlight"], "Super_L")
+            keys = {k for k, _ in window_chrome._meridian_execute_keybinds(env)}
+            self.assertNotIn("Super_L", keys)
+
     def test_luna_and_classic_rc_stay_unchanged(self):
         luna = recipes.load("xp-luna-columns")
         classic = recipes.load("classic")

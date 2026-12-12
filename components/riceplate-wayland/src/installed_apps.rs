@@ -598,6 +598,29 @@ pub struct LaunchSpec {
     pub desktop_id: String,
 }
 
+/// X11/GNOME screenshot programs that cannot capture under labwc (gnome-screenshot falls back
+/// to X11 and renders nothing). The shell runs RiceBowl's own grim/slurp capture instead.
+/// Returns the `ricebowl de screenshot` arguments: `--window` when the program was asked for a
+/// window or area, otherwise a full-screen shot. Anything else returns `None`.
+pub fn native_screenshot_args(exec_argv: &[String]) -> Option<Vec<&'static str>> {
+    let program = exec_argv.first()?;
+    let name = program.rsplit('/').next().unwrap_or(program);
+    if !matches!(name, "gnome-screenshot" | "xfce4-screenshooter") {
+        return None;
+    }
+    let pick_region = exec_argv[1..].iter().any(|arg| {
+        matches!(
+            arg.as_str(),
+            "-w" | "--window" | "-a" | "--area" | "-r" | "--region"
+        )
+    });
+    Some(if pick_region {
+        vec!["de", "screenshot", "--window"]
+    } else {
+        vec!["de", "screenshot"]
+    })
+}
+
 /// Parse `[Desktop Entry]` `Exec=`, `Terminal=` and `Path=` for fallback
 /// launching (`Terminal=true` apps via the configured Wayland terminal, or
 /// direct argv spawn when `gio launch` fails). Never invokes a shell.
@@ -1322,5 +1345,24 @@ mod tests {
         assert_eq!(app_comment(&without_action), None);
         assert_eq!(new_window_launch_spec(&without_action), None);
         fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn screenshot_programs_map_to_native_capture() {
+        let argv = |parts: &[&str]| parts.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            native_screenshot_args(&argv(&["gnome-screenshot", "--interactive"])),
+            Some(vec!["de", "screenshot"])
+        );
+        assert_eq!(
+            native_screenshot_args(&argv(&["/usr/bin/gnome-screenshot", "-w"])),
+            Some(vec!["de", "screenshot", "--window"])
+        );
+        assert_eq!(
+            native_screenshot_args(&argv(&["xfce4-screenshooter"])),
+            Some(vec!["de", "screenshot"])
+        );
+        assert_eq!(native_screenshot_args(&argv(&["foot"])), None);
+        assert_eq!(native_screenshot_args(&[]), None);
     }
 }
