@@ -419,7 +419,7 @@ impl RicePlate {
     /// A drop on a folder icon: the same plan (never overwriting, canonical
     /// regular sources only) with the folder as destination. The folder is
     /// re-verified against the live inventory, never trusted from the enter.
-    fn drop_on_folder(
+    pub(crate) fn drop_on_folder(
         &mut self,
         action: dnd::Action,
         key: &desktop_layout::inventory::Key,

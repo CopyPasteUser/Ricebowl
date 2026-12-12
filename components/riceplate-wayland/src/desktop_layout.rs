@@ -57,6 +57,45 @@ pub fn dragged_to(current: (u32, u32), anchor: (f64, f64), pointer: (f64, f64)) 
     )
 }
 
+/// Right-aligned desktops (Meridian) store an icon's x as its margin from the
+/// output's right edge, so moving the pointer right must *decrease* x.
+pub fn dragged_to_mirrored(
+    current: (u32, u32),
+    anchor: (f64, f64),
+    pointer: (f64, f64),
+) -> (u32, u32) {
+    dragged_to(current, (-anchor.0, anchor.1), (-pointer.0, pointer.1))
+}
+
+/// `cross_output_drop` for right-aligned desktops: positions are margins from
+/// the right edge of the source / target output.
+pub fn cross_output_drop_mirrored(
+    source_origin: (i32, i32),
+    source_width: u32,
+    current: (u32, u32),
+    pointer: (f64, f64),
+    anchor: (f64, f64),
+    target_origin: (i32, i32),
+    target_size: (u32, u32),
+) -> Option<(u32, u32)> {
+    let left = source_width
+        .saturating_sub(current.0)
+        .saturating_sub(ICON_WIDTH);
+    let (target_left, y) = cross_output_drop(
+        source_origin,
+        (left, current.1),
+        pointer,
+        anchor,
+        target_origin,
+        target_size,
+    )?;
+    let right = target_size
+        .0
+        .saturating_sub(target_left)
+        .saturating_sub(ICON_WIDTH);
+    Some((right.min(MAX_SAVED_POSITION), y))
+}
+
 /// Resolve a drop on a different logical output from the grabbed icon surface.
 /// The implicit Wayland pointer grab continues delivering surface-relative
 /// motion even after the cursor crosses the source output boundary.
@@ -693,6 +732,20 @@ mod tests {
     #[test]
     fn pointer_motion_translates_positions_without_underflow_or_jumps() {
         assert_eq!(dragged_to((32, 96), (20.0, 10.0), (60.0, 30.0)), (72, 116));
+        // Mirrored (right-margin) coordinates: pointer right = smaller margin.
+        assert_eq!(
+            dragged_to_mirrored((100, 96), (20.0, 10.0), (60.0, 30.0)),
+            (60, 116)
+        );
+        assert_eq!(
+            dragged_to_mirrored((100, 96), (20.0, 10.0), (-30.0, 10.0)),
+            (150, 96)
+        );
+        // Dragging left past the output edge keeps a valid positive margin.
+        assert_eq!(
+            dragged_to_mirrored((8, 96), (20.0, 10.0), (-400.0, 10.0)),
+            (428, 96)
+        );
         assert_eq!(dragged_to((72, 116), (20.0, 10.0), (20.0, 10.0)), (72, 116));
         assert_eq!(dragged_to((32, 96), (20.0, 10.0), (-200.0, -200.0)), (0, 0));
         assert_eq!(

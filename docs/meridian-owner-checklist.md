@@ -61,3 +61,4 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | # | What | Check on the device | Done |
 |---|---|---|---|
 | S6.1 | Desktop right-click menu | Right-click empty desktop: New Folder / Get Info, Change Desktop Background... / Use Stacks (greyed: not supported) , Sort By Name, Sort By Kind / Show View Options (greyed). Sort re-arranges the icons. Date Modified/Size sorting and Clean Up are not offered because there is no real data behind them | [ ] |
+| S6.2 | Desktop file drag and drop | Drag a file icon on the desktop: it follows the pointer (it used to jump to the left edge / not move). Drop it on a folder icon: the file moves into that folder (never overwrites). Still open: drop onto Trash, copy with a modifier, rename in place, rubber-band, check one by one | [ ] |

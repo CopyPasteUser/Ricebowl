@@ -4145,6 +4145,86 @@ impl RicePlate {
         }
     }
 
+    /// The Desktop folder icon under the pointer at the end of an icon drag
+    /// (another entry, same output), if any. Positions are right-edge margins
+    /// on a right-aligned (Meridian) desktop.
+    fn file_folder_under_drag(
+        &self,
+        drag: &FileIconDrag,
+        pointer: (f64, f64),
+    ) -> Option<desktop_layout::inventory::Key> {
+        if !pointer.0.is_finite() || !pointer.1.is_finite() {
+            return None;
+        }
+        let output_of = |layer: &FileIconLayer| {
+            layer
+                .bound_output
+                .clone()
+                .or_else(|| self.primary_output.clone())
+                .or_else(|| layer.output.clone())
+        };
+        let source = self.file_layers.iter().find(|layer| {
+            layer.entry.key == drag.key && output_of(layer).as_ref() == Some(&drag.source_output)
+        })?;
+        let current = source.placed?;
+        let width = self.logical_output_size(&drag.source_output)?.0;
+        let right = self.recipe.has(Feature::MeridianDesktop);
+        let left_of = |x: u32| {
+            if right {
+                width.saturating_sub(x).saturating_sub(recipe::ICON_WIDTH)
+            } else {
+                x
+            }
+        };
+        let point = (
+            f64::from(left_of(current.0)) + pointer.0,
+            f64::from(current.1) + pointer.1,
+        );
+        self.file_layers.iter().find_map(|layer| {
+            if layer.entry.key == drag.key
+                || layer.entry.kind != desktop_layout::inventory::Kind::Directory
+                || output_of(layer).as_ref() != Some(&drag.source_output)
+            {
+                return None;
+            }
+            let (x, y) = layer.placed?;
+            let left = f64::from(left_of(x));
+            let inside = point.0 >= left
+                && point.0 < left + f64::from(recipe::ICON_WIDTH)
+                && point.1 >= f64::from(y)
+                && point.1 < f64::from(y) + f64::from(recipe::ICON_HEIGHT);
+            inside.then(|| layer.entry.key.clone())
+        })
+    }
+
+    /// Drop of a Desktop icon onto a folder icon: the icon goes back to its
+    /// cell and the file is moved into the folder with the same verified,
+    /// never-overwriting transfer plan external drops use.
+    fn drop_dragged_file_on_folder(
+        &mut self,
+        drag: &FileIconDrag,
+        folder: &desktop_layout::inventory::Key,
+        qh: &QueueHandle<Self>,
+    ) {
+        self.file_positions = drag.original_positions.clone();
+        self.sync_file_layers(qh);
+        self.reflow_file_layers();
+        let source = (|| {
+            let desktop = self.file_desktop.as_deref()?;
+            let snapshot = self.file_snapshot.as_ref()?;
+            let entry = snapshot.entries.iter().find(|entry| entry.key == drag.key)?;
+            desktop_layout::actions::verified_drag_source(snapshot, desktop, entry).ok()
+        })();
+        let result = match source {
+            Some(path) => self.drop_on_folder(dnd::Action::Move, folder, &[path]),
+            None => Err((osd::Failure::DropFiles, "the file changed or is not movable".to_owned())),
+        };
+        if let Err((failure, why)) = result {
+            eprintln!("RicePlate: move into folder refused: {why}");
+            self.show_failure(failure);
+        }
+    }
+
     fn restore_file_drag(&mut self, qh: &QueueHandle<Self>) {
         if let Some(drag) = self.file_drag.take() {
             self.file_positions = drag.original_positions;
@@ -4209,6 +4289,10 @@ impl RicePlate {
         else {
             return false;
         };
+        let mirrored = self.recipe.has(Feature::MeridianDesktop);
+        let source_width = self
+            .logical_output_size(&drag.source_output)
+            .map_or(0, |size| size.0);
         let managed: Vec<_> = self
             .outputs
             .outputs()
@@ -4226,14 +4310,28 @@ impl RicePlate {
             if name == source_name {
                 return None;
             }
-            let coords = desktop_layout::cross_output_drop(
-                source_origin,
-                current,
-                pointer,
-                drag.anchor,
-                info.logical_position?,
-                self.logical_output_size(output)?,
-            )?;
+            let target_origin = info.logical_position?;
+            let target_size = self.logical_output_size(output)?;
+            let coords = if mirrored {
+                desktop_layout::cross_output_drop_mirrored(
+                    source_origin,
+                    source_width,
+                    current,
+                    pointer,
+                    drag.anchor,
+                    target_origin,
+                    target_size,
+                )?
+            } else {
+                desktop_layout::cross_output_drop(
+                    source_origin,
+                    current,
+                    pointer,
+                    drag.anchor,
+                    target_origin,
+                    target_size,
+                )?
+            };
             Some((output.clone(), name.clone(), coords))
         });
         let Some((output, name, coords)) = target else {
@@ -15009,6 +15107,10 @@ impl RicePlate {
         let Some(source_name) = self.icon_output_name(drag.index) else {
             return false;
         };
+        let mirrored = self.recipe.has(Feature::MeridianDesktop);
+        let source_width = self
+            .logical_output_size(source_output)
+            .map_or(0, |size| size.0);
         let recipe_index = source_layer.recipe_index;
         // Only currently configured, named shell outputs are valid targets.
         // Without xdg-output logical geometry retain the single-display drag.
@@ -15030,14 +15132,28 @@ impl RicePlate {
                 if name == &source_name {
                     return None;
                 }
-                let coords = desktop_layout::cross_output_drop(
-                    source_origin,
-                    current,
-                    pointer,
-                    drag.anchor,
-                    info.logical_position?,
-                    self.logical_output_size(output)?,
-                )?;
+                let target_origin = info.logical_position?;
+                let target_size = self.logical_output_size(output)?;
+                let coords = if mirrored {
+                    desktop_layout::cross_output_drop_mirrored(
+                        source_origin,
+                        source_width,
+                        current,
+                        pointer,
+                        drag.anchor,
+                        target_origin,
+                        target_size,
+                    )?
+                } else {
+                    desktop_layout::cross_output_drop(
+                        source_origin,
+                        current,
+                        pointer,
+                        drag.anchor,
+                        target_origin,
+                        target_size,
+                    )?
+                };
                 Some((index, name.clone(), coords))
             });
         let Some((target_index, name, desired)) = target else {
@@ -27134,8 +27250,12 @@ impl RicePlate {
                         let Some(current) = self.file_layers[index].placed else {
                             continue;
                         };
-                        let desired =
-                            desktop_layout::dragged_to(current, drag.anchor, event.position);
+                        // Meridian keeps desktop icons right-aligned: x is a right-edge margin.
+                        let desired = if self.recipe.has(Feature::MeridianDesktop) {
+                            desktop_layout::dragged_to_mirrored(current, drag.anchor, event.position)
+                        } else {
+                            desktop_layout::dragged_to(current, drag.anchor, event.position)
+                        };
                         let mut newly_moved = false;
                         if desired.0.abs_diff(drag.started.0) + desired.1.abs_diff(drag.started.1)
                             >= 6
@@ -27201,6 +27321,10 @@ impl RicePlate {
                             if drag.moved {
                                 self.file_pressed = None;
                                 self.file_last_click = None;
+                                if let Some(folder) = self.file_folder_under_drag(&drag, event.position) {
+                                    self.drop_dragged_file_on_folder(&drag, &folder, qh);
+                                    continue;
+                                }
                                 if !self.transfer_file_drag(&drag, event.position, qh) {
                                     self.settle_file_on_cell(&drag.key);
                                 }
@@ -27303,8 +27427,16 @@ impl RicePlate {
                     PointerEventKind::Motion { .. } => {
                         if let Some(drag) = self.icon_drag.as_mut().filter(|d| d.index == index) {
                             let current = self.icon_layers[index].placed.unwrap();
-                            let desired =
-                                desktop_layout::dragged_to(current, drag.anchor, event.position);
+                            // Meridian keeps desktop icons right-aligned: x is a right-edge margin.
+                        let desired = if self.recipe.has(Feature::MeridianDesktop) {
+                                desktop_layout::dragged_to_mirrored(
+                                    current,
+                                    drag.anchor,
+                                    event.position,
+                                )
+                            } else {
+                                desktop_layout::dragged_to(current, drag.anchor, event.position)
+                            };
                             let mut first_move = false;
                             if desired.0.abs_diff(drag.started.0)
                                 + desired.1.abs_diff(drag.started.1)
