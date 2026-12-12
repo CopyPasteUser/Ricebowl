@@ -22,3 +22,12 @@ it fires on press, so any Control_R combination also triggers it.
 
 Local CI `3ae7c2b56d7f`: 100 PASS, 2 FAIL, 4 BLOCKED (Docker, not faked), complete=false.
 The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprint-2 `a08570b3`: pre-existing, open.
+
+## S2 Honest status icons (top bar)
+
+| # | What | Check on the device | Done |
+|---|---|---|---|
+| S2.1 | Wi-Fi glyph shows real state | Connected: 1-3 bars follow signal; Wi-Fi off: slashed; not connected: faint; connecting: hollow dot; Ethernet only: arrows | [ ] |
+| S2.2 | Bluetooth, volume, battery | BT off = slashed; volume muted = x, no sound service = slashed; battery shows green plus bolt while charging, red at 15 percent or less | [ ] |
+| S2.3 | Crisp icons | At 100/150/200 percent scale all top-bar icons have smooth edges | [ ] |
+| S2.4 | Menu-bar scope question | OPEN: how far for app menus (own apps only, or also an app-menu protocol where apps export one)? Not built yet | [ ] |

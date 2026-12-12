@@ -513,6 +513,8 @@ what was seen, what is open.
 * 2026-12-08 **M0 complete** (baseline, no shell changes): M0-2 capability map `docs/meridian-capability-map.md` (`08acc41d`, 351/351 `"xp-luna-columns"` lines reconciled: 109 runtime comparisons + 6 indirect `LUNA_RECIPE_ID`/`RICE_ID` checks across 11 behaviour groups); M0-1 `scripts/capture_luna_reference.sh`, `scripts/fixed_power_shim.c`, local CI step `luna-reference-frames`, and 16 deterministic XP Luna reference frames (`1024×768@1` and `2560×1440@1.6`, 8 states each) with `SHA256SUMS` (`da66e8ca`). Local CI receipt `docs/evidence/local-ci/da66e8ca0b54/receipt.json` (7 PASS: `py-tests`, `shell-syntax`, `rust-fmt`, `rust-test`, `rust-clippy`, `rust-build`, `luna-reference-frames`). Seen: all 16 frames audited (Luna hills wallpaper, desktop icons, Start menu, All Programs cascade, `foot` task menu, Volume card 65%, Power Meter card 75%/60%, Log Off dialog over scrim, Welcome lock scene); two container runs + fresh CI build reproduced identical SHA-256 hashes. Open: owner OK ("weiter") before Phase M1; physical laptop checks remain open until M12.
 * 2026-12-08 Roadmap written from the owner's decisions D1–D5. Nothing implemented.
 
+* 2026-12-12 **S2 icons**: top-bar glyphs are now anti-aliased vector shapes (`meridian_glyphs.rs`) rendered at the surface scale (checked headless at 1x/1.5x/2x), Wi-Fi shows connected strength (procfs link quality)/linked/connecting/disconnected/off/no adapter, battery shows charging bolt, low and level, muted and unavailable audio are distinct. Device check and the app-menu scope question are open (see owner checklist).
+
 ## 9. Sprint 2 (work packages S1..S10)
 
 Binding spec: `docs/meridian-sprint2-spec.md`; start prompt: `docs/meridian-sprint2-start-prompt.md`.

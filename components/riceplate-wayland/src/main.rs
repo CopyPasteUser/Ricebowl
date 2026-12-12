@@ -62,6 +62,7 @@ mod meridian_cards;
 mod meridian_control_center;
 mod meridian_desktop;
 mod meridian_dock;
+mod meridian_glyphs;
 mod meridian_menubar;
 mod meridian_notif_center;
 mod meridian_spotlight;
@@ -6263,6 +6264,7 @@ impl RicePlate {
             open_menu: self.menubar_dropdown.as_ref().map(|d| d.kind),
             focused_menu: self.menubar_focused_menu,
             hovered: self.menubar_hovered,
+            wifi_quality: None,
         };
         meridian_menubar::paint_menubar(canvas, width, height, &self.recipe, &snap)
     }
@@ -6281,6 +6283,7 @@ impl RicePlate {
             open_menu: self.menubar_dropdown.as_ref().map(|d| d.kind),
             focused_menu: self.menubar_focused_menu,
             hovered: self.menubar_hovered,
+            wifi_quality: None,
         };
         meridian_menubar::compute_layout(width, &self.recipe, &snap)
     }
@@ -13256,6 +13259,7 @@ impl RicePlate {
                 open_menu: self.menubar_dropdown.as_ref().map(|d| d.kind),
                 focused_menu: self.menubar_focused_menu,
                 hovered: self.menubar_hovered,
+                wifi_quality: meridian_glyphs::current_wifi_quality(),
             };
             raster::with_paint_scale(plan.scale120, || {
                 meridian_menubar::paint_menubar(
@@ -17701,6 +17705,7 @@ impl RicePlate {
                 open_menu: self.menubar_dropdown.as_ref().map(|d| d.kind),
                 focused_menu: self.menubar_focused_menu,
                 hovered: self.menubar_hovered,
+                wifi_quality: meridian_glyphs::current_wifi_quality(),
             };
             raster::with_paint_scale(plan.scale120, || {
                 meridian_menubar::paint_menubar(canvas, width, height, &self.recipe, &snap);

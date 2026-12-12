@@ -137,6 +137,8 @@ pub struct MenubarSnapshot<'a> {
     pub open_menu: Option<MenuKind>,
     pub focused_menu: Option<MenuKind>,
     pub hovered: Option<MenubarHit>,
+    /// Link quality of the wireless interface (procfs), `None` without one.
+    pub wifi_quality: Option<u16>,
 }
 
 /// Localized menu bar clock: `Mon 8 Dec 14:05` (EN) / `Mo 8. Dez 14:05` (DE),
@@ -366,12 +368,11 @@ pub fn paint_menubar(
         let ink = if is_open { 0xffff_ffff } else { fg };
         match item.hit {
             MenubarHit::Menu(MenuKind::RiceBowl) => {
-                draw_ricebowl_mark(
+                paint_shapes(
                     canvas,
                     width,
                     height,
-                    item.x + item.width / 2,
-                    height / 2,
+                    &glyphs::ricebowl_shapes((item.x + item.width / 2) as f32, (height / 2) as f32),
                     ink,
                 );
             }
@@ -408,29 +409,21 @@ pub fn paint_menubar(
         let cy = height / 2;
         match item.hit {
             MenubarHit::Right(RightItem::Bluetooth) => {
-                let color = if snap.status.bluetooth == BluetoothRadio::Enabled {
-                    fg
-                } else {
-                    menu_chrome::blend(fg, bg | 0xff00_0000, 120)
-                };
-                draw_bt_glyph(canvas, width, height, cx, cy, color);
+                let on = snap.status.bluetooth == BluetoothRadio::Enabled;
+                let layers = glyphs::bluetooth_layers(cx as f32, cy as f32, on);
+                paint_layers(canvas, width, height, &layers, fg);
             }
             MenubarHit::Right(RightItem::Network) => {
-                let on = matches!(
-                    snap.status.network,
-                    Network::Global | Network::Local | Network::Connecting
-                );
-                let color = if on {
-                    fg
-                } else {
-                    menu_chrome::blend(fg, bg | 0xff00_0000, 120)
-                };
-                draw_wifi_glyph(canvas, width, height, cx, cy, on, color);
+                let state = wifi_glyph_state(snap.status, snap.wifi_quality);
+                let layers = glyphs::wifi_layers(cx as f32, cy as f32, state);
+                paint_layers(canvas, width, height, &layers, fg);
             }
             MenubarHit::Right(RightItem::Audio) => {
                 let muted = snap.status.audio == Audio::Muted;
+                let available = snap.status.audio != Audio::Unavailable;
                 let level = snap.status.volume_level().unwrap_or(0);
-                draw_audio_glyph(canvas, width, height, cx, cy, level, muted, fg);
+                let layers = glyphs::audio_layers(cx as f32, cy as f32, level, muted, available);
+                paint_layers(canvas, width, height, &layers, fg);
             }
             MenubarHit::Right(RightItem::Battery) => {
                 let ty = height.saturating_sub(11) / 2;
@@ -444,12 +437,22 @@ pub fn paint_menubar(
                     fg,
                     style,
                 );
-                let pct = match snap.power {
-                    PowerStatus::Battery { percent, .. } => *percent,
-                    _ => 0,
+                let (pct, charging) = match snap.power {
+                    PowerStatus::Battery { percent, charging } => (*percent, *charging),
+                    _ => (0, false),
                 };
-                let bx = item.x + item.width.saturating_sub(24);
-                draw_battery_glyph(canvas, width, height, bx, cy.saturating_sub(5), pct, fg);
+                let bx = (item.x + item.width.saturating_sub(24)) as f32;
+                let layers = glyphs::battery_layers(bx, cy as f32 - 5.0, pct, charging);
+                let fill_color = if charging {
+                    0xff30_d158
+                } else if pct <= 15 {
+                    0xffd9_382e
+                } else {
+                    fg
+                };
+                paint_shapes(canvas, width, height, &layers.outline, fg);
+                paint_shapes(canvas, width, height, &layers.fill, fill_color);
+                paint_shapes(canvas, width, height, &layers.bolt, bg | 0xff00_0000);
             }
             MenubarHit::Right(RightItem::Keyboard) => {
                 let ty = height.saturating_sub(11) / 2;
@@ -466,10 +469,13 @@ pub fn paint_menubar(
                 );
             }
             MenubarHit::Right(RightItem::Spotlight) => {
-                draw_spotlight_glyph(canvas, width, height, cx, cy, fg);
+                let shapes = glyphs::spotlight_shapes(cx as f32, cy as f32);
+                paint_shapes(canvas, width, height, &shapes, fg);
             }
             MenubarHit::Right(RightItem::ControlCenter) => {
-                draw_control_center_glyph(canvas, width, height, cx, cy, fg);
+                let (line, knobs) = glyphs::control_center_shapes(cx as f32, cy as f32);
+                paint_shapes(canvas, width, height, &line, fg);
+                paint_shapes(canvas, width, height, &knobs, fg);
             }
             MenubarHit::Right(RightItem::Clock) => {
                 let ty = height.saturating_sub(11) / 2;
@@ -492,166 +498,37 @@ pub fn paint_menubar(
     layout
 }
 
-/// Original geometric RiceBowl emblem (bowl + two grains/steam marks).
-fn draw_ricebowl_mark(canvas: &mut [u8], w: u32, h: u32, cx: u32, cy: u32, color: u32) {
-    // Bowl rim & body
-    let left = cx.saturating_sub(6);
-    let top = cy.saturating_sub(1);
-    raster::fill_rect(canvas, w, h, left, top, 12, 2, color);
-    raster::fill_rect(canvas, w, h, left + 1, top + 2, 10, 2, color);
-    raster::fill_rect(canvas, w, h, left + 2, top + 4, 8, 2, color);
-    raster::fill_rect(canvas, w, h, left + 4, top + 6, 4, 1, color);
-    // Gentle rice mound / steam dots above rim
-    raster::fill_rect(canvas, w, h, left + 3, top.saturating_sub(3), 6, 2, color);
-    raster::fill_rect(canvas, w, h, left + 5, top.saturating_sub(5), 2, 2, color);
+use crate::meridian_glyphs::{self as glyphs, Layers, Shape, WifiGlyph};
+
+fn paint_layers(canvas: &mut [u8], w: u32, h: u32, layers: &Layers, color: u32) {
+    glyphs::paint(canvas, w, h, &layers.dim, color, 0.35);
+    glyphs::paint(canvas, w, h, &layers.ink, color, 1.0);
 }
 
-fn draw_wifi_glyph(canvas: &mut [u8], w: u32, h: u32, cx: u32, cy: u32, on: bool, color: u32) {
-    // Three ascending bars / arcs style + dot
-    raster::fill_rect(canvas, w, h, cx.saturating_sub(1), cy + 3, 2, 2, color);
-    raster::fill_rect(canvas, w, h, cx.saturating_sub(3), cy, 6, 1, color);
-    raster::fill_rect(
-        canvas,
-        w,
-        h,
-        cx.saturating_sub(5),
-        cy.saturating_sub(3),
-        10,
-        1,
-        color,
-    );
-    raster::fill_rect(
-        canvas,
-        w,
-        h,
-        cx.saturating_sub(6),
-        cy.saturating_sub(2),
-        2,
-        1,
-        color,
-    );
-    raster::fill_rect(canvas, w, h, cx + 4, cy.saturating_sub(2), 2, 1, color);
-    if !on {
-        for i in 0..9_u32 {
-            raster::fill_rect(
-                canvas,
-                w,
-                h,
-                cx.saturating_sub(4) + i,
-                cy.saturating_sub(4) + i,
-                1,
-                1,
-                color,
-            );
-        }
+fn paint_shapes(canvas: &mut [u8], w: u32, h: u32, shapes: &[Shape], color: u32) {
+    glyphs::paint(canvas, w, h, shapes, color, 1.0);
+}
+
+/// Real Wi-Fi/network state for the bar glyph (S2): never a guess.
+/// `quality` is the procfs link quality of a wireless interface, if any; a
+/// zero quality with a live connection means the link is not the wireless one.
+pub fn wifi_glyph_state(status: &SystemStatus, quality: Option<u16>) -> WifiGlyph {
+    use crate::system_status::WifiRadio;
+    match status.network {
+        Network::Global | Network::Local => match (status.wifi, quality) {
+            (WifiRadio::Enabled, Some(q)) if q > 0 => {
+                WifiGlyph::Connected(glyphs::wifi_bars_from_quality(q))
+            }
+            _ => WifiGlyph::Linked,
+        },
+        Network::Connecting => WifiGlyph::Connecting,
+        Network::Offline => match status.wifi {
+            WifiRadio::Disabled => WifiGlyph::Off,
+            WifiRadio::Unavailable => WifiGlyph::NoAdapter,
+            WifiRadio::Enabled => WifiGlyph::Disconnected,
+        },
+        Network::Unavailable => WifiGlyph::NoAdapter,
     }
-}
-
-fn draw_bt_glyph(canvas: &mut [u8], w: u32, h: u32, cx: u32, cy: u32, color: u32) {
-    let top = cy.saturating_sub(5);
-    raster::fill_rect(canvas, w, h, cx, top, 1, 11, color);
-    raster::fill_rect(canvas, w, h, cx + 1, top + 1, 2, 1, color);
-    raster::fill_rect(canvas, w, h, cx + 2, top + 2, 1, 2, color);
-    raster::fill_rect(canvas, w, h, cx.saturating_sub(2), top + 3, 4, 1, color);
-    raster::fill_rect(canvas, w, h, cx.saturating_sub(2), top + 7, 4, 1, color);
-    raster::fill_rect(canvas, w, h, cx + 2, top + 7, 1, 2, color);
-    raster::fill_rect(canvas, w, h, cx + 1, top + 9, 2, 1, color);
-}
-
-fn draw_audio_glyph(
-    canvas: &mut [u8],
-    w: u32,
-    h: u32,
-    cx: u32,
-    cy: u32,
-    level: u16,
-    muted: bool,
-    color: u32,
-) {
-    let left = cx.saturating_sub(6);
-    raster::fill_rect(canvas, w, h, left, cy.saturating_sub(2), 3, 5, color);
-    raster::fill_rect(canvas, w, h, left + 3, cy.saturating_sub(4), 2, 9, color);
-    if muted {
-        for i in 0..5_u32 {
-            raster::fill_rect(
-                canvas,
-                w,
-                h,
-                left + 7 + i,
-                cy.saturating_sub(2) + i,
-                1,
-                1,
-                color,
-            );
-            raster::fill_rect(
-                canvas,
-                w,
-                h,
-                left + 11 - i,
-                cy.saturating_sub(2) + i,
-                1,
-                1,
-                color,
-            );
-        }
-    } else {
-        if level > 0 {
-            raster::fill_rect(canvas, w, h, left + 7, cy.saturating_sub(2), 1, 5, color);
-        }
-        if level >= 40 {
-            raster::fill_rect(canvas, w, h, left + 9, cy.saturating_sub(3), 1, 7, color);
-        }
-        if level >= 75 {
-            raster::fill_rect(canvas, w, h, left + 11, cy.saturating_sub(4), 1, 9, color);
-        }
-    }
-}
-
-fn draw_battery_glyph(canvas: &mut [u8], w: u32, h: u32, x: u32, y: u32, pct: u8, color: u32) {
-    raster::fill_rect(canvas, w, h, x, y, 18, 1, color);
-    raster::fill_rect(canvas, w, h, x, y + 9, 18, 1, color);
-    raster::fill_rect(canvas, w, h, x, y, 1, 10, color);
-    raster::fill_rect(canvas, w, h, x + 17, y, 1, 10, color);
-    raster::fill_rect(canvas, w, h, x + 18, y + 3, 2, 4, color);
-    let fill_w = (14 * u32::from(pct.min(100))) / 100;
-    if fill_w > 0 {
-        let fill_color = if pct <= 15 { 0xffd9_382e } else { color };
-        raster::fill_rect(canvas, w, h, x + 2, y + 2, fill_w, 6, fill_color);
-    }
-}
-
-/// Subtle magnifying-glass glyph for Spotlight in the menu bar (M7-1).
-fn draw_spotlight_glyph(canvas: &mut [u8], w: u32, h: u32, cx: u32, cy: u32, color: u32) {
-    let lx = cx.saturating_sub(5);
-    let ly = cy.saturating_sub(5);
-    raster::fill_rect(canvas, w, h, lx + 2, ly, 4, 1, color);
-    raster::fill_rect(canvas, w, h, lx + 2, ly + 7, 4, 1, color);
-    raster::fill_rect(canvas, w, h, lx, ly + 2, 1, 4, color);
-    raster::fill_rect(canvas, w, h, lx + 7, ly + 2, 1, 4, color);
-    raster::fill_rect(canvas, w, h, lx + 1, ly + 1, 1, 1, color);
-    raster::fill_rect(canvas, w, h, lx + 6, ly + 1, 1, 1, color);
-    raster::fill_rect(canvas, w, h, lx + 1, ly + 6, 1, 1, color);
-    raster::fill_rect(canvas, w, h, lx + 6, ly + 6, 1, 1, color);
-    for i in 0..4_u32 {
-        raster::fill_rect(canvas, w, h, lx + 7 + i, ly + 7 + i, 2, 1, color);
-    }
-}
-
-/// Two stacked horizontal pill toggles (Control Center glyph, M4-3).
-fn draw_control_center_glyph(canvas: &mut [u8], w: u32, h: u32, cx: u32, cy: u32, color: u32) {
-    let x = cx.saturating_sub(6);
-    let y1 = cy.saturating_sub(5);
-    let y2 = cy + 1;
-    // Top pill: knob on right
-    raster::fill_rect(canvas, w, h, x, y1, 12, 1, color);
-    raster::fill_rect(canvas, w, h, x, y1 + 3, 12, 1, color);
-    raster::fill_rect(canvas, w, h, x, y1, 1, 4, color);
-    raster::fill_rect(canvas, w, h, x + 8, y1, 4, 4, color);
-    // Bottom pill: knob on left
-    raster::fill_rect(canvas, w, h, x, y2, 12, 1, color);
-    raster::fill_rect(canvas, w, h, x, y2 + 3, 12, 1, color);
-    raster::fill_rect(canvas, w, h, x + 11, y2, 1, 4, color);
-    raster::fill_rect(canvas, w, h, x, y2, 4, 4, color);
 }
 
 // ---- dropdown menus --------------------------------------------------------
@@ -1535,6 +1412,7 @@ mod tests {
             open_menu: None,
             focused_menu: None,
             hovered: None,
+            wifi_quality: None,
         };
         let wide = compute_layout(1024, &style, &snap);
         assert_eq!(wide.visible_menus(), MenuKind::ALL);
