@@ -794,6 +794,9 @@ def main(argv: list[str] | None = None) -> int:
                     import threading
                     from .de import night_shift
                     threading.Thread(target=night_shift.restore_at_login, daemon=True).start()
+                    from .de import clip as _clip
+                    if _clip.autostart_enabled():
+                        threading.Thread(target=_clip.start_detached, daemon=True).start()
                 return shell()
             if args.action == "catalog":
                 if args.nested or args.recipe or args.panel != "waybar":

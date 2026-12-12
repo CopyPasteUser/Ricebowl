@@ -115,6 +115,11 @@ class History:
         if op in ("pause", "resume"):
             self.paused = op == "pause"
             return {"ok": True, "paused": self.paused}
+        if op == "quit":
+            # Same-UID only (peer credentials are checked); the watch loop stops after the reply.
+            self.items.clear()
+            self.pins.clear()
+            return {"ok": True}
         if op in ("pin", "unpin"):
             # Unlike legacy index-only copy, pin mutations always require
             # a current GUI snapshot from this exact watcher incarnation.
@@ -326,8 +331,30 @@ def request(op: str, *, index: int | None = None, text: str | None = None,
     return result
 
 
+SENSITIVE_TYPES = ("x-kde-passwordmanagerhint", "application/x-kde-passwordmanagerhint")
+
+
+def is_sensitive(types_output: str) -> bool:
+    """True when the offered MIME types carry the password-manager hint (never recorded)."""
+    return any(line.strip().lower() in SENSITIVE_TYPES for line in types_output.splitlines())
+
+
+def _offered_types() -> str:
+    command = shutil.which("wl-paste")
+    if not command:
+        return ""
+    try:
+        done = subprocess.run([command, "--list-types"], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=2, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
 def ingest() -> dict[str, object]:
     if os.environ.get("CLIPBOARD_STATE") != "data":
+        return {"ok": True, "recorded": False}
+    if is_sensitive(_offered_types()):
         return {"ok": True, "recorded": False}
     data = sys.stdin.buffer.read(MAX_TEXT_BYTES + 1)
     if len(data) > MAX_TEXT_BYTES:
@@ -400,6 +427,8 @@ def watch(*, on_ready=None) -> None:
                         connection.setblocking(False)
                         subscribers.append(connection)
                         retained = True
+                elif op == "quit":
+                    raise KeyboardInterrupt
                 elif op in ("pause", "clear", "resume"):
                     _publish_state(subscribers, history, privacy=op != "resume")
             except (OSError, TimeoutError):
@@ -428,3 +457,68 @@ def watch(*, on_ready=None) -> None:
                 path.unlink()
         except FileNotFoundError:
             pass
+
+
+_AUTOSTART_FILE = "meridian-clipboard-history.json"
+
+
+def autostart_enabled() -> bool:
+    """Owner switch: keep the clipboard history watcher running in the desktop session."""
+    from . import preferences
+    try:
+        raw = preferences._checked_file(preferences._directory() / _AUTOSTART_FILE)
+        value = json.loads(raw) if raw is not None and len(raw) <= 256 else None
+    except (OSError, ValueError, preferences.PreferenceError):
+        return False
+    return (type(value) is dict and value.get("version") == 1
+            and set(value) == {"version", "enabled"} and value["enabled"] is True)
+
+
+def set_autostart(enabled: bool) -> None:
+    from . import preferences
+    if type(enabled) is not bool:
+        raise ValueError("Clipboard history takes on or off")
+    directory = preferences._directory()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = directory.lstat()
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022):
+        raise ValueError("RiceBowl configuration directory is not private")
+    import tempfile
+    fd, temporary = tempfile.mkstemp(prefix=".meridian-clip-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            json.dump({"version": 1, "enabled": enabled}, output, sort_keys=True)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, directory / _AUTOSTART_FILE)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def is_running() -> bool:
+    try:
+        return bool(request("status").get("ok"))
+    except (ClipError, OSError):
+        return False
+
+
+def start_detached() -> bool:
+    """Start the watcher unless one runs. ``True`` if a new process was started."""
+    if is_running() or not shutil.which("wl-paste"):
+        return False
+    launcher = Path(__file__).resolve().parents[2] / "launcher.py"
+    try:
+        subprocess.Popen([sys.executable, "-B", str(launcher), "de", "clip", "--clip-op", "watch"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return False
+    return True
+
+
+def stop_running() -> bool:
+    """Ask a running watcher to forget everything and exit. ``True`` if one was running."""
+    try:
+        return bool(request("quit").get("ok"))
+    except (ClipError, OSError):
+        return False

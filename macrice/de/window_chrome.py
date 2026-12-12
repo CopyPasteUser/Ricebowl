@@ -428,6 +428,7 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None, *,
         ("W-A-Escape", "riceplate-native --desktop-command force-quit"),
         ("W-S-3", f"{cli} de screenshot"),
         ("W-S-4", f"{cli} de screenshot --window"),
+        ("W-S-v", f"{cli} de clip --clip-op gui"),
         ("W-space", "riceplate-native --desktop-command spotlight"),
     ]
     configurable = (

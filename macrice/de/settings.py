@@ -11,6 +11,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
@@ -20,7 +22,7 @@ from macrice.riceware import media
 
 from . import settings_instance
 from . import touch_settings
-from . import audio_devices, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
+from . import audio_devices, clip, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog
@@ -5093,7 +5095,51 @@ class RiceSpiceWindow:
         card.pack_start(save_row, False, False, 0)
         self.content.pack_start(card, False, False, 0)
         self._meridian_custom_shortcuts()
+        self._meridian_clipboard_history()
         self._preferences("input")
+
+    def _meridian_clipboard_history(self) -> None:
+        """Opt-in clipboard history (RAM only): switch, state and the way to open it."""
+        card = self._meridian_card("Clipboard History")
+        if shutil.which("wl-paste") is None or shutil.which("wl-copy") is None:
+            self._meridian_row(card, "Clipboard history unavailable", None,
+                               subtitle="Install wl-clipboard (wl-paste and wl-copy) to keep a clipboard history.")
+            return
+        switch = self.Gtk.Switch()
+        switch.set_active(clip.autostart_enabled())
+        switch.get_accessible().set_name(_("Keep clipboard history"))
+
+        def changed(widget, _state):
+            wanted = widget.get_active()
+
+            def work():
+                clip.set_autostart(wanted)
+                if wanted:
+                    clip.start_detached()
+                else:
+                    clip.stop_running()
+                return wanted
+
+            self._background(work, lambda result: self._state(
+                str(result) if isinstance(result, Exception) else
+                ("Clipboard history is on" if result else "Clipboard history is off and was cleared")))
+            return False
+
+        switch.connect("state-set", changed)
+        self._meridian_row(
+            card, "Keep clipboard history", switch,
+            subtitle="Remembers the last 20 text copies, in memory only: nothing is written to disk and "
+                     "everything is gone when you log out or turn this off. Copies marked by password "
+                     "managers are never kept. Images and files are not kept.")
+        open_button = self.Gtk.Button(label=_("Open clipboard history"))
+        open_button.connect("clicked", lambda _b: self._background(
+            lambda: subprocess.Popen(
+                [sys.executable, "-B", str(Path(__file__).resolve().parents[2] / "launcher.py"),
+                 "de", "clip", "--clip-op", "gui"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                start_new_session=True) and None,
+            lambda result: self._state(str(result) if isinstance(result, Exception) else "Opening clipboard history")))
+        self._meridian_row(card, "Shortcut", open_button, subtitle="Shift + Super + V opens the history.")
 
     def _meridian_custom_shortcuts(self) -> None:
         """Your own key combinations that start a program (validated, applied live)."""
