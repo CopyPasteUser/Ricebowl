@@ -33,13 +33,17 @@ from pathlib import Path
 from . import luna_appearance, window_chrome
 
 DECORATION_LAYOUT = ":minimize,maximize,close"
-MANAGED = ("GTK_THEME", "XDG_CONFIG_DIRS", "DCONF_PROFILE", "QT_QPA_PLATFORMTHEME")
+MANAGED = ("GTK_THEME", "XDG_CONFIG_DIRS", "DCONF_PROFILE", "QT_QPA_PLATFORMTHEME",
+           "XCURSOR_THEME", "XCURSOR_PATH")
 BASE_KEY = "RICEBOWL_DE_MERIDIAN_APPEARANCE_BASE"
 WM_PREFS = "org/gnome/desktop/wm/preferences"
 INTERFACE = "org/gnome/desktop/interface"
 ASSETS_THEMES = Path(__file__).resolve().parents[2] / "assets" / "themes"
 ASSETS_ICONS = Path(__file__).resolve().parents[2] / "assets" / "icons"
 MERIDIAN_ICON_THEME_NAME = "RiceBowl-Meridian-Icons"
+ASSETS_CURSORS = Path(__file__).resolve().parents[2] / "assets" / "cursors"
+MERIDIAN_CURSOR_THEME_NAME = "RiceBowl-Meridian-Cursors"
+_DEFAULT_CURSOR_PATH = "~/.local/share/icons:~/.icons:/usr/share/icons:/usr/share/pixmaps"
 _MAX_OVERRIDE_BYTES = 1024
 
 
@@ -116,6 +120,12 @@ def prefers_inter_app_font(env: Mapping[str, str] | None = None) -> bool:
     if data is not None and data.get("app_font_inter") is False:
         return False
     return True
+
+
+def prefers_meridian_cursor(env: Mapping[str, str] | None = None) -> bool:
+    """Original white Meridian cursors unless opted out (``"cursor_theme": false``)."""
+    data = _read_appearance_json(env)
+    return not (data is not None and data.get("cursor_theme") is False)
 
 
 def prefers_dark(recipe: object | None, env: Mapping[str, str] | None = None) -> bool:
@@ -236,6 +246,20 @@ def _install_private_icon_theme(config: Path, *, dark: bool) -> str | None:
     return MERIDIAN_ICON_THEME_NAME
 
 
+def _install_private_cursor_theme(config: Path) -> Path | None:
+    """Copy the original Meridian XCursor theme into ``<config>/share/icons``; return icons dir."""
+    source = ASSETS_CURSORS / MERIDIAN_CURSOR_THEME_NAME
+    if not (source / "cursors" / "left_ptr").is_file():
+        return None
+    share = _private_dir(window_chrome.private_data_dir(config))
+    icons = _private_dir(share / "icons")
+    root = icons / MERIDIAN_CURSOR_THEME_NAME
+    if root.exists():
+        shutil.rmtree(root)
+    shutil.copytree(source, root, symlinks=True)
+    return icons
+
+
 def _write_dconf(config: Path, *, dark: bool, theme_name: str | None,
                  icon_theme_name: str | None, inter_font: bool,
                  env: Mapping[str, str], dconf: str,
@@ -335,6 +359,16 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
     except OSError as error:
         _warn(f"private GTK settings unavailable: {error}")
 
+    if prefers_meridian_cursor(base):
+        try:
+            icons_dir = _install_private_cursor_theme(config)
+        except OSError as error:
+            _warn(f"private Meridian cursor theme unavailable: {error}")
+            icons_dir = None
+        if icons_dir is not None:
+            values["XCURSOR_THEME"] = MERIDIAN_CURSOR_THEME_NAME
+            values["XCURSOR_PATH"] = f"{icons_dir}:{base.get('XCURSOR_PATH') or _DEFAULT_CURSOR_PATH}"
+
     host = luna_appearance.detect(which)
     if host.qt:
         values["QT_QPA_PLATFORMTHEME"] = "gtk3"
@@ -364,6 +398,7 @@ def checks(env: Mapping[str, str] | None = None,
     dark_ok = all((ASSETS_THEMES / window_chrome.MERIDIAN_DARK_THEME_NAME / p).is_file()
                   for p in ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css"))
     icons_ok = (ASSETS_ICONS / MERIDIAN_ICON_THEME_NAME / "index.theme").is_file()
+    cursor_ok = (ASSETS_CURSORS / MERIDIAN_CURSOR_THEME_NAME / "cursors" / "left_ptr").is_file()
     host = luna_appearance.detect(which)
     qt_note = (
         f"QT_QPA_PLATFORMTHEME=gtk3 via {', '.join(host.qt)} platform plugin(s); "
@@ -383,8 +418,10 @@ def checks(env: Mapping[str, str] | None = None,
          if host.dconf else "dconf-cli missing; GTK falls back to session settings.ini."),
         ("meridian_qt", "ok" if (host.qt or which("qt6ct")) else "optional",
          "Meridian Qt palette integration", qt_note),
-        ("meridian_cursor", "ok", "System cursor theme",
-         "Preserved untouched by Meridian (XCURSOR_THEME/XCURSOR_SIZE unmanaged)."),
+        ("meridian_cursor", "ok" if cursor_ok else "missing", "Meridian cursor theme",
+         "Original RiceBowl-Meridian-Cursors (session-private; XCURSOR_SIZE and the system theme are untouched; "
+         "opt out with \"cursor_theme\": false in meridian-appearance.json)."
+         if cursor_ok else "RiceBowl-Meridian-Cursors is missing."),
         ("meridian_icons", "ok" if icons_ok else "missing",
          "Meridian squircle icon theme (O-M3)",
          "RiceBowl-Meridian-Icons (inheriting Papirus/Adwaita) ready (session-private)."

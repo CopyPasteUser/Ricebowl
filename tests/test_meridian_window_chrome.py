@@ -150,7 +150,10 @@ class MeridianWindowChromeTests(unittest.TestCase):
             # Switching back to another rice restores the original env exactly.
             applied = meridian_appearance.environment(base_env, overrides)
             self.assertEqual(applied.get("GTK_THEME"), "RiceBowl-Meridian")
-            self.assertNotIn("XCURSOR_THEME", applied)
+            # Original Meridian cursors are session-private; the size stays the user's.
+            self.assertEqual(applied.get("XCURSOR_THEME"), "RiceBowl-Meridian-Cursors")
+            self.assertTrue(applied["XCURSOR_PATH"].startswith(str(config / "share/icons") + ":"))
+            self.assertTrue((config / "share/icons/RiceBowl-Meridian-Cursors/cursors/left_ptr").is_file())
             self.assertNotIn("XCURSOR_SIZE", applied)
             self.assertIn(meridian_appearance.BASE_KEY, applied)
             restored = meridian_appearance.environment(applied, {})

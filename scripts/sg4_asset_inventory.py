@@ -84,6 +84,12 @@ MERIDIAN_ASSETS_ORIGIN = (
     "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline "
     "Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); "
     "checked against the generator by tests/test_meridian_assets.py")
+MERIDIAN_CURSORS_PREFIX = "assets/cursors/RiceBowl-Meridian-Cursors/"
+MERIDIAN_CURSORS_GENERATOR = "scripts/gen_meridian_cursors.py"
+MERIDIAN_CURSORS_ORIGIN = (
+    "original, generated in-repo by scripts/gen_meridian_cursors.py (S6; plain geometry drawn with Pillow, "
+    "white fill/black outline/soft shadow; nothing traced from or copied out of any third-party or "
+    "proprietary cursor set; see PROVENANCE.md next to the theme)")
 MERIDIAN_WALLPAPERS = frozenset((
     "assets/wallpapers/meridian-day.jpg",
     "assets/wallpapers/meridian-night.jpg",
@@ -471,6 +477,10 @@ def classify(rel: str, root: Path, repro: dict[str, dict]) -> dict:
         info["declared_licence"] = LUNA_LABWC_THEME_LICENCE
         # PNG bytes vary across Pillow/zlib builds; reproduction is checked on pixels.
         generated_by, reproduces = LUNA_LABWC_THEME_GENERATOR, None
+    if rel.startswith(MERIDIAN_CURSORS_PREFIX):
+        info.update(category="cursor-theme", rices=["meridian (Wayland/labwc)"],
+                    origin=MERIDIAN_CURSORS_ORIGIN, declared_licence=MERIDIAN_ASSETS_LICENCE)
+        generated_by, reproduces = MERIDIAN_CURSORS_GENERATOR, None
     if rel in MERIDIAN_WALLPAPERS or rel.startswith(MERIDIAN_PREFIXES):
         info["origin"] = MERIDIAN_ASSETS_ORIGIN
         info["declared_licence"] = MERIDIAN_ASSETS_LICENCE
