@@ -152,6 +152,7 @@ window.ricespice-meridian .meridian-row { padding: 4px 0; }
 window.ricespice-meridian .meridian-row-label { font-size: 13px; font-weight: 500; }
 window.ricespice-meridian .meridian-row-sub { font-size: 11.5px; opacity: 0.68; }
 window.ricespice-meridian .meridian-row-value { font-size: 12.5px; opacity: 0.78; }
+window.ricespice-meridian .meridian-battery-percent { font-size: 28px; font-weight: 300; }
 window.ricespice-meridian .meridian-row-sep {
   min-height: 1px; margin: 6px 0; background-color: rgba(128,128,140,0.20);
 }

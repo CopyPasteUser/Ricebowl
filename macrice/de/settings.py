@@ -1848,6 +1848,8 @@ class RiceSpiceWindow:
             self._meridian_focus()
         elif name == "bluetooth":
             self._bluetooth()
+        elif name == "battery" and self.meridian:
+            self._meridian_battery()
         elif name in ("power", "battery"):
             self._power()
         elif name == "lockscreen":
@@ -4258,6 +4260,88 @@ class RiceSpiceWindow:
                                  lambda _result: self._state("Suspend requested"))
 
         self._button("Suspend computer…", confirm)
+
+    def _meridian_battery(self) -> None:
+        """Big Sur style Battery pane: level card first, then power mode, timers, lock/suspend."""
+        self._button("Refresh power state", lambda: self.show_page("battery"), sheet="above")
+        status = self._meridian_card("Battery")
+        mode = self._meridian_card("Power Mode")
+
+        def present(snapshot):
+            battery = snapshot["battery"]
+            if battery is None:
+                self._meridian_row(status, "No battery detected",
+                                   self.Gtk.Label(label=""),
+                                   subtitle="This computer runs on mains power only, or the "
+                                            "system does not report a battery.")
+            else:
+                percent = max(0, min(100, int(battery["percent"])))
+                big = self.Gtk.Label(label=f"{percent}%")
+                big.get_style_context().add_class("meridian-battery-percent")
+                self._meridian_row(status, battery["label"], big)
+                bar = self.Gtk.LevelBar()
+                bar.set_min_value(0)
+                bar.set_max_value(100)
+                bar.set_value(percent)
+                bar.set_margin_start(12)
+                bar.set_margin_end(12)
+                bar.set_margin_bottom(8)
+                bar.get_accessible().set_name(_("Battery level"))
+                status.pack_start(bar, False, False, 0)
+                note = self.Gtk.Label(
+                    label=_("Usage history is not recorded, so no graph is shown."), xalign=0.0)
+                note.get_style_context().add_class("meridian-row-sub")
+                note.set_margin_start(12)
+                note.set_margin_bottom(8)
+                status.pack_start(note, False, False, 0)
+            current, supported = snapshot["current"], snapshot["supported"]
+            if current not in supported:
+                self._meridian_row(mode, "Energy profile", self.Gtk.Label(label=""),
+                                   subtitle="No supported power-profile service is available.")
+            else:
+                combo = self.Gtk.ComboBoxText()
+                combo.get_accessible().set_name(_("Energy profile"))
+                for profile in supported:
+                    combo.append(profile, _(profile.replace("-", " ").title()))
+                combo.set_active_id(current)
+
+                def changed(widget):
+                    selected = widget.get_active_id()
+                    if selected is None or selected == current:
+                        return
+                    self._background(
+                        lambda: backend.set_power_profile(selected, expected=current),
+                        lambda _result: self.show_page("battery"))
+
+                combo.connect("changed", changed)
+                self._meridian_row(mode, "Energy profile", combo)
+            self._show_content()
+
+        self._background(backend.power_snapshot, present)
+        self._energy_policy()
+        actions = self._meridian_card("Lock or stand by now")
+        lock_btn = self.Gtk.Button(label=_("Lock Screen"))
+        lock_btn.connect("clicked", lambda _b: self._background(
+            lambda: backend.power_action("lock"),
+            lambda _result: self._state("Lock screen launched")))
+        self._meridian_row(actions, "Lock the current desktop", lock_btn)
+        suspend_btn = self.Gtk.Button(label=_("Sleep…"))
+
+        def confirm(_b):
+            if os.environ.get("RICEBOWL_DE_NESTED") == "1":
+                self._state("Suspend is disabled in nested preview")
+                return
+            dialog = self.Gtk.MessageDialog(
+                transient_for=self.window, modal=True, message_type=self.Gtk.MessageType.QUESTION,
+                buttons=self.Gtk.ButtonsType.YES_NO, text=_("Suspend this computer now?"))
+            response = dialog.run()
+            dialog.destroy()
+            if response == self.Gtk.ResponseType.YES:
+                self._background(lambda: backend.power_action("suspend"),
+                                 lambda _result: self._state("Suspend requested"))
+
+        suspend_btn.connect("clicked", confirm)
+        self._meridian_row(actions, "Put the computer to sleep", suspend_btn)
 
     def _taskbar(self):
         """Real Luna-only taskbar preferences and actual service deep links."""
