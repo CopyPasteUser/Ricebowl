@@ -686,7 +686,12 @@ pub struct HotCornersPrefs {
     pub top_right: CornerAction,
     pub bottom_left: CornerAction,
     pub bottom_right: CornerAction,
+    /// How long the pointer must rest in the corner before the action fires (0 = at once).
+    pub dwell_ms: u32,
 }
+
+/// Longest dwell the settings app offers; anything larger in the file is clamped.
+pub const MAX_HOT_CORNER_DWELL_MS: u32 = 2000;
 
 impl Default for HotCornersPrefs {
     fn default() -> Self {
@@ -696,6 +701,7 @@ impl Default for HotCornersPrefs {
             top_right: CornerAction::Off,
             bottom_left: CornerAction::Off,
             bottom_right: CornerAction::Off,
+            dwell_ms: 150,
         }
     }
 }
@@ -765,6 +771,7 @@ pub fn load_hot_corners_from(path: &Path) -> Option<HotCornersPrefs> {
     file.read_to_string(&mut raw).ok()?;
     let mut prefs: HotCornersPrefs = serde_json::from_str(&raw).ok()?;
     prefs.version = 1;
+    prefs.dwell_ms = prefs.dwell_ms.min(MAX_HOT_CORNER_DWELL_MS);
     Some(prefs)
 }
 
@@ -1021,6 +1028,24 @@ mod tests {
         assert_eq!(loaded.top_right, CornerAction::Off);
         assert_eq!(loaded.bottom_left, CornerAction::Lock);
         assert_eq!(loaded.bottom_right, CornerAction::Launchpad);
+        assert_eq!(loaded.dwell_ms, 150, "a file without dwell_ms keeps the default");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn hot_corner_dwell_is_clamped() {
+        let dir = env::temp_dir().join(format!("riceplate-s5-dwell-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("meridian-hot-corners.json");
+        std::fs::write(&path, r#"{"version":1,"dwell_ms":999999}"#).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let loaded = load_hot_corners_from(&path).expect("file must load");
+        assert_eq!(loaded.dwell_ms, MAX_HOT_CORNER_DWELL_MS);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1037,6 +1062,7 @@ mod tests {
             top_right: CornerAction::Off,
             bottom_left: CornerAction::Off,
             bottom_right: CornerAction::Lock,
+            dwell_ms: 400,
         };
         save_hot_corners_to(&path, &custom).unwrap();
         let loaded = load_hot_corners_from(&path).expect("reload");

@@ -448,6 +448,10 @@ def save_dock_prefs(prefs: Mapping[str, Any], env: Mapping[str, str] | None = No
     return cleaned
 
 
+HOT_CORNER_DEFAULT_DWELL_MS = 150
+HOT_CORNER_MAX_DWELL_MS = 2000
+
+
 def load_hot_corners(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Read Meridian Hot Corners (meridian-hot-corners.json), defaulting all corners to none."""
     defaults = {
@@ -456,6 +460,7 @@ def load_hot_corners(env: Mapping[str, str] | None = None) -> dict[str, Any]:
         "top_right": "none",
         "bottom_left": "none",
         "bottom_right": "none",
+        "dwell_ms": HOT_CORNER_DEFAULT_DWELL_MS,
     }
     cfg = _config_dir(env)
     if cfg is None:
@@ -463,6 +468,9 @@ def load_hot_corners(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     data = _read_private_json(cfg / "meridian-hot-corners.json")
     if not data or data.get("version") != 1:
         return defaults
+    dwell = data.get("dwell_ms")
+    if type(dwell) is int and 0 <= dwell <= HOT_CORNER_MAX_DWELL_MS:
+        defaults["dwell_ms"] = dwell
     for key in ("top_left", "top_right", "bottom_left", "bottom_right"):
         val = data.get(key)
         if val in HOT_CORNER_ACTIONS:
@@ -481,6 +489,10 @@ def save_hot_corners(corners: Mapping[str, Any], env: Mapping[str, str] | None =
         if val not in HOT_CORNER_ACTIONS:
             raise ValueError(f"Unsupported hot-corner action: {val}")
         cleaned[key] = val
+    dwell = corners.get("dwell_ms", HOT_CORNER_DEFAULT_DWELL_MS)
+    if type(dwell) is not int or not 0 <= dwell <= HOT_CORNER_MAX_DWELL_MS:
+        raise ValueError(f"Unsupported hot-corner dwell time: {dwell!r}")
+    cleaned["dwell_ms"] = dwell
     _write_private_json(cfg / "meridian-hot-corners.json", cleaned)
     return cleaned
 

@@ -1427,6 +1427,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         meridian_active_space: 0,
         hot_corners_prefs: meridian_windows::load_hot_corners(),
         hot_corner_layers: Vec::new(),
+        hot_corner_pending: None,
         control_center: None,
         control_center_focused: false,
         kbd_writer: None,
@@ -1981,12 +1982,20 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .paste_pending()
                 .then_some(Duration::from_millis(16)),
             app.dnd.reading().then_some(Duration::from_millis(16)),
+            app.hot_corner_pending
+                .map(|(at, _)| at.saturating_duration_since(Instant::now())),
         ]
         .into_iter()
         .flatten()
         .min()
         .unwrap_or_else(next_clock_timeout);
         event_loop.dispatch(Some(timeout), &mut app)?;
+        if let Some((at, action)) = app.hot_corner_pending {
+            if Instant::now() >= at {
+                app.hot_corner_pending = None;
+                app.trigger_hot_corner(action, &qh);
+            }
+        }
         if app.live_prefs_dirty {
             app.live_prefs_dirty = false;
             clock_format = luna_clock::load();
@@ -3064,6 +3073,8 @@ struct RicePlate {
     meridian_active_space: usize,
     hot_corners_prefs: meridian_windows::HotCornersPrefs,
     hot_corner_layers: Vec<MeridianHotCornerLayer>,
+    /// Corner the pointer entered and the instant its dwell time ends; cleared on Leave.
+    hot_corner_pending: Option<(Instant, meridian_windows::CornerAction)>,
     control_center: Option<MeridianControlCenterLayer>,
     control_center_focused: bool,
     kbd_writer: Option<luna_popups::VolumeWriter>,
@@ -7217,6 +7228,7 @@ impl RicePlate {
 
     fn sync_hot_corners(&mut self, qh: &QueueHandle<Self>) {
         self.hot_corner_layers.clear();
+        self.hot_corner_pending = None;
         if !self.recipe.has(Feature::MeridianMenubar) {
             return;
         }
@@ -26331,8 +26343,20 @@ impl RicePlate {
                 .find(|hc| hc.surface.wl_surface() == &event.surface)
                 .map(|hc| hc.action)
             {
-                if matches!(event.kind, PointerEventKind::Enter { .. }) {
-                    self.trigger_hot_corner(action, qh);
+                match event.kind {
+                    PointerEventKind::Enter { .. } => {
+                        let dwell = self.hot_corners_prefs.dwell_ms;
+                        if dwell == 0 {
+                            self.trigger_hot_corner(action, qh);
+                        } else {
+                            self.hot_corner_pending = Some((
+                                Instant::now() + Duration::from_millis(u64::from(dwell)),
+                                action,
+                            ));
+                        }
+                    }
+                    PointerEventKind::Leave { .. } => self.hot_corner_pending = None,
+                    _ => {}
                 }
                 continue;
             }

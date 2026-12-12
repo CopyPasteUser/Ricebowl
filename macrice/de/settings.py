@@ -28,6 +28,17 @@ from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
 
+HOT_CORNER_LABELS = (
+    ("none", "Off"),
+    ("mission-control", "Mission Control"),
+    ("launchpad", "Launchpad"),
+    ("show-desktop", "Desktop"),
+    ("lock-screen", "Lock Screen"),
+)
+HOT_CORNER_DWELLS = (
+    (0, "Immediately"), (150, "Short (0.15 s)"), (400, "Medium (0.4 s)"), (1000, "Long (1 s)"),
+)
+
 SECTIONS = (
     ("network", "Network", "NetworkManager connectivity and Wi-Fi radio"),
     ("audio", "Sound", "Audio devices and media playback"),
@@ -4956,15 +4967,55 @@ class RiceSpiceWindow:
             ("bottom_left", "Bottom Left"),
             ("bottom_right", "Bottom Right"),
         ):
-            val = self.Gtk.Label(label=str(corners.get(corner_key, "none")))
-            val.get_style_context().add_class("meridian-row-value")
-            self._meridian_row(hc_card, corner_label, val)
+            combo = self.Gtk.ComboBoxText()
+            combo.get_accessible().set_name(_(corner_label))
+            for action, action_label in HOT_CORNER_LABELS:
+                combo.append(action, _(action_label))
+            combo.set_active_id(corners.get(corner_key, "none"))
+
+            def corner_changed(widget, key=corner_key):
+                chosen = widget.get_active_id()
+                if chosen is None or chosen == corners.get(key):
+                    return
+                updated = {**corners, key: chosen}
+                self._background(
+                    lambda: meridian_settings.save_hot_corners(updated),
+                    lambda saved: (corners.update(saved),
+                                   self._state("Hot Corner saved")),
+                )
+
+            combo.connect("changed", corner_changed)
+            self._meridian_row(hc_card, corner_label, combo)
+        dwell = self.Gtk.ComboBoxText()
+        dwell.get_accessible().set_name(_("Hot Corner delay"))
+        for millis, dwell_label in HOT_CORNER_DWELLS:
+            dwell.append(str(millis), _(dwell_label))
+        dwell.set_active_id(str(corners.get("dwell_ms", 150)))
+
+        def dwell_changed(widget):
+            chosen = widget.get_active_id()
+            if chosen is None or int(chosen) == corners.get("dwell_ms"):
+                return
+            updated = {**corners, "dwell_ms": int(chosen)}
+            self._background(
+                lambda: meridian_settings.save_hot_corners(updated),
+                lambda saved: (corners.update(saved), self._state("Hot Corner delay saved")),
+            )
+
+        dwell.connect("changed", dwell_changed)
+        self._meridian_row(
+            hc_card, "Delay", dwell,
+            subtitle="How long the pointer must rest in the corner. A delay avoids "
+                     "accidental triggers. Holding a modifier key is not available: the "
+                     "shell cannot read the keyboard from a screen corner.")
         reset_btn = self.Gtk.Button(label=_("Reset Hot Corners to Off"))
         reset_btn.connect(
             "clicked",
             lambda _b: self._background(
                 lambda: meridian_settings.save_hot_corners(
-                    {k: "none" for k in ("top_left", "top_right", "bottom_left", "bottom_right")}
+                    {**{k: "none" for k in ("top_left", "top_right", "bottom_left",
+                                            "bottom_right")},
+                     "dwell_ms": corners.get("dwell_ms", 150)}
                 ),
                 lambda _r: (self._state("Hot Corners reset to off"), self.show_page("dock")),
             ),

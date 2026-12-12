@@ -211,6 +211,12 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
                 env=env,
             )
             self.assertEqual(meridian_settings.load_hot_corners(env=env), hc)
+            self.assertEqual(hc["dwell_ms"], 150)
+            hc = meridian_settings.save_hot_corners({**hc, "dwell_ms": 400}, env=env)
+            self.assertEqual(meridian_settings.load_hot_corners(env=env)["dwell_ms"], 400)
+            for bad in (-1, 2001, "400", 1.5, True):
+                with self.assertRaises(ValueError):
+                    meridian_settings.save_hot_corners({**hc, "dwell_ms": bad}, env=env)
             self.assertEqual(meridian_settings.save_appearance_mode("dark", env=env), "dark")
             self.assertEqual(meridian_settings.load_appearance_mode(env=env), "dark")
 
