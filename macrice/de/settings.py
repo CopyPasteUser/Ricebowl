@@ -3392,14 +3392,20 @@ class RiceSpiceWindow:
             def _draw_preview(widget, cr):
                 alloc = widget.get_allocation()
                 w, h = max(1, alloc.width), max(1, alloc.height)
-                # XP-inspired teal/blue backdrop frame
-                cr.set_source_rgb(0.23, 0.43, 0.65)
-                cr.rectangle(0, 0, w, h)
-                cr.fill()
-                cr.set_source_rgb(0.14, 0.27, 0.45)
-                cr.set_line_width(1.0)
-                cr.rectangle(0.5, 0.5, w - 1, h - 1)
-                cr.stroke()
+                if getattr(self, "meridian", False):
+                    # Big Sur: light neutral well with soft rounded monitor tiles.
+                    cr.set_source_rgb(0.90, 0.91, 0.94)
+                    cr.rectangle(0, 0, w, h)
+                    cr.fill()
+                else:
+                    # XP-inspired teal/blue backdrop frame
+                    cr.set_source_rgb(0.23, 0.43, 0.65)
+                    cr.rectangle(0, 0, w, h)
+                    cr.fill()
+                    cr.set_source_rgb(0.14, 0.27, 0.45)
+                    cr.set_line_width(1.0)
+                    cr.rectangle(0.5, 0.5, w - 1, h - 1)
+                    cr.stroke()
                 items = _preview_state()
                 if not items:
                     return False
@@ -3416,13 +3422,27 @@ class RiceSpiceWindow:
                 for name, px, py, lw, lh, sc, tr in items:
                     rx, ry = ox + px * ratio, oy + py * ratio
                     rw, rh = max(44.0, lw * ratio), max(28.0, lh * ratio)
-                    cr.set_source_rgb(0.95, 0.96, 0.99)
-                    cr.rectangle(rx, ry, rw, rh)
-                    cr.fill()
-                    cr.set_source_rgb(0.0, 0.33, 0.90)
-                    cr.set_line_width(2.0)
-                    cr.rectangle(rx + 1, ry + 1, rw - 2, rh - 2)
-                    cr.stroke()
+                    if getattr(self, "meridian", False):
+                        r = 8.0
+                        cr.new_sub_path()
+                        cr.arc(rx + rw - r, ry + r, r, -1.5708, 0)
+                        cr.arc(rx + rw - r, ry + rh - r, r, 0, 1.5708)
+                        cr.arc(rx + r, ry + rh - r, r, 1.5708, 3.1416)
+                        cr.arc(rx + r, ry + r, r, 3.1416, 4.7124)
+                        cr.close_path()
+                        cr.set_source_rgb(1.0, 1.0, 1.0)
+                        cr.fill_preserve()
+                        cr.set_source_rgb(0.17, 0.43, 0.95)
+                        cr.set_line_width(2.0)
+                        cr.stroke()
+                    else:
+                        cr.set_source_rgb(0.95, 0.96, 0.99)
+                        cr.rectangle(rx, ry, rw, rh)
+                        cr.fill()
+                        cr.set_source_rgb(0.0, 0.33, 0.90)
+                        cr.set_line_width(2.0)
+                        cr.rectangle(rx + 1, ry + 1, rw - 2, rh - 2)
+                        cr.stroke()
                     cr.set_source_rgb(0.08, 0.14, 0.24)
                     cr.select_font_face("Sans", 0, 1)
                     cr.set_font_size(11.0)
