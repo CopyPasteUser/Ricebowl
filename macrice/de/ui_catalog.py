@@ -25,7 +25,7 @@ from collections.abc import Mapping
 _SAME = frozenset({
     "Bluetooth", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
-    "Input", "Audio", "Display", "Desktop", "Position", "Name", "Orange", "Mission Control", "Launchpad", "Balance", "Internet & System", "Updates", "E-Mail", "Sound", "Pause", "IBus",
+    "Input", "Audio", "Display", "Desktop", "Position", "Name", "Orange", "Night Shift", "Mission Control", "Launchpad", "Balance", "Internet & System", "Updates", "E-Mail", "Sound", "Pause", "IBus",
     "Ethernet", "VPN", "WireGuard", "Hardware", "Dock", "System", "Trackpad", "Kernel", "Linux",
     "Launchpad", "Mission Control",
 })
@@ -1105,6 +1105,31 @@ GERMAN: dict[str, str] = {
     "Light and dark variants that switch with the appearance are not available yet. Pick the matching wallpaper by hand.": "Helle und dunkle Varianten, die mit dem Erscheinungsbild wechseln, gibt es noch nicht. Wähle den passenden Hintergrund von Hand.",
     "Sound Effects": "Soundeffekte",
     "Alert volume": "Hinweiston-Lautstärke",
+    "Schedule": "Zeitplan",
+    "Times": "Zeiten",
+    "Location": "Standort",
+    "Warmth": "Wärme",
+    "Night Shift unavailable": "Night Shift nicht verfügbar",
+    "Night Shift schedule": "Night-Shift-Zeitplan",
+    "On until turned off": "An, bis es ausgeschaltet wird",
+    "Custom schedule": "Eigener Zeitplan",
+    "Sunset to sunrise": "Sonnenuntergang bis Sonnenaufgang",
+    "Warms the screen colour in the evening to reduce blue light.":
+        "Macht die Bildschirmfarbe abends wärmer, um Blaulicht zu verringern.",
+    "From": "Von",
+    "To": "Bis",
+    "Warm from the first time until the second (24 h).": "Warm ab der ersten Zeit bis zur zweiten (24 h).",
+    "Latitude": "Breitengrad",
+    "Longitude": "Längengrad",
+    "Needed for sunset and sunrise. Typed in by you, never looked up.":
+        "Für Sonnenuntergang und -aufgang nötig. Von dir eingegeben, nie automatisch ermittelt.",
+    "Less warm to more warm.": "Weniger warm bis wärmer.",
+    "Install wlsunset or gammastep to change the screen colour.":
+        "wlsunset oder gammastep installieren, um die Bildschirmfarbe zu ändern.",
+    "Latitude and longitude must be numbers": "Breiten- und Längengrad müssen Zahlen sein",
+    "Night Shift is on": "Night Shift ist an",
+    "Night Shift is off": "Night Shift ist aus",
+    "Apply Night Shift": "Night Shift anwenden",
     "Play alert sound": "Hinweiston abspielen",
     "Sound effects": "Soundeffekte",
     "Startup, Trash and notification sounds are not wired yet and not listed.":

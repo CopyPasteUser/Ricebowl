@@ -16,7 +16,9 @@ use crate::{
     brightness,
     luna_notifications::{self, Dnd},
     media_keys::{NowPlaying, Playback},
-    menu_chrome, raster,
+    menu_chrome,
+    night_shift::NightShift,
+    raster,
     recipe::{ColorScheme, PanelStyle},
     system_status::{Audio, BluetoothRadio, Sink, SinkList, SystemStatus, WifiRadio},
     text_render::{draw_rice_text, rice_text_width},
@@ -34,6 +36,7 @@ const SOUND_BASE_H: i32 = 76;
 const SINK_ROW_H: i32 = 20;
 const MAX_CC_SINKS: usize = 3;
 const NOW_PLAYING_H: i32 = 64;
+const NIGHT_H: i32 = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
@@ -65,6 +68,8 @@ pub struct ControlCenterState {
     pub dnd: luna_notifications::State,
     pub dnd_busy: bool,
     pub dnd_error: Option<&'static str>,
+    pub night: NightShift,
+    pub night_busy: bool,
     pub display_brightness: Option<u16>,
     pub display_override: Option<u16>,
     pub display_error: bool,
@@ -94,6 +99,8 @@ impl ControlCenterState {
             dnd: luna_notifications::State::Loading,
             dnd_busy: false,
             dnd_error: None,
+            night: NightShift::Loading,
+            night_busy: false,
             display_brightness,
             display_override: None,
             display_error: false,
@@ -154,6 +161,7 @@ pub enum Hit {
     BtList,
     FocusToggle,
     DarkModeToggle,
+    NightShiftToggle,
     DisplaySlider(u16),
     SoundSlider(u16),
     SoundMute,
@@ -176,6 +184,7 @@ pub struct Layout {
     pub bt_icon: Rect,
     pub focus_card: Rect,
     pub dark_card: Rect,
+    pub night_card: Rect,
     pub display_card: Option<Rect>,
     pub display_track: Option<Rect>,
     pub sound_card: Rect,
@@ -204,6 +213,8 @@ impl Layout {
         let focus_card = Rect::new(rx, y, HALF_W, small_h);
         let dark_card = Rect::new(rx, y + small_h + GAP, HALF_W, small_h);
         y += TOP_BLOCK_H + GAP;
+        let night_card = Rect::new(PAD, y, INNER_W, NIGHT_H);
+        y += NIGHT_H + GAP;
 
         let (display_card, display_track) = if state.has_display_slider() {
             let card = Rect::new(PAD, y, INNER_W, SLIDER_CARD_H);
@@ -266,6 +277,7 @@ impl Layout {
             bt_icon,
             focus_card,
             dark_card,
+            night_card,
             display_card,
             display_track,
             sound_card,
@@ -319,6 +331,9 @@ impl Layout {
         if self.dark_card.contains(x, y) {
             return Some(Hit::DarkModeToggle);
         }
+        if self.night_card.contains(x, y) {
+            return Some(Hit::NightShiftToggle);
+        }
         if let Some(track) = self.display_track {
             if track.contains(x, y) {
                 return Some(Hit::DisplaySlider(Self::slider_percent(
@@ -368,6 +383,7 @@ impl Layout {
             Hit::BtList,
             Hit::FocusToggle,
             Hit::DarkModeToggle,
+            Hit::NightShiftToggle,
         ];
         if self.display_track.is_some() {
             order.push(Hit::DisplaySlider(0));
@@ -572,6 +588,34 @@ pub fn paint(
         is_dark,
         true,
         false,
+        style,
+        c,
+        false,
+    );
+
+    // 3b. Night Shift tile: real state from the Python backend, never assumed.
+    draw_card(canvas, w, h, layout.night_card, c);
+    let (night_on, night_avail, night_sub, night_err) = if state.night_busy {
+        (false, true, t("Applying..."), false)
+    } else {
+        match state.night {
+            NightShift::Loading => (false, false, t("Loading..."), false),
+            NightShift::Unavailable => (false, false, t("Unavailable"), false),
+            NightShift::Failed => (false, true, t("Failed"), true),
+            NightShift::On => (true, true, t("On"), false),
+            NightShift::Off => (false, true, t("Off"), false),
+        }
+    };
+    draw_small_tile(
+        canvas,
+        w,
+        h,
+        layout.night_card,
+        t("Night Shift"),
+        night_sub,
+        night_on,
+        night_avail,
+        night_err,
         style,
         c,
         false,

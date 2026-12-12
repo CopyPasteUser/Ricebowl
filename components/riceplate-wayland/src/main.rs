@@ -71,6 +71,7 @@ mod native_clipboard;
 mod native_ime;
 mod native_menu;
 mod native_shaping;
+mod night_shift;
 mod osd;
 mod output_handoff;
 mod output_watch;
@@ -169,6 +170,8 @@ enum StatusEvent {
     },
     /// A Fn key (mic mute, media, Bluetooth) finished; shows its notice.
     Key(media_keys::Outcome),
+    /// S9.2 Control Center: Night Shift read or toggled by the Python backend.
+    NightShift(night_shift::NightShift),
     /// M6 Control Center: active MPRIS metadata read (None = hide Now Playing).
     NowPlaying(Option<media_keys::NowPlaying>),
     /// M6 Control Center: keyboard backlight slider write finished.
@@ -1719,6 +1722,14 @@ fn main() -> Result<(), Box<dyn Error>> {
                         }
                         StatusEvent::Notifications { state, error } => {
                             app.apply_notifications(state, error);
+                            return;
+                        }
+                        StatusEvent::NightShift(state) => {
+                            if let Some(cc) = app.control_center.as_mut() {
+                                cc.state.night = state;
+                                cc.state.night_busy = false;
+                            }
+                            app.redraw_control_center();
                             return;
                         }
                         StatusEvent::Key(outcome) => {
@@ -7351,6 +7362,12 @@ impl RicePlate {
                     error: None,
                 });
             });
+            let s4 = sender.clone();
+            std::thread::spawn(move || {
+                let _ = s4.send(StatusEvent::NightShift(night_shift::read(
+                    ricebowl_cli_program(),
+                )));
+            });
             let s3 = sender.clone();
             std::thread::spawn(move || {
                 let _ = s3.send(StatusEvent::NowPlaying(media_keys::read_now_playing()));
@@ -7473,6 +7490,30 @@ impl RicePlate {
         self.redraw_control_center();
     }
 
+    fn toggle_night_shift_from_cc(&mut self) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        let Some(cc) = self.control_center.as_mut() else {
+            return;
+        };
+        if cc.state.night_busy
+            || matches!(
+                cc.state.night,
+                night_shift::NightShift::Loading | night_shift::NightShift::Unavailable
+            )
+        {
+            return;
+        }
+        cc.state.night_busy = true;
+        self.redraw_control_center();
+        std::thread::spawn(move || {
+            let _ = sender.send(StatusEvent::NightShift(night_shift::toggle(
+                ricebowl_cli_program(),
+            )));
+        });
+    }
+
     fn toggle_dnd_from_cc(&mut self) {
         let Some(sender) = self.status_sender.clone() else {
             return;
@@ -7588,6 +7629,7 @@ impl RicePlate {
             }
             Hit::FocusToggle => self.toggle_dnd_from_cc(),
             Hit::DarkModeToggle => self.toggle_meridian_dark_mode(qh),
+            Hit::NightShiftToggle => self.toggle_night_shift_from_cc(),
             Hit::DisplaySlider(level) => {
                 if let Some(cc) = self.control_center.as_mut() {
                     cc.state.dragging_display = true;

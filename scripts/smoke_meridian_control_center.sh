@@ -273,15 +273,17 @@ done
 click --move-only 512 384
 sleep 0.15
 capture "$WORK/cc-full.png"
-assert_region_changed "$WORK/base.png" "$WORK/cc-full.png" 700 30 1016 460 "control-center-open-full"
+assert_region_changed "$WORK/base.png" "$WORK/cc-full.png" 700 30 1016 560 "control-center-open-full"
 if [ -n "$CAPTURE_DIR" ]; then
     mkdir -p "$CAPTURE_DIR"
     cp "$WORK/cc-full.png" "$CAPTURE_DIR/meridian-control-center.png"
 fi
 
 # Sheet origin: left = 1024 - 8 - 316 = 700, top = 24 + 6 = 30.
+# The Night Shift row (50 + 10 gap) sits under the top block, so every card below is 60 px lower than
+# the y values worked out in the comments that follow.
 # 1. Display slider track: card y = 12 + 112 + 10 = 134, track y = 134 + 32 = 166 -> screen y = 30 + 176 = 206
-click 920 206
+click 920 266
 sleep 0.45
 grep -q "brightnessctl --class=backlight set" "$WORK/calls.log" || {
     echo "Expected Display slider to invoke brightnessctl --class=backlight" >&2
@@ -291,7 +293,7 @@ grep -q "brightnessctl --class=backlight set" "$WORK/calls.log" || {
 echo "OK display-brightness-slider"
 
 # 2. Sound slider track: card y = 134 + 62 + 10 = 206, track y = 206 + 32 = 238 -> screen y = 30 + 248 = 278
-click 910 278
+click 910 338
 sleep 0.45
 grep -q "wpctl set-volume @DEFAULT_AUDIO_SINK@" "$WORK/calls.log" || {
     echo "Expected Sound slider to invoke wpctl set-volume" >&2
@@ -302,7 +304,7 @@ echo "OK sound-volume-slider"
 
 # 3. Keyboard Brightness slider: sound_h = 76 + 2*20 + 6 = 122 -> kbd card y = 206 + 122 + 10 = 338,
 #    track y = 338 + 32 = 370 -> screen y = 30 + 380 = 410
-click 920 410
+click 920 470
 sleep 0.45
 grep -q "brightnessctl --class=leds --device=tpacpi::kbd_backlight set" "$WORK/calls.log" || {
     echo "Expected Keyboard Brightness slider to invoke brightnessctl --class=leds" >&2
@@ -313,7 +315,7 @@ echo "OK kbd-brightness-slider"
 
 # 4. Now Playing Play/Pause button: media card y = 338 + 62 + 10 = 410,
 #    play btn x = 700 + 12 + 292 - 62 + 12 = 954, y = 30 + 410 + 32 = 472
-click 954 472
+click 954 532
 sleep 0.45
 grep -q "playerctl play-pause" "$WORK/calls.log" || {
     echo "Expected Now Playing Play/Pause to invoke playerctl play-pause" >&2
@@ -331,7 +333,7 @@ grep -q '"mode":"dark"' "$WORK/config/ricebowl/meridian-appearance.json" || {
     exit 1
 }
 capture "$WORK/cc-dark.png"
-assert_region_changed "$WORK/cc-full.png" "$WORK/cc-dark.png" 700 30 1016 460 "control-center-dark-mode-live"
+assert_region_changed "$WORK/cc-full.png" "$WORK/cc-dark.png" 700 30 1016 560 "control-center-dark-mode-live"
 
 # 6. Restart WITHOUT backlight, keyboard backlight, or playerctl -> optional cards hidden!
 kill "$PANEL_PID" 2>/dev/null || true

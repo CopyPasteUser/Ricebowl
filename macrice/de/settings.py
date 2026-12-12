@@ -20,7 +20,7 @@ from macrice.riceware import media
 
 from . import settings_instance
 from . import touch_settings
-from . import audio_devices, system_sounds, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
+from . import audio_devices, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog
@@ -4130,9 +4130,14 @@ class RiceSpiceWindow:
 
                 self._button("Try settings on " + output.name, try_change, primary=True)
 
-            self._text("Night Light", css="ricespice-section")
+            if self.meridian:
+                self._meridian_night_shift()
+            else:
+                self._text("Night Light", css="ricespice-section")
             nl = daily_tools.night_light_status()
-            if not nl["available"]:
+            if self.meridian:
+                pass
+            elif not nl["available"]:
                 self._text("Install wlsunset or gammastep to enable Night Light.",
                            css="ricespice-note")
             else:
@@ -5194,6 +5199,96 @@ class RiceSpiceWindow:
             control.set_valign(self.Gtk.Align.CENTER)
             row.pack_end(control, False, False, 0)
         card.pack_start(row, False, False, 0)
+
+    def _meridian_night_shift(self) -> None:
+        """Night Shift card: mode, schedule, warmth. Real gamma control or an honest error."""
+        Gtk = self.Gtk
+        card = self._meridian_card("Night Shift")
+        status = daily_tools.night_light_status()
+        try:
+            saved = night_shift.load()
+        except Exception as exc:  # noqa: BLE001
+            self._meridian_row(card, "Night Shift unavailable", None, subtitle=str(exc))
+            return
+        if not status["available"]:
+            self._meridian_row(card, "Night Shift unavailable", None,
+                               subtitle="Install wlsunset or gammastep to change the screen colour.")
+            return
+        mode = Gtk.ComboBoxText()
+        mode.get_accessible().set_name(_("Night Shift schedule"))
+        for ident, label in (("off", "Off"), ("on", "On until turned off"),
+                             ("custom", "Custom schedule"), ("sun", "Sunset to sunrise")):
+            mode.append(ident, _(label))
+        mode.set_active_id(saved["mode"])
+        self._meridian_row(card, "Schedule", mode,
+                           subtitle="Warms the screen colour in the evening to reduce blue light.")
+        time_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        fields = {}
+        for key, label in (("from", "From"), ("to", "To")):
+            time_box.pack_start(Gtk.Label(label=_(label)), False, False, 0)
+            entry = Gtk.Entry()
+            entry.set_width_chars(6)
+            entry.set_max_length(5)
+            entry.set_text(saved[key])
+            entry.get_accessible().set_name(_(label) + " (HH:MM)")
+            time_box.pack_start(entry, False, False, 0)
+            fields[key] = entry
+        self._meridian_row(card, "Times", time_box, subtitle="Warm from the first time until the second (24 h).")
+        place = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        for key, label in (("lat", "Latitude"), ("lon", "Longitude")):
+            place.pack_start(Gtk.Label(label=_(label)), False, False, 0)
+            entry = Gtk.Entry()
+            entry.set_width_chars(8)
+            entry.set_text("" if saved[key] is None else f"{saved[key]:g}")
+            entry.get_accessible().set_name(_(label))
+            place.pack_start(entry, False, False, 0)
+            fields[key] = entry
+        self._meridian_row(card, "Location", place,
+                           subtitle="Needed for sunset and sunrise. Typed in by you, never looked up.")
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
+        scale.set_size_request(220, -1)
+        scale.set_draw_value(False)
+        low, high = daily_tools.NIGHT_SHIFT_MIN_K, daily_tools.NIGHT_SHIFT_MAX_K
+        scale.set_value(round((high - saved["temp_k"]) * 100 / (high - low)))
+        scale.get_accessible().set_name(_("Warmth"))
+        self._meridian_row(card, "Warmth", scale, subtitle="Less warm to more warm.")
+
+        def sync(_widget=None):
+            current = mode.get_active_id()
+            for key in ("from", "to"):
+                fields[key].set_sensitive(current == "custom")
+            for key in ("lat", "lon"):
+                fields[key].set_sensitive(current == "sun")
+
+        mode.connect("changed", sync)
+        sync()
+
+        def number(entry):
+            text = entry.get_text().strip().replace(",", ".")
+            return float(text) if text else None
+
+        def apply_night_shift(_widget=None):
+            chosen = mode.get_active_id() or "off"
+            try:
+                changes = {"mode": chosen,
+                           "temp_k": round(high - scale.get_value() * (high - low) / 100, -2),
+                           "from": fields["from"].get_text().strip(),
+                           "to": fields["to"].get_text().strip(),
+                           "lat": number(fields["lat"]), "lon": number(fields["lon"])}
+                changes["temp_k"] = int(changes["temp_k"])
+            except ValueError:
+                self._state("Latitude and longitude must be numbers")
+                return
+
+            def work():
+                settings = night_shift.save(changes)
+                return night_shift.apply(settings)
+
+            self._background(work, lambda result: self._state(
+                str(result) if isinstance(result, Exception) else
+                ("Night Shift is on" if result.get("active") else "Night Shift is off")))
+
+        self._button("Apply Night Shift", apply_night_shift, parent=card)
 
     def _meridian_wallpaper(self) -> None:
         card = self._meridian_card("Appearance")

@@ -84,7 +84,7 @@ def parser() -> argparse.ArgumentParser:
         "audio-devices", "audio-default",
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
-        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "power",
+        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "night-shift", "night-shift-toggle", "power",
         "support-bundle", "energy", "battery-watch", "screenshot", "drive-watch", "drive-eject", "computer", "keyboard", "helper"))
     de.add_argument("--drive-path", metavar="OBJECT_PATH",
                     help="de drive-eject: udisks2 block device object path to unmount and eject")
@@ -789,6 +789,11 @@ def main(argv: list[str] | None = None) -> int:
                 if args.json or args.nested or args.recipe or args.panel != "waybar":
                     raise ValueError("de shell does not accept --json, --nested, --recipe or --panel")
                 from .de.session import shell
+                if os.environ.get("RICEBOWL_DE_NESTED") != "1":
+                    # S9.2: restore a saved Night Shift schedule off the critical path.
+                    import threading
+                    from .de import night_shift
+                    threading.Thread(target=night_shift.restore_at_login, daemon=True).start()
                 return shell()
             if args.action == "catalog":
                 if args.nested or args.recipe or args.panel != "waybar":
@@ -982,6 +987,21 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"Captured Wayland {report['mode']}: {report['path']} "
                               f"({report['width']}x{report['height']})")
                     print("The screenshot may contain private screen data")
+                return 0
+            if args.action in ("night-shift", "night-shift-toggle"):
+                if args.nested or args.recipe or args.panel != "waybar" or args.json:
+                    raise ValueError("de night-shift takes no other options")
+                from .de import night_shift
+                try:
+                    if args.action == "night-shift-toggle":
+                        night_shift.toggle()
+                except RuntimeError as exc:
+                    print(f"RiceBowl: Night Shift: {exc}", file=sys.stderr)
+                    return 2
+                saved = night_shift.load()
+                from .de import daily_tools
+                print(f"Night Shift: {'on' if night_shift.active() else 'off'}; "
+                      f"saved schedule: {saved['mode']}; backend: {daily_tools.night_light_backend() or 'none'}")
                 return 0
             if args.action in ("luna-sounds", "luna-sounds-on", "luna-sounds-off"):
                 if args.nested or args.recipe or args.panel != "waybar" or args.json:

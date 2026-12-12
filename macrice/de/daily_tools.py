@@ -68,10 +68,45 @@ def night_light_status() -> dict[str, Any]:
     }
 
 
-def set_night_light(enabled: bool, temp_k: int = 4200) -> dict[str, Any]:
-    temp_k = int(temp_k)
-    if temp_k not in NIGHT_LIGHT_TEMPS:
-        raise ValueError("Unsupported Night Light color temperature")
+NIGHT_SHIFT_MIN_K = 2700
+NIGHT_SHIFT_MAX_K = 5500
+NIGHT_SHIFT_DAY_K = 6500
+_GAMMA_UNSUPPORTED = "Zero outputs support gamma adjustment"
+
+
+def night_light_argv(backend: str, binary: str, temp_k: int, schedule: dict[str, Any] | None,
+                     config_path: Path | None = None) -> list[str]:
+    """Fixed argv for ``backend``; ``schedule`` is None (always on), custom times or sun based.
+
+    ``schedule`` is ``{"mode": "custom", "from": "HH:MM", "to": "HH:MM"}`` (warm from ``from``
+    until ``to``) or ``{"mode": "sun", "lat": float, "lon": float}``. The values must already be
+    validated by the caller (``night_shift.py``); nothing here is built from free text.
+    """
+    if schedule is None:
+        if backend == "wlsunset":
+            return [binary, "-T", str(temp_k + 1), "-t", str(temp_k)]
+        return [binary, "-O", str(temp_k)]
+    if schedule["mode"] == "custom":
+        if backend == "wlsunset":
+            return [binary, "-S", schedule["to"], "-s", schedule["from"], "-d", "1800",
+                    "-t", str(temp_k), "-T", str(NIGHT_SHIFT_DAY_K)]
+        if config_path is None:
+            raise ValueError("gammastep needs a configuration file for custom times")
+        return [binary, "-c", str(config_path)]
+    if backend == "wlsunset":
+        return [binary, "-l", f"{schedule['lat']:.4f}", "-L", f"{schedule['lon']:.4f}",
+                "-t", str(temp_k), "-T", str(NIGHT_SHIFT_DAY_K)]
+    return [binary, "-l", f"{schedule['lat']:.4f}:{schedule['lon']:.4f}",
+            "-t", f"{NIGHT_SHIFT_DAY_K}:{temp_k}"]
+
+
+def _gammastep_config(temp_k: int, schedule: dict[str, Any]) -> str:
+    return ("[general]\n"
+            f"temp-day={NIGHT_SHIFT_DAY_K}\ntemp-night={temp_k}\nfade=1\n"
+            f"dawn-time={schedule['to']}\ndusk-time={schedule['from']}\n")
+
+
+def stop_night_light() -> None:
     rec = _read_night_light_record()
     pid_file = _night_light_pid_file()
     if rec is not None:
@@ -79,9 +114,22 @@ def set_night_light(enabled: bool, temp_k: int = 4200) -> dict[str, Any]:
             os.kill(rec["pid"], signal.SIGTERM)
         except OSError:
             pass
-        if pid_file is not None:
-            pid_file.unlink(missing_ok=True)
+    if pid_file is not None:
+        pid_file.unlink(missing_ok=True)
+    if rec is not None:
         time.sleep(0.1)
+
+
+def set_night_light(enabled: bool, temp_k: int = 4200,
+                    schedule: dict[str, Any] | None = None) -> dict[str, Any]:
+    temp_k = int(temp_k)
+    if schedule is None:
+        if temp_k not in NIGHT_LIGHT_TEMPS:
+            raise ValueError("Unsupported Night Light color temperature")
+    elif not NIGHT_SHIFT_MIN_K <= temp_k <= NIGHT_SHIFT_MAX_K:
+        raise ValueError("Unsupported Night Light color temperature")
+    pid_file = _night_light_pid_file()
+    stop_night_light()
     if not enabled:
         return night_light_status()
     backend = night_light_backend()
@@ -90,16 +138,42 @@ def set_night_light(enabled: bool, temp_k: int = 4200) -> dict[str, Any]:
     binary = shutil.which(backend)
     if not binary:
         raise RuntimeError("Install wlsunset or gammastep to use Night Light")
-    if backend == "wlsunset":
-        argv = [binary, "-T", str(temp_k + 1), "-t", str(temp_k)]
-    else:
-        argv = [binary, "-O", str(temp_k)]
+    config_path = None
+    if schedule is not None and schedule["mode"] == "custom" and backend == "gammastep":
+        runtime = pid_file.parent if pid_file is not None else None
+        if runtime is None:
+            raise RuntimeError("No runtime directory for the Night Light configuration")
+        config_path = runtime / "ricebowl-gammastep.conf"
+        config_path.write_text(_gammastep_config(temp_k, schedule), encoding="utf-8")
+        config_path.chmod(0o600)
+    argv = night_light_argv(backend, binary, temp_k, schedule, config_path)
+    log_path = pid_file.with_name("ricebowl-nightlight.log") if pid_file is not None else None
     try:
-        proc = subprocess.Popen(
-            argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, start_new_session=True)
+        log = open(log_path, "w", encoding="utf-8") if log_path is not None else subprocess.DEVNULL
+        try:
+            proc = subprocess.Popen(
+                argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=log, start_new_session=True)
+        finally:
+            if log is not subprocess.DEVNULL:
+                log.close()
     except OSError as exc:
         raise RuntimeError("Could not start Night Light") from exc
+    if log_path is not None:
+        # gammastep keeps running when no output supports gamma; look at what it said.
+        time.sleep(0.8)
+        try:
+            said = log_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            said = ""
+        if proc.poll() is not None or _GAMMA_UNSUPPORTED in said:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+            raise RuntimeError(
+                "The compositor does not support gamma control, Night Light cannot change the screen colour"
+                if _GAMMA_UNSUPPORTED in said else "Night Light stopped right after it started")
     if pid_file is not None:
         pid_file.write_text(
             json.dumps({"pid": proc.pid, "backend": backend, "temp_k": temp_k}),

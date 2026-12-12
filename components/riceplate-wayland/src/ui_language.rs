@@ -299,6 +299,7 @@ fn german_table() -> &'static HashMap<&'static str, &'static str> {
 /// Words that are the same in German; a catalog entry may repeat them.
 pub const SAME_IN_GERMAN: &[&str] = &[
     "Bluetooth",
+    "Night Shift",
     "Name",
     "&Name",
     "Internet",
@@ -1138,6 +1139,7 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Wi-Fi", "WLAN"),
     ("Focus", "Fokus"),
     ("Dark Mode", "Dunkelmodus"),
+    ("Night Shift", "Night Shift"),
     ("Light Mode", "Hellmodus"),
     ("Sound", "Ton"),
     ("Keyboard Brightness", "Tastaturhelligkeit"),
@@ -1450,6 +1452,7 @@ mod tests {
     /// remember to add it to a list. Reasons are per file:
     const REVIEWED_NO_UI_TEXT: &[(&str, &str)] = &[
         ("ui_language.rs", "the catalog itself"),
+        ("night_shift.rs", "parses the fixed English status line printed by the Python CLI; no UI text"),
         ("recipe.rs", "recipe validation errors go to stderr / `de` CLI, never a shell surface"),
         ("luna_desktop_ipc.rs", "socket/directory safety errors for the local IPC"),
         ("menu_pins.rs", "private-file safety errors written to stderr"),
