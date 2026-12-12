@@ -160,14 +160,14 @@ class MeridianM8RiceFieldTests(unittest.TestCase):
 
 
 class MeridianM8SystemSettingsTests(unittest.TestCase):
-    def test_all_15_sidebar_sections_and_search_en_de(self):
+    def test_all_17_sidebar_sections_and_search_en_de(self):
         keys = [k for k, _, _ in meridian_settings.MERIDIAN_SECTIONS]
         self.assertEqual(
             keys,
             [
                 "wifi", "bluetooth", "network", "notifications", "sound", "focus",
-                "displays", "wallpaper", "battery", "lockscreen", "keyboard",
-                "trackpad", "timezone", "dock", "about",
+                "displays", "wallpaper", "battery", "lockscreen", "users", "keyboard",
+                "trackpad", "region", "timezone", "dock", "about",
             ],
         )
         self.assertIn("focus", meridian_settings.meridian_search_matches("nicht stören", lang="de"))

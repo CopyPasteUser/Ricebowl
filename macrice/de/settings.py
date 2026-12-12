@@ -1854,6 +1854,8 @@ class RiceSpiceWindow:
         elif name == "timezone":
             self._timezone()
         elif name == "region":
+            if self.meridian:
+                self._meridian_clock_format()
             self._region()
         elif name == "users":
             self._users()
@@ -4228,6 +4230,36 @@ class RiceSpiceWindow:
             self._state(f"Rice selection unavailable: {exc}")
 
     # ---- Meridian System Settings pages (M8-3, real shared backends) --------
+
+    def _meridian_clock_format(self) -> None:
+        """Menu bar clock: 24-hour or 12-hour (read live by the shell from luna-panel.json)."""
+        self._text("Time format", css="ricespice-section")
+        try:
+            current = luna_panel_settings.load()
+        except luna_panel_settings.LunaPanelError as exc:
+            self._text(f"Clock preferences unavailable: {exc}", css="ricespice-note")
+            return
+        saved = current["clock_format"]
+        self._text("Shown in the menu bar clock and applied as soon as you choose it. "
+                   "The first day of the week is not configurable yet.", css="ricespice-note")
+        row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        group = None
+        for fmt, label in (("24h", _("24-hour  ·  14:05")), ("12h", _("12-hour  ·  2:05 PM"))):
+            button = self.Gtk.RadioButton.new_with_label_from_widget(group, label)
+            group = group or button
+            button.set_active(fmt == saved)
+            button.get_accessible().set_name(f"Clock format {fmt}")
+
+            def chosen(widget, fmt=fmt):
+                if not widget.get_active() or fmt == saved:
+                    return
+                self._background(
+                    lambda: luna_panel_settings.save({"clock_format": fmt}, expected=current),
+                    lambda _saved: self.show_page("region"))
+
+            button.connect("toggled", chosen)
+            row.pack_start(button, False, False, 0)
+        self.content.pack_start(row, False, False, 0)
 
     def _meridian_search_changed(self, entry) -> None:
         text = entry.get_text().strip()

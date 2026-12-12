@@ -30,8 +30,10 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("wallpaper", "Wallpaper", "Light/Dark appearance and desktop wallpaper"),
     ("battery", "Battery", "Power mode, lid behavior, and display sleep"),
     ("lockscreen", "Lock Screen", "Screen lock timeout and lock security"),
+    ("users", "Users & Groups", "Account details, groups and password"),
     ("keyboard", "Keyboard", "Key repeat, layouts, and Meridian shortcuts"),
     ("trackpad", "Trackpad", "Pointer speed, tap-to-click, and natural scrolling"),
+    ("region", "Language & Region", "Display language, formats, time format and first weekday"),
     ("timezone", "Date & Time", "Clock, timezone, and automatic time sync"),
     ("dock", "Dock & Menu Bar", "Dock size, edge, magnification, auto-hide, and Hot Corners"),
     ("about", "General · About", "Hardware, operating system, and RiceBowl version"),
@@ -39,9 +41,9 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
 
 # Big Sur "Show All" grid: rows of panes, in order. Every key is a section above.
 MERIDIAN_HOME_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen")),
+    ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen", "region")),
     ("Hardware", ("displays", "sound", "battery", "keyboard", "trackpad", "bluetooth")),
-    ("Internet & System", ("wifi", "network", "timezone", "about")),
+    ("Internet & System", ("wifi", "network", "users", "timezone", "about")),
 )
 
 HOME_PAGE = "home"
@@ -53,9 +55,7 @@ PAGE_ALIASES: dict[str, str] = {
     "appearance": "wallpaper",
     "taskbar": "dock",
     "keybinds": "keyboard",
-    "region": "keyboard",
     "accessibility": "displays",
-    "users": "about",
     "updates": "about",
     "printers": "network",
     "defaults": "about",
@@ -77,6 +77,8 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
     "trackpad": ("touchpad", "mouse", "pointer", "scroll", "tap"),
     "timezone": ("clock", "time", "date", "ntp", "uhrzeit"),
     "dock": ("menubar", "menu bar", "magnification", "autohide", "hot corners", "leiste"),
+    "users": ("account", "password", "groups", "login", "name", "benutzer"),
+    "region": ("language", "locale", "format", "sprache", "region", "24-hour", "first day of week"),
     "about": ("general", "system", "hardware", "cpu", "ram", "memory", "kernel", "os", "über"),
 }
 
@@ -97,6 +99,8 @@ MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
     "lockscreen": ("system-lock-screen-symbolic", "meridian-badge-slate", True),
     "keyboard": ("input-keyboard-symbolic", "meridian-badge-slate", False),
     "trackpad": ("input-touchpad-symbolic", "meridian-badge-slate", False),
+    "users": ("system-users-symbolic", "meridian-badge-blue", False),
+    "region": ("preferences-desktop-locale-symbolic", "meridian-badge-blue", False),
     "timezone": ("preferences-system-time-symbolic", "meridian-badge-blue", False),
     "dock": ("view-grid-symbolic", "meridian-badge-indigo", True),
     "about": ("emblem-system-symbolic", "meridian-badge-slate", False),
