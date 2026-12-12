@@ -520,6 +520,8 @@ what was seen, what is open.
 
 * 2026-12-12 **Local CI `971b3cbcd2c9`** (after S2, S3, S4 HUD; receipt `docs/evidence/local-ci/971b3cbcd2c9/`): 100 PASS, 3 FAIL, 4 BLOCKED (Docker), complete=false. `sg1-interaction` and `creator-handoff-render` are the two pre-existing fails (also red on `a08570b3`). `x11-shell-smoke` failed once under load and passed on an isolated rerun of the same SHA (flake, Python/X11 code untouched).
 
+* 2026-12-12 **S5 Hot Corners root cause**: the Settings app wrote `none`, `show-desktop`, `lock-screen`; the shell only knew `off`, `desktop`, `lock`, so one unknown name made the whole file unparseable and every corner stayed off. The shell now accepts the Settings vocabulary (unit test); headless check: bottom-right to Launchpad opens it. Modifier key, dwell time and drag-safe triggering from S5 are still open. Rest of S5 (Big Sur panes) and S7 (RiceField, a separate repository `~/Ricefield` with no dark palette or scheme following yet) are not started.
+
 ## 9. Sprint 2 (work packages S1..S10)
 
 Binding spec: `docs/meridian-sprint2-spec.md`; start prompt: `docs/meridian-sprint2-start-prompt.md`.

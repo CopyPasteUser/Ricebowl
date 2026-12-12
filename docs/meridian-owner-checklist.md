@@ -45,3 +45,9 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | # | What | Check on the device | Done |
 |---|---|---|---|
 | S4.1 | Volume and brightness HUD | Press volume/brightness keys: a rounded translucent panel with icon and 16 segments appears top right; muted shows the x icon | [ ] |
+
+## S5 System Settings (in progress)
+
+| # | What | Check on the device | Done |
+|---|---|---|---|
+| S5.1 | Hot Corners work | Settings > Dock & Menu Bar > Hot Corners: pick an action for a corner, push the pointer into it: Mission Control, Launchpad, Show Desktop or Lock Screen opens (the saved file used names the shell did not understand, so nothing ever fired) | [ ] |

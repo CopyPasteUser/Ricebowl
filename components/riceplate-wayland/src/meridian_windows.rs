@@ -645,11 +645,17 @@ pub fn paint_mission_control(canvas: &mut [u8], state: &MissionControlState, sty
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CornerAction {
+    /// `none` is what the Settings app (`meridian_settings.py`) writes for an unused corner.
     #[default]
+    #[serde(alias = "none")]
     Off,
     MissionControl,
+    /// `show-desktop` is the Settings app's name for this action.
+    #[serde(alias = "show-desktop")]
     Desktop,
     Launchpad,
+    /// `lock-screen` is the Settings app's name for this action.
+    #[serde(alias = "lock-screen")]
     Lock,
 }
 
@@ -979,6 +985,32 @@ mod tests {
             mc.hit(f64::from(rem.0 + 8), f64::from(rem.1 + 8)),
             Some(MissionHit::RemoveSpace)
         );
+    }
+
+    /// S5: the Settings app writes `none`, `show-desktop` and `lock-screen`; a single
+    /// unknown name used to make the whole file unparseable, so every corner stayed off.
+    #[test]
+    fn hot_corners_accept_the_settings_app_vocabulary() {
+        let dir = env::temp_dir().join(format!("riceplate-s5-hc-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("meridian-hot-corners.json");
+        std::fs::write(
+            &path,
+            r#"{"version":1,"top_left":"show-desktop","top_right":"none","bottom_left":"lock-screen","bottom_right":"launchpad"}"#,
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let loaded = load_hot_corners_from(&path).expect("settings app file must load");
+        assert_eq!(loaded.top_left, CornerAction::Desktop);
+        assert_eq!(loaded.top_right, CornerAction::Off);
+        assert_eq!(loaded.bottom_left, CornerAction::Lock);
+        assert_eq!(loaded.bottom_right, CornerAction::Launchpad);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
