@@ -129,6 +129,24 @@ impl FileSelection {
         true
     }
 
+    /// Rubber-band result: exactly `wanted` is selected. Returns the keys
+    /// whose state changed, so only those icons are repainted.
+    pub fn set_exact(&mut self, wanted: &[Key]) -> Vec<Key> {
+        let next: BTreeSet<Key> = wanted.iter().cloned().collect();
+        let changed: Vec<Key> = self
+            .selected
+            .symmetric_difference(&next)
+            .cloned()
+            .collect();
+        self.anchor = next.iter().next().cloned();
+        self.selected = next;
+        changed
+    }
+
+    pub fn keys(&self) -> Vec<Key> {
+        self.selected.iter().cloned().collect()
+    }
+
     pub fn select_all(&mut self, visible: &[Entry]) {
         self.selected = visible.iter().map(|e| e.key.clone()).collect();
         self.anchor = visible.first().map(|e| e.key.clone());

@@ -2299,6 +2299,7 @@ struct RubberBand {
     active: bool,
     keep_before: bool,
     before: Vec<usize>,
+    before_files: Vec<desktop_layout::inventory::Key>,
 }
 
 struct IconDrag {
@@ -4477,7 +4478,7 @@ impl RicePlate {
                     .collect();
                 if self.recipe.has(Feature::MeridianDesktop) && is_primary {
                     for drive in &self.meridian_drive_layers {
-                        static_cells.push(Some((24, drive.placed_y)));
+                        static_cells.push(Some((8, drive.placed_y)));
                     }
                 }
                 desktop_layout::place_files_on_grid(
@@ -7885,7 +7886,7 @@ impl RicePlate {
             );
             surface.set_anchor(Anchor::TOP | Anchor::RIGHT);
             surface.set_size(recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
-            surface.set_margin(y as i32, 24, 0, 0);
+            surface.set_margin(y as i32, 8, 0, 0);
             surface.set_exclusive_zone(-1);
             surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
             surface.commit();
@@ -8229,6 +8230,11 @@ impl RicePlate {
                         },
                         qh,
                     );
+                }
+            }
+            (MenuTarget::File(idx), MenuItem::Rename) => {
+                if let Some(key) = self.file_layers.get(idx).map(|f| f.entry.key.clone()) {
+                    self.open_file_modal(&key, luna_dialog::Kind::FileRename, qh);
                 }
             }
             (MenuTarget::File(idx), MenuItem::MoveToTrash) => {
@@ -9565,6 +9571,54 @@ impl RicePlate {
 
     // ---- XP Luna empty-desktop gestures (rubber band, desktop menu) ----
 
+    /// File icons on this canvas' output that the band touches. On the
+    /// right-aligned Meridian desktop `placed.0` is the margin from the right
+    /// edge, so it is mirrored into a left-based rectangle first.
+    fn files_in_band(
+        &self,
+        canvas: usize,
+        band: &desktop_pointer::Rect,
+    ) -> Vec<desktop_layout::inventory::Key> {
+        let Some(surface) = self.desktop_canvases.get(canvas) else {
+            return Vec::new();
+        };
+        let output = surface.bound_output.as_ref().or(self.primary_output.as_ref());
+        let width = surface.size.0;
+        let mirrored = self.recipe.has(Feature::MeridianDesktop);
+        self.file_layers
+            .iter()
+            .filter(|file| {
+                shortcut_focus::focus_output_matches(
+                    output,
+                    file.bound_output.as_ref(),
+                    file.output.as_ref(),
+                    self.primary_output.as_ref(),
+                    file.placed.is_some(),
+                )
+            })
+            .filter_map(|file| {
+                let (x, y) = file.placed?;
+                let left = if mirrored {
+                    width.saturating_sub(x.saturating_add(recipe::ICON_WIDTH))
+                } else {
+                    x
+                };
+                band.intersects(&desktop_pointer::icon_rect((left, y)))
+                    .then(|| file.entry.key.clone())
+            })
+            .collect()
+    }
+
+    fn redraw_file_by_key(&mut self, key: &desktop_layout::inventory::Key) {
+        if let Some(index) = self
+            .file_layers
+            .iter()
+            .position(|layer| &layer.entry.key == key)
+        {
+            self.redraw_file_icon(index);
+        }
+    }
+
     fn canvas_icon_peers(&self, canvas: usize) -> Vec<bool> {
         let output = self
             .desktop_canvases
@@ -9694,8 +9748,12 @@ impl RicePlate {
                         self.icon_drag = None;
                         let keep_before = self.selection_modifiers.ctrl;
                         let before = self.desktop_selection.indices();
+                        let before_files = self.file_selection.keys();
                         if !keep_before {
                             self.clear_luna_selection();
+                            for changed in self.file_selection.set_exact(&[]) {
+                                self.redraw_file_by_key(&changed);
+                            }
                         }
                         self.rubber_band = Some(RubberBand {
                             canvas,
@@ -9704,6 +9762,7 @@ impl RicePlate {
                             active: false,
                             keep_before,
                             before,
+                            before_files,
                         });
                     }
                     desktop_pointer::Press::DesktopMenu => {
@@ -9733,8 +9792,12 @@ impl RicePlate {
                 let Some(gesture) = self.rubber_band.as_ref() else {
                     return;
                 };
-                let (origin, keep, before) =
-                    (gesture.origin, gesture.keep_before, gesture.before.clone());
+                let (origin, keep, before, before_files) = (
+                    gesture.origin,
+                    gesture.keep_before,
+                    gesture.before.clone(),
+                    gesture.before_files.clone(),
+                );
                 let Some(band) = desktop_pointer::Rect::from_corners(origin, position) else {
                     return;
                 };
@@ -9755,6 +9818,17 @@ impl RicePlate {
                 }
                 for changed in self.desktop_selection.set_exact(&wanted, &peers) {
                     self.redraw_icon(changed);
+                }
+                let mut wanted_files = self.files_in_band(canvas, &band);
+                if keep {
+                    for key in before_files {
+                        if !wanted_files.contains(&key) {
+                            wanted_files.push(key);
+                        }
+                    }
+                }
+                for changed in self.file_selection.set_exact(&wanted_files) {
+                    self.redraw_file_by_key(&changed);
                 }
                 self.present_desktop_canvas(canvas, Some(band));
             }
@@ -9808,12 +9882,17 @@ impl RicePlate {
         self.close_desktop_keyboard_focus();
         if gesture.active {
             trace_desktop(format_args!(
-                "rubber band {} selected={:?}",
+                "rubber band {} selected={:?} files={}",
                 if restore { "cancelled" } else { "committed" },
                 if restore {
                     gesture.before.clone()
                 } else {
                     self.desktop_selection.indices()
+                },
+                if restore {
+                    gesture.before_files.len()
+                } else {
+                    self.file_selection.count()
                 }
             ));
         }
@@ -9821,6 +9900,9 @@ impl RicePlate {
             let peers = self.canvas_icon_peers(gesture.canvas);
             for changed in self.desktop_selection.set_exact(&gesture.before, &peers) {
                 self.redraw_icon(changed);
+            }
+            for changed in self.file_selection.set_exact(&gesture.before_files) {
+                self.redraw_file_by_key(&changed);
             }
         }
         if gesture.active {
@@ -21041,7 +21123,148 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
     );
 }
 
+/// Big Sur flavoured Rename / Move-to-Trash sheet. Same geometry as the
+/// shared dialog (hit testing, caret and selection maths stay identical), only
+/// the paint differs: rounded light/dark sheet, accent default button.
+fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog::State) {
+    use luna_dialog::Hit;
+    let (w, h) = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
+    let c = meridian_cards::palette(style);
+    canvas.fill(0);
+    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 14, c.border);
+    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 13, c.surface);
+    let rename = state.kind == luna_dialog::Kind::FileRename;
+    let title = if rename {
+        ui_language::t("Rename")
+    } else {
+        ui_language::t("Move to Trash")
+    };
+    let tw = text_render::rice_text_width(title, style);
+    draw_rice_text(canvas, w, h, w.saturating_sub(tw) / 2, 16, title, c.ink, style);
+    raster::fill_rect(canvas, w, h, 20, 42, w - 40, 1, c.divider);
+    if rename {
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            118,
+            62,
+            ui_language::t("Edit the file name below."),
+            c.ink,
+            style,
+        );
+        raster::fill_rounded_rect(canvas, w, h, 118, 111, 306, 32, 7, c.border);
+        raster::fill_rounded_rect(canvas, w, h, 119, 112, 304, 30, 6, c.pill_bg);
+        let view = state.view(
+            282,
+            |value| luna_dialog_text_width(style, value),
+            |text, base| luna_dialog_layout(style, text, base),
+        );
+        for (left, right) in state.selection_pixels(
+            282,
+            |value| luna_dialog_text_width(style, value),
+            |text, base| luna_dialog_layout(style, text, base),
+        ) {
+            if right > left {
+                fill_rect(
+                    canvas,
+                    w,
+                    h,
+                    128 + left,
+                    118,
+                    right - left,
+                    20,
+                    menu_chrome::blend(c.accent, c.pill_bg, 90),
+                );
+            }
+        }
+        text_render::draw_rice_text_dir(
+            canvas,
+            w,
+            h,
+            128 + view.text_x,
+            122,
+            &view.text,
+            view.base,
+            c.ink,
+            style,
+        );
+        for &(a, b) in &view.underline {
+            fill_rect(canvas, w, h, 128 + a, 138, (b - a).max(1), 1, c.accent);
+        }
+        fill_rect(canvas, w, h, 128 + view.caret_x, 120, 2, 16, c.accent);
+        let notice = ui_language::t(
+            state
+                .notice
+                .unwrap_or("Rename stays within the Desktop; no overwrite."),
+        );
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            22,
+            163,
+            &notice.chars().take(50).collect::<String>(),
+            if state.notice.is_some() { 0xffd9_382e } else { c.muted },
+            style,
+        );
+    } else {
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            25,
+            62,
+            ui_language::t("Move this item to the Trash?"),
+            c.ink,
+            style,
+        );
+        let label: String = state.input.chars().take(48).collect();
+        draw_rice_text(canvas, w, h, 25, 92, &label, c.ink, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            25,
+            136,
+            ui_language::t(
+                state
+                    .notice
+                    .unwrap_or("Gio manages Trash. Cancel leaves the item intact."),
+            ),
+            if state.notice.is_some() { 0xffd9_382e } else { c.muted },
+            style,
+        );
+    }
+    let primary = luna_dialog_primary_label(state.kind);
+    for (x, label, hit) in [
+        (260u32, primary, Hit::Accept),
+        (346u32, ui_language::t("Cancel"), Hit::Cancel),
+    ] {
+        meridian_cards::paint_meridian_dialog_btn(
+            canvas,
+            (w, h),
+            (x, 188, 78, 30),
+            label,
+            style,
+            c,
+            false,
+            state.hover == Some(hit),
+            hit == Hit::Accept,
+        );
+    }
+}
+
 fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog::State) {
+    if style.has(Feature::MeridianMenubar)
+        && matches!(
+            state.kind,
+            luna_dialog::Kind::FileRename | luna_dialog::Kind::FileTrash
+        )
+    {
+        paint_meridian_file_dialog(canvas, style, state);
+        return;
+    }
     if state.is_session() {
         if style.has(Feature::MeridianMenubar) {
             meridian_cards::paint_session_dialog(canvas, style, state);
@@ -22094,26 +22317,50 @@ fn paint_file_icon(
         desktop_layout::inventory::Kind::DesktopFile => (0xffb8_c8d8, ui_language::t("App?")),
         desktop_layout::inventory::Kind::Symlink => (0xff8a_98a9, ui_language::t("Link")),
     };
-    fill_rounded_rect(canvas, w, h, 27, 8, 50, 43, 3, 0xff4b_5b70);
-    if entry.kind == desktop_layout::inventory::Kind::Directory {
-        fill_rect(canvas, w, h, 30, 6, 26, 9, 0xffff_da73);
-    }
-    fill_rounded_rect(canvas, w, h, 30, 12, 44, 35, 3, fill);
-    if entry.kind != desktop_layout::inventory::Kind::Directory {
-        for dy in [21, 27, 33] {
-            fill_rect(canvas, w, h, 37, dy, 27, 2, 0xff8a_98a9);
+    if style.has(Feature::MeridianDesktop) {
+        // Big Sur flavoured, caption-free artwork (original shapes).
+        if entry.kind == desktop_layout::inventory::Kind::Directory {
+            fill_rounded_rect(canvas, w, h, 28, 9, 30, 14, 4, 0xffd9_a43a);
+            fill_rounded_rect(canvas, w, h, 26, 16, 52, 35, 6, 0xffe9_b23f);
+            fill_rounded_rect(canvas, w, h, 26, 19, 52, 32, 6, 0xfff5_c95c);
+            fill_rect(canvas, w, h, 30, 22, 44, 2, 0xfffa_dd8a);
+        } else {
+            fill_rounded_rect(canvas, w, h, 33, 5, 38, 47, 4, 0xffc4_ccd6);
+            fill_rounded_rect(canvas, w, h, 34, 6, 36, 45, 3, 0xfffa_fbfc);
+            fill_rect(canvas, w, h, 58, 6, 12, 12, 0xffd5_dae0);
+            fill_rect(canvas, w, h, 58, 6, 1, 12, 0xffc4_ccd6);
+            fill_rect(canvas, w, h, 58, 17, 12, 1, 0xffc4_ccd6);
+            for (dy, len) in [(24_u32, 26_u32), (30, 26), (36, 26), (42, 16)] {
+                fill_rect(canvas, w, h, 39, dy, len, 2, 0xffb8_c0cc);
+            }
+            if entry.kind == desktop_layout::inventory::Kind::Symlink {
+                fill_rounded_rect(canvas, w, h, 26, 36, 18, 16, 4, 0xff2b_6ef2);
+                fill_rect(canvas, w, h, 31, 43, 8, 2, 0xffff_ffff);
+                fill_rect(canvas, w, h, 36, 40, 2, 8, 0xffff_ffff);
+            }
         }
+    } else {
+        fill_rounded_rect(canvas, w, h, 27, 8, 50, 43, 3, 0xff4b_5b70);
+        if entry.kind == desktop_layout::inventory::Kind::Directory {
+            fill_rect(canvas, w, h, 30, 6, 26, 9, 0xffff_da73);
+        }
+        fill_rounded_rect(canvas, w, h, 30, 12, 44, 35, 3, fill);
+        if entry.kind != desktop_layout::inventory::Kind::Directory {
+            for dy in [21, 27, 33] {
+                fill_rect(canvas, w, h, 37, dy, 27, 2, 0xff8a_98a9);
+            }
+        }
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            52_u32.saturating_sub(rice_text_width(title, style) / 2),
+            47,
+            title,
+            style.foreground,
+            style,
+        );
     }
-    draw_rice_text(
-        canvas,
-        w,
-        h,
-        52_u32.saturating_sub(rice_text_width(title, style) / 2),
-        47,
-        title,
-        style.foreground,
-        style,
-    );
     if selected {
         fill_rounded_rect(canvas, w, h, 1, 59, 102, 26, 4, 0xff22_5ec3);
     } else {

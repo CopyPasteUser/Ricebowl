@@ -39,7 +39,7 @@ G="env XDG_RUNTIME_DIR=$WORK/runtime WAYLAND_DISPLAY=wayland-0"
 OUT=$($G wlr-randr | awk 'NR==1{print $1}')
 $G wlr-randr --output "$OUT" --custom-mode 1024x768@60Hz --scale 1 >/dev/null 2>&1
 # shellcheck disable=SC2086
-env -i PATH="$PATH" $ENVV WAYLAND_DISPLAY=wayland-0 RICEBOWL_DE_NESTED=0 RICEBOWL_DE_RECIPE=meridian \
+env -i PATH="$PATH" $ENVV WAYLAND_DISPLAY=wayland-0 RICEBOWL_DE_NESTED=0 RICEBOWL_DE_RECIPE=meridian RICEBOWL_DE_TRACE_DESKTOP=1 \
     "$T/riceplate-native" --recipe meridian >"$WORK/panel.log" 2>&1 &
 PP=$!
 sleep 2
@@ -66,4 +66,10 @@ drag 963 350 560 300
     echo "notes.txt was not moved into Projects" >&2; ls -R "$WORK/home/Desktop" >&2
     grep -v "primary panel" "$WORK/panel.log" | tail -n 15 >&2; exit 1; }
 echo "OK desktop-file-drop-on-folder-moves-file"
+# Rubber band over the right-hand column selects the remaining desktop files.
+drag 1015 700 880 330
+grep -q "desktop rubber band committed selected=\[\] files=[2-9]" "$WORK/panel.log" || {
+    echo "rubber band did not select the files it covers" >&2
+    grep "rubber band" "$WORK/panel.log" >&2; exit 1; }
+echo "OK desktop-rubber-band-selects-files"
 echo "PASS meridian-desktop-drag smoke"

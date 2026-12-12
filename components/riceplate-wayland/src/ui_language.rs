@@ -552,6 +552,10 @@ pub const CATALOG: &[(&str, &str)] = &[
         "Umbenennen bleibt auf dem Desktop; nichts wird überschrieben.",
     ),
     (
+        "Move this item to the Trash?",
+        "Dieses Element in den Papierkorb legen?",
+    ),
+    (
         "Move this item to the Recycle Bin?",
         "Dieses Element in den Papierkorb verschieben?",
     ),

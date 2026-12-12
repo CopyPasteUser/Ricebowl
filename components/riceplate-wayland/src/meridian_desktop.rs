@@ -180,6 +180,7 @@ pub enum MenuItem {
     SortByKind,
     ShowViewOptions,
     Open,
+    Rename,
     MoveToTrash,
     Eject,
 }
@@ -195,6 +196,7 @@ impl MenuItem {
             Self::SortByKind => t("Sort By Kind"),
             Self::ShowViewOptions => t("Show View Options"),
             Self::Open => t("Open"),
+            Self::Rename => t("Rename"),
             Self::MoveToTrash => t("Move to Trash"),
             Self::Eject => t("Eject"),
         }
@@ -227,6 +229,7 @@ impl MeridianDesktopMenuState {
             MenuTarget::Shortcut(_) => vec![(MenuItem::Open, true), (MenuItem::GetInfo, true)],
             MenuTarget::File(_) => vec![
                 (MenuItem::Open, true),
+                (MenuItem::Rename, true),
                 (MenuItem::GetInfo, true),
                 (MenuItem::MoveToTrash, true),
             ],
@@ -252,7 +255,7 @@ impl MeridianDesktopMenuState {
         }
         match (self.target, self.items.get(idx).map(|(item, _)| *item)) {
             (MenuTarget::EmptyDesktop, Some(MenuItem::GetInfo | MenuItem::UseStacks | MenuItem::ShowViewOptions)) => true,
-            (MenuTarget::File(_), Some(MenuItem::MoveToTrash)) => true,
+            (MenuTarget::File(_), Some(MenuItem::Rename | MenuItem::MoveToTrash)) => true,
             (MenuTarget::Drive(_), Some(MenuItem::Eject)) => true,
             _ => false,
         }

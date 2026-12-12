@@ -28,21 +28,21 @@ const AMBER: u32 = 0xffd9_8a1e;
 const GREEN: u32 = 0xff2b_a84a;
 
 #[derive(Clone, Copy)]
-struct Colors {
-    surface: u32,
-    border: u32,
-    ink: u32,
-    muted: u32,
-    accent: u32,
-    divider: u32,
-    pill_bg: u32,
-    pill_disabled: u32,
-    track_bg: u32,
-    strip_bg: u32,
-    is_dark: bool,
+pub(crate) struct Colors {
+    pub(crate) surface: u32,
+    pub(crate) border: u32,
+    pub(crate) ink: u32,
+    pub(crate) muted: u32,
+    pub(crate) accent: u32,
+    pub(crate) divider: u32,
+    pub(crate) pill_bg: u32,
+    pub(crate) pill_disabled: u32,
+    pub(crate) track_bg: u32,
+    pub(crate) strip_bg: u32,
+    pub(crate) is_dark: bool,
 }
 
-fn palette(style: &PanelStyle) -> Colors {
+pub(crate) fn palette(style: &PanelStyle) -> Colors {
     let is_dark = style.active_scheme == ColorScheme::Dark;
     if let Some(theme) = style.theme.as_ref() {
         let p = theme.palette(style.active_scheme);
@@ -1239,7 +1239,7 @@ pub fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_
 }
 
 #[allow(clippy::too_many_arguments)]
-fn paint_meridian_dialog_btn(
+pub(crate) fn paint_meridian_dialog_btn(
     canvas: &mut [u8],
     size: (u32, u32),
     rect: (u32, u32, u32, u32),

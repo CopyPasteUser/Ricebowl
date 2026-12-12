@@ -234,13 +234,13 @@
       {
         "label": "Files",
         "action": "documents",
-        "x": 24,
+        "x": 8,
         "y": 88
       },
       {
         "label": "Trash",
         "action": "trash",
-        "x": 24,
+        "x": 8,
         "y": 192
       }
     ]
