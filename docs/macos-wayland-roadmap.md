@@ -515,6 +515,9 @@ what was seen, what is open.
 
 * 2026-12-12 **S2 icons**: top-bar glyphs are now anti-aliased vector shapes (`meridian_glyphs.rs`) rendered at the surface scale (checked headless at 1x/1.5x/2x), Wi-Fi shows connected strength (procfs link quality)/linked/connecting/disconnected/off/no adapter, battery shows charging bolt, low and level, muted and unavailable audio are distinct. Device check and the app-menu scope question are open (see owner checklist).
 
+* 2026-12-12 **S3 Dock (partly done)**: magnification now eases per frame (pointer follow plus fade-in/out envelope, no step changes); left and right Docks were rejected by the layer configure (thickness bound applied to the long axis) and now appear and switch live (new smoke `meridian-dock-prefs`); size, magnification and auto-hide already applied live. Still open: add-by-drag from Launchpad/RiceField, fade-out on removal (reorder and drag-off removal exist and are unit-tested), minimize effect.
+* 2026-12-12 **S4 feasibility, window animations**: labwc 0.7.1 has no window open/close/minimize animation (nothing in `labwc-config`/`labwc-theme`), and an overlay layer cannot animate a toplevel because toplevel capture is not available. Real animations are therefore not possible today; S10.3 builds the shared engine for shell surfaces only (menus, Dock, HUD) and never fakes window animation.
+
 ## 9. Sprint 2 (work packages S1..S10)
 
 Binding spec: `docs/meridian-sprint2-spec.md`; start prompt: `docs/meridian-sprint2-start-prompt.md`.
