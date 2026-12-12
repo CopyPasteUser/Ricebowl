@@ -261,7 +261,7 @@ type StartKey = (PathBuf, u32);
 thread_local! {
     static START_CACHE: RefCell<HashMap<StartKey, Option<Rc<Bitmap>>>> =
         RefCell::new(HashMap::new());
-    static APP_ID_BITMAP_CACHE: RefCell<HashMap<(String, u32), Option<Rc<Bitmap>>>> =
+    static APP_ID_BITMAP_CACHE: RefCell<HashMap<(String, u32, bool), Option<Rc<Bitmap>>>> =
         RefCell::new(HashMap::new());
 }
 
@@ -269,21 +269,27 @@ thread_local! {
 /// RGBA bitmap (8..=128 px) from XDG icon themes / pixmaps. Used by Meridian Dock
 /// for unpinned running windows without a matched `.desktop` file.
 pub fn sized_bitmap(app_id: &str, size: u32) -> Option<Rc<Bitmap>> {
+    sized_bitmap_inner(app_id, size, true)
+}
+
+/// [`sized_bitmap`] without the Meridian squircle plate: for system glyphs such
+/// as the Trash, which must keep their own shape.
+pub fn sized_bitmap_untiled(app_id: &str, size: u32) -> Option<Rc<Bitmap>> {
+    sized_bitmap_inner(app_id, size, false)
+}
+
+fn sized_bitmap_inner(app_id: &str, size: u32, tile: bool) -> Option<Rc<Bitmap>> {
     if app_id.is_empty() || !(START_MIN..=START_MAX).contains(&size) {
         return None;
     }
-    let key = (app_id.chars().take(128).collect::<String>(), size);
+    let key = (app_id.chars().take(128).collect::<String>(), size, tile);
     if let Some(hit) = APP_ID_BITMAP_CACHE.with(|c| c.borrow().get(&key).cloned()) {
         return hit;
     }
-    let found = resolve_sized(&key.0, size, &data_dirs(), &icon_dirs())
-        .and_then(|path| decode_icon(&path, size))
-        .map(|(rgba, n)| {
-            Rc::new(Bitmap {
-                size,
-                rgba: resample(&rgba, n, size as usize),
-            })
-        });
+    let found = resolve_sized(&key.0, size, &data_dirs(), &icon_dirs()).and_then(|path| {
+        let (rgba, n) = decode_icon(&path, size)?;
+        Some(Rc::new(finish_bitmap(&path, rgba, n, size, tile)))
+    });
     APP_ID_BITMAP_CACHE.with(|c| {
         let mut cache = c.borrow_mut();
         if cache.len() >= START_CACHE_LIMIT {
@@ -292,6 +298,36 @@ pub fn sized_bitmap(app_id: &str, size: u32) -> Option<Rc<Bitmap>> {
         cache.insert(key, found.clone());
     });
     found
+}
+
+/// Meridian only: an icon that does not come from the bundled Meridian pack
+/// is put on the squircle plate so the Dock stays visually consistent (S10.5).
+fn needs_plate(path: &Path) -> bool {
+    active_profile() != ThemeProfile::Luna
+        && !path
+            .components()
+            .any(|part| part.as_os_str() == "RiceBowl-Meridian-Icons")
+}
+
+fn finish_bitmap(path: &Path, rgba: Vec<u8>, n: usize, size: u32, tile: bool) -> Bitmap {
+    let edge = size as usize;
+    if tile && needs_plate(path) {
+        let inner = crate::icon_tile::inner_edge(edge);
+        let small = resample(&rgba, n, inner);
+        return Bitmap {
+            size,
+            rgba: crate::icon_tile::wrap(
+                &small,
+                inner,
+                edge,
+                active_profile() == ThemeProfile::MeridianDark,
+            ),
+        };
+    }
+    Bitmap {
+        size,
+        rgba: resample(&rgba, n, edge),
+    }
 }
 
 pub fn clear_start_cache() {
@@ -366,10 +402,7 @@ pub fn start_icon_in(
             })
     }?;
     let (rgba, n) = decode_icon(&path, size)?;
-    Some(Bitmap {
-        size,
-        rgba: resample(&rgba, n, size as usize),
-    })
+    Some(finish_bitmap(&path, rgba, n, size, true))
 }
 
 /// Theme PNG whose edge is closest to `size` without upscaling when possible.

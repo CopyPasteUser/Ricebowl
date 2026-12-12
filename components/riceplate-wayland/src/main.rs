@@ -40,6 +40,7 @@ mod external_launcher;
 mod frame_scheduler;
 mod helpers;
 mod icon_positions;
+mod icon_tile;
 mod input_core;
 mod installed_apps;
 mod luna_chrome;

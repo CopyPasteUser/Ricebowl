@@ -1537,7 +1537,9 @@ pub fn paint_dock(
                 } else {
                     "user-trash"
                 };
-                if let Some(bmp) = app_icons::sized_bitmap(trash_icon_name, DOCK_TRASH_CACHE_PX) {
+                if let Some(bmp) =
+                    app_icons::sized_bitmap_untiled(trash_icon_name, DOCK_TRASH_CACHE_PX)
+                {
                     raster::blit_rgba_px(
                         canvas,
                         (buf_w, buf_h),
