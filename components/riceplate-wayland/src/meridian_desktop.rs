@@ -175,6 +175,10 @@ pub enum MenuItem {
     NewFolder,
     GetInfo,
     ChangeDesktopBackground,
+    UseStacks,
+    SortByName,
+    SortByKind,
+    ShowViewOptions,
     Open,
     MoveToTrash,
     Eject,
@@ -186,6 +190,10 @@ impl MenuItem {
             Self::NewFolder => t("New Folder"),
             Self::GetInfo => t("Get Info"),
             Self::ChangeDesktopBackground => t("Change Desktop Background..."),
+            Self::UseStacks => t("Use Stacks"),
+            Self::SortByName => t("Sort By Name"),
+            Self::SortByKind => t("Sort By Kind"),
+            Self::ShowViewOptions => t("Show View Options"),
             Self::Open => t("Open"),
             Self::MoveToTrash => t("Move to Trash"),
             Self::Eject => t("Eject"),
@@ -204,10 +212,17 @@ pub struct MeridianDesktopMenuState {
 impl MeridianDesktopMenuState {
     pub fn new(target: MenuTarget, allow_new_folder: bool) -> Self {
         let items = match target {
+            // Big Sur order. Stacks and View Options have no backend here, so they
+            // are shown disabled rather than pretending to work; Date Modified and
+            // Size sorting are left out because the desktop has no such data.
             MenuTarget::EmptyDesktop => vec![
                 (MenuItem::NewFolder, allow_new_folder),
                 (MenuItem::GetInfo, true),
                 (MenuItem::ChangeDesktopBackground, true),
+                (MenuItem::UseStacks, false),
+                (MenuItem::SortByName, true),
+                (MenuItem::SortByKind, true),
+                (MenuItem::ShowViewOptions, false),
             ],
             MenuTarget::Shortcut(_) => vec![(MenuItem::Open, true), (MenuItem::GetInfo, true)],
             MenuTarget::File(_) => vec![
@@ -227,6 +242,19 @@ impl MeridianDesktopMenuState {
             items,
             selected,
             hovered: None,
+        }
+    }
+
+    /// A hairline separator is drawn above this row (Big Sur groups).
+    pub fn divider_before(&self, idx: usize) -> bool {
+        if idx == 0 {
+            return false;
+        }
+        match (self.target, self.items.get(idx).map(|(item, _)| *item)) {
+            (MenuTarget::EmptyDesktop, Some(MenuItem::GetInfo | MenuItem::UseStacks | MenuItem::ShowViewOptions)) => true,
+            (MenuTarget::File(_), Some(MenuItem::MoveToTrash)) => true,
+            (MenuTarget::Drive(_), Some(MenuItem::Eject)) => true,
+            _ => false,
         }
     }
 
@@ -304,6 +332,9 @@ pub fn paint_menu(canvas: &mut [u8], state: &MeridianDesktopMenuState, style: &P
     for (idx, &(item, enabled)) in state.items.iter().enumerate() {
         let ry = MENU_PAD_Y + idx as u32 * MENU_ROW_H;
         let hl = enabled && active == Some(idx);
+        if state.divider_before(idx) {
+            raster::fill_rounded_rect(canvas, w, h, 12, ry, w - 24, 1, 0, menu_chrome::blend(ink, surface, 214));
+        }
         if hl {
             raster::fill_rounded_rect(canvas, w, h, 6, ry + 1, w - 12, MENU_ROW_H - 2, 6, accent);
         }
@@ -527,7 +558,16 @@ mod tests {
     fn desktop_menu_empty_and_drive_hit_and_paint() {
         let style = recipe::load("meridian").expect("meridian");
         let mut menu = MeridianDesktopMenuState::new(MenuTarget::EmptyDesktop, true);
-        assert_eq!(menu.items.len(), 3);
+        assert_eq!(menu.items.len(), 7);
+        // Stacks and View Options have no backend: visible but never hit-testable.
+        let enabled: Vec<bool> = menu.items.iter().map(|(_, en)| *en).collect();
+        assert_eq!(enabled, [true, true, true, false, true, true, false]);
+        assert_eq!(
+            menu.hit(40.0, f64::from(MENU_PAD_Y + MENU_ROW_H * 3 + 4)),
+            None
+        );
+        assert!(menu.divider_before(1) && menu.divider_before(3) && menu.divider_before(6));
+        assert!(!menu.divider_before(0) && !menu.divider_before(2));
         assert_eq!(menu.hit(40.0, f64::from(MENU_PAD_Y + 4)), Some(0));
         assert_eq!(
             menu.hit(40.0, f64::from(MENU_PAD_Y + MENU_ROW_H + 4)),

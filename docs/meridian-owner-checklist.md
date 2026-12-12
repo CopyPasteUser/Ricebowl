@@ -55,3 +55,9 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | S5.1 | Hot Corners work | Settings > Dock & Menu Bar > Hot Corners: pick an action for a corner, push the pointer into it: Mission Control, Launchpad, Show Desktop or Lock Screen opens (the saved file used names the shell did not understand, so nothing ever fired) | [ ] |
 | S5.2 | Big Sur Show All grid | Open System Settings (Apple menu or Spotlight): an icon grid with Personal / Hardware / Internet & System groups appears; click a pane, the toolbar shows its title with a back arrow and a grid button that returns; search filters the grid; Enter opens the first match | [ ] |
 | S5.3 | Users & Groups, Language & Region panes | Users & Groups shows your account, groups and opens a password prompt (RiceBowl never sees the password). Language & Region: choose 12-hour, the menu bar clock changes at once; locale is shown read-only (changing the system language needs language packs and is not done here); first day of week is not configurable yet | [ ] |
+
+## S6 Desktop
+
+| # | What | Check on the device | Done |
+|---|---|---|---|
+| S6.1 | Desktop right-click menu | Right-click empty desktop: New Folder / Get Info, Change Desktop Background... / Use Stacks (greyed: not supported) , Sort By Name, Sort By Kind / Show View Options (greyed). Sort re-arranges the icons. Date Modified/Size sorting and Clean Up are not offered because there is no real data behind them | [ ] |

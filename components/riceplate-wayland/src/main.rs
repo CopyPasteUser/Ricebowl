@@ -8038,6 +8038,12 @@ impl RicePlate {
                     "open meridian wallpaper settings",
                 );
             }
+            (MenuTarget::EmptyDesktop, MenuItem::SortByName) => {
+                self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
+            }
+            (MenuTarget::EmptyDesktop, MenuItem::SortByKind) => {
+                self.arrange_desktop_icons(desktop_context::ArrangeBy::Type, qh);
+            }
             (MenuTarget::EmptyDesktop, MenuItem::GetInfo) => {
                 let loc = self
                     .file_desktop
