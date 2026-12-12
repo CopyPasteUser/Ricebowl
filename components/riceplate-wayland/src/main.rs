@@ -17458,6 +17458,24 @@ impl RicePlate {
                         item.rect.h as i32,
                     );
                 }
+                if auto_hide {
+                    // S1.5: keep the screen-edge pixels inside the input region while the
+                    // Dock is revealed. Otherwise the pointer that triggered the reveal sits
+                    // outside the pill, gets Leave at once and the Dock collapses again.
+                    for (x, y, w, h) in meridian_dock::autohide_edge_rects(
+                        self.dock_prefs.position,
+                        (width as i32, height as i32),
+                        (
+                            layout.pill.x as i32,
+                            layout.pill.y as i32,
+                            layout.pill.w as i32,
+                            layout.pill.h as i32,
+                        ),
+                        bars::AUTO_HIDE_STRIP_PX as i32,
+                    ) {
+                        region.add(x, y, w, h);
+                    }
+                }
                 wl_surface.set_input_region(Some(region.wl_region()));
             }
         } else {
@@ -25314,6 +25332,24 @@ impl RicePlate {
     /// into the same pointer-equivalent events (P1-8).
     fn handle_pointer_events(&mut self, qh: &QueueHandle<Self>, events: &[PointerEvent]) {
         for event in events {
+            // S1.5: a Leave swallowed during the reveal grace would leave the auto-hide Dock
+            // up forever; any pointer event on another surface proves the pointer left it.
+            if let Some(dock) = self.meridian_dock_bar_index() {
+                let elsewhere = !matches!(
+                    self.find_extra_bar_surface(&event.surface),
+                    Some((i, None)) if i == dock
+                );
+                let bar = &self.extra_bars[dock];
+                if elsewhere
+                    && bar.spec.auto_hide
+                    && !bar.collapsed
+                    && !bar.pointer_inside
+                    && !bar.in_reveal_grace()
+                    && self.dock_menu.is_none()
+                {
+                    self.extra_bars[dock].set_collapsed(true);
+                }
+            }
             // A popup Enter is authoritative Wayland evidence that the
             // pointer is no longer over the taskbar. Compositors need not
             // deliver the previous panel Leave before transferring focus
@@ -27252,7 +27288,10 @@ impl RicePlate {
                                 }
                             }
                             self.dock_pressed = None;
-                            if auto_hide && self.dock_menu.is_none() {
+                            if auto_hide
+                                && self.dock_menu.is_none()
+                                && !self.extra_bars[extra_idx].in_reveal_grace()
+                            {
                                 self.extra_bars[extra_idx].set_collapsed(true);
                             } else if had_pointer {
                                 self.redraw_meridian_dock(qh);

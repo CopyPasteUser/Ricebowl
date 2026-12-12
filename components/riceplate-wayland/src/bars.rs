@@ -28,6 +28,8 @@ use crate::{
 
 /// Reveal-strip thickness when an auto-hidden bar is collapsed at its screen edge.
 pub const AUTO_HIDE_STRIP_PX: u32 = 3;
+/// Window after a reveal in which a `Leave` is not treated as the pointer leaving.
+pub const REVEAL_GRACE: std::time::Duration = std::time::Duration::from_millis(400);
 
 /// Layer-shell anchor spanning the full length of `edge`.
 pub fn anchor_for_edge(edge: BarEdge) -> Anchor {
@@ -108,6 +110,9 @@ pub struct ExtraBar {
     pub mirrors: Vec<PanelMirror>,
     pub collapsed: bool,
     pub pointer_inside: bool,
+    /// When an auto-hide bar was last revealed; a `Leave` right after is the compositor
+    /// re-resolving focus on the resized surface, not the pointer leaving.
+    pub revealed_at: Option<std::time::Instant>,
 }
 
 impl ExtraBar {
@@ -152,6 +157,7 @@ impl ExtraBar {
             mirrors: Vec::new(),
             collapsed,
             pointer_inside: false,
+            revealed_at: None,
         }
     }
 
@@ -194,12 +200,22 @@ impl ExtraBar {
         }
     }
 
+    /// True while a fresh reveal may still produce a spurious `Leave` (see `revealed_at`).
+    pub fn in_reveal_grace(&self) -> bool {
+        self.revealed_at.is_some_and(|t| t.elapsed() < REVEAL_GRACE)
+    }
+
     /// Update per-bar auto-hide collapse state on primary and mirror surfaces.
     pub fn set_collapsed(&mut self, collapsed: bool) -> bool {
         if !self.spec.auto_hide || self.collapsed == collapsed {
             return false;
         }
         self.collapsed = collapsed;
+        self.revealed_at = if collapsed {
+            None
+        } else {
+            Some(std::time::Instant::now())
+        };
         let thickness = effective_thickness(&self.spec, collapsed);
         let (w, h) = size_for_edge(self.spec.edge, thickness);
         let zone = effective_exclusive_zone(&self.spec, collapsed);

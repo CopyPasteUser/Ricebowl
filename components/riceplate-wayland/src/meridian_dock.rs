@@ -116,6 +116,35 @@ impl DockPrefs {
     }
 }
 
+/// Input rectangles `(x, y, w, h)` that keep the screen edge hoverable while an auto-hide
+/// Dock is revealed: a full-length edge strip plus the gap between the pill and the edge.
+pub fn autohide_edge_rects(
+    position: DockPosition,
+    surface: (i32, i32),
+    pill: (i32, i32, i32, i32),
+    strip: i32,
+) -> Vec<(i32, i32, i32, i32)> {
+    let (sw, sh) = surface;
+    let (px, py, pw, ph) = pill;
+    let mut rects = Vec::with_capacity(2);
+    match position {
+        DockPosition::Bottom => {
+            rects.push((0, sh - strip, sw, strip));
+            rects.push((px, py + ph, pw, sh - (py + ph)));
+        }
+        DockPosition::Left => {
+            rects.push((0, 0, strip, sh));
+            rects.push((0, py, px, ph));
+        }
+        DockPosition::Right => {
+            rects.push((sw - strip, 0, strip, sh));
+            rects.push((px + pw, py, sw - (px + pw), ph));
+        }
+    }
+    rects.retain(|&(_, _, w, h)| w > 0 && h > 0);
+    rects
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SavedPins {
@@ -1655,6 +1684,19 @@ mod tests {
             path: PathBuf::from(format!("/usr/share/applications/{id}")),
             category: installed_apps::Category::Accessories,
         }
+    }
+
+    #[test]
+    fn autohide_edge_rects_cover_edge_and_pill_gap() {
+        let r = autohide_edge_rects(DockPosition::Bottom, (1024, 100), (300, 10, 424, 80), 3);
+        assert_eq!(r, vec![(0, 97, 1024, 3), (300, 90, 424, 10)]);
+        let l = autohide_edge_rects(DockPosition::Left, (100, 768), (6, 100, 80, 400), 3);
+        assert_eq!(l, vec![(0, 0, 3, 768), (0, 100, 6, 400)]);
+        let r = autohide_edge_rects(DockPosition::Right, (100, 768), (14, 100, 80, 400), 3);
+        assert_eq!(r, vec![(97, 0, 3, 768), (94, 100, 6, 400)]);
+        // pill flush with the edge: no empty rect is emitted
+        let f = autohide_edge_rects(DockPosition::Bottom, (1024, 100), (300, 20, 424, 80), 3);
+        assert_eq!(f, vec![(0, 97, 1024, 3)]);
     }
 
     #[test]
