@@ -43,6 +43,9 @@ pub enum Request {
     FocusMenubar,
     /// M5-1 / M5-2: Meridian shell shortcuts (Super as Cmd) & Mission Control.
     AppSwitcher,
+    /// Alt+Tab / Alt+Shift+Tab: same switcher, but releasing Alt confirms the selection.
+    AppSwitcherAlt,
+    AppSwitcherAltBack,
     NextAppWindow,
     QuitApp,
     HideApp,
@@ -79,6 +82,8 @@ impl Request {
             "focus-dock" => Some(Self::FocusDock),
             "focus-menubar" => Some(Self::FocusMenubar),
             "app-switcher" => Some(Self::AppSwitcher),
+            "app-switcher-alt" => Some(Self::AppSwitcherAlt),
+            "app-switcher-alt-back" => Some(Self::AppSwitcherAltBack),
             "next-app-window" => Some(Self::NextAppWindow),
             "quit-app" => Some(Self::QuitApp),
             "hide-app" => Some(Self::HideApp),
@@ -114,6 +119,8 @@ impl Request {
             Self::FocusDock => b"focus-dock",
             Self::FocusMenubar => b"focus-menubar",
             Self::AppSwitcher => b"app-switcher",
+            Self::AppSwitcherAlt => b"app-switcher-alt",
+            Self::AppSwitcherAltBack => b"app-switcher-alt-back",
             Self::NextAppWindow => b"next-app-window",
             Self::QuitApp => b"quit-app",
             Self::HideApp => b"hide-app",

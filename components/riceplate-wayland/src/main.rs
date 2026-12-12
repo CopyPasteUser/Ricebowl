@@ -1420,6 +1420,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         meridian_modal_focused: false,
         app_switcher: None,
         app_switcher_focused: false,
+        app_switcher_hold_alt: false,
         mission_control: None,
         mission_control_focused: false,
         meridian_spaces_count: meridian_windows::DEFAULT_SPACES,
@@ -3054,6 +3055,8 @@ struct RicePlate {
     meridian_modal_focused: bool,
     app_switcher: Option<MeridianAppSwitcherLayer>,
     app_switcher_focused: bool,
+    /// Alt+Tab opened the switcher: releasing Alt confirms the selection.
+    app_switcher_hold_alt: bool,
     mission_control: Option<MeridianMissionControlLayer>,
     mission_control_focused: bool,
     meridian_spaces_count: usize,
@@ -6862,9 +6865,32 @@ impl RicePlate {
         self.app_switcher_focused = false;
     }
 
+    /// Alt+Tab (`back` = Alt+Shift+Tab): open or step the switcher and arm
+    /// "release Alt to confirm". labwc has no key-release bindings, so the
+    /// switcher itself watches the modifier state once it holds the keyboard.
+    fn open_or_step_app_switcher_held(&mut self, qh: &QueueHandle<Self>, back: bool) {
+        let was_open = self.app_switcher.is_some();
+        if was_open {
+            if let Some(layer) = self.app_switcher.as_mut() {
+                layer.state.step(if back { -1 } else { 1 });
+            }
+            self.redraw_app_switcher();
+            return;
+        }
+        self.open_or_step_app_switcher(qh);
+        if let Some(layer) = self.app_switcher.as_mut() {
+            if back {
+                layer.state.selected = 0;
+                layer.state.step(-1);
+            }
+            self.app_switcher_hold_alt = true;
+        }
+    }
+
     fn close_app_switcher(&mut self) {
         self.app_switcher = None;
         self.app_switcher_focused = false;
+        self.app_switcher_hold_alt = false;
     }
 
     fn redraw_app_switcher(&mut self) {
@@ -8529,6 +8555,8 @@ impl RicePlate {
         if matches!(
             request,
             luna_desktop_ipc::Request::AppSwitcher
+                | luna_desktop_ipc::Request::AppSwitcherAlt
+                | luna_desktop_ipc::Request::AppSwitcherAltBack
                 | luna_desktop_ipc::Request::NextAppWindow
                 | luna_desktop_ipc::Request::QuitApp
                 | luna_desktop_ipc::Request::HideApp
@@ -8543,6 +8571,8 @@ impl RicePlate {
                 use luna_desktop_ipc::Request as Req;
                 match request {
                     Req::AppSwitcher => self.open_or_step_app_switcher(qh),
+                    Req::AppSwitcherAlt => self.open_or_step_app_switcher_held(qh, false),
+                    Req::AppSwitcherAltBack => self.open_or_step_app_switcher_held(qh, true),
                     Req::NextAppWindow => self.cycle_same_app_window(),
                     Req::QuitApp => {
                         let ctx = self.meridian_active_app_context();
@@ -8604,6 +8634,8 @@ impl RicePlate {
             Request::FocusDock
             | Request::FocusMenubar
             | Request::AppSwitcher
+            | Request::AppSwitcherAlt
+            | Request::AppSwitcherAltBack
             | Request::NextAppWindow
             | Request::QuitApp
             | Request::HideApp
@@ -25487,6 +25519,10 @@ impl KeyboardHandler for RicePlate {
             return;
         }
         self.selection_modifiers = modifiers;
+        if self.app_switcher_hold_alt && self.app_switcher_focused && !modifiers.alt {
+            self.activate_app_switcher_selected(ActivationSource::Keyboard);
+            return;
+        }
         // A held Ctrl/Shift modifier invalidates any pending plain double
         // click even if the focus stays on the same shortcut.
         if modifiers.ctrl || modifiers.shift {

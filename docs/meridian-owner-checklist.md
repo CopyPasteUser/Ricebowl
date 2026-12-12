@@ -45,6 +45,8 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | # | What | Check on the device | Done |
 |---|---|---|---|
 | S4.1 | Volume and brightness HUD | Press volume/brightness keys: a rounded translucent panel with icon and 16 segments appears top right; muted shows the x icon | [ ] |
+| S4.2 | Alt+Tab app switcher | Hold Alt, tap Tab repeatedly: translucent rounded bar with app icons and name steps through apps (Shift reverses); release Alt: that app comes to front. Alt+` still cycles windows of the same app. Needs a physical keyboard (headless CI only covers the quick-tap path) | [ ] |
+| S3.x | Dock settings apply | Settings > Dock: change size, magnification, position, auto-hide: Dock follows live (Settings wrote key names the shell rejected before) | [ ] |
 
 ## S5 System Settings (in progress)
 

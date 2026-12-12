@@ -258,6 +258,19 @@ grep -q 'app_id="foot".*active=true' "$WORK/panel.log" || {
 }
 echo "OK app-switcher-activate"
 
+# 3b. Alt+Tab with Alt already released (quick tap) confirms at once. labwc only
+# reports the real modifier state to a layer surface from a physical keyboard
+# (wtype's virtual keyboard is not in labwc's keyboard group), so the held-Alt
+# path is a physical-device check (docs/meridian-owner-checklist.md).
+ipc app-switcher-alt
+sleep 0.7
+grep -q 'app_id="demo-notes".*active=true' "$WORK/panel.log" || {
+    echo "Expected a quick Alt+Tab to confirm and activate demo-notes" >&2
+    tail -n 30 "$WORK/panel.log" >&2
+    exit 1
+}
+echo "OK app-switcher-alt-quick-tap"
+
 # 4. Next window of same app (`Super+\`` -> next-app-window)
 ipc next-app-window
 sleep 0.35

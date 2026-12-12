@@ -163,8 +163,19 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
         menu_chrome::blend(surface, 0xff00_0000, 18)
     };
     canvas.fill(0);
-    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 16, border);
-    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 15, surface);
+    // Big Sur: translucent rounded bar with a hairline edge.
+    {
+        use crate::meridian_glyphs::{self as glyphs, Shape};
+        let c = (w as f32 / 2.0, h as f32 / 2.0);
+        let edge = Shape::RRect { c, half: (w as f32 / 2.0, h as f32 / 2.0), r: 18.0 };
+        let body = Shape::RRect {
+            c,
+            half: (w as f32 / 2.0 - 1.0, h as f32 / 2.0 - 1.0),
+            r: 17.0,
+        };
+        glyphs::paint(canvas, w, h, &[edge], border | 0xff00_0000, 0.55);
+        glyphs::paint(canvas, w, h, &[body], surface | 0xff00_0000, 0.90);
+    }
 
     let active_idx = state.hovered.unwrap_or(state.selected);
     for (i, app) in state.apps.iter().enumerate() {
