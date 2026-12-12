@@ -1,0 +1,48 @@
+#!/bin/sh
+# Opt-in switch for fingerprint unlocking through PAM. RiceBowl never runs this by itself.
+#
+#   ricebowl-fingerprint-pam status    show whether pam_fprintd is active (no root needed)
+#   sudo ricebowl-fingerprint-pam enable    let login and the lock screen accept a fingerprint
+#   sudo ricebowl-fingerprint-pam disable   go back to password only
+#
+# It only uses Debian's own pam-auth-update with the profile that libpam-fprintd ships, so
+# the change is the same one an administrator would make by hand and is fully reversible.
+# The password is always still accepted. Enabling is refused unless fprintd already has a
+# fingerprint for the user, so nobody ends up waiting for a reader that cannot answer.
+set -eu
+
+PROFILE=fprintd
+COMMON=/etc/pam.d/common-auth
+
+active() { grep -qs 'pam_fprintd' "$COMMON"; }
+
+case "${1:-status}" in
+status)
+    if active; then echo "Fingerprint unlocking through PAM: ON ($COMMON mentions pam_fprintd)"
+    else echo "Fingerprint unlocking through PAM: OFF"; fi
+    ;;
+enable)
+    [ "$(id -u)" -eq 0 ] || { echo "Run with sudo." >&2; exit 1; }
+    [ -f "/usr/share/pam-configs/$PROFILE" ] || {
+        echo "Missing /usr/share/pam-configs/$PROFILE. Install: apt install fprintd libpam-fprintd" >&2; exit 1; }
+    command -v pam-auth-update >/dev/null 2>&1 || { echo "pam-auth-update not found." >&2; exit 1; }
+    user=${SUDO_USER:-}
+    [ -n "$user" ] || { echo "Run it through sudo from your own account so the fingerprint can be checked." >&2; exit 1; }
+    if ! fprintd-list "$user" 2>/dev/null | grep -q '^ - #'; then
+        echo "No fingerprint is enrolled for $user. Add one in System Settings > Fingerprint first." >&2
+        exit 1
+    fi
+    pam-auth-update --package --enable "$PROFILE"
+    echo "Enabled. Test in a SECOND terminal before closing this one: sudo -k; sudo true"
+    echo "Undo: sudo $0 disable"
+    ;;
+disable)
+    [ "$(id -u)" -eq 0 ] || { echo "Run with sudo." >&2; exit 1; }
+    pam-auth-update --package --remove "$PROFILE"
+    echo "Disabled. Password only."
+    ;;
+*)
+    echo "Usage: $0 status|enable|disable" >&2
+    exit 2
+    ;;
+esac

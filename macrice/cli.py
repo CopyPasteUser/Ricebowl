@@ -115,7 +115,7 @@ def parser() -> argparse.ArgumentParser:
                     "displays", "input", "accessibility", "timezone", "power",
                     "appearance", "taskbar", "region", "users", "updates", "printers",
                     "help", "wifi", "sound", "focus", "wallpaper", "battery",
-                    "lockscreen", "keyboard", "trackpad", "dock", "about", "home"),
+                    "lockscreen", "fingerprint", "keyboard", "trackpad", "dock", "about", "home"),
                     help="Open one real RiceSpice settings page")
     de.add_argument("--luna", action="store_true",
                     help="Use XP Luna Control Panel chrome (de settings only)")

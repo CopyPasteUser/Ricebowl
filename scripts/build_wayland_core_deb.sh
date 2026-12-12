@@ -66,6 +66,8 @@ install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-wayland-app" \
     "$stage/usr/bin/ricebowl-wayland-app"
 install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-wayland-command" \
     "$stage/usr/lib/ricebowl-wayland/bin/ricebowl"
+install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-fingerprint-pam" \
+    "$stage/usr/lib/ricebowl-wayland/bin/ricebowl-fingerprint-pam"
 
 # Only committed files can enter the package; Python __file__ paths still
 # point to a real tree so recipes, wallpapers and Creator work.

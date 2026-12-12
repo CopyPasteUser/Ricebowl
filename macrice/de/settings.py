@@ -1876,6 +1876,8 @@ class RiceSpiceWindow:
             if self.meridian:
                 self._meridian_clock_format()
             self._region()
+        elif name == "fingerprint" and self.meridian:
+            self._meridian_fingerprint()
         elif name == "users" and self.meridian:
             self._meridian_users()
         elif name == "users":
@@ -3319,6 +3321,83 @@ class RiceSpiceWindow:
             self._show_content()
 
         self._background(daily_settings.users_snapshot, present)
+
+    def _meridian_fingerprint(self) -> None:
+        """Fingerprint: real fprintd state, enrolment and removal. PAM is never touched here."""
+        from . import fingerprint
+
+        self._button("Refresh", lambda: self.show_page("fingerprint"), sheet="above")
+        card = self._meridian_card("Fingerprint")
+
+        def present(info):
+            if info["state"] != "ready":
+                hints = {
+                    "not_installed": "Install fprintd to use a fingerprint reader: sudo apt install fprintd libpam-fprintd",
+                    "no_device": "This computer has no fingerprint reader that fprintd supports, or its driver "
+                                 "is missing. Signing in with your password is unchanged.",
+                    "unavailable": "The fingerprint service did not answer. Signing in with your password is unchanged.",
+                }
+                self._meridian_row(card, info["message"], None, subtitle=hints[info["state"]])
+                self._show_content()
+                return
+            self._meridian_row(card, "Fingerprint reader", self.Gtk.Label(label=info["device"] or "fprintd"),
+                               subtitle="Detected through fprintd.")
+            names = ", ".join(_(finger.replace("-", " ")) for finger in info["fingers"]) \
+                if info["fingers"] else _("None added yet")
+            self._meridian_row(card, "Enrolled fingers", self.Gtk.Label(label=names))
+            chooser = self.Gtk.ComboBoxText()
+            for finger in fingerprint.FINGERS:
+                chooser.append(finger, _(finger.replace("-", " ")))
+            chooser.set_active_id("right-index-finger")
+            add = self.Gtk.Button(label=_("Add fingerprint"))
+
+            def enrol(_button):
+                finger = chooser.get_active_id()
+
+                def progress(_final, _ok, message):
+                    self.GLib.idle_add(self._state, message)
+
+                self._background(
+                    lambda: fingerprint.enroll(finger, progress),
+                    lambda result: (self._state("Fingerprint added.") if result is True
+                                    else self._state(str(result)),
+                                    self.show_page("fingerprint")))
+
+            add.connect("clicked", enrol)
+            box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            box.pack_start(chooser, False, False, 0)
+            box.pack_start(add, False, False, 0)
+            self._meridian_row(card, "Add a fingerprint", box,
+                               subtitle="Touch the reader repeatedly when asked. Nothing is stored by RiceBowl: "
+                                        "fprintd keeps the data.")
+            if info["fingers"]:
+                remove = self.Gtk.Button(label=_("Remove all fingerprints"))
+                remove.connect("clicked", lambda _b: self._confirm_fingerprint_removal(fingerprint))
+                self._meridian_row(card, "Remove fingerprints", remove)
+            self._show_content()
+
+        self._background(fingerprint.status, present)
+        use = self._meridian_card("Use for unlocking")
+        self._meridian_row(
+            use, "Unlocking with a fingerprint is a separate, opt-in system step", None,
+            subtitle="Enrolling does not change how you sign in. To let the lock screen and login accept a "
+                     "fingerprint as well, an administrator runs: sudo /usr/lib/ricebowl-wayland/bin/ricebowl-fingerprint-pam enable "
+                     "(undo with: sudo /usr/lib/ricebowl-wayland/bin/ricebowl-fingerprint-pam disable). Your password always keeps working.")
+
+    def _confirm_fingerprint_removal(self, fingerprint) -> None:
+        dialog = self.Gtk.MessageDialog(
+            transient_for=self.window, modal=True, message_type=self.Gtk.MessageType.WARNING,
+            buttons=self.Gtk.ButtonsType.NONE, text=_("Remove all fingerprints?"))
+        dialog.format_secondary_text(_("This deletes every fingerprint saved for your account on this "
+                                       "computer. You can add them again later."))
+        dialog.add_button(_("Cancel"), self.Gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Remove"), self.Gtk.ResponseType.OK)
+        answer = dialog.run()
+        dialog.destroy()
+        if answer == self.Gtk.ResponseType.OK:
+            self._background(
+                fingerprint.remove_all,
+                lambda _r: (self._state("Fingerprints removed."), self.show_page("fingerprint")))
 
     def _meridian_users(self) -> None:
         """Users & Groups: picture, account facts, password prompt and real Login Items."""

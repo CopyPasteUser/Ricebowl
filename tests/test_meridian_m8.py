@@ -166,7 +166,7 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
             keys,
             [
                 "wifi", "bluetooth", "network", "notifications", "sound", "focus",
-                "displays", "wallpaper", "battery", "lockscreen", "users", "keyboard",
+                "displays", "wallpaper", "battery", "lockscreen", "users", "fingerprint", "keyboard",
                 "printers", "trackpad", "region", "timezone", "dock", "about",
             ],
         )
