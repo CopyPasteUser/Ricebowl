@@ -4219,13 +4219,17 @@ impl RicePlate {
         {
             return false;
         }
-        let Some(source) = self.file_layers.iter().find(|layer| layer.entry.key == drag.key)
+        let Some(source) = self
+            .file_layers
+            .iter()
+            .find(|layer| layer.entry.key == drag.key)
         else {
             return false;
         };
         let (Some(current), Some(width)) = (
             source.placed,
-            self.logical_output_size(&drag.source_output).map(|size| size.0),
+            self.logical_output_size(&drag.source_output)
+                .map(|size| size.0),
         ) else {
             return false;
         };
@@ -4273,12 +4277,18 @@ impl RicePlate {
         let source = (|| {
             let desktop = self.file_desktop.as_deref()?;
             let snapshot = self.file_snapshot.as_ref()?;
-            let entry = snapshot.entries.iter().find(|entry| entry.key == drag.key)?;
+            let entry = snapshot
+                .entries
+                .iter()
+                .find(|entry| entry.key == drag.key)?;
             desktop_layout::actions::verified_drag_source(snapshot, desktop, entry).ok()
         })();
         let result = match source {
             Some(path) => self.drop_on_folder(dnd::Action::Move, folder, &[path]),
-            None => Err((osd::Failure::DropFiles, "the file changed or is not movable".to_owned())),
+            None => Err((
+                osd::Failure::DropFiles,
+                "the file changed or is not movable".to_owned(),
+            )),
         };
         if let Err((failure, why)) = result {
             eprintln!("RicePlate: move into folder refused: {why}");
@@ -9643,7 +9653,10 @@ impl RicePlate {
         let Some(surface) = self.desktop_canvases.get(canvas) else {
             return Vec::new();
         };
-        let output = surface.bound_output.as_ref().or(self.primary_output.as_ref());
+        let output = surface
+            .bound_output
+            .as_ref()
+            .or(self.primary_output.as_ref());
         let width = surface.size.0;
         let mirrored = self.recipe.has(Feature::MeridianDesktop);
         self.file_layers
@@ -21201,7 +21214,16 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
         ui_language::t("Move to Trash")
     };
     let tw = text_render::rice_text_width(title, style);
-    draw_rice_text(canvas, w, h, w.saturating_sub(tw) / 2, 16, title, c.ink, style);
+    draw_rice_text(
+        canvas,
+        w,
+        h,
+        w.saturating_sub(tw) / 2,
+        16,
+        title,
+        c.ink,
+        style,
+    );
     raster::fill_rect(canvas, w, h, 20, 42, w - 40, 1, c.divider);
     if rename {
         draw_rice_text(
@@ -21266,7 +21288,11 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
             22,
             163,
             &notice.chars().take(50).collect::<String>(),
-            if state.notice.is_some() { 0xffd9_382e } else { c.muted },
+            if state.notice.is_some() {
+                0xffd9_382e
+            } else {
+                c.muted
+            },
             style,
         );
     } else {
@@ -21293,7 +21319,11 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
                     .notice
                     .unwrap_or("Gio manages Trash. Cancel leaves the item intact."),
             ),
-            if state.notice.is_some() { 0xffd9_382e } else { c.muted },
+            if state.notice.is_some() {
+                0xffd9_382e
+            } else {
+                c.muted
+            },
             style,
         );
     }
@@ -27572,7 +27602,11 @@ impl RicePlate {
                         };
                         // Meridian keeps desktop icons right-aligned: x is a right-edge margin.
                         let desired = if self.recipe.has(Feature::MeridianDesktop) {
-                            desktop_layout::dragged_to_mirrored(current, drag.anchor, event.position)
+                            desktop_layout::dragged_to_mirrored(
+                                current,
+                                drag.anchor,
+                                event.position,
+                            )
                         } else {
                             desktop_layout::dragged_to(current, drag.anchor, event.position)
                         };
@@ -27641,12 +27675,16 @@ impl RicePlate {
                             if drag.moved {
                                 self.file_pressed = None;
                                 self.file_last_click = None;
-                                if let Some(folder) = self.file_folder_under_drag(&drag, event.position) {
+                                if let Some(folder) =
+                                    self.file_folder_under_drag(&drag, event.position)
+                                {
                                     self.drop_dragged_file_on_folder(&drag, &folder, qh);
                                     continue;
                                 }
                                 if self.trash_shortcut_under_drag(&drag, event.position) {
-                                    trace_desktop(format_args!("file dropped on Trash: asking to confirm"));
+                                    trace_desktop(format_args!(
+                                        "file dropped on Trash: asking to confirm"
+                                    ));
                                     self.file_positions = drag.original_positions.clone();
                                     self.sync_file_layers(qh);
                                     self.reflow_file_layers();
@@ -27760,7 +27798,7 @@ impl RicePlate {
                         if let Some(drag) = self.icon_drag.as_mut().filter(|d| d.index == index) {
                             let current = self.icon_layers[index].placed.unwrap();
                             // Meridian keeps desktop icons right-aligned: x is a right-edge margin.
-                        let desired = if self.recipe.has(Feature::MeridianDesktop) {
+                            let desired = if self.recipe.has(Feature::MeridianDesktop) {
                                 desktop_layout::dragged_to_mirrored(
                                     current,
                                     drag.anchor,

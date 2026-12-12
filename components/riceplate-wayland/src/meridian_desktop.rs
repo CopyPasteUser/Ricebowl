@@ -254,7 +254,10 @@ impl MeridianDesktopMenuState {
             return false;
         }
         match (self.target, self.items.get(idx).map(|(item, _)| *item)) {
-            (MenuTarget::EmptyDesktop, Some(MenuItem::GetInfo | MenuItem::UseStacks | MenuItem::ShowViewOptions)) => true,
+            (
+                MenuTarget::EmptyDesktop,
+                Some(MenuItem::GetInfo | MenuItem::UseStacks | MenuItem::ShowViewOptions),
+            ) => true,
             (MenuTarget::File(_), Some(MenuItem::Rename | MenuItem::MoveToTrash)) => true,
             (MenuTarget::Drive(_), Some(MenuItem::Eject)) => true,
             _ => false,
@@ -336,7 +339,17 @@ pub fn paint_menu(canvas: &mut [u8], state: &MeridianDesktopMenuState, style: &P
         let ry = MENU_PAD_Y + idx as u32 * MENU_ROW_H;
         let hl = enabled && active == Some(idx);
         if state.divider_before(idx) {
-            raster::fill_rounded_rect(canvas, w, h, 12, ry, w - 24, 1, 0, menu_chrome::blend(ink, surface, 214));
+            raster::fill_rounded_rect(
+                canvas,
+                w,
+                h,
+                12,
+                ry,
+                w - 24,
+                1,
+                0,
+                menu_chrome::blend(ink, surface, 214),
+            );
         }
         if hl {
             raster::fill_rounded_rect(canvas, w, h, 6, ry + 1, w - 12, MENU_ROW_H - 2, 6, accent);

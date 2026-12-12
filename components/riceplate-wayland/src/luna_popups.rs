@@ -855,7 +855,11 @@ pub fn network_row(index: usize, net: &WifiNetwork, busy: bool) -> MenuRow {
         ID_WIFI_BASE + index as i32,
         tf("{}, signal {}%", &[&net.ssid, &net.signal])
             + t(if net.secured { ", secured" } else { ", open" })
-            + if net.known && !net.active { t(", known network") } else { "" }
+            + if net.known && !net.active {
+                t(", known network")
+            } else {
+                ""
+            }
             + if net.active { t(", connected") } else { "" },
         !busy,
         net.active,

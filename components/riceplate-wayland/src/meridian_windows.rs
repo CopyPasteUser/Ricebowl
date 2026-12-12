@@ -167,7 +167,11 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
     {
         use crate::meridian_glyphs::{self as glyphs, Shape};
         let c = (w as f32 / 2.0, h as f32 / 2.0);
-        let edge = Shape::RRect { c, half: (w as f32 / 2.0, h as f32 / 2.0), r: 18.0 };
+        let edge = Shape::RRect {
+            c,
+            half: (w as f32 / 2.0, h as f32 / 2.0),
+            r: 18.0,
+        };
         let body = Shape::RRect {
             c,
             half: (w as f32 / 2.0 - 1.0, h as f32 / 2.0 - 1.0),
@@ -1028,7 +1032,10 @@ mod tests {
         assert_eq!(loaded.top_right, CornerAction::Off);
         assert_eq!(loaded.bottom_left, CornerAction::Lock);
         assert_eq!(loaded.bottom_right, CornerAction::Launchpad);
-        assert_eq!(loaded.dwell_ms, 150, "a file without dwell_ms keeps the default");
+        assert_eq!(
+            loaded.dwell_ms, 150,
+            "a file without dwell_ms keeps the default"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

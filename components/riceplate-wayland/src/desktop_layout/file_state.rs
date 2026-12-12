@@ -133,11 +133,7 @@ impl FileSelection {
     /// whose state changed, so only those icons are repainted.
     pub fn set_exact(&mut self, wanted: &[Key]) -> Vec<Key> {
         let next: BTreeSet<Key> = wanted.iter().cloned().collect();
-        let changed: Vec<Key> = self
-            .selected
-            .symmetric_difference(&next)
-            .cloned()
-            .collect();
+        let changed: Vec<Key> = self.selected.symmetric_difference(&next).cloned().collect();
         self.anchor = next.iter().next().cloned();
         self.selected = next;
         changed
