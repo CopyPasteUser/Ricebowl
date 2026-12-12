@@ -516,7 +516,7 @@ def about_info(env: Mapping[str, str] | None = None) -> list[tuple[str, str]]:
 
 
 DEFAULT_SHORTCUTS: dict[str, str] = {
-    "spotlight": "Super_L",
+    "spotlight": "W-space",
     "control_center": "Control_R",
     "launchpad": "F4",
     "mission_control": "C-Up",

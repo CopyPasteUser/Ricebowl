@@ -79,6 +79,13 @@ class MeridianWindowChromeTests(unittest.TestCase):
                 w_space = root.findall("keyboard/keybind[@key='W-space']")
                 self.assertEqual(len(w_space), 1)
 
+    def test_no_bare_super_default_and_super_enter_maximizes(self):
+        # S1.2/S1.3: labwc 0.7.x fires modifier-only binds on press, so Super+Left would open Spotlight.
+        keys = {k for k, _ in window_chrome._meridian_execute_keybinds({})}
+        self.assertNotIn("Super_L", keys)
+        self.assertIn("W-space", keys)
+        self.assertIn(("W-Return", "ToggleMaximize", {}), window_chrome.MERIDIAN_LABWC_KEYBINDS)
+
     def test_luna_and_classic_rc_stay_unchanged(self):
         luna = recipes.load("xp-luna-columns")
         classic = recipes.load("classic")

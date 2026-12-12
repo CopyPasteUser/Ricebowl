@@ -373,12 +373,13 @@ def _ricebowl_cli() -> str:
 
 # M5-1 Meridian shell shortcuts (Super as Cmd, labwc 0.7.x compatible).
 # Never emitted for XP Luna or Classic profiles (Gate G-LUNA).
+# No bare Super_L default: labwc 0.7.x fires a modifier-only keybind on PRESS (no
+# onRelease), so it also fired Spotlight on Super+Left/Right/Enter (S1.2). Spotlight is W-space.
 MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
     ("C-F3", "riceplate-native --desktop-command focus-dock"),
     ("C-F2", "riceplate-native --desktop-command focus-menubar"),
     ("F10", "riceplate-native --desktop-command focus-menubar"),
     ("W-space", "riceplate-native --desktop-command spotlight"),
-    ("Super_L", "riceplate-native --desktop-command spotlight"),
     ("Control_R", "riceplate-native --desktop-command control-center"),
     ("W-Tab", "riceplate-native --desktop-command app-switcher"),
     ("W-grave", "riceplate-native --desktop-command next-app-window"),
@@ -395,6 +396,7 @@ MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
 MERIDIAN_LABWC_KEYBINDS: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("W-w", "Close", {}),
     ("W-m", "Iconify", {}),
+    ("W-Return", "ToggleMaximize", {}),
     ("C-Left", "GoToDesktop", {"to": "left", "wrap": "no"}),
     ("C-Right", "GoToDesktop", {"to": "right", "wrap": "no"}),
     ("C-S-Left", "SendToDesktop", {"to": "left", "follow": "yes", "wrap": "no"}),
