@@ -20,7 +20,7 @@ from macrice.riceware import media
 
 from . import settings_instance
 from . import touch_settings
-from . import audio_devices, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
+from . import audio_devices, system_sounds, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog
@@ -2448,10 +2448,14 @@ class RiceSpiceWindow:
                     self.content.pack_start(scale, False, False, 0)
 
                     def apply_level(kind=kind, scale=scale, before=level["volume"]):
-                        self._background(
-                            lambda: audio_devices.set_default_level(
-                                kind, int(scale.get_value()), expected=before),
-                            lambda _result: self.show_page("audio"))
+                        def change():
+                            result = audio_devices.set_default_level(
+                                kind, int(scale.get_value()), expected=before)
+                            if kind == "sink":
+                                system_sounds.play("volume")  # no-op unless the switch is on
+                            return result
+
+                        self._background(change, lambda _result: self.show_page("audio"))
 
                     def toggle_mute(kind=kind, before=level["mute"]):
                         self._background(
@@ -2581,15 +2585,62 @@ class RiceSpiceWindow:
             notebook.append_page(box, Gtk.Label(label=_(label)))
         self.content.pack_start(notebook, True, True, 0)
         self.content = boxes["effects"]
-        self._text("Alert sound and alert volume", css="ricespice-section")
-        self._text("Not available yet: RiceBowl does not ship system sounds, so there is "
-                   "nothing to play or set here. The output volume above is real.",
-                   css="ricespice-note")
+        self._sound_effects()
         self._mic_meter_stop()
         notebook.connect("switch-page", lambda _nb, _page, index: self._audio_tab_changed(index))
         boxes["sink"].connect("destroy", lambda *_a: self._mic_meter_stop())
         self._audio_notebook = notebook
         return boxes
+
+    def _sound_effects(self):
+        """Sound Effects tab: alert volume, play test, switches for the sounds that are wired."""
+        Gtk = self.Gtk
+        try:
+            current = system_sounds.load()
+        except Exception as exc:  # noqa: BLE001 - shown as an honest state
+            self._text(f"Sound effects unavailable: {exc}", css="ricespice-note")
+            return
+        player = system_sounds.player()
+        self._text("Alert sound and alert volume", css="ricespice-section")
+        if player is None:
+            self._text("No sound player found (install pipewire-bin or pulseaudio-utils). "
+                       "Settings are saved but nothing can be played.", css="ricespice-note")
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
+        scale.set_value(current["alert_volume"])
+        scale.get_accessible().set_name("Alert volume")
+        self.content.pack_start(scale, False, False, 0)
+
+        def save_volume(widget=scale):
+            value = int(widget.get_value())
+            self._background(lambda: system_sounds.save({"alert_volume": value}),
+                             lambda result: self._state(
+                                 f"{_('Alert volume')}: {result['alert_volume']}%"
+                                 if not isinstance(result, Exception) else str(result)))
+
+        scale.connect("button-release-event", lambda *_a: save_volume() or False)
+        scale.connect("key-release-event", lambda *_a: save_volume() or False)
+
+        def play_test(_widget=None):
+            value = int(scale.get_value())
+            ok = system_sounds.play("alert", force=True,
+                                    settings=lambda: {**current, "alert_volume": value})
+            self._state("Playing the alert sound" if ok else
+                        ("Alert volume is 0" if value == 0 else "No sound player or sound file found"))
+
+        self._button("Play alert sound", play_test)
+        self._text("Sound effects", css="ricespice-section")
+        for key, label in (("screenshot", "Play a sound when a screenshot is taken"),
+                           ("volume_feedback", "Play feedback when the output volume is changed")):
+            check = Gtk.CheckButton.new_with_label(_(label))
+            check.set_active(bool(current[key]))
+            check.get_accessible().set_name(label)
+            check.connect("toggled", lambda widget, key=key: self._background(
+                lambda: system_sounds.save({key: widget.get_active()}),
+                lambda result: self._state(str(result) if isinstance(result, Exception)
+                                           else "Sound effects saved")))
+            self.content.pack_start(check, False, False, 0)
+        self._text("Startup, Trash and notification sounds are not wired yet and not listed.",
+                   css="ricespice-note")
 
     def _audio_tab_changed(self, index):
         if index != 1:

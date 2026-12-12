@@ -290,6 +290,12 @@ def take_screenshot(*, window: bool = False, environ: dict[str, str] | None = No
         "Also copied to the clipboard." if copied else
         "Not copied to the clipboard (wl-clipboard missing or error).", environ)
     balloon(session_text.tr("Screenshot saved", environ), body, open_file=target)
+    if environ is None:  # a caller-supplied environment is a test or a nested run: stay silent
+        try:
+            from . import system_sounds
+            system_sounds.play("screenshot")
+        except Exception:  # noqa: BLE001 - a sound must never fail a screenshot
+            pass
     print(f"RiceBowl: screenshot {report['path']} ({report['width']}x{report['height']})",
           file=sys.stderr)
     return 0
