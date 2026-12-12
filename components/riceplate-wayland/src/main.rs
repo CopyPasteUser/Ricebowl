@@ -1404,6 +1404,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         dock_apps,
         dock_pins,
         dock_pointer: None,
+        dock_mag: meridian_dock::MagState::default(),
         dock_pressed: None,
         dock_drag: None,
         dock_focused_entry: None,
@@ -3036,6 +3037,8 @@ struct RicePlate {
     dock_apps: Vec<installed_apps::App>,
     dock_pins: Vec<String>,
     dock_pointer: Option<(f64, f64)>,
+    /// Smoothed Dock pointer/magnification envelope (S3).
+    dock_mag: meridian_dock::MagState,
     dock_pressed: Option<usize>,
     dock_drag: Option<meridian_dock::DockDrag>,
     dock_focused_entry: Option<usize>,
@@ -17440,6 +17443,7 @@ impl RicePlate {
         }
         let groups = self.grouped_tasks();
         let is_meridian_dock = Some(extra_idx) == self.meridian_dock_bar_index();
+        let mut dock_mag_animating = false;
         let dock_entries = if is_meridian_dock {
             self.meridian_dock_entries()
         } else {
@@ -17509,12 +17513,19 @@ impl RicePlate {
                 }
             }
         } else if is_meridian_dock {
+            dock_mag_animating = self.dock_mag.step_at(
+                Instant::now(),
+                self.dock_pointer,
+                self.dock_prefs.magnification,
+            );
+            let paint_prefs =
+                meridian_dock::animated_prefs(&self.dock_prefs, self.dock_mag.envelope());
             let layout = meridian_dock::compute_layout(
                 width,
                 height,
-                &self.dock_prefs,
+                &paint_prefs,
                 &dock_entries,
-                self.dock_pointer,
+                self.dock_mag.pointer(),
                 dock_spacing,
             );
             let drag_out = self
@@ -17617,6 +17628,10 @@ impl RicePlate {
         } else {
             self.extra_bars[extra_idx].frame.submitted();
             self.extra_bars[extra_idx].layer.commit();
+            if dock_mag_animating {
+                // Keep animating: the next frame callback repaints (coalesced, no busy loop).
+                self.extra_bars[extra_idx].frame.invalidate();
+            }
         }
     }
 
@@ -23164,7 +23179,18 @@ impl LayerShellHandler for RicePlate {
         }
         if let Some((extra_idx, mirror_idx)) = self.find_extra_bar_surface(layer.wl_surface()) {
             let (width, height) = config.new_size;
-            if width == 0 || width > MAX_WIDTH || height == 0 || height > MAX_HEIGHT {
+            // A left/right bar is `thickness` wide and as tall as the output (S3): bound the
+            // thickness and the long axis separately instead of assuming a horizontal bar.
+            let vertical = matches!(
+                self.extra_bars[extra_idx].spec.edge,
+                recipe::BarEdge::Left | recipe::BarEdge::Right
+            );
+            let (long_axis, thickness) = if vertical {
+                (height, width)
+            } else {
+                (width, height)
+            };
+            if long_axis == 0 || long_axis > MAX_WIDTH || thickness == 0 || thickness > MAX_HEIGHT {
                 eprintln!("RicePlate: compositor proposed unsupported extra-bar dimensions");
                 return;
             }

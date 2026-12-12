@@ -634,6 +634,88 @@ pub enum DockHit {
     Outside,
 }
 
+/// Time constants (seconds) of the magnification animation. The pointer follows
+/// quickly but continuously, and the magnification itself fades in and out, so
+/// entering, leaving and fast sweeps never produce a step change (S3).
+const MAG_FOLLOW_TAU: f64 = 0.040;
+const MAG_FADE_TAU: f64 = 0.090;
+
+/// Per-frame smoothed pointer and magnification envelope for the Dock.
+#[derive(Debug, Clone, Default)]
+pub struct MagState {
+    pos: Option<(f64, f64)>,
+    envelope: f64,
+    last: Option<std::time::Instant>,
+}
+
+impl MagState {
+    /// Pointer position the layout should magnify around (smoothed).
+    pub fn pointer(&self) -> Option<(f64, f64)> {
+        self.pos
+    }
+
+    /// 0.0 (no magnification) ..= 1.0 (full strength).
+    pub fn envelope(&self) -> f64 {
+        self.envelope
+    }
+
+    /// Advance to `now`; returns true while another frame is needed.
+    pub fn step_at(
+        &mut self,
+        now: std::time::Instant,
+        target: Option<(f64, f64)>,
+        enabled: bool,
+    ) -> bool {
+        let dt = self
+            .last
+            .map_or(1.0 / 60.0, |t| {
+                now.saturating_duration_since(t).as_secs_f64()
+            })
+            .clamp(0.0, 0.1);
+        self.last = Some(now);
+        self.step(dt, target, enabled)
+    }
+
+    pub fn step(&mut self, dt: f64, target: Option<(f64, f64)>, enabled: bool) -> bool {
+        let follow = 1.0 - (-dt / MAG_FOLLOW_TAU).exp();
+        let fade = 1.0 - (-dt / MAG_FADE_TAU).exp();
+        let active = enabled && target.is_some();
+        match (target, self.pos) {
+            (Some(t), Some(p)) if active => {
+                self.pos = Some((p.0 + (t.0 - p.0) * follow, p.1 + (t.1 - p.1) * follow));
+            }
+            // First contact: start under the pointer, only the envelope animates.
+            (Some(t), None) if active => self.pos = Some(t),
+            _ => {}
+        }
+        let goal = if active { 1.0 } else { 0.0 };
+        self.envelope += (goal - self.envelope) * fade;
+        if (self.envelope - goal).abs() < 0.004 {
+            self.envelope = goal;
+        }
+        if !active && self.envelope <= 0.0 {
+            self.pos = None;
+            self.last = None;
+            return false;
+        }
+        let settled_pos = match (target, self.pos) {
+            (Some(t), Some(p)) if active => (t.0 - p.0).abs() < 0.2 && (t.1 - p.1).abs() < 0.2,
+            _ => true,
+        };
+        !(settled_pos && self.envelope == goal)
+    }
+}
+
+/// Prefs for painting one frame: the magnification strength scaled by the
+/// animated envelope. Surface size and input geometry keep using the real prefs.
+pub fn animated_prefs(prefs: &DockPrefs, envelope: f64) -> DockPrefs {
+    let mut out = prefs.clone();
+    let full = prefs.effective_scale();
+    out.magnification = true;
+    out.magnification_scale = 1.0 + (full - 1.0) * envelope.clamp(0.0, 1.0);
+    out
+}
+
 /// Smooth cosine magnification curve over `MAG_RADIUS_TILES` (~3 tiles).
 pub fn magnification_factor(distance_tiles: f64, max_scale: f64) -> f64 {
     if max_scale <= 1.0 || !distance_tiles.is_finite() || distance_tiles.abs() >= MAG_RADIUS_TILES {
@@ -1663,6 +1745,52 @@ pub fn paint_dock(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn magnification_animation_has_no_step_changes() {
+        let mut m = MagState::default();
+        let target = Some((300.0, 20.0));
+        // Entering: the envelope ramps up smoothly, never jumping to full.
+        let mut last = m.envelope();
+        let mut frames = 0;
+        while m.step(1.0 / 60.0, target, true) {
+            let e = m.envelope();
+            assert!(e >= last && e - last < 0.35, "envelope step {last} -> {e}");
+            last = e;
+            frames += 1;
+            assert!(frames < 120, "must settle");
+        }
+        assert_eq!(m.envelope(), 1.0);
+        assert!(
+            frames > 4,
+            "fade-in is spread over several frames, got {frames}"
+        );
+        // A far pointer jump is followed continuously, not teleported.
+        m.step(1.0 / 60.0, Some((600.0, 20.0)), true);
+        let p = m.pointer().unwrap().0;
+        assert!(p > 300.0 && p < 600.0, "pointer eased, got {p}");
+        // Leaving fades out and finally clears the pointer.
+        let mut frames = 0;
+        while m.step(1.0 / 60.0, None, true) {
+            frames += 1;
+            assert!(frames < 120);
+        }
+        assert_eq!(m.pointer(), None);
+        assert_eq!(m.envelope(), 0.0);
+    }
+
+    #[test]
+    fn disabled_magnification_never_animates_and_prefs_scale_with_envelope() {
+        let mut m = MagState::default();
+        assert!(!m.step(1.0 / 60.0, Some((10.0, 10.0)), false));
+        assert_eq!(m.envelope(), 0.0);
+        let prefs = DockPrefs::default();
+        assert_eq!(animated_prefs(&prefs, 0.0).effective_scale(), 1.0);
+        let full = animated_prefs(&prefs, 1.0).effective_scale();
+        assert!((full - prefs.effective_scale()).abs() < 1e-9);
+        let half = animated_prefs(&prefs, 0.5).effective_scale();
+        assert!(half > 1.0 && half < full);
+    }
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
 
