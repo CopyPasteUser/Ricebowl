@@ -60,6 +60,13 @@ if not xs or max(xs) < 300:
     sys.exit("file icon did not follow the pointer to the left (margins: %r)" % xs)
 print("OK desktop-file-drag-follows-pointer: right margin %d" % max(xs))
 PY
+# Dropping a file on the Trash shortcut only asks for confirmation; nothing is deleted.
+drag 963 222 560 300
+grep -q "desktop file dropped on Trash: asking to confirm" "$WORK/panel.log" || {
+    echo "drop on Trash did not open the confirmation" >&2; exit 1; }
+[ -e "$WORK/home/Desktop/notes.txt" ] || { echo "file vanished without confirmation" >&2; exit 1; }
+echo "OK desktop-drop-on-trash-asks-first"
+$G "$CL" 672 484 1024 768 >/dev/null 2>&1; sleep 0.8
 # Drop the moved file on the Projects folder icon.
 drag 963 350 560 300
 [ -f "$WORK/home/Desktop/Projects/notes.txt" ] && [ ! -e "$WORK/home/Desktop/notes.txt" ] || {

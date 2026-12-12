@@ -4198,6 +4198,55 @@ impl RicePlate {
         })
     }
 
+    /// Is the dragged file released over the Trash shortcut? The drop only
+    /// asks for the normal Move to Trash confirmation: trashing stays an
+    /// explicit, separate user decision.
+    fn trash_shortcut_under_drag(&self, drag: &FileIconDrag, pointer: (f64, f64)) -> bool {
+        if !self.recipe.has(Feature::MeridianDesktop)
+            || !pointer.0.is_finite()
+            || !pointer.1.is_finite()
+        {
+            return false;
+        }
+        let Some(source) = self.file_layers.iter().find(|layer| layer.entry.key == drag.key)
+        else {
+            return false;
+        };
+        let (Some(current), Some(width)) = (
+            source.placed,
+            self.logical_output_size(&drag.source_output).map(|size| size.0),
+        ) else {
+            return false;
+        };
+        let left_of = |x: u32| width.saturating_sub(x).saturating_sub(recipe::ICON_WIDTH);
+        let point = (
+            f64::from(left_of(current.0)) + pointer.0,
+            f64::from(current.1) + pointer.1,
+        );
+        self.icon_layers.iter().any(|icon| {
+            let is_trash = self
+                .recipe
+                .desktop_icons
+                .get(icon.recipe_index)
+                .is_some_and(|spec| spec.action == "trash");
+            let on_output = icon
+                .bound_output
+                .as_ref()
+                .or(self.primary_output.as_ref())
+                .is_some_and(|output| output == &drag.source_output);
+            let Some((x, y)) = icon.placed else {
+                return false;
+            };
+            let left = f64::from(left_of(x));
+            is_trash
+                && on_output
+                && point.0 >= left
+                && point.0 < left + f64::from(recipe::ICON_WIDTH)
+                && point.1 >= f64::from(y)
+                && point.1 < f64::from(y) + f64::from(recipe::ICON_HEIGHT)
+        })
+    }
+
     /// Drop of a Desktop icon onto a folder icon: the icon goes back to its
     /// cell and the file is moved into the folder with the same verified,
     /// never-overwriting transfer plan external drops use.
@@ -27570,6 +27619,18 @@ impl RicePlate {
                                 self.file_last_click = None;
                                 if let Some(folder) = self.file_folder_under_drag(&drag, event.position) {
                                     self.drop_dragged_file_on_folder(&drag, &folder, qh);
+                                    continue;
+                                }
+                                if self.trash_shortcut_under_drag(&drag, event.position) {
+                                    trace_desktop(format_args!("file dropped on Trash: asking to confirm"));
+                                    self.file_positions = drag.original_positions.clone();
+                                    self.sync_file_layers(qh);
+                                    self.reflow_file_layers();
+                                    self.open_file_modal(
+                                        &drag.key,
+                                        luna_dialog::Kind::FileTrash,
+                                        qh,
+                                    );
                                     continue;
                                 }
                                 if !self.transfer_file_drag(&drag, event.position, qh) {
