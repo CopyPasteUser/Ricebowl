@@ -1110,6 +1110,34 @@ GERMAN: dict[str, str] = {
     "Install wl-clipboard (wl-paste and wl-copy) to keep a clipboard history.":
         "wl-clipboard (wl-paste und wl-copy) installieren, um einen Zwischenablage-Verlauf zu führen.",
     "Keep clipboard history": "Zwischenablage-Verlauf führen",
+    "Emoji & Symbols": "Emoji & Symbole",
+    "Search emoji by English name": "Emoji nach englischem Namen suchen",
+    "Search emoji": "Emoji suchen",
+    "Skin tone": "Hautfarbe",
+    "Default": "Standard",
+    "Medium-light": "Mittelhell",
+    "Medium-dark": "Mitteldunkel",
+    "Recent": "Zuletzt benutzt",
+    "Smileys & People": "Smileys & Personen",
+    "Animals & Nature": "Tiere & Natur",
+    "Food & Drink": "Essen & Trinken",
+    "Activities": "Aktivitäten",
+    "Travel & Places": "Reisen & Orte",
+    "Objects": "Objekte",
+    "Symbols": "Symbole",
+    "No emoji match this search.": "Kein Emoji passt zu dieser Suche.",
+    "Nothing used yet. Pick a category.": "Noch nichts benutzt. Wähle eine Kategorie.",
+    "Copied to the clipboard. Paste it with Ctrl+V (typing needs wtype).":
+        "In die Zwischenablage kopiert. Mit Strg+V einfügen (Tippen braucht wtype).",
+    "Not a known emoji": "Kein bekanntes Emoji",
+    "Install wl-clipboard (wl-copy) to insert emoji.":
+        "wl-clipboard (wl-copy) installieren, um Emoji einzufügen.",
+    "Could not put the emoji on the clipboard.":
+        "Das Emoji konnte nicht in die Zwischenablage gelegt werden.",
+    "The emoji picker requires GTK 3 and PyGObject": "Die Emoji-Auswahl braucht GTK 3 und PyGObject",
+    "The emoji picker requires a graphical Wayland display":
+        "Die Emoji-Auswahl braucht eine grafische Wayland-Anzeige",
+    "de emoji takes no options": "de emoji nimmt keine Optionen",
     "Remembers the last 20 text copies, in memory only: nothing is written to disk and everything is gone when you log out or turn this off. Copies marked by password managers are never kept. Images and files are not kept.":
         "Merkt sich die letzten 20 Text-Kopien, nur im Arbeitsspeicher: nichts wird auf die Platte geschrieben, und alles ist beim Abmelden oder Ausschalten weg. Von Passwortmanagern markierte Kopien werden nie gespeichert. Bilder und Dateien werden nicht gespeichert.",
     "Open clipboard history": "Zwischenablage-Verlauf öffnen",
