@@ -1410,6 +1410,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         dock_menu: None,
         dock_menu_focused: false,
         menubar_dropdown: None,
+        menubar_backdrop: None,
         menubar_dropdown_focused: false,
         menubar_hovered: None,
         menubar_focused_menu: None,
@@ -2662,6 +2663,14 @@ struct MeridianMenubarDropdownLayer {
     opened_by_hover: bool,
 }
 
+/// Transparent catcher under the top-bar dropdown: a click anywhere outside the menu (below
+/// the bar) closes it. Layer-shell cannot pass the click through to the app below.
+struct MeridianMenuBackdrop {
+    surface: LayerSurface,
+    pool: Option<SlotPool>,
+    viewport: Option<WpViewport>,
+}
+
 struct MeridianModalLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
@@ -3033,6 +3042,7 @@ struct RicePlate {
     dock_menu: Option<MeridianDockMenuLayer>,
     dock_menu_focused: bool,
     menubar_dropdown: Option<MeridianMenubarDropdownLayer>,
+    menubar_backdrop: Option<MeridianMenuBackdrop>,
     menubar_dropdown_focused: bool,
     menubar_hovered: Option<meridian_menubar::MenubarHit>,
     menubar_focused_menu: Option<meridian_menubar::MenuKind>,
@@ -6303,6 +6313,29 @@ impl RicePlate {
             Some(idx) => self.mirrors.get(idx).map(|m| m.output.clone()),
             None => self.primary_output.clone(),
         };
+        // Created first so the compositor stacks the menu above it.
+        let backdrop_surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-menubar-backdrop"),
+            output.as_ref(),
+        );
+        backdrop_surface.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+        backdrop_surface.set_size(0, 0);
+        backdrop_surface.set_margin(self.recipe.height as i32, 0, 0, 0);
+        backdrop_surface.set_exclusive_zone(-1);
+        backdrop_surface.set_keyboard_interactivity(KeyboardInteractivity::None);
+        backdrop_surface.commit();
+        let backdrop_viewport = self
+            .viewporter
+            .as_ref()
+            .map(|vp| vp.get_viewport(backdrop_surface.wl_surface(), qh, ()));
+        self.menubar_backdrop = Some(MeridianMenuBackdrop {
+            surface: backdrop_surface,
+            pool: None,
+            viewport: backdrop_viewport,
+        });
         let surface = self.layer_shell.create_layer_surface(
             qh,
             self.compositor.create_surface(qh),
@@ -6337,10 +6370,69 @@ impl RicePlate {
 
     fn close_meridian_menubar_dropdown(&mut self, qh: &QueueHandle<Self>) {
         let had = self.menubar_dropdown.take().is_some();
+        if let Some(backdrop) = self.menubar_backdrop.take() {
+            if let Some(viewport) = backdrop.viewport {
+                viewport.destroy();
+            }
+        }
         self.menubar_dropdown_focused = false;
         self.menubar_focused_menu = None;
         if had {
             self.request_redraw(qh);
+        }
+    }
+
+    fn configure_meridian_menu_backdrop(&mut self, size: (u32, u32)) {
+        if size.0 == 0 || size.1 == 0 || size.0 > 16_384 || size.1 > 16_384 {
+            self.menubar_dropdown_backdrop_abort();
+            return;
+        }
+        let Some(backdrop) = self.menubar_backdrop.as_mut() else {
+            return;
+        };
+        // One transparent pixel stretched by the viewport; a full-size buffer only without it.
+        let buf = if backdrop.viewport.is_some() {
+            (1, 1)
+        } else {
+            size
+        };
+        if backdrop.pool.is_none() {
+            match SlotPool::new((buf.0 * buf.1 * 4) as usize, &self.shm) {
+                Ok(pool) => backdrop.pool = Some(pool),
+                Err(_) => {
+                    self.menubar_dropdown_backdrop_abort();
+                    return;
+                }
+            }
+        }
+        let surface = backdrop.surface.wl_surface().clone();
+        let Some(pool) = backdrop.pool.as_mut() else {
+            return;
+        };
+        let Ok((buffer, canvas)) = pool.create_buffer(
+            buf.0 as i32,
+            buf.1 as i32,
+            (buf.0 * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        canvas.fill(0);
+        if let Some(viewport) = backdrop.viewport.as_ref() {
+            viewport.set_destination(size.0 as i32, size.1 as i32);
+        }
+        surface.damage_buffer(0, 0, buf.0 as i32, buf.1 as i32);
+        if buffer.attach_to(&surface).is_ok() {
+            backdrop.surface.commit();
+        }
+    }
+
+    /// Without a backdrop the menu still works (keyboard-leave closes it), so just drop it.
+    fn menubar_dropdown_backdrop_abort(&mut self) {
+        if let Some(backdrop) = self.menubar_backdrop.take() {
+            if let Some(viewport) = backdrop.viewport {
+                viewport.destroy();
+            }
         }
     }
 
@@ -22136,6 +22228,10 @@ impl LayerShellHandler for RicePlate {
             .menubar_dropdown
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
+            || self
+                .menubar_backdrop
+                .as_ref()
+                .is_some_and(|b| b.surface.wl_surface() == layer.wl_surface())
         {
             self.close_meridian_menubar_dropdown(qh);
         } else if self
@@ -22259,6 +22355,14 @@ impl LayerShellHandler for RicePlate {
             .is_some_and(|dim| dim.surface.wl_surface() == layer.wl_surface())
         {
             self.configure_luna_dim(config.new_size);
+            return;
+        }
+        if self
+            .menubar_backdrop
+            .as_ref()
+            .is_some_and(|b| b.surface.wl_surface() == layer.wl_surface())
+        {
+            self.configure_meridian_menu_backdrop(config.new_size);
             return;
         }
         if self
@@ -25574,6 +25678,16 @@ impl RicePlate {
                     self.choose_meridian_dock_menu(row, qh);
                 } else if repaint {
                     self.redraw_meridian_dock_menu();
+                }
+                continue;
+            }
+            if self
+                .menubar_backdrop
+                .as_ref()
+                .is_some_and(|b| b.surface.wl_surface() == &event.surface)
+            {
+                if matches!(event.kind, PointerEventKind::Press { .. }) {
+                    self.close_meridian_menubar_dropdown(qh);
                 }
                 continue;
             }
