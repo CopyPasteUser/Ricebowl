@@ -59,6 +59,7 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | S5.5 | Desktop & Screen Saver pane | Right-click desktop > Change Desktop Background... opens it directly: a preview, a thumbnail grid of bundled wallpapers (click applies at once), a Position list (Fill / Fit / Stretch / Center / Tile) and Choose Picture. Light/dark variants that switch automatically are NOT built; the pane says so | [ ] |
 | S5.6 | Custom keyboard shortcuts | Settings > Keyboard > Custom Shortcuts: Add Shortcut, type a key (e.g. W-e) and a command (e.g. foot), Apply: the key starts the program at once in the running session. Keys Meridian already uses are refused with a message; commands run directly (no pipes/shell syntax). Stored owner-private in meridian-custom-shortcuts.json; your real labwc config is untouched. Modifier-key remapping (e.g. swap Ctrl/Super) is NOT built yet | [ ] |
 | S5.7 | Battery pane | Settings > Battery: a card with the real charge percentage, state and level bar comes first, then Power Mode (changes the system energy profile at once), the idle/sleep timers and Lock/Sleep buttons. No usage graph: RiceBowl does not record history, and the pane says so. On a desktop PC it says no battery was detected | [ ] |
+| S5.8 | Accent colour | Settings > Desktop & Screen Saver > Accent colour: click a swatch; menu bar, Dock, menus and panels change colour at once, Settings follows when reopened. Light/Dark choice is kept. GTK and Qt apps keep their blue accent (not reached yet: platform limit, the pane says so) | [ ] |
 
 ## S6 Desktop
 

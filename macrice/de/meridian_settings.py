@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import platform
 import socket
 import stat
@@ -509,15 +510,74 @@ def load_appearance_mode(env: Mapping[str, str] | None = None) -> str:
     return "system"
 
 
+DEFAULT_ACCENT = "#2b6ef2"
+# Original accent choices (name, label, colour). The first one is the default.
+ACCENTS: tuple[tuple[str, str, str], ...] = (
+    ("blue", "Blue", "#2b6ef2"),
+    ("purple", "Purple", "#8f5bd6"),
+    ("pink", "Pink", "#e5558a"),
+    ("red", "Red", "#e04b4b"),
+    ("orange", "Orange", "#ee8a1f"),
+    ("yellow", "Yellow", "#d8a30a"),
+    ("green", "Green", "#2fa44f"),
+    ("graphite", "Graphite", "#6b7280"),
+)
+_ACCENT_RE = re.compile(r"^#[0-9a-f]{6}$")
+
+
+def _appearance_file(env: Mapping[str, str] | None) -> dict[str, Any]:
+    cfg = _config_dir(env)
+    data = _read_private_json(cfg / "meridian-appearance.json") if cfg else None
+    return data if data and data.get("version") == 1 else {}
+
+
+def load_appearance_accent(env: Mapping[str, str] | None = None) -> str:
+    """The saved accent colour as ``#rrggbb`` (the default blue when none is saved)."""
+    value = _appearance_file(env).get("accent")
+    if isinstance(value, str) and _ACCENT_RE.match(value.lower()):
+        return value.lower()
+    return DEFAULT_ACCENT
+
+
+def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | None) -> None:
+    cfg = _config_dir(env, create=True)
+    if cfg is None:
+        raise OSError("Owner-private RiceBowl config directory is unavailable")
+    body: dict[str, Any] = {"version": 1, "mode": mode}
+    if accent is not None and accent != DEFAULT_ACCENT:
+        body["accent"] = accent
+    _write_private_json(cfg / "meridian-appearance.json", body)
+
+
 def save_appearance_mode(mode: str, env: Mapping[str, str] | None = None) -> str:
     """Atomically save Meridian light/dark/system preference (live-reloaded by RicePlate)."""
     if mode not in ("system", "light", "dark"):
         raise ValueError("Appearance mode must be system, light, or dark")
-    cfg = _config_dir(env, create=True)
-    if cfg is None:
-        raise OSError("Owner-private RiceBowl config directory is unavailable")
-    _write_private_json(cfg / "meridian-appearance.json", {"version": 1, "mode": mode})
+    _save_appearance(mode, load_appearance_accent(env), env)
     return mode
+
+
+def save_appearance_accent(accent: str, env: Mapping[str, str] | None = None) -> str:
+    """Save the accent colour, keeping the light/dark choice (live-reloaded by RicePlate)."""
+    accent = str(accent).lower()
+    if not _ACCENT_RE.match(accent):
+        raise ValueError("Accent must be a #rrggbb colour")
+    _save_appearance(load_appearance_mode(env), accent, env)
+    return accent
+
+
+def accent_css(css: str, accent: str) -> str:
+    """Re-colour the blue of a Meridian stylesheet to ``accent`` (hover/border derived)."""
+    if accent == DEFAULT_ACCENT:
+        return css
+    red, green, blue = (int(accent[i:i + 2], 16) for i in (1, 3, 5))
+
+    def shade(factor: float) -> str:
+        return "#%02x%02x%02x" % tuple(round(c * factor) for c in (red, green, blue))
+
+    return (css.replace("#2b6ef2", accent).replace("#1f5ad1", shade(0.82))
+            .replace("#1f5fe0", shade(0.88)).replace("#5ea5ff", shade(1.0))
+            .replace("rgba(43,110,242", f"rgba({red},{green},{blue}"))
 
 
 def about_info(env: Mapping[str, str] | None = None) -> list[tuple[str, str]]:

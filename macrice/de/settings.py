@@ -545,6 +545,8 @@ class RiceSpiceWindow:
                 if meridian_appearance.prefers_dark(None)
                 else meridian_settings.MERIDIAN_LIGHT_CSS
             )
+            meridian_css = meridian_settings.accent_css(
+                meridian_css, meridian_settings.load_appearance_accent())
             provider.load_from_data(CSS + b"\n" + meridian_css.encode("utf-8"))
         else:
             provider.load_from_data(cpl.stylesheet(CSS, LUNA_CSS, luna))
@@ -4872,6 +4874,33 @@ class RiceSpiceWindow:
             )
             row.pack_start(btn, False, False, 0)
         self._meridian_row(card, "Appearance", row, subtitle=f"Current mode: {current_mode}")
+        swatches = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        current_accent = meridian_settings.load_appearance_accent()
+        for _name, accent_label, colour in meridian_settings.ACCENTS:
+            swatch = self.Gtk.Button()
+            swatch.set_size_request(26, 26)
+            swatch.get_accessible().set_name(_(accent_label))
+            swatch.set_tooltip_text(_(accent_label))
+            swatch_css = self.Gtk.CssProvider()
+            ring = "3px solid #1c222b" if colour == current_accent else "1px solid #c8cdd8"
+            swatch_css.load_from_data(
+                f"button {{ background-image: none; background-color: {colour}; "
+                f"border-radius: 13px; min-width: 26px; min-height: 26px; padding: 0; "
+                f"border: {ring}; }}".encode("utf-8"))
+            swatch.get_style_context().add_provider(
+                swatch_css, self.Gtk.STYLE_PROVIDER_PRIORITY_USER)
+            swatch.connect(
+                "clicked",
+                lambda _b, c=colour: self._background(
+                    lambda: meridian_settings.save_appearance_accent(c),
+                    lambda _saved: (self._state("Accent colour saved"),
+                                    self.show_page("wallpaper"))))
+            swatches.pack_start(swatch, False, False, 0)
+        self._meridian_row(
+            card, "Accent colour", swatches,
+            subtitle="Applies at once to the menu bar, Dock, menus and panels of the desktop "
+                     "shell; this window follows the next time it opens. GTK and Qt apps keep "
+                     "their own blue accent: they are themed by their own toolkit.")
         self._meridian_wallpaper_grid()
         self._show_content()
 

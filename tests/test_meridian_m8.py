@@ -317,3 +317,37 @@ class MeridianM8LockScreenTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AccentTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.env = {"XDG_CONFIG_HOME": self.tmp.name, "HOME": self.tmp.name}
+
+    def test_accent_round_trip_keeps_mode_and_matches_the_shell_file_format(self):
+        meridian_settings.save_appearance_mode("dark", env=self.env)
+        self.assertEqual(meridian_settings.load_appearance_accent(env=self.env), "#2b6ef2")
+        self.assertEqual(meridian_settings.save_appearance_accent("#2FA44F", env=self.env), "#2fa44f")
+        self.assertEqual(meridian_settings.load_appearance_mode(env=self.env), "dark")
+        path = Path(self.tmp.name) / "ricebowl" / "meridian-appearance.json"
+        # The Rust shell denies unknown fields: only these keys may exist.
+        self.assertEqual(json.loads(path.read_text()),
+                         {"version": 1, "mode": "dark", "accent": "#2fa44f"})
+        meridian_settings.save_appearance_mode("light", env=self.env)
+        self.assertEqual(meridian_settings.load_appearance_accent(env=self.env), "#2fa44f")
+        meridian_settings.save_appearance_accent("#2b6ef2", env=self.env)
+        self.assertNotIn("accent", json.loads(path.read_text()))
+
+    def test_invalid_accent_is_refused(self):
+        for bad in ("red", "#12345", "#gggggg", "2b6ef2", "#2b6ef2; x"):
+            with self.assertRaises(ValueError):
+                meridian_settings.save_appearance_accent(bad, env=self.env)
+
+    def test_css_recolour_replaces_every_blue_variant(self):
+        css = meridian_settings.MERIDIAN_LIGHT_CSS
+        out = meridian_settings.accent_css(css, "#2fa44f")
+        for old in ("#2b6ef2", "#1f5ad1", "rgba(43,110,242"):
+            self.assertNotIn(old, out)
+        self.assertIn("#2fa44f", out)
+        self.assertEqual(meridian_settings.accent_css(css, "#2b6ef2"), css)
