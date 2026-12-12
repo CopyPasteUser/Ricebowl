@@ -172,6 +172,10 @@ def parser() -> argparse.ArgumentParser:
     de.add_argument("--shot-mode", choices=("full", "output", "region"),
                     help="RiceShot capture: full desktop, named output or interactive region")
     de.add_argument("--monitor", help="Wayland output name for de shot --shot-mode output")
+    de.add_argument("--shot-ui", action="store_true",
+                    help="de screenshot: open the Shift+Super+5 panel instead of capturing at once")
+    de.add_argument("--shot-timer", type=int, default=0, choices=range(0, 31), metavar="SECONDS",
+                    help="de screenshot: wait this many seconds (0-30) before capturing")
     de.add_argument("--window", action="store_true",
                     help="de screenshot: Alt+Print window shot (drag a slurp rectangle over the window)")
     de.add_argument("--clipboard", action="store_true",
@@ -306,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--shot-mode, --monitor and --clipboard only apply to de shot")
             if args.action != "helper" and args.helper_id is not None:
                 raise ValueError("--helper-id only applies to de helper")
+            if args.action != "screenshot" and (args.shot_ui or args.shot_timer):
+                raise ValueError("--shot-ui and --shot-timer only apply to de screenshot")
             if args.action != "screenshot" and args.window:
                 raise ValueError("--window only applies to de screenshot")
             if args.action != "clip" and (args.clip_op is not None or args.clip_index is not None):
@@ -1104,8 +1110,13 @@ def main(argv: list[str] | None = None) -> int:
                 if args.nested or args.recipe or args.panel != "waybar" or args.json or args.output:
                     raise ValueError(f"de {args.action} takes no other options")
                 if args.action == "screenshot":
+                    if args.shot_ui:
+                        if args.window or args.shot_timer:
+                            raise ValueError("de screenshot --shot-ui takes no other options")
+                        from .de import screenshot_panel
+                        return screenshot_panel.launch()
                     from .de.capture import take_screenshot
-                    return take_screenshot(window=args.window)
+                    return take_screenshot(window=args.window, delay=args.shot_timer)
                 if args.action == "drive-watch":
                     from .de import udisks_watch
                     return udisks_watch.run()

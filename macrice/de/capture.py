@@ -169,6 +169,8 @@ def copy_to_clipboard(*, mode: str = "full", monitor: str | None = None) -> dict
 FOLDER_NAME = "Screenshots"  # msgid: "Bildschirmfotos" in a German session (session_text)
 FILE_STEM = "Screenshot"  # msgid: "Bildschirmfoto" in a German session
 _USER_DIRS = re.compile(r'^XDG_PICTURES_DIR=(?:"([^"\n]*)"|(\S+))\s*$', re.MULTILINE)
+PLACES = ("screenshots", "desktop", "documents", "clipboard")
+MAX_DELAY = 30
 # Opens the picture only after the balloon's Open action was chosen.
 _BALLOON_SCRIPT = (
     'file=$1; shift; answer=$("$@" </dev/null) || exit 0; [ "$answer" = open ] || exit 0; '
@@ -176,8 +178,8 @@ _BALLOON_SCRIPT = (
     'exec gio open "$file"')
 
 
-def pictures_dir(environ: dict[str, str] | None = None) -> Path | None:
-    """``$XDG_PICTURES_DIR`` from the user's ``user-dirs.dirs``; ``~/Pictures`` otherwise."""
+def _user_dir(key: str, fallback: str, environ: dict[str, str] | None = None) -> Path | None:
+    """``$XDG_<key>_DIR`` from the user's ``user-dirs.dirs``; ``~/<fallback>`` otherwise."""
     env = os.environ if environ is None else environ
     home = env.get("HOME")
     if not home or not os.path.isabs(home):
@@ -188,22 +190,37 @@ def pictures_dir(environ: dict[str, str] | None = None) -> Path | None:
         text = (config / "user-dirs.dirs").read_text(encoding="utf-8")[:65_536]
     except (OSError, UnicodeDecodeError):
         text = ""
-    match = _USER_DIRS.search(text)
+    match = re.search(rf'^XDG_{key}_DIR=(?:"([^"\n]*)"|(\S+))\s*$', text, re.MULTILINE)
     if match:
         value = (match.group(1) or match.group(2) or "").replace("$HOME", home)
         if os.path.isabs(value) and value.rstrip("/") != home.rstrip("/"):
             return Path(value)
-    return Path(home) / "Pictures"
+    return Path(home) / fallback
+
+
+def pictures_dir(environ: dict[str, str] | None = None) -> Path | None:
+    """``$XDG_PICTURES_DIR`` from the user's ``user-dirs.dirs``; ``~/Pictures`` otherwise."""
+    return _user_dir("PICTURES", "Pictures", environ)
+
+
+def place_folder(place: str, environ: dict[str, str] | None = None) -> Path | None:
+    """The folder a screenshot is saved in for ``place`` (None: clipboard or unknown home)."""
+    if place == "desktop":
+        return _user_dir("DESKTOP", "Desktop", environ)
+    if place == "documents":
+        return _user_dir("DOCUMENTS", "Documents", environ)
+    return None
 
 
 def screenshot_path(now: time.struct_time | None = None,
-                    environ: dict[str, str] | None = None) -> Path:
+                    environ: dict[str, str] | None = None, folder: Path | None = None) -> Path:
     """A fresh ``Bildschirmfoto <date> <time>[ (n)].png`` in the screenshot folder
     (``Screenshots`` / ``Screenshot ...`` in an English session)."""
-    base = pictures_dir(environ)
-    if base is None:
-        raise CaptureError("invalid_capture_request")
-    folder = base / session_text.tr(FOLDER_NAME, environ)
+    if folder is None:
+        base = pictures_dir(environ)
+        if base is None:
+            raise CaptureError("invalid_capture_request")
+        folder = base / session_text.tr(FOLDER_NAME, environ)
     stem = session_text.tr(FILE_STEM, environ)
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -263,19 +280,50 @@ _BALLOON_ERRORS = {
     "selection_unavailable": "Window selection needs slurp (not installed).",
     "invalid_selection": "The selection was not valid.",
     "invalid_capture_request": "The Screenshots folder cannot be created.",
+    "clipboard_unavailable": "The screenshot could not be copied to the clipboard.",
+    "clipboard_failed": "The screenshot could not be copied to the clipboard.",
 }
 
 
-def take_screenshot(*, window: bool = False, environ: dict[str, str] | None = None) -> int:
-    """Print: whole screen; Alt+Print: one window. Saves, copies, then says so.
+def take_screenshot(*, window: bool = False, environ: dict[str, str] | None = None,
+                    delay: int = 0, place: str = "screenshots", copy: bool = True,
+                    thumbnail: bool = True) -> int:
+    """Print: whole screen; Alt+Print: one window; Shift+Super+5: the panel's choices.
 
     labwc 0.7 exposes no active-window geometry, so the window shot is a
     slurp rectangle the user drags over the window (never a guess). A
     cancelled selection is silent. Exit 0 saved, 2 failed, 3 cancelled.
+    ``delay`` waits that many seconds first (the selection then happens
+    after the wait), ``place`` picks the folder or the clipboard only,
+    ``copy`` also copies a saved file, ``thumbnail`` shows the picture itself
+    as the balloon icon.
     """
+    mode = "region" if window else "full"
+    if type(delay) is not int or not 0 <= delay <= MAX_DELAY or place not in PLACES:
+        print("RiceBowl: screenshot options are not valid", file=sys.stderr)
+        return 2
+    if delay:
+        balloon(session_text.trf("Screenshot in {seconds} seconds", environ, seconds=delay), "")
+        time.sleep(delay)
+    if place == "clipboard":
+        try:
+            report = copy_to_clipboard(mode=mode)
+        except CaptureError as exc:
+            if exc.code == "selection_cancelled":
+                return 3
+            print(f"RiceBowl: screenshot failed: {exc}", file=sys.stderr)
+            balloon(session_text.tr("Screenshot not saved", environ),
+                    session_text.tr(_BALLOON_ERRORS.get(exc.code, "The capture failed."), environ),
+                    icon="dialog-error", urgency="critical")
+            return 2
+        balloon(session_text.tr("Screenshot copied to clipboard", environ), "")
+        _screenshot_sound(environ)
+        print(f"RiceBowl: screenshot to clipboard ({report['width']}x{report['height']})",
+              file=sys.stderr)
+        return 0
     try:
-        target = screenshot_path(environ=environ)
-        report = capture(target, mode="region" if window else "full")
+        target = screenshot_path(environ=environ, folder=place_folder(place, environ))
+        report = capture(target, mode=mode)
     except CaptureError as exc:
         if exc.code == "selection_cancelled":
             return 3
@@ -284,18 +332,24 @@ def take_screenshot(*, window: bool = False, environ: dict[str, str] | None = No
                 session_text.tr(_BALLOON_ERRORS.get(exc.code, "The capture failed."), environ),
                 icon="dialog-error", urgency="critical")
         return 2
-    copied = _copy_file(target)
+    copied = copy and _copy_file(target)
     body = f"{target.name}\n{session_text.trf('Folder: {folder}', environ, folder=target.parent)}"
-    body += "\n" + session_text.tr(
-        "Also copied to the clipboard." if copied else
-        "Not copied to the clipboard (wl-clipboard missing or error).", environ)
-    balloon(session_text.tr("Screenshot saved", environ), body, open_file=target)
+    if copy:
+        body += "\n" + session_text.tr(
+            "Also copied to the clipboard." if copied else
+            "Not copied to the clipboard (wl-clipboard missing or error).", environ)
+    balloon(session_text.tr("Screenshot saved", environ), body, open_file=target,
+            icon=str(target) if thumbnail else "camera-photo")
+    _screenshot_sound(environ)
+    print(f"RiceBowl: screenshot {report['path']} ({report['width']}x{report['height']})",
+          file=sys.stderr)
+    return 0
+
+
+def _screenshot_sound(environ: dict[str, str] | None) -> None:
     if environ is None:  # a caller-supplied environment is a test or a nested run: stay silent
         try:
             from . import system_sounds
             system_sounds.play("screenshot")
         except Exception:  # noqa: BLE001 - a sound must never fail a screenshot
             pass
-    print(f"RiceBowl: screenshot {report['path']} ({report['width']}x{report['height']})",
-          file=sys.stderr)
-    return 0

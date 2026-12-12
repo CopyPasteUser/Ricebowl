@@ -1138,6 +1138,26 @@ GERMAN: dict[str, str] = {
     "The emoji picker requires a graphical Wayland display":
         "Die Emoji-Auswahl braucht eine grafische Wayland-Anzeige",
     "de emoji takes no options": "de emoji nimmt keine Optionen",
+    "Screenshot": "Bildschirmfoto",
+    "Capture": "Aufnehmen",
+    "Entire screen": "Ganzer Bildschirm",
+    "Selection": "Auswahl",
+    "Window": "Fenster",
+    "Selection and Window: drag a rectangle with the mouse.":
+        "Auswahl und Fenster: Ziehe mit der Maus ein Rechteck auf.",
+    "5 seconds": "5 Sekunden",
+    "10 seconds": "10 Sekunden",
+    "Save to": "Sichern in",
+    "Screenshots": "Bildschirmfotos",
+    "Documents": "Dokumente",
+    "Clipboard only": "Nur Zwischenablage",
+    "Also copy saved pictures to the clipboard": "Gesicherte Bilder auch in die Zwischenablage kopieren",
+    "Show the picture in the notification": "Das Bild in der Mitteilung zeigen",
+    "Screenshot options are not valid": "Die Bildschirmfoto-Optionen sind ungültig",
+    "The screenshot panel requires GTK 3 and PyGObject":
+        "Das Bildschirmfoto-Fenster braucht GTK 3 und PyGObject",
+    "The screenshot panel requires a graphical Wayland display":
+        "Das Bildschirmfoto-Fenster braucht eine grafische Wayland-Anzeige",
     "Remembers the last 20 text copies, in memory only: nothing is written to disk and everything is gone when you log out or turn this off. Copies marked by password managers are never kept. Images and files are not kept.":
         "Merkt sich die letzten 20 Text-Kopien, nur im Arbeitsspeicher: nichts wird auf die Platte geschrieben, und alles ist beim Abmelden oder Ausschalten weg. Von Passwortmanagern markierte Kopien werden nie gespeichert. Bilder und Dateien werden nicht gespeichert.",
     "Open clipboard history": "Zwischenablage-Verlauf öffnen",

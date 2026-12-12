@@ -83,6 +83,10 @@ GERMAN: dict[str, str] = {
     # --- Print / Alt+Print (capture.py)
     "Screenshot saved": "Bildschirmfoto gespeichert",
     "Screenshot not saved": "Bildschirmfoto nicht gespeichert",
+    "Screenshot copied to clipboard": "Bildschirmfoto in Zwischenablage kopiert",
+    "Screenshot in {seconds} seconds": "Bildschirmfoto in {seconds} Sekunden",
+    "The screenshot could not be copied to the clipboard.":
+        "Das Bildschirmfoto konnte nicht in die Zwischenablage kopiert werden.",
     "Folder: {folder}": "Ordner: {folder}",
     "Also copied to the clipboard.": "Auch in der Zwischenablage.",
     "Not copied to the clipboard (wl-clipboard missing or error).":
