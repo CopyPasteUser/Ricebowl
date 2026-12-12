@@ -108,13 +108,11 @@ impl DockPrefs {
         max_tile + PILL_PAD_CROSS * 2 + EDGE_MARGIN + DOT_BAND + 32
     }
 
-    /// Logical exclusive zone reserved from maximized windows (`0` when auto-hiding).
+    /// Logical exclusive zone: always `0` (S1.4). The Dock floats over windows, so maximized
+    /// and fullscreen windows use the whole output below the menu bar. `0` (not `-1`) keeps
+    /// the menu bar's own zone honoured.
     pub fn exclusive_zone(&self) -> i32 {
-        if self.auto_hide {
-            0
-        } else {
-            (self.tile_size + PILL_PAD_CROSS * 2 + EDGE_MARGIN + DOT_BAND) as i32
-        }
+        0
     }
 }
 
@@ -1656,6 +1654,18 @@ mod tests {
             search_text: name.to_ascii_lowercase(),
             path: PathBuf::from(format!("/usr/share/applications/{id}")),
             category: installed_apps::Category::Accessories,
+        }
+    }
+
+    #[test]
+    fn dock_never_reserves_screen_space() {
+        // S1.4: floating or auto-hide, maximized windows must not end at the Dock.
+        for auto_hide in [false, true] {
+            let prefs = DockPrefs {
+                auto_hide,
+                ..DockPrefs::default()
+            };
+            assert_eq!(prefs.exclusive_zone(), 0);
         }
     }
 
