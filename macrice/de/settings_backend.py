@@ -523,9 +523,14 @@ def bluetooth_snapshot() -> dict[str, Any]:
         powered, path, devices = bluetooth_dbus.snapshot()
     except Exception as exc:
         raise SettingsError("BlueZ Bluetooth service is unavailable") from exc
+    try:
+        levels = bluetooth_dbus.battery_levels()
+    except Exception:  # noqa: BLE001 - battery level is optional; never fail the list for it
+        levels = {}
     return {"powered": powered, "adapter": path,
             "devices": [{"address": address, "label": name[:80],
-                         "paired": paired, "connected": connected}
+                         "paired": paired, "connected": connected,
+                         "battery": levels.get(address)}
                         for address, name, paired, connected in devices]}
 
 

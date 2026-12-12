@@ -1848,6 +1848,8 @@ class RiceSpiceWindow:
             self._notifications()
         elif name == "focus":
             self._meridian_focus()
+        elif name == "bluetooth" and self.meridian:
+            self._meridian_bluetooth()
         elif name == "bluetooth":
             self._bluetooth()
         elif name == "battery" and self.meridian:
@@ -2770,6 +2772,73 @@ class RiceSpiceWindow:
                                 lambda _result: self.show_page("bluetooth")))
                         row.pack_start(pair_btn, False, False, 0)
                     self.content.pack_start(row, False, False, 0)
+            self._show_content()
+
+        self._background(backend.bluetooth_snapshot, present)
+
+    def _meridian_bluetooth(self) -> None:
+        """Bluetooth: power switch, known and nearby devices, battery level where BlueZ has it."""
+        self._button("Refresh Bluetooth devices", lambda: self.show_page("bluetooth"),
+                     sheet="above")
+        power_card = self._meridian_card("Bluetooth")
+        devices_card = self._meridian_card("Devices")
+
+        def present(inventory):
+            powered = inventory["powered"]
+            switch = self.Gtk.Switch()
+            switch.set_active(powered)
+            switch.get_accessible().set_name(_("Bluetooth"))
+            switch.connect("notify::active", lambda sw, _p: self._background(
+                lambda: backend.set_bluetooth_power(
+                    sw.get_active(), expected=powered, expected_adapter=inventory["adapter"]),
+                lambda _r: self.show_page("bluetooth")))
+            self._meridian_row(
+                power_card, "Bluetooth", switch,
+                subtitle=_("On: this computer can be found and connect to devices")
+                if powered else _("Off"))
+            if not powered:
+                self._meridian_row(devices_card, "Bluetooth is off", self.Gtk.Label(label=""),
+                                   subtitle="Turn Bluetooth on to see and connect devices.")
+            else:
+                scan = self.Gtk.Button(label=_("Scan (6 s)"))
+                scan.connect("clicked", lambda _b: self._background(
+                    lambda: backend.scan_bluetooth(6), lambda _r: self.show_page("bluetooth")))
+                self._meridian_row(devices_card, "Nearby devices", scan,
+                                   subtitle="Searches for devices that are in pairing mode.")
+                if not inventory["devices"]:
+                    self._meridian_row(devices_card, "No devices", self.Gtk.Label(label=""),
+                                       subtitle="Put a device in pairing mode, then scan.")
+            for device in inventory["devices"] if powered else ():
+                if device["connected"]:
+                    state = _("Connected")
+                elif device["paired"]:
+                    state = _("Not connected")
+                else:
+                    state = _("Not paired")
+                if device.get("battery") is not None:
+                    state += f"  ·  {_('Battery')} {device['battery']}%"
+                controls = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+                if device["paired"]:
+                    connect = self.Gtk.Button(
+                        label=_("Disconnect" if device["connected"] else "Connect"))
+                    connect.connect("clicked", lambda _w, d=device: self._background(
+                        lambda: backend.set_bluetooth_connection(
+                            d["address"], not d["connected"], expected=d["connected"],
+                            expected_adapter=inventory["adapter"]),
+                        lambda _r: self.show_page("bluetooth")))
+                    forget = self.Gtk.Button(label=_("Remove"))
+                    forget.connect("clicked", lambda _w, d=device: self._background(
+                        lambda: backend.remove_bluetooth(d["address"]),
+                        lambda _r: self.show_page("bluetooth")))
+                    controls.pack_start(connect, False, False, 0)
+                    controls.pack_start(forget, False, False, 0)
+                else:
+                    pair = self.Gtk.Button(label=_("Pair and connect"))
+                    pair.connect("clicked", lambda _w, d=device: self._background(
+                        lambda: backend.pair_bluetooth(d["address"]),
+                        lambda _r: self.show_page("bluetooth")))
+                    controls.pack_start(pair, False, False, 0)
+                self._meridian_row(devices_card, device["label"], controls, subtitle=state)
             self._show_content()
 
         self._background(backend.bluetooth_snapshot, present)

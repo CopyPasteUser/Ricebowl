@@ -72,6 +72,20 @@ def snapshot():
     return powered, path, tuple(sorted(devices, key=lambda item: item[1].casefold()))[:32]
 
 
+def battery_levels() -> dict[str, int]:
+    """Battery percentage per device address, only for devices BlueZ reports one for."""
+    levels: dict[str, int] = {}
+    for _path, interfaces in _objects().items():
+        device, battery = interfaces.get("org.bluez.Device1"), interfaces.get("org.bluez.Battery1")
+        if not device or not battery:
+            continue
+        address = _value(device.get("Address"))
+        percent = _value(battery.get("Percentage"))
+        if isinstance(address, str) and type(percent) is int and 0 <= percent <= 100:
+            levels[address] = percent
+    return levels
+
+
 def set_power(adapter_path: str, enabled: bool) -> None:
     from gi.repository import GLib
 

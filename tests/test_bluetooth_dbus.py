@@ -32,6 +32,22 @@ class BluetoothDbusTests(unittest.TestCase):
         self.assertEqual(bluetooth_dbus.snapshot(), (
             True, "/org/bluez/hci0", (("AA:BB:CC:DD:EE:FF", "Keyboard", True, False),)))
 
+    @patch("macrice.bluetooth_dbus._objects")
+    def test_battery_levels_only_for_devices_that_report_one(self, objects):
+        objects.return_value = {
+            "/org/bluez/hci0/dev_A": {
+                "org.bluez.Device1": {"Address": "AA:AA"},
+                "org.bluez.Battery1": {"Percentage": 80}},
+            "/org/bluez/hci0/dev_B": {"org.bluez.Device1": {"Address": "BB:BB"}},
+            "/org/bluez/hci0/dev_C": {
+                "org.bluez.Device1": {"Address": "CC:CC"},
+                "org.bluez.Battery1": {"Percentage": 250}},
+            "/org/bluez/hci0/dev_D": {
+                "org.bluez.Device1": {"Address": "DD:DD"},
+                "org.bluez.Battery1": {"Percentage": True}},
+        }
+        self.assertEqual(bluetooth_dbus.battery_levels(), {"AA:AA": 80})
+
     @patch("macrice.bluetooth_dbus._objects", return_value={})
     def test_no_adapter_is_not_powered_off(self, _objects):
         with self.assertRaisesRegex(RuntimeError, "No BlueZ adapter"):
