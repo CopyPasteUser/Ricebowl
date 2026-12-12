@@ -377,12 +377,14 @@ def load_dock_prefs(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     pos = data.get("position")
     if pos in DOCK_POSITIONS:
         defaults["position"] = pos
-    size = data.get("icon_size")
+    # On disk the shell's vocabulary is tile_size/magnification_scale; icon_size and
+    # magnification_max are accepted for files written by older Settings versions.
+    size = data.get("tile_size", data.get("icon_size"))
     if isinstance(size, int) and not isinstance(size, bool):
         defaults["icon_size"] = max(32, min(96, size))
     if isinstance(data.get("magnification"), bool):
         defaults["magnification"] = data["magnification"]
-    mag_max = data.get("magnification_max")
+    mag_max = data.get("magnification_scale", data.get("magnification_max"))
     if isinstance(mag_max, (int, float)) and not isinstance(mag_max, bool):
         defaults["magnification_max"] = round(max(1.0, min(2.0, float(mag_max))), 2)
     if isinstance(data.get("auto_hide"), bool):
@@ -407,7 +409,16 @@ def save_dock_prefs(prefs: Mapping[str, Any], env: Mapping[str, str] | None = No
         "magnification_max": round(max(1.0, min(2.0, float(prefs.get("magnification_max", 1.6)))), 2),
         "auto_hide": bool(prefs.get("auto_hide", False)),
     }
-    _write_private_json(cfg / "meridian-dock-prefs.json", cleaned)
+    # The Rust shell rejects unknown keys, so the file uses its field names.
+    on_disk = {
+        "version": 1,
+        "position": cleaned["position"],
+        "tile_size": cleaned["icon_size"],
+        "auto_hide": cleaned["auto_hide"],
+        "magnification": cleaned["magnification"],
+        "magnification_scale": cleaned["magnification_max"],
+    }
+    _write_private_json(cfg / "meridian-dock-prefs.json", on_disk)
     return cleaned
 
 

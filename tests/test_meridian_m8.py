@@ -188,6 +188,13 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
             self.assertEqual(meridian_settings.load_dock_prefs(env=env), saved)
             dock_file = Path(tmp) / "ricebowl/meridian-dock-prefs.json"
             self.assertEqual(stat.S_IMODE(dock_file.stat().st_mode), 0o600)
+            # The Rust shell uses deny_unknown_fields: the file must use its key names.
+            on_disk = json.loads(dock_file.read_text())
+            self.assertEqual(
+                set(on_disk),
+                {"version", "position", "tile_size", "auto_hide", "magnification", "magnification_scale"},
+            )
+            self.assertEqual(on_disk["tile_size"], 64)
 
             hc = meridian_settings.save_hot_corners(
                 {"top_left": "mission-control", "top_right": "none",

@@ -157,9 +157,11 @@ struct SavedPins {
 struct SavedPrefs {
     version: u8,
     position: DockPosition,
+    #[serde(alias = "icon_size")]
     tile_size: u32,
     auto_hide: bool,
     magnification: bool,
+    #[serde(alias = "magnification_max")]
     magnification_scale: f64,
 }
 
@@ -1877,6 +1879,18 @@ mod tests {
         .unwrap();
         fs::set_permissions(&prefs_file, fs::Permissions::from_mode(0o600)).unwrap();
         assert_eq!(load_prefs_at(&prefs_file), None);
+
+        // Older Settings versions wrote icon_size / magnification_max.
+        fs::write(
+            &prefs_file,
+            r#"{"version":1,"position":"left","icon_size":64,"magnification":true,"magnification_max":1.4,"auto_hide":true}"#,
+        )
+        .unwrap();
+        fs::set_permissions(&prefs_file, fs::Permissions::from_mode(0o600)).unwrap();
+        let loaded = load_prefs_at(&prefs_file).expect("settings vocabulary is accepted");
+        assert_eq!(loaded.tile_size, 64);
+        assert_eq!(loaded.position, DockPosition::Left);
+        assert!((loaded.magnification_scale - 1.4).abs() < 1e-9);
 
         let _ = fs::remove_dir_all(&dir);
     }
