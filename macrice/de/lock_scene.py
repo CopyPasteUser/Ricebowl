@@ -593,7 +593,18 @@ def render_meridian(scene: Scene, *, name: str, avatar, logical: tuple[int, int]
     name_y = ring_y + r_px + px(logical[1] * 0.055)
     put(ring_x, name_y, label, name_font, colors["text"], "ms")
     prompt = _fit(translate(scene.strings["state"]), state_font, width * 0.72)
-    put(ring_x, name_y + px(logical[1] * 0.042), prompt, state_font, colors["muted"], "ms")
+    prompt_y = name_y + px(logical[1] * 0.052)
+    # A rounded, translucent field outline under the name, like the Big Sur login
+    # field. It is only a visual cue: swaylock owns the real input and draws the ring.
+    pill_w = min(width * 0.5, max(px(190), round(draw.textlength(prompt, font=state_font)) + px(56)))
+    pill_h = round(height * 0.052)
+    pill_x = ring_x - pill_w // 2
+    pill_y = prompt_y - round(pill_h * 0.68)
+    field = _supersampled((pill_w, pill_h), lambda d, k: d.rounded_rectangle(
+        (0, 0, pill_w * k - 1, pill_h * k - 1), radius=pill_h * k // 2,
+        fill=(255, 255, 255, 46), outline=(255, 255, 255, 92), width=max(1, k)))
+    image.paste(field, (pill_x, pill_y), field)
+    put(ring_x, prompt_y, prompt, state_font, colors["muted"], "ms")
     footer = _fit(translate(scene.strings["prompt"]), hint_font, width * 0.85)
     put(ring_x, height - px(logical[1] * 0.045), footer, hint_font, colors["muted"], "ms")
     return image
