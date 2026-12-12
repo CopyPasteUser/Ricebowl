@@ -23,7 +23,7 @@ from . import touch_settings
 from . import audio_devices, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import input_method, lock, meridian_appearance, meridian_settings, ui_catalog
+from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -1872,6 +1872,8 @@ class RiceSpiceWindow:
             if self.meridian:
                 self._meridian_clock_format()
             self._region()
+        elif name == "users" and self.meridian:
+            self._meridian_users()
         elif name == "users":
             self._users()
         elif name == "updates":
@@ -3172,6 +3174,154 @@ class RiceSpiceWindow:
             self._show_content()
 
         self._background(daily_settings.users_snapshot, present)
+
+    def _meridian_users(self) -> None:
+        """Users & Groups: picture, account facts, password prompt and real Login Items."""
+        from gi.repository import GdkPixbuf
+
+        env = dict(os.environ)
+        self._button("Refresh", lambda: self.show_page("users"), sheet="above")
+        profile = self._meridian_card("Profile")
+        login = self._meridian_card("Login Items")
+        self._text("These programs start when you log in to the RiceBowl desktop. Switching "
+                   "one off writes a private override; system files are never edited.",
+                   css="ricespice-note")
+
+        def present(info):
+            name = info["name"] or info["user"]
+            picture = self.Gtk.Image()
+            picture.set_size_request(64, 64)
+            found = profile_picture.current_picture(env, info["user"])
+            if found is not None:
+                try:
+                    from PIL import Image, ImageDraw
+                    import io
+                    face = lock_scene.decode_avatar(found[0])
+                    if face is None:
+                        raise ValueError("unusable picture")
+                    face = face.resize((64, 64), Image.LANCZOS)
+                    mask = Image.new("L", (256, 256), 0)
+                    ImageDraw.Draw(mask).ellipse((0, 0, 255, 255), fill=255)
+                    face.putalpha(mask.resize((64, 64), Image.LANCZOS))
+                    data = io.BytesIO()
+                    face.save(data, "PNG")
+                    loader = GdkPixbuf.PixbufLoader()
+                    loader.write(data.getvalue())
+                    loader.close()
+                    picture.set_from_pixbuf(loader.get_pixbuf())
+                except Exception:  # noqa: BLE001 - unreadable picture: show the placeholder
+                    picture.set_from_icon_name("avatar-default", self.Gtk.IconSize.DIALOG)
+            else:
+                picture.set_from_icon_name("avatar-default", self.Gtk.IconSize.DIALOG)
+            buttons = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=4)
+            choose = self.Gtk.Button(label=_("Change Picture…"))
+            remove = self.Gtk.Button(label=_("Remove Picture"))
+            remove.set_sensitive(found is not None)
+            buttons.pack_start(choose, False, False, 0)
+            buttons.pack_start(remove, False, False, 0)
+            holder = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=10)
+            holder.pack_start(picture, False, False, 0)
+            holder.pack_start(buttons, False, False, 0)
+            self._meridian_row(
+                profile, name, holder,
+                subtitle="Shown on the lock screen. The login screen keeps its own picture.")
+
+            def pick(_b):
+                dialog = self.Gtk.FileChooserDialog(
+                    title=_("Choose a picture"), transient_for=self.window,
+                    action=self.Gtk.FileChooserAction.OPEN)
+                dialog.add_buttons(_("Cancel"), self.Gtk.ResponseType.CANCEL,
+                                   _("Open"), self.Gtk.ResponseType.OK)
+                flt = self.Gtk.FileFilter()
+                flt.set_name(_("Images (PNG, JPEG, WebP)"))
+                for pattern in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
+                    flt.add_pattern(pattern)
+                    flt.add_pattern(pattern.upper())
+                dialog.add_filter(flt)
+                chosen = dialog.get_filename() if dialog.run() == self.Gtk.ResponseType.OK else None
+                dialog.destroy()
+                if chosen:
+                    self._background(lambda: profile_picture.set_picture(env, chosen),
+                                     lambda _t: self.show_page("users"))
+
+            choose.connect("clicked", pick)
+            remove.connect("clicked", lambda _b: self._background(
+                lambda: profile_picture.remove_picture(env),
+                lambda _r: self.show_page("users")))
+
+            def fact(label, value):
+                text = self.Gtk.Label(label=str(value))
+                text.set_selectable(True)
+                text.get_style_context().add_class("meridian-row-value")
+                self._meridian_row(profile, label, text)
+
+            fact("User name", info["user"])
+            fact("Groups", ", ".join(info["groups"]) or "none")
+            if info["password_tool"] is None:
+                self._meridian_row(
+                    profile, "Password", self.Gtk.Label(label=""),
+                    subtitle="Password change unavailable: no terminal with passwd is "
+                             "installed. Run passwd in a terminal.")
+            else:
+                change = self.Gtk.Button(label=_("Change Password…"))
+                change.connect("clicked", lambda _b: self._background(
+                    daily_settings.change_password,
+                    lambda used: self._state(f"Password prompt opened in {used}")))
+                self._meridian_row(
+                    profile, "Password", change,
+                    subtitle="Opens a terminal running passwd. RiceBowl never sees the password.")
+            self._show_content()
+
+        self._background(daily_settings.users_snapshot, present)
+        self._meridian_login_items(login, env)
+
+    def _meridian_login_items(self, card, env) -> None:
+        try:
+            items = login_items.list_items(env)
+        except OSError as exc:
+            self._state(f"Login Items unavailable: {exc}")
+            return
+        if not items:
+            self._meridian_row(card, "No login items", self.Gtk.Label(label=""),
+                               subtitle="Nothing starts automatically when you log in.")
+        for item in items:
+            switch = self.Gtk.Switch()
+            switch.set_active(item.enabled)
+            switch.get_accessible().set_name(item.name)
+            switch.connect("notify::active", lambda sw, _p, f=item.file: self._background(
+                lambda: login_items.set_enabled(env, f, sw.get_active()),
+                lambda _r: self._state("Login item saved")))
+            control = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            if item.removable:
+                gone = self.Gtk.Button(label=_("Remove"))
+                gone.connect("clicked", lambda _b, f=item.file: self._background(
+                    lambda: login_items.remove_item(env, f),
+                    lambda _r: self.show_page("users")))
+                control.pack_start(gone, False, False, 0)
+            control.pack_start(switch, False, False, 0)
+            note = item.command if item.note is None or not item.enabled else (
+                f"{item.command}  ·  {_('Will not start')}: {item.note}")
+            self._meridian_row(card, item.name, control, subtitle=note)
+        name_entry = self.Gtk.Entry()
+        name_entry.set_placeholder_text(_("Name"))
+        name_entry.get_accessible().set_name(_("Login item name"))
+        command_entry = self.Gtk.Entry()
+        command_entry.set_placeholder_text(_("Command, e.g. foot"))
+        command_entry.set_hexpand(True)
+        command_entry.get_accessible().set_name(_("Login item command"))
+        add = self.Gtk.Button(label=_("Add"))
+        row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        row.get_style_context().add_class("meridian-row")
+        for widget, expand in ((name_entry, False), (command_entry, True), (add, False)):
+            row.pack_start(widget, expand, expand, 0)
+        card.pack_start(row, False, False, 0)
+
+        def added(_b):
+            self._background(
+                lambda: login_items.add_item(env, name_entry.get_text(), command_entry.get_text()),
+                lambda _f: self.show_page("users"))
+
+        add.connect("clicked", added)
 
     def _updates(self):
         self._button("Check again", lambda: self.show_page("updates"), sheet="above")
