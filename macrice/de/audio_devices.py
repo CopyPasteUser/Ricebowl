@@ -443,6 +443,72 @@ def set_default_mute(kind: str, enabled: bool, *, expected: bool) -> dict[str, A
     return after
 
 
+_CHANNEL_PERCENT = re.compile(r"(\d+)%")
+_BALANCE = re.compile(r"balance\s+(-?\d+(?:\.\d+)?)")
+
+
+def default_balance() -> dict[str, Any]:
+    """Left/right balance of the default sink: -100 (left) .. 100 (right).
+
+    Only a two-channel output has a meaningful balance; anything else is
+    reported as unavailable with the reason, never faked.
+    """
+    name = _current("sink")
+    text = _run("get-sink-volume", name)
+    channels = [int(value) for value in _CHANNEL_PERCENT.findall(text)]
+    if len(channels) != 2:
+        return {"name": name, "available": False, "balance": 0,
+                "reason": "This output is not a two-channel (stereo) device"}
+    match = _BALANCE.search(text)
+    if match is not None:
+        value = float(match[1])
+    elif max(channels) > 0:
+        value = (channels[1] - channels[0]) / max(channels)
+    else:
+        value = 0.0
+    return {"name": name, "available": True, "volume": max(channels),
+            "balance": max(-100, min(100, round(value * 100)))}
+
+
+def set_default_balance(balance: int, *, expected: int) -> dict[str, Any]:
+    """Keep the loudest channel's volume, shift the other one (stale reads refused)."""
+    if (type(balance) is not int or type(expected) is not int
+            or not -100 <= balance <= 100 or not -100 <= expected <= 100):
+        raise AudioDeviceError("Invalid balance", "invalid_audio_volume")
+    current = default_balance()
+    if not current["available"]:
+        raise AudioDeviceError(current["reason"], "audio_balance_unavailable")
+    if current["balance"] != expected:
+        raise AudioDeviceError("Balance changed; refresh before applying",
+                               "audio_selection_conflict")
+    loud = current["volume"]
+    left = loud if balance <= 0 else round(loud * (100 - balance) / 100)
+    right = loud if balance >= 0 else round(loud * (100 + balance) / 100)
+    try:
+        _run("set-sink-volume", current["name"], f"{left}%", f"{right}%")
+        after = default_balance()
+    except AudioDeviceError as exc:
+        raise AudioDeviceError("Balance may have changed; refresh and inspect",
+                               "audio_verification_failed", may_have_changed=True) from exc
+    if not after["available"] or abs(after["balance"] - balance) > 2:
+        raise AudioDeviceError("Balance could not be verified",
+                               "audio_verification_failed", may_have_changed=True)
+    return after
+
+
+def peak_fraction(chunk: bytes) -> float:
+    """Loudest sample of a signed 16-bit little-endian mono chunk, 0.0 .. 1.0."""
+    import array
+    import sys
+    samples = array.array("h")
+    samples.frombytes(chunk[: len(chunk) // 2 * 2])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    if not samples:
+        return 0.0
+    return min(1.0, max(abs(sample) for sample in samples) / 32768.0)
+
+
 def invalid(error: AudioDeviceError) -> dict[str, Any]:
     return {"api_version": API_VERSION, "ok": False, "backend": "pactl",
             "may_have_changed": error.may_have_changed,

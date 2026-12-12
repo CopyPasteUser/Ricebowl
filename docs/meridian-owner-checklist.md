@@ -55,6 +55,7 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | S5.1 | Hot Corners work | Settings > Dock & Menu Bar > Hot Corners: pick an action for a corner, push the pointer into it: Mission Control, Launchpad, Show Desktop or Lock Screen opens (the saved file used names the shell did not understand, so nothing ever fired) | [ ] |
 | S5.2 | Big Sur Show All grid | Open System Settings (Apple menu or Spotlight): an icon grid with Personal / Hardware / Internet & System groups appears; click a pane, the toolbar shows its title with a back arrow and a grid button that returns; search filters the grid; Enter opens the first match | [ ] |
 | S5.3 | Users & Groups, Language & Region panes | Users & Groups shows your account, groups and opens a password prompt (RiceBowl never sees the password). Language & Region: choose 12-hour, the menu bar clock changes at once; locale is shown read-only (changing the system language needs language packs and is not done here); first day of week is not configurable yet | [ ] |
+| S5.4 | Sound pane tabs, balance, mic meter | System Settings > Sound: Output / Input / Sound Effects tabs. Output has a Balance slider (only for stereo outputs; mono says so). Input shows a live level bar that moves when you speak; the microphone is only listened to while the Input tab is open and nothing is recorded. Sound Effects says honestly that system sounds are not available yet | [ ] |
 
 ## S6 Desktop
 

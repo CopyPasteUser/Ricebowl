@@ -2366,13 +2366,26 @@ class RiceSpiceWindow:
         def present(snapshot):
             inventory, players, stream_state, levels = snapshot
             self._state("Current audio and media state")
-            self._text("Playback and recording devices", css="ricespice-section")
+            tabs: dict[str, object] = {}
+            page_box = self.content
+            if self.meridian:
+                tabs = self._audio_tabs()
+            else:
+                self._text("Playback and recording devices", css="ricespice-section")
+
+            def into(kind):
+                if tabs:
+                    self.content = tabs[kind]
+
+            into("sink")
             if isinstance(inventory, Exception):
                 self._text(f"Audio devices unavailable: {inventory}", css="ricespice-note")
             else:
                 for kind, key, title in (("sink", "outputs", "Output"),
                                          ("source", "inputs", "Microphone")):
-                    self._text(title, css="ricespice-section")
+                    into(kind)
+                    if not tabs:
+                        self._text(title, css="ricespice-section")
                     options = inventory[key]
                     if not options:
                         self._text("No devices available", css="ricespice-note")
@@ -2396,12 +2409,14 @@ class RiceSpiceWindow:
 
                     self._button(f"Set default {title.lower()}", apply, primary=True)
 
-            self._text("Master volume", css="ricespice-section")
+            if not tabs:
+                self._text("Master volume", css="ricespice-section")
             if isinstance(levels, Exception):
                 self._text(f"Volume unavailable: {levels}", css="ricespice-note")
             else:
                 for kind, key, title in (("sink", "output", "Output volume"),
                                          ("source", "input", "Microphone volume")):
+                    into(kind)
                     level = levels[key]
                     self._text(f"{title}: {level['volume']}%"
                                + (" · Muted" if level["mute"] else ""), css="ricespice-note")
@@ -2426,7 +2441,12 @@ class RiceSpiceWindow:
                     self._button("Apply " + title.lower(), apply_level)
                     self._button(("Unmute " if level["mute"] else "Mute ")
                                  + title.split()[0].lower(), toggle_mute)
+                    if tabs and kind == "sink":
+                        self._audio_balance()
+                if tabs:
+                    self._audio_meter_row(levels)
 
+            into("sink")
             self._text("Volume and output per application", css="ricespice-section")
             if isinstance(stream_state, Exception):
                 self._text(f"Application playback controls unavailable: {stream_state}",
@@ -2522,9 +2542,152 @@ class RiceSpiceWindow:
                                 lambda _result: self.show_page("audio")),
                             parent=controls)
                         button.set_sensitive(enabled)
+            self.content = page_box
             self._show_content()
 
         self._background(collect, present)
+
+    def _audio_tabs(self):
+        """Big Sur Sound pane: Output / Input / Sound Effects tabs (Meridian)."""
+        Gtk = self.Gtk
+        notebook = Gtk.Notebook()
+        notebook.set_name("meridian-sound-tabs")
+        boxes = {}
+        for kind, label in (("sink", "Output"), ("source", "Input"), ("effects", "Sound Effects")):
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            box.set_border_width(12)
+            boxes[kind] = box
+            notebook.append_page(box, Gtk.Label(label=_(label)))
+        self.content.pack_start(notebook, True, True, 0)
+        self.content = boxes["effects"]
+        self._text("Alert sound and alert volume", css="ricespice-section")
+        self._text("Not available yet: RiceBowl does not ship system sounds, so there is "
+                   "nothing to play or set here. The output volume above is real.",
+                   css="ricespice-note")
+        self._mic_meter_stop()
+        notebook.connect("switch-page", lambda _nb, _page, index: self._audio_tab_changed(index))
+        boxes["sink"].connect("destroy", lambda *_a: self._mic_meter_stop())
+        self._audio_notebook = notebook
+        return boxes
+
+    def _audio_tab_changed(self, index):
+        if index != 1:
+            self._mic_meter_stop()
+        elif getattr(self, "_mic_bar", None) is not None:
+            self._mic_meter_start()
+
+    def _audio_balance(self):
+        """Left/right balance for a stereo default output (real pactl, honest otherwise)."""
+        def present_balance(info):
+            if isinstance(info, Exception) or not info["available"]:
+                reason = str(info) if isinstance(info, Exception) else info["reason"]
+                self._text(f"Balance unavailable: {reason}", css="ricespice-note")
+                return
+            self._text("Balance", css="ricespice-note")
+            scale = self.Gtk.Scale.new_with_range(self.Gtk.Orientation.HORIZONTAL, -100, 100, 5)
+            scale.set_value(info["balance"])
+            scale.add_mark(0, self.Gtk.PositionType.BOTTOM, None)
+            scale.get_accessible().set_name("Balance (left to right)")
+            self.content.pack_start(scale, False, False, 0)
+            self._button("Apply balance", lambda before=info["balance"], widget=scale: self._background(
+                lambda: audio_devices.set_default_balance(int(widget.get_value()), expected=before),
+                lambda _result: self.show_page("audio")))
+
+        # A holder keeps the row where it belongs although the read is asynchronous.
+        holder = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=8)
+        self.content.pack_start(holder, False, False, 0)
+
+        def read():
+            try:
+                return audio_devices.default_balance()
+            except Exception as exc:  # noqa: BLE001 - shown as an honest state
+                return exc
+
+        def deliver(info):
+            previous, self.content = self.content, holder
+            try:
+                present_balance(info)
+            finally:
+                self.content = previous
+            holder.show_all()
+
+        self._background(read, deliver)
+
+    def _audio_meter_row(self, levels):
+        """Live microphone level (real capture while the Input tab is open)."""
+        self.content = self._audio_notebook.get_nth_page(1)
+        self._text("Input level", css="ricespice-section")
+        if isinstance(levels, Exception) or shutil.which("parec") is None:
+            self._text("Level meter unavailable: "
+                       + ("no audio server" if isinstance(levels, Exception) else "parec is not installed"),
+                       css="ricespice-note")
+            self._mic_bar = None
+            return
+        bar = self.Gtk.LevelBar()
+        bar.set_min_value(0.0)
+        bar.set_max_value(1.0)
+        bar.get_accessible().set_name("Microphone input level")
+        self.content.pack_start(bar, False, False, 0)
+        self._mic_bar = bar
+        self._text("The microphone is only listened to while this tab is open and the meter runs. "
+                   "Nothing is recorded or saved.", css="ricespice-note")
+
+    def _mic_meter_start(self):
+        import subprocess as sp
+        if getattr(self, "_mic_proc", None) is not None or getattr(self, "_mic_bar", None) is None:
+            return
+        try:
+            proc = sp.Popen(
+                ["parec", "--device=@DEFAULT_SOURCE@", "--format=s16le", "--rate=8000",
+                 "--channels=1", "--latency-msec=40"],
+                stdout=sp.PIPE, stderr=sp.DEVNULL)
+        except OSError as exc:
+            self._state(f"Level meter unavailable: {exc}")
+            return
+        self._mic_proc = proc
+        GLib = self.GLib
+
+        def on_data(fd, _cond):
+            if getattr(self, "_mic_proc", None) is not proc:
+                return False
+            try:
+                chunk = os.read(fd, 1600)
+            except OSError:
+                chunk = b""
+            if not chunk:
+                self._mic_meter_stop()
+                return False
+            peak = audio_devices.peak_fraction(chunk)
+            bar = getattr(self, "_mic_bar", None)
+            if bar is not None:
+                bar.set_value(max(peak, bar.get_value() * 0.8))
+            return True
+
+        os.set_blocking(proc.stdout.fileno(), False)
+        self._mic_watch = GLib.io_add_watch(proc.stdout.fileno(), GLib.PRIORITY_DEFAULT,
+                                            GLib.IOCondition.IN | GLib.IOCondition.HUP, on_data)
+
+    def _mic_meter_stop(self):
+        proc = getattr(self, "_mic_proc", None)
+        self._mic_proc = None
+        watch = getattr(self, "_mic_watch", None)
+        self._mic_watch = None
+        if watch:
+            try:
+                self.GLib.source_remove(watch)
+            except Exception:  # noqa: BLE001 - already gone
+                pass
+        if proc is not None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=1)
+            except Exception:  # noqa: BLE001
+                proc.kill()
+            if proc.stdout:
+                proc.stdout.close()
+        bar = getattr(self, "_mic_bar", None)
+        if bar is not None:
+            bar.set_value(0.0)
 
     def _bluetooth(self):
         self._button("Refresh Bluetooth devices", lambda: self.show_page("bluetooth"),
