@@ -39,3 +39,9 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | S3.1 | Smooth magnification | Sweep the pointer fast along the Dock and in/out: icons grow and shrink continuously, no jumps | [ ] |
 | S3.2 | Left and right Dock | In Dock settings choose left, then right: the Dock moves there live (it used to disappear) | [ ] |
 | S3.3 | Size, magnification on/off and strength | Each setting changes the Dock immediately and survives a restart | [ ] |
+
+## S4 Control Center, HUD, menus, Alt-Tab (in progress)
+
+| # | What | Check on the device | Done |
+|---|---|---|---|
+| S4.1 | Volume and brightness HUD | Press volume/brightness keys: a rounded translucent panel with icon and 16 segments appears top right; muted shows the x icon | [ ] |

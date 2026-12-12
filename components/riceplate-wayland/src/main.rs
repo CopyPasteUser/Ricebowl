@@ -18687,6 +18687,54 @@ fn paint_osd_balloon(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice
     }
 }
 
+/// Big Sur style volume/brightness HUD (S4): rounded translucent panel, a large
+/// icon and a segmented level bar. Values come from the same notice as every
+/// other rice, so they stay real; there is no text, the accessible label is
+/// unchanged.
+fn paint_osd_meridian(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
+    use crate::meridian_glyphs::{self as glyphs, Shape};
+    let (w, h) = (osd::WIDTH, osd::HEIGHT);
+    for byte in canvas.iter_mut() {
+        *byte = 0;
+    }
+    let panel = Shape::RRect {
+        c: (w as f32 / 2.0, h as f32 / 2.0),
+        half: (w as f32 / 2.0 - 1.0, h as f32 / 2.0 - 1.0),
+        r: 18.0,
+    };
+    let ink = style.foreground | 0xff00_0000;
+    glyphs::paint(canvas, w, h, &[panel], style.background | 0xff00_0000, 0.92);
+    let icon_c = (36.0_f32, h as f32 / 2.0);
+    if notice.is_brightness() {
+        let sun = glyphs::sun_shapes(icon_c.0, icon_c.1);
+        let big: Vec<Shape> = sun.iter().map(|s| s.scaled(1.7, icon_c)).collect();
+        glyphs::paint(canvas, w, h, &big, ink, 1.0);
+    } else {
+        let level = notice.fill.unwrap_or(0);
+        let muted = notice.fill == Some(0) && notice.value != "0%";
+        let layers = glyphs::audio_layers(icon_c.0, icon_c.1, level, muted, notice.fill.is_some());
+        let big = layers.scaled(1.7, icon_c);
+        glyphs::paint(canvas, w, h, &big.dim, ink, 0.35);
+        glyphs::paint(canvas, w, h, &big.ink, ink, 1.0);
+    }
+    // Segmented bar: 16 rounded segments, filled by the real percentage.
+    let segments = 16_u32;
+    let lit = notice
+        .fill
+        .map_or(0, |p| (u32::from(p.min(100)) * segments + 50) / 100);
+    let (x0, x1) = (68.0_f32, w as f32 - 18.0);
+    let pitch = (x1 - x0) / segments as f32;
+    for i in 0..segments {
+        let seg = Shape::RRect {
+            c: (x0 + pitch * (i as f32 + 0.5), h as f32 / 2.0),
+            half: (pitch * 0.5 - 1.1, 5.5),
+            r: 2.0,
+        };
+        let alpha = if i < lit { 1.0 } else { 0.28 };
+        glyphs::paint(canvas, w, h, &[seg], ink, alpha);
+    }
+}
+
 fn paint_osd(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
     let width = osd::WIDTH;
     let height = osd::HEIGHT;
@@ -18701,6 +18749,10 @@ fn paint_osd(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
             .is_some_and(|art| art.font.is_some())
     {
         paint_osd_balloon(canvas, style, notice);
+        return;
+    }
+    if style.has(Feature::MeridianDock) && !notice.alert {
+        paint_osd_meridian(canvas, style, notice);
         return;
     }
     // Opaque, theme-consistent background; no compositor blur dependency.
@@ -29431,6 +29483,42 @@ mod tests {
             };
             assert!(edge(&alert), "{id}: notice text overflowed the surface");
         }
+    }
+
+    /// S4: the Meridian HUD is a rounded translucent panel whose lit segments
+    /// follow the real level; brightness and volume use different icons.
+    #[test]
+    fn meridian_hud_is_rounded_translucent_and_follows_the_level() {
+        let style = recipe::load("meridian").expect("meridian recipe");
+        let paint = |fill: Option<u16>, title: &'static str, value: &str| {
+            let mut canvas = vec![0_u8; (osd::WIDTH * osd::HEIGHT * 4) as usize];
+            let notice = osd::Notice {
+                title,
+                value: value.into(),
+                fill,
+                alert: false,
+            };
+            paint_osd(&mut canvas, &style, &notice);
+            canvas
+        };
+        let alpha_at = |c: &[u8], x: u32, y: u32| c[((y * osd::WIDTH + x) * 4 + 3) as usize];
+        let quiet = paint(Some(0), "Volume", "0%");
+        let half = paint(Some(50), "Volume", "50%");
+        let full = paint(Some(100), "Volume", "100%");
+        assert_eq!(alpha_at(&quiet, 0, 0), 0, "corner must be transparent");
+        let mid = alpha_at(&quiet, osd::WIDTH / 2, 6);
+        assert!(mid > 150 && mid < 250, "translucent, not opaque: {mid}");
+        let changed = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(x, y)| x != y).count();
+        let (d_half, d_full) = (changed(&quiet, &half), changed(&quiet, &full));
+        assert!(
+            d_half > 100 && d_full > d_half,
+            "lit segments follow the level ({d_half}, {d_full})"
+        );
+        assert_ne!(
+            paint(Some(50), "Volume", "50%"),
+            paint(Some(50), "Brightness", "50%"),
+            "brightness has its own icon"
+        );
     }
 
     /// P0-1: the taskbar painted at 1, 1.25, 1.5 and 2 fills exactly its

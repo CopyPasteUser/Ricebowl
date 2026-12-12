@@ -132,6 +132,11 @@ pub struct Notice {
 }
 
 impl Notice {
+    /// True for the brightness notice (sun icon in the Meridian HUD).
+    pub fn is_brightness(&self) -> bool {
+        matches!(self.title, "Brightness" | "Helligkeit")
+    }
+
     /// The one text an assistive technology receives for this surface. It is
     /// the same title and value that are painted, never a separate string.
     pub fn accessible_label(&self) -> String {

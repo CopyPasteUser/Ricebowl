@@ -158,6 +158,68 @@ impl Shape {
     }
 }
 
+impl Shape {
+    /// The shape scaled by `k` around `o`.
+    pub(crate) fn scaled(&self, k: f32, o: P) -> Shape {
+        let m = |p: &P| (o.0 + (p.0 - o.0) * k, o.1 + (p.1 - o.1) * k);
+        match self {
+            Self::Seg { a, b, w } => Self::Seg {
+                a: m(a),
+                b: m(b),
+                w: w * k,
+            },
+            Self::Arc { c, r, a0, a1, w } => Self::Arc {
+                c: m(c),
+                r: r * k,
+                a0: *a0,
+                a1: *a1,
+                w: w * k,
+            },
+            Self::Disc { c, r } => Self::Disc { c: m(c), r: r * k },
+            Self::RRect { c, half, r } => Self::RRect {
+                c: m(c),
+                half: (half.0 * k, half.1 * k),
+                r: r * k,
+            },
+            Self::RRectLine { c, half, r, w } => Self::RRectLine {
+                c: m(c),
+                half: (half.0 * k, half.1 * k),
+                r: r * k,
+                w: w * k,
+            },
+            Self::Poly(v) => Self::Poly(v.iter().map(m).collect()),
+            Self::HalfDisc { c, r } => Self::HalfDisc { c: m(c), r: r * k },
+        }
+    }
+}
+
+impl Layers {
+    pub(crate) fn scaled(&self, k: f32, o: P) -> Layers {
+        Layers {
+            ink: self.ink.iter().map(|s| s.scaled(k, o)).collect(),
+            dim: self.dim.iter().map(|s| s.scaled(k, o)).collect(),
+        }
+    }
+}
+
+/// Sun glyph for the brightness HUD: disc plus eight rays.
+pub(crate) fn sun_shapes(cx: f32, cy: f32) -> Vec<Shape> {
+    let mut shapes = vec![Shape::Disc {
+        c: (cx, cy),
+        r: 3.2,
+    }];
+    for i in 0..8 {
+        let a = deg(45.0 * i as f32);
+        let (s, c) = a.sin_cos();
+        shapes.push(Shape::Seg {
+            a: (cx + c * 5.6, cy + s * 5.6),
+            b: (cx + c * 7.6, cy + s * 7.6),
+            w: 1.5,
+        });
+    }
+    shapes
+}
+
 /// Paint the union of `shapes` in `color` (ARGB, straight alpha of the colour is
 /// honoured) with `alpha` extra opacity (0..=1). Coordinates are logical; the
 /// current raster paint scale maps them to buffer pixels.
