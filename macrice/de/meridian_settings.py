@@ -621,6 +621,70 @@ def save_shortcuts(shortcuts: Mapping[str, str], env: Mapping[str, str] | None =
     return merged
 
 
+CUSTOM_SHORTCUT_MARKER = "env RICEBOWL_CUSTOM_SHORTCUT=1 "
+MAX_CUSTOM_SHORTCUTS = 20
+_MAX_CUSTOM_COMMAND = 300
+
+
+def reserved_shortcut_keys(env: Mapping[str, str] | None = None) -> set[str]:
+    """Keys the shell itself owns; a custom shortcut may not take them over."""
+    from . import window_chrome
+
+    keys = {key for key, _cmd in window_chrome._meridian_execute_keybinds(env, include_custom=False)}
+    keys |= {key for key, _cmd in window_chrome.MERIDIAN_EXECUTE_KEYBINDS}
+    keys |= {key for key, _name, _attrs in window_chrome.MERIDIAN_LABWC_KEYBINDS}
+    return keys
+
+
+def _clean_custom_shortcuts(items: object, reserved: set[str]) -> list[dict[str, str]]:
+    if not isinstance(items, list) or len(items) > MAX_CUSTOM_SHORTCUTS:
+        raise ValueError(f"At most {MAX_CUSTOM_SHORTCUTS} custom shortcuts are supported")
+    cleaned: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in items:
+        if not isinstance(item, Mapping):
+            raise ValueError("Custom shortcut must be a key and a command")
+        key, command = item.get("key"), item.get("command")
+        if not isinstance(key, str) or not key.strip() or not _valid_shortcut(key.strip()):
+            raise ValueError(f"Invalid shortcut key: {key!r}")
+        key = key.strip()
+        if key in reserved:
+            raise ValueError(f"{key} is already used by Meridian")
+        if key in seen:
+            raise ValueError(f"{key} is used twice")
+        if (not isinstance(command, str) or not command.strip()
+                or len(command.strip()) > _MAX_CUSTOM_COMMAND
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in command)):
+            raise ValueError(f"Invalid command for {key}")
+        seen.add(key)
+        cleaned.append({"key": key, "command": command.strip()})
+    return cleaned
+
+
+def load_custom_shortcuts(env: Mapping[str, str] | None = None) -> list[dict[str, str]]:
+    """User-defined shortcuts (`meridian-custom-shortcuts.json`); invalid files give none."""
+    cfg = _config_dir(env)
+    data = _read_private_json(cfg / "meridian-custom-shortcuts.json") if cfg else None
+    if not data or data.get("version") != 1:
+        return []
+    try:
+        return _clean_custom_shortcuts(data.get("shortcuts"), reserved_shortcut_keys(env))
+    except ValueError:
+        return []
+
+
+def save_custom_shortcuts(items: object, env: Mapping[str, str] | None = None) -> list[dict[str, str]]:
+    """Validate, save owner-private and apply to the running labwc session."""
+    cfg = _config_dir(env, create=True)
+    if cfg is None:
+        raise RuntimeError("Owner-private RiceBowl config directory is unavailable")
+    cleaned = _clean_custom_shortcuts(items, reserved_shortcut_keys(env))
+    _write_private_json(cfg / "meridian-custom-shortcuts.json",
+                        {"version": 1, "shortcuts": cleaned})
+    apply_shortcuts_live(env)
+    return cleaned
+
+
 def apply_shortcuts_live(env: Mapping[str, str] | None = None) -> bool:
     """Update the running Meridian session's private rc.xml and call `labwc --reconfigure`."""
     import shutil

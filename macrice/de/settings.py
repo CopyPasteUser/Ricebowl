@@ -4663,7 +4663,73 @@ class RiceSpiceWindow:
         save_row.pack_start(save_btn, False, False, 0)
         card.pack_start(save_row, False, False, 0)
         self.content.pack_start(card, False, False, 0)
+        self._meridian_custom_shortcuts()
         self._preferences("input")
+
+    def _meridian_custom_shortcuts(self) -> None:
+        """Your own key combinations that start a program (validated, applied live)."""
+        card = self._meridian_card("Custom Shortcuts")
+        note = self.Gtk.Label(
+            label=_("Add a key combination that starts a program, for example W-e and \"foot\". "
+                    "Keys use the labwc syntax (C=Ctrl, A=Alt, S=Shift, W=Super). The command is "
+                    "started directly, without shell syntax such as pipes. Keys Meridian already "
+                    "uses are refused."), xalign=0.0)
+        note.set_line_wrap(True)
+        note.get_style_context().add_class("ricespice-note")
+        card.pack_start(note, False, False, 0)
+        rows_box = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=6)
+        card.pack_start(rows_box, False, False, 0)
+        rows: list[tuple[Any, Any, Any]] = []
+
+        def add_row(key: str = "", command: str = "") -> None:
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            key_entry = self.Gtk.Entry()
+            key_entry.set_text(key)
+            key_entry.set_width_chars(12)
+            key_entry.set_placeholder_text(_("Key, e.g. W-e"))
+            key_entry.get_accessible().set_name(_("Shortcut key"))
+            command_entry = self.Gtk.Entry()
+            command_entry.set_text(command)
+            command_entry.set_hexpand(True)
+            command_entry.set_placeholder_text(_("Command, e.g. foot"))
+            command_entry.get_accessible().set_name(_("Shortcut command"))
+            remove = self.Gtk.Button(label=_("Remove"))
+            record = (row, key_entry, command_entry)
+
+            def removed(_b, record=record):
+                rows.remove(record)
+                record[0].destroy()
+
+            remove.connect("clicked", removed)
+            for widget, expand in ((key_entry, False), (command_entry, True), (remove, False)):
+                row.pack_start(widget, expand, expand, 0)
+            rows.append(record)
+            rows_box.pack_start(row, False, False, 0)
+            row.show_all()
+
+        try:
+            for item in meridian_settings.load_custom_shortcuts():
+                add_row(item["key"], item["command"])
+        except OSError as exc:
+            self._state(f"Custom shortcuts unavailable: {exc}")
+
+        def apply() -> None:
+            items = [{"key": k.get_text(), "command": c.get_text()}
+                     for _row, k, c in rows if k.get_text().strip() or c.get_text().strip()]
+            self._background(
+                lambda: meridian_settings.save_custom_shortcuts(items),
+                lambda _saved: self._state("Custom shortcuts saved and applied"),
+            )
+
+        buttons = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        add_btn = self.Gtk.Button(label=_("Add Shortcut"))
+        add_btn.connect("clicked", lambda _b: add_row())
+        apply_btn = self.Gtk.Button(label=_("Apply custom shortcuts"))
+        apply_btn.get_style_context().add_class("suggested-action")
+        apply_btn.connect("clicked", lambda _b: apply())
+        buttons.pack_start(add_btn, False, False, 0)
+        buttons.pack_start(apply_btn, False, False, 0)
+        card.pack_start(buttons, False, False, 0)
 
     def _meridian_card(self, title: str | None = None) -> Any:
         if title:

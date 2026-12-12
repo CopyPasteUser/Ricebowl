@@ -408,7 +408,8 @@ MERIDIAN_LABWC_KEYBINDS: tuple[tuple[str, str, dict[str, str]], ...] = (
 )
 
 
-def _meridian_execute_keybinds(env: Mapping[str, str] | None = None) -> list[tuple[str, str]]:
+def _meridian_execute_keybinds(env: Mapping[str, str] | None = None, *,
+                               include_custom: bool = True) -> list[tuple[str, str]]:
     """Build Meridian execute keybinds honoring owner overrides in meridian-shortcuts.json."""
     from . import meridian_settings
 
@@ -443,7 +444,17 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None) -> list[tup
         if key and key not in seen_keys:
             binds.append((key, cmd))
             seen_keys.add(key)
+    for item in (meridian_settings.load_custom_shortcuts(env) if include_custom else ()):
+        if item["key"] not in seen_keys:
+            binds.append((item["key"], meridian_settings.CUSTOM_SHORTCUT_MARKER + item["command"]))
+            seen_keys.add(item["key"])
     return binds
+
+
+def meridian_settings_marker() -> str:
+    from . import meridian_settings
+
+    return meridian_settings.CUSTOM_SHORTCUT_MARKER
 
 
 def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None = None) -> None:
@@ -460,7 +471,8 @@ def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None
             continue
         cmd_el = existing.find("./action[@name='Execute']/command")
         cmd_text = cmd_el.text.strip() if (cmd_el is not None and cmd_el.text) else ""
-        if existing.get("key") in owned_keys or cmd_text in managed_cmds:
+        if (existing.get("key") in owned_keys or cmd_text in managed_cmds
+                or cmd_text.startswith(meridian_settings_marker())):
             keyboard.remove(existing)
     for key, cmd in execute_binds:
         kb = ET.SubElement(keyboard, "keybind", key=key)
