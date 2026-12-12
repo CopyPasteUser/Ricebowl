@@ -177,6 +177,15 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
         self.assertEqual(meridian_settings.resolve_page("appearance"), "wallpaper")
         self.assertEqual(meridian_settings.resolve_page("taskbar"), "dock")
 
+    def test_show_all_grid_lists_every_section_exactly_once(self):
+        grid = [key for _title, keys in meridian_settings.MERIDIAN_HOME_GROUPS for key in keys]
+        sections = [key for key, _t, _d in meridian_settings.MERIDIAN_SECTIONS]
+        self.assertEqual(sorted(grid), sorted(sections))
+        self.assertEqual(len(grid), len(set(grid)))
+        self.assertEqual(meridian_settings.resolve_page("home"), "home")
+        for key in sections:
+            self.assertIn(key, meridian_settings.MERIDIAN_SIDEBAR_BADGES)
+
     def test_dock_hot_corners_and_appearance_round_trip_owner_private(self):
         with tempfile.TemporaryDirectory() as tmp:
             env = {"XDG_CONFIG_HOME": tmp}

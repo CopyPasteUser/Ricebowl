@@ -53,3 +53,4 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | # | What | Check on the device | Done |
 |---|---|---|---|
 | S5.1 | Hot Corners work | Settings > Dock & Menu Bar > Hot Corners: pick an action for a corner, push the pointer into it: Mission Control, Launchpad, Show Desktop or Lock Screen opens (the saved file used names the shell did not understand, so nothing ever fired) | [ ] |
+| S5.2 | Big Sur Show All grid | Open System Settings (Apple menu or Spotlight): an icon grid with Personal / Hardware / Internet & System groups appears; click a pane, the toolbar shows its title with a back arrow and a grid button that returns; search filters the grid; Enter opens the first match | [ ] |

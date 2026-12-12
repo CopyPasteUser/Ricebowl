@@ -506,7 +506,7 @@ class RiceSpiceWindow:
         else:
             self.sections = LUNA_SECTIONS if luna else SECTIONS
         valid_pages = {section[0] for section in self.sections}
-        if luna:
+        if luna or meridian:
             valid_pages.add("home")
         if page not in valid_pages:
             raise backend.SettingsError("Unknown RiceSpice settings page")
@@ -754,6 +754,10 @@ class RiceSpiceWindow:
         # control at the top was not visible without scrolling.
         page_column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         body.pack_start(page_column, True, True, 0)
+        self.meridian_back = None
+        self.meridian_title = None
+        if meridian:
+            self._meridian_build_toolbar(page_column, nav_scroll, navigation)
         viewport = Gtk.ScrolledWindow()
         viewport.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         page_column.pack_start(viewport, True, True, 0)
@@ -765,11 +769,13 @@ class RiceSpiceWindow:
         viewport.add(self.content)
         if luna:
             self.window.connect("size-allocate", self._luna_size_allocate)
-        if page == "home" and luna:
+        if page == "home" and (luna or meridian):
             self.show_home()
         else:
             self.show_page(page)
         self.window.show_all()
+        if meridian:
+            nav_scroll.hide()
         ui_catalog.translate_widget_tree(self.window, Gtk)
         if luna:
             self._luna_wrap_view_switch()
@@ -782,7 +788,8 @@ class RiceSpiceWindow:
         """
         if getattr(self, "meridian", False):
             name = meridian_settings.resolve_page(name)
-        valid = {section[0] for section in self.sections} | ({"home"} if self.luna else set())
+        valid = {section[0] for section in self.sections} | (
+            {"home"} if (self.luna or getattr(self, "meridian", False)) else set())
         shown = False
         if not self.closed and name in valid:
             if name == "home":
@@ -1742,6 +1749,9 @@ class RiceSpiceWindow:
         self._show_content()
 
     def show_home(self):
+        if self.meridian:
+            self._meridian_home()
+            return
         if not self.luna:
             return
         self._luna_clear_search()
@@ -1806,12 +1816,15 @@ class RiceSpiceWindow:
             self._luna_clear_search()
             self._luna_record_route(name)
         self._begin_view(name)
+        if self.meridian:
+            self._meridian_sync_toolbar(name)
         _key, title, description = next(section for section in self.sections
                                         if section[0] == name)
         if self.luna:
             sheet = cpl.sheet_for(name)
             self.window.set_title(_(sheet["title"] if sheet else title))
-        self._text(title, css="ricespice-title")
+        if not self.meridian:  # Meridian shows the pane title in its toolbar
+            self._text(title, css="ricespice-title")
         self._text(description, css="ricespice-desc")
         self._luna_sheet_begin(name)
         if name in ("network", "wifi"):
@@ -4217,14 +4230,133 @@ class RiceSpiceWindow:
     # ---- Meridian System Settings pages (M8-3, real shared backends) --------
 
     def _meridian_search_changed(self, entry) -> None:
-        matches = set(meridian_settings.meridian_search_matches(entry.get_text()))
-        for key, button in self.nav_buttons.items():
-            button.set_visible(key in matches)
+        text = entry.get_text().strip()
+        if text:
+            self._meridian_home(matches=meridian_settings.meridian_search_matches(text))
+        elif self.page == "home":
+            self._meridian_home()
 
     def _meridian_search_activate(self, entry) -> None:
         matches = meridian_settings.meridian_search_matches(entry.get_text())
         if matches:
             self.show_page(matches[0])
+
+    def _meridian_build_toolbar(self, page_column, nav_scroll, navigation) -> None:
+        """Big Sur chrome: back + Show All, the pane title, and the search field on top."""
+        Gtk = self.Gtk
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        bar.get_style_context().add_class("meridian-toolbar")
+        self.meridian_back = Gtk.Button(label="‹")
+        self.meridian_back.get_accessible().set_name("Back to all preferences")
+        self.meridian_back.set_tooltip_text(_("Show All"))
+        self.meridian_back.connect("clicked", lambda _b: self.show_home())
+        bar.pack_start(self.meridian_back, False, False, 0)
+        show_all = Gtk.Button()
+        show_all.add(Gtk.Image.new_from_icon_name("view-grid-symbolic", Gtk.IconSize.BUTTON))
+        show_all.get_accessible().set_name("Show All preferences")
+        show_all.set_tooltip_text(_("Show All"))
+        show_all.connect("clicked", lambda _b: self.show_home())
+        bar.pack_start(show_all, False, False, 0)
+        self.meridian_title = Gtk.Label(label=_("System Settings"), xalign=0)
+        self.meridian_title.get_style_context().add_class("meridian-toolbar-title")
+        bar.pack_start(self.meridian_title, True, True, 6)
+        # The search field lives in the toolbar; the hidden sidebar keeps the page buttons.
+        navigation.remove(self.search_entry)
+        self.search_entry.set_size_request(200, -1)
+        bar.pack_end(self.search_entry, False, False, 0)
+        page_column.pack_start(bar, False, False, 0)
+
+    def _meridian_sync_toolbar(self, name: str) -> None:
+        if self.meridian_back is None:
+            return
+        at_home = name == "home"
+        self.meridian_back.set_sensitive(not at_home)
+        if at_home:
+            title = _("System Settings")
+        else:
+            title = next((_(t) for k, t, _d in self.sections if k == name), _("System Settings"))
+        self.meridian_title.set_text(title)
+        self.window.set_title(title)
+
+    def _meridian_tile(self, key: str):
+        Gtk = self.Gtk
+        title = next((t for k, t, _d in self.sections if k == key), key)
+        icon_name, badge_cls, _sep = meridian_settings.MERIDIAN_SIDEBAR_BADGES.get(
+            key, ("emblem-system-symbolic", "meridian-badge-slate", False))
+        button = Gtk.Button()
+        button.set_relief(Gtk.ReliefStyle.NONE)
+        button.get_style_context().add_class("meridian-tile")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        badge.get_style_context().add_class("meridian-badge")
+        badge.get_style_context().add_class(badge_cls)
+        badge.set_halign(Gtk.Align.CENTER)
+        img = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.LARGE_TOOLBAR)
+        img.set_pixel_size(28)
+        badge.pack_start(img, True, True, 0)
+        box.pack_start(badge, False, False, 0)
+        label = Gtk.Label(label=_(title))
+        label.set_line_wrap(True)
+        label.set_justify(Gtk.Justification.CENTER)
+        label.set_max_width_chars(14)
+        box.pack_start(label, False, False, 0)
+        button.add(box)
+        button.get_accessible().set_name(f"{title} settings")
+        button.connect("clicked", lambda _b, name=key: self.show_page(name))
+        return button
+
+    def _meridian_home(self, matches=None) -> None:
+        """Show All grid (or the search results when ``matches`` is given)."""
+        Gtk = self.Gtk
+        self._begin_view("home")
+        self._meridian_sync_toolbar("home")
+        user = self._meridian_profile_card()
+        self.content.pack_start(user, False, False, 0)
+        groups = (
+            ((_("Search results"), tuple(matches)),) if matches is not None
+            else tuple((_(title), keys) for title, keys in meridian_settings.MERIDIAN_HOME_GROUPS)
+        )
+        if matches is not None and not matches:
+            self._text("No matching settings. Try Wi-Fi, Sound, Display or Battery.",
+                       css="ricespice-note")
+        for title, keys in groups:
+            if not keys:
+                continue
+            heading = Gtk.Label(label=title, xalign=0)
+            heading.get_style_context().add_class("meridian-group-title")
+            self.content.pack_start(heading, False, False, 0)
+            flow = Gtk.FlowBox()
+            flow.set_selection_mode(Gtk.SelectionMode.NONE)
+            flow.set_homogeneous(True)
+            flow.set_max_children_per_line(6)
+            flow.set_min_children_per_line(2)
+            flow.set_column_spacing(4)
+            flow.set_row_spacing(4)
+            flow.set_valign(Gtk.Align.START)
+            for key in keys:
+                flow.add(self._meridian_tile(key))
+            self.content.pack_start(flow, False, False, 0)
+        self._show_content()
+
+    def _meridian_profile_card(self):
+        Gtk = self.Gtk
+        import getpass
+        import socket as _socket
+        user_name = getpass.getuser() or "User"
+        prof = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        prof.get_style_context().add_class("meridian-profile")
+        avatar = Gtk.Label(label=user_name[:1].upper())
+        avatar.get_style_context().add_class("meridian-avatar")
+        prof.pack_start(avatar, False, False, 0)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        name = Gtk.Label(label=user_name, xalign=0)
+        name.get_style_context().add_class("meridian-profile-name")
+        sub = Gtk.Label(label=_socket.gethostname(), xalign=0)
+        sub.get_style_context().add_class("meridian-profile-sub")
+        text.pack_start(name, False, False, 0)
+        text.pack_start(sub, False, False, 0)
+        prof.pack_start(text, True, True, 0)
+        return prof
 
     def _meridian_focus(self) -> None:
         self._text("Do Not Disturb", css="ricespice-section")
@@ -4504,7 +4636,7 @@ def launch(*, page: str = "network", luna: bool = False, meridian: bool = False)
         raise backend.SettingsError("Choose either Luna or Meridian settings view")
     if meridian:
         page = meridian_settings.resolve_page(page)
-        valid_pages = {section[0] for section in meridian_settings.MERIDIAN_SECTIONS}
+        valid_pages = {section[0] for section in meridian_settings.MERIDIAN_SECTIONS} | {"home"}
     else:
         valid_pages = {section[0] for section in (LUNA_SECTIONS if luna else SECTIONS)}
         if luna:

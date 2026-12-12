@@ -115,7 +115,7 @@ def parser() -> argparse.ArgumentParser:
                     "displays", "input", "accessibility", "timezone", "power",
                     "appearance", "taskbar", "region", "users", "updates", "printers",
                     "help", "wifi", "sound", "focus", "wallpaper", "battery",
-                    "lockscreen", "keyboard", "trackpad", "dock", "about"),
+                    "lockscreen", "keyboard", "trackpad", "dock", "about", "home"),
                     help="Open one real RiceSpice settings page")
     de.add_argument("--luna", action="store_true",
                     help="Use XP Luna Control Panel chrome (de settings only)")
@@ -499,7 +499,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.page is None and not args.luna and not args.meridian:
                     launch()  # Keep the stable generic RiceSpice entrypoint contract.
                 elif args.meridian:
-                    launch(page=args.page or "wifi", meridian=True)
+                    launch(page=args.page or "home", meridian=True)
                 else:
                     launch(page=args.page or ("home" if args.luna else "network"), luna=args.luna)
                 return 0

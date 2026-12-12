@@ -37,8 +37,16 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("about", "General · About", "Hardware, operating system, and RiceBowl version"),
 )
 
+# Big Sur "Show All" grid: rows of panes, in order. Every key is a section above.
+MERIDIAN_HOME_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen")),
+    ("Hardware", ("displays", "sound", "battery", "keyboard", "trackpad", "bluetooth")),
+    ("Internet & System", ("wifi", "network", "timezone", "about")),
+)
+
+HOME_PAGE = "home"
+
 PAGE_ALIASES: dict[str, str] = {
-    "home": "wifi",
     "audio": "sound",
     "power": "battery",
     "input": "trackpad",
@@ -95,6 +103,19 @@ MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
 }
 
 _MERIDIAN_BADGE_CSS = """
+window.ricespice-meridian .meridian-toolbar { padding: 10px 14px 8px 14px; }
+window.ricespice-meridian .meridian-toolbar button { min-width: 30px; padding: 3px 8px; }
+window.ricespice-meridian .meridian-toolbar-title { font-size: 14px; font-weight: 700; }
+window.ricespice-meridian .meridian-tile {
+  background: transparent; border: none; box-shadow: none; padding: 8px 6px; border-radius: 10px;
+  min-width: 96px;
+}
+window.ricespice-meridian .meridian-tile:hover { background-color: rgba(128,128,140,0.16); }
+window.ricespice-meridian .meridian-tile:focus { background-color: rgba(10,132,255,0.22); }
+window.ricespice-meridian .meridian-tile .meridian-badge {
+  border-radius: 11px; min-width: 44px; min-height: 44px; padding: 8px;
+}
+window.ricespice-meridian .meridian-tile label { font-size: 12px; }
 window.ricespice-meridian .meridian-profile {
   padding: 6px 6px 12px 6px; margin-bottom: 6px;
   border-bottom: 1px solid rgba(128,128,140,0.22);
@@ -277,8 +298,9 @@ window.ricespice-meridian .ricespice-state {
 
 
 def resolve_page(page: str) -> str:
-    """Map any Meridian, Luna, or generic settings page key to a Meridian section key."""
-    valid = {item[0] for item in MERIDIAN_SECTIONS}
+    """Map any Meridian, Luna, or generic settings page key to a Meridian section key
+    (or ``home``, the Show All grid)."""
+    valid = {item[0] for item in MERIDIAN_SECTIONS} | {HOME_PAGE}
     if page in valid:
         return page
     return PAGE_ALIASES.get(page, page)
