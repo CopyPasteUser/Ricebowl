@@ -74,7 +74,7 @@ def parser() -> argparse.ArgumentParser:
     de.add_argument("action", choices=(
         "check", "acceptance", "reliability", "integration-health", "start", "shell", "catalog", "fonts", "creator-api", "creator-history", "creator-schema", "creator-snapshot", "creator-recovery", "creator-recover", "review", "creator-parity", "draft-check", "draft-edit", "visual-compare",
         "visual-baseline",
-        "capture", "shot", "clip", "emoji", "lock", "render", "render-matrix", "render-matrix-inspect",
+        "capture", "shot", "clip", "emoji", "share-nearby", "lock", "render", "render-matrix", "render-matrix-inspect",
         "creator-status", "creator-stage", "creator-rollback",
         "creator-live-status", "creator-live-apply", "creator-live-restore", "creator-live-recovery",
         "display-refresh", "display-confirm",
@@ -172,6 +172,8 @@ def parser() -> argparse.ArgumentParser:
     de.add_argument("--shot-mode", choices=("full", "output", "region"),
                     help="RiceShot capture: full desktop, named output or interactive region")
     de.add_argument("--monitor", help="Wayland output name for de shot --shot-mode output")
+    de.add_argument("--share-path", action="append", default=[], metavar="FILE",
+                    help="de share-nearby: absolute path of a file to hand to LocalSend (repeatable)")
     de.add_argument("--shot-ui", action="store_true",
                     help="de screenshot: open the Shift+Super+5 panel instead of capturing at once")
     de.add_argument("--shot-timer", type=int, default=0, choices=range(0, 31), metavar="SECONDS",
@@ -310,6 +312,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--shot-mode, --monitor and --clipboard only apply to de shot")
             if args.action != "helper" and args.helper_id is not None:
                 raise ValueError("--helper-id only applies to de helper")
+            if args.action != "share-nearby" and args.share_path:
+                raise ValueError("--share-path only applies to de share-nearby")
             if args.action != "screenshot" and (args.shot_ui or args.shot_timer):
                 raise ValueError("--shot-ui and --shot-timer only apply to de screenshot")
             if args.action != "screenshot" and args.window:
@@ -1152,6 +1156,23 @@ def main(argv: list[str] | None = None) -> int:
                 if not result["riceclip_cleared"] and not result["riceclip_inactive"]:
                     print("RiceBowl: screen locked, but RiceClip cleanup was not confirmed",
                           file=sys.stderr)
+                return 0
+            if args.action == "share-nearby":
+                if args.nested or args.recipe or args.output or args.panel != "waybar":
+                    raise ValueError("de share-nearby takes only --share-path and --json")
+                from .de import share_nearby
+                state = share_nearby.status()
+                if args.json and not args.share_path:
+                    print(json.dumps({"share_nearby_version": 1, "available": state["available"],
+                                      "reason": state["reason"], "hint": state["hint"]}, indent=2))
+                    return 0 if state["available"] else 2
+                try:
+                    outcome = share_nearby.open_app(args.share_path, state=state)
+                except RuntimeError as exc:
+                    print(f"RiceBowl: {exc} {state['hint']}".strip(), file=sys.stderr)
+                    return 2
+                print("RiceBowl: LocalSend opened" + (" with your files" if outcome.endswith("files")
+                      else ". Add files in the app."))
                 return 0
             if args.action == "emoji":
                 if args.json or args.nested or args.recipe or args.output:

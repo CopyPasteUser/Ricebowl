@@ -2110,7 +2110,28 @@ class RiceSpiceWindow:
                                             expected=current),
             lambda _result: self.show_page("notifications")))
 
+    def _meridian_share_nearby(self) -> None:
+        """Share nearby: the state of LocalSend and a way to open it (never installs it)."""
+        from . import share_nearby
+        card = self._meridian_card("Share nearby")
+        state = share_nearby.status()
+        if not state["available"]:
+            self._meridian_row(card, "LocalSend is not installed", None, subtitle=state["hint"])
+            return
+        button = self.Gtk.Button(label=_("Open LocalSend"))
+        button.connect("clicked", lambda _b: self._background(
+            share_nearby.open_app,
+            lambda result: self._state(str(result) if isinstance(result, Exception)
+                                       else "LocalSend opened")))
+        self._meridian_row(
+            card, "Share with nearby devices", button,
+            subtitle="Uses LocalSend, an open tool: RiceBowl adds no network protocol. The other device "
+                     "shows its own accept prompt before anything arrives, unless its owner turned on "
+                     "quick save there.")
+
     def _network(self, *, rescan: bool = False):
+        if self.meridian:
+            self._meridian_share_nearby()
         if self.luna:
             self._text("Wi-Fi radio", css="ricespice-section")
         self._text("Turning Wi-Fi off can disconnect an active network session.", css="ricespice-note")

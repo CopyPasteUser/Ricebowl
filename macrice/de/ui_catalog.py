@@ -1138,6 +1138,19 @@ GERMAN: dict[str, str] = {
     "The emoji picker requires a graphical Wayland display":
         "Die Emoji-Auswahl braucht eine grafische Wayland-Anzeige",
     "de emoji takes no options": "de emoji nimmt keine Optionen",
+    "Share nearby": "In der Nähe teilen",
+    "LocalSend is not installed": "LocalSend ist nicht installiert",
+    "LocalSend is not installed.": "LocalSend ist nicht installiert.",
+    "Install LocalSend (https://localsend.org) to share with nearby devices, for example with: flatpak install flathub org.localsend.localsend_app":
+        "Installiere LocalSend (https://localsend.org), um mit Geräten in der Nähe zu teilen, zum Beispiel mit: flatpak install flathub org.localsend.localsend_app",
+    "Open LocalSend": "LocalSend öffnen",
+    "LocalSend opened": "LocalSend geöffnet",
+    "Share with nearby devices": "Mit Geräten in der Nähe teilen",
+    "Uses LocalSend, an open tool: RiceBowl adds no network protocol. The other device shows its own accept prompt before anything arrives, unless its owner turned on quick save there.":
+        "Nutzt LocalSend, ein offenes Werkzeug: RiceBowl fügt kein Netzwerkprotokoll hinzu. Das andere Gerät fragt selbst nach, bevor etwas ankommt, außer sein Besitzer hat dort Schnellspeichern eingeschaltet.",
+    "Only existing regular files can be shared": "Nur vorhandene normale Dateien können geteilt werden",
+    "Too many files to share at once": "Zu viele Dateien auf einmal",
+    "LocalSend could not be started.": "LocalSend konnte nicht gestartet werden.",
     "Screenshot": "Bildschirmfoto",
     "Capture": "Aufnehmen",
     "Entire screen": "Ganzer Bildschirm",
