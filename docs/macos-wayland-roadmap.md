@@ -518,6 +518,8 @@ what was seen, what is open.
 * 2026-12-12 **S3 Dock (partly done)**: magnification now eases per frame (pointer follow plus fade-in/out envelope, no step changes); left and right Docks were rejected by the layer configure (thickness bound applied to the long axis) and now appear and switch live (new smoke `meridian-dock-prefs`); size, magnification and auto-hide already applied live. Still open: add-by-drag from Launchpad/RiceField, fade-out on removal (reorder and drag-off removal exist and are unit-tested), minimize effect.
 * 2026-12-12 **S4 feasibility, window animations**: labwc 0.7.1 has no window open/close/minimize animation (nothing in `labwc-config`/`labwc-theme`), and an overlay layer cannot animate a toplevel because toplevel capture is not available. Real animations are therefore not possible today; S10.3 builds the shared engine for shell surfaces only (menus, Dock, HUD) and never fakes window animation.
 
+* 2026-12-12 **Local CI `971b3cbcd2c9`** (after S2, S3, S4 HUD; receipt `docs/evidence/local-ci/971b3cbcd2c9/`): 100 PASS, 3 FAIL, 4 BLOCKED (Docker), complete=false. `sg1-interaction` and `creator-handoff-render` are the two pre-existing fails (also red on `a08570b3`). `x11-shell-smoke` failed once under load and passed on an isolated rerun of the same SHA (flake, Python/X11 code untouched).
+
 ## 9. Sprint 2 (work packages S1..S10)
 
 Binding spec: `docs/meridian-sprint2-spec.md`; start prompt: `docs/meridian-sprint2-start-prompt.md`.
