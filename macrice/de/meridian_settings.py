@@ -27,7 +27,7 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("sound", "Sound", "Output volume, mute, and audio devices"),
     ("focus", "Focus", "Do Not Disturb and notification silencing"),
     ("displays", "Display", "Monitors, scaling, and arrangement"),
-    ("wallpaper", "Wallpaper", "Light/Dark appearance and desktop wallpaper"),
+    ("wallpaper", "Desktop & Screen Saver", "Wallpaper and Light/Dark appearance"),
     ("battery", "Battery", "Power mode, lid behavior, and display sleep"),
     ("lockscreen", "Lock Screen", "Screen lock timeout and lock security"),
     ("users", "Users & Groups", "Account details, groups and password"),

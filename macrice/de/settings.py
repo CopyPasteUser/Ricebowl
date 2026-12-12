@@ -4711,7 +4711,143 @@ class RiceSpiceWindow:
             )
             row.pack_start(btn, False, False, 0)
         self._meridian_row(card, "Appearance", row, subtitle=f"Current mode: {current_mode}")
-        self._appearance()
+        self._meridian_wallpaper_grid()
+        self._show_content()
+
+    def _meridian_wallpaper_grid(self) -> None:
+        """Desktop & Screen Saver: preview, thumbnail grid, fit mode (real wallpaper backend)."""
+        from gi.repository import GdkPixbuf
+
+        bundled = sorted(wallpaper_prefs.bundled_wallpapers(),
+                         key=lambda item: (not item[0].startswith("meridian"), item[0]))
+        saved = wallpaper_prefs.load()
+        state = {"path": saved["path"] if saved else (str(bundled[0][2]) if bundled else ""),
+                 "mode": saved["mode"] if saved else "fill"}
+        card = self._meridian_card("Desktop Background")
+        preview = self.Gtk.Image()
+        preview.set_halign(self.Gtk.Align.CENTER)
+        name_label = self._label("", css="ricespice-note")
+
+        def show(path: str) -> None:
+            name_label.set_text(Path(path).name if path else _("Rice default"))
+            try:
+                preview.set_from_pixbuf(
+                    GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 320, 180, True))
+            except Exception:  # noqa: BLE001 - unreadable image: show nothing, not a fake
+                preview.clear()
+
+        def apply(reset: bool = False) -> None:
+            path = None if reset else (state["path"] or None)
+            mode = state["mode"]
+
+            def work():
+                wallpaper_prefs.save(path, mode)
+                if os.environ.get("RICEBOWL_DE_LIVE") == "1":
+                    try:
+                        return ("applied-live" if live.request("reload-wallpaper").get("ok")
+                                else "saved-next-login")
+                    except (OSError, ValueError, live.LiveError):
+                        pass
+                return "saved-next-login"
+
+            self._background(work, lambda status: self._state(
+                "Wallpaper applied" if status == "applied-live"
+                else "Wallpaper saved for the next RiceBowl login"))
+
+        card.pack_start(preview, False, False, 6)
+        card.pack_start(name_label, False, False, 0)
+        flow = self.Gtk.FlowBox()
+        flow.set_selection_mode(self.Gtk.SelectionMode.SINGLE)
+        flow.set_max_children_per_line(6)
+        flow.set_homogeneous(True)
+        flow.set_row_spacing(8)
+        flow.set_column_spacing(8)
+        paths: dict[int, str] = {}
+
+        def add_thumb(path: str, label: str) -> None:
+            box = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=2)
+            image = self.Gtk.Image()
+            try:
+                image.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 112, 63, True))
+            except Exception:  # noqa: BLE001
+                image.set_from_icon_name("image-missing", self.Gtk.IconSize.DIALOG)
+            box.pack_start(image, False, False, 0)
+            caption = self.Gtk.Label(label=label)
+            caption.set_max_width_chars(14)
+            caption.set_ellipsize(3)
+            box.pack_start(caption, False, False, 0)
+            child = self.Gtk.FlowBoxChild()
+            child.add(box)
+            child.get_accessible().set_name(label)
+            flow.add(child)
+            paths[child.get_index()] = path
+            if path == state["path"]:
+                flow.select_child(child)
+
+        for _stem, label, path in bundled:
+            add_thumb(str(path), label)
+        if state["path"] and state["path"] not in paths.values():
+            add_thumb(state["path"], Path(state["path"]).name)
+
+        def chosen(_flow, child) -> None:
+            path = paths.get(child.get_index())
+            if path and path != state["path"]:
+                state["path"] = path
+                show(path)
+                apply()
+
+        flow.connect("child-activated", chosen)
+        card.pack_start(flow, False, False, 6)
+        show(state["path"])
+
+        mode_combo = self.Gtk.ComboBoxText()
+        mode_combo.get_accessible().set_name(_("Wallpaper position"))
+        for mode, label in (("fill", "Fill Screen"), ("fit", "Fit to Screen"),
+                            ("stretch", "Stretch to Fill Screen"), ("center", "Center"),
+                            ("tile", "Tile")):
+            mode_combo.append(mode, _(label))
+        mode_combo.set_active_id(state["mode"])
+
+        def mode_changed(combo) -> None:
+            new_mode = combo.get_active_id()
+            if new_mode and new_mode != state["mode"]:
+                state["mode"] = new_mode
+                apply()
+
+        mode_combo.connect("changed", mode_changed)
+        self._meridian_row(card, "Position", mode_combo)
+
+        def browse() -> None:
+            dialog = self.Gtk.FileChooserDialog(
+                title=_("Choose wallpaper image"), transient_for=self.window,
+                action=self.Gtk.FileChooserAction.OPEN)
+            dialog.add_buttons(_("Cancel"), self.Gtk.ResponseType.CANCEL,
+                               _("Open"), self.Gtk.ResponseType.OK)
+            flt = self.Gtk.FileFilter()
+            flt.set_name(_("Images (PNG, JPEG, WebP)"))
+            for pattern in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
+                flt.add_pattern(pattern)
+                flt.add_pattern(pattern.upper())
+            dialog.add_filter(flt)
+            picked = dialog.get_filename() if dialog.run() == self.Gtk.ResponseType.OK else None
+            dialog.destroy()
+            if picked:
+                state["path"] = picked
+                show(picked)
+                add_thumb(picked, Path(picked).name)
+                flow.show_all()
+                apply()
+
+        buttons = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        browse_btn = self.Gtk.Button(label=_("Choose Picture…"))
+        browse_btn.connect("clicked", lambda _w: browse())
+        reset_btn = self.Gtk.Button(label=_("Use Default"))
+        reset_btn.connect("clicked", lambda _w: apply(reset=True))
+        buttons.pack_start(browse_btn, False, False, 0)
+        buttons.pack_start(reset_btn, False, False, 0)
+        self._meridian_row(card, "Your pictures", buttons)
+        self._text("Light and dark variants that switch with the appearance are not available "
+                   "yet. Pick the matching wallpaper by hand.", css="ricespice-note")
 
     def _meridian_lockscreen(self) -> None:
         card = self._meridian_card("Screen Lock")
