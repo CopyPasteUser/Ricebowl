@@ -323,7 +323,7 @@
    "generated_by": "scripts/gen_meridian_cursors.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "2d632e48 2026-12-12"
   },
   {
    "path": "assets/fonts/LiberationSans-LICENSE.txt",
@@ -659,8 +659,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/system-file-manager.svg",
-   "sha256": "986f6c421e57a4118c1a8438d561e614f26fc9787e50820280ab9b10732bc750",
-   "size": 1023,
+   "sha256": "047d1bff962bc3cf5b313b616a6d8403368e1320f676a396900a6f24f04f6cf1",
+   "size": 898,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"

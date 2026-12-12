@@ -93,11 +93,9 @@ def render_icon_theme(*, dark: bool = False) -> dict[str, str]:
         "index.theme": index_theme,
         "scalable/apps/system-file-manager.svg": _squircle_svg(
             "#4da1ff", "#2060e0",
-            '  <path d="M32 4 H46.5 A13.5 13.5 0 0 1 60 17.5 V46.5 A13.5 13.5 0 0 1 46.5 60 H32 Z" fill="#e8f2ff" fill-opacity="0.92"/>\n'
-            '  <path d="M32 4 C29 20 29 36 33 42 H30 V60" fill="none" stroke="#1845a8" stroke-width="2.2" stroke-linecap="round"/>\n'
-            '  <circle cx="21" cy="26" r="2.6" fill="#ffffff"/>\n'
-            '  <circle cx="43" cy="26" r="2.6" fill="#1d56cc"/>\n'
-            '  <path d="M19 41 Q32 49 45 41" fill="none" stroke="#1845a8" stroke-width="2.8" stroke-linecap="round"/>',
+            '  <path d="M12 22 Q12 18 16 18 H26 L30 22 H48 Q52 22 52 26 V44 Q52 48 48 48 H16 Q12 48 12 44 Z" fill="#ffffff" fill-opacity="0.55"/>\n'
+            '  <rect x="18" y="24" width="28" height="16" rx="2" fill="#ffffff" fill-opacity="0.9"/>\n'
+            '  <path d="M12 31 Q12 28 15 28 H49 Q52 28 52 31 V44 Q52 48 48 48 H16 Q12 48 12 44 Z" fill="#ffffff"/>',
         ),
         "scalable/apps/utilities-terminal.svg": _squircle_svg(
             "#2a3140", "#141821",
