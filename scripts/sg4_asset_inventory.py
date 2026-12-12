@@ -90,6 +90,12 @@ MERIDIAN_CURSORS_ORIGIN = (
     "original, generated in-repo by scripts/gen_meridian_cursors.py (S6; plain geometry drawn with Pillow, "
     "white fill/black outline/soft shadow; nothing traced from or copied out of any third-party or "
     "proprietary cursor set; see PROVENANCE.md next to the theme)")
+MERIDIAN_BOOT_PREFIX = "assets/plymouth/ricebowl-meridian/"
+MERIDIAN_BOOT_GENERATOR = "scripts/gen_meridian_boot_assets.py"
+MERIDIAN_BOOT_ORIGIN = (
+    "original, generated in-repo by scripts/gen_meridian_boot_assets.py (S9.10; plain geometry drawn "
+    "with Pillow, white on transparent; the .plymouth and .script files are hand-written for this project; "
+    "nothing traced from or copied out of any third-party or proprietary boot artwork; see PROVENANCE.md)")
 MERIDIAN_SOUNDS_PREFIX = "assets/sounds/RiceBowl-Meridian-Sounds/"
 MERIDIAN_SOUNDS_GENERATOR = "scripts/gen_meridian_sounds.py"
 MERIDIAN_SOUNDS_ORIGIN = (
@@ -488,6 +494,11 @@ def classify(rel: str, root: Path, repro: dict[str, dict]) -> dict:
         info.update(category="cursor-theme", rices=["meridian (Wayland/labwc)"],
                     origin=MERIDIAN_CURSORS_ORIGIN, declared_licence=MERIDIAN_ASSETS_LICENCE)
         generated_by, reproduces = MERIDIAN_CURSORS_GENERATOR, None
+    if rel.startswith(MERIDIAN_BOOT_PREFIX):
+        info.update(category="boot-splash", rices=["meridian (Wayland/labwc)"],
+                    origin=MERIDIAN_BOOT_ORIGIN, declared_licence=MERIDIAN_SOUNDS_LICENCE)
+        generated_by = MERIDIAN_BOOT_GENERATOR if name.endswith(".png") else None
+        reproduces = True if name.endswith(".png") else None
     if rel.startswith(MERIDIAN_SOUNDS_PREFIX):
         info.update(category="sound", rices=["meridian (Wayland/labwc)"],
                     origin=MERIDIAN_SOUNDS_ORIGIN, declared_licence=MERIDIAN_SOUNDS_LICENCE)
