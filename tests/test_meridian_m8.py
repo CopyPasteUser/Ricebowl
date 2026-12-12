@@ -167,7 +167,7 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
             [
                 "wifi", "bluetooth", "network", "notifications", "sound", "focus",
                 "displays", "wallpaper", "battery", "lockscreen", "users", "keyboard",
-                "trackpad", "region", "timezone", "dock", "about",
+                "printers", "trackpad", "region", "timezone", "dock", "about",
             ],
         )
         self.assertIn("focus", meridian_settings.meridian_search_matches("nicht stören", lang="de"))

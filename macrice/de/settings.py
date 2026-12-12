@@ -1878,6 +1878,8 @@ class RiceSpiceWindow:
             self._users()
         elif name == "updates":
             self._updates()
+        elif name == "printers" and self.meridian:
+            self._meridian_printers()
         elif name == "printers":
             self._printers()
         elif name == "defaults":
@@ -3322,6 +3324,72 @@ class RiceSpiceWindow:
                 lambda _f: self.show_page("users"))
 
         add.connect("clicked", added)
+
+    def _meridian_printers(self) -> None:
+        """Printers: real CUPS queues, the default printer and the system setup tool."""
+        self._button("Refresh printers", lambda: self.show_page("printers"), sheet="above")
+        card = self._meridian_card("Printers")
+
+        def read():
+            try:
+                return daily_settings.printers_snapshot()
+            except backend.SettingsError as exc:
+                return {"error": str(exc)}
+
+        def present(snapshot):
+            if "error" in snapshot:
+                self._meridian_row(
+                    card, "Printing is unavailable", self.Gtk.Label(label=""),
+                    subtitle=snapshot["error"] + ". Start the CUPS print service "
+                             "(cups.service) to see and add printers.")
+                self._show_content()
+                return
+            printers, default = snapshot["printers"], snapshot["default"]
+            if not printers:
+                self._meridian_row(
+                    card, "No printers", self.Gtk.Label(label=""),
+                    subtitle="No print queue is set up yet. Use Add Printer to find one.")
+            for printer in printers:
+                state = self.Gtk.Label(label=_(printer["status"].capitalize()))
+                state.get_style_context().add_class("meridian-row-value")
+                self._meridian_row(
+                    card, printer["name"], state,
+                    subtitle=_("Default printer") if printer["name"] == default else None)
+            if printers:
+                combo = self.Gtk.ComboBoxText()
+                combo.get_accessible().set_name(_("Default printer"))
+                for printer in printers:
+                    combo.append(printer["name"], printer["name"])
+                if default in {p["name"] for p in printers}:
+                    combo.set_active_id(default)
+
+                def changed(widget):
+                    chosen = widget.get_active_id()
+                    if chosen is None or chosen == default:
+                        return
+                    self._background(
+                        lambda: daily_settings.set_default_printer(chosen, expected=default),
+                        lambda _n: self.show_page("printers"))
+
+                combo.connect("changed", changed)
+                self._meridian_row(card, "Default printer", combo)
+            tool = snapshot["tool"]
+            if tool is None:
+                self._meridian_row(
+                    card, "Add Printer", self.Gtk.Label(label=""),
+                    subtitle="No printer setup tool (system-config-printer) is installed, "
+                             "so printers cannot be added from here.")
+            else:
+                add = self.Gtk.Button(label=_("Add Printer…"))
+                add.connect("clicked", lambda _b: self._background(
+                    daily_settings.open_printer_tool,
+                    lambda used: self._state(f"{used} launch requested")))
+                self._meridian_row(card, "Add Printer", add,
+                                   subtitle="Opens the system printer setup, which finds "
+                                            "network printers and installs drivers.")
+            self._show_content()
+
+        self._background(read, present)
 
     def _updates(self):
         self._button("Check again", lambda: self.show_page("updates"), sheet="above")
