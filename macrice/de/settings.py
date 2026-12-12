@@ -5294,7 +5294,8 @@ class RiceSpiceWindow:
         card = self._meridian_card("Appearance")
         current_mode = meridian_settings.load_appearance_mode()
         row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
-        for mode_id, label in (("light", "Light"), ("dark", "Dark"), ("system", "System")):
+        for mode_id, label in (("light", "Light"), ("dark", "Dark"), ("system", "System"),
+                               ("auto", "Auto")):
             btn = self.Gtk.Button(label=_(label))
             if mode_id == current_mode:
                 btn.get_style_context().add_class("suggested-action")
@@ -5307,6 +5308,31 @@ class RiceSpiceWindow:
             )
             row.pack_start(btn, False, False, 0)
         self._meridian_row(card, "Appearance", row, subtitle=f"Current mode: {current_mode}")
+        auto_from, auto_to = meridian_settings.load_appearance_auto()
+        auto_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        auto_fields = []
+        for label, value in (("From", auto_from), ("To", auto_to)):
+            auto_box.pack_start(self.Gtk.Label(label=_(label)), False, False, 0)
+            entry = self.Gtk.Entry()
+            entry.set_width_chars(6)
+            entry.set_max_length(5)
+            entry.set_text(value)
+            entry.get_accessible().set_name(_(label) + " (HH:MM)")
+            auto_box.pack_start(entry, False, False, 0)
+            auto_fields.append(entry)
+        auto_apply = self.Gtk.Button(label=_("Set Auto times"))
+        auto_apply.connect("clicked", lambda _b: self._background(
+            lambda: meridian_settings.save_appearance_mode(
+                "auto", auto=(auto_fields[0].get_text().strip(), auto_fields[1].get_text().strip())),
+            lambda saved: (self._state(str(saved) if isinstance(saved, Exception)
+                                       else "Auto appearance saved"),
+                           None if isinstance(saved, Exception) else self.show_page("wallpaper"))))
+        auto_box.pack_start(auto_apply, False, False, 0)
+        self._meridian_row(
+            card, "Auto: dark between", auto_box,
+            subtitle="With Auto the desktop shell switches to dark at the first time and back at "
+                     "the second, while it runs. GTK and Qt apps pick the matching look only "
+                     "when the session starts.")
         swatches = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
         current_accent = meridian_settings.load_appearance_accent()
         for _name, accent_label, colour in meridian_settings.ACCENTS:

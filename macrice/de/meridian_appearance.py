@@ -111,7 +111,26 @@ def _read_appearance_override(env: Mapping[str, str] | None = None) -> str | Non
     if data is None:
         return None
     mode = data.get("mode")
+    if mode == "auto":
+        # GTK apps cannot switch while running: resolve the schedule once, at session start.
+        return _auto_scheme_now(data)
     return mode if mode in ("system", "light", "dark") else None
+
+
+def _auto_scheme_now(data: Mapping[str, object]) -> str:
+    import datetime
+    start, end = data.get("auto_from", "19:00"), data.get("auto_to", "07:00")
+    try:
+        t_from = datetime.time.fromisoformat(str(start))
+        t_to = datetime.time.fromisoformat(str(end))
+    except ValueError:
+        return "light"
+    now = datetime.datetime.now().time().replace(second=0, microsecond=0)
+    if t_from < t_to:
+        dark = t_from <= now < t_to
+    else:
+        dark = now >= t_from or now < t_to
+    return "dark" if dark else "light"
 
 
 def prefers_inter_app_font(env: Mapping[str, str] | None = None) -> bool:

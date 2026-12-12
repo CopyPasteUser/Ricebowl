@@ -501,15 +501,34 @@ def save_hot_corners(corners: Mapping[str, Any], env: Mapping[str, str] | None =
     return cleaned
 
 
+APPEARANCE_MODES = ("system", "light", "dark", "auto")
+DEFAULT_AUTO_FROM = "19:00"
+DEFAULT_AUTO_TO = "07:00"
+_CLOCK_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+
+
 def load_appearance_mode(env: Mapping[str, str] | None = None) -> str:
-    """Return 'system', 'light', or 'dark' from meridian-appearance.json."""
+    """Return 'system', 'light', 'dark' or 'auto' from meridian-appearance.json."""
     cfg = _config_dir(env)
     if cfg is None:
         return "system"
     data = _read_private_json(cfg / "meridian-appearance.json")
-    if data and data.get("version") == 1 and data.get("mode") in ("system", "light", "dark"):
+    if data and data.get("version") == 1 and data.get("mode") in APPEARANCE_MODES:
         return str(data["mode"])
     return "system"
+
+
+def load_appearance_auto(env: Mapping[str, str] | None = None) -> tuple[str, str]:
+    """Dark-mode window (from, to) used when the mode is 'auto'."""
+    cfg = _config_dir(env)
+    data = _read_private_json(cfg / "meridian-appearance.json") if cfg else None
+    if not data or data.get("version") != 1:
+        return DEFAULT_AUTO_FROM, DEFAULT_AUTO_TO
+    start, end = data.get("auto_from"), data.get("auto_to")
+    if (isinstance(start, str) and isinstance(end, str) and _CLOCK_RE.match(start)
+            and _CLOCK_RE.match(end) and start != end):
+        return start, end
+    return DEFAULT_AUTO_FROM, DEFAULT_AUTO_TO
 
 
 DEFAULT_ACCENT = "#2b6ef2"
@@ -541,21 +560,33 @@ def load_appearance_accent(env: Mapping[str, str] | None = None) -> str:
     return DEFAULT_ACCENT
 
 
-def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | None) -> None:
+def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | None,
+                     auto: tuple[str, str] | None = None) -> None:
     cfg = _config_dir(env, create=True)
     if cfg is None:
         raise OSError("Owner-private RiceBowl config directory is unavailable")
     body: dict[str, Any] = {"version": 1, "mode": mode}
     if accent is not None and accent != DEFAULT_ACCENT:
         body["accent"] = accent
+    if mode == "auto":
+        start, end = auto or load_appearance_auto(env)
+        body["auto_from"], body["auto_to"] = start, end
     _write_private_json(cfg / "meridian-appearance.json", body)
 
 
-def save_appearance_mode(mode: str, env: Mapping[str, str] | None = None) -> str:
-    """Atomically save Meridian light/dark/system preference (live-reloaded by RicePlate)."""
-    if mode not in ("system", "light", "dark"):
-        raise ValueError("Appearance mode must be system, light, or dark")
-    _save_appearance(mode, load_appearance_accent(env), env)
+def save_appearance_mode(mode: str, env: Mapping[str, str] | None = None,
+                         auto: tuple[str, str] | None = None) -> str:
+    """Atomically save Meridian light/dark/system/auto preference (live-reloaded by RicePlate).
+
+    ``auto`` is the dark window ``(from, to)`` as HH:MM and only applies to mode ``auto``.
+    """
+    if mode not in APPEARANCE_MODES:
+        raise ValueError("Appearance mode must be system, light, dark, or auto")
+    if auto is not None:
+        if (len(auto) != 2 or not all(isinstance(item, str) and _CLOCK_RE.match(item) for item in auto)
+                or auto[0] == auto[1]):
+            raise ValueError("Auto appearance needs two different times as HH:MM")
+    _save_appearance(mode, load_appearance_accent(env), env, auto)
     return mode
 
 

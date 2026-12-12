@@ -339,6 +339,36 @@ class AccentTests(unittest.TestCase):
         meridian_settings.save_appearance_accent("#2b6ef2", env=self.env)
         self.assertNotIn("accent", json.loads(path.read_text()))
 
+    def test_auto_mode_round_trip_and_file_format(self):
+        meridian_settings.save_appearance_mode("auto", env=self.env, auto=("20:30", "06:15"))
+        self.assertEqual(meridian_settings.load_appearance_mode(env=self.env), "auto")
+        self.assertEqual(meridian_settings.load_appearance_auto(env=self.env), ("20:30", "06:15"))
+        path = Path(self.tmp.name) / "ricebowl" / "meridian-appearance.json"
+        self.assertEqual(json.loads(path.read_text()),
+                         {"version": 1, "mode": "auto", "auto_from": "20:30", "auto_to": "06:15"})
+        meridian_settings.save_appearance_accent("#2fa44f", env=self.env)
+        saved = json.loads(path.read_text())
+        self.assertEqual((saved["mode"], saved["auto_from"], saved["accent"]), ("auto", "20:30", "#2fa44f"))
+        meridian_settings.save_appearance_mode("light", env=self.env)
+        self.assertNotIn("auto_from", json.loads(path.read_text()))
+
+    def test_auto_mode_defaults_and_validation(self):
+        meridian_settings.save_appearance_mode("auto", env=self.env)
+        self.assertEqual(meridian_settings.load_appearance_auto(env=self.env), ("19:00", "07:00"))
+        for bad in (("25:00", "07:00"), ("07:00", "07:00"), ("7:00", "08:00"), ("19:00",)):
+            with self.assertRaises(ValueError):
+                meridian_settings.save_appearance_mode("auto", env=self.env, auto=bad)
+
+    def test_gtk_side_resolves_auto_once(self):
+        from macrice.de import meridian_appearance
+        import datetime
+        data = {"mode": "auto", "auto_from": "00:00", "auto_to": "23:59"}
+        with mock.patch.object(meridian_appearance, "_read_appearance_json", return_value=data):
+            self.assertIn(meridian_appearance._read_appearance_override({}), ("dark", "light"))
+        data = {"mode": "auto", "auto_from": "bad", "auto_to": "07:00"}
+        with mock.patch.object(meridian_appearance, "_read_appearance_json", return_value=data):
+            self.assertEqual(meridian_appearance._read_appearance_override({}), "light")
+
     def test_invalid_accent_is_refused(self):
         for bad in ("red", "#12345", "#gggggg", "2b6ef2", "#2b6ef2; x"):
             with self.assertRaises(ValueError):

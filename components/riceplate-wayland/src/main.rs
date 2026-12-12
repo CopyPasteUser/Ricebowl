@@ -716,17 +716,22 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(selection) = recipe.artwork.as_ref() {
         recipe.native_art = Some(style_art::load(selection, recipe.font_scale)?);
     }
-    let initial_portal_scheme = if let Some(theme) = recipe.theme.as_ref() {
+    let (initial_portal_scheme, initial_auto_deadline) = if let Some(theme) = recipe.theme.as_ref()
+    {
         let portal = color_scheme::query_portal_scheme();
         let override_prefs = color_scheme::load_override();
-        let resolved = color_scheme::resolve_scheme(theme.mode, override_prefs.mode, portal);
+        let (resolved, wait) =
+            color_scheme::resolve_with_override(theme.mode, &override_prefs, portal);
         recipe.apply_color_scheme(resolved, override_prefs.accent);
         if recipe.has(Feature::MeridianDock) || recipe.has(Feature::MeridianMenubar) {
             app_icons::set_meridian_themes(matches!(resolved, recipe::ColorScheme::Dark));
         }
-        portal
+        (
+            portal,
+            wait.map(|secs| Instant::now() + Duration::from_secs(secs)),
+        )
     } else {
-        None
+        (None, None)
     };
     let icon_outputs = icon_positions::restore(&mut recipe).unwrap_or_else(|error| {
         eprintln!("RicePlate: ignored invalid saved desktop icon positions: {error}");
@@ -1431,6 +1436,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         hot_corners_prefs: meridian_windows::load_hot_corners(),
         hot_corner_layers: Vec::new(),
         hot_corner_pending: None,
+        auto_scheme_deadline: initial_auto_deadline,
         control_center: None,
         control_center_focused: false,
         kbd_writer: None,
@@ -1995,6 +2001,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.dnd.reading().then_some(Duration::from_millis(16)),
             app.hot_corner_pending
                 .map(|(at, _)| at.saturating_duration_since(Instant::now())),
+            app.auto_scheme_deadline
+                .map(|at| at.saturating_duration_since(Instant::now())),
         ]
         .into_iter()
         .flatten()
@@ -2006,6 +2014,13 @@ fn main() -> Result<(), Box<dyn Error>> {
                 app.hot_corner_pending = None;
                 app.trigger_hot_corner(action, &qh);
             }
+        }
+        if app
+            .auto_scheme_deadline
+            .is_some_and(|at| Instant::now() >= at)
+        {
+            let portal = app.portal_scheme;
+            app.apply_meridian_scheme(portal, &qh);
         }
         if app.live_prefs_dirty {
             app.live_prefs_dirty = false;
@@ -3086,6 +3101,8 @@ struct RicePlate {
     hot_corner_layers: Vec<MeridianHotCornerLayer>,
     /// Corner the pointer entered and the instant its dwell time ends; cleared on Leave.
     hot_corner_pending: Option<(Instant, meridian_windows::CornerAction)>,
+    /// Meridian appearance "Auto": when the dark/light schedule next switches.
+    auto_scheme_deadline: Option<Instant>,
     control_center: Option<MeridianControlCenterLayer>,
     control_center_focused: bool,
     kbd_writer: Option<luna_popups::VolumeWriter>,
@@ -8511,7 +8528,9 @@ impl RicePlate {
             return;
         };
         let override_prefs = color_scheme::load_override();
-        let resolved = color_scheme::resolve_scheme(mode, override_prefs.mode, self.portal_scheme);
+        let (resolved, wait) =
+            color_scheme::resolve_with_override(mode, &override_prefs, self.portal_scheme);
+        self.auto_scheme_deadline = wait.map(|secs| Instant::now() + Duration::from_secs(secs));
         if self
             .recipe
             .apply_color_scheme(resolved, override_prefs.accent)

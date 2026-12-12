@@ -34,6 +34,66 @@ const COLOR_SCHEME_KEY: &str = "color-scheme";
 pub struct AppearanceOverride {
     pub mode: Option<ThemeMode>,
     pub accent: Option<u32>,
+    /// `mode: "auto"`: dark between two local times. `mode` is `None` then.
+    pub auto: Option<AutoSchedule>,
+}
+
+/// Fixed daily dark-mode window in minutes since local midnight (wraps past midnight).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AutoSchedule {
+    pub dark_from: u16,
+    pub dark_to: u16,
+}
+
+impl AutoSchedule {
+    pub fn parse_time(value: &str) -> Option<u16> {
+        let (hours, minutes) = value.split_once(':')?;
+        if hours.len() != 2 || minutes.len() != 2 {
+            return None;
+        }
+        let (hours, minutes): (u16, u16) = (hours.parse().ok()?, minutes.parse().ok()?);
+        (hours < 24 && minutes < 60).then_some(hours * 60 + minutes)
+    }
+
+    /// `None` when the two times are equal (no window) or either is malformed.
+    pub fn parse(from: &str, to: &str) -> Option<Self> {
+        let (dark_from, dark_to) = (Self::parse_time(from)?, Self::parse_time(to)?);
+        (dark_from != dark_to).then_some(Self { dark_from, dark_to })
+    }
+
+    pub fn scheme_at(&self, minute: u16) -> ColorScheme {
+        let dark = if self.dark_from < self.dark_to {
+            (self.dark_from..self.dark_to).contains(&minute)
+        } else {
+            minute >= self.dark_from || minute < self.dark_to
+        };
+        if dark {
+            ColorScheme::Dark
+        } else {
+            ColorScheme::Light
+        }
+    }
+
+    /// Seconds from `now_secs` (since local midnight) to the next switch, at least 1.
+    pub fn seconds_until_change(&self, now_secs: u32) -> u32 {
+        let current = self.scheme_at((now_secs / 60) as u16);
+        let next = match current {
+            ColorScheme::Dark => self.dark_to,
+            ColorScheme::Light => self.dark_from,
+        };
+        let target = u32::from(next) * 60;
+        let wait = if target > now_secs {
+            target - now_secs
+        } else {
+            target + 86_400 - now_secs
+        };
+        wait.max(1)
+    }
+
+    pub fn now_secs() -> u32 {
+        use chrono::Timelike;
+        chrono::Local::now().time().num_seconds_from_midnight()
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -43,6 +103,10 @@ struct SavedAppearance {
     mode: String,
     #[serde(default)]
     accent: Option<String>,
+    #[serde(default)]
+    auto_from: Option<String>,
+    #[serde(default)]
+    auto_to: Option<String>,
 }
 
 fn parse_hex_color(value: &str) -> Option<u32> {
@@ -59,14 +123,26 @@ fn parse_override(data: &[u8]) -> Option<AppearanceOverride> {
     if saved.version != 1 {
         return None;
     }
-    let mode = ThemeMode::parse(&saved.mode)?;
     let accent = match saved.accent.as_deref() {
         Some(raw) => Some(parse_hex_color(raw)?),
         None => None,
     };
+    if saved.mode == "auto" {
+        let auto = AutoSchedule::parse(
+            saved.auto_from.as_deref().unwrap_or("19:00"),
+            saved.auto_to.as_deref().unwrap_or("07:00"),
+        )?;
+        return Some(AppearanceOverride {
+            mode: None,
+            accent,
+            auto: Some(auto),
+        });
+    }
+    let mode = ThemeMode::parse(&saved.mode)?;
     Some(AppearanceOverride {
         mode: Some(mode),
         accent,
+        auto: None,
     })
 }
 
@@ -296,6 +372,27 @@ pub fn resolve_scheme(
     }
 }
 
+/// Resolve with the saved appearance file. The second value is, for the `auto`
+/// mode only, how many seconds until the scheme must be resolved again: the next
+/// switch, re-checked at least once a minute because the monotonic clock stands
+/// still while the machine is suspended.
+pub fn resolve_with_override(
+    recipe_mode: ThemeMode,
+    prefs: &AppearanceOverride,
+    portal_scheme: Option<ColorScheme>,
+) -> (ColorScheme, Option<u64>) {
+    match prefs.auto {
+        Some(auto) => {
+            let now = AutoSchedule::now_secs();
+            (
+                auto.scheme_at((now / 60) as u16),
+                Some(u64::from(auto.seconds_until_change(now).min(60))),
+            )
+        }
+        None => (resolve_scheme(recipe_mode, prefs.mode, portal_scheme), None),
+    }
+}
+
 /// Event-driven XDG Desktop Portal color-scheme observer (`gdbus monitor` on
 /// `org.freedesktop.portal.Desktop`). Zero idle wakeups; child is terminated on
 /// drop.
@@ -350,6 +447,53 @@ mod tests {
     use super::*;
     use std::os::unix::fs::{symlink, DirBuilderExt};
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn auto_schedule_wraps_past_midnight_and_rejects_bad_input() {
+        let night = AutoSchedule::parse("19:00", "07:00").unwrap();
+        assert_eq!(night.scheme_at(18 * 60 + 59), ColorScheme::Light);
+        assert_eq!(night.scheme_at(19 * 60), ColorScheme::Dark);
+        assert_eq!(night.scheme_at(0), ColorScheme::Dark);
+        assert_eq!(night.scheme_at(7 * 60), ColorScheme::Light);
+        let day = AutoSchedule::parse("08:00", "18:00").unwrap();
+        assert_eq!(day.scheme_at(12 * 60), ColorScheme::Dark);
+        assert_eq!(day.scheme_at(20 * 60), ColorScheme::Light);
+        assert!(AutoSchedule::parse("07:00", "07:00").is_none());
+        assert!(AutoSchedule::parse("24:00", "07:00").is_none());
+        assert!(AutoSchedule::parse("7:00", "07:00").is_none());
+        assert!(AutoSchedule::parse("19:60", "07:00").is_none());
+    }
+
+    #[test]
+    fn auto_schedule_waits_until_the_next_switch() {
+        let night = AutoSchedule::parse("19:00", "07:00").unwrap();
+        assert_eq!(night.seconds_until_change(18 * 3600), 3600);
+        assert_eq!(night.seconds_until_change(23 * 3600), 8 * 3600);
+        assert_eq!(night.seconds_until_change(6 * 3600 + 59 * 60), 60);
+    }
+
+    #[test]
+    fn auto_mode_file_parses_with_defaults_and_keeps_accent() {
+        let parsed =
+            parse_override(br##"{"version":1,"mode":"auto","accent":"#2fa44f"}"##).unwrap();
+        assert_eq!(parsed.mode, None);
+        assert_eq!(parsed.auto, AutoSchedule::parse("19:00", "07:00"));
+        assert_eq!(parsed.accent, Some(0xff2f_a44f));
+        let custom =
+            parse_override(br#"{"version":1,"mode":"auto","auto_from":"20:30","auto_to":"06:15"}"#)
+                .unwrap();
+        assert_eq!(custom.auto, AutoSchedule::parse("20:30", "06:15"));
+        assert!(parse_override(
+            br#"{"version":1,"mode":"auto","auto_from":"20:30","auto_to":"20:30"}"#
+        )
+        .is_none());
+        assert!(
+            parse_override(br#"{"version":1,"mode":"dark","auto_from":"20:30"}"#)
+                .unwrap()
+                .auto
+                .is_none()
+        );
+    }
 
     #[test]
     fn resolve_scheme_respects_manual_override_over_recipe_and_portal() {
