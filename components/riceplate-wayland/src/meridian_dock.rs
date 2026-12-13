@@ -1133,7 +1133,7 @@ pub fn empty_dock_menu_rows(prefs: &DockPrefs) -> Vec<MenuRow> {
 }
 
 pub const MENU_WIDTH: u32 = 228;
-pub const MENU_ROW_HEIGHT: u32 = 28;
+pub const MENU_ROW_HEIGHT: u32 = 24;
 pub const MENU_SEP_HEIGHT: u32 = 9;
 pub const MENU_PAD: u32 = 6;
 

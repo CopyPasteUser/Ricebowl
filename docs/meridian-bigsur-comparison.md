@@ -21,7 +21,7 @@ Aufwand: S = unter einem halben Tag, M = ein bis zwei Tage, L = mehrere Tage ode
 |---|---|---|---|---|---|
 | Menüleiste Höhe | 24 pt (belegt) | 24 px (`meridian_menubar::BAR_HEIGHT`) | keine | – | behalten |
 | Menüleiste Hintergrund | transluzent, Wallpaper-Tönung (Vibrancy) | halbtransparent, keine Wallpaper-Tönung | echte Vibrancy fehlt | M | Wallpaper-Mittelwert pro Bildschirmzone berechnen und als Tönung nutzen (S10.1), Schalter „Transparenz reduzieren" |
-| Menüeintrag Höhe | ca. 22 pt, mit etwas mehr Luft als Catalina | 28 px (`MENU_ROW_HEIGHT`) | etwas höher und breiter als Vorlage | S | auf 24 px senken, wenn der Owner dichtere Menüs mag |
+| Menüeintrag Höhe | ca. 22 pt, mit etwas mehr Luft als Catalina | 24 px in Menüleisten-Menüs, Dock- und Desktop-Kontextmenü (Owner-Entscheidung 13.12.) | keine | – | erledigt |
 | Menü Eckenradius, Trenner | ca. 6 pt, dünner Trenner | Pill-Radius und Trenner vorhanden, Breite 228 | Feinwerte ungeprüft | S | Pixelvergleich mit Capture (S10.7) |
 | Dock Standardgröße | ca. 48 pt Kachel, Vergrößerung aus | 48 px, Vergrößerung standardmäßig aus (Owner-Entscheidung 13.12.), in Einstellungen schaltbar, Faktor 1,6 | keine | – | erledigt |
 | Dock Form | schwebende, transluzente Platte, Punkte unter laufenden Apps | schwebende Platte, Laufpunkte, Trenner, Drag-Umordnen, Papierkorb | Hinzufügen per Drag aus Launchpad/RiceField, Ausblende-Animation beim Entfernen, Minimieren-Effekt fehlen | M | S3-Rest bauen |
@@ -57,10 +57,6 @@ Aufwand: S = unter einem halben Tag, M = ein bis zwei Tage, L = mehrere Tage ode
 
 Am 13.12. entschieden: Dock-Vergrößerung standardmäßig aus, Inter als Schrift, labwc-0.7.2-Bauskript vorbereiten, WLAN-Powersave und Keyring-Start ausführen.
 
-Noch offen:
+Ebenfalls am 13.12. entschieden: Menüzeilen 24 px, keine Widgets, swaylock als Sperrbildschirm behalten, Icon-Redo nur über ein Contact Sheet zur Freigabe.
 
-1. Menüeintrag-Höhe 28 px behalten oder auf 24 px.
-2. App-Menü-Umfang (S2.4).
-3. Icon-Redo: Richtung und Contact-Sheet.
-4. Widgets ja oder nein.
-5. Eigener Locker (Sperrbildschirm) ja oder nein.
+Noch offen: nichts außer den hardwareabhängigen Prüfungen aus der Owner-Checkliste und dem Contact Sheet für die Icons.
