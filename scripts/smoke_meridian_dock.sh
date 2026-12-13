@@ -87,6 +87,11 @@ cat > "$WORK/config/ricebowl/meridian-dock.json" <<'EOF'
 EOF
 chmod 0600 "$WORK/config/ricebowl/meridian-dock.json"
 
+# Magnification is off by default now; this smoke checks the magnified layout, so it
+# opts in through the same private prefs file the Settings app writes.
+printf '{"version":1,"position":"bottom","tile_size":48,"auto_hide":false,"magnification":true,"magnification_scale":1.6}\n' > "$WORK/config/ricebowl/meridian-dock-prefs.json"
+chmod 0600 "$WORK/config/ricebowl/meridian-dock-prefs.json"
+
 # Light mode appearance override inside disposable XDG_CONFIG_HOME.
 printf '{"version":1,"mode":"light"}\n' > "$WORK/config/ricebowl/meridian-appearance.json"
 chmod 0600 "$WORK/config/ricebowl/meridian-appearance.json"

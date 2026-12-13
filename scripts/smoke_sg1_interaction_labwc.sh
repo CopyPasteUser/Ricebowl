@@ -1831,7 +1831,7 @@ SHIM
 #   Focus      see stage_kbfocus (the panel keyboard path to the same buttons)
 # =========================================================================
 ql_shims() {
-    for tool in foot fuzzel; do
+    for tool in foot fuzzel gio; do
         cat >"$runtime/shims/$tool" <<SHIM
 #!/bin/sh
 printf '$tool\n' >>"\$SG1I_QL_LOG"
@@ -1866,13 +1866,13 @@ stage_quick() {
     sleep .6
     [ "$(ql_count foot)" = 3 ] || fail "a quick-launch terminal click was duplicated ($(ql_count foot))"
     expect_no_notice "$runtime/quick-base.png" 1
-    # Busy (launcher): the single-child launcher refuses a parallel second one.
+    # Files: since the editable Quick Launch (14cd3ae9) the first Luna button
+    # opens the home folder through gio (the application launcher is no longer
+    # a default Quick Launch entry). One click is one spawn and no notice.
     "$clicker" 118 748 1366 768 >/dev/null
-    wait_count "$SG1I_QL_LOG" fuzzel 1 30 || fail "quick-launch applications did not spawn the launcher"
-    "$clicker" 118 748 1366 768 >/dev/null; "$clicker" 118 748 1366 768 >/dev/null
-    wait_count "$log" 'external launcher already active' 1 30 || fail "second launcher click while one runs was not refused"
+    wait_count "$SG1I_QL_LOG" gio 1 30 || fail "quick-launch files did not open the home folder"
     sleep .5
-    [ "$(ql_count fuzzel)" = 1 ] || fail "a parallel launcher was started ($(ql_count fuzzel))"
+    [ "$(ql_count gio)" = 1 ] || fail "quick-launch files click was duplicated ($(ql_count gio))"
     expect_no_notice "$runtime/quick-base.png" 1
     # Err: the terminal exits 1 -> generic notice, no replay, clears.
     echo fail >"$SG1I_QL_MODE"
