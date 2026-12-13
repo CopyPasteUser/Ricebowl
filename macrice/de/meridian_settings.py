@@ -549,6 +549,11 @@ ACCENTS: tuple[tuple[str, str, str], ...] = (
 _ACCENT_RE = re.compile(r"^#[0-9a-f]{6}$")
 
 
+# Boolean switches stored next to the mode: the first two are Settings > Appearance switches,
+# the last two are the documented opt-outs (read by the session setup).
+APPEARANCE_FLAGS = ("reduce_motion", "reduce_transparency", "cursor_theme", "app_font_inter")
+
+
 def _appearance_file(env: Mapping[str, str] | None) -> dict[str, Any]:
     cfg = _config_dir(env)
     data = _read_private_json(cfg / "meridian-appearance.json") if cfg else None
@@ -571,6 +576,12 @@ def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | Non
     body: dict[str, Any] = {"version": 1, "mode": mode}
     if accent is not None and accent != DEFAULT_ACCENT:
         body["accent"] = accent
+    # Keep the other owner choices that live in the same file (Reduce motion, Reduce
+    # transparency and the two documented opt-outs) when mode or accent change.
+    existing = _appearance_file(env)
+    for key in APPEARANCE_FLAGS:
+        if isinstance(existing.get(key), bool):
+            body[key] = existing[key]
     if mode == "auto":
         start, end = auto or load_appearance_auto(env)
         body["auto_from"], body["auto_to"] = start, end
@@ -591,6 +602,38 @@ def save_appearance_mode(mode: str, env: Mapping[str, str] | None = None,
             raise ValueError("Auto appearance needs two different times as HH:MM")
     _save_appearance(mode, load_appearance_accent(env), env, auto)
     return mode
+
+
+def load_appearance_flag(name: str, env: Mapping[str, str] | None = None) -> bool:
+    """A saved Appearance switch. Reduce motion and Reduce transparency default to off."""
+    if name not in APPEARANCE_FLAGS:
+        raise ValueError(f"Unknown appearance switch: {name}")
+    value = _appearance_file(env).get(name)
+    default = name in ("cursor_theme", "app_font_inter")
+    return value if isinstance(value, bool) else default
+
+
+def save_appearance_flag(name: str, value: bool, env: Mapping[str, str] | None = None) -> bool:
+    """Save one Appearance switch, keeping mode, accent and the other switches."""
+    if name not in APPEARANCE_FLAGS:
+        raise ValueError(f"Unknown appearance switch: {name}")
+    cfg = _config_dir(env, create=True)
+    if cfg is None:
+        raise OSError("Owner-private RiceBowl config directory is unavailable")
+    data = dict(_appearance_file(env))
+    body: dict[str, Any] = {"version": 1, "mode": load_appearance_mode(env)}
+    accent = load_appearance_accent(env)
+    if accent != DEFAULT_ACCENT:
+        body["accent"] = accent
+    if body["mode"] == "auto":
+        body["auto_from"], body["auto_to"] = load_appearance_auto(env)
+    for key in APPEARANCE_FLAGS:
+        current = data.get(key)
+        if isinstance(current, bool):
+            body[key] = current
+    body[name] = bool(value)
+    _write_private_json(cfg / "meridian-appearance.json", body)
+    return bool(value)
 
 
 def save_appearance_accent(accent: str, env: Mapping[str, str] | None = None) -> str:

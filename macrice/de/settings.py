@@ -5506,6 +5506,25 @@ class RiceSpiceWindow:
             subtitle="Applies at once to the menu bar, Dock, menus and panels of the desktop "
                      "shell; this window follows the next time it opens. GTK and Qt apps keep "
                      "their own blue accent: they are themed by their own toolkit.")
+        for flag, label, subtitle in (
+            ("reduce_motion", "Reduce motion",
+             "Menus, the Dock and Launchpad change at once instead of animating. Applies "
+             "immediately to the desktop shell; windows are moved by the compositor, which "
+             "RiceBowl does not animate."),
+            ("reduce_transparency", "Reduce transparency",
+             "Menu bar, Dock, menus and panels use solid colours instead of the tinted "
+             "wallpaper. This is a pre-tinted look, not live blur, and windows behind a panel "
+             "are never blurred.")):
+            switch = self.Gtk.Switch()
+            switch.set_active(meridian_settings.load_appearance_flag(flag))
+            switch.get_accessible().set_name(_(label))
+            switch.connect(
+                "notify::active",
+                lambda sw, _p, f=flag: self._background(
+                    lambda: meridian_settings.save_appearance_flag(f, bool(sw.get_active())),
+                    lambda saved: self._state(
+                        str(saved) if isinstance(saved, Exception) else "Appearance switch saved")))
+            self._meridian_row(card, label, switch, subtitle=subtitle)
         self._meridian_wallpaper_grid()
         self._show_content()
 

@@ -45,7 +45,8 @@ pub fn background(
         let palette = style.active_palette();
         let bg_rgb = palette.map_or(style.background, |p| p.bar_background);
         let border_rgb = palette.map_or(style.active, |p| p.bar_border);
-        let fill = premultiply_argb(bg_rgb, 0xe8);
+        let (bg_rgb, bg_alpha) = style.look.bar_glass(bg_rgb, 0xe8);
+        let fill = premultiply_argb(bg_rgb, bg_alpha);
         for pixel in canvas.chunks_exact_mut(4) {
             pixel.copy_from_slice(&fill.to_le_bytes());
         }
@@ -114,7 +115,10 @@ pub fn background(
                 pill_w.saturating_sub(2),
                 pill_h.saturating_sub(2),
                 r.saturating_sub(1),
-                premultiply_argb(dock_bg, 0xe4),
+                {
+                    let (rgb, alpha) = style.look.dock_glass(dock_bg, 0xe4);
+                    premultiply_argb(rgb, alpha)
+                },
             );
         }
         return;

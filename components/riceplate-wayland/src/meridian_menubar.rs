@@ -298,8 +298,10 @@ fn bar_colors(style: &PanelStyle, maximized_touching: bool) -> (u32, u32, u32, u
     let bg = if maximized_touching {
         base_bg | 0xff00_0000
     } else {
-        // Sleek frosted translucent menu bar over desktop (~82% alpha).
-        premultiply(base_bg, 0xd2)
+        // Sleek translucent menu bar (~82% alpha) with a little of the wallpaper strip colour
+        // mixed in; "Reduce transparency" makes it a solid palette colour.
+        let (rgb, alpha) = style.look.bar_glass(base_bg, 0xd2);
+        premultiply(rgb, u32::from(alpha))
     };
     let pill = if is_dark {
         premultiply(0xffff_ffff, 0x34)

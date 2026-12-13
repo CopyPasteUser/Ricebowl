@@ -36,6 +36,23 @@ pub struct AppearanceOverride {
     pub accent: Option<u32>,
     /// `mode: "auto"`: dark between two local times. `mode` is `None` then.
     pub auto: Option<AutoSchedule>,
+    /// Settings > Appearance "Reduce motion" (absent = off).
+    pub reduce_motion: Option<bool>,
+    /// Settings > Appearance "Reduce transparency" (absent = off).
+    pub reduce_transparency: Option<bool>,
+    /// Documented session-setup opt-outs. The shell only keeps them when it rewrites the file.
+    pub cursor_theme: Option<bool>,
+    pub app_font_inter: Option<bool>,
+}
+
+impl AppearanceOverride {
+    pub fn reduce_motion(&self) -> bool {
+        self.reduce_motion.unwrap_or(false)
+    }
+
+    pub fn reduce_transparency(&self) -> bool {
+        self.reduce_transparency.unwrap_or(false)
+    }
 }
 
 /// Fixed daily dark-mode window in minutes since local midnight (wraps past midnight).
@@ -107,6 +124,14 @@ struct SavedAppearance {
     auto_from: Option<String>,
     #[serde(default)]
     auto_to: Option<String>,
+    #[serde(default)]
+    reduce_motion: Option<bool>,
+    #[serde(default)]
+    reduce_transparency: Option<bool>,
+    #[serde(default)]
+    cursor_theme: Option<bool>,
+    #[serde(default)]
+    app_font_inter: Option<bool>,
 }
 
 fn parse_hex_color(value: &str) -> Option<u32> {
@@ -136,6 +161,10 @@ fn parse_override(data: &[u8]) -> Option<AppearanceOverride> {
             mode: None,
             accent,
             auto: Some(auto),
+            reduce_motion: saved.reduce_motion,
+            reduce_transparency: saved.reduce_transparency,
+            cursor_theme: saved.cursor_theme,
+            app_font_inter: saved.app_font_inter,
         });
     }
     let mode = ThemeMode::parse(&saved.mode)?;
@@ -143,6 +172,10 @@ fn parse_override(data: &[u8]) -> Option<AppearanceOverride> {
         mode: Some(mode),
         accent,
         auto: None,
+        reduce_motion: saved.reduce_motion,
+        reduce_transparency: saved.reduce_transparency,
+        cursor_theme: saved.cursor_theme,
+        app_font_inter: saved.app_font_inter,
     })
 }
 
@@ -229,13 +262,29 @@ pub fn save_override_at(path: &Path, mode: ThemeMode, accent: Option<u32>) -> io
         ThemeMode::Dark => "dark",
         ThemeMode::System => "system",
     };
-    let body = match accent {
-        Some(rgb) => format!(
-            "{{\"version\":1,\"mode\":\"{mode_str}\",\"accent\":\"#{:06x}\"}}\n",
-            rgb & 0x00ff_ffff
-        ),
-        None => format!("{{\"version\":1,\"mode\":\"{mode_str}\"}}\n"),
-    };
+    // Keep the other owner choices stored in the same file (Reduce motion/transparency and the
+    // two session opt-outs); a file that cannot be read safely simply starts from defaults.
+    let kept = read_override_at(path).ok().flatten().unwrap_or_default();
+    let mut map = serde_json::Map::new();
+    map.insert("version".into(), 1.into());
+    map.insert("mode".into(), mode_str.into());
+    if let Some(rgb) = accent {
+        map.insert(
+            "accent".into(),
+            format!("#{:06x}", rgb & 0x00ff_ffff).into(),
+        );
+    }
+    for (key, value) in [
+        ("reduce_motion", kept.reduce_motion),
+        ("reduce_transparency", kept.reduce_transparency),
+        ("cursor_theme", kept.cursor_theme),
+        ("app_font_inter", kept.app_font_inter),
+    ] {
+        if let Some(value) = value {
+            map.insert(key.into(), value.into());
+        }
+    }
+    let body = format!("{}\n", serde_json::Value::Object(map));
     file.write_all(body.as_bytes())?;
     file.sync_all()?;
     fs::rename(&tmp, path)
@@ -599,6 +648,32 @@ mod tests {
         let reloaded = read_override_at(&saved).unwrap().unwrap();
         assert_eq!(reloaded.mode, Some(ThemeMode::Light));
         assert_eq!(reloaded.accent, Some(0xff2b_6ef2));
+
+        // The two Appearance switches and the opt-outs are accepted and survive a re-save.
+        let flags = dir.join("flags.json");
+        fs::write(
+            &flags,
+            r#"{"version":1,"mode":"dark","reduce_motion":true,"reduce_transparency":false,"cursor_theme":false,"app_font_inter":false}"#,
+        )
+        .unwrap();
+        fs::set_permissions(&flags, fs::Permissions::from_mode(0o600)).unwrap();
+        let loaded = read_override_at(&flags).unwrap().unwrap();
+        assert!(loaded.reduce_motion());
+        assert!(!loaded.reduce_transparency());
+        save_override_at(&flags, ThemeMode::Light, None).unwrap();
+        let kept = read_override_at(&flags).unwrap().unwrap();
+        assert_eq!(kept.mode, Some(ThemeMode::Light));
+        assert_eq!(kept.reduce_motion, Some(true));
+        assert_eq!(kept.reduce_transparency, Some(false));
+        assert_eq!(kept.cursor_theme, Some(false));
+        assert_eq!(kept.app_font_inter, Some(false));
+        // Not a boolean: the whole file is refused, like any other unknown shape.
+        fs::write(
+            &flags,
+            r#"{"version":1,"mode":"dark","reduce_motion":"yes"}"#,
+        )
+        .unwrap();
+        assert_eq!(read_override_at(&flags).unwrap(), None);
 
         let _ = fs::remove_dir_all(&dir);
     }

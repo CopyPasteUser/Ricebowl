@@ -43,6 +43,7 @@ mod icon_positions;
 mod icon_tile;
 mod input_core;
 mod installed_apps;
+mod look;
 mod luna_chrome;
 mod luna_clock;
 mod luna_desktop_ipc;
@@ -724,6 +725,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let (resolved, wait) =
             color_scheme::resolve_with_override(theme.mode, &override_prefs, portal);
         recipe.apply_color_scheme(resolved, override_prefs.accent);
+        recipe.look = look::Look::from_saved(&override_prefs);
         if recipe.has(Feature::MeridianDock) || recipe.has(Feature::MeridianMenubar) {
             app_icons::set_meridian_themes(matches!(resolved, recipe::ColorScheme::Dark));
         }
@@ -8532,6 +8534,14 @@ impl RicePlate {
         let (resolved, wait) =
             color_scheme::resolve_with_override(mode, &override_prefs, self.portal_scheme);
         self.auto_scheme_deadline = wait.map(|secs| Instant::now() + Duration::from_secs(secs));
+        let new_look = look::Look::from_saved(&override_prefs);
+        let look_changed = new_look != self.recipe.look;
+        self.recipe.look = new_look;
+        if look_changed {
+            // Tint or transparency switch changed: repaint the menu bar and the Dock.
+            self.request_redraw(qh);
+            self.redraw_meridian_dock(qh);
+        }
         if self
             .recipe
             .apply_color_scheme(resolved, override_prefs.accent)
@@ -17885,11 +17895,16 @@ impl RicePlate {
                 }
             }
         } else if is_meridian_dock {
-            dock_mag_animating = self.dock_mag.step_at(
-                Instant::now(),
-                self.dock_pointer,
-                self.dock_prefs.magnification,
-            );
+            dock_mag_animating = if self.recipe.look.reduce_motion {
+                self.dock_mag
+                    .step_instant(self.dock_pointer, self.dock_prefs.magnification)
+            } else {
+                self.dock_mag.step_at(
+                    Instant::now(),
+                    self.dock_pointer,
+                    self.dock_prefs.magnification,
+                )
+            };
             let paint_prefs =
                 meridian_dock::animated_prefs(&self.dock_prefs, self.dock_mag.envelope());
             let layout = meridian_dock::compute_layout(
@@ -17905,11 +17920,15 @@ impl RicePlate {
                 .as_ref()
                 .filter(|d| d.moved && d.out_of_dock)
                 .map(|d| d.pin_index);
-            let bounce_phase = self
-                .dock_launching
-                .values()
-                .next()
-                .map_or(0.0, |started| started.elapsed().as_secs_f64() * 8.0);
+            // "Reduce motion": the launching dot stays, the bounce does not.
+            let bounce_phase = if self.recipe.look.reduce_motion {
+                0.0
+            } else {
+                self.dock_launching
+                    .values()
+                    .next()
+                    .map_or(0.0, |started| started.elapsed().as_secs_f64() * 8.0)
+            };
             raster::with_paint_scale(plan.scale120, || {
                 meridian_dock::paint_dock(
                     canvas,

@@ -660,6 +660,8 @@ pub struct PanelStyle {
     pub active_scheme: ColorScheme,
     /// Optional user accent override from `meridian-appearance.json`.
     pub accent_override: Option<u32>,
+    /// Appearance switches and wallpaper tint of the Meridian shell.
+    pub look: crate::look::Look,
 }
 
 impl PanelStyle {
@@ -2234,6 +2236,7 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
         theme,
         active_scheme: initial_scheme,
         accent_override: None,
+        look: crate::look::Look::default(),
     };
     if style.theme.is_some() {
         style.apply_color_scheme(initial_scheme, None);

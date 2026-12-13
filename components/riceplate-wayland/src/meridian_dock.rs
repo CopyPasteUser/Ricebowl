@@ -678,6 +678,19 @@ impl MagState {
         self.step(dt, target, enabled)
     }
 
+    /// "Reduce motion": jump straight to the end state, no easing and no further frame.
+    pub fn step_instant(&mut self, target: Option<(f64, f64)>, enabled: bool) -> bool {
+        self.last = None;
+        if enabled && target.is_some() {
+            self.pos = target;
+            self.envelope = 1.0;
+        } else {
+            self.pos = None;
+            self.envelope = 0.0;
+        }
+        false
+    }
+
     pub fn step(&mut self, dt: f64, target: Option<(f64, f64)>, enabled: bool) -> bool {
         let follow = 1.0 - (-dt / MAG_FOLLOW_TAU).exp();
         let fade = 1.0 - (-dt / MAG_FADE_TAU).exp();
@@ -1317,7 +1330,12 @@ pub fn paint_dock(
             p.w.saturating_sub(2),
             p.h.saturating_sub(2),
             r.saturating_sub(1),
-            premultiply(dock_bg, if dark_mode { 0xd8 } else { 0xd4 }),
+            {
+                let (rgb, alpha) = style
+                    .look
+                    .dock_glass(dock_bg, if dark_mode { 0xd8 } else { 0xd4 });
+                premultiply(rgb, alpha)
+            },
         );
         // Subtle 1 px top specular glass highlight inside the dock pill.
         if p.w > r * 2 + 4 {
@@ -1781,6 +1799,19 @@ mod tests {
         }
         assert_eq!(m.pointer(), None);
         assert_eq!(m.envelope(), 0.0);
+    }
+
+    #[test]
+    fn reduce_motion_jumps_to_the_end_state_without_another_frame() {
+        let mut mag = MagState::default();
+        assert!(!mag.step_instant(Some((120.0, 30.0)), true));
+        assert_eq!(mag.envelope(), 1.0);
+        assert_eq!(mag.pointer(), Some((120.0, 30.0)));
+        assert!(!mag.step_instant(None, true));
+        assert_eq!(mag.envelope(), 0.0);
+        assert_eq!(mag.pointer(), None);
+        assert!(!mag.step_instant(Some((1.0, 1.0)), false));
+        assert_eq!(mag.envelope(), 0.0);
     }
 
     #[test]

@@ -19,7 +19,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import NoReturn
 
-from . import riceprofile, session_text, supervisor_wait
+from . import riceprofile, session_text, supervisor_wait, wallpaper_tint
 
 
 # The terminal and the application launcher are NOT hard dependencies any more:
@@ -1184,6 +1184,7 @@ class _LiveSwitch:
             old_wp, self.wallpaper = self.wallpaper, new_wp
             if old_wp is not None:
                 _stop_process(old_wp)
+            wallpaper_tint.publish(chosen_wp, self.env)
             return {**self.status(), "changed": True}
         if expected is not None and expected != self.active:
             raise LiveError("Active rice changed; review again", code="selection_conflict")
@@ -1259,6 +1260,7 @@ class _LiveSwitch:
             self._await_panel_frame(new_panel)
             if new_wallpaper.poll() is not None:
                 raise LiveError("New wallpaper exited during activation", code="component_failed")
+            wallpaper_tint.publish(wallpaper_path, self.env)
             if self.stopping():
                 raise LiveError("Session is shutting down", code="session_stopping")
             menu_attempted = True
@@ -1490,6 +1492,7 @@ def shell(
             wallpaper, wallpaper_mode = wallpaper_prefs.resolve(
                 wallpaper_path(load(selected or "classic")))
             if swaybg and wallpaper.is_file():
+                wallpaper_tint.publish(wallpaper, env)
                 wallpaper_process = _spawn_optional_process(
                     "wallpaper", [swaybg, "--image", str(wallpaper), "--mode", wallpaper_mode],
                     env=env, spawn=spawn, background=background)
