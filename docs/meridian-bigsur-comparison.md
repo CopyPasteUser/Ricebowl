@@ -23,10 +23,10 @@ Aufwand: S = unter einem halben Tag, M = ein bis zwei Tage, L = mehrere Tage ode
 | Menüleiste Hintergrund | transluzent, Wallpaper-Tönung (Vibrancy) | halbtransparent, keine Wallpaper-Tönung | echte Vibrancy fehlt | M | Wallpaper-Mittelwert pro Bildschirmzone berechnen und als Tönung nutzen (S10.1), Schalter „Transparenz reduzieren" |
 | Menüeintrag Höhe | ca. 22 pt, mit etwas mehr Luft als Catalina | 28 px (`MENU_ROW_HEIGHT`) | etwas höher und breiter als Vorlage | S | auf 24 px senken, wenn der Owner dichtere Menüs mag |
 | Menü Eckenradius, Trenner | ca. 6 pt, dünner Trenner | Pill-Radius und Trenner vorhanden, Breite 228 | Feinwerte ungeprüft | S | Pixelvergleich mit Capture (S10.7) |
-| Dock Standardgröße | ca. 48 pt Kachel, Vergrößerung aus | 48 px, Vergrößerung an mit Faktor 1,6 | Vergrößerung ist hier Standard | S | Standard auf aus stellen oder bewusst behalten (Owner-Entscheidung) |
+| Dock Standardgröße | ca. 48 pt Kachel, Vergrößerung aus | 48 px, Vergrößerung standardmäßig aus (Owner-Entscheidung 13.12.), in Einstellungen schaltbar, Faktor 1,6 | keine | – | erledigt |
 | Dock Form | schwebende, transluzente Platte, Punkte unter laufenden Apps | schwebende Platte, Laufpunkte, Trenner, Drag-Umordnen, Papierkorb | Hinzufügen per Drag aus Launchpad/RiceField, Ausblende-Animation beim Entfernen, Minimieren-Effekt fehlen | M | S3-Rest bauen |
 | Dock Icons | einheitliche Squircle-Kachel mit Verlauf | eigene Icon-Packung, Fremd-Icons bekommen Squircle-Platte (S10.5, nur Meridian-Profil) | Drittanbieter-Icons bleiben unterschiedlich gut | S | Platte reicht, Premium-Redo der eigenen Icons nach Contact-Sheet-Freigabe |
-| Fenster Ecken | ca. 10 pt, alle vier Ecken | 10 px, nur obere Ecken (labwc 0.7.1) | untere Ecken, Schatten, Unschärfe, Animationen nicht möglich | L | labwc 0.7.2 (Schatten) bauen und prüfen, Details in `docs/meridian-window-chrome-limits.md` |
+| Fenster Ecken | ca. 10 pt, alle vier Ecken | 10 px, nur obere Ecken (labwc 0.7.1) | untere Ecken, Schatten, Unschärfe, Animationen nicht möglich | L | Bauskript `scripts/build_labwc_072.sh` liegt bereit (private Installation, Owner-Freigabe 13.12.); Schatten-Keys noch nicht geschrieben, Details in `docs/meridian-window-chrome-limits.md` |
 | Fenster Knöpfe | rot/gelb/grün, links, Hover-Symbole, mehr Polster | links, Hover-Symbole | Polster und Grün = Vollbild-Verhalten ungeprüft | S | Pixelvergleich, Grün-Verhalten festlegen |
 | Fensterwechsel/Animationen | Öffnen, Schließen, Minimieren, Space-Wechsel animiert | keine Fensteranimationen (labwc 0.7.1) | Animations-Engine fehlt | L | S10.3, nur für Shell-eigene Flächen (Menüs, Dock, Panels), nicht für Fenster |
 | Control Center | Kacheln für WLAN, Bluetooth, Fokus, Helligkeit, Lautstärke, Now Playing | Panel mit echten Zuständen, Lautstärke, Helligkeit, Night Shift | Optik und Kachelraster nicht deckungsgleich | M | S4-Rest: Raster und Abstände angleichen |
@@ -39,7 +39,7 @@ Aufwand: S = unter einem halben Tag, M = ein bis zwei Tage, L = mehrere Tage ode
 | Teilen | Share-Menü überall, AirDrop | Netzwerk-Karte „Share nearby" über LocalSend, ehrlicher „nicht installiert"-Zustand | Senden/Empfangen nicht verifiziert, Share-Menü im Dateimanager hängt an RiceField | L | S7 im Repo `~/Ricefield` |
 | Fingerabdruck | Touch ID | Einstellungs-Seite über fprintd, ehrlich „kein Leser" | kein Leser vorhanden, PAM nur als Opt-in-Skript | S | Hardware-Test durch Owner |
 | Boot-Bildschirm | Apfel mit Fortschritt | Plymouth-Theme gebaut, nicht aktiv | nie gerendert, nie aktiviert | S | Aktivierung nur nach Owner-Freigabe |
-| Schrift | San Francisco, tabellarische Ziffern | Liberation Sans in der Rust-Shell, GTK-Teile mit Systemschrift | keine passende Schrift, keine tabellarischen Ziffern | M | freie Schrift mit klarer Lizenz bündeln (S10.6), Uhr/Zähler mit festen Ziffernbreiten |
+| Schrift | San Francisco, tabellarische Ziffern | Inter, wenn `fonts-inter` installiert ist (Sitzungspaket empfiehlt es, Owner-Entscheidung 13.12.), sonst Liberation Sans | keine tabellarischen Ziffern (fontdue kennt keine OpenType-Features) | M | Uhr/Zähler mit festen Ziffernbreiten über rustybuzz-Features oder Ziffernzellen |
 | Reduce Motion / Transparency | Systemschalter | nicht vorhanden | Barrierefreiheit fehlt | S | Schalter in Einstellungen, von Shell gelesen (zusammen mit S10.1/S10.3) |
 | GTK/Qt-Apps | einheitliches Aussehen | Theming-Doku, Teilabdeckung | Qt/GTK4-Feinschliff offen | M | S10.4 |
 | Dateimanager | Finder: Spalten, Galerie, Vorschau | eigener Dateimanager mit Drag, Papierkorb, Vorschau teils | Strg-Drag-Kopie, Doppelklick-Öffnen nicht verifiziert | M | S6-Rest |
@@ -55,10 +55,12 @@ Aufwand: S = unter einem halben Tag, M = ein bis zwei Tage, L = mehrere Tage ode
 
 ## Offene Entscheidungen für den Owner
 
-1. Dock: Vergrößerung standardmäßig an oder aus.
-2. Menüeintrag-Höhe 28 px behalten oder auf 24 px.
-3. labwc 0.7.2 bauen (Schatten) oder bei 0.7.1 bleiben.
-4. App-Menü-Umfang (S2.4).
-5. Schrift: welche freie Schrift bündeln.
-6. Icon-Redo: Richtung und Contact-Sheet.
-7. Widgets ja oder nein.
+Am 13.12. entschieden: Dock-Vergrößerung standardmäßig aus, Inter als Schrift, labwc-0.7.2-Bauskript vorbereiten, WLAN-Powersave und Keyring-Start ausführen.
+
+Noch offen:
+
+1. Menüeintrag-Höhe 28 px behalten oder auf 24 px.
+2. App-Menü-Umfang (S2.4).
+3. Icon-Redo: Richtung und Contact-Sheet.
+4. Widgets ja oder nein.
+5. Eigener Locker (Sperrbildschirm) ja oder nein.
