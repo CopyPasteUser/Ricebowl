@@ -12,7 +12,7 @@
  },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
-  "total": 1136,
+  "total": 1170,
   "by_category": {
    "boot-splash": 3,
    "component-icon": 4,
@@ -22,7 +22,7 @@
    "font": 1,
    "font-licence": 1,
    "gtk-theme": 12,
-   "icon": 444,
+   "icon": 478,
    "icon-theme-config": 7,
    "logo-or-mark": 11,
    "preview-image": 6,
@@ -520,8 +520,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/accessories-calculator.svg",
-   "sha256": "4c83a687a770cd9d75db8f022745de227ca72b4cee5d85595d0d932604b04684",
-   "size": 952,
+   "sha256": "e0985edbc65b20307f846e07da14f80ff553c854ce16dd72337f7038f3ae4e14",
+   "size": 1517,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -543,8 +543,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/accessories-text-editor.svg",
-   "sha256": "36f1b552de5ab910dac100d3335fc5b9f20d30db7ba36d4d66509a853510dd4b",
-   "size": 941,
+   "sha256": "1bcd4475628b38354e8d80cc0bd59a1c69c9602b944b5d969fcbceb45871d7a1",
+   "size": 1430,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -565,8 +565,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/image-viewer.svg",
-   "sha256": "778f52ea0427abf15e31dd74ba9d6d68d7e2c9f6c63ad67d0ef5ea495929878a",
-   "size": 781,
+   "sha256": "6d1e8408ad34b5a2a6047c95e7c00795fdbf8d47b56c38491e709c98cc63e11f",
+   "size": 1403,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -583,8 +583,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/mail-client.svg",
-   "sha256": "685066ded73663e118c42ff96b05cccd48c38f0ab69e9f5fffe879be5955cf00",
-   "size": 776,
+   "sha256": "447f961ffbae5000e8bf4c18d5ac63f2f956321298b08182c789340b812339f0",
+   "size": 1366,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -601,8 +601,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/multimedia-audio-player.svg",
-   "sha256": "964a98ee862c5ba2ac74a28c601b1021eaab77469b48db98808c7231707da6fb",
-   "size": 812,
+   "sha256": "01ec75613b24891b5f1ba7dec39a2677d5475fd7331fc4c37153d49589440023",
+   "size": 1377,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -619,8 +619,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/office-calendar.svg",
-   "sha256": "44a1c06af4c2ea10556264fbd99dfc3777ddf11adacce556b38063772f962ade",
-   "size": 967,
+   "sha256": "f1ac53305a8c0e7887f1352228dfab64dadc5021300c41bbd3304e1fca4c4475",
+   "size": 1532,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -637,8 +637,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/preferences-system.svg",
-   "sha256": "db65074828f44a49451759913d54683aac9527ea6386dbe7e6fac09f834f021c",
-   "size": 820,
+   "sha256": "ae76acdfafe456c6694916ff9502983ee7931f8a4f126f7aed69699338fa8bf8",
+   "size": 1385,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -660,8 +660,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/system-file-manager.svg",
-   "sha256": "047d1bff962bc3cf5b313b616a6d8403368e1320f676a396900a6f24f04f6cf1",
-   "size": 898,
+   "sha256": "78a5e375aa1dc7f40070e62c6a68d88ed0cec1f67b9fae4767403f3cf31948d2",
+   "size": 1463,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -686,8 +686,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/utilities-terminal.svg",
-   "sha256": "06bc14f74f5925bda758aa7d8fe857cc8cedb2fe70f18921c75361c2620ab31a",
-   "size": 915,
+   "sha256": "608261f5d37fdb0e1fbe0da2f26dcc71d4d1a58240b65e1d08edef3463748760",
+   "size": 1480,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -710,8 +710,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/view-app-grid.svg",
-   "sha256": "83d3e4dea00e56fdbd78566ab1203d85c49318dc6bd85ffa8cf20a3cd202ab04",
-   "size": 1208,
+   "sha256": "b7e9a31571a448df5c22ab43b7cc56c59e7cadcfdc20adbb62ff3e64d1a80687",
+   "size": 1773,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -728,8 +728,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/web-browser.svg",
-   "sha256": "cb7def7669fb0f4537edea2b2ec26e652f120e691bd81c4592fba1b1e02ff657",
-   "size": 853,
+   "sha256": "3e7c2a955601130d1ae394ca54b93cf9d452c771612d37a1f2865f3474f28a53",
+   "size": 1473,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -754,8 +754,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/devices/drive-removable-media.svg",
-   "sha256": "30d3b385e973ec9cb355e1cbba668e6e77ce7a2e3a6c1ff14aa354bb96782721",
-   "size": 831,
+   "sha256": "5eec29cd932ac9c3e7e918a56b935243d11f2e4a70c016621bf4a9ad8ae9b42d",
+   "size": 1396,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -799,8 +799,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/places/user-trash-full.svg",
-   "sha256": "8ec019513554571333e96eb766a883e3b1aec401efc39d710ae3387251d19d3e",
-   "size": 1101,
+   "sha256": "4d9885698621ab993889d41548e550afd6505d0f6bb55dfe737165ddc4196b48",
+   "size": 1666,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -817,8 +817,8 @@
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/places/user-trash.svg",
-   "sha256": "acd05b55f8e83f5ab4b3d3db1eaba910a3813264a697652bb0cf08b92be125c2",
-   "size": 1004,
+   "sha256": "a4daa176e51ed8d68e82c0fa60467f88c97b6e167336baf8df35b66758bafe9e",
+   "size": 1569,
    "category": "icon",
    "rices": [
     "RiceBowl-Meridian-Icons"
@@ -8984,14 +8984,15 @@
    ],
    "users": [
     "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
-    "scripts/gen_meridian_boot_assets.py"
+    "scripts/gen_meridian_boot_assets.py",
+    "tests/test_meridian_boot_splash.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_meridian_sounds.py",
    "origin": "original, generated in-repo by scripts/gen_meridian_boot_assets.py (S9.10; plain geometry drawn with Pillow, white on transparent; the .plymouth and .script files are hand-written for this project; nothing traced from or copied out of any third-party or proprietary boot artwork; see PROVENANCE.md)",
    "generated_by": "scripts/gen_meridian_boot_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "bd3fd2ec 2026-12-12"
   },
   {
    "path": "assets/plymouth/ricebowl-meridian/logo.png",
@@ -9003,14 +9004,15 @@
    ],
    "users": [
     "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
-    "scripts/gen_meridian_boot_assets.py"
+    "scripts/gen_meridian_boot_assets.py",
+    "tests/test_meridian_boot_splash.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_meridian_sounds.py",
    "origin": "original, generated in-repo by scripts/gen_meridian_boot_assets.py (S9.10; plain geometry drawn with Pillow, white on transparent; the .plymouth and .script files are hand-written for this project; nothing traced from or copied out of any third-party or proprietary boot artwork; see PROVENANCE.md)",
    "generated_by": "scripts/gen_meridian_boot_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "bd3fd2ec 2026-12-12"
   },
   {
    "path": "assets/plymouth/ricebowl-meridian/track.png",
@@ -9022,14 +9024,15 @@
    ],
    "users": [
     "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
-    "scripts/gen_meridian_boot_assets.py"
+    "scripts/gen_meridian_boot_assets.py",
+    "tests/test_meridian_boot_splash.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_meridian_sounds.py",
    "origin": "original, generated in-repo by scripts/gen_meridian_boot_assets.py (S9.10; plain geometry drawn with Pillow, white on transparent; the .plymouth and .script files are hand-written for this project; nothing traced from or copied out of any third-party or proprietary boot artwork; see PROVENANCE.md)",
    "generated_by": "scripts/gen_meridian_boot_assets.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "bd3fd2ec 2026-12-12"
   },
   {
    "path": "assets/ricebowl-chrome-start.svg",
@@ -21206,6 +21209,611 @@
     "RF10"
    ],
    "first_commit": "21fae365 2026-11-02"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/contact-sheet.png",
+   "sha256": "57152b3780a304b404fb55f2d841a125330048ab42f8025aee8bbd469a49b01a",
+   "size": 119978,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "docs/meridian-owner-checklist.md",
+    "scripts/gen_meridian_icon_drafts.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/accessories-calculator-current.png",
+   "sha256": "483db7dd7aced79e40277d5d28ac6978cc7ad153788564aa7db2983d553e626b",
+   "size": 4714,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/accessories-calculator-draft.png",
+   "sha256": "c6794779684ba8f9eab61bce18a4a69e978ef6870719bdf0e9fb2a2f68d26020",
+   "size": 7417,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/accessories-text-editor-current.png",
+   "sha256": "52b0e1a69d1b61de29e466e3b0c485e81e88ff813a8eb058ccdc01fe370fabfd",
+   "size": 3537,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/accessories-text-editor-draft.png",
+   "sha256": "5d6c1e12c8b4063bb4a890ed970c926ba97eb846750df7ae2543b8f7e9e10077",
+   "size": 6025,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/image-viewer-current.png",
+   "sha256": "f5cdb509876703b4cf0ba5adeed98caec784eadc9b438b9ce7ae20d5b5dda8b8",
+   "size": 4507,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/image-viewer-draft.png",
+   "sha256": "4e7f0ccb2960fcdd07279f5d70c3d928e2b197521a87ad22a1db1475c7639f47",
+   "size": 5934,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/mail-client-current.png",
+   "sha256": "0dbcb7308311da59b4ce420921ba37b4098ee7286de80fc7233631979fc7adaf",
+   "size": 4562,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/mail-client-draft.png",
+   "sha256": "094dabea52efe956587e856818096b8934a606e65c532d689d0cec43406c8905",
+   "size": 6304,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/multimedia-audio-player-current.png",
+   "sha256": "3f694e4b68e7a8283bbb064af3de36e2844b020b8fc495239f4ac26288ed0daf",
+   "size": 4234,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/multimedia-audio-player-draft.png",
+   "sha256": "ac6500d4da7b387837d295521b59a46d8e367802969ccb4cbafa0751adc7a214",
+   "size": 7190,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/office-calendar-current.png",
+   "sha256": "396ca1919da9d22de981be9c64b154243a44021ce00619d7d840c89687cda150",
+   "size": 3265,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/office-calendar-draft.png",
+   "sha256": "2b4a3c1d7c1fcd618ad2501830a695b50ff24cc8027450d14a09d21b44344ec2",
+   "size": 4848,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/preferences-system-current.png",
+   "sha256": "71ec90fe7a2b95ca0ebb6a57530cb7ea887f54a20f078161aa3bec5664cefb55",
+   "size": 7416,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/preferences-system-draft.png",
+   "sha256": "7bf488958037b0e4560b90824fe53b1f8f30e3aeec046f3cc4c016b321b766bf",
+   "size": 10351,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/system-file-manager-current.png",
+   "sha256": "19f1fc7679ccd59204626ce880031478df74f00d3667c3783762bbc8e95a06ea",
+   "size": 3638,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/system-file-manager-draft.png",
+   "sha256": "13e8928bcd0ee331a4880560f7a09840cef5a1731b56e485c83ba40048b002e1",
+   "size": 5944,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/utilities-terminal-current.png",
+   "sha256": "1d7d891a6b2356ddef54ab81d58124bd9bf12727abc7d3dbd09637c0a4cf27cc",
+   "size": 5243,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/utilities-terminal-draft.png",
+   "sha256": "e56ce69db2db1a6bc76ea1a881eb3b2773ffb4709790faf8882b253b61097741",
+   "size": 6338,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/view-app-grid-current.png",
+   "sha256": "128cffc0246714038c29d6b4560bb3e5c3a201e1dbf4c7e02127e4fc87995a7c",
+   "size": 4912,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/view-app-grid-draft.png",
+   "sha256": "b53ceb85b71f6451c944d98f28f8afc9e1ef7a62894b4c53c985efcc2882bf5a",
+   "size": 7930,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/web-browser-current.png",
+   "sha256": "05c2a3b289aa3ee4d70b3708f9c9c7304a6e5384e7b1cef5d1679596575e2b8f",
+   "size": 7424,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/png/web-browser-draft.png",
+   "sha256": "0589820a4b06e36dab54a7791ff6a30d4409ae5b8c1b076d27626b2e27f10ebc",
+   "size": 12035,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/accessories-calculator.svg",
+   "sha256": "c86e6676358e80e5f5af8b73a9d0cca247b0950329193e7b197b017b16bae09c",
+   "size": 1778,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "tests/test_ricebowl_artwork_generation.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/accessories-text-editor.svg",
+   "sha256": "1324c27d7d7d3841350b8841d822495c71c92a1f602e35db311423a871f8642d",
+   "size": 1499,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/image-viewer.svg",
+   "sha256": "73e7048cc92deee1fb7f7f141f9e65b702769a0c0c00b8475a5e796fba7aaa92",
+   "size": 1468,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/mail-client.svg",
+   "sha256": "8883cc0db71fe28daa9cad75a83703e57c86c89c02de8c66689483c046d7bf66",
+   "size": 1427,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/multimedia-audio-player.svg",
+   "sha256": "e5897f782fbe42f76f6a4fdf9205517a4e275e633e8fbb4b08dd7bd1aba07f21",
+   "size": 1470,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/office-calendar.svg",
+   "sha256": "4dc0057dac622a9291ac3756685da0045778c267c0b1295af90953fd98e1ae86",
+   "size": 1579,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/preferences-system.svg",
+   "sha256": "a7ac943306c20ab51565680e1a82fbae32136df04595538d62cccef3d5300cd6",
+   "size": 1512,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/system-file-manager.svg",
+   "sha256": "d047ccb66c370a66dafad37ef565ddcbc9f45387342e0b05b0ecca154f75a280",
+   "size": 1487,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_heritage_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py",
+    "tests/test_frutiger_aero.py",
+    "tests/test_meridian_m10.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/utilities-terminal.svg",
+   "sha256": "3f22693868043c503fc943c398127a0e215633394e45f087c4659592d4eb656a",
+   "size": 1445,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/view-app-grid.svg",
+   "sha256": "568231760f96744ebf985091c85fdef33d17e1b841cf7b9a933859c9ff27e9ca",
+   "size": 1502,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/build_meridian_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
+  },
+  {
+   "path": "docs/meridian-icon-drafts/svg/web-browser.svg",
+   "sha256": "9d3941bf50201f74658a41c567d34b65918ed240438f438761bb7f92f930fe82",
+   "size": 1538,
+   "category": "icon",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricebowl-sg4-original-art.json",
+    "assets/trusted-ricehub-assets.json",
+    "docs/sg4-asset-rights-audit.md",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py",
+    "tests/test_sg4_original_artwork.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py (hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); not shipped in any package",
+   "generated_by": "scripts/gen_meridian_icon_drafts.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "97773818 2026-12-13"
   },
   {
    "path": "examples/wayland/heritage-composer-v10.json",

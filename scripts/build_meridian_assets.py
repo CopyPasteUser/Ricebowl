@@ -39,8 +39,14 @@ DARK_THEME_ROOT = ROOT / "assets/themes/RiceBowl-Meridian-Dark"
 LIGHT_THEME_DIR = LIGHT_THEME_ROOT / "openbox-3"
 DARK_THEME_DIR = DARK_THEME_ROOT / "openbox-3"
 
-def _squircle_svg(grad_top: str, grad_bot: str, inner: str, *, border: str = "rgba(255,255,255,0.28)") -> str:
-    """Original 64x64 Big-Sur-inspired squircle icon (MIT, zero Apple assets)."""
+def _squircle_svg(grad_top: str, grad_bot: str, inner: str, *, border: str = "rgba(255,255,255,0.28)",
+                  soft_glyph: bool = False) -> str:
+    """Original 64x64 Big-Sur-inspired squircle icon (MIT, zero Apple assets).
+
+    Every plate gets a faint top gloss; ``soft_glyph`` adds a soft drop shadow
+    under the glyph for the richer second-generation icons.
+    """
+    glyph = f'  <g filter="url(#soft)">\n{inner}\n  </g>' if soft_glyph else inner
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">\n'
         '  <defs>\n'
@@ -48,11 +54,19 @@ def _squircle_svg(grad_top: str, grad_bot: str, inner: str, *, border: str = "rg
         f'      <stop offset="0%" stop-color="{grad_top}"/>\n'
         f'      <stop offset="100%" stop-color="{grad_bot}"/>\n'
         '    </linearGradient>\n'
+        '    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">\n'
+        '      <stop offset="0" stop-color="#ffffff" stop-opacity="0.30"/>\n'
+        '      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>\n'
+        '    </linearGradient>\n'
+        '    <clipPath id="plate"><rect x="4" y="4" width="56" height="56" rx="13.5"/></clipPath>\n'
+        '    <filter id="soft" x="-20%" y="-20%" width="140%" height="150%">'
+        '<feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="#000000" flood-opacity="0.28"/></filter>\n'
         '  </defs>\n'
         '  <rect x="4" y="5" width="56" height="56" rx="13.5" fill="#000000" fill-opacity="0.16"/>\n'
         '  <rect x="4" y="4" width="56" height="56" rx="13.5" fill="url(#bg)"/>\n'
+        '  <g clip-path="url(#plate)"><rect x="4" y="4" width="56" height="26" fill="url(#gloss)"/></g>\n'
         f'  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="12.75" fill="none" stroke="{border}" stroke-width="1.5"/>\n'
-        f'{inner}\n'
+        f'{glyph}\n'
         '</svg>\n'
     )
 
@@ -111,19 +125,19 @@ def render_icon_theme(*, dark: bool = False) -> dict[str, str]:
             '  <circle cx="32" cy="32" r="5" fill="#2b6ef2"/>',
         ),
         "scalable/apps/web-browser.svg": _squircle_svg(
-            "#3c8dff", "#1a52cc",
-            '  <circle cx="32" cy="32" r="19" fill="none" stroke="#ffffff" stroke-opacity="0.88" stroke-width="2.4"/>\n'
-            '  <polygon points="32,16 37,32 32,29 27,32" fill="#ff5a4f"/>\n'
-            '  <polygon points="32,48 27,32 32,35 37,32" fill="#f2f6ff"/>\n'
-            '  <circle cx="32" cy="32" r="2.6" fill="#1a52cc"/>',
+            "#5ab0ff", "#1f5fe0",
+            '  <circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="2.6"/>\n' +
+            '  <ellipse cx="32" cy="32" rx="8" ry="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-opacity=".9"/>\n' +
+            '  <path d="M14 32h36M17.5 22h29M17.5 42h29" stroke="#fff" stroke-width="2" stroke-opacity=".85" fill="none"/>\n',
+            soft_glyph=True,
         ),
         "scalable/apps/accessories-text-editor.svg": _squircle_svg(
-            "#ffffff", "#e9eef5",
-            '  <line x1="15" y1="21" x2="49" y2="21" stroke="#c3cedd" stroke-width="2.2" stroke-linecap="round"/>\n'
-            '  <line x1="15" y1="30" x2="43" y2="30" stroke="#c3cedd" stroke-width="2.2" stroke-linecap="round"/>\n'
-            '  <line x1="15" y1="39" x2="38" y2="39" stroke="#c3cedd" stroke-width="2.2" stroke-linecap="round"/>\n'
-            '  <path d="M35 45 L49 31 L53 35 L39 49 L33 50 Z" fill="#2b6ef2"/>',
-            border="rgba(16,24,40,0.12)",
+            "#53d6c2", "#0f9a8c",
+            '  <rect x="15" y="13" width="34" height="38" rx="5" fill="#fff"/>\n' +
+            '  <g stroke="#0f9a8c" stroke-width="2.6" stroke-linecap="round" stroke-opacity=".7">\n' +
+            '    <path d="M21 23h22M21 30h22M21 37h13"/></g>\n' +
+            '  <path d="M38 46l11-11 4 4-11 11-5 1z" fill="#ffb02e"/>\n',
+            soft_glyph=True,
         ),
         "scalable/apps/accessories-calculator.svg": _squircle_svg(
             "#3d4452", "#222730",
@@ -143,16 +157,17 @@ def render_icon_theme(*, dark: bool = False) -> dict[str, str]:
             '  <circle cx="40.5" cy="38.5" r="5" fill="#ffffff"/>',
         ),
         "scalable/apps/image-viewer.svg": _squircle_svg(
-            "#eef5ff", "#cfe2fc",
-            '  <circle cx="43" cy="21" r="5.5" fill="#ffb838"/>\n'
-            '  <path d="M10 49 L25 29 L36 42 L43 34 L54 49 Z" fill="#2b6ef2" fill-opacity="0.88"/>\n'
-            '  <path d="M10 49 L25 29 L33 49 Z" fill="#1d4db8" fill-opacity="0.72"/>',
-            border="rgba(16,24,40,0.10)",
+            "#ffd36a", "#ff8a3d",
+            '  <rect x="12" y="15" width="40" height="34" rx="6" fill="#fff" fill-opacity=".95"/>\n' +
+            '  <circle cx="42" cy="25" r="4" fill="#ffb02e"/>\n' +
+            '  <path d="M12 43l11-12 9 9 6-6 14 14v1c0 3.3-2.7 6-6 6H18c-3.3 0-6-2.7-6-6z" fill="#2fbf8a"/>\n',
+            soft_glyph=True,
         ),
         "scalable/apps/mail-client.svg": _squircle_svg(
-            "#4ea3ff", "#2566e8",
-            '  <rect x="13" y="19" width="38" height="26" rx="4.5" fill="#ffffff"/>\n'
-            '  <path d="M15 21 L32 34 L49 21" fill="none" stroke="#2566e8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+            "#58c8ff", "#1c7fe0",
+            '  <rect x="12" y="19" width="40" height="27" rx="5" fill="#fff"/>\n' +
+            '  <path d="M14 23l18 13 18-13" fill="none" stroke="#1c7fe0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>\n',
+            soft_glyph=True,
         ),
         "scalable/apps/office-calendar.svg": _squircle_svg(
             "#ffffff", "#edf2f7",

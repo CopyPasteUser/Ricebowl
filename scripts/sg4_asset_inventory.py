@@ -90,6 +90,12 @@ MERIDIAN_CURSORS_ORIGIN = (
     "original, generated in-repo by scripts/gen_meridian_cursors.py (S6; plain geometry drawn with Pillow, "
     "white fill/black outline/soft shadow; nothing traced from or copied out of any third-party or "
     "proprietary cursor set; see PROVENANCE.md next to the theme)")
+MERIDIAN_DRAFTS_PREFIX = "docs/meridian-icon-drafts/"
+MERIDIAN_DRAFTS_GENERATOR = "scripts/gen_meridian_icon_drafts.py"
+MERIDIAN_DRAFTS_ORIGIN = (
+    "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py "
+    "(hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); "
+    "not shipped in any package")
 MERIDIAN_BOOT_PREFIX = "assets/plymouth/ricebowl-meridian/"
 MERIDIAN_BOOT_GENERATOR = "scripts/gen_meridian_boot_assets.py"
 MERIDIAN_BOOT_ORIGIN = (
@@ -494,6 +500,10 @@ def classify(rel: str, root: Path, repro: dict[str, dict]) -> dict:
         info.update(category="cursor-theme", rices=["meridian (Wayland/labwc)"],
                     origin=MERIDIAN_CURSORS_ORIGIN, declared_licence=MERIDIAN_ASSETS_LICENCE)
         generated_by, reproduces = MERIDIAN_CURSORS_GENERATOR, None
+    if rel.startswith(MERIDIAN_DRAFTS_PREFIX):
+        info.update(category="icon", rices=["meridian (Wayland/labwc)"],
+                    origin=MERIDIAN_DRAFTS_ORIGIN, declared_licence=MERIDIAN_ASSETS_LICENCE)
+        generated_by, reproduces = MERIDIAN_DRAFTS_GENERATOR, None
     if rel.startswith(MERIDIAN_BOOT_PREFIX):
         info.update(category="boot-splash", rices=["meridian (Wayland/labwc)"],
                     origin=MERIDIAN_BOOT_ORIGIN, declared_licence=MERIDIAN_SOUNDS_LICENCE)
