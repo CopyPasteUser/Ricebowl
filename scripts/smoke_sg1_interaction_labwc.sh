@@ -1914,13 +1914,13 @@ stage_quick() {
     expect_notice 'Command: Could not run' "$runtime/quick-base2.png"
     expect_notice_clears "$runtime/quick-base2.png"
     "$clicker" 118 748 1366 768 >/dev/null
-    wait_count "$log" 'cannot open application launcher: Application launcher: no supported program is installed' 1 30 || fail "absent launcher was not logged"
-    expect_notice 'Launcher: Not available' "$runtime/quick-base2.png"
-    expect_notice_clears "$runtime/quick-base2.png"
+    # The Files button only logs a missing gio; places never raise an on-screen notice.
+    wait_count "$log" 'cannot open files location' 1 30 || fail "absent files helper was not logged"
+    expect_no_notice "$runtime/quick-base2.png" 1
     kill -0 "$plate" || fail "quick: RicePlate died with the helpers missing"
     stop_plate
-    rm -f "$runtime/shims/foot" "$runtime/shims/fuzzel"
-    echo "SG1 luna: quick-launch with terminal/launcher helpers missing shows the notice and clears PASS"
+    rm -f "$runtime/shims/foot" "$runtime/shims/fuzzel" "$runtime/shims/gio"
+    echo "SG1 luna: quick-launch with terminal/files helpers missing shows the notice and clears PASS"
 }
 
 # =========================================================================
@@ -2003,7 +2003,7 @@ stage_kbfocus() {
         stop_plate
         echo "SG1 $rice: an exclusive external client takes the panel lease: keys reach only it, nothing stale activates; a fresh gesture recovers with one activation PASS"
     done
-    rm -f "$runtime/shims/foot" "$runtime/shims/fuzzel"
+    rm -f "$runtime/shims/foot" "$runtime/shims/fuzzel" "$runtime/shims/gio"
 }
 
 # =========================================================================
