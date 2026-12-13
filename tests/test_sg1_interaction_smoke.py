@@ -122,7 +122,7 @@ class InteractionSmokeContractTests(unittest.TestCase):
         for stage, needles in {
                 "quick": ('"$clicker" 151 748 1366 768',           # terminal quick-launch
                           "echo fail >\"$SG1I_QL_MODE\"",          # a helper that exits 1
-                          "a parallel launcher was started",
+                          "quick-launch files click was duplicated",
                           "$runtime/emptybin",                       # helpers really absent
                           "show-desktop did not minimize the window"),
                 "kbfocus": ('"$probe" overlay exclusive',          # real focus thief
