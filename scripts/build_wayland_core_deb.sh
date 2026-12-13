@@ -39,6 +39,7 @@ mkdir -p -- "$stage" "$snapshot"
 git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/core-control packaging/wayland/ricebowl-wayland-app \
     packaging/wayland/ricebowl-wayland-command \
+    packaging/wayland/ricebowl-fingerprint-pam packaging/wayland/ricebowl-plymouth \
     launcher.py macrice assets/wallpapers assets/icons/RiceHub-Luna-Icons \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/plymouth \
     assets/status/meridian \
