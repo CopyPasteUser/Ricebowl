@@ -1,0 +1,136 @@
+//! Shared timing for shell-owned surfaces (S10.3): easing curves and a start-time tween.
+//!
+//! No timers live here. A caller keeps a `Tween` while a surface fades in and asks the event
+//! loop for one short wake-up per frame only while `active()` is true, so an idle shell has
+//! no animation wake-ups. "Reduce motion" makes every tween finished at once. Only surfaces
+//! RicePlate draws itself can use this: labwc moves and maps application windows.
+
+use std::time::{Duration, Instant};
+
+/// Fade-in of Spotlight and Launchpad.
+pub const FADE_IN: Duration = Duration::from_millis(140);
+/// One animation frame at 60 Hz, the wake-up spacing while a tween runs.
+pub const FRAME: Duration = Duration::from_millis(16);
+
+pub fn ease_out_cubic(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
+}
+
+pub fn ease_in_out(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Damped spring step response: starts at 0, overshoots slightly, settles at 1.
+pub fn spring(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    if t >= 1.0 {
+        return 1.0;
+    }
+    1.0 - (-6.0 * t).exp() * (12.0 * t).cos()
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Tween {
+    start: Instant,
+    duration: Duration,
+    instant: bool,
+}
+
+impl Tween {
+    pub fn new(start: Instant, duration: Duration, reduce_motion: bool) -> Self {
+        Self {
+            start,
+            duration,
+            instant: reduce_motion || duration.is_zero(),
+        }
+    }
+
+    /// Linear progress in `0.0..=1.0`.
+    pub fn progress(&self, now: Instant) -> f32 {
+        if self.instant {
+            return 1.0;
+        }
+        let elapsed = now.saturating_duration_since(self.start);
+        (elapsed.as_secs_f32() / self.duration.as_secs_f32()).clamp(0.0, 1.0)
+    }
+
+    pub fn active(&self, now: Instant) -> bool {
+        self.progress(now) < 1.0
+    }
+
+    /// Fade value (ease-out) in `0.0..=1.0`.
+    pub fn fade(&self, now: Instant) -> f32 {
+        ease_out_cubic(self.progress(now))
+    }
+}
+
+/// Multiply a premultiplied ARGB8888 canvas by `alpha` (0.0..=1.0). No-op at 1.0.
+pub fn scale_alpha(canvas: &mut [u8], alpha: f32) {
+    if alpha >= 1.0 {
+        return;
+    }
+    let a = (alpha.clamp(0.0, 1.0) * 256.0) as u32;
+    for byte in canvas.iter_mut() {
+        *byte = ((u32::from(*byte) * a) >> 8) as u8;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn easing_curves_hit_their_end_points_and_stay_monotonic_where_expected() {
+        for f in [ease_out_cubic, ease_in_out, spring] {
+            assert!(f(0.0).abs() < 1e-3, "starts at 0");
+            assert!((f(1.0) - 1.0).abs() < 1e-3, "ends at 1");
+        }
+        let mut last = 0.0;
+        for step in 1..=20 {
+            let v = ease_out_cubic(step as f32 / 20.0);
+            assert!(v >= last);
+            last = v;
+        }
+        assert!(
+            (1..40).any(|s| spring(s as f32 / 40.0) > 1.0),
+            "the spring overshoots once"
+        );
+        assert_eq!(ease_out_cubic(-3.0), 0.0);
+        assert_eq!(ease_in_out(9.0), 1.0);
+    }
+
+    #[test]
+    fn tween_runs_for_its_duration_and_is_idle_afterwards() {
+        let start = Instant::now();
+        let tween = Tween::new(start, Duration::from_millis(100), false);
+        assert!(tween.active(start));
+        assert!(tween.fade(start) < 0.01);
+        let mid = start + Duration::from_millis(50);
+        assert!(tween.active(mid));
+        assert!(tween.fade(mid) > 0.5 && tween.fade(mid) < 1.0);
+        let end = start + Duration::from_millis(100);
+        assert!(!tween.active(end), "no wake-ups once finished");
+        assert_eq!(tween.fade(end), 1.0);
+    }
+
+    #[test]
+    fn reduce_motion_and_zero_duration_finish_at_once() {
+        let now = Instant::now();
+        assert!(!Tween::new(now, FADE_IN, true).active(now));
+        assert_eq!(Tween::new(now, FADE_IN, true).fade(now), 1.0);
+        assert!(!Tween::new(now, Duration::ZERO, false).active(now));
+    }
+
+    #[test]
+    fn scaling_the_canvas_keeps_premultiplied_values_and_ignores_full_alpha() {
+        let mut px = [200u8, 100, 50, 255];
+        scale_alpha(&mut px, 1.0);
+        assert_eq!(px, [200, 100, 50, 255]);
+        scale_alpha(&mut px, 0.5);
+        assert_eq!(px, [100, 50, 25, 127]);
+        scale_alpha(&mut px, 0.0);
+        assert_eq!(px, [0, 0, 0, 0]);
+    }
+}

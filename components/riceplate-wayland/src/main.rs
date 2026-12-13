@@ -19,6 +19,7 @@ use std::{
 use accesskit::{ActionRequest, Role as AccessibleRole};
 use chrono::{Local, Timelike};
 mod accessibility;
+mod anim;
 mod app_icons;
 mod auto_rotate;
 mod bars;
@@ -1998,6 +1999,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             (!app.app_launches.is_empty() || !app.helper_launches.is_empty())
                 .then_some(Duration::from_millis(250)),
             (!app.dock_launching.is_empty()).then_some(Duration::from_millis(100)),
+            // One wake-up per frame only while Spotlight or Launchpad fades in; idle = none.
+            app.overlay_fading(Instant::now()).then_some(anim::FRAME),
             app.clipboard
                 .paste_pending()
                 .then_some(Duration::from_millis(16)),
@@ -2024,6 +2027,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         {
             let portal = app.portal_scheme;
             app.apply_meridian_scheme(portal, &qh);
+        }
+        if app.overlay_fading(Instant::now()) {
+            app.redraw_spotlight();
+            app.redraw_launchpad();
         }
         if app.live_prefs_dirty {
             app.live_prefs_dirty = false;
@@ -2757,6 +2764,7 @@ struct MeridianSpotlightLayer {
     state: meridian_spotlight::SpotlightState,
     recents: Vec<recent_documents::Document>,
     height: u32,
+    fade: anim::Tween,
 }
 
 struct MeridianLaunchpadLayer {
@@ -2764,6 +2772,7 @@ struct MeridianLaunchpadLayer {
     pool: Option<SlotPool>,
     configured: bool,
     state: meridian_spotlight::LaunchpadState,
+    fade: anim::Tween,
 }
 
 struct MeridianNotifDrawerLayer {
@@ -7732,6 +7741,11 @@ impl RicePlate {
             state,
             recents,
             height,
+            fade: anim::Tween::new(
+                Instant::now(),
+                anim::FADE_IN,
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.spotlight_focused = false;
     }
@@ -7770,6 +7784,7 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_spotlight::paint_spotlight(canvas, &sp.state, &self.recipe);
         });
+        anim::scale_alpha(canvas, sp.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -7865,8 +7880,19 @@ impl RicePlate {
             pool: None,
             configured: false,
             state,
+            fade: anim::Tween::new(
+                Instant::now(),
+                anim::FADE_IN,
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.launchpad_focused = false;
+    }
+
+    /// Whether Spotlight or Launchpad is still fading in (the only reason to wake per frame).
+    fn overlay_fading(&self, now: Instant) -> bool {
+        self.spotlight.as_ref().is_some_and(|l| l.fade.active(now))
+            || self.launchpad.as_ref().is_some_and(|l| l.fade.active(now))
     }
 
     fn close_launchpad(&mut self) {
@@ -7898,6 +7924,7 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_spotlight::paint_launchpad(canvas, &lp.state, &self.dock_apps, &self.recipe);
         });
+        anim::scale_alpha(canvas, lp.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
