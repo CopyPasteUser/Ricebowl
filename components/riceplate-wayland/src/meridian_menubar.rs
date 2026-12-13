@@ -164,12 +164,26 @@ pub fn format_clock(now: DateTime<Local>, fmt: ClockFormat, lang: Language) -> S
     }
 }
 
+/// Text width as if every digit were as wide as the widest digit of the font, so the clock slot
+/// (and the status items left of it) do not shift by a pixel when the minute changes. The font
+/// stack has no OpenType tabular-number feature (fontdue), so the slot is sized instead.
+fn tabular_text_width(text: &str, style: &PanelStyle) -> u32 {
+    let widest = ('0'..='9')
+        .max_by_key(|digit| rice_text_width(&digit.to_string(), style))
+        .unwrap_or('0');
+    let fixed: String = text
+        .chars()
+        .map(|c| if c.is_ascii_digit() { widest } else { c })
+        .collect();
+    rice_text_width(&fixed, style).max(rice_text_width(text, style))
+}
+
 /// Compute horizontal slots for the Meridian menu bar. Right-side status items
 /// are laid out first; on narrow screens, `Window` and then `File` drop before
 /// any status item is clipped (M10 narrow-screen contract).
 pub fn compute_layout(width: u32, style: &PanelStyle, snap: &MenubarSnapshot) -> MenubarLayout {
     let mut right_specs: Vec<(RightItem, u32, String)> = Vec::new();
-    let clock_w = rice_text_width(snap.clock, style)
+    let clock_w = tabular_text_width(snap.clock, style)
         .saturating_add(16)
         .max(76);
     right_specs.push((RightItem::Clock, clock_w, snap.clock.to_owned()));
@@ -1394,6 +1408,36 @@ mod tests {
             format_clock(dt, ClockFormat::Hour12, Language::German),
             "Di 8. Dez 2:05 PM"
         );
+    }
+
+    #[test]
+    fn clock_slot_width_does_not_depend_on_which_digits_are_shown() {
+        let style = meridian_style();
+        let status = SystemStatus::default();
+        let power = PowerStatus::NotPresent;
+        let slot = |clock: &str| {
+            let snap = MenubarSnapshot {
+                active_app_name: "Terminal",
+                clock,
+                status: &status,
+                power: &power,
+                keyboard_code: None,
+                maximized_touching: false,
+                open_menu: None,
+                focused_menu: None,
+                hovered: None,
+                wifi_quality: None,
+            };
+            let layout = compute_layout(1280, &style, &snap);
+            let item = layout
+                .right
+                .iter()
+                .find(|r| r.hit == MenubarHit::Right(RightItem::Clock))
+                .expect("clock slot");
+            (item.x, item.width)
+        };
+        assert_eq!(slot("Tue 8 Dec 11:11"), slot("Tue 8 Dec 20:08"));
+        assert_eq!(slot("Mon 1 Dec 00:00"), slot("Mon 1 Dec 12:34"));
     }
 
     #[test]
