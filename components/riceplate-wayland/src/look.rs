@@ -2,13 +2,12 @@
 //!
 //! `Look` holds the two Settings > Appearance switches ("Reduce motion", "Reduce
 //! transparency") and the average wallpaper colour behind the menu bar and behind the Dock.
-//! The tint comes from `wallpaper-tint.json`, written once per wallpaper change by the
-//! session. It is a pre-tinted look, not compositor blur: the shell mixes a little of the
+//! The tint comes from `wallpaper-tint.json` in the session-private directory, written once per wallpaper
+//! change by the session. It is a pre-tinted look, not compositor blur: the shell mixes a little of the
 //! strip colour into its own panel colour. Nothing is held in memory but two colours, and
-//! nothing is polled: the file is re-read when the config directory watch reports a change.
+//! nothing is polled: the file is re-read when the session directory watch reports a change.
 
 use std::{
-    env,
     fs::OpenOptions,
     io::Read,
     os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
@@ -54,12 +53,10 @@ pub fn parse_tint(data: &[u8]) -> Option<(u32, u32)> {
     Some((parse_rgb(&saved.top)?, parse_rgb(&saved.bottom)?))
 }
 
+/// The session-private config directory holds the file (written by the session at start and on
+/// every wallpaper change), so nothing is left in the owner's profile.
 fn tint_path() -> Option<PathBuf> {
-    let root = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
-    root.is_absolute()
-        .then(|| root.join("ricebowl/wallpaper-tint.json"))
+    Some(crate::luna_keyboard::directory()?.join("wallpaper-tint.json"))
 }
 
 fn read_tint_at(path: &Path) -> Option<(u32, u32)> {
@@ -136,7 +133,7 @@ impl Look {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs, os::unix::fs::DirBuilderExt, time::SystemTime};
+    use std::{env, fs, os::unix::fs::DirBuilderExt, time::SystemTime};
 
     #[test]
     fn tint_file_parses_only_the_documented_shape() {

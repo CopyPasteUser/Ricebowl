@@ -1,8 +1,9 @@
 """Wallpaper tint for the Meridian menu bar and Dock (S10.1 "vibrancy" without compositor blur).
 
 When the wallpaper changes, one tiny image read gives the average colour of the strip behind the
-menu bar and of the strip behind the Dock. The result is two ``#rrggbb`` values in the owner-private
-``wallpaper-tint.json``. The shell mixes a little of each into its panel colour. Nothing is blurred
+menu bar and of the strip behind the Dock. The result is two ``#rrggbb`` values in
+``wallpaper-tint.json`` inside the session-private config directory (``RICEBOWL_DE_SESSION_CONFIG``),
+so a session leaves nothing in the owner's profile. The shell mixes a little of each into its panel colour. Nothing is blurred
 live, no image stays in memory, and windows behind a panel are not blurred. An unreadable image
 leaves no file, so the shell keeps its solid palette colours.
 """
@@ -10,6 +11,7 @@ leaves no file, so the shell keeps its solid palette colours.
 from __future__ import annotations
 
 import os
+import stat
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -88,14 +90,31 @@ def compute(path: str | Path) -> dict[str, str] | None:
         return None
 
 
+def _session_dir(env: Mapping[str, str]) -> Path | None:
+    raw = env.get("RICEBOWL_DE_SESSION_CONFIG", "")
+    if not raw or not os.path.isabs(raw):
+        return None
+    try:
+        info = os.lstat(raw)
+    except OSError:
+        return None
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+            or info.st_mode & 0o022):
+        return None
+    return Path(raw)
+
+
 def publish(path: str | Path | None, env: Mapping[str, str] | None = None) -> bool:
-    """Write the tint for ``path`` (or remove a stale file). Best effort, never raises."""
+    """Write the tint for ``path`` (or remove a stale file). Best effort, never raises.
+
+    Does nothing without a session-private config directory: it is never created here.
+    """
     from . import meridian_settings
     try:
-        cfg = meridian_settings._config_dir(env if env is not None else os.environ, create=True)
-        if cfg is None:
+        folder = _session_dir(env if env is not None else os.environ)
+        if folder is None:
             return False
-        target = cfg / FILE_NAME
+        target = folder / FILE_NAME
         tint = compute(path) if path else None
         if tint is None:
             try:

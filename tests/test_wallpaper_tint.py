@@ -51,15 +51,28 @@ def test_unreadable_image_yields_no_tint(tmp_path):
     assert wt.compute(tmp_path / "missing.png") is None
 
 
-def test_publish_writes_private_file_and_removes_it_for_a_bad_image(tmp_path):
+def test_publish_writes_into_the_session_dir_only_and_removes_a_stale_file(tmp_path):
     pytest.importorskip("PIL")
-    env = {"XDG_CONFIG_HOME": str(tmp_path / "cfg"), "HOME": str(tmp_path)}
+    session = tmp_path / "session"
+    session.mkdir(mode=0o700)
+    env = {"RICEBOWL_DE_SESSION_CONFIG": str(session), "XDG_CONFIG_HOME": str(tmp_path / "cfg"),
+           "HOME": str(tmp_path)}
     assert wt.publish(ROOT / "assets/wallpapers/meridian-day.jpg", env) is True
-    target = tmp_path / "cfg/ricebowl/wallpaper-tint.json"
+    target = session / "wallpaper-tint.json"
     data = json.loads(target.read_text())
     assert data["version"] == 1 and set(data) == {"version", "top", "bottom"}
     assert stat.S_IMODE(os.stat(target).st_mode) == 0o600
+    assert not (tmp_path / "cfg").exists(), "the owner's profile is never touched"
     bad = tmp_path / "bad.png"
     bad.write_bytes(b"nope")
     assert wt.publish(bad, env) is False
     assert not target.exists()
+
+
+def test_publish_without_a_session_dir_does_nothing(tmp_path):
+    pytest.importorskip("PIL")
+    env = {"XDG_CONFIG_HOME": str(tmp_path / "cfg"), "HOME": str(tmp_path)}
+    assert wt.publish(ROOT / "assets/wallpapers/meridian-day.jpg", env) is False
+    assert not (tmp_path / "cfg").exists()
+    missing = {"RICEBOWL_DE_SESSION_CONFIG": str(tmp_path / "absent")}
+    assert wt.publish(ROOT / "assets/wallpapers/meridian-day.jpg", missing) is False
