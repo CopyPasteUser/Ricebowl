@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -32,6 +33,9 @@ class MeridianWindowChromeTests(unittest.TestCase):
 
     def test_meridian_themerc_uses_only_shared_labwc_071_072_keys(self):
         meridian = self._meridian()
+        patched = mock.patch.dict(os.environ, {"RICEBOWL_LABWC_VERSION": "labwc 0.7.1"})
+        patched.start()
+        self.addCleanup(patched.stop)
         for dark, tracked in ((False, MERIDIAN_THEME_SOURCE), (True, MERIDIAN_DARK_THEME_SOURCE)):
             with self.subTest(dark=dark):
                 text = labwc_chrome(meridian, dark=dark)
@@ -42,6 +46,30 @@ class MeridianWindowChromeTests(unittest.TestCase):
                 self.assertEqual([k for k in keys if k not in LABWC_THEMERC_KEYS], [])
                 self.assertEqual(len(keys), len(set(keys)))
                 self.assertIn("window.label.text.justify: Center", text)
+
+    def test_shadow_keys_only_for_labwc_072_or_newer(self):
+        from macrice.de.window_chrome import (
+            LABWC_072_ONLY_THEMERC_KEYS, labwc_has_shadows, parse_labwc_version)
+        self.assertEqual(parse_labwc_version("labwc 0.7.2 (+xwayland +svg)"), (0, 7, 2))
+        self.assertEqual(parse_labwc_version("labwc 0.8"), (0, 8, 0))
+        self.assertIsNone(parse_labwc_version("garbage"))
+        self.assertFalse(labwc_has_shadows((0, 7, 1)))
+        self.assertTrue(labwc_has_shadows((0, 7, 2)))
+        self.assertTrue(labwc_has_shadows((0, 8, 0)))
+        self.assertFalse(labwc_has_shadows(parse_labwc_version("")))
+        meridian = self._meridian()
+        for dark in (False, True):
+            with self.subTest(dark=dark):
+                with mock.patch.dict(os.environ, {"RICEBOWL_LABWC_VERSION": "labwc 0.7.1"}):
+                    old = labwc_chrome(meridian, dark=dark)
+                with mock.patch.dict(os.environ, {"RICEBOWL_LABWC_VERSION": "labwc 0.7.2"}):
+                    new = labwc_chrome(meridian, dark=dark)
+                self.assertNotIn("shadow", old)
+                keys = themerc_keys(new)
+                shadows = [k for k in keys if "shadow" in k]
+                self.assertEqual(len(shadows), 4)
+                self.assertTrue(set(shadows) <= LABWC_072_ONLY_THEMERC_KEYS)
+                self.assertEqual(len(keys), len(set(keys)))
 
     def test_meridian_rc_sets_inter_font_corner_radius_10_and_theme_name(self):
         meridian = self._meridian()

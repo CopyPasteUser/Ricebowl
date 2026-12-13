@@ -41,6 +41,8 @@ yourself, and every `LABWC_THEMERC_KEYS` user would need the version check first
 yes (2026-12-13): a build recipe exists, nothing is installed.** `scripts/build_labwc_072.sh SOURCE PREFIX`
 builds a release labwc 0.7.2 (Xwayland and SVG on) into a private PREFIX and refuses system paths.
 The distribution labwc stays at 0.7.1. A RiceBowl session uses the new build only when
-`PREFIX/bin` comes first in `PATH`; removing PREFIX returns to 0.7.1. Meridian does not yet emit
-the shadow keys: that needs a version check in the theme writer first, and a look at the result in
-a nested session, both still open.
+`PREFIX/bin` comes first in `PATH`; removing PREFIX returns to 0.7.1. The theme writer now checks the labwc version
+(`window_chrome.installed_labwc_version()`, override `RICEBOWL_LABWC_VERSION`): from 0.7.2 on the
+private themerc override additionally carries the four shadow keys (active 40 px / 40 % black,
+inactive 24 px / 20 %); on 0.7.1 or an unreadable version nothing changes. The tracked theme files
+stay 0.7.1-safe. Still open: a look at the real shadow in a nested 0.7.2 session.

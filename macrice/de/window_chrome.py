@@ -15,8 +15,10 @@ test rejects any other key. labwc 0.7.x has no title gradients, no
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import stat
+import subprocess
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from pathlib import Path
@@ -197,8 +199,47 @@ MERIDIAN_DARK_THEMERC_VALUES = (
 )
 
 
-def meridian_themerc(*, dark: bool = False) -> str:
-    """Private Meridian labwc 0.7.x themerc (LABWC_THEMERC_KEYS only)."""
+# Soft window shadows exist from labwc 0.7.2 on; 0.7.1 would silently ignore the keys.
+MERIDIAN_SHADOW_VALUES = (
+    ("window.active.shadow.size", "40"),
+    ("window.active.shadow.color", "#00000066"),
+    ("window.inactive.shadow.size", "24"),
+    ("window.inactive.shadow.color", "#00000033"),
+)
+
+
+def parse_labwc_version(text: str) -> tuple[int, int, int] | None:
+    """``labwc 0.7.2 (+xwayland ...)`` -> ``(0, 7, 2)``; None when unreadable."""
+    match = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", text or "")
+    if match is None:
+        return None
+    return int(match.group(1)), int(match.group(2)), int(match.group(3) or 0)
+
+
+def installed_labwc_version() -> tuple[int, int, int] | None:
+    """Version of the labwc a session would start (``RICEBOWL_LABWC_VERSION`` overrides)."""
+    forced = os.environ.get("RICEBOWL_LABWC_VERSION")
+    if forced is not None:
+        return parse_labwc_version(forced)
+    binary = shutil.which("labwc")
+    if binary is None:
+        return None
+    try:
+        done = subprocess.run([binary, "--version"], capture_output=True, text=True,
+                              timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return parse_labwc_version(done.stdout or done.stderr)
+
+
+def labwc_has_shadows(version: tuple[int, int, int] | None = None) -> bool:
+    if version is None:
+        version = installed_labwc_version()
+    return version is not None and version >= (0, 7, 2)
+
+
+def meridian_themerc(*, dark: bool = False, shadows: bool = False) -> str:
+    """Private Meridian labwc themerc; shadow keys only with ``shadows`` (labwc >= 0.7.2)."""
     label = "Dark" if dark else "Light"
     values = MERIDIAN_DARK_THEMERC_VALUES if dark else MERIDIAN_LIGHT_THEMERC_VALUES
     lines = [
@@ -206,6 +247,9 @@ def meridian_themerc(*, dark: bool = False) -> str:
         "# Traffic-light button images sit on the right under labwc 0.7.x (see roadmap §4).",
     ]
     lines += [f"{key}: {value}" for key, value in values]
+    if shadows:
+        lines.append("# Soft window shadows: labwc 0.7.2 and newer only.")
+        lines += [f"{key}: {value}" for key, value in MERIDIAN_SHADOW_VALUES]
     return "\n".join(lines) + "\n"
 
 
@@ -236,7 +280,7 @@ def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False) -> str | None:
     Client-side decorated GTK/Qt windows remain outside labwc's control.
     """
     if uses_meridian_theme(recipe):
-        return meridian_themerc(dark=dark)
+        return meridian_themerc(dark=dark, shadows=labwc_has_shadows())
     palette = recipe.menu_palette
     if recipe.menu_presentation != "columns" or palette is None:
         return None
