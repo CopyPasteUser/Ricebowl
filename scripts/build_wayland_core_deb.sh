@@ -86,6 +86,19 @@ git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
 count=0
 while IFS= read -r -d '' relative; do
     source="$snapshot/$relative"
+    # The generated XCursor theme names its aliases (arrow, hand, ...) as
+    # symlinks to a sibling file. Package them as plain copies, and only
+    # when the target is a regular file in the very same directory.
+    if [[ -L "$source" && "$relative" == assets/cursors/*/cursors/* ]]; then
+        link_target=$(readlink "$source")
+        if [[ "$link_target" == */* || "$link_target" == .* || \
+              ! -f "$(dirname "$source")/$link_target" || \
+              -L "$(dirname "$source")/$link_target" ]]; then
+            echo "Unsafe cursor alias: $relative -> $link_target" >&2
+            exit 1
+        fi
+        source="$(dirname "$source")/$link_target"
+    fi
     if [[ ! -f "$source" || -L "$source" ]]; then
         echo "Tracked application source is missing or a symlink: $relative" >&2
         exit 1
