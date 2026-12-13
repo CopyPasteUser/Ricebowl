@@ -1,0 +1,33 @@
+#!/bin/sh
+# Opt-in: turn Wi-Fi power saving off for NetworkManager (wifi.powersave = 2).
+# Some Intel cards (for example the 8265) deauthenticate repeatedly with the
+# Ubuntu/Mint default of 3. "off" removes the drop-in again, so the system
+# default applies as before. Needs root. Nothing is changed unless run.
+set -eu
+conf=/etc/NetworkManager/conf.d/ricebowl-wifi-powersave.conf
+case "${1:-status}" in
+    on)
+        umask 022
+        printf '[connection]\nwifi.powersave = 2\n' > "$conf"
+        nmcli general reload conf >/dev/null 2>&1 || :
+        for dev in $(nmcli -t -f DEVICE,TYPE device | awk -F: '$2=="wifi"{print $1}'); do
+            iw dev "$dev" set power_save off >/dev/null 2>&1 || :
+        done
+        echo "Wi-Fi power saving off (drop-in $conf)"
+        ;;
+    off)
+        rm -f "$conf"
+        nmcli general reload conf >/dev/null 2>&1 || :
+        echo "Drop-in removed; the system default applies again after the next Wi-Fi reconnect"
+        ;;
+    status)
+        if [ -f "$conf" ]; then echo "on ($conf)"; else echo "off (system default)"; fi
+        for dev in $(nmcli -t -f DEVICE,TYPE device | awk -F: '$2=="wifi"{print $1}'); do
+            iw dev "$dev" get power_save 2>/dev/null || :
+        done
+        ;;
+    *)
+        echo "Usage: $0 on|off|status" >&2
+        exit 2
+        ;;
+esac

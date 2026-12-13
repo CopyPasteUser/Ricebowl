@@ -86,7 +86,7 @@ impl Default for DockPrefs {
             position: DockPosition::Bottom,
             tile_size: DEFAULT_TILE_SIZE,
             auto_hide: false,
-            magnification: true,
+            magnification: false,
             magnification_scale: DEFAULT_MAG_SCALE,
         }
     }
@@ -1788,7 +1788,10 @@ mod tests {
         let mut m = MagState::default();
         assert!(!m.step(1.0 / 60.0, Some((10.0, 10.0)), false));
         assert_eq!(m.envelope(), 0.0);
-        let prefs = DockPrefs::default();
+        let prefs = DockPrefs {
+            magnification: true,
+            ..DockPrefs::default()
+        };
         assert_eq!(animated_prefs(&prefs, 0.0).effective_scale(), 1.0);
         let full = animated_prefs(&prefs, 1.0).effective_scale();
         assert!((full - prefs.effective_scale()).abs() < 1e-9);
@@ -1955,7 +1958,10 @@ mod tests {
             "desktop:c.desktop".into(),
         ];
         let entries = build_entries(&pins, &apps, &[], &HashMap::new(), false);
-        let prefs = DockPrefs::default();
+        let prefs = DockPrefs {
+            magnification: true,
+            ..DockPrefs::default()
+        };
         let rest = compute_layout(1024, prefs.surface_thickness(), &prefs, &entries, None, 8);
         assert_eq!(rest.items[1].rect.w, 48);
         let center_x = rest.items[1].rect.x as f64 + 24.0;

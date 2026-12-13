@@ -397,7 +397,7 @@ def load_dock_prefs(env: Mapping[str, str] | None = None) -> dict[str, Any]:
         "version": 1,
         "position": "bottom",
         "icon_size": 48,
-        "magnification": True,
+        "magnification": False,
         "magnification_max": 1.6,
         "auto_hide": False,
     }

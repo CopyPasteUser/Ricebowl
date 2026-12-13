@@ -8,6 +8,17 @@ if [ "${RICEBOWL_DE_NESTED:-0}" != 1 ]; then
             XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP \
             RICEBOWL_DE_NESTED >/dev/null 2>&1 || :
     fi
+    # Secret Service for this session only. Without it, apps that keep a
+    # login token in the keyring (browsers, chat clients, Claude) forget it
+    # on every Wayland session. "--start" reuses a daemon that PAM or the
+    # login manager already started, so this never creates a second keyring.
+    # The keyring data itself is never read or changed here.
+    if command -v gnome-keyring-daemon >/dev/null 2>&1; then
+        eval "$(gnome-keyring-daemon --start --components=secrets 2>/dev/null)" || :
+        if [ -n "${GNOME_KEYRING_CONTROL:-}" ] && command -v dbus-update-activation-environment >/dev/null 2>&1; then
+            dbus-update-activation-environment GNOME_KEYRING_CONTROL >/dev/null 2>&1 || :
+        fi
+    fi
     if command -v systemctl >/dev/null 2>&1; then
         systemctl --user --no-block start ricebowl-session.target >/dev/null 2>&1 || :
     fi

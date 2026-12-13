@@ -37,6 +37,10 @@ Only labwc 0.7.2 is documented in this repo, and it would add the shadow keys
 (`window.active.shadow.color/size`, `window.inactive.shadow.*`) plus the snapping and switcher
 preview colours. Shadows are the single most visible missing Big Sur trait in window chrome. The
 price: the package from the distribution is 0.7.1, so 0.7.2 means building or pinning labwc
-yourself, and every `LABWC_THEMERC_KEYS` user would need the version check first. **Question for
-the owner: do you want me to prepare a 0.7.2 build recipe (not installed, tested in the rbci
-container only)?** Until you say yes, nothing changes.
+yourself, and every `LABWC_THEMERC_KEYS` user would need the version check first. **Owner answered
+yes (2026-12-13): a build recipe exists, nothing is installed.** `scripts/build_labwc_072.sh SOURCE PREFIX`
+builds a release labwc 0.7.2 (Xwayland and SVG on) into a private PREFIX and refuses system paths.
+The distribution labwc stays at 0.7.1. A RiceBowl session uses the new build only when
+`PREFIX/bin` comes first in `PATH`; removing PREFIX returns to 0.7.1. Meridian does not yet emit
+the shadow keys: that needs a version check in the theme writer first, and a look at the result in
+a nested session, both still open.

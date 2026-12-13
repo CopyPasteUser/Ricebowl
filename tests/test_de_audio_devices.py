@@ -280,9 +280,13 @@ class AudioDeviceTests(unittest.TestCase):
         panel._button = lambda label, callback, **_kw: actions.append(label)
         panel._show_content = lambda: None
         panel._background = lambda work, done: done(work())
+        panel.meridian = False
+        panel.content = object()
         panel.Gtk = SimpleNamespace()
         panel.show_page = lambda _page: None
-        with mock.patch.object(audio_devices, "inspect", return_value={
+        with mock.patch.object(audio_devices, "default_levels",
+                               side_effect=RuntimeError("no audio server")), \
+             mock.patch.object(audio_devices, "inspect", return_value={
                  "outputs": [], "inputs": []}), \
              mock.patch.object(audio_devices, "playback_streams", return_value={
                  "outputs": [], "streams": [{"index": 9, "client": None,
@@ -321,12 +325,16 @@ class AudioDeviceTests(unittest.TestCase):
         panel._button = lambda label, callback, **_kw: buttons.setdefault(label, callback)
         panel._show_content = lambda: None
         panel._background = lambda work, done: done(work())
+        panel.meridian = False
+        panel.content = object()
         panel.Gtk = SimpleNamespace(ComboBoxText=Combo)
         panel.content = SimpleNamespace(pack_start=lambda *_args: None)
         panel.show_page = lambda _page: None
         stream = {"index": 42, "client": 17, "sink": 1, "mute": False,
                   "volume": 50, "label": "Browser"}
-        with mock.patch.object(audio_devices, "inspect", return_value={
+        with mock.patch.object(audio_devices, "default_levels",
+                               side_effect=RuntimeError("no audio server")), \
+             mock.patch.object(audio_devices, "inspect", return_value={
                  "outputs": [], "inputs": []}), \
              mock.patch.object(audio_devices, "playback_streams", return_value={
                  "outputs": [{"index": 1, "name": SINK,
