@@ -366,10 +366,13 @@ def render_gtk_files(*, dark: bool) -> dict[str, str]:
             'textview, textview text { background-color: @view_bg_color; color: @view_fg_color; }\n'
             'selection { background-color: @accent_bg_color; color: @accent_fg_color; }\n'
         )
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gen_meridian_gtk_controls import controls_css
     return {
         "index.theme": index_theme,
-        "gtk-3.0/gtk.css": gtk3,
-        "gtk-4.0/gtk.css": gtk4,
+        "gtk-3.0/gtk.css": gtk3 + "\n" + controls_css(dark=dark, gtk4=False),
+        "gtk-4.0/gtk.css": gtk4 + "\n" + controls_css(dark=dark, gtk4=True),
     }
 
 WALLPAPER_SIZE = (1920, 1080)

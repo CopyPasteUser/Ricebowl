@@ -11085,8 +11085,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/gtk-3.0/gtk.css",
-   "sha256": "596b7167c8354acf18ccc2073bd3a00ad081b3cf8292394df9fba0864cd80804",
-   "size": 1744,
+   "sha256": "b968134cfa93fc054e27cd6588c8da68300a2718a3fb1f86cee12f284664693b",
+   "size": 5769,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, dark)"
@@ -11101,8 +11101,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/gtk-4.0/gtk.css",
-   "sha256": "3ef5949dac4d57df73b597f66a4985d6d9daa20d9e5d31bc065e17c53ab2fd86",
-   "size": 1504,
+   "sha256": "57d2803166c930489aad7f11579cd2565325be148b002781c1dabb1a2962fb5c",
+   "size": 5494,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, dark)"
@@ -11520,8 +11520,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/gtk-3.0/gtk.css",
-   "sha256": "564cd57ad9f8176624d17d0ab409b0520985a4da27d3485dc81f4d8969c2a026",
-   "size": 1740,
+   "sha256": "17748336193bbd105270741bf0ab6e1a348bf5a529bfa54b62bf834585aee3b0",
+   "size": 5756,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, light)"
@@ -11536,8 +11536,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/gtk-4.0/gtk.css",
-   "sha256": "754dccf5ed4252d827cde7a8357747f4814b9164ef6dfed91bcccc61e33d40ae",
-   "size": 1505,
+   "sha256": "b3208f86092bcc5f108d01d89fa0af7b6e628a92e38f9d3bf5b9f833f9170253",
+   "size": 5486,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, light)"
