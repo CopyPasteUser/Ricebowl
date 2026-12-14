@@ -746,12 +746,14 @@ def about_info(env: Mapping[str, str] | None = None) -> list[tuple[str, str]]:
 
 
 DEFAULT_SHORTCUTS: dict[str, str] = {
-    # A bare Super tap opens Finder (the shell waits a short settle time; every Super
-    # combination cancels it first, see window_chrome.SUPER_TAP_COMMAND).
-    "finder": "Super_L",
+    # Finder is the file manager (Super+E). A bare Super tap belongs to Spotlight below.
+    "finder": "W-e",
     # labwc 0.7 reports only the press of a modifier, so a bare Ctrl would fire on every Ctrl+C.
     "ricebowl_menu": "C-A-m",
-    "spotlight": "W-space",
+    # A bare Super tap opens Spotlight / App Finder (the shell waits a short settle time; every
+    # Super combination cancels it first, see window_chrome.SUPER_TAP_COMMAND). Super+Space
+    # always opens it too.
+    "spotlight": "Super_L",
     "control_center": "Control_R",
     "launchpad": "F4",
     "mission_control": "C-Up",
@@ -782,14 +784,10 @@ def load_shortcuts(env: Mapping[str, str] | None = None) -> dict[str, str]:
         val = data.get(key)
         if _valid_shortcut(val):
             result[key] = str(val)
-    # A bare Super tap belongs to Finder only (the shell acts after a short settle time and every
-    # Super combination cancels it first, see window_chrome.SUPER_TAP_COMMAND). An older build let
-    # Spotlight hold it: move such a saved key over to an unset Finder and give the slot its default.
-    for slot in DEFAULT_SHORTCUTS:
-        if slot != "finder" and result[slot] in ("Super_L", "Super_R"):
-            if not result["finder"]:
-                result["finder"] = result[slot]
-            result[slot] = DEFAULT_SHORTCUTS[slot]
+    # Finder is the file manager and never a bare Super tap: an older build (and the Keyboard
+    # page saving an empty field) left "" or Super_L there, which would leave Super+E unbound.
+    if result["finder"] in ("", "Super_L", "Super_R"):
+        result["finder"] = DEFAULT_SHORTCUTS["finder"]
     return result
 
 

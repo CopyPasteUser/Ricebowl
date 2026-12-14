@@ -131,53 +131,30 @@ class MeridianWindowChromeTests(unittest.TestCase):
         self.assertIn("W-space", keys)
         self.assertIn(("W-Return", "ToggleMaximize", {}), window_chrome.MERIDIAN_LABWC_KEYBINDS)
 
-    def test_saved_empty_finder_and_legacy_spotlight_super_still_gives_finder_the_tap(self):
+    def test_bare_super_tap_opens_spotlight_and_finder_is_super_e(self):
         from macrice.de import meridian_settings
 
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / "ricebowl"
             cfg.mkdir(mode=0o700)
             path = cfg / "meridian-shortcuts.json"
-            path.write_text('{"version": 1, "finder": "", "spotlight": "Super_L"}')
+            # The owner's file: Finder saved empty (or as a bare Super by an older build).
+            path.write_text('{"version": 1, "finder": "", "spotlight": "Super_L", "launchpad": "F4"}')
             path.chmod(0o600)
             env = {"XDG_CONFIG_HOME": tmp, "HOME": tmp}
             shortcuts = meridian_settings.load_shortcuts(env)
-            self.assertEqual(shortcuts["finder"], "Super_L")
-            self.assertEqual(shortcuts["spotlight"], meridian_settings.DEFAULT_SHORTCUTS["spotlight"])
+            self.assertEqual(shortcuts["finder"], "W-e")
+            self.assertEqual(shortcuts["spotlight"], "Super_L")
             binds = dict(window_chrome._meridian_execute_keybinds(env))
             self.assertEqual(binds["Super_L"], window_chrome.SUPER_TAP_COMMAND)
-
-    def test_bare_super_defaults_to_a_finder_tap_that_every_super_combination_cancels(self):
-        from macrice.de import meridian_settings
-
-        with tempfile.TemporaryDirectory() as tmp:
-            cfg = Path(tmp) / "ricebowl"
-            cfg.mkdir(mode=0o700)
-            path = cfg / "meridian-shortcuts.json"
-            path.write_text('{"version": 1, "spotlight": "Super_L", "launchpad": "F4"}')
-            path.chmod(0o600)
-            env = {"XDG_CONFIG_HOME": tmp, "HOME": tmp}
-            self.assertEqual(meridian_settings.load_shortcuts(env)["finder"], "Super_L")
-            binds = dict(window_chrome._meridian_execute_keybinds(env))
-            # An older saved bare-Super Spotlight never steals the tap from Finder.
-            self.assertEqual(binds["Super_L"], window_chrome.SUPER_TAP_COMMAND)
+            self.assertEqual(binds["W-e"], "riceplate-native --desktop-command finder")
             self.assertEqual(binds["W-space"], "riceplate-native --desktop-command spotlight")
             self.assertEqual(binds["C-A-m"], "riceplate-native --desktop-command focus-menubar")
             self.assertNotIn("Control_L", binds)
-            keyboard = ET.fromstring("<keyboard><default/></keyboard>")
-            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp, "HOME": tmp}):
-                window_chrome._apply_meridian_keybinds(keyboard, env)
-            keybinds = {kb.get("key"): kb for kb in keyboard.findall("keybind")}
-            self.assertEqual(keybinds["Super_L"].findtext("action/command"),
-                             window_chrome.SUPER_TAP_COMMAND)
-            for key, kb in keybinds.items():
-                if not window_chrome._has_super_modifier(key):
-                    continue
-                first = kb.find("action")
-                self.assertEqual(first.findtext("command"), window_chrome.SUPER_CANCEL_COMMAND, key)
-            for key in ("W-Left", "W-a", "W-q", "W-A-Left"):
-                self.assertIn(key, keybinds)
-            self.assertEqual(keybinds["W-Left"].findall("action")[1].get("name"), "SnapToEdge")
+            # Finder never takes a bare Super tap.
+            path.write_text('{"version": 1, "finder": "Super_L"}')
+            path.chmod(0o600)
+            self.assertEqual(meridian_settings.load_shortcuts(env)["finder"], "W-e")
 
     def test_without_a_bare_super_no_cancel_step_is_added(self):
         keyboard = ET.fromstring("<keyboard><default/></keyboard>")

@@ -418,8 +418,8 @@ def _ricebowl_cli() -> str:
 # M5-1 Meridian shell shortcuts (Super as Cmd, labwc 0.7.x compatible).
 # Never emitted for XP Luna or Classic profiles (Gate G-LUNA).
 # No bare Super_L default: labwc 0.7.x fires a modifier-only keybind on PRESS (no
-# onRelease), so it also fired on Super+Left/Right/Enter (S1.2). A saved Finder key of Super_L is
-# written as a deferred tap; Spotlight is W-space.
+# onRelease), so it also fired on Super+Left/Right/Enter (S1.2). The Spotlight key Super_L is
+# written as a deferred tap; Super+Space also opens Spotlight, Super+E the Finder.
 MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
     ("C-F3", "riceplate-native --desktop-command focus-dock"),
     ("C-F2", "riceplate-native --desktop-command focus-menubar"),
@@ -440,9 +440,9 @@ MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
     ("W-S-4", "ricebowl de screenshot --window"),
 )
 
-# A bare Super press: labwc 0.7.x has no release-only binds, so the shell opens Finder only
+# A bare Super press: labwc 0.7.x has no release-only binds, so the shell opens Spotlight only
 # after a short settle time. Every Super combination first sends the cancel command, which is
-# why a tap opens Finder and Super+Left, Super+Q and the like do not.
+# why a tap opens Spotlight and Super+Left, Super+Q and the like do not.
 BARE_SUPER_KEYS = ("Super_L", "Super_R")
 SUPER_TAP_COMMAND = "riceplate-native --desktop-command super-tap"
 SUPER_CANCEL_COMMAND = "riceplate-native --desktop-command super-cancel"
@@ -507,8 +507,8 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None, *,
     for slot, cmd in configurable:
         key = custom.get(slot, "").strip()
         if key in BARE_SUPER_KEYS:
-            if slot != "finder":
-                continue  # a bare Super tap belongs to Finder only (W-space keeps Spotlight)
+            if slot != "spotlight":
+                continue  # a bare Super tap belongs to Spotlight / App Finder only
             cmd = SUPER_TAP_COMMAND
         if key and key not in seen_keys:
             binds.append((key, cmd))

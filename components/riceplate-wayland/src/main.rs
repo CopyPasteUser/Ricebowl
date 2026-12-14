@@ -2046,7 +2046,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             .is_some_and(|at| Instant::now() >= at)
         {
             app.super_tap_deadline = None;
-            app.open_finder(&qh);
+            app.toggle_spotlight(&qh);
         }
         if app.overlay_fading(Instant::now()) {
             app.redraw_spotlight();
