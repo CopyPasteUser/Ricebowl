@@ -10,8 +10,11 @@ leaves no file, so the shell keeps its solid palette colours.
 
 from __future__ import annotations
 
+import json
 import os
 import stat
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -79,14 +82,61 @@ def _load_pixels(path: Path) -> tuple[bytes, int, int, int, int]:
         return small.tobytes(), SAMPLE_WIDTH, SAMPLE_HEIGHT, 3, SAMPLE_WIDTH * 3
 
 
-def compute(path: str | Path) -> dict[str, str] | None:
-    """Tint colours for a wallpaper image, or ``None`` when it cannot be read."""
+SAMPLE_TIMEOUT_SECONDS = 20
+# Runs in a short-lived child: GdkPixbuf/PIL, GObject and cairo would otherwise stay
+# mapped in the resident session supervisor for the whole login (measured about
+# 2.7 MiB PSS / 7.5 MiB RSS per decode). ``-I`` keeps PYTHONPATH and the user site out.
+_SAMPLER = ("import json, sys; sys.path.insert(0, sys.argv[1]); "
+            "from macrice.de.wallpaper_tint import _compute_here; "
+            "print(json.dumps(_compute_here(sys.argv[2])))")
+
+
+def _compute_here(path: str | Path) -> dict[str, str] | None:
+    """Decode in this process; ``compute`` runs this in a child process."""
     try:
         resolved = Path(path)
         if not resolved.is_file() or resolved.stat().st_size > 32 * 1024 * 1024:
             return None
         return zone_means(*_load_pixels(resolved))
     except (ImportError, ValueError, OSError):
+        return None
+
+
+def _valid_tint(value: object) -> dict[str, str] | None:
+    if not isinstance(value, dict) or set(value) != {"top", "bottom"}:
+        return None
+    for colour in value.values():
+        if not (isinstance(colour, str) and len(colour) == 7 and colour[0] == "#"
+                and all(c in "0123456789abcdef" for c in colour[1:])):
+            return None
+    return {"top": value["top"], "bottom": value["bottom"]}
+
+
+def compute(path: str | Path) -> dict[str, str] | None:
+    """Tint colours for a wallpaper image, or ``None`` when it cannot be read.
+
+    The image is decoded in a short-lived child process so that no image library
+    stays loaded in the caller (the resident session supervisor).
+    """
+    try:
+        resolved = Path(path)
+        if not resolved.is_file():
+            return None
+    except (OSError, ValueError):
+        return None
+    package_root = str(Path(__file__).resolve().parents[2])
+    try:
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", _SAMPLER, package_root, str(resolved)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=SAMPLE_TIMEOUT_SECONDS, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    try:
+        return _valid_tint(json.loads(result.stdout.decode("utf-8").strip() or "null"))
+    except (UnicodeDecodeError, ValueError):
         return None
 
 

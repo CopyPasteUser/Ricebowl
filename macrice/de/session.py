@@ -86,6 +86,19 @@ def resources() -> Path:
     return Path(__file__).resolve().parent / "resources"
 
 
+# swaybg frees its decoded image after every render. glibc then raises its dynamic
+# mmap threshold to the image size, so the next decode (after any output change)
+# lands in the brk heap and stays resident: measured 14.4 MiB of heap at 2560x1440
+# after a few scale/rotation changes, 1.4 MiB PSS with this fixed threshold. The
+# owner's live swaybg showed the same 14.4 MiB heap.
+WALLPAPER_MALLOC_ENV = {"MALLOC_MMAP_THRESHOLD_": "131072"}
+
+
+def wallpaper_env(env: Mapping[str, str]) -> dict[str, str]:
+    """Environment for swaybg: large image buffers go back to the system when freed."""
+    return {**env, **WALLPAPER_MALLOC_ENV}
+
+
 def _start_auto_monitor_trial(env: Mapping[str, str],
                               spawn: Callable[..., subprocess.Popen[bytes]]
                               ) -> subprocess.Popen[bytes] | None:
@@ -100,9 +113,11 @@ def _start_auto_monitor_trial(env: Mapping[str, str],
         return None
     try:
         from . import display_presets, display_restore
-        from .settings import _gtk_modules
         if not display_presets.auto_trial_enabled():
             return None
+        # Only now: the settings module graph costs the resident supervisor
+        # about 17 MiB, and the trial is off unless the owner opted in.
+        from .settings import _gtk_modules
         _gtk_modules()  # Without GTK the user cannot confirm; do not start a trial.
         saved = display_presets.load()
         change = display_restore.begin(saved)
@@ -1174,7 +1189,7 @@ class _LiveSwitch:
             try:
                 new_wp = self.spawn(
                     [wallpaper_binary, "--image", str(chosen_wp), "--mode", wp_mode],
-                    env=self.env)
+                    env=wallpaper_env(self.env))
             except OSError as exc:
                 raise LiveError("Could not start wallpaper renderer",
                                 code="component_failed") from exc
@@ -1255,7 +1270,8 @@ class _LiveSwitch:
             if not self.nested:
                 pending_recovery = live_recovery.begin(token, digest, selection_before)
             new_wallpaper = self.spawn([wallpaper_binary, "--image", str(wallpaper_path),
-                                        "--mode", "fill"], env=self.env, stdin=subprocess.DEVNULL)
+                                        "--mode", "fill"], env=wallpaper_env(self.env),
+                                       stdin=subprocess.DEVNULL)
             new_panel = self._start_panel(token, recipe)
             self._await_panel_frame(new_panel)
             if new_wallpaper.poll() is not None:
@@ -1495,7 +1511,7 @@ def shell(
                 wallpaper_tint.publish(wallpaper, env)
                 wallpaper_process = _spawn_optional_process(
                     "wallpaper", [swaybg, "--image", str(wallpaper), "--mode", wallpaper_mode],
-                    env=env, spawn=spawn, background=background)
+                    env=wallpaper_env(env), spawn=spawn, background=background)
             elif not swaybg:
                 # The wallpaper is drawn by swaybg, not by RicePlate. Never leave
                 # a bare desktop unexplained.

@@ -550,6 +550,27 @@ class WaylandSessionTests(unittest.TestCase):
                              for command in commands))
         self.assertTrue(all(proc.terminated for proc in processes[:-1]))
 
+    def test_wallpaper_renderer_returns_freed_image_buffers(self):
+        # swaybg otherwise keeps ~14 MiB of freed image heap after output changes.
+        calls = []
+
+        def spawn(command, **kwargs):
+            calls.append((command, kwargs.get("env") or {}))
+            return _FakeProcess()
+
+        choices = {**self.tools, "swaybg": "/usr/bin/swaybg"}
+        env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "1",
+               "WAYLAND_DISPLAY": "wayland-0", "DBUS_SESSION_BUS_ADDRESS": "unix:path=parent"}
+        with mock.patch("macrice.de.session.signal.signal"):
+            self.assertEqual(session.shell(environment=env, which=choices.get, spawn=spawn), 0)
+        wallpaper = [kw for command, kw in calls if command[0] == "/usr/bin/swaybg"]
+        self.assertEqual(len(wallpaper), 1)
+        self.assertEqual(wallpaper[0].get("MALLOC_MMAP_THRESHOLD_"), "131072")
+        self.assertEqual(wallpaper[0].get("WAYLAND_DISPLAY"), "wayland-0")
+        others = [kw for command, kw in calls if command[0] != "/usr/bin/swaybg"]
+        self.assertTrue(others)
+        self.assertFalse(any("MALLOC_MMAP_THRESHOLD_" in kw for kw in others))
+
     def test_full_session_supervises_notifications_and_polkit_without_root(self):
         commands = []
         processes = []

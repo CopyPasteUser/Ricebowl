@@ -76,3 +76,38 @@ def test_publish_without_a_session_dir_does_nothing(tmp_path):
     assert not (tmp_path / "cfg").exists()
     missing = {"RICEBOWL_DE_SESSION_CONFIG": str(tmp_path / "absent")}
     assert wt.publish(ROOT / "assets/wallpapers/meridian-day.jpg", missing) is False
+
+
+def test_compute_decodes_in_a_child_and_loads_no_image_library_here():
+    # The resident session supervisor calls compute(); GdkPixbuf, GObject, cairo
+    # and PIL must not stay mapped in it after a wallpaper change.
+    import subprocess
+    import sys
+    probe = ("import sys; from macrice.de import wallpaper_tint as wt; "
+             "t = wt.compute(sys.argv[1]); assert t and set(t) == {'top', 'bottom'}, t; "
+             "loaded = sorted(m for m in ('gi', 'PIL', 'cairo') if m in sys.modules); "
+             "assert not loaded, loaded")
+    subprocess.run([sys.executable, "-c", probe, str(ROOT / "assets/wallpapers/meridian-day.jpg")],
+                   cwd=ROOT, check=True, timeout=60)
+
+
+def test_compute_rejects_malformed_child_output(monkeypatch):
+    class Done:
+        returncode = 0
+        stdout = b'{"top": "#zzzzzz", "bottom": "#000000"}\n'
+    monkeypatch.setattr(wt.subprocess, "run", lambda *a, **k: Done())
+    assert wt.compute(ROOT / "assets/wallpapers/meridian-day.jpg") is None
+    Done.stdout = b'{"top": "#010203", "bottom": "#a0b0c0", "x": 1}'
+    assert wt.compute(ROOT / "assets/wallpapers/meridian-day.jpg") is None
+    Done.stdout = b'{"top": "#010203", "bottom": "#a0b0c0"}'
+    assert wt.compute(ROOT / "assets/wallpapers/meridian-day.jpg") == {"top": "#010203",
+                                                                         "bottom": "#a0b0c0"}
+    Done.returncode = 1
+    assert wt.compute(ROOT / "assets/wallpapers/meridian-day.jpg") is None
+
+
+def test_compute_gives_up_on_a_hung_decoder(monkeypatch):
+    def hang(*args, **kwargs):
+        raise wt.subprocess.TimeoutExpired(args[0], kwargs.get("timeout"))
+    monkeypatch.setattr(wt.subprocess, "run", hang)
+    assert wt.compute(ROOT / "assets/wallpapers/meridian-day.jpg") is None

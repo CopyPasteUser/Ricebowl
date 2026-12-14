@@ -263,6 +263,19 @@ class DisplayRestoreTests(unittest.TestCase):
             self.assertIsNone(session._start_auto_monitor_trial(env, mock.Mock()))
             begin.assert_not_called()
 
+    def test_disabled_autotrial_keeps_the_settings_module_out_of_the_supervisor(self):
+        # Importing macrice.de.settings costs the resident supervisor ~17 MiB.
+        import subprocess
+        import sys
+        probe = ("import sys; from unittest import mock; "
+                 "from macrice.de import display_presets, session; "
+                 "env = {'RICEBOWL_DE_NESTED': '0', 'RICEBOWL_DE_SHELL_CHILD': '1'}; "
+                 "p = mock.patch.object(display_presets, 'auto_trial_enabled', return_value=False); "
+                 "p.start(); assert session._start_auto_monitor_trial(env, None) is None; "
+                 "assert 'macrice.de.settings' not in sys.modules")
+        subprocess.run([sys.executable, "-c", probe], cwd=Path(__file__).resolve().parents[1],
+                       check=True, timeout=60)
+
     def test_confirmation_requires_wayland_and_explicit_token(self):
         with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "XFCE",
                                               "RICEBOWL_DE_SHELL_CHILD": "0"}), \
