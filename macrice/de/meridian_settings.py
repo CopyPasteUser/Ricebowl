@@ -782,8 +782,14 @@ def load_shortcuts(env: Mapping[str, str] | None = None) -> dict[str, str]:
         val = data.get(key)
         if _valid_shortcut(val):
             result[key] = str(val)
-    # A bare Super_L is honoured for Finder or Spotlight: the shell acts after a short settle
-    # time and every Super combination cancels it first (window_chrome.SUPER_TAP_COMMAND).
+    # A bare Super tap belongs to Finder only (the shell acts after a short settle time and every
+    # Super combination cancels it first, see window_chrome.SUPER_TAP_COMMAND). An older build let
+    # Spotlight hold it: move such a saved key over to an unset Finder and give the slot its default.
+    for slot in DEFAULT_SHORTCUTS:
+        if slot != "finder" and result[slot] in ("Super_L", "Super_R"):
+            if not result["finder"]:
+                result["finder"] = result[slot]
+            result[slot] = DEFAULT_SHORTCUTS[slot]
     return result
 
 

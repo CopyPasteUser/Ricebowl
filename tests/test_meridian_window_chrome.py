@@ -131,6 +131,22 @@ class MeridianWindowChromeTests(unittest.TestCase):
         self.assertIn("W-space", keys)
         self.assertIn(("W-Return", "ToggleMaximize", {}), window_chrome.MERIDIAN_LABWC_KEYBINDS)
 
+    def test_saved_empty_finder_and_legacy_spotlight_super_still_gives_finder_the_tap(self):
+        from macrice.de import meridian_settings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "ricebowl"
+            cfg.mkdir(mode=0o700)
+            path = cfg / "meridian-shortcuts.json"
+            path.write_text('{"version": 1, "finder": "", "spotlight": "Super_L"}')
+            path.chmod(0o600)
+            env = {"XDG_CONFIG_HOME": tmp, "HOME": tmp}
+            shortcuts = meridian_settings.load_shortcuts(env)
+            self.assertEqual(shortcuts["finder"], "Super_L")
+            self.assertEqual(shortcuts["spotlight"], meridian_settings.DEFAULT_SHORTCUTS["spotlight"])
+            binds = dict(window_chrome._meridian_execute_keybinds(env))
+            self.assertEqual(binds["Super_L"], window_chrome.SUPER_TAP_COMMAND)
+
     def test_bare_super_defaults_to_a_finder_tap_that_every_super_combination_cancels(self):
         from macrice.de import meridian_settings
 
