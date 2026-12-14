@@ -5990,6 +5990,33 @@ class RiceSpiceWindow:
         self._text("Light and dark variants that switch with the appearance are not available "
                    "yet. Pick the matching wallpaper by hand.", css="ricespice-note")
 
+        icons_card = self._meridian_card("Desktop Icons")
+        icons_note = self._label("Choose which built-in icons appear on the Meridian desktop.",
+                                 css="ricespice-note")
+        icons_card.pack_start(icons_note, False, False, 2)
+        icon_state = meridian_settings.load_desktop_icons()
+        icon_rows = (
+            ("files", "Files (Documents)"),
+            ("trash", "Trash"),
+            ("home", "Home Folder"),
+            ("downloads", "Downloads"),
+            ("pictures", "Pictures"),
+            ("music", "Music"),
+            ("drives", "Drives"),
+            ("removable_drives", "Removable Drives"),
+        )
+        for key, label in icon_rows:
+            switch = self.Gtk.Switch()
+            switch.set_active(icon_state[key])
+            switch.get_accessible().set_name(_(label))
+
+            def toggled(sw, _pspec, icon_key=key):
+                meridian_settings.save_desktop_icons({icon_key: sw.get_active()})
+                self._state("Desktop icons updated")
+
+            switch.connect("notify::active", toggled)
+            self._meridian_row(icons_card, label, switch)
+
     @staticmethod
     def _meridian_duration(seconds) -> str:
         """A timeout in plain words: Never, 15 minutes, 1 hour (seconds only when not whole minutes)."""

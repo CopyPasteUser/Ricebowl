@@ -23,6 +23,7 @@ import re
 from collections.abc import Mapping
 
 _SAME = frozenset({
+    "Downloads",
     "Bluetooth", "Finder", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
     "Input", "Audio", "Display", "Desktop", "Position", "Name", "Orange", "Night Shift", "Mission Control", "Launchpad", "Balance", "Internet & System", "Updates", "E-Mail", "Sound", "Pause", "IBus",
@@ -1298,6 +1299,19 @@ GERMAN: dict[str, str] = {
     "Personal": "Persönlich",
     "Wallpaper and Light/Dark appearance": "Hintergrundbild und Hell-/Dunkelmodus",
     "Desktop Background": "Schreibtischhintergrund",
+    "Desktop Icons": "Schreibtischsymbole",
+    "Choose which built-in icons appear on the Meridian desktop.": "Wähle, welche integrierten Symbole auf dem Meridian-Schreibtisch erscheinen.",
+    "Files (Documents)": "Eigene Dateien (Dokumente)",
+    "Trash": "Papierkorb",
+    "Home Folder": "Persönlicher Ordner",
+    "Pictures": "Bilder",
+    "Music": "Musik",
+    "Drives": "Laufwerke",
+    "Removable Drives": "Wechseldatenträger",
+    "Desktop icons updated": "Schreibtischsymbole aktualisiert",
+    "Desktop icon settings must be a mapping": "Schreibtischsymbol-Einstellungen müssen ein Objekt sein",
+    "Unknown desktop icon keys: {}": "Unbekannte Schreibtischsymbol-Schlüssel: {}",
+    "Desktop icon {} must be a boolean": "Schreibtischsymbol {} muss ein Wahrheitswert sein",
     "Fill Screen": "Bildschirm füllen",
     "Fit to Screen": "In Bildschirm einpassen",
     "Stretch to Fill Screen": "Auf Bildschirm strecken",

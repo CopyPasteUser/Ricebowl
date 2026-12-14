@@ -72,7 +72,8 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
     "sound": ("audio", "volume", "speakers", "microphone", "mute"),
     "focus": ("dnd", "do not disturb", "quiet", "silence", "nicht stören"),
     "displays": ("monitor", "resolution", "scale", "hidpi", "screen"),
-    "wallpaper": ("background", "dark mode", "light mode", "appearance", "theme", "rice"),
+    "wallpaper": ("background", "dark mode", "light mode", "appearance", "theme", "rice",
+                  "desktop icons", "symbole", "papierkorb", "trash", "downloads"),
     "battery": ("power", "suspend", "sleep", "energy", "akku"),
     "lockscreen": ("lock", "password", "swaylock", "timeout", "sperrbildschirm"),
     "keyboard": ("shortcuts", "layout", "repeat", "typing", "tastatur"),
@@ -789,6 +790,64 @@ def load_shortcuts(env: Mapping[str, str] | None = None) -> dict[str, str]:
     if result["spotlight"] in ("Super_L", "Super_R"):
         result["spotlight"] = DEFAULT_SHORTCUTS["spotlight"]
     return result
+
+
+DESKTOP_ICON_KEYS: tuple[str, ...] = (
+    "files",
+    "trash",
+    "home",
+    "downloads",
+    "pictures",
+    "music",
+    "drives",
+    "removable_drives",
+)
+DEFAULT_DESKTOP_ICONS: dict[str, bool] = {
+    "files": True,
+    "trash": True,
+    "home": False,
+    "downloads": False,
+    "pictures": False,
+    "music": False,
+    "drives": False,
+    "removable_drives": True,
+}
+
+
+def load_desktop_icons(env: Mapping[str, str] | None = None) -> dict[str, bool]:
+    """Read owner-private Meridian desktop icon visibility (`meridian-desktop-icons.json`)."""
+    result = dict(DEFAULT_DESKTOP_ICONS)
+    cfg = _config_dir(env)
+    if cfg is None:
+        return result
+    data = _read_private_json(cfg / "meridian-desktop-icons.json")
+    if data is None:
+        return result
+    for key in DESKTOP_ICON_KEYS:
+        val = data.get(key)
+        if type(val) is bool:
+            result[key] = val
+    return result
+
+
+def save_desktop_icons(changes: Mapping[str, object],
+                       env: Mapping[str, str] | None = None) -> dict[str, bool]:
+    """Persist owner-private Meridian desktop icon visibility (0600, atomic)."""
+    if not isinstance(changes, Mapping):
+        raise ValueError("Desktop icon settings must be a mapping")
+    unknown = set(changes) - set(DESKTOP_ICON_KEYS)
+    if unknown:
+        raise ValueError(f"Unknown desktop icon keys: {sorted(unknown)}")
+    merged = load_desktop_icons(env)
+    for key, val in changes.items():
+        if type(val) is not bool:
+            raise ValueError(f"Desktop icon {key!r} must be a boolean")
+        merged[key] = val
+    cfg = _config_dir(env)
+    if cfg is None:
+        raise RuntimeError("Owner-private RiceBowl config directory is unavailable")
+    _write_private_json(cfg / "meridian-desktop-icons.json", {"version": 1, **merged})
+    return merged
 
 
 def save_shortcuts(shortcuts: Mapping[str, str], env: Mapping[str, str] | None = None) -> dict[str, str]:

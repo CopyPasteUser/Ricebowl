@@ -17,12 +17,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const WATCHED: [&[u8]; 10] = [
+const WATCHED: [&[u8]; 11] = [
     b"touch.json",
     b"luna-panel.json",
     b"luna-taskbar.json",
     b"keyboard-layout.json",
     b"meridian-appearance.json",
+    b"meridian-desktop-icons.json",
     b"meridian-dock.json",
     b"meridian-dock-prefs.json",
     b"meridian-hot-corners.json",

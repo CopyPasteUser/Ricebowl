@@ -385,100 +385,180 @@ def _lerp_rgb(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tup
     )
 
 
-def _render_wallpaper(*, dark: bool) -> Image.Image:
-    """Original procedural coastal-ridge horizon wallpaper (1920x1080)."""
-    width, height = WALLPAPER_SIZE
-    image = Image.new("RGB", (width, height))
-    draw = ImageDraw.Draw(image)
+def _bilinear_rgb(
+    tl: tuple[int, int, int],
+    tr: tuple[int, int, int],
+    bl: tuple[int, int, int],
+    br: tuple[int, int, int],
+    u: float,
+    v: float,
+) -> tuple[int, int, int]:
+    top = _lerp_rgb(tl, tr, u)
+    bot = _lerp_rgb(bl, br, u)
+    return _lerp_rgb(top, bot, v)
 
-    # Smooth multi-stop sky gradient.
+
+def _mesh_gradient(
+    size: tuple[int, int],
+    grid_size: tuple[int, int],
+    tl: tuple[int, int, int],
+    tr: tuple[int, int, int],
+    bl: tuple[int, int, int],
+    br: tuple[int, int, int],
+    *,
+    mid_left: tuple[int, int, int] | None = None,
+    mid_right: tuple[int, int, int] | None = None,
+) -> Image.Image:
+    gw, gh = grid_size
+    buf = bytearray(gw * gh * 3)
+    idx = 0
+    for y in range(gh):
+        v = y / max(1, gh - 1)
+        for x in range(gw):
+            u = x / max(1, gw - 1)
+            if mid_left is not None and mid_right is not None:
+                if v < 0.55:
+                    c = _bilinear_rgb(tl, tr, mid_left, mid_right, u, v / 0.55)
+                else:
+                    c = _bilinear_rgb(mid_left, mid_right, bl, br, u, (v - 0.55) / 0.45)
+            else:
+                c = _bilinear_rgb(tl, tr, bl, br, u, v)
+            buf[idx] = c[0]
+            buf[idx + 1] = c[1]
+            buf[idx + 2] = c[2]
+            idx += 3
+    small = Image.frombytes("RGB", (gw, gh), bytes(buf))
+    return small.resize(size, Image.Resampling.BICUBIC)
+
+
+def _micro_dither(image: Image.Image) -> Image.Image:
+    """Deterministic 4x4 Bayer-like micro-dither (±1) to eliminate 8-bit JPEG banding."""
+    w, h = image.size
+    tile = Image.new("RGB", (4, 4))
+    px = tile.load()
+    pattern = (
+        (0, 2, 0, 2),
+        (3, 1, 3, 1),
+        (0, 2, 0, 2),
+        (3, 1, 3, 1),
+    )
+    for y in range(4):
+        for x in range(4):
+            d = pattern[y][x]
+            px[x, y] = (d, d, d)
+    tiled = Image.new("RGB", (w, h))
+    for ty in range(0, h, 4):
+        for tx in range(0, w, 4):
+            tiled.paste(tile, (tx, ty))
+    return ImageChops.add(image, tiled, scale=1, offset=-1)
+
+
+def _render_wallpaper(*, dark: bool) -> Image.Image:
+    """Original Big-Sur-inspired layered abstract coastal-wave wallpaper (1920x1080)."""
+    width, height = WALLPAPER_SIZE
+
     if dark:
-        stops = (
-            (0.00, (14, 21, 38)),
-            (0.32, (23, 35, 62)),
-            (0.62, (38, 52, 86)),
-            (0.84, (54, 68, 102)),
-            (1.00, (19, 27, 44)),
+        base = _mesh_gradient(
+            (width, height),
+            (240, 135),
+            tl=(12, 18, 36),
+            tr=(26, 36, 68),
+            mid_left=(24, 34, 64),
+            mid_right=(54, 62, 108),
+            bl=(14, 20, 40),
+            br=(22, 32, 58),
+        ).convert("RGBA")
+        halo_specs = (
+            (540, (96, 128, 224, 42)),
+            (320, (148, 166, 245, 48)),
+            (160, (196, 208, 255, 44)),
+        )
+        # (base_y, amp, f1, p1, f2, p2, tl, tr, bl, br, rim_rgba)
+        ribbons = (
+            (0.42, 0.075, 0.85, 0.3, 1.7, 1.1, (76, 66, 132), (124, 96, 168), (42, 46, 88), (58, 56, 108), (186, 174, 240, 90)),
+            (0.51, 0.085, 1.10, 1.5, 2.1, 0.4, (112, 58, 124), (164, 78, 136), (48, 40, 86), (72, 52, 106), (222, 146, 204, 88)),
+            (0.60, 0.080, 0.95, 2.7, 1.9, 2.2, (54, 78, 142), (96, 120, 188), (28, 44, 88), (44, 64, 118), (156, 186, 245, 92)),
+            (0.69, 0.070, 1.25, 3.8, 2.4, 1.5, (30, 96, 146), (52, 132, 182), (18, 52, 92), (28, 72, 120), (126, 204, 236, 86)),
+            (0.78, 0.058, 1.05, 4.9, 2.0, 3.1, (22, 54, 110), (38, 78, 144), (14, 30, 68), (22, 44, 92), (102, 152, 224, 80)),
+            (0.87, 0.044, 1.35, 0.8, 2.5, 4.2, (16, 32, 72), (28, 50, 102), (10, 18, 42), (14, 26, 58), (82, 118, 186, 72)),
         )
     else:
-        stops = (
-            (0.00, (142, 184, 232)),
-            (0.30, (186, 214, 242)),
-            (0.58, (230, 236, 242)),
-            (0.76, (242, 224, 206)),
-            (1.00, (164, 190, 218)),
+        base = _mesh_gradient(
+            (width, height),
+            (240, 135),
+            tl=(88, 158, 226),
+            tr=(148, 202, 244),
+            mid_left=(184, 214, 242),
+            mid_right=(252, 216, 188),
+            bl=(128, 174, 220),
+            br=(186, 198, 226),
+        ).convert("RGBA")
+        halo_specs = (
+            (580, (255, 228, 196, 92)),
+            (340, (255, 244, 224, 105)),
+            (170, (255, 252, 244, 118)),
+        )
+        ribbons = (
+            (0.42, 0.075, 0.85, 0.3, 1.7, 1.1, (246, 198, 186), (255, 222, 194), (218, 162, 178), (236, 182, 176), (255, 246, 236, 135)),
+            (0.51, 0.085, 1.10, 1.5, 2.1, 0.4, (242, 138, 142), (255, 174, 132), (196, 94, 134), (228, 128, 126), (255, 230, 214, 125)),
+            (0.60, 0.080, 0.95, 2.7, 1.9, 2.2, (192, 112, 168), (234, 136, 172), (118, 86, 162), (156, 102, 168), (248, 214, 240, 120)),
+            (0.69, 0.070, 1.25, 3.8, 2.4, 1.5, (86, 176, 224), (132, 212, 242), (48, 118, 192), (76, 148, 212), (220, 246, 255, 125)),
+            (0.78, 0.058, 1.05, 4.9, 2.0, 3.1, (48, 116, 204), (82, 152, 228), (28, 74, 158), (46, 102, 186), (176, 216, 255, 115)),
+            (0.87, 0.044, 1.35, 0.8, 2.5, 4.2, (32, 72, 148), (52, 102, 184), (18, 44, 106), (30, 66, 138), (138, 182, 242, 105)),
         )
 
-    for y in range(height):
-        t = y / (height - 1)
-        color = stops[-1][1]
-        for idx in range(len(stops) - 1):
-            p0, c0 = stops[idx]
-            p1, c1 = stops[idx + 1]
-            if p0 <= t <= p1:
-                color = _lerp_rgb(c0, c1, (t - p0) / max(1e-6, p1 - p0))
-                break
-        draw.line([(0, y), (width - 1, y)], fill=color)
-
-    # Soft luminous atmospheric halo behind the ridge crest.
+    # Soft atmospheric sun/moon glow behind the upper ridges.
     glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(glow)
-    cx, cy = int(width * 0.64), int(height * 0.44)
-    if dark:
-        halo_colors = (
-            (580, (92, 134, 214, 48)),
-            (360, (124, 162, 236, 56)),
-            (190, (176, 196, 245, 52)),
-        )
-    else:
-        halo_colors = (
-            (620, (255, 238, 214, 88)),
-            (380, (255, 246, 230, 96)),
-            (200, (255, 252, 244, 110)),
-        )
-    for radius, rgba in halo_colors:
+    cx, cy = int(width * 0.66), int(height * 0.34)
+    for radius, rgba in halo_specs:
         gdraw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=rgba)
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=64))
-    image = Image.alpha_composite(image.convert("RGBA"), glow)
+    glow = glow.filter(ImageFilter.GaussianBlur(radius=68))
+    image = Image.alpha_composite(base, glow)
 
-    # Five flowing abstract alpine/coastal ridge bands with soft mist highlights.
-    if dark:
-        layers = (
-            (0.54, 0.055, 1.3, 0.4, (45, 62, 98, 230), (88, 116, 174, 90)),
-            (0.62, 0.068, 1.8, 1.6, (35, 50, 82, 242), (74, 102, 158, 85)),
-            (0.70, 0.060, 2.3, 2.9, (27, 40, 68, 248), (62, 88, 140, 75)),
-            (0.79, 0.048, 1.6, 4.1, (21, 32, 56, 252), (52, 74, 120, 68)),
-            (0.87, 0.036, 2.5, 5.2, (15, 23, 42, 255), (42, 60, 100, 60)),
-        )
-    else:
-        layers = (
-            (0.54, 0.055, 1.3, 0.4, (178, 198, 222, 226), (244, 248, 254, 115)),
-            (0.62, 0.068, 1.8, 1.6, (140, 170, 206, 238), (226, 238, 250, 105)),
-            (0.70, 0.060, 2.3, 2.9, (104, 140, 184, 246), (194, 214, 236, 95)),
-            (0.79, 0.048, 1.6, 4.1, (72, 108, 156, 252), (156, 184, 216, 85)),
-            (0.87, 0.036, 2.5, 5.2, (48, 80, 126, 255), (122, 152, 192, 78)),
-        )
-
-    step = 12
-    for base_y, amp, freq, phase, fill_rgba, rim_rgba in layers:
-        band = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-        bdraw = ImageDraw.Draw(band)
+    step = 8
+    for base_y, amp, f1, p1, f2, p2, tl, tr, bl, br, rim_rgba in ribbons:
         crest: list[tuple[int, int]] = []
         for x in range(0, width + step, step):
             nx = x / width
+            envelope = 0.72 + 0.28 * math.sin(nx * math.pi)
             wave = (
-                math.sin(nx * math.tau * freq + phase) * 0.62
-                + math.cos(nx * math.tau * (freq * 0.55) - phase * 0.7) * 0.38
-            )
+                math.sin(nx * math.tau * f1 + p1) * 0.65
+                + math.cos(nx * math.tau * f2 - p2) * 0.35
+            ) * envelope
             y = int(round((base_y + amp * wave) * height))
             crest.append((x, y))
         polygon = [(0, height)] + crest + [(width, height)]
-        bdraw.polygon(polygon, fill=fill_rgba)
-        bdraw.line(crest, fill=rim_rgba, width=6)
-        band = band.filter(ImageFilter.GaussianBlur(radius=3))
-        image = Image.alpha_composite(image, band)
 
-    return image.convert("RGB")
+        # Soft ambient occlusion shadow cast onto the ribbon behind.
+        shadow_mask = Image.new("L", (width, height), 0)
+        sdraw = ImageDraw.Draw(shadow_mask)
+        sdraw.polygon([(px, py + 12) for px, py in polygon], fill=110)
+        shadow_mask = shadow_mask.filter(ImageFilter.GaussianBlur(radius=16))
+        shadow_layer = Image.new("RGBA", (width, height), (8, 12, 24, 0))
+        shadow_layer.putalpha(shadow_mask)
+        image = Image.alpha_composite(image, shadow_layer)
+
+        # Anti-aliased ribbon silhouette mask + 2D internal shading gradient.
+        mask = Image.new("L", (width, height), 0)
+        mdraw = ImageDraw.Draw(mask)
+        mdraw.polygon(polygon, fill=255)
+        mask = mask.filter(ImageFilter.GaussianBlur(radius=1.5))
+
+        fill_rgb = _mesh_gradient((width, height), (160, 90), tl=tl, tr=tr, bl=bl, br=br).convert("RGBA")
+        fill_rgb.putalpha(mask)
+        image = Image.alpha_composite(image, fill_rgb)
+
+        # Luminous specular rim highlight along the sunlit crest.
+        rim = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        rdraw = ImageDraw.Draw(rim)
+        rdraw.line(crest, fill=rim_rgba, width=7)
+        rim = rim.filter(ImageFilter.GaussianBlur(radius=3))
+        rim_alpha = ImageChops.darker(rim.getchannel("A"), mask)
+        rim.putalpha(rim_alpha)
+        image = Image.alpha_composite(image, rim)
+
+    return _micro_dither(image.convert("RGB"))
 
 
 def _s(value: float) -> int:

@@ -11,7 +11,7 @@ use std::{
 fn xdg_user_directory(kind: &str) -> Option<PathBuf> {
     // Fixed XDG directory types only. Never pass a recipe-supplied value
     // to an executable. Probe on click, not in a resident poll.
-    if !matches!(kind, "DOCUMENTS" | "PICTURES" | "MUSIC") {
+    if !matches!(kind, "DOCUMENTS" | "PICTURES" | "MUSIC" | "DOWNLOAD") {
         return None;
     }
     let result = Command::new("xdg-user-dir").arg(kind).output().ok()?;
@@ -92,6 +92,22 @@ fn location_command(action: &str) -> Option<Command> {
             }
             choose_documents(&home, xdg_user_directory("DOCUMENTS"))
         }
+        "downloads" => {
+            let home = env::var_os("HOME").map(PathBuf::from)?;
+            if !home.is_absolute() || !home.is_dir() {
+                return None;
+            }
+            if let Some(dir) = xdg_user_directory("DOWNLOAD") {
+                dir
+            } else {
+                let conventional = home.join("Downloads");
+                if conventional.is_dir() {
+                    conventional
+                } else {
+                    home
+                }
+            }
+        }
         "pictures" | "music" => {
             let home = env::var_os("HOME").map(PathBuf::from)?;
             if !home.is_absolute() || !home.is_dir() {
@@ -118,7 +134,7 @@ fn location_command(action: &str) -> Option<Command> {
 fn ricefield_command(action: &str, fallback: &Command) -> Option<Command> {
     if !matches!(
         action,
-        "computer" | "documents" | "pictures" | "music" | "files"
+        "computer" | "documents" | "pictures" | "music" | "downloads" | "files"
     ) {
         return None;
     }

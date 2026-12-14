@@ -65,6 +65,7 @@ mod menu_recents;
 mod meridian_cards;
 mod meridian_control_center;
 mod meridian_desktop;
+mod meridian_desktop_icons;
 mod meridian_dock;
 mod meridian_glyphs;
 mod meridian_menubar;
@@ -1016,6 +1017,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         ));
     }
     // One small Bottom-layer surface per icon.
+    if recipe.has(Feature::MeridianDesktop) && full_session {
+        for extra in meridian_desktop_icons::extra_shortcuts() {
+            if !recipe
+                .desktop_icons
+                .iter()
+                .any(|existing| existing.action == extra.action)
+            {
+                recipe.desktop_icons.push(extra);
+            }
+        }
+    }
+    let meridian_icon_prefs = if recipe.has(Feature::MeridianDesktop) && full_session {
+        meridian_desktop_icons::load()
+    } else {
+        meridian_desktop_icons::Prefs::default()
+    };
     let mut icon_layers = Vec::new();
     for (recipe_index, icon) in recipe.desktop_icons.iter().enumerate() {
         let surface = layer_shell.create_layer_surface(
@@ -1486,6 +1503,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         meridian_info_sheet: None,
         meridian_info_sheet_focused: false,
         meridian_drives: Vec::new(),
+        meridian_icon_prefs,
         meridian_drive_layers: Vec::new(),
         panel_collapsed: initial_panel_collapsed,
         panel_pointer_inside: false,
@@ -2423,6 +2441,7 @@ struct IconDrag {
     /// no grid cell until the drop picks one.
     hover: (u32, u32),
     moved: bool,
+    frame_pending: bool,
     original_positions: icon_positions::OutputPositions,
 }
 
@@ -2439,6 +2458,7 @@ struct FileIconDrag {
     /// synthesized (touch) press, which never starts one.
     press_serial: u32,
     moved: bool,
+    frame_pending: bool,
     original_positions: desktop_layout::file_state::FilePositions,
 }
 
@@ -3210,6 +3230,7 @@ struct RicePlate {
     meridian_info_sheet: Option<MeridianInfoSheetLayer>,
     meridian_info_sheet_focused: bool,
     meridian_drives: Vec<meridian_desktop::MountedDrive>,
+    meridian_icon_prefs: meridian_desktop_icons::Prefs,
     meridian_drive_layers: Vec<MeridianDriveLayer>,
     panel_collapsed: bool,
     // Actual compositor pointer focus, not a timer or guessed screen coordinates.
@@ -3759,8 +3780,29 @@ impl RicePlate {
             )
     }
 
+    fn desktop_uses_grid(&self) -> bool {
+        self.recipe.has(Feature::DesktopXpIcons) || self.recipe.has(Feature::MeridianDesktop)
+    }
+
+    fn desktop_usable_size(&self, size: (u32, u32)) -> (u32, u32) {
+        if self.recipe.has(Feature::MeridianDock)
+            && self.dock_prefs.position == meridian_dock::DockPosition::Bottom
+            && !self.dock_prefs.auto_hide
+        {
+            let dock_h = self
+                .meridian_dock_bar_index()
+                .map_or(76, |i| self.extra_bars[i].spec.height.saturating_add(8));
+            (
+                size.0,
+                size.1.saturating_sub(dock_h).max(recipe::ICON_HEIGHT + 40),
+            )
+        } else {
+            size
+        }
+    }
+
     fn open_shortcut_keyboard_focus(&mut self, index: usize, qh: &QueueHandle<Self>) {
-        if !self.recipe.has(Feature::DesktopXpIcons) {
+        if !self.desktop_uses_grid() {
             return;
         }
         if self.can_reuse_shortcut_keyboard_focus(index) {
@@ -4672,6 +4714,7 @@ impl RicePlate {
                         static_cells.push(Some((8, drive.placed_y)));
                     }
                 }
+                let usable = self.desktop_usable_size((width, height));
                 desktop_layout::place_files_on_grid(
                     &entries,
                     &self.file_positions,
@@ -4679,11 +4722,11 @@ impl RicePlate {
                     is_primary,
                     &connected,
                     &static_cells,
-                    width,
-                    height,
+                    usable.0,
+                    usable.1,
                     self.recipe.top,
                     self.recipe.height,
-                    self.recipe.has(Feature::DesktopXpIcons),
+                    self.desktop_uses_grid(),
                 )
             });
             let placement = entries
@@ -6105,6 +6148,12 @@ impl RicePlate {
             }
         }
         if self.recipe.has(Feature::MeridianDesktop) {
+            let next_icons = meridian_desktop_icons::load();
+            if next_icons != self.meridian_icon_prefs {
+                self.meridian_icon_prefs = next_icons;
+                self.reflow_icons();
+                self.reflow_file_layers();
+            }
             self.sync_meridian_drives(qh);
         }
     }
@@ -8308,7 +8357,11 @@ impl RicePlate {
         if !self.recipe.has(Feature::MeridianDesktop) {
             return;
         }
-        let next = meridian_desktop::load_mounted_drives();
+        let next = if self.meridian_icon_prefs.removable_drives {
+            meridian_desktop::load_mounted_drives()
+        } else {
+            Vec::new()
+        };
         if next == self.meridian_drives && self.meridian_drive_layers.len() == next.len() {
             return;
         }
@@ -9412,7 +9465,7 @@ impl RicePlate {
     }
 
     fn select_luna_icon_mode(&mut self, index: usize, mode: desktop_selection::Mode) {
-        if !self.recipe.has(Feature::DesktopXpIcons) {
+        if !self.desktop_uses_grid() {
             return;
         }
         let peers = self.luna_icon_peers(index);
@@ -9426,7 +9479,7 @@ impl RicePlate {
     }
 
     fn select_all_luna_icons(&mut self, index: usize) {
-        if !self.recipe.has(Feature::DesktopXpIcons) {
+        if !self.desktop_uses_grid() {
             return;
         }
         let peers = self.luna_icon_peers(index);
@@ -9436,7 +9489,7 @@ impl RicePlate {
     }
 
     fn clear_luna_selection(&mut self) {
-        if !self.recipe.has(Feature::DesktopXpIcons) {
+        if !self.desktop_uses_grid() {
             return;
         }
         for changed in self.desktop_selection.clear_all() {
@@ -10299,11 +10352,22 @@ impl RicePlate {
                     return;
                 };
                 let peers = self.canvas_icon_peers(canvas);
+                let canvas_width = self.desktop_canvases[canvas].size.0;
+                let mirrored = self.recipe.has(Feature::MeridianDesktop);
                 let positions: Vec<Option<(u32, u32)>> = self
                     .icon_layers
                     .iter()
                     .zip(&peers)
-                    .map(|(layer, peer)| peer.then_some(layer.placed).flatten())
+                    .map(|(layer, peer)| {
+                        peer.then_some(layer.placed).flatten().map(|(x, y)| {
+                            let left = if mirrored {
+                                canvas_width.saturating_sub(x.saturating_add(recipe::ICON_WIDTH))
+                            } else {
+                                x
+                            };
+                            (left, y)
+                        })
+                    })
                     .collect();
                 let mut wanted = desktop_pointer::icons_in_band(&positions, &band);
                 if keep {
@@ -10425,7 +10489,7 @@ impl RicePlate {
             if let Some(drag) = self.icon_drag.take() {
                 if drag.index < self.icon_layers.len() {
                     trace_desktop(format_args!("icon drag cancelled"));
-                    if self.recipe.has(Feature::DesktopXpIcons) {
+                    if self.desktop_uses_grid() {
                         // Nothing was saved while held: the saved cell is drawn.
                         self.reflow_icons();
                     } else {
@@ -10454,7 +10518,7 @@ impl RicePlate {
             .as_ref()
             .or(self.primary_output.as_ref())
             .or(layer.output.as_ref())?;
-        let size = self.logical_output_size(output)?;
+        let size = self.desktop_usable_size(self.logical_output_size(output)?);
         let name = self.icon_output_name(layer_index);
         let count = self.recipe.desktop_icons.len();
         let connected: Vec<String> = self
@@ -10484,12 +10548,17 @@ impl RicePlate {
             });
         let requests = (0..count)
             .map(|slot| {
-                let shown = self.icon_outputs.visible_on(
-                    slot,
-                    name.as_deref(),
-                    layer.bound_output.is_none(),
-                    &connected,
-                );
+                let shown = (!self.recipe.has(Feature::MeridianDesktop)
+                    || meridian_desktop_icons::action_visible(
+                        &self.meridian_icon_prefs,
+                        &self.recipe.desktop_icons[slot].action,
+                    ))
+                    && self.icon_outputs.visible_on(
+                        slot,
+                        name.as_deref(),
+                        layer.bound_output.is_none(),
+                        &connected,
+                    );
                 match (shown, stored) {
                     (false, _) => desktop_pointer::Request::Hidden,
                     _ if hover.is_some_and(|(held, _)| held == slot) => {
@@ -10509,7 +10578,7 @@ impl RicePlate {
     /// a first move changes only the moved icon and never re-derives the
     /// others from the recipe's pixel positions.
     fn luna_materialize_layout(&self, outputs: &mut icon_positions::OutputPositions, name: &str) {
-        if !self.recipe.has(Feature::DesktopXpIcons)
+        if !self.desktop_uses_grid()
             || outputs
                 .for_output(name, self.recipe.desktop_icons.len())
                 .is_some()
@@ -10559,7 +10628,7 @@ impl RicePlate {
 
     /// Keyboard move: take exactly `wanted` if it is a free cell, else stay.
     fn step_icon_to_cell(&mut self, index: usize, wanted: (u32, u32)) {
-        if !self.recipe.has(Feature::DesktopXpIcons) {
+        if !self.desktop_uses_grid() {
             self.move_icon(index, wanted);
             return;
         }
@@ -10589,7 +10658,7 @@ impl RicePlate {
 
     /// Drop a held icon: it takes the nearest cell free of every other icon.
     fn snap_icon_to_grid(&mut self, index: usize, dropped: (u32, u32)) {
-        if !self.recipe.has(Feature::DesktopXpIcons) {
+        if !self.desktop_uses_grid() {
             return;
         }
         let Some(slot) = self.icon_layers.get(index).map(|icon| icon.recipe_index) else {
@@ -10628,7 +10697,7 @@ impl RicePlate {
     /// Give every unsaved file the cell it is drawn on (XP "auto arrange"
     /// off), so moving another icon never makes it slide into a freed cell.
     fn freeze_file_cells(&mut self) {
-        if !self.recipe.has(Feature::DesktopXpIcons) {
+        if !self.desktop_uses_grid() {
             return;
         }
         let mut changed = false;
@@ -10671,7 +10740,7 @@ impl RicePlate {
     /// A dropped file is saved on the cell it resolved to, never as the raw
     /// pixel it was released at.
     fn settle_file_on_cell(&mut self, key: &desktop_layout::inventory::Key) {
-        if !self.recipe.has(Feature::DesktopXpIcons) {
+        if !self.desktop_uses_grid() {
             return;
         }
         let Some(layer) = self
@@ -11478,7 +11547,7 @@ impl RicePlate {
                         .icon_outputs
                         .owner(icon.recipe_index)
                         .map_or("mirrored on all displays", |_| "assigned to one display");
-                    let selection_state = if self.recipe.has(Feature::DesktopXpIcons) {
+                    let selection_state = if self.desktop_uses_grid() {
                         if self.desktop_selection.is_selected(index) {
                             ", selected"
                         } else {
@@ -14484,7 +14553,14 @@ impl RicePlate {
         }
         if matches!(
             action,
-            "documents" | "computer" | "pictures" | "music" | "network" | "trash" | "files"
+            "documents"
+                | "computer"
+                | "pictures"
+                | "music"
+                | "downloads"
+                | "network"
+                | "trash"
+                | "files"
         ) {
             luna_places::launch(action, self.recipe.has(Feature::StartMenuColumns));
             return;
@@ -15923,7 +15999,7 @@ impl RicePlate {
             // held icon floats without taking a cell. Saved positions that
             // are not free cells are normalized and written back, so what
             // is saved is exactly what is drawn.
-            let luna = if self.recipe.has(Feature::DesktopXpIcons) {
+            let luna = if self.desktop_uses_grid() {
                 self.luna_requests(index, true)
             } else {
                 None
@@ -22688,6 +22764,13 @@ fn paint_icon(
                 fill_rect(canvas, width, height, 101, dy, 1, 1, 0xffff_ffdc);
             }
         }
+    } else if style.has(Feature::MeridianDesktop) {
+        if focused {
+            let accent = (style.active & 0x00ff_ffff) | 0xff00_0000;
+            fill_rounded_rect(canvas, width, height, 1, 59, 102, 26, 5, accent);
+        } else {
+            fill_rounded_rect(canvas, width, height, 1, 59, 102, 26, 5, 0x9b20_2b42);
+        }
     } else {
         fill_rounded_rect(canvas, width, height, 2, 58, 100, 26, 6, 0xb020_2c36);
     }
@@ -26030,9 +26113,7 @@ impl KeyboardHandler for RicePlate {
                     };
                     if let Some(next) = desktop_layout::navigate(&visible, index, delta) {
                         self.focused_icon = Some(next);
-                        let mode = if self.selection_modifiers.shift
-                            && self.recipe.has(Feature::DesktopXpIcons)
-                        {
+                        let mode = if self.selection_modifiers.shift && self.desktop_uses_grid() {
                             desktop_selection::Mode::Range
                         } else {
                             desktop_selection::Mode::Replace
@@ -26043,15 +26124,11 @@ impl KeyboardHandler for RicePlate {
                     }
                 }
                 Keysym::a | Keysym::A
-                    if self.selection_modifiers.ctrl
-                        && self.recipe.has(Feature::DesktopXpIcons) =>
+                    if self.selection_modifiers.ctrl && self.desktop_uses_grid() =>
                 {
                     self.select_all_luna_icons(index);
                 }
-                Keysym::space
-                    if self.selection_modifiers.ctrl
-                        && self.recipe.has(Feature::DesktopXpIcons) =>
-                {
+                Keysym::space if self.selection_modifiers.ctrl && self.desktop_uses_grid() => {
                     self.select_luna_icon_mode(index, desktop_selection::Mode::Toggle);
                 }
                 Keysym::Menu if self.recipe.has(Feature::MenuXpContextMenus) => {
@@ -28096,6 +28173,7 @@ impl RicePlate {
                                     started,
                                     press_serial,
                                     moved: false,
+                                    frame_pending: false,
                                     original_positions: self.file_positions.clone(),
                                 })
                             })
@@ -28133,6 +28211,9 @@ impl RicePlate {
                         else {
                             continue;
                         };
+                        if drag.frame_pending {
+                            continue;
+                        }
                         let Some(current) = self.file_layers[index].placed else {
                             continue;
                         };
@@ -28180,7 +28261,18 @@ impl RicePlate {
                                     )
                                 });
                             match result {
-                                Ok(()) => self.reflow_file_layers(),
+                                Ok(()) => {
+                                    self.reflow_file_layers();
+                                    if let Some(layer) =
+                                        self.file_layers.iter().find(|layer| layer.entry.key == key)
+                                    {
+                                        layer.surface.wl_surface().frame(qh, DesktopDragFrame);
+                                        layer.surface.commit();
+                                        if let Some(drag) = self.file_drag.as_mut() {
+                                            drag.frame_pending = true;
+                                        }
+                                    }
+                                }
                                 Err(error) => {
                                     eprintln!("RicePlate: XDG file move refused: {error}");
                                     self.restore_file_drag(qh);
@@ -28293,7 +28385,7 @@ impl RicePlate {
                         button: BTN_LEFT, ..
                     } => {
                         self.close_desktop_context();
-                        let mode = if self.recipe.has(Feature::DesktopXpIcons) {
+                        let mode = if self.desktop_uses_grid() {
                             if self.selection_modifiers.ctrl {
                                 desktop_selection::Mode::Toggle
                             } else if self.selection_modifiers.shift {
@@ -28325,6 +28417,7 @@ impl RicePlate {
                                     started: position,
                                     hover: position,
                                     moved: false,
+                                    frame_pending: false,
                                     original_positions: self.icon_outputs.clone(),
                                 });
                             }
@@ -28332,6 +28425,9 @@ impl RicePlate {
                     }
                     PointerEventKind::Motion { .. } => {
                         if let Some(drag) = self.icon_drag.as_mut().filter(|d| d.index == index) {
+                            if drag.frame_pending {
+                                continue;
+                            }
                             let current = self.icon_layers[index].placed.unwrap();
                             // Meridian keeps desktop icons right-aligned: x is a right-edge margin.
                             let desired = if self.recipe.has(Feature::MeridianDesktop) {
@@ -28361,7 +28457,7 @@ impl RicePlate {
                                 let output = layer.bound_output.clone().or(layer.output.clone());
                                 self.open_gesture_keyboard_focus(surface, output, qh);
                             }
-                            if moved && self.recipe.has(Feature::DesktopXpIcons) {
+                            if moved && self.desktop_uses_grid() {
                                 if first_move {
                                     self.luna_materialize_for_drag(index);
                                     self.freeze_file_cells();
@@ -28369,8 +28465,14 @@ impl RicePlate {
                                 if desired != current || first_move {
                                     if let Some(drag) = self.icon_drag.as_mut() {
                                         drag.hover = desired;
+                                        drag.frame_pending = true;
                                     }
                                     self.reflow_icons();
+                                    self.icon_layers[index]
+                                        .surface
+                                        .wl_surface()
+                                        .frame(qh, DesktopDragFrame);
+                                    self.icon_layers[index].surface.commit();
                                 }
                             } else if moved && desired != current {
                                 self.move_icon(index, desired);
@@ -28385,7 +28487,7 @@ impl RicePlate {
                                 // XP native-only: a first click selects, a
                                 // second short click opens. Keyboard/AT-SPI
                                 // activation remains immediate.
-                                let open = if self.recipe.has(Feature::DesktopXpIcons) {
+                                let open = if self.desktop_uses_grid() {
                                     self.desktop_selection.release(
                                         index,
                                         event.position,
@@ -28401,7 +28503,7 @@ impl RicePlate {
                                         .action
                                         .clone();
                                     self.activate_action(&action, qh);
-                                } else if self.recipe.has(Feature::DesktopXpIcons) {
+                                } else if self.desktop_uses_grid() {
                                     // An ordinary first click explicitly selects this icon.
                                     // Request a bounded focus surface only AFTER release,
                                     // keeping double-click action semantics intact.
@@ -28425,6 +28527,18 @@ impl RicePlate {
                                                     // and its grab offset are authoritative.
                                                     let at = if self
                                                         .recipe
+                                                        .has(Feature::MeridianDesktop)
+                                                    {
+                                                        let left = size
+                                                            .0
+                                                            .saturating_sub(drag.hover.0)
+                                                            .saturating_sub(recipe::ICON_WIDTH);
+                                                        (
+                                                            f64::from(left) + drag.anchor.0,
+                                                            f64::from(drag.hover.1) + drag.anchor.1,
+                                                        )
+                                                    } else if self
+                                                        .recipe
                                                         .has(Feature::DesktopXpIcons)
                                                     {
                                                         (
@@ -28443,7 +28557,7 @@ impl RicePlate {
                                     if outside {
                                         // Released beyond the output: cancel the move.
                                         trace_desktop(format_args!("icon drag cancelled"));
-                                        if self.recipe.has(Feature::DesktopXpIcons) {
+                                        if self.desktop_uses_grid() {
                                             // Nothing was saved while held.
                                             self.reflow_icons();
                                         } else {
@@ -29927,6 +30041,28 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
 impl ShmHandler for RicePlate {
     fn shm_state(&mut self) -> &mut Shm {
         &mut self.shm
+    }
+}
+
+struct DesktopDragFrame;
+
+impl Dispatch<wl_callback::WlCallback, DesktopDragFrame> for RicePlate {
+    fn event(
+        state: &mut Self,
+        _: &wl_callback::WlCallback,
+        event: wl_callback::Event,
+        _: &DesktopDragFrame,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if matches!(event, wl_callback::Event::Done { .. }) {
+            if let Some(drag) = state.icon_drag.as_mut() {
+                drag.frame_pending = false;
+            }
+            if let Some(drag) = state.file_drag.as_mut() {
+                drag.frame_pending = false;
+            }
+        }
     }
 }
 

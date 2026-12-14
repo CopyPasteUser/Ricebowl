@@ -120,10 +120,10 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 ## Offene Nutzer-Notizen (14.12.2026)
 
 1. [x] Ordner auf dem Desktop öffnet RiceField mit XP-Luna-Theme statt Meridian (`--theme xp-luna` nur noch bei XP Luna; Meridian nutzt `RICEBOWL_RICEFIELD_THEME_FILE`).
-2. [ ] Desktop-Icon-Verhalten noch unruhig („funky“ — Drag/Snap/Selektion prüfen).
+2. [x] Desktop-Icon-Verhalten noch unruhig („funky“ — Meridian nutzt jetzt Grid-Snap, `wl_surface::frame()`-Pacing, gespiegelte Rubberband-/Rand-Koordinaten, Bottom-Dock-Abstand und Akzent-Selektion).
 3. [x] Bluetooth im Kontrollzentrum soll sich auch ausschalten lassen (`toggle_bluetooth_from_cc` über `bluetooth::toggle()` / `busctl`, `StatusEvent::Control` setzt `bt_busy`/`wifi_busy` zurück).
-4. [ ] Vorgegebene Desktop-Icons (Papierkorb, Eigene Dateien) über Einstellungen ein-/ausblendbar machen und weitere Beispiele hinzufügen (z. B. Persönlicher Ordner, Downloads, Dokumente, Laufwerke).
+4. [x] Vorgegebene Desktop-Icons (Papierkorb, Eigene Dateien) über Einstellungen ein-/ausblendbar machen und weitere Beispiele hinzufügen (`meridian-desktop-icons.json` + Live-Reload + Schalter unter *Schreibtisch & Bildschirmschoner* für Dateien, Papierkorb, Persönlicher Ordner, Downloads, Bilder, Musik, Laufwerke, Wechseldatenträger).
 5. [x] Night Shift im Kontrollzentrum meldet immer „failed“ (`daily_tools.py` akzeptiert 2700–5500 K auch ohne Zeitplan und startet `gammastep` mit `-m wayland`).
-6. [ ] Meridian-Hintergrundbilder optisch deutlich verbessern (eigene Original-Artwork, kein Apple-Material).
+6. [x] Meridian-Hintergrundbilder optisch deutlich verbessern (eigene 2D-Mesh- + 6-Wellenbänder-Artwork für `meridian-day.jpg` & `meridian-night.jpg` mit AO-Schatten, Crest-Highlights und Micro-Dither, ohne Apple-Material).
 7. [x] Screenshot-Knopf tut nichts (Meridian `Print`/`S-Print`/`A-Print` -> `de screenshot`, `shot_preview.py` nutzt `/usr/bin/ricebowl-wayland-app`, GUI-Screenshot-Apps öffnen `--shot-ui`).
 8. [x] `Super_L` + Pfeiltasten (Window-Snap) öffnet ungewollt Spotlight / App Finder (`DEFAULT_SHORTCUTS["spotlight"]` auf `W-space`, gespeichertes `Super_L`/`Super_R` wird beim Laden migriert).
