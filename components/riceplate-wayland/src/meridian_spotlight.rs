@@ -641,7 +641,24 @@ pub struct LaunchpadState {
     pub page: usize,
     pub selected: usize, // index into `filtered`
     pub hovered: Option<usize>,
+    /// A tile being dragged towards the bottom drop zone ("keep in Dock").
+    pub drag: Option<LaunchpadDrag>,
 }
+
+/// Press-drag-release state of one Launchpad tile.
+#[derive(Debug, Clone, Copy)]
+pub struct LaunchpadDrag {
+    /// Index into `filtered`.
+    pub slot: usize,
+    pub origin: (f64, f64),
+    pub pos: (f64, f64),
+    pub moved: bool,
+}
+
+/// Movement in logical pixels before a press on a tile counts as a drag, not a click.
+const LAUNCHPAD_DRAG_THRESHOLD: f64 = 8.0;
+/// Height of the bottom strip that accepts a dropped tile.
+pub const LAUNCHPAD_DROP_ZONE: u32 = 84;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaunchpadHit {
@@ -659,9 +676,41 @@ impl LaunchpadState {
             page: 0,
             selected: 0,
             hovered: None,
+            drag: None,
         };
         st.clamp_indices();
         st
+    }
+
+    pub fn begin_drag(&mut self, slot: usize, pos: (f64, f64)) {
+        self.drag = Some(LaunchpadDrag {
+            slot,
+            origin: pos,
+            pos,
+            moved: false,
+        });
+    }
+
+    /// Follow the pointer; true when something visible changed.
+    pub fn move_drag(&mut self, pos: (f64, f64)) -> bool {
+        let Some(drag) = self.drag.as_mut() else {
+            return false;
+        };
+        drag.pos = pos;
+        if !drag.moved {
+            let moved = (pos.0 - drag.origin.0).abs() + (pos.1 - drag.origin.1).abs();
+            if moved < LAUNCHPAD_DRAG_THRESHOLD {
+                return false;
+            }
+            drag.moved = true;
+        }
+        true
+    }
+
+    pub fn over_drop_zone(&self) -> bool {
+        self.drag.is_some_and(|d| {
+            d.moved && d.pos.1 >= f64::from(self.height.saturating_sub(LAUNCHPAD_DROP_ZONE))
+        })
     }
 
     pub fn grid_dims(&self) -> (usize, usize) {
@@ -941,6 +990,59 @@ pub fn paint_launchpad(
         };
         raster::fill_rounded_rect(canvas, w, h, dx, dots_y, 8, 8, 4, color);
     }
+
+    // A dragged tile: drop zone at the bottom and the icon under the pointer.
+    if let Some(drag) = state.drag.filter(|d| d.moved) {
+        let over = state.over_drop_zone();
+        let zone_w = 320_u32.min(w.saturating_sub(48));
+        let zone_h = 52_u32;
+        let zone_x = w.saturating_sub(zone_w) / 2;
+        let zone_y = h.saturating_sub(LAUNCHPAD_DROP_ZONE - 16);
+        let fill = if over { accent } else { 0x6040_4a5e };
+        raster::fill_rounded_rect(canvas, w, h, zone_x, zone_y, zone_w, zone_h, 16, fill);
+        let msg = fit_text(
+            t(if over {
+                "Release to keep in Dock"
+            } else {
+                "Drag here to keep in Dock"
+            }),
+            zone_w.saturating_sub(24),
+            style,
+        );
+        let mw = rice_text_width(&msg, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            zone_x + zone_w.saturating_sub(mw) / 2,
+            zone_y + 18,
+            &msg,
+            0xffff_ffff,
+            style,
+        );
+        if let Some(app) = state.filtered.get(drag.slot).and_then(|&i| apps.get(i)) {
+            let app_id = app
+                .action
+                .strip_prefix("desktop:")
+                .unwrap_or(&app.action)
+                .trim_end_matches(".desktop");
+            let size = 54_u32;
+            let fx = (drag.pos.0.max(0.0) as u32).saturating_sub(size / 2);
+            let fy = (drag.pos.1.max(0.0) as u32).saturating_sub(size / 2);
+            draw_app_icon_or_badge(
+                canvas,
+                w,
+                h,
+                fx,
+                fy,
+                size,
+                app_id,
+                &app.name,
+                0xff3b_64b0,
+                style,
+            );
+        }
+    }
 }
 
 fn draw_search_glass(canvas: &mut [u8], w: u32, h: u32, x: u32, y: u32, color: u32) {
@@ -1104,6 +1206,23 @@ mod tests {
         assert_eq!(evaluate_math("rm -rf /"), None);
         assert_eq!(evaluate_math(&"(".repeat(30)), None);
         assert_eq!(evaluate_math(&"1+".repeat(40)), None);
+    }
+
+    #[test]
+    fn launchpad_tile_press_is_a_click_until_it_moves_and_drops_only_in_the_bottom_zone() {
+        let apps = demo_apps();
+        let mut st = LaunchpadState::new(1024, 768, &apps);
+        st.begin_drag(2, (100.0, 100.0));
+        assert!(
+            !st.move_drag((103.0, 102.0)),
+            "below the threshold stays a click"
+        );
+        assert!(!st.drag.expect("drag").moved);
+        assert!(st.move_drag((300.0, 300.0)));
+        assert!(!st.over_drop_zone());
+        assert!(st.move_drag((500.0, 740.0)));
+        assert!(st.over_drop_zone());
+        assert!(LaunchpadState::new(1024, 768, &apps).drag.is_none());
     }
 
     #[test]

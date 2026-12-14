@@ -1082,6 +1082,8 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Action", "Aktion"),
     ("RicePlate panel on monitor {}", "RicePlate-Leiste auf Bildschirm {}"),
     ("Keep in Dock", "Im Dock behalten"),
+    ("Drag here to keep in Dock", "Hierher ziehen, um im Dock zu behalten"),
+    ("Release to keep in Dock", "Loslassen, um im Dock zu behalten"),
     ("Remove from Dock", "Aus dem Dock entfernen"),
     ("Show in File Manager", "Im Dateimanager anzeigen"),
     ("Quit", "Beenden"),

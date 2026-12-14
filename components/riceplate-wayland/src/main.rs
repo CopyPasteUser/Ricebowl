@@ -6395,13 +6395,7 @@ impl RicePlate {
                     }
                 }
             }
-            MenuAction::KeepInDock(pin) => {
-                if !self.dock_pins.contains(&pin) && self.dock_pins.len() < meridian_dock::MAX_PINS
-                {
-                    self.dock_pins.push(pin);
-                    let _ = meridian_dock::save_pins(&self.dock_pins);
-                }
-            }
+            MenuAction::KeepInDock(pin) => self.keep_in_dock(pin),
             MenuAction::RemoveFromDock(pin) => {
                 self.dock_pins.retain(|p| p != &pin);
                 let _ = meridian_dock::save_pins(&self.dock_pins);
@@ -7915,6 +7909,14 @@ impl RicePlate {
                     self.open_recent_document(&uri, qh);
                 }
             }
+        }
+    }
+
+    /// Pin an app to the Dock (no duplicates, bounded), persisting the list.
+    fn keep_in_dock(&mut self, pin: String) {
+        if !self.dock_pins.contains(&pin) && self.dock_pins.len() < meridian_dock::MAX_PINS {
+            self.dock_pins.push(pin);
+            let _ = meridian_dock::save_pins(&self.dock_pins);
         }
     }
 
@@ -26851,6 +26853,14 @@ impl RicePlate {
                     .and_then(|lp| lp.state.hit(event.position.0, event.position.1));
                 match event.kind {
                     PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if self
+                            .launchpad
+                            .as_mut()
+                            .is_some_and(|lp| lp.state.move_drag(event.position))
+                        {
+                            self.redraw_launchpad();
+                            continue;
+                        }
                         if let Some(lp) = self.launchpad.as_mut() {
                             let hov = match hit {
                                 Some(meridian_spotlight::LaunchpadHit::Tile(slot)) => Some(slot),
@@ -26884,10 +26894,11 @@ impl RicePlate {
                         button: BTN_LEFT, ..
                     } => match hit {
                         Some(meridian_spotlight::LaunchpadHit::Tile(slot)) => {
+                            // Click or drag is decided on release.
                             if let Some(lp) = self.launchpad.as_mut() {
                                 lp.state.selected = slot;
+                                lp.state.begin_drag(slot, event.position);
                             }
-                            self.activate_launchpad_selected();
                         }
                         Some(meridian_spotlight::LaunchpadHit::Dot(page)) => {
                             if let Some(lp) = self.launchpad.as_mut() {
@@ -26897,6 +26908,36 @@ impl RicePlate {
                         }
                         None => self.close_launchpad(),
                     },
+                    PointerEventKind::Release {
+                        button: BTN_LEFT, ..
+                    } => {
+                        let drag = self.launchpad.as_mut().and_then(|lp| lp.state.drag.take());
+                        if let Some(drag) = drag {
+                            if !drag.moved {
+                                self.activate_launchpad_selected();
+                            } else {
+                                let dropped = self.launchpad.as_ref().is_some_and(|lp| {
+                                    drag.pos.1
+                                        >= f64::from(lp.state.height)
+                                            - f64::from(meridian_spotlight::LAUNCHPAD_DROP_ZONE)
+                                });
+                                let pin = self
+                                    .launchpad
+                                    .as_ref()
+                                    .and_then(|lp| lp.state.filtered.get(drag.slot).copied())
+                                    .and_then(|i| self.dock_apps.get(i))
+                                    .map(|app| app.action.clone());
+                                match (dropped, pin) {
+                                    (true, Some(pin)) => {
+                                        self.keep_in_dock(pin);
+                                        self.close_launchpad();
+                                        self.redraw_meridian_dock(qh);
+                                    }
+                                    _ => self.redraw_launchpad(),
+                                }
+                            }
+                        }
+                    }
                     _ => {}
                 }
                 continue;
