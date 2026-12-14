@@ -28,6 +28,15 @@ pub enum DrawerHit {
     DismissActive(usize),
 }
 
+const GROUP_HEADER_H: u32 = 20;
+
+/// One drawn row of the active list: a group heading or a notice card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Row {
+    Header { app: String, count: usize, y: u32 },
+    Card { idx: usize, y: u32 },
+}
+
 #[derive(Debug, Clone)]
 pub struct NotifCenterState {
     pub width: u32,
@@ -76,9 +85,50 @@ impl NotifCenterState {
         (self.width - 126, 46, 112, 26)
     }
 
-    fn dismiss_rect(&self, active_idx: usize) -> (u32, u32, u32, u32) {
-        let y = HEADER_H + 10 + active_idx as u32 * (CARD_H + CARD_GAP);
-        (self.width - 36, y + 8, 16, 16)
+    fn dismiss_rect(&self, active_idx: usize) -> Option<(u32, u32, u32, u32)> {
+        self.layout().into_iter().find_map(|row| match row {
+            Row::Card { idx, y } if idx == active_idx => Some((self.width - 36, y + 8, 16, 16)),
+            _ => None,
+        })
+    }
+
+    /// Active notices grouped by app (first appearance order), a heading above every group
+    /// of two or more. Returns what fits; the same list drives painting and hit testing.
+    fn layout(&self) -> Vec<Row> {
+        let mut order: Vec<(String, Vec<usize>)> = Vec::new();
+        for (idx, notice) in self.active.iter().enumerate() {
+            match order.iter_mut().find(|(app, _)| *app == notice.app_name) {
+                Some((_, members)) => members.push(idx),
+                None => order.push((notice.app_name.clone(), vec![idx])),
+            }
+        }
+        let mut rows = Vec::new();
+        let mut y = HEADER_H + 10 + if self.dnd_error.is_some() { 20 } else { 0 };
+        let mut cards = 0;
+        'groups: for (app, members) in order {
+            let heading = members.len() >= 2;
+            let needed = if heading { GROUP_HEADER_H } else { 0 } + CARD_H;
+            if cards >= MAX_VISIBLE_CARDS || y + needed > self.height.saturating_sub(12) {
+                break;
+            }
+            if heading {
+                rows.push(Row::Header {
+                    app,
+                    count: members.len(),
+                    y,
+                });
+                y += GROUP_HEADER_H;
+            }
+            for idx in members {
+                if cards >= MAX_VISIBLE_CARDS || y + CARD_H > self.height.saturating_sub(12) {
+                    break 'groups;
+                }
+                rows.push(Row::Card { idx, y });
+                y += CARD_H + CARD_GAP;
+                cards += 1;
+            }
+        }
+        rows
     }
 
     pub fn hit(&self, x: f64, y: f64) -> Option<DrawerHit> {
@@ -98,9 +148,14 @@ impl NotifCenterState {
         if rect_contains(self.clear_rect(), px, py) && !self.active.is_empty() {
             return Some(DrawerHit::ClearAll);
         }
-        for i in 0..self.active.len().min(MAX_VISIBLE_CARDS) {
-            if rect_contains(self.dismiss_rect(i), px, py) {
-                return Some(DrawerHit::DismissActive(i));
+        for row in self.layout() {
+            if let Row::Card { idx, .. } = row {
+                if self
+                    .dismiss_rect(idx)
+                    .is_some_and(|r| rect_contains(r, px, py))
+                {
+                    return Some(DrawerHit::DismissActive(idx));
+                }
             }
         }
         None
@@ -237,47 +292,68 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
         y += 20;
     }
 
-    for (idx, notice) in state.active.iter().take(MAX_VISIBLE_CARDS).enumerate() {
-        if y + CARD_H > h.saturating_sub(12) {
-            break;
+    for row in state.layout() {
+        match row {
+            Row::Header { app, count, y: hy } => {
+                let name = if app.is_empty() {
+                    t("Notifications")
+                } else {
+                    app.as_str()
+                };
+                let label = format!("{name} · {count}");
+                draw_rice_text(
+                    canvas,
+                    w,
+                    h,
+                    16,
+                    hy + 2,
+                    &fit_text(&label, w.saturating_sub(32), style),
+                    muted,
+                    style,
+                );
+                y = hy + GROUP_HEADER_H;
+            }
+            Row::Card { idx, y: cy } => {
+                draw_notice_card(
+                    canvas,
+                    w,
+                    h,
+                    14,
+                    cy,
+                    w - 28,
+                    CARD_H,
+                    &state.active[idx],
+                    true,
+                    card,
+                    border,
+                    ink,
+                    muted,
+                    pill,
+                    style,
+                );
+                if let Some((bx, by, bw, bh)) = state.dismiss_rect(idx) {
+                    let b_hl = state.hovered == Some(DrawerHit::DismissActive(idx));
+                    raster::fill_rounded_rect(
+                        canvas,
+                        w,
+                        h,
+                        bx,
+                        by,
+                        bw,
+                        bh,
+                        8,
+                        if b_hl { accent } else { pill },
+                    );
+                    let x_ink = if b_hl { 0xffff_ffff } else { muted };
+                    for i in 0..5_u32 {
+                        raster::fill_rect(canvas, w, h, bx + 5 + i, by + 5 + i, 2, 1, x_ink);
+                        raster::fill_rect(canvas, w, h, bx + 9 - i, by + 5 + i, 2, 1, x_ink);
+                    }
+                }
+                y = cy + CARD_H + CARD_GAP;
+                drawn += 1;
+            }
         }
-        draw_notice_card(
-            canvas,
-            w,
-            h,
-            14,
-            y,
-            w - 28,
-            CARD_H,
-            notice,
-            true,
-            card,
-            border,
-            ink,
-            muted,
-            pill,
-            style,
-        );
-        let (bx, by, bw, bh) = state.dismiss_rect(idx);
-        let b_hl = state.hovered == Some(DrawerHit::DismissActive(idx));
-        raster::fill_rounded_rect(
-            canvas,
-            w,
-            h,
-            bx,
-            by,
-            bw,
-            bh,
-            8,
-            if b_hl { accent } else { pill },
-        );
-        let x_ink = if b_hl { 0xffff_ffff } else { muted };
-        for i in 0..5_u32 {
-            raster::fill_rect(canvas, w, h, bx + 5 + i, by + 5 + i, 2, 1, x_ink);
-            raster::fill_rect(canvas, w, h, bx + 9 - i, by + 5 + i, 2, 1, x_ink);
-        }
-        y += CARD_H + CARD_GAP;
-        drawn += 1;
     }
 
     if !state.history.is_empty() && drawn < MAX_VISIBLE_CARDS && y + 24 < h {
@@ -457,5 +533,57 @@ mod tests {
         assert!(st.active.is_empty());
         assert!(st.history.is_empty());
         assert!(st.owner_pid.is_none());
+    }
+
+    fn notice(id: u32, app: &str) -> ricepop::Notice {
+        ricepop::Notice {
+            id,
+            summary: format!("n{id}"),
+            body: String::new(),
+            app_name: app.into(),
+            urgency: "normal".into(),
+            actions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn same_app_notices_are_grouped_under_one_heading_and_dismiss_hits_follow_the_cards() {
+        let style = recipe::load("meridian").expect("meridian");
+        let mut st = NotifCenterState::new(744);
+        st.active = vec![notice(1, "Mail"), notice(2, "Chat"), notice(3, "Mail")];
+        let rows = st.layout();
+        // Mail (two) first with a heading, then the single Chat card without one.
+        assert!(matches!(&rows[0], Row::Header { app, count: 2, .. } if app == "Mail"));
+        assert!(matches!(rows[1], Row::Card { idx: 0, .. }));
+        assert!(matches!(rows[2], Row::Card { idx: 2, .. }));
+        assert!(matches!(rows[3], Row::Card { idx: 1, .. }));
+        assert_eq!(rows.len(), 4);
+        let (bx, by, _, _) = st.dismiss_rect(1).expect("chat card visible");
+        assert_eq!(
+            st.hit(f64::from(bx + 4), f64::from(by + 4)),
+            Some(DrawerHit::DismissActive(1))
+        );
+        let (bx, by, _, _) = st.dismiss_rect(2).expect("second mail card visible");
+        assert_eq!(
+            st.hit(f64::from(bx + 4), f64::from(by + 4)),
+            Some(DrawerHit::DismissActive(2))
+        );
+        let mut canvas = vec![0_u8; (DRAWER_WIDTH * 744 * 4) as usize];
+        paint(&mut canvas, &st, &style);
+        assert!(canvas.iter().any(|&b| b != 0));
+    }
+
+    #[test]
+    fn grouping_never_shows_more_than_the_card_limit() {
+        let mut st = NotifCenterState::new(2000);
+        st.active = (0..20)
+            .map(|i| notice(i, if i % 2 == 0 { "A" } else { "B" }))
+            .collect();
+        let cards = st
+            .layout()
+            .iter()
+            .filter(|row| matches!(row, Row::Card { .. }))
+            .count();
+        assert_eq!(cards, MAX_VISIBLE_CARDS);
     }
 }
