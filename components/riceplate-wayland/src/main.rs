@@ -2802,6 +2802,9 @@ struct MeridianLaunchpadLayer {
     configured: bool,
     state: meridian_spotlight::LaunchpadState,
     fade: anim::Tween,
+    /// Page last painted, and the page-turn slide in flight (previous page, direction, tween).
+    shown_page: usize,
+    page_slide: Option<(usize, i8, anim::Tween)>,
 }
 
 struct MeridianNotifDrawerLayer {
@@ -8035,6 +8038,8 @@ impl RicePlate {
             surface,
             pool: None,
             configured: false,
+            shown_page: state.page,
+            page_slide: None,
             state,
             fade: anim::Tween::new(
                 Instant::now(),
@@ -8048,7 +8053,10 @@ impl RicePlate {
     /// Whether Spotlight or Launchpad is still fading in (the only reason to wake per frame).
     fn overlay_fading(&self, now: Instant) -> bool {
         self.spotlight.as_ref().is_some_and(|l| l.fade.active(now))
-            || self.launchpad.as_ref().is_some_and(|l| l.fade.active(now))
+            || self
+                .launchpad
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now) || l.page_slide.is_some())
             || self
                 .control_center
                 .as_ref()
@@ -8085,10 +8093,57 @@ impl RicePlate {
         ) else {
             return;
         };
+        let flipped = (lp.state.page != lp.shown_page).then(|| {
+            let dir = if lp.state.page > lp.shown_page { 1 } else { -1 };
+            (lp.shown_page, dir)
+        });
+        lp.shown_page = lp.state.page;
         raster::with_paint_scale(plan.scale120, || {
             meridian_spotlight::paint_launchpad(canvas, &lp.state, &self.dock_apps, &self.recipe);
         });
-        anim::scale_alpha(canvas, lp.fade.fade(Instant::now()));
+        // The first visit of a page loads its icons (slow); time the slide from after that
+        // paint so the turn is not already over when it is shown.
+        let now = Instant::now();
+        if let Some((from, dir)) = flipped {
+            lp.page_slide = Some((
+                from,
+                dir,
+                anim::Tween::new(now, anim::SLIDE, self.recipe.look.reduce_motion),
+            ));
+        }
+        if let Some((from, dir, tween)) = lp.page_slide {
+            if tween.progress(now) >= 1.0 {
+                lp.page_slide = None;
+            } else {
+                let mut old_state = lp.state.clone();
+                old_state.page = from;
+                old_state.hovered = None;
+                let mut old = vec![0_u8; canvas.len()];
+                raster::with_paint_scale(plan.scale120, || {
+                    meridian_spotlight::paint_launchpad(
+                        &mut old,
+                        &old_state,
+                        &self.dock_apps,
+                        &self.recipe,
+                    );
+                });
+                let ratio = plan.buffer.0 as f32 / width.max(1) as f32;
+                let band = (
+                    (84.0 * ratio) as usize,
+                    (height.saturating_sub(104) as f32 * ratio) as usize,
+                );
+                anim::slide_pages(
+                    canvas,
+                    &old,
+                    plan.buffer.0 as usize,
+                    plan.buffer.1 as usize,
+                    band,
+                    dir,
+                    anim::ease_out_cubic(tween.progress(now)),
+                );
+            }
+        }
+        anim::scale_alpha(canvas, lp.fade.fade(now));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {

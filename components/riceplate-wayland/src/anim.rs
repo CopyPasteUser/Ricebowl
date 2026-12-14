@@ -141,6 +141,43 @@ impl Slide {
     }
 }
 
+/// Page-turn slide of a paged grid: rewrite rows `top..bottom` of `new` so that the page it
+/// holds slides in over `old` (the previous page). `dir` 1: the new page enters from the right
+/// (content moves left), -1: from the left. `p` is the eased progress `0.0..=1.0`.
+pub fn slide_pages(
+    new: &mut [u8],
+    old: &[u8],
+    width: usize,
+    height: usize,
+    (top, bottom): (usize, usize),
+    dir: i8,
+    p: f32,
+) {
+    if new.len() < width * height * 4 || old.len() < new.len() || width == 0 {
+        return;
+    }
+    let shift = ((width as f32) * p.clamp(0.0, 1.0)).round() as usize;
+    if shift == 0 || shift >= width {
+        return;
+    }
+    let stride = width * 4;
+    let bottom = bottom.min(height);
+    for y in top.min(bottom)..bottom {
+        let row = &mut new[y * stride..(y + 1) * stride];
+        let old_row = &old[y * stride..(y + 1) * stride];
+        let fresh = row.to_vec();
+        if dir >= 0 {
+            let split = (width - shift) * 4;
+            row[..split].copy_from_slice(&old_row[shift * 4..]);
+            row[split..].copy_from_slice(&fresh[..shift * 4]);
+        } else {
+            let split = shift * 4;
+            row[..split].copy_from_slice(&fresh[(width - shift) * 4..]);
+            row[split..].copy_from_slice(&old_row[..(width - shift) * 4]);
+        }
+    }
+}
+
 /// Move the painted rows/columns towards a screen edge by `offset` buffer pixels, leaving
 /// transparent pixels behind (the Dock sliding out of view). `edge`: 0 bottom, 1 left, 2 right.
 pub fn slide_canvas(canvas: &mut [u8], width: usize, height: usize, edge: u8, offset: usize) {
@@ -264,5 +301,28 @@ mod tests {
         let mut r: Vec<u8> = vec![7; 4 * 4 * 4];
         slide_canvas(&mut r, 4, 4, 2, 4);
         assert!(r.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn page_slide_moves_old_page_out_and_new_page_in() {
+        // 4 px wide, 1 row: old page all 1s, new page all 2s.
+        let (w, h) = (4_usize, 1_usize);
+        let old = vec![1_u8; w * h * 4];
+        let mut new = vec![2_u8; w * h * 4];
+        slide_pages(&mut new, &old, w, h, (0, 1), 1, 0.5);
+        // Forward: old page on the left half, new page entering on the right half.
+        assert_eq!(&new[..8], &[1; 8]);
+        assert_eq!(&new[8..], &[2; 8]);
+        let mut new = vec![2_u8; w * h * 4];
+        slide_pages(&mut new, &old, w, h, (0, 1), -1, 0.5);
+        assert_eq!(&new[..8], &[2; 8]);
+        assert_eq!(&new[8..], &[1; 8]);
+        // Progress 0 and 1 leave the finished page untouched; rows outside the band stay.
+        let mut new = vec![2_u8; w * 2 * 4];
+        let old2 = vec![1_u8; w * 2 * 4];
+        slide_pages(&mut new, &old2, w, 2, (1, 2), 1, 0.25);
+        assert_eq!(&new[..16], &[2; 16]);
+        slide_pages(&mut new, &old2, w, 2, (0, 2), 1, 1.0);
+        assert_eq!(&new[..16], &[2; 16]);
     }
 }
