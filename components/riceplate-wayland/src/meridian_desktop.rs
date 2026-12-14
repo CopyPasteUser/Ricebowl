@@ -461,7 +461,7 @@ pub fn paint_drive_icon(
             width.saturating_sub(8),
             height.saturating_sub(8),
             10,
-            (accent & 0x00ff_ffff) | 0x7000_0000,
+            premultiplied(accent, 0x70),
         );
     } else if hovered {
         raster::fill_rounded_rect(
@@ -473,7 +473,7 @@ pub fn paint_drive_icon(
             width.saturating_sub(8),
             height.saturating_sub(8),
             10,
-            0x36ff_ffff,
+            0x3636_3636,
         );
     }
     // Geometric external-drive icon centred in upper 56px
@@ -560,6 +560,12 @@ fn fit_text(text: &str, max_width: u32, style: &PanelStyle) -> String {
     } else {
         format!("{out}...")
     }
+}
+
+/// Opaque-RGB `rgb` at `alpha`, premultiplied as the buffer expects (fill_* overwrite pixels).
+fn premultiplied(rgb: u32, alpha: u32) -> u32 {
+    let ch = |shift: u32| (((rgb >> shift) & 0xff) * alpha + 127) / 255;
+    (alpha << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)
 }
 
 #[cfg(test)]

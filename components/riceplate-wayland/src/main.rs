@@ -294,6 +294,8 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::{
 };
 
 /// Wait after a bare Super press before Spotlight opens, so Super+key shortcuts can cancel it.
+/// How long a Dock tile fades after it is dropped off the Dock.
+const DOCK_REMOVE_FADE: Duration = Duration::from_millis(160);
 const SUPER_TAP_SETTLE: Duration = Duration::from_millis(220);
 
 const MAX_WIDTH: u32 = 16384;
@@ -1427,6 +1429,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         super_tap_deadline: None,
         dock_pressed: None,
         dock_drag: None,
+        dock_remove_fade: None,
         dock_focused_entry: None,
         dock_launching: std::collections::HashMap::new(),
         dock_menu: None,
@@ -2011,6 +2014,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.overlay_fading(Instant::now()).then_some(anim::FRAME),
             (app.dock_slide_animating(Instant::now()) || app.dock_slide_collapse)
                 .then_some(anim::FRAME),
+            app.dock_remove_fade.map(|_| anim::FRAME),
             app.super_tap_deadline
                 .map(|at| at.saturating_duration_since(Instant::now())),
             app.clipboard
@@ -2041,6 +2045,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.apply_meridian_scheme(portal, &qh);
         }
         app.dock_slide_tick(&qh);
+        app.dock_remove_fade_tick(&qh);
         if app
             .super_tap_deadline
             .is_some_and(|at| Instant::now() >= at)
@@ -3115,6 +3120,8 @@ struct RicePlate {
     super_tap_deadline: Option<Instant>,
     dock_pressed: Option<usize>,
     dock_drag: Option<meridian_dock::DockDrag>,
+    /// A Dock tile dropped off the Dock fades out for `DOCK_REMOVE_FADE` before it is unpinned.
+    dock_remove_fade: Option<(usize, Instant)>,
     dock_focused_entry: Option<usize>,
     dock_launching: std::collections::HashMap<String, Instant>,
     dock_menu: Option<MeridianDockMenuLayer>,
@@ -6117,6 +6124,21 @@ impl RicePlate {
     }
 
     /// Per loop turn: repaint while sliding, collapse once a hide has finished.
+    /// Advance the fade of a Dock tile that was dropped off the Dock; unpin it when it is gone.
+    fn dock_remove_fade_tick(&mut self, qh: &QueueHandle<Self>) {
+        let Some((pin_index, started)) = self.dock_remove_fade else {
+            return;
+        };
+        if started.elapsed() >= DOCK_REMOVE_FADE {
+            self.dock_remove_fade = None;
+            if pin_index < self.dock_pins.len() {
+                self.dock_pins.remove(pin_index);
+            }
+            let _ = meridian_dock::save_pins(&self.dock_pins);
+        }
+        self.redraw_meridian_dock(qh);
+    }
+
     fn dock_slide_tick(&mut self, qh: &QueueHandle<Self>) {
         let now = Instant::now();
         let Some(extra_idx) = self.meridian_dock_bar_index() else {
@@ -18077,11 +18099,19 @@ impl RicePlate {
                 self.dock_mag.pointer(),
                 dock_spacing,
             );
+            // (pin index, tile alpha): dimmed while dragged off the Dock, fading once dropped.
             let drag_out = self
                 .dock_drag
                 .as_ref()
                 .filter(|d| d.moved && d.out_of_dock)
-                .map(|d| d.pin_index);
+                .map(|d| (d.pin_index, 0x66_u8))
+                .or_else(|| {
+                    self.dock_remove_fade.map(|(index, started)| {
+                        let t = (started.elapsed().as_secs_f32() / DOCK_REMOVE_FADE.as_secs_f32())
+                            .clamp(0.0, 1.0);
+                        (index, (f32::from(0x66_u8) * (1.0 - t)) as u8)
+                    })
+                });
             // "Reduce motion": the launching dot stays, the bounce does not.
             let bounce_phase = if self.recipe.look.reduce_motion {
                 0.0
@@ -28404,7 +28434,15 @@ impl RicePlate {
                             if let Some(drag) = self.dock_drag.take() {
                                 if drag.moved {
                                     if drag.out_of_dock && drag.pin_index < self.dock_pins.len() {
-                                        self.dock_pins.remove(drag.pin_index);
+                                        if self.recipe.look.reduce_motion {
+                                            self.dock_pins.remove(drag.pin_index);
+                                        } else {
+                                            // Plain fade, then the tile is unpinned (see the tick).
+                                            self.dock_remove_fade =
+                                                Some((drag.pin_index, Instant::now()));
+                                            self.redraw_meridian_dock(qh);
+                                            continue;
+                                        }
                                     }
                                     let _ = meridian_dock::save_pins(&self.dock_pins);
                                     self.redraw_meridian_dock(qh);

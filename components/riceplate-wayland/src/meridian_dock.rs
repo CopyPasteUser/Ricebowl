@@ -1281,7 +1281,7 @@ pub fn paint_dock(
     layout: &DockLayout,
     entries: &[DockEntry],
     focused_entry: Option<usize>,
-    dragging_out_pin: Option<usize>,
+    dragging_out_pin: Option<(usize, u8)>,
     bounce_phase: f64,
 ) {
     canvas.fill(0);
@@ -1342,8 +1342,17 @@ pub fn paint_dock(
                 premultiply(rgb, alpha)
             },
         );
-        // Subtle 1 px top specular glass highlight inside the dock pill.
+        // Subtle 1 px top specular glass highlight inside the dock pill: the glass colour
+        // mixed toward white at the glass alpha (fill_rect overwrites, and the buffer is
+        // premultiplied, so a bare translucent white would render as solid white).
         if p.w > r * 2 + 4 {
+            let (rgb, alpha) = style
+                .look
+                .dock_glass(dock_bg, if dark_mode { 0xd8 } else { 0xd4 });
+            let lift = |c: u32| c + (255 - c) * if dark_mode { 22 } else { 55 } / 255;
+            let lit = (lift((rgb >> 16) & 0xff) << 16)
+                | (lift((rgb >> 8) & 0xff) << 8)
+                | lift(rgb & 0xff);
             raster::fill_rect(
                 canvas,
                 width,
@@ -1352,11 +1361,7 @@ pub fn paint_dock(
                 p.y + 1,
                 p.w.saturating_sub(r * 2),
                 1,
-                if dark_mode {
-                    0x2a_ff_ff_ff
-                } else {
-                    0x66_ff_ff_ff
-                },
+                premultiply(lit, alpha),
             );
         }
     }
@@ -1406,8 +1411,12 @@ pub fn paint_dock(
                         DockPosition::Right => rect.x = rect.x.saturating_sub(lift),
                     }
                 }
-                let faded = app.pin_index.is_some() && app.pin_index == dragging_out_pin;
-                let tile_alpha = if faded { 0x66 } else { 0xff };
+                let faded =
+                    matches!(dragging_out_pin, Some((pin, _)) if app.pin_index == Some(pin));
+                let tile_alpha = match dragging_out_pin {
+                    Some((pin, alpha)) if app.pin_index == Some(pin) => alpha,
+                    _ => 0xff,
+                };
                 let tr = tile_r.min(rect.w / 2).min(rect.h / 2);
 
                 // Fetch Dock icons at a single fixed high-res cache size (96 px) so

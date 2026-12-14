@@ -483,19 +483,6 @@ pub fn paint_mission_control(canvas: &mut [u8], state: &MissionControlState, sty
 
     // Top Spaces strip band
     raster::fill_rect(canvas, w, h, 0, 0, w, 86, 0xe81e_2430);
-    let header = t("Mission Control");
-    let hw = rice_text_width(header, style);
-    draw_rice_text(
-        canvas,
-        w,
-        h,
-        w.saturating_sub(hw) / 2,
-        12,
-        header,
-        0xffe8_edf6,
-        style,
-    );
-
     let (pills, add_rect, rem_rect) = state.space_rects();
     for (i, &(rx, ry, rw, rh)) in pills.iter().enumerate() {
         let active = i == state.active_space;
@@ -648,7 +635,7 @@ pub fn paint_mission_control(canvas: &mut [u8], state: &MissionControlState, sty
         w,
         h,
         w.saturating_sub(hint_w) / 2,
-        h.saturating_sub(24),
+        h.saturating_sub(104),
         hint,
         0xffb8_c2d4,
         style,
