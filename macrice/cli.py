@@ -85,7 +85,7 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "night-shift", "night-shift-toggle", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "drive-watch", "drive-eject", "computer", "keyboard", "helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "computer", "keyboard", "helper"))
     de.add_argument("--drive-path", metavar="OBJECT_PATH",
                     help="de drive-eject: udisks2 block device object path to unmount and eject")
     de.add_argument("--helper-id", metavar="ID",
@@ -312,8 +312,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--shot-mode, --monitor and --clipboard only apply to de shot")
             if args.action != "helper" and args.helper_id is not None:
                 raise ValueError("--helper-id only applies to de helper")
-            if args.action != "share-nearby" and args.share_path:
-                raise ValueError("--share-path only applies to de share-nearby")
+            if args.action not in ("share-nearby", "screenshot-preview") and args.share_path:
+                raise ValueError("--share-path only applies to de share-nearby and de screenshot-preview")
             if args.action != "screenshot" and (args.shot_ui or args.shot_timer):
                 raise ValueError("--shot-ui and --shot-timer only apply to de screenshot")
             if args.action != "screenshot" and args.window:
@@ -1110,6 +1110,11 @@ def main(argv: list[str] | None = None) -> int:
                 ok, message = udisks_watch.eject_by_path(args.drive_path)
                 print(message, file=sys.stdout if ok else sys.stderr)
                 return 0 if ok else 2
+            if args.action == "screenshot-preview":
+                if len(args.share_path) != 1 or not Path(args.share_path[0]).is_absolute():
+                    raise ValueError("de screenshot-preview requires one absolute --share-path FILE")
+                from .de import shot_preview
+                return shot_preview.show(Path(args.share_path[0]))
             if args.action in ("screenshot", "drive-watch", "computer"):
                 if args.nested or args.recipe or args.panel != "waybar" or args.json or args.output:
                     raise ValueError(f"de {args.action} takes no other options")

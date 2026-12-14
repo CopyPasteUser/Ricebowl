@@ -338,8 +338,13 @@ def take_screenshot(*, window: bool = False, environ: dict[str, str] | None = No
         body += "\n" + session_text.tr(
             "Also copied to the clipboard." if copied else
             "Not copied to the clipboard (wl-clipboard missing or error).", environ)
-    balloon(session_text.tr("Screenshot saved", environ), body, open_file=target,
-            icon=str(target) if thumbnail else "camera-photo")
+    # The real session shows the picture itself in the corner; the notification is the fallback
+    # (no layer shell, preview switched off, or a caller-supplied test environment).
+    from . import shot_preview
+    if not (thumbnail and environ is None and shot_preview.available()
+            and shot_preview.spawn(target)):
+        balloon(session_text.tr("Screenshot saved", environ), body, open_file=target,
+                icon=str(target) if thumbnail else "camera-photo")
     _screenshot_sound(environ)
     print(f"RiceBowl: screenshot {report['path']} ({report['width']}x{report['height']})",
           file=sys.stderr)
