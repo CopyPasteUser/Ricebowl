@@ -77,6 +77,105 @@ pub fn scale_alpha(canvas: &mut [u8], alpha: f32) {
     }
 }
 
+/// Slide-in/out progress of the auto-hiding Dock: 1.0 fully shown, 0.0 fully hidden.
+/// Re-targeting mid-flight starts from the current value, so an interrupted hide
+/// turns around smoothly instead of jumping.
+#[derive(Debug, Clone, Copy)]
+pub struct Slide {
+    from: f32,
+    to: f32,
+    start: Instant,
+    duration: Duration,
+}
+
+pub const SLIDE: Duration = Duration::from_millis(220);
+
+impl Slide {
+    pub fn at(value: f32) -> Self {
+        Self {
+            from: value,
+            to: value,
+            start: Instant::now(),
+            duration: SLIDE,
+        }
+    }
+
+    pub fn snap(&mut self, value: f32) {
+        *self = Self::at(value);
+    }
+
+    pub fn retarget(&mut self, now: Instant, to: f32, reduce_motion: bool) {
+        if (self.to - to).abs() < f32::EPSILON {
+            return;
+        }
+        if reduce_motion {
+            self.snap(to);
+            return;
+        }
+        self.from = self.value(now);
+        self.to = to;
+        self.start = now;
+    }
+
+    fn progress(&self, now: Instant) -> f32 {
+        (now.saturating_duration_since(self.start).as_secs_f32() / self.duration.as_secs_f32())
+            .clamp(0.0, 1.0)
+    }
+
+    pub fn value(&self, now: Instant) -> f32 {
+        let p = self.progress(now);
+        let eased = if self.to >= self.from {
+            ease_out_cubic(p)
+        } else {
+            ease_in_out(p)
+        };
+        self.from + (self.to - self.from) * eased
+    }
+
+    pub fn active(&self, now: Instant) -> bool {
+        self.progress(now) < 1.0 && (self.to - self.from).abs() > f32::EPSILON
+    }
+
+    pub fn target(&self) -> f32 {
+        self.to
+    }
+}
+
+/// Move the painted rows/columns towards a screen edge by `offset` buffer pixels, leaving
+/// transparent pixels behind (the Dock sliding out of view). `edge`: 0 bottom, 1 left, 2 right.
+pub fn slide_canvas(canvas: &mut [u8], width: usize, height: usize, edge: u8, offset: usize) {
+    if offset == 0 || canvas.len() < width * height * 4 {
+        return;
+    }
+    let stride = width * 4;
+    match edge {
+        0 => {
+            if offset >= height {
+                canvas[..stride * height].fill(0);
+                return;
+            }
+            canvas.copy_within(0..stride * (height - offset), stride * offset);
+            canvas[..stride * offset].fill(0);
+        }
+        _ => {
+            if offset >= width {
+                canvas[..stride * height].fill(0);
+                return;
+            }
+            let shift = offset * 4;
+            for row in canvas.chunks_exact_mut(stride).take(height) {
+                if edge == 1 {
+                    row.copy_within(shift.., 0);
+                    row[stride - shift..].fill(0);
+                } else {
+                    row.copy_within(..stride - shift, shift);
+                    row[..shift].fill(0);
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,5 +231,38 @@ mod tests {
         assert_eq!(px, [100, 50, 25, 127]);
         scale_alpha(&mut px, 0.0);
         assert_eq!(px, [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn slide_turns_around_from_where_it_is() {
+        let t0 = Instant::now();
+        let mut s = Slide::at(1.0);
+        s.retarget(t0, 0.0, false);
+        let mid = t0 + Duration::from_millis(110);
+        let v = s.value(mid);
+        assert!(v > 0.0 && v < 1.0);
+        s.retarget(mid, 1.0, false);
+        assert!((s.value(mid) - v).abs() < 1e-3, "no jump when reversing");
+        assert!(!s.active(mid + SLIDE));
+        assert_eq!(s.value(mid + SLIDE), 1.0);
+        let mut r = Slide::at(1.0);
+        r.retarget(t0, 0.0, true);
+        assert_eq!(r.value(t0), 0.0);
+        assert!(!r.active(t0));
+    }
+
+    #[test]
+    fn slide_canvas_moves_pixels_towards_the_edge() {
+        let mut c: Vec<u8> = (0..4 * 4 * 4).map(|i| (i / 4 + 1) as u8).collect();
+        slide_canvas(&mut c, 4, 4, 0, 1);
+        assert_eq!(&c[..16], &[0u8; 16]);
+        assert_eq!(c[16], 1);
+        let mut l: Vec<u8> = vec![7; 4 * 4 * 4];
+        slide_canvas(&mut l, 4, 4, 1, 2);
+        assert_eq!(&l[0..8], &[7u8; 8]);
+        assert_eq!(&l[8..16], &[0u8; 8]);
+        let mut r: Vec<u8> = vec![7; 4 * 4 * 4];
+        slide_canvas(&mut r, 4, 4, 2, 4);
+        assert!(r.iter().all(|b| *b == 0));
     }
 }

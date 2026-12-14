@@ -1417,6 +1417,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         dock_pins,
         dock_pointer: None,
         dock_mag: meridian_dock::MagState::default(),
+        dock_slide: anim::Slide::at(1.0),
+        dock_slide_collapse: false,
         dock_pressed: None,
         dock_drag: None,
         dock_focused_entry: None,
@@ -2001,6 +2003,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             (!app.dock_launching.is_empty()).then_some(Duration::from_millis(100)),
             // One wake-up per frame only while Spotlight or Launchpad fades in; idle = none.
             app.overlay_fading(Instant::now()).then_some(anim::FRAME),
+            (app.dock_slide_animating(Instant::now()) || app.dock_slide_collapse)
+                .then_some(anim::FRAME),
             app.clipboard
                 .paste_pending()
                 .then_some(Duration::from_millis(16)),
@@ -2028,6 +2032,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let portal = app.portal_scheme;
             app.apply_meridian_scheme(portal, &qh);
         }
+        app.dock_slide_tick(&qh);
         if app.overlay_fading(Instant::now()) {
             app.redraw_spotlight();
             app.redraw_launchpad();
@@ -3088,6 +3093,9 @@ struct RicePlate {
     dock_pointer: Option<(f64, f64)>,
     /// Smoothed Dock pointer/magnification envelope (S3).
     dock_mag: meridian_dock::MagState,
+    /// Auto-hide Dock slide state and whether a finished hide must collapse the surface.
+    dock_slide: anim::Slide,
+    dock_slide_collapse: bool,
     dock_pressed: Option<usize>,
     dock_drag: Option<meridian_dock::DockDrag>,
     dock_focused_entry: Option<usize>,
@@ -6058,6 +6066,56 @@ impl RicePlate {
             .map_or(8, |t| t.metrics.dock_spacing)
     }
 
+    /// Reveal the auto-hide Dock: the surface grows at once, the pill slides in.
+    /// Returns what `Bar::set_collapsed(false)` returned (true = a resize was queued).
+    fn dock_slide_show(&mut self, extra_idx: usize) -> bool {
+        let reduce = self.recipe.look.reduce_motion;
+        self.dock_slide_collapse = false;
+        if self.extra_bars[extra_idx].collapsed {
+            self.dock_slide.snap(0.0);
+        }
+        let changed = self.extra_bars[extra_idx].set_collapsed(false);
+        self.dock_slide.retarget(Instant::now(), 1.0, reduce);
+        changed
+    }
+
+    /// Hide the auto-hide Dock: slide out first, collapse the surface when finished.
+    fn dock_slide_hide(&mut self, extra_idx: usize) {
+        let bar = &mut self.extra_bars[extra_idx];
+        if bar.collapsed {
+            return;
+        }
+        if self.recipe.look.reduce_motion {
+            self.dock_slide.snap(0.0);
+            self.dock_slide_collapse = false;
+            bar.set_collapsed(true);
+            return;
+        }
+        self.dock_slide_collapse = true;
+        self.dock_slide.retarget(Instant::now(), 0.0, false);
+    }
+
+    fn dock_slide_animating(&self, now: Instant) -> bool {
+        self.dock_slide.active(now)
+    }
+
+    /// Per loop turn: repaint while sliding, collapse once a hide has finished.
+    fn dock_slide_tick(&mut self, qh: &QueueHandle<Self>) {
+        let now = Instant::now();
+        let Some(extra_idx) = self.meridian_dock_bar_index() else {
+            return;
+        };
+        if self.dock_slide.active(now) {
+            self.redraw_meridian_dock(qh);
+        } else if self.dock_slide_collapse {
+            self.dock_slide_collapse = false;
+            if self.dock_slide.target() <= 0.0 {
+                self.dock_slide.snap(0.0);
+                self.extra_bars[extra_idx].set_collapsed(true);
+            }
+        }
+    }
+
     fn redraw_meridian_dock(&mut self, qh: &QueueHandle<Self>) {
         if let Some(extra_idx) = self.meridian_dock_bar_index() {
             if self.extra_bars[extra_idx].frame.invalidate() {
@@ -8807,7 +8865,7 @@ impl RicePlate {
         if request == luna_desktop_ipc::Request::FocusDock {
             if let Some(extra_idx) = self.meridian_dock_bar_index() {
                 if self.extra_bars[extra_idx].collapsed {
-                    self.extra_bars[extra_idx].set_collapsed(false);
+                    self.dock_slide_show(extra_idx);
                 }
                 let surface = self.extra_bars[extra_idx].layer.wl_surface().clone();
                 self.extra_bars[extra_idx]
@@ -18031,6 +18089,28 @@ impl RicePlate {
                 });
             });
         }
+        if is_meridian_dock && auto_hide && !collapsed && mirror_idx.is_none() {
+            let now = Instant::now();
+            let shown = self.dock_slide.value(now);
+            if shown < 1.0 {
+                let (edge, px_extent) = match self.dock_prefs.position {
+                    meridian_dock::DockPosition::Bottom => (0, plan.buffer.1),
+                    meridian_dock::DockPosition::Left => (1, plan.buffer.0),
+                    meridian_dock::DockPosition::Right => (2, plan.buffer.0),
+                };
+                let offset = ((1.0 - shown) * px_extent as f32).ceil() as usize;
+                anim::slide_canvas(
+                    canvas,
+                    plan.buffer.0 as usize,
+                    plan.buffer.1 as usize,
+                    edge,
+                    offset,
+                );
+            }
+            if self.dock_slide.active(now) {
+                dock_mag_animating = true;
+            }
+        }
         self.surface_scales
             .apply(&wl_surface, (width, height), plan);
         wl_surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -26142,7 +26222,7 @@ impl RicePlate {
                     && !bar.in_reveal_grace()
                     && self.dock_menu.is_none()
                 {
-                    self.extra_bars[dock].set_collapsed(true);
+                    self.dock_slide_hide(dock);
                 }
             }
             // A popup Enter is authoritative Wayland evidence that the
@@ -28095,7 +28175,7 @@ impl RicePlate {
                     match event.kind {
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                             self.extra_bars[extra_idx].pointer_inside = true;
-                            if auto_hide && self.extra_bars[extra_idx].set_collapsed(false) {
+                            if auto_hide && self.dock_slide_show(extra_idx) {
                                 continue;
                             }
                             let prev_pointer = self.dock_pointer;
@@ -28145,7 +28225,7 @@ impl RicePlate {
                                 && self.dock_menu.is_none()
                                 && !self.extra_bars[extra_idx].in_reveal_grace()
                             {
-                                self.extra_bars[extra_idx].set_collapsed(true);
+                                self.dock_slide_hide(extra_idx);
                             } else if had_pointer {
                                 self.redraw_meridian_dock(qh);
                             }
