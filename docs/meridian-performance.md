@@ -44,3 +44,83 @@ private `HOME` and `XDG_RUNTIME_DIR`). Raw JSON evidence:
 3. **First painted bar frame:** Meridian's top menu bar painted at `0.927 s`
    median (before the desktop IPC socket finished initial icon scan at
    `2.138 s`); XP Luna's bottom taskbar painted at `1.867 s` median.
+
+## Session RAM work (2026-12-14)
+
+Owner target: under 300 MB for the session **plus** system services on the
+X1 Yoga. All numbers are PSS (`/proc/PID/smaps_rollup`), measured in isolated
+disposable sessions (`WLR_BACKENDS=headless`, `WLR_RENDERER=pixman`, private
+`HOME`, `XDG_RUNTIME_DIR` and `dbus-run-session`), unless marked *live*
+(read-only observation of the owner's running session). Headless numbers are
+not laptop DRM/GPU numbers.
+
+### Supervisor and wallpaper (commit `ddad8d1f`)
+
+`scripts/measure_luna_perf.py --backend headless --session full
+--no-interaction --runs 3 --settle 4 --window 12 --recipe meridian`, old and
+new tree back to back after a warm-up run. Evidence:
+`docs/evidence/meridian-ram-20261214/supervisor-perf-{before,after}.json`.
+
+| Metric (3 runs) | Before | After |
+| --- | ---: | ---: |
+| Session total settled PSS, median | `99,318 KiB` | `91,182 KiB` |
+| Session total, per run | `102,222 / 99,318 / 92,820` | `87,437 / 91,182 / 91,467` |
+| Supervisor (`python3 … de shell`) PSS, median | `25,040 KiB` | `19,797 KiB` |
+| Teardown without leftover processes | 3/3 | 3/3 |
+
+- The display-trial check no longer imports the Settings module into the
+  resident supervisor when the automatic trial is disabled (`+17.6 MiB` PSS
+  in-process, measured with an import probe).
+- The wallpaper tint is sampled in a short-lived child process, so the image
+  decode (`2.7 MiB` PSS / `7.5 MiB` RSS) never stays in the supervisor heap.
+- `swaybg` runs with `MALLOC_MMAP_THRESHOLD_=131072`. At 2560x1440 after a
+  scale and rotation change it kept a freed 14.4 MiB image in its heap:
+  `15.6 MiB` PSS before, `1.4 MiB` after (single run per variant; the live
+  `swaybg` showed the same 14.4 MiB heap).
+
+### Xwayland only on demand (Meridian)
+
+Meridian sessions export `MOZ_ENABLE_WAYLAND=1` and `MOZ_DBUS_REMOTE=1`, and a
+Meridian full login starts its own AT-SPI registry in Wayland mode (see
+`session_services.wayland_accessibility_registry`). Cause, verified in the
+at-spi2-core 2.52 sources and on the live system: `at-spi2-registryd` opens
+`$DISPLAY` whenever `WAYLAND_DISPLAY` is unset, and the accessibility bus
+launcher is a long-lived user service started by an earlier X11 login, so the
+registry it activated had `DISPLAY=:0` without `WAYLAND_DISPLAY` and kept
+Xwayland running for the whole login.
+
+Isolated full Meridian login that reproduces this (bus launcher activated
+with `DISPLAY` set and no `WAYLAND_DISPLAY`), a GTK 3 Wayland client, then
+`xdpyinfo` as an X11 client; 3 runs per tree:
+
+| Check | Before | After |
+| --- | --- | --- |
+| Xwayland 12 s after Wayland-only clients | running, `24,153 / 24,193 / 24,227 KiB` PSS | not started |
+| X11 client on demand (`xdpyinfo`) | works | works (Xwayland starts lazily) |
+| Xwayland 14 s after the X11 client left | still running | exited (`-terminate 10`) |
+| Registry process | X11 mode (`DISPLAY` only) | Wayland mode, ends with the session |
+
+*Live* on the owner's session before this change: Xwayland `20,640 KiB` PSS
+plus `23,016 KiB` SwapPss, held by `at-spi2-registryd` and an X11-mode
+Waterfox. The same isolated `measure_luna_perf.py` A/B (3 interleaved runs)
+shows no change in the session's own total (`92,109` vs `92,230 KiB` median),
+because that measurement starts no stale bus launcher; the saving is the
+Xwayland server itself.
+
+Not covered: a Waterfox started through the shared `xdg-desktop-portal`
+(links opened from snap/Flatpak apps) inherits that portal's environment.
+On the owner's machine the portal was started by an earlier XFCE login
+(`XDG_CURRENT_DESKTOP=XFCE`, no `WAYLAND_DISPLAY`), so such a Waterfox still
+runs through Xwayland until the portal service is restarted inside the
+Wayland session.
+
+### Rust supervisor: not switched yet
+
+Measured composition of the resident Python supervisor (import probes,
+single runs): bare `python3` `5.2 MiB` PSS; with the supervisor's modules
+`13.1 MiB`; the live supervisor `18.7–19.8 MiB`. The low-battery and
+removable-drive watchers run as threads inside it; as separate Python
+processes they would cost `7.4 MiB` and `10.5 MiB`. A Rust supervisor
+therefore saves memory only if these watchers are ported too. Expected
+saving: about 17 MiB PSS. This is an estimate, not a measurement. The port
+is not done yet; see the roadmap for what remains.

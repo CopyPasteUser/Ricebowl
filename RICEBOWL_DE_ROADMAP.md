@@ -2923,6 +2923,29 @@ component, and incompatible clients degrade gracefully.
   replaced, with comparison and rollback evidence.
 - [ ] Port performance-critical resident components to Rust where profiling
   demonstrates benefit; no speculative full rewrite.
+  - [x] Meridian RAM, 2026-12-14 (`docs/meridian-performance.md`): the
+    resident Python supervisor went from 25.0 to 19.8 MiB PSS (median of 3
+    isolated runs). `swaybg` returns freed image buffers. Xwayland only runs
+    for real X11 clients: Firefox-family browsers run on Wayland, and the
+    AT-SPI registry is owned by the session in Wayland mode.
+  - [ ] Owner-approved Rust session supervisor for Meridian (expected
+    saving about 17 MiB PSS, estimated). It is not started because full
+    parity is not reached yet. Still missing:
+    - Rust ports of the in-process low-battery and udisks drive watchers.
+      As separate Python processes they would cost more than they save.
+    - A way to hand the live-switch transaction to short-lived Python
+      children without losing ownership of the panel, the wallpaper, the
+      rollback state or the `ExitStack` cleanups. This covers
+      apply/restore, auto-restore, Waybar rescue and output or resume
+      refresh.
+    - Startup planning in Python, executed by Rust: idle guard, energy
+      policy, Mako config, polkit fallbacks, input method, applets,
+      inhibitor, autostart and setup notices.
+    - Signal-safe handover, a documented Python fallback switch, an
+      automatic fallback when the binary is missing or fails, and tests
+      for all of it.
+    - Isolated headless proof of login, crash recovery, logout and
+      fallback, then on-device acceptance.
 - [ ] Ship reproducible packages, uninstall/rollback, docs, CI and device QA.
 - [ ] Test fresh login, corrupted config, missing backend, locked screen,
   sleeping/waking, low-memory and disconnected network cases.
