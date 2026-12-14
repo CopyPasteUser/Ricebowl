@@ -39,14 +39,12 @@ DARK_THEME_ROOT = ROOT / "assets/themes/RiceBowl-Meridian-Dark"
 LIGHT_THEME_DIR = LIGHT_THEME_ROOT / "openbox-3"
 DARK_THEME_DIR = DARK_THEME_ROOT / "openbox-3"
 
-def _squircle_svg(grad_top: str, grad_bot: str, inner: str, *, border: str = "rgba(255,255,255,0.28)",
-                  soft_glyph: bool = False) -> str:
-    """Original 64x64 Big-Sur-inspired squircle icon (MIT, zero Apple assets).
+def _squircle_svg(grad_top: str, grad_bot: str, inner: str, *, border: str = "rgba(255,255,255,0.28)") -> str:
+    """Original 64x64 Big-Sur-inspired squircle plate for places/devices icons (MIT, zero Apple assets).
 
-    Every plate gets a faint top gloss; ``soft_glyph`` adds a soft drop shadow
-    under the glyph for the richer second-generation icons.
+    Every plate gets a faint top gloss. App icons use ``app_icon_svg`` instead.
     """
-    glyph = f'  <g filter="url(#soft)">\n{inner}\n  </g>' if soft_glyph else inner
+    glyph = inner
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">\n'
         '  <defs>\n'
@@ -69,6 +67,79 @@ def _squircle_svg(grad_top: str, grad_bot: str, inner: str, *, border: str = "rg
         f'{glyph}\n'
         '</svg>\n'
     )
+
+
+# Meridian app icons, approved by the owner on 14 Dec 2026 from the draft contact sheet
+# (docs/meridian-icon-drafts/contact-sheet.png). Original hand-authored SVG geometry; no glyph
+# imitates a proprietary icon. Entries: (icon name, label, gradient top, gradient bottom, glyph
+# drawn on 64x64). scripts/gen_meridian_icon_drafts.py renders its contact sheet from this list.
+APP_ICON_SPEC = [
+    ("web-browser", "Browser", "#5ab0ff", "#1f5fe0", """
+      <circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="2.6"/>
+      <ellipse cx="32" cy="32" rx="8" ry="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-opacity=".9"/>
+      <path d="M14 32h36M17.5 22h29M17.5 42h29" stroke="#fff" stroke-width="2" stroke-opacity=".85" fill="none"/>"""),
+    ("system-file-manager", "Files", "#62b6ff", "#2468e8", """
+      <path d="M11 21c0-3 2-5 5-5h9l4 4h19c3 0 5 2 5 5v3H11z" fill="#fff" fill-opacity=".55"/>
+      <rect x="11" y="25" width="42" height="24" rx="5" fill="#fff"/>
+      <rect x="17" y="31" width="14" height="2.6" rx="1.3" fill="#2468e8" fill-opacity=".35"/>"""),
+    ("utilities-terminal", "Terminal", "#4a4f5e", "#1b1e27", """
+      <path d="M17 22l11 10-11 10" fill="none" stroke="#7dffb2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="31" y="40" width="16" height="4" rx="2" fill="#fff" fill-opacity=".85"/>"""),
+    ("preferences-system", "Settings", "#9aa3b5", "#4d5668", """
+      <circle cx="32" cy="32" r="8" fill="none" stroke="#fff" stroke-width="3.4"/>
+      <g stroke="#fff" stroke-width="5" stroke-linecap="round">
+        <path d="M32 13v6M32 45v6M13 32h6M45 32h6M18.6 18.6l4.2 4.2M41.2 41.2l4.2 4.2M45.4 18.6l-4.2 4.2M22.8 41.2l-4.2 4.2"/>
+      </g>"""),
+    ("mail-client", "Mail", "#58c8ff", "#1c7fe0", """
+      <rect x="12" y="19" width="40" height="27" rx="5" fill="#fff"/>
+      <path d="M14 23l18 13 18-13" fill="none" stroke="#1c7fe0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>"""),
+    ("office-calendar", "Calendar", "#ffffff", "#e9edf4", """
+      <rect x="12" y="14" width="40" height="38" rx="6" fill="#fff"/>
+      <path d="M12 20c0-3.3 2.7-6 6-6h28c3.3 0 6 2.7 6 6v7H12z" fill="#ff5a4f"/>
+      <g fill="#3a4152"><circle cx="22" cy="36" r="2.4"/><circle cx="32" cy="36" r="2.4"/><circle cx="42" cy="36" r="2.4"/>
+      <circle cx="22" cy="44" r="2.4"/><circle cx="32" cy="44" r="2.4"/></g>"""),
+    ("multimedia-audio-player", "Music", "#ff6f8e", "#d6246a", """
+      <path d="M26 41V19l20-5v22" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <ellipse cx="22" cy="42" rx="6.5" ry="5" fill="#fff"/><ellipse cx="42" cy="37" rx="6.5" ry="5" fill="#fff"/>"""),
+    ("image-viewer", "Photos", "#ffd36a", "#ff8a3d", """
+      <rect x="12" y="15" width="40" height="34" rx="6" fill="#fff" fill-opacity=".95"/>
+      <circle cx="42" cy="25" r="4" fill="#ffb02e"/>
+      <path d="M12 43l11-12 9 9 6-6 14 14v1c0 3.3-2.7 6-6 6H18c-3.3 0-6-2.7-6-6z" fill="#2fbf8a"/>"""),
+    ("accessories-text-editor", "Notes", "#53d6c2", "#0f9a8c", """
+      <rect x="15" y="13" width="34" height="38" rx="5" fill="#fff"/>
+      <g stroke="#0f9a8c" stroke-width="2.6" stroke-linecap="round" stroke-opacity=".7">
+        <path d="M21 23h22M21 30h22M21 37h13"/></g>
+      <path d="M38 46l11-11 4 4-11 11-5 1z" fill="#ffb02e"/>"""),
+    ("accessories-calculator", "Calculator", "#5b6275", "#262a36", """
+      <rect x="14" y="13" width="36" height="38" rx="6" fill="#fff" fill-opacity=".12"/>
+      <rect x="18" y="17" width="28" height="9" rx="3" fill="#fff" fill-opacity=".9"/>
+      <g fill="#fff"><rect x="18" y="30" width="7" height="6" rx="2"/><rect x="28.5" y="30" width="7" height="6" rx="2"/>
+      <rect x="39" y="30" width="7" height="6" rx="2" fill="#ffb02e"/>
+      <rect x="18" y="39" width="7" height="6" rx="2"/><rect x="28.5" y="39" width="7" height="6" rx="2"/>
+      <rect x="39" y="39" width="7" height="6" rx="2" fill="#ffb02e"/></g>"""),
+    ("view-app-grid", "Launcher", "#8a7bff", "#4a3fd6", """
+      <g fill="#fff"><rect x="16" y="16" width="13" height="13" rx="4"/><rect x="35" y="16" width="13" height="13" rx="4" fill-opacity=".85"/>
+      <rect x="16" y="35" width="13" height="13" rx="4" fill-opacity=".85"/><rect x="35" y="35" width="13" height="13" rx="4"/></g>"""),
+]
+
+
+def app_icon_svg(top: str, bottom: str, glyph: str) -> str:
+    """Second-generation 64x64 Meridian app icon: squircle plate, gloss, hairlines, soft glyph shadow."""
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/></linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="#000" flood-opacity=".28"/></filter>
+    <clipPath id="plate"><rect x="4" y="4" width="56" height="56" rx="14"/></clipPath>
+  </defs>
+  <rect x="4" y="5.5" width="56" height="56" rx="14" fill="#000" fill-opacity=".20"/>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#bg)"/>
+  <g clip-path="url(#plate)"><rect x="4" y="4" width="56" height="26" fill="url(#gloss)"/></g>
+  <rect x="4.6" y="4.6" width="54.8" height="54.8" rx="13.4" fill="none" stroke="#fff" stroke-opacity=".30" stroke-width="1.2"/>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="#000" stroke-opacity=".12" stroke-width=".8"/>
+  <g filter="url(#soft)">{glyph}</g>
+</svg>
+"""
 
 
 def render_icon_theme(*, dark: bool = False) -> dict[str, str]:
@@ -105,94 +176,8 @@ def render_icon_theme(*, dark: bool = False) -> dict[str, str]:
     )
     return {
         "index.theme": index_theme,
-        "scalable/apps/system-file-manager.svg": _squircle_svg(
-            "#4da1ff", "#2060e0",
-            '  <path d="M12 22 Q12 18 16 18 H26 L30 22 H48 Q52 22 52 26 V44 Q52 48 48 48 H16 Q12 48 12 44 Z" fill="#ffffff" fill-opacity="0.55"/>\n'
-            '  <rect x="18" y="24" width="28" height="16" rx="2" fill="#ffffff" fill-opacity="0.9"/>\n'
-            '  <path d="M12 31 Q12 28 15 28 H49 Q52 28 52 31 V44 Q52 48 48 48 H16 Q12 48 12 44 Z" fill="#ffffff"/>',
-        ),
-        "scalable/apps/utilities-terminal.svg": _squircle_svg(
-            "#2a3140", "#141821",
-            '  <rect x="8.5" y="8.5" width="47" height="47" rx="9.5" fill="#0d1118" stroke="#3d4759" stroke-width="1.2"/>\n'
-            '  <path d="M18 24 L27 31 L18 38" fill="none" stroke="#62d69b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>\n'
-            '  <line x1="31" y1="38" x2="44" y2="38" stroke="#e6edf7" stroke-width="3.2" stroke-linecap="round"/>',
-            border="rgba(255,255,255,0.18)",
-        ),
-        "scalable/apps/preferences-system.svg": _squircle_svg(
-            "#dfe4ec", "#9ca6b5",
-            '  <circle cx="32" cy="32" r="15" fill="none" stroke="#394352" stroke-width="5.5" stroke-dasharray="5.5 4.2"/>\n'
-            '  <circle cx="32" cy="32" r="11.5" fill="#eef2f7" stroke="#4a5566" stroke-width="2"/>\n'
-            '  <circle cx="32" cy="32" r="5" fill="#2b6ef2"/>',
-        ),
-        "scalable/apps/web-browser.svg": _squircle_svg(
-            "#5ab0ff", "#1f5fe0",
-            '  <circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="2.6"/>\n' +
-            '  <ellipse cx="32" cy="32" rx="8" ry="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-opacity=".9"/>\n' +
-            '  <path d="M14 32h36M17.5 22h29M17.5 42h29" stroke="#fff" stroke-width="2" stroke-opacity=".85" fill="none"/>\n',
-            soft_glyph=True,
-        ),
-        "scalable/apps/accessories-text-editor.svg": _squircle_svg(
-            "#53d6c2", "#0f9a8c",
-            '  <rect x="15" y="13" width="34" height="38" rx="5" fill="#fff"/>\n' +
-            '  <g stroke="#0f9a8c" stroke-width="2.6" stroke-linecap="round" stroke-opacity=".7">\n' +
-            '    <path d="M21 23h22M21 30h22M21 37h13"/></g>\n' +
-            '  <path d="M38 46l11-11 4 4-11 11-5 1z" fill="#ffb02e"/>\n',
-            soft_glyph=True,
-        ),
-        "scalable/apps/accessories-calculator.svg": _squircle_svg(
-            "#3d4452", "#222730",
-            '  <rect x="13" y="13" width="38" height="11" rx="3.5" fill="#161a21"/>\n'
-            '  <circle cx="19" cy="33" r="4.2" fill="#636d80"/>\n'
-            '  <circle cx="32" cy="33" r="4.2" fill="#636d80"/>\n'
-            '  <circle cx="45" cy="33" r="4.2" fill="#f59a23"/>\n'
-            '  <circle cx="19" cy="45" r="4.2" fill="#636d80"/>\n'
-            '  <circle cx="32" cy="45" r="4.2" fill="#636d80"/>\n'
-            '  <circle cx="45" cy="45" r="4.2" fill="#f59a23"/>',
-            border="rgba(255,255,255,0.16)",
-        ),
-        "scalable/apps/multimedia-audio-player.svg": _squircle_svg(
-            "#ff6b81", "#d93258",
-            '  <path d="M26 42 V21 L44 17 V38" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>\n'
-            '  <circle cx="22.5" cy="42.5" r="5" fill="#ffffff"/>\n'
-            '  <circle cx="40.5" cy="38.5" r="5" fill="#ffffff"/>',
-        ),
-        "scalable/apps/image-viewer.svg": _squircle_svg(
-            "#ffd36a", "#ff8a3d",
-            '  <rect x="12" y="15" width="40" height="34" rx="6" fill="#fff" fill-opacity=".95"/>\n' +
-            '  <circle cx="42" cy="25" r="4" fill="#ffb02e"/>\n' +
-            '  <path d="M12 43l11-12 9 9 6-6 14 14v1c0 3.3-2.7 6-6 6H18c-3.3 0-6-2.7-6-6z" fill="#2fbf8a"/>\n',
-            soft_glyph=True,
-        ),
-        "scalable/apps/mail-client.svg": _squircle_svg(
-            "#58c8ff", "#1c7fe0",
-            '  <rect x="12" y="19" width="40" height="27" rx="5" fill="#fff"/>\n' +
-            '  <path d="M14 23l18 13 18-13" fill="none" stroke="#1c7fe0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>\n',
-            soft_glyph=True,
-        ),
-        "scalable/apps/office-calendar.svg": _squircle_svg(
-            "#ffffff", "#edf2f7",
-            '  <path d="M4 17.5 A13.5 13.5 0 0 1 17.5 4 H46.5 A13.5 13.5 0 0 1 60 17.5 V21 H4 Z" fill="#e5484d"/>\n'
-            '  <circle cx="21" cy="33" r="3" fill="#3a4557"/>\n'
-            '  <circle cx="32" cy="33" r="3" fill="#3a4557"/>\n'
-            '  <circle cx="43" cy="33" r="3" fill="#2b6ef2"/>\n'
-            '  <circle cx="21" cy="45" r="3" fill="#3a4557"/>\n'
-            '  <circle cx="32" cy="45" r="3" fill="#3a4557"/>\n'
-            '  <circle cx="43" cy="45" r="3" fill="#3a4557"/>',
-            border="rgba(16,24,40,0.12)",
-        ),
-        "scalable/apps/view-app-grid.svg": _squircle_svg(
-            "#3c475c", "#1f2633",
-            '  <rect x="14" y="14" width="9" height="9" rx="2.5" fill="#5da9ff"/>\n'
-            '  <rect x="27.5" y="14" width="9" height="9" rx="2.5" fill="#63d69b"/>\n'
-            '  <rect x="41" y="14" width="9" height="9" rx="2.5" fill="#ffb84d"/>\n'
-            '  <rect x="14" y="27.5" width="9" height="9" rx="2.5" fill="#ff6b81"/>\n'
-            '  <rect x="27.5" y="27.5" width="9" height="9" rx="2.5" fill="#c084fc"/>\n'
-            '  <rect x="41" y="27.5" width="9" height="9" rx="2.5" fill="#38bdf8"/>\n'
-            '  <rect x="14" y="41" width="9" height="9" rx="2.5" fill="#f8fafc"/>\n'
-            '  <rect x="27.5" y="41" width="9" height="9" rx="2.5" fill="#fb7185"/>\n'
-            '  <rect x="41" y="41" width="9" height="9" rx="2.5" fill="#4ade80"/>',
-            border="rgba(255,255,255,0.20)",
-        ),
+        **{f"scalable/apps/{name}.svg": app_icon_svg(top, bottom, glyph)
+           for name, _label, top, bottom, glyph in APP_ICON_SPEC},
         "scalable/places/folder.svg": (
             '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">\n'
             '  <defs>\n'

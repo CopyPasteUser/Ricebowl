@@ -95,7 +95,13 @@ MERIDIAN_DRAFTS_GENERATOR = "scripts/gen_meridian_icon_drafts.py"
 MERIDIAN_DRAFTS_ORIGIN = (
     "original icon drafts for owner review, generated in-repo by scripts/gen_meridian_icon_drafts.py "
     "(hand-authored SVG geometry; no photographs, no AI inference, no third-party artwork); "
-    "not shipped in any package")
+    "approved by the owner on 14 Dec 2026: the eleven svg/ drafts are byte-identical to the shipped "
+    "assets/icons/RiceBowl-Meridian-Icons/scalable/apps icons; this folder itself is not packaged")
+MERIDIAN_ICONS_PREFIX = "assets/icons/RiceBowl-Meridian-Icons/"
+MERIDIAN_ICONS_ORIGIN = (
+    "original, generated in-repo by scripts/build_meridian_assets.py (O-M3 squircle theme; app icons from "
+    "APP_ICON_SPEC, the owner-approved drafts of 14 Dec 2026; hand-authored SVG geometry, no photographs, "
+    "no AI inference, no Apple or other third-party artwork); checked by tests/test_meridian_icons.py")
 MERIDIAN_BOOT_PREFIX = "assets/plymouth/ricebowl-meridian/"
 MERIDIAN_BOOT_GENERATOR = "scripts/gen_meridian_boot_assets.py"
 MERIDIAN_BOOT_ORIGIN = (
@@ -500,6 +506,9 @@ def classify(rel: str, root: Path, repro: dict[str, dict]) -> dict:
         info.update(category="cursor-theme", rices=["meridian (Wayland/labwc)"],
                     origin=MERIDIAN_CURSORS_ORIGIN, declared_licence=MERIDIAN_ASSETS_LICENCE)
         generated_by, reproduces = MERIDIAN_CURSORS_GENERATOR, None
+    if rel.startswith(MERIDIAN_ICONS_PREFIX):
+        info.update(origin=MERIDIAN_ICONS_ORIGIN, declared_licence=MERIDIAN_ASSETS_LICENCE)
+        generated_by, reproduces = MERIDIAN_ASSETS_GENERATOR, True
     if rel.startswith(MERIDIAN_DRAFTS_PREFIX):
         info.update(category="icon", rices=["meridian (Wayland/labwc)"],
                     origin=MERIDIAN_DRAFTS_ORIGIN, declared_licence=MERIDIAN_ASSETS_LICENCE)
