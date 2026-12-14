@@ -1,0 +1,589 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
+use smithay_client_toolkit::output::{OutputHandler, OutputState};
+use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
+use smithay_client_toolkit::registry_handlers;
+use smithay_client_toolkit::shell::wlr_layer::{
+    Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
+    LayerSurfaceConfigure,
+};
+use smithay_client_toolkit::shell::WaylandSurface;
+use smithay_client_toolkit::shm::slot::SlotPool;
+use smithay_client_toolkit::shm::{Shm, ShmHandler};
+use wayland_client::globals::registry_queue_init;
+use wayland_client::protocol::{wl_output, wl_shm, wl_surface};
+use wayland_client::{Connection, Dispatch, QueueHandle};
+use wayland_protocols::wp::viewporter::client::{
+    wp_viewport::WpViewport, wp_viewporter::WpViewporter,
+};
+
+const BUFFER_WIDTH: u32 = 1280;
+const BUFFER_HEIGHT: u32 = 720;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WallpaperMode {
+    Fill,
+    Fit,
+    Stretch,
+    Center,
+    Tile,
+}
+
+impl WallpaperMode {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "fill" => Some(Self::Fill),
+            "fit" => Some(Self::Fit),
+            "stretch" => Some(Self::Stretch),
+            "center" => Some(Self::Center),
+            "tile" => Some(Self::Tile),
+            _ => None,
+        }
+    }
+}
+
+pub fn run(args: &[String]) -> Result<(), String> {
+    if args.iter().any(|a| a == "--check") {
+        return Ok(());
+    }
+    let (image_path, mode) = parse_args(args)?;
+    let bgra = load_scaled_bgra(&image_path, mode, BUFFER_WIDTH, BUFFER_HEIGHT)?;
+
+    let conn = Connection::connect_to_env().map_err(|e| format!("Wayland connect failed: {e}"))?;
+    let (globals, mut event_queue) =
+        registry_queue_init(&conn).map_err(|e| format!("Wayland registry init failed: {e}"))?;
+    let qh = event_queue.handle();
+
+    let compositor =
+        CompositorState::bind(&globals, &qh).map_err(|e| format!("wl_compositor: {e}"))?;
+    let layer_shell =
+        LayerShell::bind(&globals, &qh).map_err(|e| format!("zwlr_layer_shell_v1: {e}"))?;
+    let shm = Shm::bind(&globals, &qh).map_err(|e| format!("wl_shm: {e}"))?;
+    let viewporter = globals
+        .bind::<WpViewporter, _, _>(&qh, 1..=1, ())
+        .map_err(|e| format!("wp_viewporter: {e}"))?;
+
+    let mut pool = SlotPool::new((BUFFER_WIDTH * BUFFER_HEIGHT * 4) as usize, &shm)
+        .map_err(|e| format!("SlotPool: {e}"))?;
+    let (buffer, canvas) = pool
+        .create_buffer(
+            BUFFER_WIDTH as i32,
+            BUFFER_HEIGHT as i32,
+            (BUFFER_WIDTH * 4) as i32,
+            wl_shm::Format::Xrgb8888,
+        )
+        .map_err(|e| format!("create_buffer: {e}"))?;
+    canvas.copy_from_slice(&bgra);
+    drop(bgra);
+    crate::trim_glibc_heap();
+
+    let mut state = WallpaperApp {
+        registry_state: RegistryState::new(&globals),
+        output_state: OutputState::new(&globals, &qh),
+        compositor,
+        layer_shell,
+        shm,
+        viewporter,
+        pool,
+        buffer,
+        outputs: HashMap::new(),
+    };
+
+    event_queue
+        .roundtrip(&mut state)
+        .map_err(|e| format!("Wayland roundtrip failed: {e}"))?;
+    state.sync_outputs(&qh);
+    crate::trim_glibc_heap();
+
+    loop {
+        event_queue
+            .blocking_dispatch(&mut state)
+            .map_err(|e| format!("Wayland dispatch failed: {e}"))?;
+    }
+}
+
+fn parse_args(args: &[String]) -> Result<(PathBuf, WallpaperMode), String> {
+    let mut image: Option<PathBuf> = None;
+    let mut mode = WallpaperMode::Fill;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--image" => {
+                i += 1;
+                let val = args.get(i).ok_or("--image requires a path")?;
+                image = Some(PathBuf::from(val));
+            }
+            "--mode" => {
+                i += 1;
+                let val = args.get(i).ok_or("--mode requires a value")?;
+                mode = WallpaperMode::parse(val)
+                    .ok_or_else(|| format!("Unsupported wallpaper mode: {val}"))?;
+            }
+            other => return Err(format!("Unknown wallpaper flag: {other}")),
+        }
+        i += 1;
+    }
+    let path = image.ok_or("--image <path> is required")?;
+    if !path.is_file() {
+        return Err(format!("Wallpaper image not found: {}", path.display()));
+    }
+    Ok((path, mode))
+}
+
+fn load_scaled_bgra(
+    path: &Path,
+    mode: WallpaperMode,
+    dst_w: u32,
+    dst_h: u32,
+) -> Result<Vec<u8>, String> {
+    if path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+    {
+        if let Ok((src_w, src_h, rgba)) = decode_png_rgba(path) {
+            return Ok(blit_bgra(&rgba, src_w, src_h, dst_w, dst_h, mode));
+        }
+    }
+    let (src_w, src_h, rgba) = decode_via_python_rgba(path)?;
+    Ok(blit_bgra(&rgba, src_w, src_h, dst_w, dst_h, mode))
+}
+
+fn decode_png_rgba(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+    let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().map_err(|e| format!("png info: {e}"))?;
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader
+        .next_frame(&mut buf)
+        .map_err(|e| format!("png frame: {e}"))?;
+    let raw = &buf[..info.buffer_size()];
+    let rgba = match info.color_type {
+        png::ColorType::Rgba => raw.to_vec(),
+        png::ColorType::Rgb => raw
+            .chunks_exact(3)
+            .flat_map(|c| [c[0], c[1], c[2], 255])
+            .collect(),
+        png::ColorType::Grayscale => raw.iter().flat_map(|&g| [g, g, g, 255]).collect(),
+        png::ColorType::GrayscaleAlpha => raw
+            .chunks_exact(2)
+            .flat_map(|c| [c[0], c[0], c[0], c[1]])
+            .collect(),
+        png::ColorType::Indexed => return Err("indexed png not expanded".into()),
+    };
+    Ok((info.width, info.height, rgba))
+}
+
+fn decode_via_python_rgba(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
+    let script = r#"
+import sys, struct
+p = sys.argv[1]
+try:
+    from PIL import Image
+    im = Image.open(p).convert("RGBA")
+    w, h = im.size
+    data = im.tobytes()
+except Exception:
+    import gi
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf
+    pb = GdkPixbuf.Pixbuf.new_from_file(p)
+    if not pb.get_has_alpha():
+        pb = pb.add_alpha(False, 0, 0, 0)
+    w, h = pb.get_width(), pb.get_height()
+    rs = pb.get_rowstride()
+    raw = pb.get_pixels()
+    if rs == w * 4:
+        data = raw
+    else:
+        data = b"".join(raw[y*rs:y*rs+w*4] for y in range(h))
+sys.stdout.buffer.write(struct.pack("<II", w, h) + data)
+"#;
+    let out = Command::new("python3")
+        .arg("-B")
+        .arg("-c")
+        .arg(script)
+        .arg(path)
+        .output()
+        .map_err(|e| format!("python3 image decode failed: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("image decode failed: {err}"));
+    }
+    if out.stdout.len() < 8 {
+        return Err("image decode returned truncated header".into());
+    }
+    let w = u32::from_le_bytes(out.stdout[0..4].try_into().unwrap());
+    let h = u32::from_le_bytes(out.stdout[4..8].try_into().unwrap());
+    let expected = (w as usize)
+        .checked_mul(h as usize)
+        .and_then(|px| px.checked_mul(4))
+        .ok_or("image dimensions overflow")?;
+    let payload = out.stdout[8..].to_vec();
+    if payload.len() != expected {
+        return Err("image decode byte count mismatch".into());
+    }
+    Ok((w, h, payload))
+}
+
+fn blit_bgra(
+    rgba: &[u8],
+    src_w: u32,
+    src_h: u32,
+    dst_w: u32,
+    dst_h: u32,
+    mode: WallpaperMode,
+) -> Vec<u8> {
+    let mut out = vec![0u8; (dst_w * dst_h * 4) as usize];
+    if src_w == 0 || src_h == 0 || dst_w == 0 || dst_h == 0 {
+        return out;
+    }
+
+    let (scale_x, scale_y, off_x, off_y) = match mode {
+        WallpaperMode::Stretch => (
+            src_w as f64 / dst_w as f64,
+            src_h as f64 / dst_h as f64,
+            0.0,
+            0.0,
+        ),
+        WallpaperMode::Fill => {
+            let s = (dst_w as f64 / src_w as f64).max(dst_h as f64 / src_h as f64);
+            let rw = src_w as f64 * s;
+            let rh = src_h as f64 * s;
+            (
+                1.0 / s,
+                1.0 / s,
+                (dst_w as f64 - rw) * 0.5,
+                (dst_h as f64 - rh) * 0.5,
+            )
+        }
+        WallpaperMode::Fit => {
+            let s = (dst_w as f64 / src_w as f64).min(dst_h as f64 / src_h as f64);
+            let rw = src_w as f64 * s;
+            let rh = src_h as f64 * s;
+            (
+                1.0 / s,
+                1.0 / s,
+                (dst_w as f64 - rw) * 0.5,
+                (dst_h as f64 - rh) * 0.5,
+            )
+        }
+        WallpaperMode::Center => (
+            1.0,
+            1.0,
+            (dst_w as f64 - src_w as f64) * 0.5,
+            (dst_h as f64 - src_h as f64) * 0.5,
+        ),
+        WallpaperMode::Tile => (1.0, 1.0, 0.0, 0.0),
+    };
+
+    for y in 0..dst_h {
+        for x in 0..dst_w {
+            let (sx_f, sy_f) = if mode == WallpaperMode::Tile {
+                ((x % src_w) as f64, (y % src_h) as f64)
+            } else {
+                ((x as f64 - off_x) * scale_x, (y as f64 - off_y) * scale_y)
+            };
+            if sx_f < 0.0 || sy_f < 0.0 || sx_f >= src_w as f64 || sy_f >= src_h as f64 {
+                continue;
+            }
+            let x0 = (sx_f.floor() as u32).min(src_w - 1);
+            let y0 = (sy_f.floor() as u32).min(src_h - 1);
+            let x1 = (x0 + 1).min(src_w - 1);
+            let y1 = (y0 + 1).min(src_h - 1);
+            let fx = sx_f - x0 as f64;
+            let fy = sy_f - y0 as f64;
+            let w00 = (1.0 - fx) * (1.0 - fy);
+            let w10 = fx * (1.0 - fy);
+            let w01 = (1.0 - fx) * fy;
+            let w11 = fx * fy;
+            let i00 = ((y0 * src_w + x0) * 4) as usize;
+            let i10 = ((y0 * src_w + x1) * 4) as usize;
+            let i01 = ((y1 * src_w + x0) * 4) as usize;
+            let i11 = ((y1 * src_w + x1) * 4) as usize;
+            let di = ((y * dst_w + x) * 4) as usize;
+            let blend = |c: usize| -> u8 {
+                (rgba[i00 + c] as f64 * w00
+                    + rgba[i10 + c] as f64 * w10
+                    + rgba[i01 + c] as f64 * w01
+                    + rgba[i11 + c] as f64 * w11)
+                    .round()
+                    .clamp(0.0, 255.0) as u8
+            };
+            out[di] = blend(2);
+            out[di + 1] = blend(1);
+            out[di + 2] = blend(0);
+            out[di + 3] = 255;
+        }
+    }
+    out
+}
+
+struct OutputSurface {
+    layer: LayerSurface,
+    viewport: WpViewport,
+    width: u32,
+    height: u32,
+    configured: bool,
+}
+
+struct WallpaperApp {
+    registry_state: RegistryState,
+    output_state: OutputState,
+    compositor: CompositorState,
+    layer_shell: LayerShell,
+    shm: Shm,
+    viewporter: WpViewporter,
+    #[allow(dead_code)]
+    pool: SlotPool,
+    buffer: smithay_client_toolkit::shm::slot::Buffer,
+    outputs: HashMap<u32, OutputSurface>,
+}
+
+impl WallpaperApp {
+    fn sync_outputs(&mut self, qh: &QueueHandle<Self>) {
+        let mut active_ids = Vec::new();
+        for output in self.output_state.outputs() {
+            let Some(info) = self.output_state.info(&output) else {
+                continue;
+            };
+            active_ids.push(info.id);
+            if self.outputs.contains_key(&info.id) {
+                continue;
+            }
+            let surface = self.compositor.create_surface(qh);
+            let viewport = self.viewporter.get_viewport(&surface, qh, ());
+            let layer = self.layer_shell.create_layer_surface(
+                qh,
+                surface,
+                Layer::Background,
+                Some("ricebowl-wallpaper"),
+                Some(&output),
+            );
+            layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+            layer.set_exclusive_zone(-1);
+            layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+            layer.commit();
+            self.outputs.insert(
+                info.id,
+                OutputSurface {
+                    layer,
+                    viewport,
+                    width: BUFFER_WIDTH,
+                    height: BUFFER_HEIGHT,
+                    configured: false,
+                },
+            );
+        }
+        self.outputs.retain(|id, entry| {
+            let keep = active_ids.contains(id);
+            if !keep {
+                entry.viewport.destroy();
+            }
+            keep
+        });
+    }
+
+    fn draw_surface(&self, entry: &OutputSurface) {
+        if !entry.configured || entry.width == 0 || entry.height == 0 {
+            return;
+        }
+        let surface = entry.layer.wl_surface();
+        entry
+            .viewport
+            .set_destination(entry.width as i32, entry.height as i32);
+        let _ = self.buffer.attach_to(surface);
+        surface.damage_buffer(0, 0, BUFFER_WIDTH as i32, BUFFER_HEIGHT as i32);
+        surface.commit();
+    }
+}
+
+impl CompositorHandler for WallpaperApp {
+    fn scale_factor_changed(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _surface: &wl_surface::WlSurface,
+        _new_factor: i32,
+    ) {
+    }
+
+    fn transform_changed(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _surface: &wl_surface::WlSurface,
+        _new_transform: wl_output::Transform,
+    ) {
+    }
+
+    fn frame(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _surface: &wl_surface::WlSurface,
+        _time: u32,
+    ) {
+    }
+
+    fn surface_enter(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _surface: &wl_surface::WlSurface,
+        _output: &wl_output::WlOutput,
+    ) {
+    }
+
+    fn surface_leave(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _surface: &wl_surface::WlSurface,
+        _output: &wl_output::WlOutput,
+    ) {
+    }
+}
+
+impl OutputHandler for WallpaperApp {
+    fn output_state(&mut self) -> &mut OutputState {
+        &mut self.output_state
+    }
+
+    fn new_output(
+        &mut self,
+        _conn: &Connection,
+        qh: &QueueHandle<Self>,
+        _output: wl_output::WlOutput,
+    ) {
+        self.sync_outputs(qh);
+    }
+
+    fn update_output(
+        &mut self,
+        _conn: &Connection,
+        qh: &QueueHandle<Self>,
+        _output: wl_output::WlOutput,
+    ) {
+        self.sync_outputs(qh);
+    }
+
+    fn output_destroyed(
+        &mut self,
+        _conn: &Connection,
+        qh: &QueueHandle<Self>,
+        _output: wl_output::WlOutput,
+    ) {
+        self.sync_outputs(qh);
+    }
+}
+
+impl LayerShellHandler for WallpaperApp {
+    fn closed(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, layer: &LayerSurface) {
+        self.outputs
+            .retain(|_, entry| entry.layer.wl_surface() != layer.wl_surface());
+    }
+
+    fn configure(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        layer: &LayerSurface,
+        configure: LayerSurfaceConfigure,
+        _serial: u32,
+    ) {
+        let mut target = None;
+        for (id, entry) in &mut self.outputs {
+            if entry.layer.wl_surface() == layer.wl_surface() {
+                if configure.new_size.0 > 0 {
+                    entry.width = configure.new_size.0;
+                }
+                if configure.new_size.1 > 0 {
+                    entry.height = configure.new_size.1;
+                }
+                entry.configured = true;
+                target = Some(*id);
+                break;
+            }
+        }
+        if let Some(id) = target {
+            if let Some(entry) = self.outputs.get(&id) {
+                self.draw_surface(entry);
+            }
+        }
+    }
+}
+
+impl ShmHandler for WallpaperApp {
+    fn shm_state(&mut self) -> &mut Shm {
+        &mut self.shm
+    }
+}
+
+impl ProvidesRegistryState for WallpaperApp {
+    fn registry(&mut self) -> &mut RegistryState {
+        &mut self.registry_state
+    }
+
+    registry_handlers![OutputState];
+}
+
+impl Dispatch<WpViewporter, ()> for WallpaperApp {
+    fn event(
+        _state: &mut Self,
+        _proxy: &WpViewporter,
+        _event: <WpViewporter as wayland_client::Proxy>::Event,
+        _data: &(),
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<WpViewport, ()> for WallpaperApp {
+    fn event(
+        _state: &mut Self,
+        _proxy: &WpViewport,
+        _event: <WpViewport as wayland_client::Proxy>::Event,
+        _data: &(),
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+smithay_client_toolkit::delegate_registry!(WallpaperApp);
+smithay_client_toolkit::delegate_dispatch2!(WallpaperApp);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_args_accepts_image_and_mode() {
+        let tmp = std::env::temp_dir().join(format!("ricebowl-wp-test-{}.png", std::process::id()));
+        std::fs::write(&tmp, b"not-a-real-png").unwrap();
+        let args = vec![
+            "--image".to_string(),
+            tmp.to_string_lossy().into_owned(),
+            "--mode".to_string(),
+            "fit".to_string(),
+        ];
+        let (path, mode) = parse_args(&args).expect("parse_args should succeed");
+        let _ = std::fs::remove_file(&tmp);
+        assert_eq!(path, tmp);
+        assert_eq!(mode, WallpaperMode::Fit);
+    }
+
+    #[test]
+    fn blit_bgra_fill_covers_destination() {
+        let rgba = vec![10, 20, 30, 255, 40, 50, 60, 255];
+        let out = blit_bgra(&rgba, 2, 1, 4, 2, WallpaperMode::Fill);
+        assert_eq!(out.len(), 4 * 2 * 4);
+        assert_eq!(out[3], 255);
+    }
+}

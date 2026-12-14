@@ -110,19 +110,36 @@ def _err(code: str, message: str) -> int:
     return 1
 
 
+def wallpaper_command(
+    which: Callable[[str], str | None],
+    image_path: Path,
+    mode: str,
+    env: Mapping[str, str] | None = None,
+) -> list[str] | None:
+    backend = (env or os.environ).get("RICEBOWL_WALLPAPER_BACKEND", "").strip().lower()
+    if backend != "swaybg":
+        native = which("riceplate-native")
+        if native:
+            return [native, "--wallpaper", "--image", str(image_path), "--mode", mode]
+    swaybg = which("swaybg")
+    if swaybg:
+        return [swaybg, "--image", str(image_path), "--mode", mode]
+    return None
+
+
 def _reload_wallpaper(active: str, env: Mapping[str, str]) -> int:
     from . import recipes, session, wallpaper_prefs, wallpaper_tint
-    swaybg = shutil.which("swaybg")
-    if not swaybg:
-        return _err("component_unavailable", "Wallpaper component (swaybg) is unavailable")
     default_wp = recipes.wallpaper_path(recipes.load(active or "classic"))
     chosen_wp, wp_mode = wallpaper_prefs.resolve(default_wp)
     if not chosen_wp.is_file():
         return _err("component_unavailable", "Selected wallpaper image is missing")
+    argv = wallpaper_command(shutil.which, chosen_wp, wp_mode, env)
+    if not argv:
+        return _err("component_unavailable", "Wallpaper component (swaybg) is unavailable")
     wallpaper_tint.publish(chosen_wp, env)
     return _ok({
         "command": {
-            "argv": [swaybg, "--image", str(chosen_wp), "--mode", wp_mode],
+            "argv": argv,
             "env": session.wallpaper_env(env),
         }
     })
@@ -167,8 +184,8 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
         if token == active:
             return _ok({"changed": False})
         wp_path = recipes.wallpaper_path(recipe)
-        swaybg = shutil.which("swaybg")
-        if not swaybg or not wp_path.is_file():
+        wp_argv = wallpaper_command(shutil.which, wp_path, "fill", env) if wp_path.is_file() else None
+        if not wp_argv:
             return _err("component_unavailable", "Wallpaper component is unavailable")
 
         cfg_dir = Path(env["RICEBOWL_DE_SESSION_CONFIG"])
@@ -281,7 +298,7 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
             "native": native,
             "tx_path": str(tx_path),
             "wallpaper": {
-                "argv": [swaybg, "--image", str(wp_path), "--mode", "fill"],
+                "argv": wp_argv,
                 "env": session.wallpaper_env(env),
             },
             "panel": {"argv": panel_argv, "env": spawn_env},
@@ -511,12 +528,12 @@ def plan_and_handover(
         if reg is not None:
             acc_spec = {"argv": reg, "busctl": which("busctl")}
 
-    swaybg = which("swaybg")
     wp, wp_mode = wallpaper_prefs.resolve(recipes.wallpaper_path(recipe))
     wp_spec = None
-    if swaybg and wp.is_file():
+    wp_argv = wallpaper_command(which, wp, wp_mode, env) if wp.is_file() else None
+    if wp_argv:
         wallpaper_tint.publish(wp, env)
-        wp_spec = {"argv": [swaybg, "--image", str(wp), "--mode", wp_mode], "env": session.wallpaper_env(env)}
+        wp_spec = {"argv": wp_argv, "env": session.wallpaper_env(env)}
 
     env.pop("RICEBOWL_DE_MAKO_CONFIG", None)
     mako = which("mako") if not nested or private_bus else None

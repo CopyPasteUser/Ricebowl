@@ -1481,6 +1481,7 @@ mod tests {
         ("ricepop_text.rs", "carries its own English/German pairs and ERRORS table, with a coverage test of its own"),
         ("brightness.rs", "errors dropped by the caller; the card shows only a generic failed state"),
         ("color_scheme.rs", "D-Bus portal method/signal names and stderr diagnostics only; no UI text"),
+        ("wallpaper_layer.rs", "Wayland background layer and stderr diagnostics only; no UI text"),
     ];
 
     #[test]

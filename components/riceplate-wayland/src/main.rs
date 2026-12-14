@@ -110,6 +110,7 @@ mod text_render;
 mod touch_input;
 mod tray;
 mod ui_language;
+mod wallpaper_layer;
 mod window_close;
 mod window_lifecycle;
 mod xp_menu;
@@ -590,6 +591,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if matches!(arguments.as_slice(), [arg] if arg == "--watch-outputs") {
         return output_watch::run();
+    }
+    if let Some((flag, rest)) = arguments.split_first() {
+        if flag == "--wallpaper" {
+            wallpaper_layer::run(rest)?;
+            return Ok(());
+        }
     }
     if let [flag, arg] = arguments.as_slice() {
         if flag == "--supervise-session" {

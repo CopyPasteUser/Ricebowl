@@ -400,9 +400,22 @@ pub fn default_pins(apps: &[installed_apps::App]) -> Vec<String> {
     }
 
     // 3. Terminal
-    if let Some(term_action) =
-        start_backends::default_terminal(|action| apps.iter().any(|a| a.action == action))
-    {
+    let term_action =
+        start_backends::default_terminal(|action| apps.iter().any(|a| a.action == action)).or_else(
+            || {
+                [
+                    "desktop:org.codeberg.dnkl.foot.desktop",
+                    "desktop:foot.desktop",
+                    "desktop:alacritty.desktop",
+                    "desktop:kitty.desktop",
+                    "desktop:xfce4-terminal.desktop",
+                ]
+                .into_iter()
+                .find(|a| apps.iter().any(|app| app.action == *a))
+                .map(str::to_string)
+            },
+        );
+    if let Some(term_action) = term_action {
         push_unique(term_action);
     }
 

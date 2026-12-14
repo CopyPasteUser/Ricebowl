@@ -73,3 +73,21 @@ class RustSupervisorTests(unittest.TestCase):
             with mock.patch("macrice.de.rust_supervisor.os.execvpe", side_effect=OSError("boom")):
                 rust_supervisor.handover("/nonexistent", {"version": 1}, {"XDG_RUNTIME_DIR": str(rt)})
             self.assertEqual(list(rt.iterdir()), [])
+
+    def test_wallpaper_command_prefers_native_and_supports_swaybg_fallback(self):
+        img = Path("/tmp/bg.jpg")
+        both = {"riceplate-native": "/usr/bin/riceplate-native", "swaybg": "/usr/bin/swaybg"}
+        self.assertEqual(
+            rust_supervisor.wallpaper_command(both.get, img, "fill", {}),
+            ["/usr/bin/riceplate-native", "--wallpaper", "--image", str(img), "--mode", "fill"],
+        )
+        self.assertEqual(
+            rust_supervisor.wallpaper_command(both.get, img, "fit", {"RICEBOWL_WALLPAPER_BACKEND": "swaybg"}),
+            ["/usr/bin/swaybg", "--image", str(img), "--mode", "fit"],
+        )
+        only_swaybg = {"swaybg": "/usr/bin/swaybg"}
+        self.assertEqual(
+            rust_supervisor.wallpaper_command(only_swaybg.get, img, "fill", {}),
+            ["/usr/bin/swaybg", "--image", str(img), "--mode", "fill"],
+        )
+        self.assertIsNone(rust_supervisor.wallpaper_command({}.get, img, "fill", {}))
