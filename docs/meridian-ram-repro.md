@@ -1,9 +1,9 @@
 # Meridian RAM-Optimierungen — Reproduzierbare Anleitung
 
-Diese Anleitung dokumentiert alle auf dem ThinkPad X1 Yoga 2nd (Linux Mint 22 / Ubuntu Noble, `labwc 0.7.4`) umgesetzten RAM-Optimierungen für die Meridian-Wayland-Sitzung, inklusive exakter Konfigurationsdateien, Messwerte (`/proc/*/smaps_rollup`) und Rollback-Befehle.
+Diese Anleitung dokumentiert alle auf dem ThinkPad X1 Yoga 2nd (Linux Mint 22 / Ubuntu Noble, `labwc 0.7.4`) sicher verifizierten RAM-Optimierungen für die Meridian-Wayland-Sitzung, inklusive Konfigurationsdateien, Messwerten (`/proc/*/smaps_rollup`) und Rollback-Befehlen.
 
 **Zielwert:** Sitzung + Systemdienste unter **300 MiB PSS** (ohne Nutzerprogramme).  
-**Erreichter Stand (nach Neustart mit `foot` + `riceplate-native --wallpaper`):** **~183 MiB PSS** (Sitzung 107,7 MiB + System 75,4 MiB), nach den zusätzlichen System-`MemoryHigh`-Limits **64,9 MiB** System-PSS (`riceplate-native`-Heap-Optimierung + `greetd` greifen ab dem nächsten Neustart).
+**Verifizierter sicherer Stand:** **~183 MiB PSS** (Sitzung **107,7 MiB** + System **75,4 MiB**, nach Neustart mit `foot` + `riceplate-native --wallpaper`).
 
 ---
 
@@ -49,7 +49,7 @@ Diese Anleitung dokumentiert alle auf dem ThinkPad X1 Yoga 2nd (Linux Mint 22 / 
 
 ---
 
-## 4. WirePlumber (Benutzer-Ebene)
+## 4. WirePlumber (optional, Benutzer-Ebene)
 
 - **Kamera-Monitore deaktivieren** (`~/.config/wireplumber/main.lua.d/51-ricebowl-lowmem.lua`):
   ```lua
@@ -57,63 +57,20 @@ Diese Anleitung dokumentiert alle auf dem ThinkPad X1 Yoga 2nd (Linux Mint 22 / 
   libcamera_monitor.enabled = false
   ```
   *(Direkter `/dev/video*`-Zugriff bleibt funktionsfähig.)*
-- **User-Systemd `MemoryHigh` Drop-ins** (`~/.config/systemd/user/<unit>.d/50-ricebowl-lowmem.conf`):
-  - `wireplumber.service`: `MemoryHigh=8M`
-  - `pipewire-pulse.service`: `MemoryHigh=3M`
-  - `xdg-desktop-portal.service`: `MemoryHigh=3M`
-  - `xdg-desktop-portal-gtk.service`: `MemoryHigh=4M`
-  - `xdg-desktop-portal-wlr.service`: `MemoryHigh=2M`
-  Aktivieren: `systemctl --user daemon-reload && systemctl --user restart wireplumber.service`
 
 ---
 
-## 5. Systemdienste: `MemoryHigh` & deaktivierte Dienste
+## 5. Systemdienste: deaktivierte Dienste & Sensor-Drop-ins
 
 - **Deaktivierte Dienste:** `snapd` (inkl. Snap-Mounts), `tailscaled`, `atop`, `fwupd-refresh.timer`, `rsyslog.service` (`syslog.socket`), `syncthing`, `kerneloops`, `rpcbind`, `irqbalance`, `seatd`.
-- **System-`MemoryHigh` Drop-ins** (`/etc/systemd/system/<unit>.d/50-ricebowl-lowmem.conf`):
-  - `NetworkManager.service`: `6M`
-  - `wpa_supplicant.service`: `4M`
-  - `systemd-resolved.service`: `3M`
-  - `systemd-timesyncd.service`: `2M`
-  - `systemd-udevd.service`: `4M`
-  - `bluetooth.service`: `2M`
-  - `avahi-daemon.service`: `2M` *(Dienst bleibt aktiv)*
-  - `sddm.service`: `4M`, `systemd-journald.service`: `4M`
-  - `python3-validity.service`: `4M`, `open-fprintd.service`: `2M` *(ohne `--debug`, Sensor-Mapping in `/etc/python-validity/dbus-service.yaml` bleibt unangetastet)*
-  - `accounts-daemon.service`, `polkit.service`, `power-profiles-daemon.service`, `thermald.service`, `udisks2.service`, `upower.service`: je `2M`
-  Aktivieren ohne Neustart: `sudo systemctl daemon-reload` + `sudo systemctl set-property <unit> MemoryHigh=<wert>`.
-  Rollback: Drop-in löschen + `sudo systemctl daemon-reload`.
+- **Sensor-Dienste ohne `--debug`:** `python3-validity.service` (`MemoryHigh=4M`) und `open-fprintd.service` (`MemoryHigh=2M`), ohne `--debug` (Sensor-Mapping in `/etc/python-validity/dbus-service.yaml` bleibt unangetastet).
 
 ---
 
-## 6. Display-Manager: `sddm` → `greetd`
+## 6. Nicht umsetzen / Bekannte Fallen
 
-Ersetzt `sddm` (~12,3 MiB PSS) ab dem nächsten Neustart durch `greetd` + `agreety`:
-
-- Paket: `sudo apt-get install --no-install-recommends greetd`
-- Session-Wrapper `/usr/local/bin/ricebowl-greetd-session` (`0755`):
-  ```sh
-  #!/bin/sh
-  exec /usr/bin/ricebowl-wayland-session --native
-  ```
-- `/etc/greetd/config.toml`:
-  ```toml
-  [terminal]
-  vt = 1
-
-  [default_session]
-  command = "/usr/sbin/agreety --cmd /usr/local/bin/ricebowl-greetd-session"
-  user = "_greetd"
-  ```
-- `/etc/pam.d/greetd` nutzt `@include login` (inkl. `common-auth` mit `pam_fprintd.so`) sowie `pam_gnome_keyring.so`.
-- Umschalten für den nächsten Neustart:
-  ```sh
-  sudo systemctl disable sddm.service && sudo systemctl enable greetd.service
-  ```
-- **Rollback auf `sddm`:**
-  ```sh
-  sudo systemctl disable greetd.service && sudo systemctl enable sddm.service
-  ```
+- **Kein `sddm` → `greetd`-Wechsel auf `vt = 1`:** `greetd` auf `vt = 1` kollidiert mit `getty@tty1` und hat den grafischen Login blockiert. Bei `sddm` bleiben.
+- **Keine engen `MemoryHigh`-Limits auf Netzwerk-/Hardware-Dienste:** Niedrige Limits (`2M–6M`) auf `NetworkManager.service`, `wpa_supplicant.service`, `systemd-udevd.service` oder `systemd-resolved.service` drosseln das aktive Working-Set beim Boot und brechen WLAN.
 
 ---
 
