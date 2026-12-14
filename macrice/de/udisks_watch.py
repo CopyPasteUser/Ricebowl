@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from . import helpers, session_text
+from . import child_lifetime, helpers, session_text
 
 SERVICE = "org.freedesktop.UDisks2"
 ROOT = "/org/freedesktop/UDisks2"
@@ -96,7 +96,8 @@ class GdbusBus:
     def signals(self) -> Iterator[tuple[str, str, list[str]]]:
         self._monitor = self._popen(
             [self._gdbus, "monitor", "--system", "--dest", SERVICE, "--object-path", ROOT],
-            stdout=subprocess.PIPE, text=True, stdin=subprocess.DEVNULL)
+            stdout=subprocess.PIPE, text=True, stdin=subprocess.DEVNULL,
+            preexec_fn=child_lifetime.die_with_parent())
         try:
             yield from parse_signals(self._monitor.stdout)
         finally:

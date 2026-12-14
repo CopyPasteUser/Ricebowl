@@ -131,18 +131,19 @@ pub struct Worker {
 
 impl Worker {
     pub fn start() -> Option<Self> {
-        let mut child = match Command::new("monitor-sensor")
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .stdin(Stdio::null())
-            .spawn()
-        {
-            Ok(child) => child,
-            Err(error) => {
-                eprintln!("RicePlate: auto-rotate unavailable (monitor-sensor): {error}");
-                return None;
-            }
-        };
+        let mut child =
+            match crate::child_lifetime::die_with_parent(&mut Command::new("monitor-sensor"))
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .stdin(Stdio::null())
+                .spawn()
+            {
+                Ok(child) => child,
+                Err(error) => {
+                    eprintln!("RicePlate: auto-rotate unavailable (monitor-sensor): {error}");
+                    return None;
+                }
+            };
         let pid = Arc::new(AtomicI32::new(child.id() as i32));
         let Some(stdout) = child.stdout.take() else {
             let _ = child.kill();

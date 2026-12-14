@@ -452,7 +452,7 @@ pub struct PortalWatcher {
 impl PortalWatcher {
     pub fn start(callback: impl Fn(ColorScheme) -> bool + Send + 'static) -> Option<Self> {
         env::var_os("DBUS_SESSION_BUS_ADDRESS")?;
-        let mut child = Command::new("gdbus")
+        let mut child = crate::child_lifetime::die_with_parent(&mut Command::new("gdbus"))
             .args([
                 "monitor",
                 "--session",

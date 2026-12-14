@@ -398,7 +398,7 @@ impl AudioWatcher {
     }
 
     pub fn start(callback: impl Fn(SystemStatus) -> bool + Send + 'static) -> Option<Self> {
-        let mut child = Command::new("pactl")
+        let mut child = crate::child_lifetime::die_with_parent(&mut Command::new("pactl"))
             .arg("subscribe")
             .env("LC_ALL", "C")
             .stdin(Stdio::null())
@@ -445,7 +445,7 @@ impl BluetoothWatcher {
     pub fn start(
         callback: impl Fn(crate::bluetooth::State) -> bool + Send + 'static,
     ) -> Option<Self> {
-        let mut child = Command::new("busctl")
+        let mut child = crate::child_lifetime::die_with_parent(&mut Command::new("busctl"))
             .args([
                 "--system",
                 "monitor",

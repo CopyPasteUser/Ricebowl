@@ -14,7 +14,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterable
 
-from . import session_text
+from . import child_lifetime, session_text
 
 DEVICE = "/org/freedesktop/UPower/devices/DisplayDevice"
 _LEVEL = re.compile(r"'WarningLevel':\s*<uint32\s+(\d+)>")
@@ -57,7 +57,7 @@ def run(which: Callable[[str], str | None] = shutil.which,
             return subprocess.run(argv, stdin=subprocess.DEVNULL, timeout=10, check=False)
     process = popen([gdbus, "monitor", "--system", "--dest", "org.freedesktop.UPower",
                      "--object-path", DEVICE], stdout=subprocess.PIPE, text=True,
-                    stdin=subprocess.DEVNULL)
+                    stdin=subprocess.DEVNULL, preexec_fn=child_lifetime.die_with_parent())
     try:
         for urgency, title, body in notifications(process.stdout):
             notify([send, "--app-name=RiceBowl", f"--urgency={urgency}",

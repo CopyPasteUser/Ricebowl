@@ -28,6 +28,7 @@ mod bidi_mirroring;
 mod bluetooth;
 mod brightness;
 mod calendar;
+mod child_lifetime;
 mod color_scheme;
 mod control_feedback;
 mod desktop_context;
