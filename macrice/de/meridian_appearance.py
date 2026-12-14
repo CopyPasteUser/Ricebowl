@@ -34,7 +34,8 @@ from . import luna_appearance, window_chrome
 
 DECORATION_LAYOUT = ":minimize,maximize,close"
 MANAGED = ("GTK_THEME", "XDG_CONFIG_DIRS", "DCONF_PROFILE", "QT_QPA_PLATFORMTHEME",
-           "XCURSOR_THEME", "XCURSOR_PATH")
+           "XCURSOR_THEME", "XCURSOR_PATH", "MOZ_ENABLE_WAYLAND", "MOZ_DBUS_REMOTE")
+WAYLAND_BROWSER_ENV = {"MOZ_ENABLE_WAYLAND": "1", "MOZ_DBUS_REMOTE": "1"}
 BASE_KEY = "RICEBOWL_DE_MERIDIAN_APPEARANCE_BASE"
 WM_PREFS = "org/gnome/desktop/wm/preferences"
 INTERFACE = "org/gnome/desktop/interface"
@@ -170,10 +171,14 @@ def base_environment(env: Mapping[str, str]) -> dict[str, str]:
         original = json.loads(raw) if len(raw) <= 16_384 else None
     except ValueError:
         original = None
-    if (not isinstance(original, dict) or set(original) != set(MANAGED)
+    # A session started by an older RiceBowl recorded fewer variables; restore
+    # those and leave any variable it never managed untouched.
+    if (not isinstance(original, dict) or not original or set(original) - set(MANAGED)
             or not all(value is None or isinstance(value, str) for value in original.values())):
         return result
     for key in MANAGED:
+        if key not in original:
+            continue
         if original[key] is None:
             result.pop(key, None)
         else:
@@ -405,6 +410,13 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             profile = None
         if profile is not None:
             values["DCONF_PROFILE"] = str(profile)
+    # Firefox-family browsers (Waterfox, Firefox ESR) run as native Wayland
+    # clients, so they never start or keep alive the lazy Xwayland server.
+    # D-Bus remoting lets a later "open URL" reach the running instance
+    # without X11. An explicit owner setting in the base environment wins.
+    for key, value in WAYLAND_BROWSER_ENV.items():
+        if key not in base:
+            values[key] = value
     return values
 
 

@@ -5,6 +5,7 @@ import io
 import json
 import shlex
 import signal
+import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -595,6 +596,73 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertIn(["/usr/bin/lxpolkit"], commands)
         self.assertEqual(commands[-1][0], "/usr/bin/waybar")
         self.assertTrue(all(process.terminated for process in processes))
+
+    def test_meridian_login_owns_a_wayland_mode_accessibility_registry(self):
+        registry = "/usr/libexec/at-spi2-registryd"
+        for recipe, nested, expect in (("meridian", "0", True), (None, "0", False),
+                                       ("meridian", "1", False)):
+            calls = []
+
+            def spawn(command, **kwargs):
+                calls.append((command, kwargs.get("env") or {}))
+                return _FakeProcess()
+
+            choices = {**self.tools, "swayidle": "/usr/bin/swayidle"}
+            env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": nested,
+                   "WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0",
+                   "XDG_RUNTIME_DIR": self.runtime.name,
+                   "DBUS_SESSION_BUS_ADDRESS": "unix:path=parent"}
+            if recipe:
+                env["RICEBOWL_DE_RECIPE"] = recipe
+            with mock.patch("macrice.de.session.signal.signal"), \
+                 mock.patch("macrice.de.session_services._is_exec",
+                            side_effect=lambda path: path == registry), \
+                 mock.patch("macrice.de.notification_prefs.load_optional", return_value=None):
+                self.assertEqual(session.shell(environment=env, which=choices.get,
+                                               spawn=spawn), 0)
+            commands = [command for command, _env in calls]
+            self.assertEqual([registry, "--use-gnome-session"] in commands, expect,
+                             (recipe, nested))
+            if expect:
+                # Before any GTK client could activate an X11-mode registry,
+                # and with this session's Wayland display.
+                index = commands.index([registry, "--use-gnome-session"])
+                self.assertEqual(commands[index - 1][0], "/usr/bin/swayidle")
+                self.assertEqual(calls[index][1].get("WAYLAND_DISPLAY"), "wayland-0")
+
+    def test_accessibility_registry_needs_wayland_and_an_installed_daemon(self):
+        from macrice.de import session_services
+        found = session_services.wayland_accessibility_registry(
+            {"WAYLAND_DISPLAY": "wayland-0"},
+            is_exec=lambda path: path == "/usr/libexec/at-spi2-registryd")
+        self.assertEqual(found, ["/usr/libexec/at-spi2-registryd", "--use-gnome-session"])
+        self.assertIsNone(session_services.wayland_accessibility_registry(
+            {"DISPLAY": ":0"}, is_exec=lambda _path: True))
+        self.assertIsNone(session_services.wayland_accessibility_registry(
+            {"WAYLAND_DISPLAY": "wayland-0"}, is_exec=lambda _path: False))
+
+    def test_accessibility_registry_wait_is_bounded_and_best_effort(self):
+        replies = []
+
+        def run(command, **_kwargs):
+            replies.append(command)
+            if "GetAddress" in command:
+                return subprocess.CompletedProcess(
+                    command, 0, 's "unix:path=/run/user/1000/at-spi/bus_0,guid=ab"\n', "")
+            owned = len(replies) >= 3
+            return subprocess.CompletedProcess(command, 0, "b true\n" if owned else "b false\n", "")
+
+        which = {"busctl": "/usr/bin/busctl"}.get
+        with mock.patch("macrice.de.session.time.sleep"):
+            self.assertTrue(session._await_accessibility_registry({}, which, run=run))
+            self.assertIn("--address=unix:path=/run/user/1000/at-spi/bus_0,guid=ab", replies[1])
+            replies.clear()
+            never = lambda command, **_kw: subprocess.CompletedProcess(
+                command, 0, 's "unix:path=/x"\n' if "GetAddress" in command else "b false\n", "")
+            self.assertFalse(session._await_accessibility_registry({}, which, run=never, ticks=3))
+        self.assertFalse(session._await_accessibility_registry({}, {}.get))
+        failing = lambda command, **_kw: subprocess.CompletedProcess(command, 1, "", "no bus")
+        self.assertFalse(session._await_accessibility_registry({}, which, run=failing))
 
     def test_full_session_starts_the_input_method_daemon_only_when_planned(self):
         from macrice.de import input_method

@@ -44,7 +44,7 @@ HOLE = re.compile(r"\{[A-Za-z0-9_]*\}")
 NOT_UI = {
     "RiceBowl:labwc:wlroots", "RicePop notifications", "Orca screen reader",
     "RiceBowl-portals.conf", "Pictures", "Battery", "Device",
-    "GetAll", "Unmount", "Ejectable", "HintSystem", "HintIgnore", "Drive", "Eject",
+    "GetAll", "GetAddress", "NameHasOwner", "Unmount", "Ejectable", "HintSystem", "HintIgnore", "Drive", "Eject",
     "CanPowerOff", "InterfacesAdded", "IdUsage", "Removable", "IdLabel", "Model", "Size",
     "Mount", "PowerOff", "ConnectionBus", "MountPoints", "Open",
     "Choose a new absolute .png output path", "Requires a running Wayland session and grim",

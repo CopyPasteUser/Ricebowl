@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -221,6 +222,24 @@ class MeridianWindowChromeTests(unittest.TestCase):
             self.assertIn(meridian_appearance.BASE_KEY, applied)
             restored = meridian_appearance.environment(applied, {})
             self.assertEqual(restored, base_env)
+            # Waterfox/Firefox run as native Wayland clients in Meridian only,
+            # so they never start the lazy Xwayland server.
+            self.assertEqual(applied.get("MOZ_ENABLE_WAYLAND"), "1")
+            self.assertEqual(applied.get("MOZ_DBUS_REMOTE"), "1")
+            self.assertNotIn("MOZ_ENABLE_WAYLAND", restored)
+            # An explicit owner choice is never overridden.
+            own = meridian_appearance.prepare(
+                config, meridian, {**base_env, "MOZ_ENABLE_WAYLAND": "0"}, dark=False)
+            self.assertNotIn("MOZ_ENABLE_WAYLAND", own)
+            self.assertEqual(own.get("MOZ_DBUS_REMOTE"), "1")
+            # A base recorded by an older RiceBowl (fewer variables) still
+            # restores what it recorded and leaves the rest alone.
+            older = {key: None for key in meridian_appearance.MANAGED[:6]}
+            older["GTK_THEME"] = "Mint-Y"
+            legacy = {"GTK_THEME": "RiceBowl-Meridian", "MOZ_ENABLE_WAYLAND": "0",
+                      meridian_appearance.BASE_KEY: json.dumps(older)}
+            self.assertEqual(meridian_appearance.base_environment(legacy),
+                             {"GTK_THEME": "Mint-Y", "MOZ_ENABLE_WAYLAND": "0"})
 
             # Dark mode selects RiceBowl-Meridian-Dark and copies gtk-{3,4}.0/gtk.css
             dark_overrides = meridian_appearance.prepare(config, meridian, base_env, dark=True)

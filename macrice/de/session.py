@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import json
+import re
 import select
 import shlex
 import shutil
@@ -654,6 +655,42 @@ def _spawn_optional_process(
         return None
     background.append(process)
     return process
+
+
+def _await_accessibility_registry(env: Mapping[str, str], which, *,
+                                  run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+                                  ticks: int = 25, step: float = 0.02) -> bool:
+    """Bounded wait (<= ~0.5 s) until the AT-SPI registry name has an owner.
+
+    Clients started before that would activate a second, X11-mode registry.
+    Best effort: a missing busctl or bus never delays the login further.
+    """
+    busctl = which("busctl")
+    if not busctl:
+        return False
+    try:
+        reply = run([busctl, "--user", "call", "org.a11y.Bus", "/org/a11y/bus",
+                     "org.a11y.Bus", "GetAddress"], env=dict(env), stdin=subprocess.DEVNULL,
+                    capture_output=True, text=True, timeout=3, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    match = re.fullmatch(r's "([^"\s]+)"\s*', reply.stdout or "")
+    if reply.returncode != 0 or match is None:
+        return False
+    for _ in range(ticks):
+        try:
+            probe = run([busctl, f"--address={match.group(1)}", "call",
+                         "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                         "org.freedesktop.DBus", "NameHasOwner", "s",
+                         "org.a11y.atspi.Registry"], env=dict(env),
+                        stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                        timeout=2, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if probe.returncode == 0 and probe.stdout.strip() == "b true":
+            return True
+        time.sleep(step)
+    return False
 
 
 def _start_xdg_autostart(env: Mapping[str, str], *, which, spawn,
@@ -1501,6 +1538,22 @@ def shell(
                     raise SessionError(
                         "Full Wayland session idle/lock watcher exited at startup; "
                         "refusing an unprotected desktop.")
+
+            # Meridian full login: own the AT-SPI registry in Wayland mode
+            # before any GTK client can activate an X11-mode one from the
+            # shared accessibility bus (it would keep Xwayland alive).
+            if not nested:
+                from . import session_services, window_chrome as _registry_chrome
+                from .recipes import load as _load_registry_recipe
+                if _registry_chrome.uses_meridian_theme(
+                        _load_registry_recipe(selected or "classic")):
+                    registry = session_services.wayland_accessibility_registry(env)
+                    if registry is not None:
+                        optional_services.append(_OptionalService(
+                            session_services.ACCESSIBILITY_REGISTRY, registry, env=env,
+                            spawn=spawn, background=background))
+                        if spawn is subprocess.Popen:
+                            _await_accessibility_registry(env, which)
 
             swaybg = which("swaybg")
             from . import wallpaper_prefs

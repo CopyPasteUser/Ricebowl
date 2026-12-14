@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import os
 import stat
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 POLKIT_AGENTS = ("lxpolkit", "mate-polkit", "polkit-gnome-authentication-agent-1",
@@ -101,6 +101,34 @@ def drive_watch(which: Callable[[str], str | None],
     if missing:
         return False, f"Removable-drive balloons are unavailable: install {', '.join(missing)}."
     return True, None
+
+
+ACCESSIBILITY_REGISTRIES = ("/usr/libexec/at-spi2-registryd",
+                            "/usr/lib/at-spi2-core/at-spi2-registryd",
+                            "/usr/lib/x86_64-linux-gnu/at-spi2-registryd")
+ACCESSIBILITY_REGISTRY = "accessibility registry"
+
+
+def wayland_accessibility_registry(env: Mapping[str, str],
+                                   is_exec: Callable[[str], bool] | None = None
+                                   ) -> list[str] | None:
+    """argv of a session-owned AT-SPI registry that never opens the X display.
+
+    at-spi2-registryd (2.52) connects to ``$DISPLAY`` whenever
+    ``WAYLAND_DISPLAY`` is unset. The accessibility bus launcher is a long-lived
+    user service, often started by an earlier X11 login, so a registry it
+    activates inherits ``DISPLAY=:0`` without ``WAYLAND_DISPLAY`` and keeps the
+    lazy Xwayland server running for the whole login. Started first by the
+    supervisor with this session's environment, the registry owns its bus
+    name in Wayland mode and ends with the session, leaving the shared bus and
+    a later X11 login untouched. An already running registry wins (it exits 0).
+    """
+    if not env.get("WAYLAND_DISPLAY"):
+        return None
+    is_exec = is_exec or _is_exec
+    path = next((candidate for candidate in ACCESSIBILITY_REGISTRIES if is_exec(candidate)),
+                None)
+    return [path, "--use-gnome-session"] if path else None
 
 
 _NOTICE_STATE = "setup-notice.json"
