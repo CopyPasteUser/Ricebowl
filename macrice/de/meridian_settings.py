@@ -114,8 +114,19 @@ MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
 
 _MERIDIAN_BADGE_CSS = """
 window.ricespice-meridian .meridian-toolbar { padding: 10px 14px 8px 14px; }
-window.ricespice-meridian .meridian-toolbar button { min-width: 30px; padding: 3px 8px; }
-window.ricespice-meridian .meridian-toolbar-title { font-size: 14px; font-weight: 700; }
+window.ricespice-meridian .meridian-toolbar button {
+  min-width: 26px; min-height: 22px; padding: 2px 8px; border-radius: 6px;
+  background-color: transparent; border-color: transparent; box-shadow: none;
+}
+window.ricespice-meridian .meridian-toolbar button:hover { background-color: rgba(128,128,140,0.18); }
+window.ricespice-meridian .meridian-toolbar button:disabled { opacity: 0.35; }
+window.ricespice-meridian .meridian-toolbar-title { font-size: 13px; font-weight: 700; }
+window.ricespice-meridian .meridian-pane-header { padding: 4px 0 6px 0; margin-bottom: 6px; }
+window.ricespice-meridian .meridian-pane-title { font-size: 20px; font-weight: 700; }
+window.ricespice-meridian .meridian-pane-desc { font-size: 12.5px; opacity: 0.68; }
+window.ricespice-meridian .meridian-badge-large {
+  border-radius: 11px; min-width: 52px; min-height: 52px; padding: 0;
+}
 window.ricespice-meridian .meridian-tile {
   background: transparent; border: none; box-shadow: none; padding: 8px 6px; border-radius: 10px;
   min-width: 96px;
@@ -154,7 +165,7 @@ window.ricespice-meridian .meridian-badge-indigo { background-color: #4f46e5; }
 window.ricespice-meridian .meridian-group-title {
   font-size: 13px; font-weight: 700; margin-top: 8px; margin-bottom: 4px; opacity: 0.92;
 }
-window.ricespice-meridian .meridian-row { padding: 4px 0; }
+window.ricespice-meridian .meridian-row { padding: 6px 0; min-height: 30px; }
 window.ricespice-meridian .meridian-row-label { font-size: 13px; font-weight: 500; }
 window.ricespice-meridian .meridian-row-sub { font-size: 11.5px; opacity: 0.68; }
 window.ricespice-meridian .meridian-row-value { font-size: 12.5px; opacity: 0.78; }
@@ -191,6 +202,7 @@ window.ricespice-meridian .meridian-search:focus {
 window.ricespice-meridian .ricespice-content {
   background-color: #f5f5f7; padding: 24px 30px;
 }
+window.ricespice-meridian .meridian-scroll, window.ricespice-meridian .meridian-scroll.view { background-color: #f5f5f7; background-image: none; }
 window.ricespice-meridian .ricespice-title {
   color: #1d1d1f; font-size: 21px; font-weight: 700; margin-bottom: 2px;
 }
@@ -263,6 +275,7 @@ window.ricespice-meridian .meridian-search:focus {
 window.ricespice-meridian .ricespice-content {
   background-color: #1b1e24; padding: 24px 30px;
 }
+window.ricespice-meridian .meridian-scroll, window.ricespice-meridian .meridian-scroll.view { background-color: #1b1e24; background-image: none; }
 window.ricespice-meridian .ricespice-title {
   color: #f5f7fa; font-size: 21px; font-weight: 700; margin-bottom: 2px;
 }

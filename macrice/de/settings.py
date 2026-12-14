@@ -782,6 +782,14 @@ class RiceSpiceWindow:
         self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=13)
         self.content.get_style_context().add_class("ricespice-content")
         viewport.add(self.content)
+        self._meridian_narrow = False
+        if meridian:
+            viewport.get_style_context().add_class("meridian-scroll")
+            viewport.get_child().get_style_context().add_class("meridian-scroll")
+        if meridian:
+            # Big Sur panes are a narrow centred column, not a stretched list.
+            viewport.connect("size-allocate", self._meridian_fit_content)
+            self._meridian_viewport = viewport
         if luna:
             self.window.connect("size-allocate", self._luna_size_allocate)
         if page == "home" and (luna or meridian):
@@ -967,6 +975,12 @@ class RiceSpiceWindow:
         if self.luna:
             for child in self.content.get_children():
                 self._luna_fit_control(child)
+        if self.meridian:
+            # A bare action button in a narrow pane keeps its natural width (Big Sur), it is
+            # not stretched into a full-width bar.
+            for child in self.content.get_children():
+                if isinstance(child, self.Gtk.Button):
+                    child.set_halign(self.Gtk.Align.START)
         self.content.show_all()
         # P1-1: one translation pass over everything the view shows.
         ui_catalog.translate_widget_tree(self.window, self.Gtk)
@@ -1132,6 +1146,9 @@ class RiceSpiceWindow:
             self._selecting_nav = False
         for widget in tuple(self.content.get_children()):
             widget.destroy()
+        if getattr(self, "meridian", False):
+            self._meridian_narrow = name != "home"
+            self._meridian_fit_content(self._meridian_viewport, None)
         self._state("")
         if self.breadcrumb is not None:
             title = next((text for key, text, _desc in LUNA_SECTIONS if key == name),
@@ -1838,9 +1855,11 @@ class RiceSpiceWindow:
         if self.luna:
             sheet = cpl.sheet_for(name)
             self.window.set_title(_(sheet["title"] if sheet else title))
-        if not self.meridian:  # Meridian shows the pane title in its toolbar
+        if self.meridian:
+            self._meridian_pane_header(name, title, description)
+        else:
             self._text(title, css="ricespice-title")
-        self._text(description, css="ricespice-desc")
+            self._text(description, css="ricespice-desc")
         self._luna_sheet_begin(name)
         if name in ("network", "wifi"):
             self._network(rescan=rescan)
@@ -5023,6 +5042,60 @@ class RiceSpiceWindow:
         bar.pack_end(self.search_entry, False, False, 0)
         page_column.pack_start(bar, False, False, 0)
 
+    MERIDIAN_PANE_WIDTH = 720  # outer width of a pane column, content padding included
+
+    def _meridian_fit_content(self, viewport, allocation) -> None:
+        """Keep a pane at a readable width, centred; the Show All grid may use the full width.
+
+        GTK 3 has no maximum width, so the side margins take up the rest of the window.
+        """
+        if not getattr(self, "meridian", False):
+            return
+        margin = 0
+        if self._meridian_narrow:
+            available = viewport.get_allocated_width()
+            if available > self.MERIDIAN_PANE_WIDTH:
+                margin = (available - self.MERIDIAN_PANE_WIDTH) // 2
+        if getattr(self, "_meridian_margin", None) != margin:
+            # Padding (not margins) so the page colour also fills the side areas.
+            self._meridian_margin = margin
+            provider = getattr(self, "_meridian_pad_provider", None)
+            if provider is None:
+                provider = self.Gtk.CssProvider()
+                self.content.get_style_context().add_provider(
+                    provider, self.Gtk.STYLE_PROVIDER_PRIORITY_USER)
+                self._meridian_pad_provider = provider
+            provider.load_from_data(
+                (".ricespice-content { padding: 24px %dpx; }" % (30 + margin)).encode())
+
+    def _meridian_pane_header(self, name: str, title: str, description: str) -> None:
+        """Badge, title and one-line description at the top of a pane (like Big Sur's panes)."""
+        Gtk = self.Gtk
+        icon_name, badge_cls, _sep = meridian_settings.MERIDIAN_SIDEBAR_BADGES.get(
+            name, ("emblem-system-symbolic", "meridian-badge-slate", False))
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        header.get_style_context().add_class("meridian-pane-header")
+        badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        badge.get_style_context().add_class("meridian-badge")
+        badge.get_style_context().add_class("meridian-badge-large")
+        badge.get_style_context().add_class(badge_cls)
+        badge.set_valign(Gtk.Align.CENTER)
+        image = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.LARGE_TOOLBAR)
+        image.set_pixel_size(26)
+        badge.pack_start(image, True, True, 0)
+        header.pack_start(badge, False, False, 0)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        text.set_valign(Gtk.Align.CENTER)
+        name_label = Gtk.Label(label=_(title), xalign=0.0)
+        name_label.get_style_context().add_class("meridian-pane-title")
+        text.pack_start(name_label, False, False, 0)
+        desc = Gtk.Label(label=_(description), xalign=0.0)
+        desc.set_line_wrap(True)
+        desc.get_style_context().add_class("meridian-pane-desc")
+        text.pack_start(desc, False, False, 0)
+        header.pack_start(text, True, True, 0)
+        self.content.pack_start(header, False, False, 0)
+
     def _meridian_sync_toolbar(self, name: str) -> None:
         if self.meridian_back is None:
             return
@@ -5332,6 +5405,7 @@ class RiceSpiceWindow:
         row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=12)
         row.get_style_context().add_class("meridian-row")
         left = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=2)
+        left.set_valign(self.Gtk.Align.CENTER)
         lbl = self.Gtk.Label(label=_(label), xalign=0.0)
         lbl.get_style_context().add_class("meridian-row-label")
         left.pack_start(lbl, False, False, 0)
