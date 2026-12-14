@@ -21,10 +21,8 @@ Diese Anleitung dokumentiert alle auf dem ThinkPad X1 Yoga 2nd (Linux Mint 22 / 
    - Im Dock-Fallback (`components/riceplate-wayland/src/meridian_dock.rs`), `~/.config/xdg-terminals.list` (`org.codeberg.dnkl.foot.desktop`) und `~/.config/ricebowl/meridian-dock.json`.
 4. **Xwayland nur bei Bedarf & Portale lazy:**
    - `MOZ_ENABLE_WAYLAND=1`, `MOZ_DBUS_REMOTE=1`, Xwayland mit `-terminate 10`, `packaging/wayland/ricebowl-portals.conf` (`GlobalShortcuts=none`, `InputCapture=none`), `color_scheme.rs` nur bei `System`-Theme.
-5. **glibc-Heap & `SlotPool`-Begrenzung (`components/riceplate-wayland/src/main.rs`):**
-   - `configure_glibc_lowmem()` setzt `M_MMAP_THRESHOLD=128 KiB` und `M_ARENA_MAX=2`.
-   - `trim_glibc_heap()` (`malloc_trim(0)`) beim Schließen aller Meridian-Overlays (Spotlight, Control Center, Notification Drawer, Desktop-Menü, Info-Sheet).
-   - Überdimensionierte Bar-`SlotPool`s werden bei `redraw` / `redraw_extra_bar` auf `2 × Frame-Größe` zurückgeschrumpft.
+5. **glibc-Heap-Trim (`components/riceplate-wayland/src/main.rs`):**
+   - `trim_glibc_heap()` (`malloc_trim(0)`) beim Schließen von Launchpad, Control Center, Spotlight und Notification Drawer.
 
 ---
 
