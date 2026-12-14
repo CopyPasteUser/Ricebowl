@@ -1499,6 +1499,18 @@ def shell(
                     output.write(content)
         wallpaper_process: subprocess.Popen[bytes] | None = None
         try:
+            if panel_mode == "native":
+                from . import rust_supervisor
+                from .recipes import load as _load_sup_recipe
+                _sup_recipe = _load_sup_recipe(selected or "classic")
+                rust_bin = rust_supervisor.should_use_rust(
+                    env, panel_mode=panel_mode, recipe=_sup_recipe, which=which, spawn=spawn)
+                if rust_bin is not None:
+                    rust_supervisor.plan_and_handover(
+                        rust_bin, env=env, selected=selected, recipe=_sup_recipe,
+                        nested=nested, private_bus=private_bus, which=which,
+                        base=base, plate_config_dir=(config.parent if config.parent != base else None),
+                    )
             # Establish full-session lock supervision before optional clients.
             idle_process: subprocess.Popen[bytes] | None = None
             if env.get("RICEBOWL_DE_NESTED") != "1":

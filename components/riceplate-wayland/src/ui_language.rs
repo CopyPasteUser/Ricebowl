@@ -1471,6 +1471,8 @@ mod tests {
         ("menu_recents.rs", "private-file safety errors written to stderr"),
         ("icon_positions.rs", "private-file safety errors written to stderr"),
         ("output_watch.rs", "opt-in guard message on stderr"),
+        ("supervisor.rs", "session supervisor IPC/wire errors, no shell surface"),
+        ("supervisor_watchers.rs", "UPower/UDisks2 watchers with own german bool localization"),
         ("installed_apps.rs", "XDG .desktop keys and category ids"),
         ("ricepop.rs", "fixed failure literals of the notification host; ricepop_text::ERRORS translates them and ricepop_text has its own coverage test"),
         ("style_art.rs", "private asset validation errors on stderr"),

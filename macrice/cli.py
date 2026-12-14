@@ -85,12 +85,18 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "night-shift", "night-shift-toggle", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "computer", "keyboard", "helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "computer", "keyboard", "helper", "supervisor-helper"))
     de.add_argument("--drive-path", metavar="OBJECT_PATH",
                     help="de drive-eject: udisks2 block device object path to unmount and eject")
     de.add_argument("--helper-id", metavar="ID",
                     help="de helper: start this helper (terminal, launcher); without it, "
                          "print the state of every helper program (--json)")
+    de.add_argument("--sup-op", choices=("reload-wallpaper", "live-prepare", "live-commit",
+                                         "live-rollback", "live-abort", "rescue-prepare"),
+                    help=argparse.SUPPRESS)
+    de.add_argument("--sup-active", help=argparse.SUPPRESS)
+    de.add_argument("--sup-tx", help=argparse.SUPPRESS)
+    de.add_argument("--sup-reset-hotkeys", action="store_true", help=argparse.SUPPRESS)
     de.add_argument("--layout", metavar="CODE",
                     help="de keyboard: switch this session to a layout such as de or us")
     de.add_argument("--cycle", action="store_true",
@@ -1136,6 +1142,14 @@ def main(argv: list[str] | None = None) -> int:
             if args.action == "battery-watch":
                 from .de import battery_watch
                 return battery_watch.run()
+            if args.action == "supervisor-helper":
+                from .de import rust_supervisor
+                return rust_supervisor.helper_main(
+                    op=args.sup_op,
+                    active=args.sup_active,
+                    tx=args.sup_tx,
+                    reset_hotkeys=args.sup_reset_hotkeys,
+                )
             if args.action == "energy":
                 from .de import energy_policy
                 try:

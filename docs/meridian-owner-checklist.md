@@ -115,3 +115,15 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | Hardware 14.12. Ergebnis | LocalSend, CUPS, Night Shift | Night Shift sichtbar wärmer (bestätigt). LocalSend 1.19.0 hing, weil es die eigenen Schriften in `~/.local/share/fonts` lud; behoben nur für LocalSend mit `flatpak override --user --env=FONTCONFIG_FILE=…/config/ricebowl-fonts.conf` (zurück: `flatpak override --user --reset org.localsend.localsend_app`). CUPS startet nur bei Bedarf (`cups.socket` aktiv, `cups.service` und `cups.path` deaktiviert) | LocalSend öffnen: Fenster da? |
 | RAM 14.12. | Dienste und Messung | `snapd`, `tailscaled`, `atop`, `fwupd-refresh.timer` aus; journald und Sensor-Dienste begrenzt. Gemessen ohne Programme: 293 MB PSS (Sitzung 192, System 100), dazu 157 MB ausgelagert; Kernel nicht gezählt. Xwayland endet erst nach neuer Anmeldung. Rust-Supervisor nicht gebaut | Nach neuer Anmeldung neu messen; Waterfox läuft nativ (`xlsclients` leer)? |
 | RAM 14.12. (2) | HiDPI, Portale, rsyslogd | `wp_fractional_scale_manager_v1`/`wp_viewporter` für Meridian aktiv (1×1 Desktop-Canvas statt 21,9 MiB), `ricebowl-portals.conf` setzt `GlobalShortcuts=none`/`InputCapture=none` (kein `xdg-desktop-portal-hyprland`), Portal-Abfrage nur im Modus `System`, `rsyslog.service` deaktiviert (Zurück: `sudo systemctl enable --now rsyslog.service`). Pakete installiert | Nach neuer Anmeldung neu messen (Ziel < 300 MiB PSS), prüfen ob `xdg-desktop-portal-hyprland` aus bleibt und 1,6×-Skalierung scharf ist |
+| RAM 14.12. (3) | Rust-Supervisor | `riceplate-native --supervise-session` ersetzt Python `de shell` für Meridian (`1,652 KiB` vs `16,570 KiB` PSS headless; Rückfall: `RICEBOWL_DE_SUPERVISOR=python`). Pakete installiert | Nach neuer Anmeldung prüfen: `riceplate-native --supervise-session` aktiv, kein residentes `de shell`, Akku-/USB-Benachrichtigungen & RAM < 300 MiB |
+
+## Offene Nutzer-Notizen (14.12.2026)
+
+1. Ordner auf dem Desktop öffnet RiceField mit XP-Luna-Theme statt Meridian (`--theme xp-luna` hartkodiert in `desktop_layout/actions.rs` und `luna_places.rs`).
+2. Desktop-Icon-Verhalten noch unruhig („funky“ — Drag/Snap/Selektion prüfen).
+3. Bluetooth im Kontrollzentrum soll sich auch ausschalten lassen.
+4. Vorgegebene Desktop-Icons (Papierkorb, Eigene Dateien) über Einstellungen ein-/ausblendbar machen und weitere Beispiele hinzufügen (z. B. Persönlicher Ordner, Downloads, Dokumente, Laufwerke).
+5. Night Shift im Kontrollzentrum meldet immer „failed“ (Ursache prüfen).
+6. Meridian-Hintergrundbilder optisch deutlich verbessern (eigene Original-Artwork, kein Apple-Material).
+7. Screenshot-Knopf tut nichts (Ursache prüfen).
+8. `Super_L` + Pfeiltasten (Window-Snap) öffnet ungewollt Spotlight / App Finder — soll nicht mehr passieren.

@@ -146,3 +146,18 @@ Session 271.0 MiB).
 - **System service (`rsyslog.service`):** disabled (`sudo systemctl disable --now rsyslog.service`
   and `sudo systemctl stop syslog.socket`; −3.0 MiB PSS; `systemd-journald` remains active).
   Rollback: `sudo systemctl enable --now rsyslog.service`.
+
+### Rust session supervisor (2026-12-14)
+
+`riceplate-native --supervise-session` replaces the resident Python `de shell`
+process for Meridian native logins (rollback: `RICEBOWL_DE_SUPERVISOR=python`).
+Measured in isolated headless sessions (`scripts/smoke_rust_supervisor.sh`,
+`/proc/PID/smaps_rollup`):
+
+| Supervisor | Headless PSS |
+| --- | ---: |
+| Python (`launcher.py de shell`) | `16,570 KiB` (~16.2 MiB) |
+| Rust (`riceplate-native --supervise-session`) | `1,652 KiB` (~1.6 MiB) |
+
+Expected saving on a full live login (where Python `de shell` measured `22.1 MiB`
+PSS): ~19–20 MiB PSS. On-device acceptance remains open until the next login.

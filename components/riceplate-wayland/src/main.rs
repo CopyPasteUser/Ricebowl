@@ -96,6 +96,8 @@ mod sni_recovery;
 mod start_backends;
 mod start_fonts;
 mod style_art;
+mod supervisor;
+mod supervisor_watchers;
 mod surface_scale;
 mod system_fallback;
 mod system_status;
@@ -575,6 +577,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if matches!(arguments.as_slice(), [arg] if arg == "--watch-outputs") {
         return output_watch::run();
+    }
+    if let [flag, arg] = arguments.as_slice() {
+        if flag == "--supervise-session" {
+            if arg == "--check" {
+                return Ok(());
+            }
+            let code = supervisor::run(std::path::Path::new(arg))?;
+            std::process::exit(code);
+        }
     }
     if let [flag, recipe_name, width, height, tasks] = arguments.as_slice() {
         if flag == "--print-layout" {

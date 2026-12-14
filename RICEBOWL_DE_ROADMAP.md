@@ -2928,24 +2928,12 @@ component, and incompatible clients degrade gracefully.
     isolated runs). `swaybg` returns freed image buffers. Xwayland only runs
     for real X11 clients: Firefox-family browsers run on Wayland, and the
     AT-SPI registry is owned by the session in Wayland mode.
-  - [ ] Owner-approved Rust session supervisor for Meridian (expected
-    saving about 17 MiB PSS, estimated). It is not started because full
-    parity is not reached yet. Still missing:
-    - Rust ports of the in-process low-battery and udisks drive watchers.
-      As separate Python processes they would cost more than they save.
-    - A way to hand the live-switch transaction to short-lived Python
-      children without losing ownership of the panel, the wallpaper, the
-      rollback state or the `ExitStack` cleanups. This covers
-      apply/restore, auto-restore, Waybar rescue and output or resume
-      refresh.
-    - Startup planning in Python, executed by Rust: idle guard, energy
-      policy, Mako config, polkit fallbacks, input method, applets,
-      inhibitor, autostart and setup notices.
-    - Signal-safe handover, a documented Python fallback switch, an
-      automatic fallback when the binary is missing or fails, and tests
-      for all of it.
-    - Isolated headless proof of login, crash recovery, logout and
-      fallback, then on-device acceptance.
+  - [ ] Owner-approved Rust session supervisor for Meridian (`riceplate-native --supervise-session`; measured `1,652 KiB` PSS vs `16,570 KiB` Python `de shell` in nested headless):
+    - [x] Rust ports of the in-process low-battery and udisks drive watchers (`supervisor_watchers.rs`).
+    - [x] Hand live-switch, wallpaper-reload, and rescue transactions to short-lived Python children (`ricebowl de supervisor-helper`) while Rust owns the panel, wallpaper, rollback state, and runtime cleanups.
+    - [x] Startup planning in Python (`rust_supervisor.py`), executed by Rust (`supervisor.rs`): idle guard, energy policy, Mako config, polkit fallbacks, input method, applets, inhibitor, autostart, and setup notices.
+    - [x] Signal-safe `signalfd`/`poll` handover, documented `RICEBOWL_DE_SUPERVISOR=python` fallback switch, automatic fallback when the binary is missing or fails, and unit tests.
+    - [x] Isolated headless proof of login, live-switch/restore, crash recovery, logout, and Python fallback (`scripts/smoke_rust_supervisor.sh`); on-device acceptance remains open.
 - [ ] Ship reproducible packages, uninstall/rollback, docs, CI and device QA.
 - [ ] Test fresh login, corrupted config, missing backend, locked screen,
   sleeping/waking, low-memory and disconnected network cases.
