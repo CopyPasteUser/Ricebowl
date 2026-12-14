@@ -2056,6 +2056,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         if app.overlay_fading(Instant::now()) {
             app.redraw_spotlight();
             app.redraw_launchpad();
+            app.redraw_control_center();
+            app.redraw_mission_control();
         }
         if app.live_prefs_dirty {
             app.live_prefs_dirty = false;
@@ -2764,6 +2766,7 @@ struct MeridianMissionControlLayer {
     pool: Option<SlotPool>,
     configured: bool,
     state: meridian_windows::MissionControlState,
+    fade: anim::Tween,
 }
 
 struct MeridianHotCornerLayer {
@@ -2780,6 +2783,7 @@ struct MeridianControlCenterLayer {
     state: meridian_control_center::ControlCenterState,
     height: u32,
     source_surface: wl_surface::WlSurface,
+    fade: anim::Tween,
 }
 
 struct MeridianSpotlightLayer {
@@ -7348,6 +7352,11 @@ impl RicePlate {
             pool: None,
             configured: false,
             state,
+            fade: anim::Tween::new(
+                Instant::now(),
+                anim::FADE_IN,
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.mission_control_focused = false;
     }
@@ -7381,6 +7390,7 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_windows::paint_mission_control(canvas, &layer.state, &self.recipe);
         });
+        anim::scale_alpha(canvas, layer.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -7508,6 +7518,11 @@ impl RicePlate {
             state,
             height: layout.height,
             source_surface: source.clone(),
+            fade: anim::Tween::new(
+                Instant::now(),
+                anim::FADE_IN,
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.control_center_focused = false;
         // One-shot async reads on open (no idle polling timers).
@@ -7587,6 +7602,7 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_control_center::paint(canvas, &cc.state, &self.system_status, &self.recipe);
         });
+        anim::scale_alpha(canvas, cc.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -8033,6 +8049,14 @@ impl RicePlate {
     fn overlay_fading(&self, now: Instant) -> bool {
         self.spotlight.as_ref().is_some_and(|l| l.fade.active(now))
             || self.launchpad.as_ref().is_some_and(|l| l.fade.active(now))
+            || self
+                .control_center
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            || self
+                .mission_control
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
     }
 
     fn close_launchpad(&mut self) {
