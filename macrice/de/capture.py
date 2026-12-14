@@ -172,8 +172,12 @@ _USER_DIRS = re.compile(r'^XDG_PICTURES_DIR=(?:"([^"\n]*)"|(\S+))\s*$', re.MULTI
 PLACES = ("screenshots", "desktop", "documents", "clipboard")
 MAX_DELAY = 30
 # Opens the picture only after the balloon's Open action was chosen.
+# `timeout` bounds the wait: if the notification server dies (logout) the
+# NotificationClosed signal never comes and the waiter used to stay forever.
+BALLOON_WAIT_SECONDS = 3600
 _BALLOON_SCRIPT = (
-    'file=$1; shift; answer=$("$@" </dev/null) || exit 0; [ "$answer" = open ] || exit 0; '
+    f'file=$1; shift; answer=$(timeout {BALLOON_WAIT_SECONDS} "$@" </dev/null) || exit 0; '
+    '[ "$answer" = open ] || exit 0; '
     'if command -v xdg-open >/dev/null 2>&1; then exec xdg-open "$file"; fi; '
     'exec gio open "$file"')
 

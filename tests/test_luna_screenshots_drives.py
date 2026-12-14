@@ -122,6 +122,7 @@ class ScreenshotTests(unittest.TestCase):
         self.assertEqual(argv[:2], ["sh", "-c"])
         self.assertEqual(argv[4], "/tmp/a b.png")
         self.assertIn("--wait", argv)
+        self.assertIn('timeout 3600 "$@"', argv[2])  # never waits forever
         self.assertIn("--action=open=Öffnen", argv)
         self.assertTrue(kwargs["start_new_session"])
         calls.clear()
