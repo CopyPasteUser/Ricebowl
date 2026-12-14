@@ -609,6 +609,16 @@ def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | Non
         start, end = auto or load_appearance_auto(env)
         body["auto_from"], body["auto_to"] = start, end
     _write_private_json(cfg / "meridian-appearance.json", body)
+    _refresh_ricefield()
+
+
+def _refresh_ricefield() -> None:
+    """Let RiceField follow a light/dark or accent change live (its profile is hot-reloaded)."""
+    try:
+        from . import recipes, riceprofile
+        riceprofile.refresh_current(recipes.load("meridian"))
+    except Exception:  # noqa: BLE001 - appearance saving must never fail because of this
+        pass
 
 
 def save_appearance_mode(mode: str, env: Mapping[str, str] | None = None,

@@ -273,3 +273,24 @@ class ProfileSession:
         for client, previous in original.items():
             binary, _ = self.clients[client]
             self.clients[client] = (binary, previous)
+
+
+def refresh_current(recipe: PanelRecipe, env: Mapping[str, str] | None = None, *,
+                    run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> bool:
+    """Re-render the managed client profiles of the running session for the current appearance.
+
+    RiceField watches its profile file, so a light/dark switch reaches it without a restart.
+    Best effort: outside a managed session, or when a file was changed from outside, nothing
+    is touched and False is returned.
+    """
+    env = os.environ if env is None else env
+    if "RICEBOWL_DE_SESSION_CONFIG" not in env or not any(c.env_key in env for c in CLIENTS):
+        return False
+    try:
+        session = ProfileSession.from_environment(env, run=run)
+        if not session.clients:
+            return False
+        session.commit(session.preflight(recipe))
+    except (OSError, ProfileError, ValueError, KeyError):
+        return False
+    return True

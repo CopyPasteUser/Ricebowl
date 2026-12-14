@@ -83,6 +83,28 @@ class RiceProfileTests(unittest.TestCase):
         for client, content in old.items():
             self.assertEqual((self.root / client.filename).read_bytes(), content)
 
+    def test_appearance_switch_rerenders_the_running_ricefield_profile(self):
+        import json
+        config = self.root / "xdg"
+        (config / "ricebowl").mkdir(parents=True, mode=0o700)
+        appearance = config / "ricebowl" / "meridian-appearance.json"
+        appearance.write_text(json.dumps({"version": 1, "mode": "light"}))
+        appearance.chmod(0o600)
+        meridian = recipes.load("meridian")
+        ok = lambda args, **kwargs: SimpleNamespace(returncode=0)  # noqa: E731
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}):
+            session = riceprofile.ProfileSession.prepare(
+                self.root, self.env, meridian, which=lambda binary: binary, run=ok)
+            target = Path(self.env["RICEBOWL_RICEFIELD_THEME_FILE"])
+            light = target.read_text()
+            self.assertIn('base_theme = "macos"', light)
+            appearance.write_text(json.dumps({"version": 1, "mode": "dark"}))
+            self.assertTrue(riceprofile.refresh_current(meridian, self.env, run=ok))
+            dark = target.read_text()
+        self.assertNotEqual(light, dark)
+        self.assertEqual(session.status()["ricefield"], "managed")
+        self.assertFalse(riceprofile.refresh_current(meridian, {}, run=ok))
+
     def test_external_modification_refuses_overwrite(self):
         session = self.prepare()
         field = self.root / "ricefield.riceprofile.toml"
