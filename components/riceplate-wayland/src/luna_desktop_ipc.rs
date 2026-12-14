@@ -56,6 +56,10 @@ pub enum Request {
     /// M12: user-bindable shortcuts for Control Center (e.g. Control_R) and Notification Center.
     ControlCenter,
     NotifCenter,
+    /// A bare Super press (labwc 0.7.x fires modifier-only binds on press): Spotlight opens
+    /// after a short settle time unless a Super combination cancels it first.
+    SuperTap,
+    SuperCancel,
 }
 
 impl Request {
@@ -93,6 +97,8 @@ impl Request {
             "launchpad" => Some(Self::Launchpad),
             "control-center" => Some(Self::ControlCenter),
             "notif-center" => Some(Self::NotifCenter),
+            "super-tap" => Some(Self::SuperTap),
+            "super-cancel" => Some(Self::SuperCancel),
             _ => None,
         }
     }
@@ -130,6 +136,8 @@ impl Request {
             Self::Launchpad => b"launchpad",
             Self::ControlCenter => b"control-center",
             Self::NotifCenter => b"notif-center",
+            Self::SuperTap => b"super-tap",
+            Self::SuperCancel => b"super-cancel",
         }
     }
     pub fn decode(raw: &[u8]) -> Option<Self> {

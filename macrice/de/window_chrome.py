@@ -439,6 +439,21 @@ MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
     ("W-S-4", "ricebowl de screenshot --window"),
 )
 
+# A bare Super press: labwc 0.7.x has no release-only binds, so the shell opens Spotlight only
+# after a short settle time. Every Super combination first sends the cancel command, which is
+# why a tap opens Spotlight and Super+Left, Super+Q and the like do not.
+BARE_SUPER_KEYS = ("Super_L", "Super_R")
+SUPER_TAP_COMMAND = "riceplate-native --desktop-command super-tap"
+SUPER_CANCEL_COMMAND = "riceplate-native --desktop-command super-cancel"
+# labwc's own Super defaults, re-bound with the cancel step while a bare Super is in use.
+SUPER_DEFAULT_ACTIONS: tuple[tuple[str, str, dict[str, str]], ...] = (
+    ("W-a", "ToggleMaximize", {}),
+    ("W-Left", "SnapToEdge", {"direction": "left"}),
+    ("W-Right", "SnapToEdge", {"direction": "right"}),
+    ("W-Up", "SnapToEdge", {"direction": "up"}),
+    ("W-Down", "SnapToEdge", {"direction": "down"}),
+)
+
 MERIDIAN_LABWC_KEYBINDS: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("W-w", "Close", {}),
     ("W-m", "Iconify", {}),
@@ -488,6 +503,8 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None, *,
     seen_keys = {k for k, _ in binds}
     for slot, cmd in configurable:
         key = custom.get(slot, "").strip()
+        if slot == "spotlight" and key in BARE_SUPER_KEYS:
+            cmd = SUPER_TAP_COMMAND
         if key and key not in seen_keys:
             binds.append((key, cmd))
             seen_keys.add(key)
@@ -504,6 +521,30 @@ def meridian_settings_marker() -> str:
     return meridian_settings.CUSTOM_SHORTCUT_MARKER
 
 
+def _has_super_modifier(key: str) -> bool:
+    return any(part == "W" for part in key.split("-")[:-1])
+
+
+def _add_super_cancel(keyboard: ET.Element) -> None:
+    """Put the cancel step first in every Super combination (see ``SUPER_TAP_COMMAND``)."""
+    for key, action_name, attrs in SUPER_DEFAULT_ACTIONS:
+        if keyboard.find(f"./keybind[@key='{key}']") is None:
+            kb = ET.SubElement(keyboard, "keybind", key=key)
+            ET.SubElement(kb, "action", name=action_name, **attrs)
+    for kb in keyboard.findall("keybind"):
+        key = kb.get("key", "")
+        if not _has_super_modifier(key) or key in BARE_SUPER_KEYS:
+            continue
+        first = kb.find("action")
+        if first is not None and first.get("name") == "Execute":
+            existing = first.find("command")
+            if existing is not None and (existing.text or "").strip() == SUPER_CANCEL_COMMAND:
+                continue
+        cancel = ET.Element("action", name="Execute")
+        ET.SubElement(cancel, "command").text = SUPER_CANCEL_COMMAND
+        kb.insert(0, cancel)
+
+
 def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None = None) -> None:
     """Insert or replace Meridian M5/M12 keybinds inside ``<keyboard>``."""
     execute_binds = _meridian_execute_keybinds(env)
@@ -512,6 +553,7 @@ def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None
         {k for k, _ in execute_binds}
         | {k for k, _ in MERIDIAN_EXECUTE_KEYBINDS}
         | {k for k, _, _ in MERIDIAN_LABWC_KEYBINDS}
+        | {k for k, _, _ in SUPER_DEFAULT_ACTIONS}
     )
     for existing in list(keyboard):
         if existing.tag != "keybind":
@@ -528,6 +570,8 @@ def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None
     for key, action_name, attrs in MERIDIAN_LABWC_KEYBINDS:
         kb = ET.SubElement(keyboard, "keybind", key=key)
         ET.SubElement(kb, "action", name=action_name, **attrs)
+    if any(cmd == SUPER_TAP_COMMAND for _, cmd in execute_binds):
+        _add_super_cancel(keyboard)
 
 
 def _session_rc_theme_name(env: Mapping[str, str]) -> str | None:

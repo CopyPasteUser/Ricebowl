@@ -293,6 +293,9 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_manager_v1::{self, ZwlrForeignToplevelManagerV1},
 };
 
+/// Wait after a bare Super press before Spotlight opens, so Super+key shortcuts can cancel it.
+const SUPER_TAP_SETTLE: Duration = Duration::from_millis(220);
+
 const MAX_WIDTH: u32 = 16384;
 const MAX_HEIGHT: u32 = 256;
 const MAX_OUTPUT_PANELS: usize = 8;
@@ -1419,6 +1422,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         dock_mag: meridian_dock::MagState::default(),
         dock_slide: anim::Slide::at(1.0),
         dock_slide_collapse: false,
+        super_tap_deadline: None,
         dock_pressed: None,
         dock_drag: None,
         dock_focused_entry: None,
@@ -2005,6 +2009,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.overlay_fading(Instant::now()).then_some(anim::FRAME),
             (app.dock_slide_animating(Instant::now()) || app.dock_slide_collapse)
                 .then_some(anim::FRAME),
+            app.super_tap_deadline
+                .map(|at| at.saturating_duration_since(Instant::now())),
             app.clipboard
                 .paste_pending()
                 .then_some(Duration::from_millis(16)),
@@ -2033,6 +2039,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.apply_meridian_scheme(portal, &qh);
         }
         app.dock_slide_tick(&qh);
+        if app
+            .super_tap_deadline
+            .is_some_and(|at| Instant::now() >= at)
+        {
+            app.super_tap_deadline = None;
+            app.toggle_spotlight(&qh);
+        }
         if app.overlay_fading(Instant::now()) {
             app.redraw_spotlight();
             app.redraw_launchpad();
@@ -3096,6 +3109,8 @@ struct RicePlate {
     /// Auto-hide Dock slide state and whether a finished hide must collapse the surface.
     dock_slide: anim::Slide,
     dock_slide_collapse: bool,
+    /// When a bare Super press should open Spotlight (None = nothing pending).
+    super_tap_deadline: Option<Instant>,
     dock_pressed: Option<usize>,
     dock_drag: Option<meridian_dock::DockDrag>,
     dock_focused_entry: Option<usize>,
@@ -8862,6 +8877,18 @@ impl RicePlate {
         request: luna_desktop_ipc::Request,
         qh: &QueueHandle<Self>,
     ) {
+        match request {
+            luna_desktop_ipc::Request::SuperTap => {
+                self.super_tap_deadline = Some(Instant::now() + SUPER_TAP_SETTLE);
+                return;
+            }
+            luna_desktop_ipc::Request::SuperCancel => {
+                self.super_tap_deadline = None;
+                return;
+            }
+            // Any other command means Super was part of a combination.
+            _ => self.super_tap_deadline = None,
+        }
         if request == luna_desktop_ipc::Request::FocusDock {
             if let Some(extra_idx) = self.meridian_dock_bar_index() {
                 if self.extra_bars[extra_idx].collapsed {
@@ -8982,7 +9009,9 @@ impl RicePlate {
             | Request::Spotlight
             | Request::Launchpad
             | Request::ControlCenter
-            | Request::NotifCenter => {}
+            | Request::NotifCenter
+            | Request::SuperTap
+            | Request::SuperCancel => {}
             Request::Arrange => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
             }

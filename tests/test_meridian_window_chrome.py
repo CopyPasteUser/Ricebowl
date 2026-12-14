@@ -28,6 +28,14 @@ BASE_RC = (ROOT / "macrice/de/resources/labwc/rc.xml").read_text(encoding="utf-8
 
 
 class MeridianWindowChromeTests(unittest.TestCase):
+    def setUp(self):
+        # Never read the real owner's shortcuts (a saved bare Super_L changes the rc).
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        patched = mock.patch.dict(os.environ, {"HOME": home.name, "XDG_CONFIG_HOME": home.name})
+        patched.start()
+        self.addCleanup(patched.stop)
+
     def _meridian(self):
         return recipes.load("meridian")
 
@@ -88,10 +96,12 @@ class MeridianWindowChromeTests(unittest.TestCase):
                 self.assertIsNotNone(desktops)
                 self.assertEqual(desktops.get("number"), "4")
                 keybinds = {
-                    kb.get("key"): kb.findtext("action/command")
+                    kb.get("key"): (kb.findall("action/command") or [None])[-1]
                     for kb in root.findall("keyboard/keybind")
                 }
-                for key, expected_cmd in window_chrome._meridian_execute_keybinds():
+                keybinds = {k: (v.text if v is not None else None) for k, v in keybinds.items()}
+                for key, expected_cmd in window_chrome._meridian_execute_keybinds(
+                        {"HOME": "/nonexistent-ricebowl-home"}):
                     self.assertEqual(keybinds.get(key), expected_cmd, key)
                 actions = {
                     kb.get("key"): kb.find("action")
@@ -114,8 +124,7 @@ class MeridianWindowChromeTests(unittest.TestCase):
         self.assertIn("W-space", keys)
         self.assertIn(("W-Return", "ToggleMaximize", {}), window_chrome.MERIDIAN_LABWC_KEYBINDS)
 
-    def test_saved_legacy_super_spotlight_is_migrated_to_default(self):
-        # S1.2: owners who saved the old bare Super_L default must not keep the broken bind.
+    def test_saved_bare_super_spotlight_is_a_tap_that_every_super_combination_cancels(self):
         from macrice.de import meridian_settings
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -125,11 +134,30 @@ class MeridianWindowChromeTests(unittest.TestCase):
             path.write_text('{"version": 1, "spotlight": "Super_L", "launchpad": "F4"}')
             path.chmod(0o600)
             env = {"XDG_CONFIG_HOME": tmp, "HOME": tmp}
-            loaded = meridian_settings.load_shortcuts(env)
-            self.assertEqual(loaded["spotlight"], meridian_settings.DEFAULT_SHORTCUTS["spotlight"])
-            self.assertNotEqual(loaded["spotlight"], "Super_L")
-            keys = {k for k, _ in window_chrome._meridian_execute_keybinds(env)}
-            self.assertNotIn("Super_L", keys)
+            self.assertEqual(meridian_settings.load_shortcuts(env)["spotlight"], "Super_L")
+            binds = dict(window_chrome._meridian_execute_keybinds(env))
+            self.assertEqual(binds["Super_L"], window_chrome.SUPER_TAP_COMMAND)
+            keyboard = ET.fromstring("<keyboard><default/></keyboard>")
+            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp, "HOME": tmp}):
+                window_chrome._apply_meridian_keybinds(keyboard, env)
+            keybinds = {kb.get("key"): kb for kb in keyboard.findall("keybind")}
+            self.assertEqual(keybinds["Super_L"].findtext("action/command"),
+                             window_chrome.SUPER_TAP_COMMAND)
+            for key, kb in keybinds.items():
+                if not window_chrome._has_super_modifier(key):
+                    continue
+                first = kb.find("action")
+                self.assertEqual(first.findtext("command"), window_chrome.SUPER_CANCEL_COMMAND, key)
+            for key in ("W-Left", "W-a", "W-q", "W-A-Left"):
+                self.assertIn(key, keybinds)
+            self.assertEqual(keybinds["W-Left"].findall("action")[1].get("name"), "SnapToEdge")
+
+    def test_without_a_bare_super_no_cancel_step_is_added(self):
+        keyboard = ET.fromstring("<keyboard><default/></keyboard>")
+        window_chrome._apply_meridian_keybinds(keyboard, {"HOME": "/nonexistent-ricebowl-home"})
+        text = ET.tostring(keyboard, encoding="unicode")
+        self.assertNotIn("super-cancel", text)
+        self.assertNotIn("super-tap", text)
 
     def test_luna_and_classic_rc_stay_unchanged(self):
         luna = recipes.load("xp-luna-columns")
