@@ -9,5 +9,5 @@ def test_modifiers_become_symbols_and_empty_is_off():
     assert shortcut_glyphs("") == "Off"
 
 
-def test_bare_super_is_a_tap():
-    assert shortcut_glyphs("Super_L") == "⌘ (tap)"
+def test_bare_super_is_the_command_key():
+    assert shortcut_glyphs("Super_L") == "⌘"

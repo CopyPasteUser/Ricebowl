@@ -1411,6 +1411,8 @@ GERMAN.update(GERMAN_BACKEND)
 # desktop-entry keys, toolkit names and internal integrity errors.
 NOT_UI = NOT_UI_BACKEND | frozenset({
     "Gtk", "HasAccelerometer", "Gdk", "Chrome", "Classic", "Meridian", "Monospace", "Sans", "Serif", "Campus-WiFi",
+    "Up", "Down", "Return", "Escape", "Tab", "Space", "Right \u2318", "Right \u2303", "Left \u2303",
+    "Right \u2325", "Left \u2325",
     "W-space", "A-space", "W-c", "W-a", "C-Up", "W-Up", "W-n", "W-C-q", "W-l",
     "TryExec", "Type", "Exec", "Hidden", "MimeType", "Categories", "TerminalEmulator",
     "Name", "Application", "LoginResult({}, {})", "RiceSpice",

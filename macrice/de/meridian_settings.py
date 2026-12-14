@@ -884,8 +884,8 @@ def apply_shortcuts_live(env: Mapping[str, str] | None = None) -> bool:
 _GLYPH_MODS = {"W": "\u2318", "C": "\u2303", "A": "\u2325", "S": "\u21e7"}
 _GLYPH_KEYS = {
     "space": "Space", "Up": "\u2191", "Down": "\u2193", "Left": "\u2190", "Right": "\u2192",
-    "Return": "\u21a9", "Escape": "\u238b", "Tab": "\u21e5", "Super_L": "\u2318 (tap)",
-    "Super_R": "Right \u2318 (tap)", "Control_R": "Right \u2303", "Control_L": "Left \u2303",
+    "Return": "\u21a9", "Escape": "\u238b", "Tab": "\u21e5", "Super_L": "\u2318",
+    "Super_R": "Right \u2318", "Control_R": "Right \u2303", "Control_L": "Left \u2303",
     "Alt_R": "Right \u2325", "Alt_L": "Left \u2325",
 }
 
