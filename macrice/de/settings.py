@@ -5282,7 +5282,10 @@ class RiceSpiceWindow:
             row.pack_start(entry, False, False, 0)
             for preset in presets:
                 btn_lbl = preset if preset else _("Off")
+                if self.meridian and preset:
+                    btn_lbl = meridian_settings.shortcut_glyphs(preset)
                 btn = self.Gtk.Button(label=btn_lbl)
+                btn.set_tooltip_text(preset or _("Off"))
                 btn.connect("clicked", lambda _b, e=entry, v=preset: e.set_text(v))
                 row.pack_start(btn, False, False, 0)
             card.pack_start(row, False, False, 0)
