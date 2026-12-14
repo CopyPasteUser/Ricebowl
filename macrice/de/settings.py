@@ -5990,6 +5990,23 @@ class RiceSpiceWindow:
         self._text("Light and dark variants that switch with the appearance are not available "
                    "yet. Pick the matching wallpaper by hand.", css="ricespice-note")
 
+    @staticmethod
+    def _meridian_duration(seconds) -> str:
+        """A timeout in plain words: Never, 15 minutes, 1 hour (seconds only when not whole minutes)."""
+        try:
+            seconds = int(seconds)
+        except (TypeError, ValueError):
+            return _("Never")
+        if seconds <= 0:
+            return _("Never")
+        if seconds % 3600 == 0:
+            hours = seconds // 3600
+            return _("1 hour") if hours == 1 else _("{} hours").format(hours)
+        if seconds % 60 == 0:
+            minutes = seconds // 60
+            return _("1 minute") if minutes == 1 else _("{} minutes").format(minutes)
+        return _("{} seconds").format(seconds)
+
     def _meridian_lockscreen(self) -> None:
         card = self._meridian_card("Screen Lock")
         screen_off = 0
@@ -6000,10 +6017,10 @@ class RiceSpiceWindow:
             suspend_s = policy.get("suspend_idle_s", 0)
         except Exception as exc:  # noqa: BLE001
             self._state(f"Lock screen policy unavailable: {exc}")
-        val_off = self.Gtk.Label(label=f"{screen_off}s")
+        val_off = self.Gtk.Label(label=self._meridian_duration(screen_off))
         val_off.get_style_context().add_class("meridian-row-value")
         self._meridian_row(card, "Display sleep timeout", val_off)
-        val_sus = self.Gtk.Label(label=f"{suspend_s}s")
+        val_sus = self.Gtk.Label(label=self._meridian_duration(suspend_s))
         val_sus.get_style_context().add_class("meridian-row-value")
         self._meridian_row(card, "Idle suspend timeout", val_sus)
         btn_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
