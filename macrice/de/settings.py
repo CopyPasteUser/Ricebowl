@@ -956,7 +956,11 @@ class RiceSpiceWindow:
             if sheet and self._luna_sheet is not None:
                 self._luna_sheet_marks[row] = sheet
         else:
-            (parent or self.content).pack_start(button, False, False, 0)
+            target = parent or self.content
+            if (self.meridian and isinstance(target, self.Gtk.Box)
+                    and target.get_orientation() == self.Gtk.Orientation.VERTICAL):
+                button.set_halign(self.Gtk.Align.START)
+            target.pack_start(button, False, False, 0)
         return button
 
     def _state(self, message: str):
@@ -978,9 +982,7 @@ class RiceSpiceWindow:
         if self.meridian:
             # A bare action button in a narrow pane keeps its natural width (Big Sur), it is
             # not stretched into a full-width bar.
-            for child in self.content.get_children():
-                if isinstance(child, self.Gtk.Button):
-                    child.set_halign(self.Gtk.Align.START)
+            self._meridian_natural_buttons(self.content)
         self.content.show_all()
         # P1-1: one translation pass over everything the view shows.
         ui_catalog.translate_widget_tree(self.window, self.Gtk)
@@ -2173,7 +2175,11 @@ class RiceSpiceWindow:
                     lambda: backend.set_wifi(not enabled, expected=enabled),
                     lambda _result: self.show_page("network")), primary=True)
                 networks = snapshot["networks"]
-            self._text("Visible networks", css="ricespice-section")
+            net_card = None
+            if self.meridian:
+                net_card = self._meridian_card("Visible networks")
+            else:
+                self._text("Visible networks", css="ricespice-section")
             if isinstance(snapshot, Exception):
                 pass
             elif not enabled:
@@ -2187,7 +2193,16 @@ class RiceSpiceWindow:
                                f"{network['security'] or _('Open (no password)')}")
                 if network["connected"]:
                     description += " · " + _("Connected")
-                self._text(description)
+                ctl = None
+                if net_card is not None:
+                    ctl = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+                    detail = f"{network['signal']}% {_('signal')} · " + (
+                        network["security"] or _("Open (no password)"))
+                    if network["connected"]:
+                        detail += " · " + _("Connected")
+                    self._meridian_row(net_card, ssid, ctl, subtitle=detail)
+                else:
+                    self._text(description)
                 if network["connected"]:
                     continue
 
@@ -2212,7 +2227,9 @@ class RiceSpiceWindow:
                     self._background(lambda: backend.connect_visible_wifi(target),
                                      lambda _result: self.show_page("network"))
 
-                self._button(f"Connect to {ssid}", connect)
+                connect_button = self._button(f"Connect to {ssid}", connect, parent=ctl)
+                if ctl is not None:
+                    connect_button.set_label(_("Connect"))
                 security = network["security"].upper()
                 if "WPA" in security and "802.1X" not in security and "EAP" not in security:
                     def connect_password(target=ssid):
@@ -2245,7 +2262,10 @@ class RiceSpiceWindow:
                             lambda: backend.connect_secure_visible_wifi(target, password),
                             lambda _result: self.show_page("network"))
 
-                    self._button(f"Enter password for {ssid}", connect_password)
+                    password_button = self._button(f"Enter password for {ssid}",
+                                                   connect_password, parent=ctl)
+                    if ctl is not None:
+                        password_button.set_label(_("Password…"))
 
             self._text("Enterprise Wi-Fi and VPN enrollment", css="ricespice-section")
             self._text("Add PEAP/TTLS Wi-Fi only with the server domain supplied by your "
@@ -5043,6 +5063,20 @@ class RiceSpiceWindow:
         page_column.pack_start(bar, False, False, 0)
 
     MERIDIAN_PANE_WIDTH = 720  # outer width of a pane column, content padding included
+
+    def _meridian_natural_buttons(self, container) -> None:
+        """Plain action buttons stacked in a vertical box keep their natural width."""
+        Gtk = self.Gtk
+        vertical = (isinstance(container, Gtk.Box)
+                    and container.get_orientation() == Gtk.Orientation.VERTICAL)
+        for child in container.get_children():
+            if type(child) is Gtk.Button:
+                if vertical:
+                    child.set_halign(Gtk.Align.START)
+            elif isinstance(child, (Gtk.Box, Gtk.Frame, Gtk.Notebook, Gtk.Grid,
+                                    Gtk.Bin)) and not isinstance(
+                    child, (Gtk.ComboBox, Gtk.Button, Gtk.Scale, Gtk.Entry)):
+                self._meridian_natural_buttons(child)
 
     def _meridian_fit_content(self, viewport, allocation) -> None:
         """Keep a pane at a readable width, centred; the Show All grid may use the full width.

@@ -166,6 +166,16 @@ window.ricespice-meridian .meridian-group-title {
   font-size: 13px; font-weight: 700; margin-top: 8px; margin-bottom: 4px; opacity: 0.92;
 }
 window.ricespice-meridian .meridian-row { padding: 6px 0; min-height: 30px; }
+window.ricespice-meridian notebook { border: none; background: transparent; }
+window.ricespice-meridian notebook > header { background: transparent; border: none; box-shadow: none; }
+window.ricespice-meridian notebook > header > tabs > tab {
+  background: transparent; border: none; border-radius: 6px; padding: 4px 14px; margin: 0 2px 6px 0;
+  min-height: 22px; opacity: 0.75;
+}
+window.ricespice-meridian notebook > header > tabs > tab:checked {
+  background-color: rgba(128,128,140,0.22); opacity: 1; font-weight: 600;
+}
+window.ricespice-meridian notebook > stack { border: none; background: transparent; }
 window.ricespice-meridian .meridian-row-label { font-size: 13px; font-weight: 500; }
 window.ricespice-meridian .meridian-row-sub { font-size: 11.5px; opacity: 0.68; }
 window.ricespice-meridian .meridian-row-value { font-size: 12.5px; opacity: 0.78; }

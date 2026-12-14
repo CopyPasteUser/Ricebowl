@@ -241,6 +241,7 @@ GERMAN: dict[str, str] = {
     "Nothing to apply yet: change a setting first.":
         "Noch nichts zu übernehmen: Ändern Sie zuerst eine Einstellung.",
     "Connect": "Verbinden",
+    "Password…": "Kennwort…",
     "Connect ": "Verbinden: ",
     "Disconnect": "Trennen",
     "Disconnect ": "Trennen: ",
