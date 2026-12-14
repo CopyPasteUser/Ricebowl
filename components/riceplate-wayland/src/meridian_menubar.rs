@@ -1325,6 +1325,30 @@ pub fn paint_modal(canvas: &mut [u8], modal: &MeridianModal, style: &PanelStyle)
 }
 
 /// Resolve a toplevel's app_id to its installed desktop display name + path.
+/// Readable label for an app id without a desktop entry: drop launcher suffixes
+/// (`mintwelcome.py` is "Mintwelcome", not "Py"), then take the last reverse-DNS part.
+fn fallback_app_label(app_id: &str) -> &str {
+    let mut id = app_id.trim();
+    loop {
+        let stripped = [".desktop", ".py", ".sh", ".bin", ".appimage", ".exe"]
+            .iter()
+            .find_map(|ext| {
+                let n = id.len().checked_sub(ext.len())?;
+                id.get(n..)
+                    .filter(|tail| tail.eq_ignore_ascii_case(ext))
+                    .map(|_| &id[..n])
+            });
+        match stripped {
+            Some(rest) if !rest.is_empty() => id = rest,
+            _ => break,
+        }
+    }
+    id.rsplit('.')
+        .next()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(id)
+}
+
 pub fn resolve_active_app(
     app_id: Option<&str>,
     apps: &[installed_apps::App],
@@ -1335,11 +1359,7 @@ pub fn resolve_active_app(
     if let Some(app) = installed_apps::app_for_app_id(apps, app_id) {
         return (app.name.clone(), Some(app.path.clone()));
     }
-    let clean = app_id
-        .rsplit('.')
-        .next()
-        .unwrap_or(app_id)
-        .trim_end_matches(".desktop");
+    let clean = fallback_app_label(app_id);
     let mut chars = clean.chars();
     let titled = match chars.next() {
         Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
@@ -1381,6 +1401,16 @@ pub fn session_language() -> Language {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fallback_label_drops_launcher_suffixes() {
+        assert_eq!(fallback_app_label("mintwelcome.py"), "mintwelcome");
+        assert_eq!(fallback_app_label("org.gnome.Calculator"), "Calculator");
+        assert_eq!(fallback_app_label("foo.desktop"), "foo");
+        assert_eq!(fallback_app_label("tool.sh.py"), "tool");
+        assert_eq!(fallback_app_label(".py"), "py");
+        assert_eq!(fallback_app_label("plain"), "plain");
+    }
+
     use super::*;
     use crate::recipe;
     use chrono::TimeZone;
