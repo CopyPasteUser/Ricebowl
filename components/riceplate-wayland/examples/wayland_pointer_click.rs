@@ -140,22 +140,44 @@ fn main() -> Result<(), Box<dyn Error>> {
             // Preserve the compositor's implicit pointer grab from press to
             // release: this exercises the real layer-shell drag handlers.
             // Intermediate frames keep the UI event path fully observable.
-            for step in 1..=12_u32 {
-                let interp = |start: u32, finish: u32| -> u32 {
-                    (i64::from(start)
-                        + (i64::from(finish) - i64::from(start)) * i64::from(step) / 12)
-                        as u32
-                };
-                pointer.motion_absolute(
-                    3 + step,
-                    interp(x, end_x),
-                    interp(y, end_y),
-                    width,
-                    height,
-                );
-                pointer.frame();
-                conn.flush()?;
-                std::thread::sleep(Duration::from_millis(25));
+            // CI-only `WAYLAND_CLICK_DRAG_VIA=X,Y` routes the drag through one
+            // waypoint (e.g. out of a window and back in), pausing there.
+            let via = std::env::var("WAYLAND_CLICK_DRAG_VIA")
+                .ok()
+                .and_then(|value| {
+                    let (vx, vy) = value.split_once(',')?;
+                    Some((
+                        vx.trim().parse::<u32>().ok()?,
+                        vy.trim().parse::<u32>().ok()?,
+                    ))
+                });
+            let legs = match via {
+                Some(point) => vec![((x, y), point), (point, (end_x, end_y))],
+                None => vec![((x, y), (end_x, end_y))],
+            };
+            let mut time = 3_u32;
+            for (index, ((from_x, from_y), (to_x, to_y))) in legs.iter().copied().enumerate() {
+                if index > 0 {
+                    std::thread::sleep(Duration::from_millis(400));
+                }
+                for step in 1..=12_u32 {
+                    let interp = |start: u32, finish: u32| -> u32 {
+                        (i64::from(start)
+                            + (i64::from(finish) - i64::from(start)) * i64::from(step) / 12)
+                            as u32
+                    };
+                    time += 1;
+                    pointer.motion_absolute(
+                        time,
+                        interp(from_x, to_x),
+                        interp(from_y, to_y),
+                        width,
+                        height,
+                    );
+                    pointer.frame();
+                    conn.flush()?;
+                    std::thread::sleep(Duration::from_millis(25));
+                }
             }
         }
         // CI-only: keep the button held at the drag end so a smoke can capture
