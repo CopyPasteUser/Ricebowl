@@ -65,7 +65,8 @@ class MeridianWindowChromeTests(unittest.TestCase):
         self.assertFalse(labwc_has_shadows((0, 7, 1)))
         self.assertTrue(labwc_has_shadows((0, 7, 2)))
         self.assertTrue(labwc_has_shadows((0, 8, 0)))
-        self.assertFalse(labwc_has_shadows(parse_labwc_version("")))
+        with mock.patch("macrice.de.window_chrome.installed_labwc_version", return_value=None):
+            self.assertFalse(labwc_has_shadows(parse_labwc_version("")))
         meridian = self._meridian()
         for dark in (False, True):
             with self.subTest(dark=dark):
@@ -124,15 +125,24 @@ class MeridianWindowChromeTests(unittest.TestCase):
                 self.assertEqual(len(w_space), 1)
 
     def test_bare_super_is_the_only_modifier_only_default_and_super_enter_maximizes(self):
-        # labwc 0.7.x fires modifier-only binds on press: bare Super_L must NOT be bound by default
-        # so Super+Arrow window snapping never triggers Spotlight.
-        keys = {k for k, _ in window_chrome._meridian_execute_keybinds({})}
-        self.assertNotIn("Super_L", keys)
-        self.assertNotIn("Control_L", keys)
-        self.assertIn("W-space", keys)
-        self.assertIn("Print", keys)
-        self.assertIn("S-Print", keys)
-        self.assertIn("A-Print", keys)
+        # Default spotlight is Super_L; on labwc >= 0.7.2 it uses native onRelease="yes"
+        # without super-tap/super-cancel, while 0.7.1 falls back to SUPER_TAP_COMMAND.
+        with mock.patch.dict(os.environ, {"RICEBOWL_LABWC_VERSION": "0.7.4"}):
+            keys = dict(window_chrome._meridian_execute_keybinds({}))
+            self.assertEqual(keys.get("Super_L"), "riceplate-native --desktop-command spotlight")
+            self.assertNotIn("Control_L", keys)
+            self.assertIn("W-space", keys)
+            self.assertIn("Print", keys)
+            self.assertIn("S-Print", keys)
+            self.assertIn("A-Print", keys)
+            keyboard = ET.fromstring("<keyboard><default/></keyboard>")
+            with mock.patch("macrice.de.meridian_settings.load_shortcuts",
+                            return_value={"finder": "W-e", "spotlight": "Super_L"}):
+                window_chrome._apply_meridian_keybinds(keyboard, {})
+            kb = keyboard.find("./keybind[@key='Super_L']")
+            self.assertIsNotNone(kb)
+            self.assertEqual(kb.get("onRelease"), "yes")
+            self.assertNotIn("super-cancel", ET.tostring(keyboard, encoding="unicode"))
         self.assertIn(("W-Return", "ToggleMaximize", {}), window_chrome.MERIDIAN_LABWC_KEYBINDS)
 
     def test_bare_super_tap_opens_spotlight_and_finder_is_super_e(self):
@@ -142,15 +152,15 @@ class MeridianWindowChromeTests(unittest.TestCase):
             cfg = Path(tmp) / "ricebowl"
             cfg.mkdir(mode=0o700)
             path = cfg / "meridian-shortcuts.json"
-            # Saved bare Super_L from an older build migrates to W-space; empty finder migrates to W-e.
             path.write_text('{"version": 1, "finder": "", "spotlight": "Super_L", "launchpad": "F4"}')
             path.chmod(0o600)
             env = {"XDG_CONFIG_HOME": tmp, "HOME": tmp}
             shortcuts = meridian_settings.load_shortcuts(env)
             self.assertEqual(shortcuts["finder"], "W-e")
-            self.assertEqual(shortcuts["spotlight"], "W-space")
-            binds = dict(window_chrome._meridian_execute_keybinds(env))
-            self.assertNotIn("Super_L", binds)
+            self.assertEqual(shortcuts["spotlight"], "Super_L")
+            with mock.patch.dict(os.environ, {"RICEBOWL_LABWC_VERSION": "0.7.1"}):
+                binds = dict(window_chrome._meridian_execute_keybinds(env))
+                self.assertEqual(binds["Super_L"], window_chrome.SUPER_TAP_COMMAND)
             self.assertEqual(binds["W-e"], "riceplate-native --desktop-command finder")
             self.assertEqual(binds["W-space"], "riceplate-native --desktop-command spotlight")
             self.assertEqual(binds["C-A-m"], "riceplate-native --desktop-command focus-menubar")

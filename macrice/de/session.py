@@ -569,6 +569,9 @@ def start(
     except (OSError, riceprofile.ProfileError, ValueError):
         _cleanup_labwc_config(env)
         raise
+    renderer = env.get("RICEBOWL_LABWC_RENDERER", "").strip()
+    if renderer and renderer != "auto":
+        env["WLR_RENDERER"] = renderer
     try:
         execute(labwc, [labwc, "--config-dir", str(config), "--startup", session_command], env)
     except OSError:
@@ -1680,7 +1683,7 @@ def shell(
             # Nested previews share the parent login's authorization agent;
             # never register a competing polkit listener on the same user bus.
             # Full RiceBowl logins own one unprivileged authentication agent.
-            if not nested:
+            if not nested and env.get("RICEBOWL_DISABLE_POLKIT_AGENT") != "1":
                 from . import session_services
                 agents = session_services.polkit_agents(which)
                 for index, agent in enumerate(agents):

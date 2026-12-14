@@ -233,6 +233,15 @@ def installed_labwc_version() -> tuple[int, int, int] | None:
 
 
 def labwc_has_shadows(version: tuple[int, int, int] | None = None) -> bool:
+    """True when the installed labwc supports window drop shadows (>= 0.7.2)."""
+    ver = installed_labwc_version() if version is None else version
+    return ver is not None and ver >= (0, 7, 2)
+
+
+def labwc_has_on_release(version: tuple[int, int, int] | None = None) -> bool:
+    """True when the installed labwc supports keybind onRelease="yes" (>= 0.7.2)."""
+    ver = installed_labwc_version() if version is None else version
+    return ver is not None and ver >= (0, 7, 2)
     if version is None:
         version = installed_labwc_version()
     return version is not None and version >= (0, 7, 2)
@@ -512,7 +521,8 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None, *,
         if key in BARE_SUPER_KEYS:
             if slot != "spotlight":
                 continue  # a bare Super tap belongs to Spotlight / App Finder only
-            cmd = SUPER_TAP_COMMAND
+            if not labwc_has_on_release():
+                cmd = SUPER_TAP_COMMAND
         if key and key not in seen_keys:
             binds.append((key, cmd))
             seen_keys.add(key)
@@ -574,7 +584,10 @@ def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None
                        for text in cmd_texts)):
             keyboard.remove(existing)
     for key, cmd in execute_binds:
-        kb = ET.SubElement(keyboard, "keybind", key=key)
+        attrs = {"key": key}
+        if key in BARE_SUPER_KEYS and cmd != SUPER_TAP_COMMAND:
+            attrs["onRelease"] = "yes"
+        kb = ET.SubElement(keyboard, "keybind", **attrs)
         action = ET.SubElement(kb, "action", name="Execute")
         ET.SubElement(action, "command").text = cmd
     for key, action_name, attrs in MERIDIAN_LABWC_KEYBINDS:

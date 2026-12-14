@@ -38,6 +38,10 @@ if [ "$#" -eq 1 ] && ! command -v riceplate-native >/dev/null 2>&1; then
 fi
 RICEBOWL_DM_SESSION=1
 export RICEBOWL_DM_SESSION
+RICEBOWL_DISABLE_POLKIT_AGENT="${RICEBOWL_DISABLE_POLKIT_AGENT:-1}"
+export RICEBOWL_DISABLE_POLKIT_AGENT
+RICEBOWL_LABWC_RENDERER="${RICEBOWL_LABWC_RENDERER:-pixman}"
+export RICEBOWL_LABWC_RENDERER
 if [ "$#" -eq 1 ]; then
     exec "$app" de start --panel native
 fi

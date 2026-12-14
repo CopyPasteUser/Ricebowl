@@ -559,7 +559,7 @@ def plan_and_handover(
     one_shots: list[dict[str, Any]] = []
     b_watch = None
     u_watch = None
-    if not nested:
+    if not nested and env.get("RICEBOWL_DISABLE_POLKIT_AGENT") != "1":
         agents = session_services.polkit_agents(which)
         if agents:
             opt_specs.append({

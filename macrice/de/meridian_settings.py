@@ -751,8 +751,9 @@ DEFAULT_SHORTCUTS: dict[str, str] = {
     "finder": "W-e",
     # labwc 0.7 reports only the press of a modifier, so a bare Ctrl would fire on every Ctrl+C.
     "ricebowl_menu": "C-A-m",
-    # Spotlight / App Finder uses Super+Space by default (bare Super_L would fire on Super+Arrow).
-    "spotlight": "W-space",
+    # Spotlight / App Finder uses bare Super_L (native onRelease="yes" on labwc >= 0.7.2,
+    # deferred tap fallback on 0.7.1). Super+Space always opens it too.
+    "spotlight": "Super_L",
     "control_center": "Control_R",
     "launchpad": "F4",
     "mission_control": "C-Up",
@@ -787,8 +788,6 @@ def load_shortcuts(env: Mapping[str, str] | None = None) -> dict[str, str]:
     # page saving an empty field) left "" or Super_L there, which would leave Super+E unbound.
     if result["finder"] in ("", "Super_L", "Super_R"):
         result["finder"] = DEFAULT_SHORTCUTS["finder"]
-    if result["spotlight"] in ("Super_L", "Super_R"):
-        result["spotlight"] = DEFAULT_SHORTCUTS["spotlight"]
     return result
 
 

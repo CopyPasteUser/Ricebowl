@@ -233,7 +233,7 @@ fn font_glyphs(
     let mut glyphs = HashMap::new();
     // Bounded upfront rasterization: each redraw only reads cached masks.
     // Unsupported Unicode falls back to the built-in bitmap tables.
-    for code in 32..=255_u32 {
+    for code in 32..=126_u32 {
         let Some(character) = char::from_u32(code) else {
             continue;
         };
