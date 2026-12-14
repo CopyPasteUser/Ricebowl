@@ -159,5 +159,9 @@ Measured in isolated headless sessions (`scripts/smoke_rust_supervisor.sh`,
 | Python (`launcher.py de shell`) | `16,570 KiB` (~16.2 MiB) |
 | Rust (`riceplate-native --supervise-session`) | `1,652 KiB` (~1.6 MiB) |
 
+### Full RAM optimization & reproducibility guide (2026-12-14)
+
+Post-reboot live measurement on X1 Yoga (`foot` + `riceplate-native --wallpaper` with `wp_viewporter`, `labwc 0.7.4`, `zram0`): **~183 MiB PSS** total (`107.7 MiB` session + `75.4 MiB` system, `riceplate-native --wallpaper` at `3.5 MiB` PSS). After adding system/user `MemoryHigh` drop-ins, live system PSS dropped further to **64.9 MiB**. See [docs/meridian-ram-repro.md](meridian-ram-repro.md) for the complete reproducible setup, WirePlumber/glibc/`SlotPool` tuning, `sddm` → `greetd` switch, and rollback commands.
+
 Expected saving on a full live login (where Python `de shell` measured `22.1 MiB`
 PSS): ~19–20 MiB PSS. On-device acceptance remains open until the next login.

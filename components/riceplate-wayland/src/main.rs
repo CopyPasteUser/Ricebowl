@@ -558,6 +558,22 @@ fn ricebowl_cli_program() -> &'static str {
 }
 
 #[cfg(target_env = "gnu")]
+fn configure_glibc_lowmem() {
+    const M_MMAP_THRESHOLD: libc::c_int = -3;
+    const M_ARENA_MAX: libc::c_int = -8;
+    unsafe extern "C" {
+        fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
+    }
+    unsafe {
+        mallopt(M_MMAP_THRESHOLD, 128 * 1024);
+        mallopt(M_ARENA_MAX, 2);
+    }
+}
+
+#[cfg(not(target_env = "gnu"))]
+fn configure_glibc_lowmem() {}
+
+#[cfg(target_env = "gnu")]
 fn trim_glibc_heap() {
     // SAFETY: `malloc_trim(0)` is a thread-safe glibc hint that returns freed
     // startup/overlay heap pages back to the OS without affecting live objects.
@@ -570,6 +586,7 @@ fn trim_glibc_heap() {
 fn trim_glibc_heap() {}
 
 fn main() -> Result<(), Box<dyn Error>> {
+    configure_glibc_lowmem();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // Explicit test entrypoint for CI and packagers; no Wayland connection.
     if matches!(arguments.as_slice(), [arg] if arg == "--version") {
@@ -8529,6 +8546,7 @@ impl RicePlate {
     fn close_meridian_desktop_menu(&mut self) {
         self.meridian_desktop_menu = None;
         self.meridian_desktop_menu_focused = false;
+        trim_glibc_heap();
     }
 
     fn redraw_meridian_desktop_menu(&mut self) {
@@ -8605,6 +8623,7 @@ impl RicePlate {
     fn close_meridian_info_sheet(&mut self) {
         self.meridian_info_sheet = None;
         self.meridian_info_sheet_focused = false;
+        trim_glibc_heap();
     }
 
     fn redraw_meridian_info_sheet(&mut self) {
@@ -18301,6 +18320,30 @@ impl RicePlate {
         let visual = self.panel_pointer_visual(&wl_surface);
         let plan = self.surface_scales.prepare(&wl_surface, (width, height));
         let stride = (plan.buffer.0 * 4) as i32;
+        if !dock_mag_animating {
+            let target_bytes = (plan.buffer.0 as usize)
+                .saturating_mul(plan.buffer.1 as usize)
+                .saturating_mul(4)
+                .saturating_mul(2);
+            let current_len = match mirror_idx {
+                Some(m) => self.extra_bars[extra_idx].mirrors[m]
+                    .pool
+                    .as_ref()
+                    .map_or(0, |p| p.len()),
+                None => self.extra_bars[extra_idx]
+                    .pool
+                    .as_ref()
+                    .map_or(0, |p| p.len()),
+            };
+            if current_len > target_bytes.saturating_add(65_536) {
+                if let Ok(fresh) = SlotPool::new(target_bytes, &self.shm) {
+                    match mirror_idx {
+                        Some(m) => self.extra_bars[extra_idx].mirrors[m].pool = Some(fresh),
+                        None => self.extra_bars[extra_idx].pool = Some(fresh),
+                    }
+                }
+            }
+        }
         let pool = match mirror_idx {
             Some(m) => self.extra_bars[extra_idx].mirrors[m].pool.as_mut(),
             None => self.extra_bars[extra_idx].pool.as_mut(),
@@ -18559,6 +18602,19 @@ impl RicePlate {
         let visual = self.panel_pointer_visual(surface);
         let plan = self.surface_scales.prepare(surface, (width, height));
         let stride = (plan.buffer.0 * 4) as i32;
+        let target_bytes = (plan.buffer.0 as usize)
+            .saturating_mul(plan.buffer.1 as usize)
+            .saturating_mul(4)
+            .saturating_mul(2);
+        if self
+            .pool
+            .as_ref()
+            .is_some_and(|p| p.len() > target_bytes.saturating_add(65_536))
+        {
+            if let Ok(fresh) = SlotPool::new(target_bytes, &self.shm) {
+                self.pool = Some(fresh);
+            }
+        }
         let meridian_ctx = self.recipe.has(Feature::MeridianMenubar).then(|| {
             (
                 self.meridian_active_app_context(),
