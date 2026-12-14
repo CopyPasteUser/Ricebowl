@@ -5146,22 +5146,30 @@ class RiceSpiceWindow:
         run: list[Any] = []
         seen_fixed = False
         starts_page: list[bool] = []
+        after_section: list[bool] = []
+        last_fixed = None
         for child in content.get_children():
             if fixed(child):
                 if run:
                     runs.append(run)
                     run = []
                 seen_fixed = seen_fixed or not has(child, "meridian-pane-header")
+                last_fixed = child
                 continue
             if not run:
                 starts_page.append(not seen_fixed)
+                after_section.append(last_fixed is not None and isinstance(last_fixed, Gtk.Label)
+                                     and (has(last_fixed, "ricespice-section")
+                                          or has(last_fixed, "meridian-group-title")))
             run.append(child)
         if run:
             runs.append(run)
         self._meridian_rowify_tabs(content)
-        for items, leading in zip(runs, starts_page):
+        for items, leading, sectioned in zip(runs, starts_page, after_section):
             controls = [w for w in items if not isinstance(w, Gtk.Label)]
             position = list(content.get_children()).index(items[0])
+            if not controls and sectioned and len(items) >= 2:
+                controls = items  # facts under a section heading: one card, not loose notes
             if not controls:
                 for label in items:
                     label.get_style_context().add_class("meridian-footnote")
@@ -5225,6 +5233,13 @@ class RiceSpiceWindow:
                 units.append(("row", widget, following))
                 index += 2
                 continue
+            if type(widget) is Gtk.Button:
+                group = [widget]
+                while index + len(group) < len(items) and type(items[index + len(group)]) is Gtk.Button:
+                    group.append(items[index + len(group)])
+                units.append(("buttons", group, None))
+                index += len(group)
+                continue
             units.append(("plain", widget, None))
             index += 1
         previous = None
@@ -5234,6 +5249,14 @@ class RiceSpiceWindow:
                 sep.get_style_context().add_class("meridian-row-sep")
                 card.pack_start(sep, False, False, 0)
             previous = kind
+            if kind == "buttons":
+                strip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                strip.set_halign(Gtk.Align.START)
+                strip.set_margin_top(4)
+                for button in first:
+                    strip.pack_start(button, False, False, 0)
+                card.pack_start(strip, False, False, 0)
+                continue
             if kind == "plain":
                 if isinstance(first, Gtk.Label):
                     first.get_style_context().add_class("meridian-row-sub")
