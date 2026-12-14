@@ -124,3 +124,25 @@ processes they would cost `7.4 MiB` and `10.5 MiB`. A Rust supervisor
 therefore saves memory only if these watchers are ported too. Expected
 saving: about 17 MiB PSS. This is an estimate, not a measurement. The port
 is not done yet; see the roadmap for what remains.
+
+### Meridian HiDPI, portal routing & lazy activation (2026-12-14)
+
+Live baseline on X1 Yoga (uid=1000 session + system services, `/proc/*/smaps_rollup`,
+no user apps or `syncthing`): **368.5 MiB PSS** (System 97.5 MiB + 25.4 MiB swap,
+Session 271.0 MiB).
+
+- **Meridian HiDPI & 1×1 idle desktop canvas (`main.rs`):** `wp_fractional_scale_manager_v1`
+  and `wp_viewporter` are now bound for Meridian (`meridian_hidpi`) as well as XP Luna,
+  `SlotPool` allocations use the physical buffer plan, and `malloc_trim(0)` runs after
+  closing Launchpad/Mission Control. Fixes the 21.92 MiB RSS full-screen idle desktop
+  canvas buffer (`3196×1798` → `1×1` stretched via `wp_viewport`, ~−23 to −25 MiB PSS
+  across `riceplate-native` and `labwc`) and renders at exact 1.6× scale instead of 2×.
+- **No `xdg-desktop-portal-hyprland` (`packaging/wayland/ricebowl-portals.conf`):**
+  `GlobalShortcuts=none` and `InputCapture=none` prevent `xdg-desktop-portal` from
+  activating `xdg-desktop-portal-hyprland` (−21.5 MiB PSS).
+- **Lazy portal activation (`color_scheme.rs`, `main.rs`):** `query_portal_scheme()`
+  and `PortalWatcher` only start when effective theme mode is `System` (not `Light`,
+  `Dark`, or `Auto`), avoiding ~41 MiB PSS of idle portal services.
+- **System service (`rsyslog.service`):** disabled (`sudo systemctl disable --now rsyslog.service`
+  and `sudo systemctl stop syslog.socket`; −3.0 MiB PSS; `systemd-journald` remains active).
+  Rollback: `sudo systemctl enable --now rsyslog.service`.

@@ -725,24 +725,30 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(selection) = recipe.artwork.as_ref() {
         recipe.native_art = Some(style_art::load(selection, recipe.font_scale)?);
     }
-    let (initial_portal_scheme, initial_auto_deadline) = if let Some(theme) = recipe.theme.as_ref()
-    {
-        let portal = color_scheme::query_portal_scheme();
-        let override_prefs = color_scheme::load_override();
-        let (resolved, wait) =
-            color_scheme::resolve_with_override(theme.mode, &override_prefs, portal);
-        recipe.apply_color_scheme(resolved, override_prefs.accent);
-        recipe.look = look::Look::from_saved(&override_prefs);
-        if recipe.has(Feature::MeridianDock) || recipe.has(Feature::MeridianMenubar) {
-            app_icons::set_meridian_themes(matches!(resolved, recipe::ColorScheme::Dark));
-        }
-        (
-            portal,
-            wait.map(|secs| Instant::now() + Duration::from_secs(secs)),
-        )
-    } else {
-        (None, None)
-    };
+    let (initial_portal_scheme, initial_auto_deadline, initial_needs_portal) =
+        if let Some(theme) = recipe.theme.as_ref() {
+            let override_prefs = color_scheme::load_override();
+            let needs_portal = color_scheme::needs_portal(theme.mode, &override_prefs);
+            let portal = if needs_portal {
+                color_scheme::query_portal_scheme()
+            } else {
+                None
+            };
+            let (resolved, wait) =
+                color_scheme::resolve_with_override(theme.mode, &override_prefs, portal);
+            recipe.apply_color_scheme(resolved, override_prefs.accent);
+            recipe.look = look::Look::from_saved(&override_prefs);
+            if recipe.has(Feature::MeridianDock) || recipe.has(Feature::MeridianMenubar) {
+                app_icons::set_meridian_themes(matches!(resolved, recipe::ColorScheme::Dark));
+            }
+            (
+                portal,
+                wait.map(|secs| Instant::now() + Duration::from_secs(secs)),
+                needs_portal,
+            )
+        } else {
+            (None, None, false)
+        };
     let icon_outputs = icon_positions::restore(&mut recipe).unwrap_or_else(|error| {
         eprintln!("RicePlate: ignored invalid saved desktop icon positions: {error}");
         icon_positions::OutputPositions::default()
@@ -913,10 +919,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         .menu
         .as_ref()
         .is_some_and(|menu| menu.start.is_some() && menu.palette.is_some());
-    let fractional_manager: Option<WpFractionalScaleManagerV1> = start_native
+    let enable_hidpi = hidpi_protocols_enabled(start_native, meridian_hidpi);
+    let fractional_manager: Option<WpFractionalScaleManagerV1> = enable_hidpi
         .then(|| globals.bind(&qh, 1..=1, ()).ok())
         .flatten();
-    let viewporter: Option<WpViewporter> = start_native
+    let viewporter: Option<WpViewporter> = enable_hidpi
         .then(|| globals.bind(&qh, 1..=1, ()).ok())
         .flatten();
     let cursor_shape_manager: Option<WpCursorShapeManagerV1> = globals.bind(&qh, 1..=1, ()).ok();
@@ -1397,7 +1404,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         primary_output_handoff: output_handoff::PrimaryOutputHandoff::default(),
         toplevel_manager,
         surface_scales: surface_scale::SurfaceScales::new(
-            start_native || meridian_hidpi,
+            enable_hidpi,
             fractional_manager.clone(),
             viewporter.clone(),
             qh.clone(),
@@ -1420,6 +1427,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         live_prefs_dirty: false,
         portal_scheme: initial_portal_scheme,
         color_scheme_watcher: None,
+        color_scheme_tx: None,
         dock_prefs,
         dock_apps,
         dock_pins,
@@ -1505,8 +1513,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                     app.apply_meridian_scheme(Some(scheme), &scheme_qh);
                 }
             })?;
-        app.color_scheme_watcher =
-            color_scheme::PortalWatcher::start(move |scheme| scheme_tx.send(scheme).is_ok());
+        app.color_scheme_tx = Some(scheme_tx.clone());
+        if initial_needs_portal {
+            app.color_scheme_watcher =
+                color_scheme::PortalWatcher::start(move |scheme| scheme_tx.send(scheme).is_ok());
+        }
     }
     if let Some(watcher) = app.file_watcher.as_ref() {
         if let Err(error) = register_file_watch(&event_loop.handle(), watcher) {
@@ -3115,6 +3126,7 @@ struct RicePlate {
     live_prefs_dirty: bool,
     portal_scheme: Option<recipe::ColorScheme>,
     color_scheme_watcher: Option<color_scheme::PortalWatcher>,
+    color_scheme_tx: Option<channel::Sender<recipe::ColorScheme>>,
     dock_prefs: meridian_dock::DockPrefs,
     dock_apps: Vec<installed_apps::App>,
     dock_pins: Vec<String>,
@@ -7368,6 +7380,7 @@ impl RicePlate {
     fn close_mission_control(&mut self) {
         self.mission_control = None;
         self.mission_control_focused = false;
+        trim_process_heap();
     }
 
     fn redraw_mission_control(&mut self) {
@@ -8071,6 +8084,7 @@ impl RicePlate {
     fn close_launchpad(&mut self) {
         self.launchpad = None;
         self.launchpad_focused = false;
+        trim_process_heap();
     }
 
     fn redraw_launchpad(&mut self) {
@@ -8778,6 +8792,20 @@ impl RicePlate {
             return;
         };
         let override_prefs = color_scheme::load_override();
+        let want_portal = color_scheme::needs_portal(mode, &override_prefs);
+        if want_portal {
+            if self.color_scheme_watcher.is_none() {
+                if let Some(tx) = self.color_scheme_tx.as_ref().cloned() {
+                    self.color_scheme_watcher =
+                        color_scheme::PortalWatcher::start(move |scheme| tx.send(scheme).is_ok());
+                }
+            }
+            if self.portal_scheme.is_none() {
+                self.portal_scheme = color_scheme::query_portal_scheme();
+            }
+        } else {
+            self.color_scheme_watcher = None;
+        }
         let (resolved, wait) =
             color_scheme::resolve_with_override(mode, &override_prefs, self.portal_scheme);
         self.auto_scheme_deadline = wait.map(|secs| Instant::now() + Duration::from_secs(secs));
@@ -22186,6 +22214,17 @@ fn new_desktop_canvas(
     }
 }
 
+fn hidpi_protocols_enabled(start_native: bool, meridian_hidpi: bool) -> bool {
+    start_native || meridian_hidpi
+}
+
+fn trim_process_heap() {
+    #[cfg(target_env = "gnu")]
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 /// Buffer extent of the empty-desktop canvas: a 1x1 transparent buffer a
 /// viewport stretches while idle (no resident pixels), otherwise the
 /// `ceil(logical x scale)` buffer of the surface plan.
@@ -23619,7 +23658,11 @@ impl LayerShellHandler for RicePlate {
                 );
             }
             if mc.pool.is_none() {
-                let bytes = (nw * nh * 4 * 2) as usize;
+                let plan = self.surface_scales.prepare(layer.wl_surface(), (nw, nh));
+                let bytes = (plan.buffer.0 as usize)
+                    .saturating_mul(plan.buffer.1 as usize)
+                    .saturating_mul(4)
+                    .saturating_mul(2);
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => mc.pool = Some(pool),
                     Err(_) => {
@@ -23710,7 +23753,11 @@ impl LayerShellHandler for RicePlate {
                 lp.pool = None;
             }
             if lp.pool.is_none() {
-                let bytes = (nw * nh * 4 * 2) as usize;
+                let plan = self.surface_scales.prepare(layer.wl_surface(), (nw, nh));
+                let bytes = (plan.buffer.0 as usize)
+                    .saturating_mul(plan.buffer.1 as usize)
+                    .saturating_mul(4)
+                    .saturating_mul(2);
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => lp.pool = Some(pool),
                     Err(_) => {
@@ -23889,7 +23936,13 @@ impl LayerShellHandler for RicePlate {
             }
             let mirror = &mut self.mirrors[index];
             if (width, height) != (mirror.width, mirror.height) {
-                let byte_count = width as usize * height as usize * 4 * 2;
+                let plan = self
+                    .surface_scales
+                    .prepare(layer.wl_surface(), (width, height));
+                let byte_count = (plan.buffer.0 as usize)
+                    .saturating_mul(plan.buffer.1 as usize)
+                    .saturating_mul(4)
+                    .saturating_mul(2);
                 match SlotPool::new(byte_count, &self.shm) {
                     Ok(pool) => mirror.pool = Some(pool),
                     Err(error) => {
@@ -24124,7 +24177,13 @@ impl LayerShellHandler for RicePlate {
                 }
             };
             if (width, height) != (old_w, old_h) {
-                let byte_count = width as usize * height as usize * 4 * 2;
+                let plan = self
+                    .surface_scales
+                    .prepare(layer.wl_surface(), (width, height));
+                let byte_count = (plan.buffer.0 as usize)
+                    .saturating_mul(plan.buffer.1 as usize)
+                    .saturating_mul(4)
+                    .saturating_mul(2);
                 match SlotPool::new(byte_count, &self.shm) {
                     Ok(pool) => match mirror_idx {
                         Some(m) => self.extra_bars[extra_idx].mirrors[m].pool = Some(pool),
@@ -24164,9 +24223,13 @@ impl LayerShellHandler for RicePlate {
             return;
         }
         if (width, height) != (self.width, self.height) {
-            // Three slots permit updates while the compositor is still
-            // reading earlier buffers. Allocation stays bounded to 48 MiB.
-            let byte_count = width as usize * height as usize * 4 * 2;
+            let plan = self
+                .surface_scales
+                .prepare(layer.wl_surface(), (width, height));
+            let byte_count = (plan.buffer.0 as usize)
+                .saturating_mul(plan.buffer.1 as usize)
+                .saturating_mul(4)
+                .saturating_mul(2);
             match SlotPool::new(byte_count, &self.shm) {
                 Ok(pool) => self.pool = Some(pool),
                 Err(error) => {
@@ -29853,6 +29916,22 @@ smithay_client_toolkit::delegate_dispatch2!(RicePlate);
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hidpi_protocols_enabled_for_luna_and_meridian() {
+        assert!(!hidpi_protocols_enabled(false, false));
+        assert!(hidpi_protocols_enabled(true, false));
+        assert!(hidpi_protocols_enabled(false, true));
+        assert!(hidpi_protocols_enabled(true, true));
+    }
+
+    #[test]
+    fn idle_desktop_canvas_uses_1x1_buffer_with_viewport() {
+        let plan = surface_scale::plan((1600, 900), 192, true);
+        assert_eq!(canvas_buffer_size(plan, false, true), (1, 1));
+        assert_eq!(canvas_buffer_size(plan, true, true), plan.buffer);
+        assert_eq!(canvas_buffer_size(plan, false, false), plan.buffer);
+    }
+
     #[test]
     fn print_layout_reports_real_hit_geometry_and_rejects_bad_input() {
         let path = "/nonexistent/recipe.json";

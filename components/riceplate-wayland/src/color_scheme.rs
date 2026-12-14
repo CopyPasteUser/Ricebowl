@@ -402,6 +402,13 @@ pub fn query_portal_scheme() -> Option<ColorScheme> {
     None
 }
 
+/// True only when the effective theme mode depends on the XDG Desktop Portal.
+/// Fixed Light/Dark and timed Auto modes do not need to D-Bus-activate
+/// `xdg-desktop-portal` at idle login.
+pub fn needs_portal(recipe_mode: ThemeMode, prefs: &AppearanceOverride) -> bool {
+    prefs.auto.is_none() && prefs.mode.unwrap_or(recipe_mode) == ThemeMode::System
+}
+
 /// Resolve the active `ColorScheme` from recipe default, manual override, and
 /// live portal preference:
 /// - An explicit manual override (`Light` / `Dark`) always wins.
@@ -676,5 +683,31 @@ mod tests {
         assert_eq!(read_override_at(&flags).unwrap(), None);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn needs_portal_only_when_effective_mode_is_system() {
+        let none = AppearanceOverride::default();
+        assert!(needs_portal(ThemeMode::System, &none));
+        assert!(!needs_portal(ThemeMode::Light, &none));
+        assert!(!needs_portal(ThemeMode::Dark, &none));
+
+        let dark = AppearanceOverride {
+            mode: Some(ThemeMode::Dark),
+            ..Default::default()
+        };
+        assert!(!needs_portal(ThemeMode::System, &dark));
+
+        let system = AppearanceOverride {
+            mode: Some(ThemeMode::System),
+            ..Default::default()
+        };
+        assert!(needs_portal(ThemeMode::Dark, &system));
+
+        let auto = AppearanceOverride {
+            auto: AutoSchedule::parse("19:00", "07:00"),
+            ..Default::default()
+        };
+        assert!(!needs_portal(ThemeMode::System, &auto));
     }
 }

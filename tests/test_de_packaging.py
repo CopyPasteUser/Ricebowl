@@ -32,6 +32,8 @@ class SessionPackageTests(unittest.TestCase):
         portal = configparser.ConfigParser(interpolation=None)
         portal.read(source / "ricebowl-portals.conf")
         self.assertEqual(portal["preferred"]["org.freedesktop.impl.portal.ScreenCast"], "wlr")
+        self.assertEqual(portal["preferred"]["org.freedesktop.impl.portal.GlobalShortcuts"], "none")
+        self.assertEqual(portal["preferred"]["org.freedesktop.impl.portal.InputCapture"], "none")
         self.assertEqual(portal["preferred"]["default"], "gtk")
 
     @unittest.skipIf(os.access("/usr/bin/ricebowl-wayland-app", os.X_OK),
