@@ -225,6 +225,10 @@ window.ricespice-meridian .ricespice-section {
 window.ricespice-meridian .ricespice-note {
   color: #5b6270; font-size: 12.5px;
 }
+window.ricespice-meridian .meridian-footnote {
+  color: #6e7480; font-size: 11.5px; margin: 0 4px 12px 4px;
+}
+window.ricespice-meridian .meridian-toolbar-row { margin-bottom: 10px; }
 window.ricespice-meridian .ricespice-card {
   background-color: #ffffff; border: 1px solid rgba(0,0,0,0.08); border-radius: 12px;
   padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
@@ -298,6 +302,10 @@ window.ricespice-meridian .ricespice-section {
 window.ricespice-meridian .ricespice-note {
   color: #aeb7c6; font-size: 12.5px;
 }
+window.ricespice-meridian .meridian-footnote {
+  color: #98a2b3; font-size: 11.5px; margin: 0 4px 12px 4px;
+}
+window.ricespice-meridian .meridian-toolbar-row { margin-bottom: 10px; }
 window.ricespice-meridian .ricespice-card {
   background-color: #252a34; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
   padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.26);
@@ -738,6 +746,11 @@ def about_info(env: Mapping[str, str] | None = None) -> list[tuple[str, str]]:
 
 
 DEFAULT_SHORTCUTS: dict[str, str] = {
+    # A bare Super tap opens Finder (the shell waits a short settle time; every Super
+    # combination cancels it first, see window_chrome.SUPER_TAP_COMMAND).
+    "finder": "Super_L",
+    # labwc 0.7 reports only the press of a modifier, so a bare Ctrl would fire on every Ctrl+C.
+    "ricebowl_menu": "C-A-m",
     "spotlight": "W-space",
     "control_center": "Control_R",
     "launchpad": "F4",
@@ -769,8 +782,8 @@ def load_shortcuts(env: Mapping[str, str] | None = None) -> dict[str, str]:
         val = data.get(key)
         if _valid_shortcut(val):
             result[key] = str(val)
-    # A bare Super_L is honoured: the shell opens Spotlight after a short settle time and every
-    # Super combination cancels it first (window_chrome.SUPER_TAP_COMMAND).
+    # A bare Super_L is honoured for Finder or Spotlight: the shell acts after a short settle
+    # time and every Super combination cancels it first (window_chrome.SUPER_TAP_COMMAND).
     return result
 
 

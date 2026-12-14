@@ -104,7 +104,12 @@ class MeridianWindowChromeTests(unittest.TestCase):
                         {"HOME": "/nonexistent-ricebowl-home"}):
                     self.assertEqual(keybinds.get(key), expected_cmd, key)
                 actions = {
-                    kb.get("key"): kb.find("action")
+                    # The Super-tap cancel step comes first in every Super combination.
+                    kb.get("key"): kb.find(
+                        "action[@name!='Execute']"
+                        if kb.find("action[@name='Execute']/command") is not None
+                        and kb.findtext("action/command") == window_chrome.SUPER_CANCEL_COMMAND
+                        else "action")
                     for kb in root.findall("keyboard/keybind")
                 }
                 for key, expected_name, expected_attrs in window_chrome.MERIDIAN_LABWC_KEYBINDS:
@@ -117,14 +122,16 @@ class MeridianWindowChromeTests(unittest.TestCase):
                 w_space = root.findall("keyboard/keybind[@key='W-space']")
                 self.assertEqual(len(w_space), 1)
 
-    def test_no_bare_super_default_and_super_enter_maximizes(self):
-        # S1.2/S1.3: labwc 0.7.x fires modifier-only binds on press, so Super+Left would open Spotlight.
+    def test_bare_super_is_the_only_modifier_only_default_and_super_enter_maximizes(self):
+        # labwc 0.7.x fires modifier-only binds on press: only Super (a deferred tap that every
+        # Super combination cancels) and Control_R are bound bare, never Control_L or Alt.
         keys = {k for k, _ in window_chrome._meridian_execute_keybinds({})}
-        self.assertNotIn("Super_L", keys)
+        self.assertIn("Super_L", keys)
+        self.assertNotIn("Control_L", keys)
         self.assertIn("W-space", keys)
         self.assertIn(("W-Return", "ToggleMaximize", {}), window_chrome.MERIDIAN_LABWC_KEYBINDS)
 
-    def test_saved_bare_super_spotlight_is_a_tap_that_every_super_combination_cancels(self):
+    def test_bare_super_defaults_to_a_finder_tap_that_every_super_combination_cancels(self):
         from macrice.de import meridian_settings
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -134,9 +141,13 @@ class MeridianWindowChromeTests(unittest.TestCase):
             path.write_text('{"version": 1, "spotlight": "Super_L", "launchpad": "F4"}')
             path.chmod(0o600)
             env = {"XDG_CONFIG_HOME": tmp, "HOME": tmp}
-            self.assertEqual(meridian_settings.load_shortcuts(env)["spotlight"], "Super_L")
+            self.assertEqual(meridian_settings.load_shortcuts(env)["finder"], "Super_L")
             binds = dict(window_chrome._meridian_execute_keybinds(env))
+            # An older saved bare-Super Spotlight never steals the tap from Finder.
             self.assertEqual(binds["Super_L"], window_chrome.SUPER_TAP_COMMAND)
+            self.assertEqual(binds["W-space"], "riceplate-native --desktop-command spotlight")
+            self.assertEqual(binds["C-A-m"], "riceplate-native --desktop-command focus-menubar")
+            self.assertNotIn("Control_L", binds)
             keyboard = ET.fromstring("<keyboard><default/></keyboard>")
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp, "HOME": tmp}):
                 window_chrome._apply_meridian_keybinds(keyboard, env)
@@ -154,7 +165,10 @@ class MeridianWindowChromeTests(unittest.TestCase):
 
     def test_without_a_bare_super_no_cancel_step_is_added(self):
         keyboard = ET.fromstring("<keyboard><default/></keyboard>")
-        window_chrome._apply_meridian_keybinds(keyboard, {"HOME": "/nonexistent-ricebowl-home"})
+        no_super = {"HOME": "/nonexistent-ricebowl-home"}
+        with mock.patch("macrice.de.meridian_settings.load_shortcuts",
+                        return_value={"finder": "W-e", "spotlight": "W-space"}):
+            window_chrome._apply_meridian_keybinds(keyboard, no_super)
         text = ET.tostring(keyboard, encoding="unicode")
         self.assertNotIn("super-cancel", text)
         self.assertNotIn("super-tap", text)

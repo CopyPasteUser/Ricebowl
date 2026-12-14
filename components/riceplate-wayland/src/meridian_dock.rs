@@ -336,6 +336,27 @@ pub fn save_prefs(prefs: &DockPrefs) -> Result<(), Box<dyn Error>> {
     save_prefs_at(&path, prefs)
 }
 
+/// The file manager Finder stands for: the configured `inode/directory` handler, else the
+/// first known file manager that is installed.
+pub fn file_manager_action(apps: &[installed_apps::App]) -> Option<String> {
+    let lists = start_backends::mimeapps_lists();
+    let is_installed = |action: &str| apps.iter().any(|a| a.action == action);
+    let fm_candidates = [
+        "ricefield.desktop",
+        "thunar.desktop",
+        "org.gnome.Nautilus.desktop",
+        "nemo.desktop",
+        "pcmanfm.desktop",
+        "org.kde.dolphin.desktop",
+    ];
+    start_backends::default_handler(&lists, "inode/directory", is_installed).or_else(|| {
+        fm_candidates.iter().find_map(|id| {
+            let candidate = format!("desktop:{id}");
+            is_installed(&candidate).then_some(candidate)
+        })
+    })
+}
+
 /// Default pinned apps: file manager, web browser, terminal, settings — each
 /// included ONLY if a real desktop entry is installed on this machine.
 pub fn default_pins(apps: &[installed_apps::App]) -> Vec<String> {
@@ -350,25 +371,9 @@ pub fn default_pins(apps: &[installed_apps::App]) -> Vec<String> {
     let is_installed = |action: &str| apps.iter().any(|a| a.action == action);
 
     // 1. File manager
-    let fm_candidates = [
-        "ricefield.desktop",
-        "thunar.desktop",
-        "org.gnome.Nautilus.desktop",
-        "nemo.desktop",
-        "pcmanfm.desktop",
-        "org.kde.dolphin.desktop",
-    ];
-    if let Some(action) = start_backends::default_handler(&lists, "inode/directory", is_installed)
-        .or_else(|| {
-            fm_candidates.iter().find_map(|id| {
-                let candidate = format!("desktop:{id}");
-                is_installed(&candidate).then_some(candidate)
-            })
-        })
-    {
+    if let Some(action) = file_manager_action(apps) {
         push_unique(action);
     }
-
     // 2. Web browser
     let browser_candidates = [
         "firefox.desktop",

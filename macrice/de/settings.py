@@ -982,6 +982,7 @@ class RiceSpiceWindow:
         if self.meridian:
             # A bare action button in a narrow pane keeps its natural width (Big Sur), it is
             # not stretched into a full-width bar.
+            self._meridian_regroup()
             self._meridian_natural_buttons(self.content)
         self.content.show_all()
         # P1-1: one translation pass over everything the view shows.
@@ -2153,11 +2154,11 @@ class RiceSpiceWindow:
                      "quick save there.")
 
     def _network(self, *, rescan: bool = False):
-        if self.meridian:
-            self._meridian_share_nearby()
         if self.luna:
             self._text("Wi-Fi radio", css="ricespice-section")
-        self._text("Turning Wi-Fi off can disconnect an active network session.", css="ricespice-note")
+        if not self.meridian:
+            self._text("Turning Wi-Fi off can disconnect an active network session.",
+                       css="ricespice-note")
         self._button("Refresh visible networks", lambda: self.show_page("network", rescan=True),
                      sheet="above")
 
@@ -2171,9 +2172,28 @@ class RiceSpiceWindow:
             else:
                 enabled = snapshot["enabled"]
                 self._state("Wi-Fi radio: enabled" if enabled else "Wi-Fi radio: disabled")
-                self._button("Disable Wi-Fi" if enabled else "Enable Wi-Fi", lambda: self._background(
-                    lambda: backend.set_wifi(not enabled, expected=enabled),
-                    lambda _result: self.show_page("network")), primary=True)
+                if self.meridian:
+                    radio_card = self._meridian_card()
+                    radio_switch = self.Gtk.Switch()
+                    radio_switch.set_active(enabled)
+                    radio_switch.get_accessible().set_name("Wi-Fi")
+
+                    def radio_changed(_switch, state, before=enabled):
+                        if state != before:
+                            self._background(
+                                lambda: backend.set_wifi(state, expected=before),
+                                lambda _result: self.show_page("network"))
+                        return False
+
+                    radio_switch.connect("state-set", radio_changed)
+                    self._meridian_row(
+                        radio_card, "Wi-Fi", radio_switch,
+                        subtitle="Turning Wi-Fi off can disconnect an active network session.")
+                else:
+                    self._button("Disable Wi-Fi" if enabled else "Enable Wi-Fi",
+                                 lambda: self._background(
+                                     lambda: backend.set_wifi(not enabled, expected=enabled),
+                                     lambda _result: self.show_page("network")), primary=True)
                 networks = snapshot["networks"]
             net_card = None
             if self.meridian:
@@ -2267,12 +2287,24 @@ class RiceSpiceWindow:
                     if ctl is not None:
                         password_button.set_label(_("Password…"))
 
-            self._text("Enterprise Wi-Fi and VPN enrollment", css="ricespice-section")
-            self._text("Add PEAP/TTLS Wi-Fi only with the server domain supplied by your "
-                       "administrator. The system CA store or a chosen CA file must "
-                       "verify the server. Passwords are not saved by RiceSpice.",
-                       css="ricespice-note")
-            self._button("Add enterprise Wi-Fi profile…", self._new_enterprise_wifi)
+            if self.meridian:
+                enterprise = self._meridian_card("Enterprise Wi-Fi and VPN enrollment")
+                add_button = self._button("Add enterprise Wi-Fi profile…",
+                                          self._new_enterprise_wifi, parent=enterprise)
+                enterprise.remove(add_button)
+                self._meridian_row(
+                    enterprise, "Enterprise Wi-Fi", add_button,
+                    subtitle="Add PEAP/TTLS Wi-Fi only with the server domain supplied by your "
+                             "administrator. The system CA store or a chosen CA file must "
+                             "verify the server. Passwords are not saved by RiceSpice.")
+                self._meridian_share_nearby()
+            else:
+                self._text("Enterprise Wi-Fi and VPN enrollment", css="ricespice-section")
+                self._text("Add PEAP/TTLS Wi-Fi only with the server domain supplied by your "
+                           "administrator. The system CA store or a chosen CA file must "
+                           "verify the server. Passwords are not saved by RiceSpice.",
+                           css="ricespice-note")
+                self._button("Add enterprise Wi-Fi profile…", self._new_enterprise_wifi)
             self._button("Import OpenVPN / WireGuard profile…", self._import_vpn)
             self._text("Saved Ethernet, Wi-Fi and VPN profiles", css="ricespice-section")
             self._text("Connecting may interrupt an active network or tunnel. "
@@ -2492,7 +2524,11 @@ class RiceSpiceWindow:
                             lambda: audio_devices.set_default(kind, name, expected_current=before),
                             lambda _result: self.show_page("audio"))
 
-                    self._button(f"Set default {title.lower()}", apply, primary=True)
+                    if self.meridian:
+                        # Big Sur: choosing a device makes it the default at once.
+                        combo.connect("changed", lambda _c, run=apply: run())
+                    else:
+                        self._button(f"Set default {title.lower()}", apply, primary=True)
 
             if not tabs:
                 self._text("Master volume", css="ricespice-section")
@@ -2527,7 +2563,14 @@ class RiceSpiceWindow:
                                 kind, not before, expected=before),
                             lambda _result: self.show_page("audio"))
 
-                    self._button("Apply " + title.lower(), apply_level)
+                    if self.meridian:
+                        # Big Sur: the slider applies when it is let go (or a key is released).
+                        scale.connect("button-release-event",
+                                      lambda *_a, run=apply_level: run() or False)
+                        scale.connect("key-release-event",
+                                      lambda *_a, run=apply_level: run() or False)
+                    else:
+                        self._button("Apply " + title.lower(), apply_level)
                     self._button(("Unmute " if level["mute"] else "Mute ")
                                  + title.split()[0].lower(), toggle_mute)
                     if tabs and kind == "sink":
@@ -2725,9 +2768,17 @@ class RiceSpiceWindow:
             scale.add_mark(0, self.Gtk.PositionType.BOTTOM, None)
             scale.get_accessible().set_name("Balance (left to right)")
             self.content.pack_start(scale, False, False, 0)
-            self._button("Apply balance", lambda before=info["balance"], widget=scale: self._background(
-                lambda: audio_devices.set_default_balance(int(widget.get_value()), expected=before),
-                lambda _result: self.show_page("audio")))
+            def apply_balance(before=info["balance"], widget=scale):
+                self._background(
+                    lambda: audio_devices.set_default_balance(int(widget.get_value()),
+                                                              expected=before),
+                    lambda _result: self.show_page("audio"))
+
+            if self.meridian:
+                scale.connect("button-release-event", lambda *_a: apply_balance() or False)
+                scale.connect("key-release-event", lambda *_a: apply_balance() or False)
+            else:
+                self._button("Apply balance", apply_balance)
 
         # A holder keeps the row where it belongs although the read is asynchronous.
         holder = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=8)
@@ -2745,6 +2796,8 @@ class RiceSpiceWindow:
                 present_balance(info)
             finally:
                 self.content = previous
+            if self.meridian:
+                self._meridian_rowify(holder)
             holder.show_all()
 
         self._background(read, deliver)
@@ -5064,6 +5117,144 @@ class RiceSpiceWindow:
 
     MERIDIAN_PANE_WIDTH = 720  # outer width of a pane column, content padding included
 
+    def _meridian_regroup(self) -> None:
+        """Give every pane the Big Sur structure: heading, then a rounded card.
+
+        Pages that pack bare buttons, combo boxes and sliders straight into the column get
+        those controls gathered into one card per run; runs of plain text become footnotes;
+        a run of only buttons at the very top becomes a toolbar row. Idempotent, and a no-op
+        for the Show All grid.
+        """
+        Gtk = self.Gtk
+        if getattr(self, "page", "") in ("", "home"):
+            return
+        content = self.content
+
+        def has(widget, name):
+            return widget.get_style_context().has_class(name)
+
+        def heading(widget):
+            return isinstance(widget, Gtk.Label) and (
+                has(widget, "ricespice-section") or has(widget, "meridian-group-title")
+                or has(widget, "ricespice-title") or has(widget, "ricespice-desc"))
+
+        def fixed(widget):
+            return heading(widget) or any(has(widget, name) for name in (
+                "ricespice-card", "meridian-pane-header", "meridian-toolbar-row"))
+
+        runs: list[list[Any]] = []
+        run: list[Any] = []
+        seen_fixed = False
+        starts_page: list[bool] = []
+        for child in content.get_children():
+            if fixed(child):
+                if run:
+                    runs.append(run)
+                    run = []
+                seen_fixed = seen_fixed or not has(child, "meridian-pane-header")
+                continue
+            if not run:
+                starts_page.append(not seen_fixed)
+            run.append(child)
+        if run:
+            runs.append(run)
+        self._meridian_rowify_tabs(content)
+        for items, leading in zip(runs, starts_page):
+            controls = [w for w in items if not isinstance(w, Gtk.Label)]
+            position = list(content.get_children()).index(items[0])
+            if not controls:
+                for label in items:
+                    label.get_style_context().add_class("meridian-footnote")
+                continue
+            if leading and all(type(w) is Gtk.Button for w in items):
+                holder = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                holder.get_style_context().add_class("meridian-toolbar-row")
+                holder.set_halign(Gtk.Align.END)
+            else:
+                holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+                holder.get_style_context().add_class("ricespice-card")
+            for widget in items:
+                content.remove(widget)
+            if holder.get_orientation() == Gtk.Orientation.HORIZONTAL:
+                for widget in items:
+                    holder.pack_start(widget, False, False, 0)
+            else:
+                self._meridian_fill_card(holder, items)
+            content.pack_start(holder, False, False, 0)
+            content.reorder_child(holder, position)
+            holder.show_all()
+
+    def _meridian_rowify(self, box) -> None:
+        """Turn the caption + field pairs inside a tab page or holder box into card rows."""
+        Gtk = self.Gtk
+        if getattr(box, "_meridian_rowified", False):
+            return
+        children = box.get_children()
+        if not children:
+            return
+        for child in children:
+            box.remove(child)
+        self._meridian_fill_card(box, children)
+        box._meridian_rowified = True
+        box.show_all()
+
+    def _meridian_rowify_tabs(self, widget) -> None:
+        Gtk = self.Gtk
+        if isinstance(widget, Gtk.Notebook):
+            for index in range(widget.get_n_pages()):
+                page = widget.get_nth_page(index)
+                if isinstance(page, Gtk.Box):
+                    self._meridian_rowify(page)
+            return
+        if isinstance(widget, Gtk.Container):
+            for child in widget.get_children():
+                self._meridian_rowify_tabs(child)
+
+    def _meridian_fill_card(self, card, items) -> None:
+        """Pack loose controls into a card; a short caption plus a field become one row."""
+        Gtk = self.Gtk
+        fields = (Gtk.ComboBox, Gtk.Entry, Gtk.SpinButton, Gtk.Scale, Gtk.Switch)
+        units: list[tuple[str, Any, Any]] = []
+        index = 0
+        while index < len(items):
+            widget = items[index]
+            following = items[index + 1] if index + 1 < len(items) else None
+            if (isinstance(widget, Gtk.Label) and following is not None
+                    and isinstance(following, fields) and len(widget.get_text()) <= 48
+                    and "\n" not in widget.get_text()):
+                units.append(("row", widget, following))
+                index += 2
+                continue
+            units.append(("plain", widget, None))
+            index += 1
+        previous = None
+        for kind, first, second in units:
+            if previous is not None and "row" in (previous, kind):
+                sep = Gtk.Box()
+                sep.get_style_context().add_class("meridian-row-sep")
+                card.pack_start(sep, False, False, 0)
+            previous = kind
+            if kind == "plain":
+                if isinstance(first, Gtk.Label):
+                    first.get_style_context().add_class("meridian-row-sub")
+                card.pack_start(first, False, False, 0)
+                continue
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            row.get_style_context().add_class("meridian-row")
+            first.set_xalign(0.0)
+            first.get_style_context().add_class("meridian-row-label")
+            second.set_valign(Gtk.Align.CENTER)
+            if isinstance(second, (Gtk.ComboBox, Gtk.Entry, Gtk.SpinButton)):
+                second.set_size_request(230, -1)
+            elif isinstance(second, Gtk.Scale):
+                second.set_size_request(260, -1)
+                second.set_draw_value(False)
+            if isinstance(second, Gtk.Switch):
+                second.set_halign(Gtk.Align.END)
+            row.pack_start(first, True, True, 0)
+            row.pack_end(second, False, False, 0)
+            card.pack_start(row, False, False, 0)
+
     def _meridian_natural_buttons(self, container) -> None:
         """Plain action buttons stacked in a vertical box keep their natural width."""
         Gtk = self.Gtk
@@ -5262,6 +5453,8 @@ class RiceSpiceWindow:
         current = meridian_settings.load_shortcuts()
         entries: dict[str, Any] = {}
         specs = (
+            ("finder", "Finder", ("Super_L", "W-e", "")),
+            ("ricebowl_menu", "RiceBowl Menu", ("C-A-m", "F10", "")),
             ("spotlight", "Spotlight / App Finder", ("W-space", "A-space")),
             ("control_center", "Control Center", ("Control_R", "W-c", "")),
             ("launchpad", "Launchpad", ("F4", "W-a")),

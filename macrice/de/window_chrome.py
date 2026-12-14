@@ -418,7 +418,8 @@ def _ricebowl_cli() -> str:
 # M5-1 Meridian shell shortcuts (Super as Cmd, labwc 0.7.x compatible).
 # Never emitted for XP Luna or Classic profiles (Gate G-LUNA).
 # No bare Super_L default: labwc 0.7.x fires a modifier-only keybind on PRESS (no
-# onRelease), so it also fired Spotlight on Super+Left/Right/Enter (S1.2). Spotlight is W-space.
+# onRelease), so it also fired on Super+Left/Right/Enter (S1.2). A saved Finder key of Super_L is
+# written as a deferred tap; Spotlight is W-space.
 MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
     ("C-F3", "riceplate-native --desktop-command focus-dock"),
     ("C-F2", "riceplate-native --desktop-command focus-menubar"),
@@ -439,9 +440,9 @@ MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
     ("W-S-4", "ricebowl de screenshot --window"),
 )
 
-# A bare Super press: labwc 0.7.x has no release-only binds, so the shell opens Spotlight only
+# A bare Super press: labwc 0.7.x has no release-only binds, so the shell opens Finder only
 # after a short settle time. Every Super combination first sends the cancel command, which is
-# why a tap opens Spotlight and Super+Left, Super+Q and the like do not.
+# why a tap opens Finder and Super+Left, Super+Q and the like do not.
 BARE_SUPER_KEYS = ("Super_L", "Super_R")
 SUPER_TAP_COMMAND = "riceplate-native --desktop-command super-tap"
 SUPER_CANCEL_COMMAND = "riceplate-native --desktop-command super-cancel"
@@ -493,6 +494,8 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None, *,
         ("W-space", "riceplate-native --desktop-command spotlight"),
     ]
     configurable = (
+        ("finder", "riceplate-native --desktop-command finder"),
+        ("ricebowl_menu", "riceplate-native --desktop-command focus-menubar"),
         ("spotlight", "riceplate-native --desktop-command spotlight"),
         ("control_center", "riceplate-native --desktop-command control-center"),
         ("launchpad", "riceplate-native --desktop-command launchpad"),
@@ -503,7 +506,9 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None, *,
     seen_keys = {k for k, _ in binds}
     for slot, cmd in configurable:
         key = custom.get(slot, "").strip()
-        if slot == "spotlight" and key in BARE_SUPER_KEYS:
+        if key in BARE_SUPER_KEYS:
+            if slot != "finder":
+                continue  # a bare Super tap belongs to Finder only (W-space keeps Spotlight)
             cmd = SUPER_TAP_COMMAND
         if key and key not in seen_keys:
             binds.append((key, cmd))
@@ -558,10 +563,12 @@ def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None
     for existing in list(keyboard):
         if existing.tag != "keybind":
             continue
-        cmd_el = existing.find("./action[@name='Execute']/command")
-        cmd_text = cmd_el.text.strip() if (cmd_el is not None and cmd_el.text) else ""
-        if (existing.get("key") in owned_keys or cmd_text in managed_cmds
-                or cmd_text.startswith(meridian_settings_marker())):
+        # A Super combination carries a leading cancel step, so look at every command.
+        cmd_texts = [(el.text or "").strip()
+                     for el in existing.findall("./action[@name='Execute']/command")]
+        if (existing.get("key") in owned_keys
+                or any(text in managed_cmds or text.startswith(meridian_settings_marker())
+                       for text in cmd_texts)):
             keyboard.remove(existing)
     for key, cmd in execute_binds:
         kb = ET.SubElement(keyboard, "keybind", key=key)

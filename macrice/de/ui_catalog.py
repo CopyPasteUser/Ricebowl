@@ -23,7 +23,7 @@ import re
 from collections.abc import Mapping
 
 _SAME = frozenset({
-    "Bluetooth", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
+    "Bluetooth", "Finder", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
     "Input", "Audio", "Display", "Desktop", "Position", "Name", "Orange", "Night Shift", "Mission Control", "Launchpad", "Balance", "Internet & System", "Updates", "E-Mail", "Sound", "Pause", "IBus",
     "Ethernet", "VPN", "WireGuard", "Hardware", "Dock", "System", "Trackpad", "Kernel", "Linux",
@@ -1383,6 +1383,8 @@ GERMAN: dict[str, str] = {
     "Customize shell shortcuts and apply them live to the running Meridian session.":
         "Shell-Tastenkürzel anpassen und sofort in der laufenden Meridian-Sitzung übernehmen.",
     "Spotlight / App Finder": "Spotlight / App-Suche",
+    "RiceBowl Menu": "RiceBowl-Menü",
+    "Enterprise Wi-Fi": "Firmen-WLAN",
     "Control Center": "Kontrollzentrum",
     "Notification Center": "Mitteilungszentrale",
     "Apply shortcuts": "Tastenkürzel übernehmen",
@@ -1413,7 +1415,7 @@ NOT_UI = NOT_UI_BACKEND | frozenset({
     "Gtk", "HasAccelerometer", "Gdk", "Chrome", "Classic", "Meridian", "Monospace", "Sans", "Serif", "Campus-WiFi",
     "Up", "Down", "Return", "Escape", "Tab", "Space", "Right \u2318", "Right \u2303", "Left \u2303",
     "Right \u2325", "Left \u2325",
-    "W-space", "A-space", "W-c", "W-a", "C-Up", "W-Up", "W-n", "W-C-q", "W-l",
+    "W-space", "A-space", "W-c", "W-a", "C-Up", "W-Up", "W-n", "W-C-q", "W-l", "W-e", "C-A-m",
     "TryExec", "Type", "Exec", "Hidden", "MimeType", "Categories", "TerminalEmulator",
     "Name", "Application", "LoginResult({}, {})", "RiceSpice",
     "Invalid saved monitor count", "Invalid saved monitor entry", "Invalid saved monitor JSON",

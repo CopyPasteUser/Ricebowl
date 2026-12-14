@@ -2046,7 +2046,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             .is_some_and(|at| Instant::now() >= at)
         {
             app.super_tap_deadline = None;
-            app.toggle_spotlight(&qh);
+            app.open_finder(&qh);
         }
         if app.overlay_fading(Instant::now()) {
             app.redraw_spotlight();
@@ -6177,6 +6177,47 @@ impl RicePlate {
         self.redraw_extra_bar(extra_idx, None, qh);
     }
 
+    /// Finder: raise the file manager's window, or start it when none is open. Unlike a Dock
+    /// click it never minimises an already focused window.
+    fn open_finder(&mut self, qh: &QueueHandle<Self>) {
+        let Some(action) = meridian_dock::file_manager_action(&self.dock_apps) else {
+            eprintln!("RicePlate: Finder: no file manager is installed");
+            return;
+        };
+        let entries = self.meridian_dock_entries();
+        let windows = entries.iter().find_map(|entry| match entry {
+            meridian_dock::DockEntry::App(app)
+                if app.action.as_deref() == Some(action.as_str()) =>
+            {
+                Some(app.windows.iter().map(|w| w.index).collect::<Vec<_>>())
+            }
+            _ => None,
+        });
+        if let Some(indices) = windows.filter(|list| !list.is_empty()) {
+            let seat = self
+                .seat_assignments
+                .activation_seat_for(ActivationSource::Keyboard);
+            if let Some(task) = indices.iter().find_map(|&i| self.tasks.get(i)) {
+                if task.minimized {
+                    task.handle.unset_minimized();
+                }
+                if let Some(seat) = seat {
+                    task.handle.activate(seat);
+                }
+            }
+            return;
+        }
+        let path = self
+            .dock_apps
+            .iter()
+            .find(|app| app.action == action)
+            .map(|app| app.path.clone());
+        if let Some(path) = path {
+            self.launch_meridian_dock_app(&action, &path);
+            self.redraw_meridian_dock(qh);
+        }
+    }
+
     fn launch_meridian_dock_app(&mut self, action: &str, path: &std::path::Path) {
         self.app_launch_fallbacks.remove(action);
         let spec = installed_apps::parse_launch_spec(path);
@@ -8934,6 +8975,7 @@ impl RicePlate {
                 | luna_desktop_ipc::Request::Spotlight
                 | luna_desktop_ipc::Request::Launchpad
                 | luna_desktop_ipc::Request::ControlCenter
+                | luna_desktop_ipc::Request::Finder
                 | luna_desktop_ipc::Request::NotifCenter
         ) {
             if self.recipe.has(Feature::MeridianMenubar) || self.recipe.has(Feature::MeridianDock) {
@@ -8979,6 +9021,7 @@ impl RicePlate {
                         self.toggle_control_center(&source, None, qh);
                     }
                     Req::NotifCenter => self.toggle_notif_drawer(None, qh),
+                    Req::Finder => self.open_finder(qh),
                     Req::NewFolder
                         if self.recipe.has(Feature::MeridianDesktop)
                             && std::env::var("RICEBOWL_DE_NESTED").as_deref() != Ok("1") =>
@@ -9013,6 +9056,7 @@ impl RicePlate {
             | Request::Spotlight
             | Request::Launchpad
             | Request::ControlCenter
+            | Request::Finder
             | Request::NotifCenter
             | Request::SuperTap
             | Request::SuperCancel => {}

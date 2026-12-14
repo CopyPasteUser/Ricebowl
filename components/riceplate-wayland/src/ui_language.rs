@@ -300,6 +300,7 @@ fn german_table() -> &'static HashMap<&'static str, &'static str> {
 pub const SAME_IN_GERMAN: &[&str] = &[
     "Bluetooth",
     "Night Shift",
+    "Trackpad",
     "Name",
     "&Name",
     "Internet",

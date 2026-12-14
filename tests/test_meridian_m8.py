@@ -299,7 +299,15 @@ class MeridianM8LockScreenTests(unittest.TestCase):
             )
             scene = lock_scene.prepare_meridian(env, outputs=lambda _e: parsed_outputs)
             self.assertIsNotNone(scene)
-            self.assertEqual(scene.layout, "centered")
+            # One output (or several of equal size): the ring lives inside the password field.
+            self.assertEqual(scene.layout, "field")
+            self.assertIsNotNone(scene.center)
+            avatar_radius, _t, _c = lock_scene.ring_geometry(
+                lock_scene.load_scene(lock_scene.MERIDIAN_SCENE_FILE),
+                [lock_scene.OutputPlan("HEADLESS-1", (1024, 768), 1.0)], "centered")
+            geometry = lock_scene.meridian_field_geometry((1024, 768), avatar_radius)
+            self.assertEqual(scene.center, (geometry["ring_cx"], geometry["ring_cy"]))
+            self.assertLess(scene.radius, geometry["pill_h"] // 2)
             self.assertEqual(len(scene.images), 1)
             img_path = scene.images[0][1]
             self.assertTrue(img_path.is_file())
@@ -313,6 +321,19 @@ class MeridianM8LockScreenTests(unittest.TestCase):
             self.assertIn(f"HEADLESS-1:{img_path}", argv)
             self.assertIn("Inter", argv)
             self.assertIn("00000000", argv)
+            self.assertEqual(argv[argv.index("--indicator-x-position") + 1], str(scene.center[0]))
+            self.assertEqual(argv[argv.index("--indicator-y-position") + 1], str(scene.center[1]))
+            mixed = wayland_displays.parse(
+                "A \"a\"\n  Enabled: yes\n  Modes:\n    1024x768 px, 60.000000 Hz (current)\n"
+                "  Position: 0,0\n  Transform: normal\n  Scale: 1.000000\n"
+                "B \"b\"\n  Enabled: yes\n  Modes:\n    1280x800 px, 60.000000 Hz (current)\n"
+                "  Position: 1024,0\n  Transform: normal\n  Scale: 1.000000\n"
+            )
+            fallback = lock_scene.prepare_meridian(env, outputs=lambda _e: mixed)
+            # swaylock takes one indicator position for all outputs, so mixed sizes keep the
+            # ring centred around the avatar.
+            self.assertEqual(fallback.layout, "centered")
+            self.assertIsNone(fallback.center)
 
 
 if __name__ == "__main__":

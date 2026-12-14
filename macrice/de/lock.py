@@ -132,6 +132,10 @@ def swaylock_argv(locker: str, environment: Mapping[str, str] | None = None) -> 
         if scene is not None:
             argv.extend(("--indicator-radius", str(scene.radius),
                          "--indicator-thickness", str(scene.thickness)))
+            if scene.center is not None:
+                argv.extend(("--indicator-x-position", str(scene.center[0]),
+                             "--indicator-y-position", str(scene.center[1]),
+                             "--font-size", str(max(8, scene.radius // 2))))
     return argv
 
 

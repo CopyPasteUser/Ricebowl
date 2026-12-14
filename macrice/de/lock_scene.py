@@ -547,8 +547,29 @@ def _cover_blurred_wallpaper(width: int, height: int, dark: bool, blur_radius: f
     return Image.new("RGB", (width, height), fallback_rgb)
 
 
+def meridian_field_geometry(logical: tuple[int, int], radius: int) -> dict[str, int]:
+    """Logical-px geometry of the Meridian login field and the live ring inside it.
+    The avatar sits above the name; the pill under the name is the password field and
+    swaylock's own indicator ring is placed at its right end, so key presses, "Verifying"
+    and "Wrong" show inside the field. Everything is derived from the output size only.
+    """
+    width, height = logical
+    avatar_cy = round(height * 0.38)
+    name_y = avatar_cy + radius + round(height * 0.055)
+    pill_h = max(40, round(height * 0.058))
+    pill_w = min(round(width * 0.9), max(240, min(340, round(width * 0.26))))
+    pill_cy = name_y + round(height * 0.058)
+    pill_x = width // 2 - pill_w // 2
+    ring_r = pill_h // 2 - 5
+    return {
+        "avatar_cy": avatar_cy, "name_y": name_y, "pill_w": pill_w, "pill_h": pill_h,
+        "pill_x": pill_x, "pill_cy": pill_cy, "ring_r": ring_r,
+        "ring_thickness": max(2, round(ring_r * 0.16)),
+        "ring_cx": pill_x + pill_w - pill_h // 2, "ring_cy": pill_cy,
+    }
 def render_meridian(scene: Scene, *, name: str, avatar, logical: tuple[int, int], factor: int,
                     radius: int, thickness: int, dark: bool = False,
+                    field: dict[str, int] | None = None,
                     translate: Callable[[str], str] = lambda text: text,
                     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run):
     """Render the Meridian lock backdrop: blurred wallpaper + centred avatar and user name.
@@ -570,6 +591,8 @@ def render_meridian(scene: Scene, *, name: str, avatar, logical: tuple[int, int]
     draw = ImageDraw.Draw(image)
 
     ring_x, ring_y = width // 2, height // 2
+    if field is not None:
+        ring_y = px(field["avatar_cy"])
     r_px, t_px = px(radius), px(thickness)
     diameter = 2 * r_px - t_px
     disc = _avatar_disc(diameter, scene, avatar)
@@ -592,6 +615,19 @@ def render_meridian(scene: Scene, *, name: str, avatar, logical: tuple[int, int]
     label = _fit(name, name_font, width * 0.72)
     name_y = ring_y + r_px + px(logical[1] * 0.055)
     put(ring_x, name_y, label, name_font, colors["text"], "ms")
+    if field is not None:
+        pill_w, pill_h = px(field["pill_w"]), px(field["pill_h"])
+        prompt = _fit(translate(scene.strings["state"]), state_font, pill_w * 0.62)
+        pill_x, pill_y = px(field["pill_x"]), px(field["pill_cy"]) - pill_h // 2
+        shape = _supersampled((pill_w, pill_h), lambda d, k: d.rounded_rectangle(
+            (0, 0, pill_w * k - 1, pill_h * k - 1), radius=pill_h * k // 2,
+            fill=(255, 255, 255, 70), outline=(255, 255, 255, 150), width=max(1, k)))
+        image.paste(shape, (pill_x, pill_y), shape)
+        put(pill_x + round(pill_h * 0.5), pill_y + pill_h // 2, prompt, state_font,
+            colors["muted"], "lm")
+        footer = _fit(translate(scene.strings["prompt"]), hint_font, width * 0.85)
+        put(ring_x, height - px(logical[1] * 0.045), footer, hint_font, colors["muted"], "ms")
+        return image
     prompt = _fit(translate(scene.strings["state"]), state_font, width * 0.72)
     prompt_y = name_y + px(logical[1] * 0.052)
     # A rounded, translucent field outline under the name, like the Big Sur login
@@ -628,6 +664,10 @@ def prepare_meridian(env: Mapping[str, str], *,
         if not plans or len(plans) > 8:
             return None
         radius, thickness, _ = ring_geometry(scene, plans, "centered")
+        # With identical outputs the live ring moves into the password field; mixed sizes keep
+        # the ring around the avatar, because swaylock takes one indicator position for all.
+        uniform = len({plan.logical for plan in plans}) == 1
+        field = meridian_field_geometry(plans[0].logical, radius) if uniform else None
         dark = meridian_appearance.prefers_dark(None, env)
         translate = ui_catalog.translate
         language = ui_catalog.language(env)
@@ -644,20 +684,23 @@ def prepare_meridian(env: Mapping[str, str], *,
         for plan in plans:
             factor = _factor(plan.scale, plan.logical)
             key = hashlib.sha256("|".join((
-                "meridian", "dark" if dark else "light", name, avatar_key, language,
-                str(plan.logical), str(factor), str(radius), str(thickness),
+                "meridian-v2", "dark" if dark else "light", name, avatar_key, language,
+                str(plan.logical), str(factor), str(radius), str(thickness), str(field),
                 scene_file.read_text(encoding="utf-8"),
             )).encode()).hexdigest()[:20]
             target = folder / f"meridian-lock-scene-{key}.png"
             if not target.is_file() or target.is_symlink():
                 picture = render_meridian(
                     scene, name=name, avatar=avatar, logical=plan.logical,
-                    factor=factor, radius=radius, thickness=thickness, dark=dark,
+                    factor=factor, radius=radius, thickness=thickness, dark=dark, field=field,
                     translate=lambda text, _l=language: translate(text, _l),
                     runner=runner)
                 _write_png(picture, target)
             images.append((plan.name, target))
         _prune(folder, {path.name for _, path in images}, prefix="meridian-lock-scene-*.png")
+        if field is not None:
+            return LockScene(tuple(images), field["ring_r"], field["ring_thickness"],
+                             (field["ring_cx"], field["ring_cy"]), "field", identity)
         return LockScene(tuple(images), radius, thickness, None, "centered", identity)
     except Exception:  # noqa: BLE001 - styling must never block locking
         return None

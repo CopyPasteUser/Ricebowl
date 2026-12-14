@@ -58,6 +58,7 @@ pub enum Request {
     NotifCenter,
     /// A bare Super press (labwc 0.7.x fires modifier-only binds on press): Spotlight opens
     /// after a short settle time unless a Super combination cancels it first.
+    Finder,
     SuperTap,
     SuperCancel,
 }
@@ -97,6 +98,7 @@ impl Request {
             "launchpad" => Some(Self::Launchpad),
             "control-center" => Some(Self::ControlCenter),
             "notif-center" => Some(Self::NotifCenter),
+            "finder" => Some(Self::Finder),
             "super-tap" => Some(Self::SuperTap),
             "super-cancel" => Some(Self::SuperCancel),
             _ => None,
@@ -136,6 +138,7 @@ impl Request {
             Self::Launchpad => b"launchpad",
             Self::ControlCenter => b"control-center",
             Self::NotifCenter => b"notif-center",
+            Self::Finder => b"finder",
             Self::SuperTap => b"super-tap",
             Self::SuperCancel => b"super-cancel",
         }
@@ -577,6 +580,7 @@ mod tests {
     #[test]
     fn requests_are_allowlisted_and_exact() {
         for (command, request) in [
+            ("finder", Request::Finder),
             ("arrange", Request::Arrange),
             ("new-folder", Request::NewFolder),
             ("new-text-document", Request::NewTextDocument),

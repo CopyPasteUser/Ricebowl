@@ -52,8 +52,9 @@ class CustomShortcutTests(unittest.TestCase):
         keyboard = ET.Element("keyboard")
         meridian_settings.save_custom_shortcuts([{"key": "W-e", "command": "foot"}], env=self.env)
         window_chrome._apply_meridian_keybinds(keyboard, env=self.env)
-        keys = {k.get("key"): k.findtext("./action/command") for k in keyboard}
-        self.assertEqual(keys["W-e"], meridian_settings.CUSTOM_SHORTCUT_MARKER + "foot")
+        # A Super combination first cancels the pending bare-Super tap, then runs.
+        keys = {k.get("key"): [c.text for c in k.findall("./action/command")] for k in keyboard}
+        self.assertEqual(keys["W-e"][-1], meridian_settings.CUSTOM_SHORTCUT_MARKER + "foot")
         meridian_settings.save_custom_shortcuts([], env=self.env)
         window_chrome._apply_meridian_keybinds(keyboard, env=self.env)
         self.assertNotIn("W-e", {k.get("key") for k in keyboard})
