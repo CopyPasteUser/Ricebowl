@@ -556,6 +556,18 @@ fn ricebowl_cli_program() -> &'static str {
     "ricebowl"
 }
 
+#[cfg(target_env = "gnu")]
+fn trim_glibc_heap() {
+    // SAFETY: `malloc_trim(0)` is a thread-safe glibc hint that returns freed
+    // startup/overlay heap pages back to the OS without affecting live objects.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
+#[cfg(not(target_env = "gnu"))]
+fn trim_glibc_heap() {}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // Explicit test entrypoint for CI and packagers; no Wayland connection.
@@ -1718,6 +1730,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         None
     };
     let mut next_backlight_check = Instant::now() + Duration::from_millis(800);
+    let startup_trim_at = Instant::now() + Duration::from_secs(3);
+    let mut startup_trimmed = false;
     app.backlight_level = backlight.as_ref().and_then(brightness::Watcher::level);
     if poll_network || poll_audio || poll_bluetooth {
         let (sender, receiver) = channel::channel::<StatusEvent>();
@@ -2117,6 +2131,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.redraw_launchpad();
             app.redraw_control_center();
             app.redraw_mission_control();
+        }
+        if !startup_trimmed && Instant::now() >= startup_trim_at {
+            startup_trimmed = true;
+            trim_glibc_heap();
         }
         if app.live_prefs_dirty {
             app.live_prefs_dirty = false;
@@ -7659,7 +7677,9 @@ impl RicePlate {
     }
 
     fn close_control_center(&mut self) {
-        self.control_center = None;
+        if self.control_center.take().is_some() {
+            trim_glibc_heap();
+        }
         self.control_center_focused = false;
     }
 
@@ -8021,7 +8041,9 @@ impl RicePlate {
     }
 
     fn close_spotlight(&mut self) {
-        self.spotlight = None;
+        if self.spotlight.take().is_some() {
+            trim_glibc_heap();
+        }
         self.spotlight_focused = false;
     }
 
@@ -8347,7 +8369,9 @@ impl RicePlate {
         if let Some(drawer) = self.notif_drawer.as_mut() {
             drawer.state.clear_private_text();
         }
-        self.notif_drawer = None;
+        if self.notif_drawer.take().is_some() {
+            trim_glibc_heap();
+        }
         self.notif_drawer_focused = false;
     }
 

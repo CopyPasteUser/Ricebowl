@@ -8,6 +8,11 @@ BIN_DIR="$ROOT/components/riceplate-wayland/target/release"
 
 WORK=$(mktemp -d)
 cleanup() {
+    if [ -n "${WORK:-}" ] && [ -d "$WORK" ]; then
+        pkill -TERM -f "$WORK" 2>/dev/null || true
+        sleep 0.2
+        pkill -KILL -f "$WORK" 2>/dev/null || true
+    fi
     for mnt in "$WORK"/*/rt/gvfs "$WORK"/*/rt/doc; do
         [ -e "$mnt" ] || continue
         fusermount3 -uz "$mnt" 2>/dev/null || fusermount -uz "$mnt" 2>/dev/null || true
