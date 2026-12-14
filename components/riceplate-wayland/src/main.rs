@@ -904,6 +904,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     // LX4/P0-1: the native XP Luna shell (Start, taskbar, desktop, popups,
     // dialogs) renders at the preferred buffer scale; other rices stay 1:1.
     let meridian_hidpi = recipe.has(Feature::MeridianMenubar) || recipe.has(Feature::MeridianDock);
+    installed_apps::BUILTIN_SETTINGS_ENTRY
+        .store(meridian_hidpi, std::sync::atomic::Ordering::Relaxed);
     let start_native = recipe
         .menu
         .as_ref()

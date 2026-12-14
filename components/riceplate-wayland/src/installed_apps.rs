@@ -159,6 +159,16 @@ pub fn discover() -> Vec<App> {
             roots.push(path);
         }
     }
+    // RiceBowl's own System Settings entry, so Launchpad, Spotlight and the Dock list it like any
+    // app. Meridian only: other rices keep their own settings entry points.
+    if BUILTIN_SETTINGS_ENTRY.load(std::sync::atomic::Ordering::Relaxed) {
+        if let Some(root) = env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .and_then(|runtime| builtin_entries_root(&runtime))
+        {
+            roots.push(root);
+        }
+    }
     let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()
         .find_map(|key| env::var(key).ok().filter(|value| !value.is_empty()))
@@ -168,6 +178,59 @@ pub fn discover() -> Vec<App> {
         env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().as_str(),
         &locale,
     )
+}
+
+/// Set once at startup when the running rice is Meridian.
+pub static BUILTIN_SETTINGS_ENTRY: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+const SYSTEM_SETTINGS_ENTRY: &str = "ricebowl-system-settings.desktop";
+
+fn system_settings_entry(program: &str) -> String {
+    format!(
+        "[Desktop Entry]\nType=Application\nName=System Settings\nName[de]=Systemeinstellungen\n\
+         Comment=Appearance, Dock, network, sound and more\nComment[de]=Erscheinungsbild, Dock, Netzwerk, Ton und mehr\n\
+         Exec={program} de settings --meridian\nIcon=preferences-system\nCategories=Settings;\n\
+         Keywords=settings;preferences;einstellungen;\nStartupNotify=false\n"
+    )
+}
+
+/// Write the built-in System Settings entry into a private directory below the session's
+/// runtime directory (tmpfs, owner-only, gone at logout) and return the data root to scan.
+/// Nothing is written to the profile or to system directories.
+pub fn builtin_entries_root(runtime: &Path) -> Option<PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    if !runtime.is_absolute() || !runtime.is_dir() {
+        return None;
+    }
+    let root = runtime.join("ricebowl-builtin-apps");
+    let apps = root.join("applications");
+    for dir in [&root, &apps] {
+        match fs::DirBuilder::new().mode(0o700).create(dir) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return None,
+        }
+        let meta = fs::symlink_metadata(dir).ok()?;
+        if !meta.is_dir() || meta.permissions().mode() & 0o022 != 0 {
+            return None;
+        }
+    }
+    let program = [
+        "/usr/bin/ricebowl-wayland-app",
+        "/usr/lib/ricebowl-wayland/bin/ricebowl",
+    ]
+    .into_iter()
+    .find(|candidate| Path::new(candidate).is_file())
+    .unwrap_or("ricebowl");
+    let target = apps.join(SYSTEM_SETTINGS_ENTRY);
+    let text = system_settings_entry(program);
+    if fs::read_to_string(&target).ok().as_deref() != Some(text.as_str()) {
+        let temporary = apps.join(".system-settings.tmp");
+        fs::write(&temporary, &text).ok()?;
+        fs::rename(&temporary, &target).ok()?;
+    }
+    Some(root)
 }
 
 fn scan_roots(roots: &[PathBuf], current_desktop: &str, locale: &str) -> Vec<App> {
@@ -1364,5 +1427,31 @@ mod tests {
         );
         assert_eq!(native_screenshot_args(&argv(&["foot"])), None);
         assert_eq!(native_screenshot_args(&[]), None);
+    }
+
+    #[test]
+    fn builtin_system_settings_entry_is_listed_from_a_private_runtime_directory() {
+        use std::os::unix::fs::PermissionsExt;
+        let runtime = std::env::temp_dir().join(format!("rb-builtin-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&runtime);
+        fs::create_dir_all(&runtime).unwrap();
+        let root = builtin_entries_root(&runtime).expect("root");
+        let apps = scan_roots(&[root.clone()], "", "de_DE.UTF-8");
+        let app = apps
+            .iter()
+            .find(|app| app.action == "desktop:ricebowl-system-settings.desktop")
+            .expect("System Settings is listed");
+        assert_eq!(app.name, "Systemeinstellungen");
+        let again = scan_roots(&[root.clone()], "", "C");
+        assert_eq!(again[0].name, "System Settings");
+        assert_eq!(
+            fs::metadata(&root).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        // Rewriting is idempotent and a relative or missing runtime directory is refused.
+        assert!(builtin_entries_root(&runtime).is_some());
+        assert!(builtin_entries_root(Path::new("relative")).is_none());
+        assert!(builtin_entries_root(&runtime.join("missing")).is_none());
+        fs::remove_dir_all(&runtime).unwrap();
     }
 }

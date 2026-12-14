@@ -211,44 +211,70 @@ pub struct SpotlightItem {
 
 /// Real `ricebowl de settings --page <id>` targets surfaced by Spotlight.
 const SETTINGS_PAGES: &[(&str, &str, &str)] = &[
-    ("network", "Network", "wifi wlan ethernet internet"),
-    ("audio", "Sound", "volume speaker mic audio ton lautstaerke"),
+    (
+        "home",
+        "System Settings",
+        "settings preferences systemeinstellungen einstellungen control panel show all",
+    ),
+    ("wifi", "Wi-Fi", "wlan wireless ssid internet"),
+    ("network", "Network", "ethernet vpn internet netzwerk"),
+    ("bluetooth", "Bluetooth", "bt wireless devices headset"),
     (
         "notifications",
         "Notifications",
-        "dnd focus alerts benachrichtigungen",
+        "banners alerts benachrichtigungen",
     ),
-    ("bluetooth", "Bluetooth", "bt wireless devices"),
+    ("sound", "Sound", "volume speaker mic audio ton lautstaerke"),
+    ("focus", "Focus", "do not disturb dnd fokus"),
     (
         "displays",
-        "Displays",
-        "monitor screen resolution scale bildschirm",
+        "Display",
+        "monitor screen resolution scale accessibility bildschirm anzeige barrierefreiheit",
     ),
     (
-        "input",
-        "Keyboard & Mouse",
-        "touchpad trackpad layout tastatur maus",
+        "wallpaper",
+        "Desktop & Screen Saver",
+        "wallpaper background appearance theme dark light mode hintergrund erscheinungsbild",
     ),
     (
-        "accessibility",
-        "Accessibility",
-        "a11y screen reader barrierefreiheit",
+        "dock",
+        "Dock & Menu Bar",
+        "dock menu bar taskbar hot corners menueleiste",
     ),
-    ("timezone", "Date & Time", "clock calendar uhr datum zeit"),
-    ("power", "Battery", "sleep suspend energy akku energie"),
     (
-        "appearance",
-        "Appearance",
-        "wallpaper theme dark light mode erscheinungsbild",
+        "battery",
+        "Battery",
+        "power sleep suspend energy akku energie",
     ),
+    ("lockscreen", "Lock Screen", "lock security sperren"),
+    ("users", "Users & Groups", "account password benutzer"),
+    (
+        "fingerprint",
+        "Fingerprint",
+        "touch id reader fingerabdruck",
+    ),
+    (
+        "keyboard",
+        "Keyboard",
+        "shortcuts layout key repeat tastatur kuerzel",
+    ),
+    (
+        "trackpad",
+        "Trackpad",
+        "touchpad mouse pointer scrolling maus",
+    ),
+    ("printers", "Printers", "cups print drucker"),
     (
         "region",
         "Language & Region",
         "locale german english sprache",
     ),
-    ("users", "Users", "account password benutzer"),
-    ("updates", "Updates", "upgrade software aktualisierungen"),
-    ("printers", "Printers", "cups print drucker"),
+    ("timezone", "Date & Time", "clock calendar uhr datum zeit"),
+    (
+        "about",
+        "General · About",
+        "version hardware updates upgrade software aktualisierungen ueber",
+    ),
 ];
 
 #[derive(Debug, Clone)]
@@ -390,7 +416,12 @@ impl SpotlightState {
                 page,
                 keywords
             );
-            if q_words.iter().all(|w| hay.contains(w)) {
+            // The built-in System Settings app entry already covers the overview pane.
+            let listed_as_app = self.results.iter().any(|r| {
+                matches!(r.kind, SpotlightKind::App { .. })
+                    && r.title.eq_ignore_ascii_case(localized)
+            });
+            if !listed_as_app && q_words.iter().all(|w| hay.contains(w)) {
                 self.results.push(SpotlightItem {
                     title: localized.to_owned(),
                     subtitle: t("Settings").to_owned(),
@@ -1073,6 +1104,59 @@ mod tests {
         assert_eq!(evaluate_math("rm -rf /"), None);
         assert_eq!(evaluate_math(&"(".repeat(30)), None);
         assert_eq!(evaluate_math(&"1+".repeat(40)), None);
+    }
+
+    #[test]
+    fn spotlight_offers_system_settings_and_every_settings_pane() {
+        let apps = demo_apps();
+        let recents = Vec::new();
+        for (query, page) in [
+            ("System Settings", "home"),
+            ("settings", "home"),
+            ("systemeinstellungen", "home"),
+            ("wlan", "wifi"),
+            ("dock", "dock"),
+            ("trackpad", "trackpad"),
+            ("fingerabdruck", "fingerprint"),
+            ("hintergrund", "wallpaper"),
+        ] {
+            let mut sp = SpotlightState::new(&apps, &recents);
+            for ch in query.chars() {
+                sp.push_char(ch, &apps, &recents);
+            }
+            assert!(
+                sp.results
+                    .iter()
+                    .any(|r| matches!(&r.kind, SpotlightKind::Setting { page: p } if *p == page)),
+                "{query} should offer the {page} pane"
+            );
+        }
+        let mut sp = SpotlightState::new(&apps, &recents);
+        for ch in "system settings".chars() {
+            sp.push_char(ch, &apps, &recents);
+        }
+        assert!(matches!(
+            sp.results.first().map(|r| &r.kind),
+            Some(SpotlightKind::Setting { page: "home" })
+        ));
+        let mut apps_with_settings = demo_apps();
+        apps_with_settings.push(installed_apps::App {
+            action: "desktop:ricebowl-system-settings.desktop".into(),
+            name: "System Settings".into(),
+            search_text: "system settings".into(),
+            path: PathBuf::from("/tmp/ricebowl-system-settings.desktop"),
+            category: installed_apps::Category::default(),
+        });
+        let mut sp = SpotlightState::new(&apps_with_settings, &recents);
+        for ch in "system settings".chars() {
+            sp.push_char(ch, &apps_with_settings, &recents);
+        }
+        let titles = sp
+            .results
+            .iter()
+            .filter(|r| r.title == "System Settings")
+            .count();
+        assert_eq!(titles, 1, "the overview pane is not listed twice");
     }
 
     #[test]
