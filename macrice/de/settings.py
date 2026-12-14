@@ -5478,7 +5478,7 @@ class RiceSpiceWindow:
         specs = (
             ("finder", "Finder", ("W-e", "W-S-e")),
             ("ricebowl_menu", "RiceBowl Menu", ("C-A-m", "F10", "")),
-            ("spotlight", "Spotlight / App Finder", ("Super_L", "W-space", "A-space")),
+            ("spotlight", "Spotlight / App Finder", ("W-space", "A-space", "")),
             ("control_center", "Control Center", ("Control_R", "W-c", "")),
             ("launchpad", "Launchpad", ("F4", "W-a")),
             ("mission_control", "Mission Control", ("C-Up", "W-Up")),

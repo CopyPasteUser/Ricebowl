@@ -130,31 +130,34 @@ fn ricefield_command(action: &str, fallback: &Command) -> Option<Command> {
     if !target.is_absolute() || !target.is_dir() || args.next().is_some() {
         return None;
     }
-    ricefield_local_command(target)
+    ricefield_local_command(target, true)
 }
 
-/// Construct the same XP-themed RiceField invocation for an owned, real
-/// filesystem directory (including a folder just created on the Desktop).
+/// Construct a RiceField invocation for an owned, real filesystem directory
+/// (including a folder just created on the Desktop). Only XP Luna passes
+/// `--theme xp-luna`; Meridian inherits `RICEBOWL_RICEFIELD_THEME_FILE`.
 /// Keep this distinct from virtual GVfs URIs such as trash:///.
-fn ricefield_local_command(target: &Path) -> Option<Command> {
+fn ricefield_local_command(target: &Path, xp_luna_theme: bool) -> Option<Command> {
     if !target.is_absolute() || !target.is_dir() {
         return None;
     }
     let mut cmd = Command::new("ricefield");
-    cmd.args(["--theme", "xp-luna", "--separate-window"])
-        .arg(target);
+    if xp_luna_theme {
+        cmd.args(["--theme", "xp-luna"]);
+    }
+    cmd.arg("--separate-window").arg(target);
     Some(cmd)
 }
 
 /// Only the result of Luna's checked desktop-folder creation is passed here.
 /// Do not accept missing/relative/symlinked directories as file-manager
 /// targets; never interpret their names as executable arguments.
-fn created_folder_commands(path: &Path) -> Option<(Command, Command)> {
+fn created_folder_commands(path: &Path, xp_luna_theme: bool) -> Option<(Command, Command)> {
     let meta = fs::symlink_metadata(path).ok()?;
     if !path.is_absolute() || !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } {
         return None;
     }
-    let ricefield = ricefield_local_command(path)?;
+    let ricefield = ricefield_local_command(path, xp_luna_theme)?;
     let mut gio = Command::new("gio");
     gio.arg("open").arg(path);
     Some((ricefield, gio))
@@ -198,7 +201,11 @@ fn spawn_preferred(context: &str, preferred: Option<Command>, mut fallback: Comm
 /// RiceField's XP view, or through the configured Gio handler if absent.
 /// This never changes the file association or launches an arbitrary command.
 pub fn open_created_folder(path: &Path) -> bool {
-    let Some((ricefield, gio)) = created_folder_commands(path) else {
+    open_created_folder_for_profile(path, true)
+}
+
+pub fn open_created_folder_for_profile(path: &Path, xp_luna_theme: bool) -> bool {
+    let Some((ricefield, gio)) = created_folder_commands(path, xp_luna_theme) else {
         eprintln!("RicePlate: refusing unsafe or missing created Desktop folder");
         return false;
     };
@@ -279,7 +286,7 @@ mod tests {
         fs::create_dir(&root).unwrap();
         let folder = root.join("New Folder (2)");
         fs::create_dir(&folder).unwrap();
-        let (ricefield, gio) = created_folder_commands(&folder).unwrap();
+        let (ricefield, gio) = created_folder_commands(&folder, true).unwrap();
         assert_eq!(ricefield.get_program(), "ricefield");
         assert_eq!(
             ricefield
@@ -303,14 +310,24 @@ mod tests {
         let shortcut = root.join("shortcut");
         symlink(&folder, &shortcut).unwrap();
         assert!(
-            created_folder_commands(&shortcut).is_none(),
+            created_folder_commands(&shortcut, true).is_none(),
             "symlink must not be passed as a newly created folder"
         );
-        assert!(created_folder_commands(&root.join("missing")).is_none());
-        assert!(created_folder_commands(Path::new("relative")).is_none());
+        assert!(created_folder_commands(&root.join("missing"), true).is_none());
+        assert!(created_folder_commands(Path::new("relative"), true).is_none());
         let ordinary_file = root.join("document.txt");
         fs::write(&ordinary_file, b"hello").unwrap();
-        assert!(created_folder_commands(&ordinary_file).is_none());
+        assert!(created_folder_commands(&ordinary_file, true).is_none());
+
+        let (meridian_rf, _gio) = created_folder_commands(&folder, false).unwrap();
+        let m_args = meridian_rf
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            m_args,
+            vec!["--separate-window", folder.to_string_lossy().as_ref()]
+        );
         fs::remove_dir_all(&root).unwrap();
     }
 

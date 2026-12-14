@@ -119,11 +119,11 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 
 ## Offene Nutzer-Notizen (14.12.2026)
 
-1. Ordner auf dem Desktop öffnet RiceField mit XP-Luna-Theme statt Meridian (`--theme xp-luna` hartkodiert in `desktop_layout/actions.rs` und `luna_places.rs`).
-2. Desktop-Icon-Verhalten noch unruhig („funky“ — Drag/Snap/Selektion prüfen).
-3. Bluetooth im Kontrollzentrum soll sich auch ausschalten lassen.
-4. Vorgegebene Desktop-Icons (Papierkorb, Eigene Dateien) über Einstellungen ein-/ausblendbar machen und weitere Beispiele hinzufügen (z. B. Persönlicher Ordner, Downloads, Dokumente, Laufwerke).
-5. Night Shift im Kontrollzentrum meldet immer „failed“ (Ursache prüfen).
-6. Meridian-Hintergrundbilder optisch deutlich verbessern (eigene Original-Artwork, kein Apple-Material).
-7. Screenshot-Knopf tut nichts (Ursache prüfen).
-8. `Super_L` + Pfeiltasten (Window-Snap) öffnet ungewollt Spotlight / App Finder — soll nicht mehr passieren.
+1. [x] Ordner auf dem Desktop öffnet RiceField mit XP-Luna-Theme statt Meridian (`--theme xp-luna` nur noch bei XP Luna; Meridian nutzt `RICEBOWL_RICEFIELD_THEME_FILE`).
+2. [ ] Desktop-Icon-Verhalten noch unruhig („funky“ — Drag/Snap/Selektion prüfen).
+3. [x] Bluetooth im Kontrollzentrum soll sich auch ausschalten lassen (`toggle_bluetooth_from_cc` über `bluetooth::toggle()` / `busctl`, `StatusEvent::Control` setzt `bt_busy`/`wifi_busy` zurück).
+4. [ ] Vorgegebene Desktop-Icons (Papierkorb, Eigene Dateien) über Einstellungen ein-/ausblendbar machen und weitere Beispiele hinzufügen (z. B. Persönlicher Ordner, Downloads, Dokumente, Laufwerke).
+5. [x] Night Shift im Kontrollzentrum meldet immer „failed“ (`daily_tools.py` akzeptiert 2700–5500 K auch ohne Zeitplan und startet `gammastep` mit `-m wayland`).
+6. [ ] Meridian-Hintergrundbilder optisch deutlich verbessern (eigene Original-Artwork, kein Apple-Material).
+7. [x] Screenshot-Knopf tut nichts (Meridian `Print`/`S-Print`/`A-Print` -> `de screenshot`, `shot_preview.py` nutzt `/usr/bin/ricebowl-wayland-app`, GUI-Screenshot-Apps öffnen `--shot-ui`).
+8. [x] `Super_L` + Pfeiltasten (Window-Snap) öffnet ungewollt Spotlight / App Finder (`DEFAULT_SHORTCUTS["spotlight"]` auf `W-space`, gespeichertes `Super_L`/`Super_R` wird beim Laden migriert).

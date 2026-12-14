@@ -12,21 +12,21 @@ class ArgvTests(unittest.TestCase):
         self.assertEqual(daily_tools.night_light_argv("wlsunset", "/b/wlsunset", 3500, None),
                          ["/b/wlsunset", "-T", "3501", "-t", "3500"])
         self.assertEqual(daily_tools.night_light_argv("gammastep", "/b/gammastep", 3500, None),
-                         ["/b/gammastep", "-O", "3500"])
+                         ["/b/gammastep", "-m", "wayland", "-O", "3500"])
 
     def test_custom_times(self):
         sched = {"mode": "custom", "from": "21:30", "to": "06:45"}
         argv = daily_tools.night_light_argv("wlsunset", "/b/w", 3800, sched)
         self.assertEqual(argv[1:5], ["-S", "06:45", "-s", "21:30"])
         argv = daily_tools.night_light_argv("gammastep", "/b/g", 3800, sched, Path("/run/x.conf"))
-        self.assertEqual(argv, ["/b/g", "-c", "/run/x.conf"])
+        self.assertEqual(argv, ["/b/g", "-m", "wayland", "-c", "/run/x.conf"])
         with self.assertRaises(ValueError):
             daily_tools.night_light_argv("gammastep", "/b/g", 3800, sched)
 
     def test_sun_times(self):
         sched = {"mode": "sun", "lat": 48.1, "lon": 11.5}
         self.assertEqual(daily_tools.night_light_argv("gammastep", "/b/g", 3800, sched),
-                         ["/b/g", "-l", "48.1000:11.5000", "-t", "6500:3800"])
+                         ["/b/g", "-m", "wayland", "-l", "48.1000:11.5000", "-t", "6500:3800"])
         argv = daily_tools.night_light_argv("wlsunset", "/b/w", 3800, sched)
         self.assertIn("-L", argv)
 
@@ -101,6 +101,35 @@ class ToggleTests(unittest.TestCase):
                  mock.patch.object(daily_tools, "set_night_light", return_value={"active": True}) as setter:
                 night_shift.toggle()
                 setter.assert_called_once_with(True, 3800, None)
+
+    def test_toggle_default_3800k_reaches_gammastep_wayland(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chmod(tmp, 0o700)
+            run = Path(tmp)
+            seen = []
+
+            class Proc:
+                pid = 42
+
+                def poll(self):
+                    return None
+
+                def terminate(self):
+                    pass
+
+            def fake_popen(argv, **kw):
+                seen.append(argv)
+                return Proc()
+
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(run)}), \
+                 mock.patch.object(preferences, "_directory", return_value=run), \
+                 mock.patch.object(daily_tools, "night_light_backend", return_value="gammastep"), \
+                 mock.patch("shutil.which", return_value="/usr/bin/gammastep"), \
+                 mock.patch("subprocess.Popen", side_effect=fake_popen), \
+                 mock.patch("time.sleep"):
+                res = night_shift.toggle()
+            self.assertTrue(res["active"])
+            self.assertEqual(seen, [["/usr/bin/gammastep", "-m", "wayland", "-O", "3800"]])
 
     def test_gamma_unsupported_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:

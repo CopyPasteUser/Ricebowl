@@ -677,8 +677,15 @@ pub fn native_screenshot_args(exec_argv: &[String]) -> Option<Vec<&'static str>>
             "-w" | "--window" | "-a" | "--area" | "-r" | "--region"
         )
     });
-    Some(if pick_region {
-        vec!["de", "screenshot", "--window"]
+    if pick_region {
+        return Some(vec!["de", "screenshot", "--window"]);
+    }
+    let interactive = exec_argv[1..]
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "-i" | "--interactive"))
+        || (name == "xfce4-screenshooter" && exec_argv.len() == 1);
+    Some(if interactive {
+        vec!["de", "screenshot", "--shot-ui"]
     } else {
         vec!["de", "screenshot"]
     })
@@ -1415,6 +1422,10 @@ mod tests {
         let argv = |parts: &[&str]| parts.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
         assert_eq!(
             native_screenshot_args(&argv(&["gnome-screenshot", "--interactive"])),
+            Some(vec!["de", "screenshot", "--shot-ui"])
+        );
+        assert_eq!(
+            native_screenshot_args(&argv(&["gnome-screenshot"])),
             Some(vec!["de", "screenshot"])
         );
         assert_eq!(
@@ -1423,6 +1434,10 @@ mod tests {
         );
         assert_eq!(
             native_screenshot_args(&argv(&["xfce4-screenshooter"])),
+            Some(vec!["de", "screenshot", "--shot-ui"])
+        );
+        assert_eq!(
+            native_screenshot_args(&argv(&["xfce4-screenshooter", "-f"])),
             Some(vec!["de", "screenshot"])
         );
         assert_eq!(native_screenshot_args(&argv(&["foot"])), None);

@@ -1014,7 +1014,7 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     if args.action == "night-shift-toggle":
                         night_shift.toggle()
-                except RuntimeError as exc:
+                except (RuntimeError, ValueError) as exc:
                     print(f"RiceBowl: Night Shift: {exc}", file=sys.stderr)
                     return 2
                 saved = night_shift.load()

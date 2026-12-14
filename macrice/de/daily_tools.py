@@ -85,18 +85,18 @@ def night_light_argv(backend: str, binary: str, temp_k: int, schedule: dict[str,
     if schedule is None:
         if backend == "wlsunset":
             return [binary, "-T", str(temp_k + 1), "-t", str(temp_k)]
-        return [binary, "-O", str(temp_k)]
+        return [binary, "-m", "wayland", "-O", str(temp_k)]
     if schedule["mode"] == "custom":
         if backend == "wlsunset":
             return [binary, "-S", schedule["to"], "-s", schedule["from"], "-d", "1800",
                     "-t", str(temp_k), "-T", str(NIGHT_SHIFT_DAY_K)]
         if config_path is None:
             raise ValueError("gammastep needs a configuration file for custom times")
-        return [binary, "-c", str(config_path)]
+        return [binary, "-m", "wayland", "-c", str(config_path)]
     if backend == "wlsunset":
         return [binary, "-l", f"{schedule['lat']:.4f}", "-L", f"{schedule['lon']:.4f}",
                 "-t", str(temp_k), "-T", str(NIGHT_SHIFT_DAY_K)]
-    return [binary, "-l", f"{schedule['lat']:.4f}:{schedule['lon']:.4f}",
+    return [binary, "-m", "wayland", "-l", f"{schedule['lat']:.4f}:{schedule['lon']:.4f}",
             "-t", f"{NIGHT_SHIFT_DAY_K}:{temp_k}"]
 
 
@@ -123,10 +123,7 @@ def stop_night_light() -> None:
 def set_night_light(enabled: bool, temp_k: int = 4200,
                     schedule: dict[str, Any] | None = None) -> dict[str, Any]:
     temp_k = int(temp_k)
-    if schedule is None:
-        if temp_k not in NIGHT_LIGHT_TEMPS:
-            raise ValueError("Unsupported Night Light color temperature")
-    elif not NIGHT_SHIFT_MIN_K <= temp_k <= NIGHT_SHIFT_MAX_K:
+    if not NIGHT_SHIFT_MIN_K <= temp_k <= NIGHT_SHIFT_MAX_K:
         raise ValueError("Unsupported Night Light color temperature")
     pid_file = _night_light_pid_file()
     stop_night_light()

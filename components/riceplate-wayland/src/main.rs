@@ -1834,6 +1834,21 @@ fn main() -> Result<(), Box<dyn Error>> {
                             if app.osd_state.show(action, success, &state, Instant::now()) {
                                 app.redraw_osd();
                             }
+                            if let Some(cc) = app.control_center.as_mut() {
+                                match action {
+                                    ControlAction::WifiToggle => {
+                                        cc.state.wifi_busy = false;
+                                        cc.state.wifi_error =
+                                            (!success).then(|| ui_language::t("Failed").into());
+                                    }
+                                    ControlAction::BluetoothToggle => {
+                                        cc.state.bt_busy = false;
+                                        cc.state.bt_error =
+                                            (!success).then(|| ui_language::t("Failed").into());
+                                    }
+                                    _ => {}
+                                }
+                            }
                             app.request_redraw(&redraw_qh);
                             app.redraw_widgets();
                             state
@@ -1845,6 +1860,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                         app.system_status = status;
                         app.request_redraw(&redraw_qh);
                         app.redraw_widgets();
+                    }
+                    if (status_changed || control_completed) && app.control_center.is_some() {
+                        app.redraw_control_center();
                     }
                     if observed_audio {
                         app.settle_volume_override();
@@ -4903,11 +4921,12 @@ impl RicePlate {
         // Use the existing descriptor-validated action adapter immediately
         // before launch. Its fixed-argv RiceField -> Gio ENOENT fallback must
         // remain identical for keyboard, pointer and context-menu actions.
-        match desktop_layout::actions::open(
+        match desktop_layout::actions::open_for_profile(
             snapshot,
             directory,
             entry,
             desktop_layout::actions::OpenMode::Default,
+            self.recipe.has(Feature::StartMenuColumns),
         ) {
             Ok((_backend, child)) => self.file_launches.push(child),
             Err(error) => {
@@ -4930,7 +4949,13 @@ impl RicePlate {
         let Some(entry) = snapshot.entries.iter().find(|entry| &entry.key == key) else {
             return;
         };
-        match desktop_layout::actions::open(snapshot, directory, entry, mode) {
+        match desktop_layout::actions::open_for_profile(
+            snapshot,
+            directory,
+            entry,
+            mode,
+            self.recipe.has(Feature::StartMenuColumns),
+        ) {
             Ok((_backend, child)) => self.file_launches.push(child),
             Err(error) => {
                 eprintln!("RicePlate: XDG file operation refused: {error}");
@@ -7719,6 +7744,27 @@ impl RicePlate {
         });
     }
 
+    fn toggle_bluetooth_from_cc(&mut self) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        let Some(cc) = self.control_center.as_mut() else {
+            return;
+        };
+        if cc.state.bt_busy
+            || self.system_status.bluetooth == system_status::BluetoothRadio::Unavailable
+        {
+            return;
+        }
+        cc.state.bt_busy = true;
+        cc.state.bt_error = None;
+        self.redraw_control_center();
+        std::thread::spawn(move || {
+            let (state, error) = bluetooth::toggle();
+            let _ = sender.send(StatusEvent::Bluetooth { state, error });
+        });
+    }
+
     fn toggle_dnd_from_cc(&mut self) {
         let Some(sender) = self.status_sender.clone() else {
             return;
@@ -7802,6 +7848,12 @@ impl RicePlate {
                     cc.state.wifi_error = None;
                 }
                 self.activate_action("wifi-toggle", qh);
+                if self.control_pending != Some(ControlAction::WifiToggle) {
+                    if let Some(cc) = self.control_center.as_mut() {
+                        cc.state.wifi_busy = false;
+                        cc.state.wifi_error = Some(ui_language::t("Unavailable or denied").into());
+                    }
+                }
                 self.redraw_control_center();
             }
             Hit::WifiList => {
@@ -7814,14 +7866,7 @@ impl RicePlate {
                     self.open_luna_status_menu(Widget::Network, &source, qh);
                 }
             }
-            Hit::BtToggle => {
-                if let Some(cc) = self.control_center.as_mut() {
-                    cc.state.bt_busy = true;
-                    cc.state.bt_error = None;
-                }
-                self.activate_action("bluetooth-toggle", qh);
-                self.redraw_control_center();
-            }
+            Hit::BtToggle => self.toggle_bluetooth_from_cc(),
             Hit::BtList => {
                 let source = self
                     .control_center
@@ -9289,7 +9334,10 @@ impl RicePlate {
                     // Missing, disabled or saturated native Desktop: keep the
                     // established RiceField/Gio fallback instead of pretending
                     // the new folder is visible.
-                    luna_places::open_created_folder(&path);
+                    luna_places::open_created_folder_for_profile(
+                        &path,
+                        self.recipe.has(Feature::StartMenuColumns),
+                    );
                 }
                 Err(error) => {
                     eprintln!("RicePlate: cannot create Desktop folder: {error}");

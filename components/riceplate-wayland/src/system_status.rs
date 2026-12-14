@@ -78,16 +78,22 @@ impl ControlAction {
                     _ => return false,
                 }
             }
-            Self::BluetoothToggle => {
-                let Some(state) = command_output("bluetoothctl", &["show"]) else {
-                    return false;
-                };
-                match BluetoothRadio::parse(&state) {
-                    BluetoothRadio::Enabled => ("bluetoothctl", vec!["power", "off"]),
-                    BluetoothRadio::Disabled => ("bluetoothctl", vec!["power", "on"]),
-                    BluetoothRadio::Unavailable => return false,
+            Self::BluetoothToggle => match crate::bluetooth::read() {
+                crate::bluetooth::State::Unavailable(reason) if reason.starts_with("busctl") => {
+                    let Some(state) = command_output("bluetoothctl", &["show"]) else {
+                        return false;
+                    };
+                    match BluetoothRadio::parse(&state) {
+                        BluetoothRadio::Enabled => ("bluetoothctl", vec!["power", "off"]),
+                        BluetoothRadio::Disabled => ("bluetoothctl", vec!["power", "on"]),
+                        BluetoothRadio::Unavailable => return false,
+                    }
                 }
-            }
+                _ => {
+                    let (state, error) = crate::bluetooth::toggle();
+                    return error.is_none() && matches!(state, crate::bluetooth::State::Ready(_));
+                }
+            },
             Self::AudioMute => ("wpctl", vec!["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]),
             Self::AudioUp | Self::AudioDown => {
                 let args = volume_step_args(self == Self::AudioUp);

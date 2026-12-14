@@ -39,6 +39,16 @@ class ShotPreviewTests(unittest.TestCase):
             self.assertFalse(shot_preview.spawn(Path(tmp) / "absent.png", popen=lambda *a, **k: None))
             self.assertFalse(shot_preview.spawn(Path("relative.png"), popen=lambda *a, **k: None))
 
+            with mock.patch.object(Path, "is_file", return_value=True):
+                self.assertEqual(
+                    shot_preview._preview_argv(picture),
+                    ["/usr/bin/ricebowl-wayland-app", "de", "screenshot-preview", "--share-path", str(picture)],
+                )
+            with mock.patch.object(Path, "is_file", return_value=False):
+                argv = shot_preview._preview_argv(picture)
+                self.assertEqual(argv[-4:], ["-m", "macrice", "de", "screenshot-preview", "--share-path", str(picture)][-4:])
+                self.assertIn("-m", argv)
+
     def test_show_refuses_a_missing_file(self):
         self.assertEqual(shot_preview.show(Path("/nonexistent/a.png")), 2)
 

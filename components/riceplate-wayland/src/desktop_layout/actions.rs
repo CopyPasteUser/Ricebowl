@@ -131,17 +131,15 @@ fn gio_open(target: &Path) -> LaunchCommand {
         vec![OsString::from("open"), target.as_os_str().to_os_string()],
     )
 }
-fn ricefield(target: &Path) -> LaunchCommand {
-    command(
-        Backend::RiceField,
-        "ricefield",
-        vec![
-            OsString::from("--theme"),
-            OsString::from("xp-luna"),
-            OsString::from("--separate-window"),
-            target.as_os_str().to_os_string(),
-        ],
-    )
+fn ricefield(target: &Path, xp_luna_theme: bool) -> LaunchCommand {
+    let mut args = Vec::with_capacity(4);
+    if xp_luna_theme {
+        args.push(OsString::from("--theme"));
+        args.push(OsString::from("xp-luna"));
+    }
+    args.push(OsString::from("--separate-window"));
+    args.push(target.as_os_str().to_os_string());
+    command(Backend::RiceField, "ricefield", args)
 }
 
 /// Resolve the current user's XDG Desktop again at gesture time. Integration
@@ -329,6 +327,16 @@ pub fn prepare_open(
     entry: &Entry,
     mode: OpenMode,
 ) -> Result<LaunchPlan, ActionError> {
+    prepare_open_for_profile(snapshot, desktop, entry, mode, true)
+}
+
+pub fn prepare_open_for_profile(
+    snapshot: &Snapshot,
+    desktop: &Path,
+    entry: &Entry,
+    mode: OpenMode,
+    xp_luna_theme: bool,
+) -> Result<LaunchPlan, ActionError> {
     if matches!(entry.kind, Kind::Symlink | Kind::DesktopFile) {
         return Err(ActionError::Disabled(
             "Symlink and .desktop execution is disabled",
@@ -342,7 +350,7 @@ pub fn prepare_open(
     };
     if mode == OpenMode::Explorer || entry.kind == Kind::Directory {
         Ok(LaunchPlan {
-            preferred: ricefield(&directory),
+            preferred: ricefield(&directory, xp_luna_theme),
             fallback: Some(gio_open(&directory)),
         })
     } else {
@@ -361,7 +369,17 @@ pub fn open(
     entry: &Entry,
     mode: OpenMode,
 ) -> Result<(Backend, Child), ActionError> {
-    let plan = prepare_open(snapshot, desktop, entry, mode)?;
+    open_for_profile(snapshot, desktop, entry, mode, true)
+}
+
+pub fn open_for_profile(
+    snapshot: &Snapshot,
+    desktop: &Path,
+    entry: &Entry,
+    mode: OpenMode,
+    xp_luna_theme: bool,
+) -> Result<(Backend, Child), ActionError> {
+    let plan = prepare_open_for_profile(snapshot, desktop, entry, mode, xp_luna_theme)?;
     Ok(plan.spawn()?)
 }
 
@@ -700,7 +718,7 @@ pub fn prepare_handoff(
     // Launching RiceField only opens the Desktop. The file manager, rather
     // than RicePlate, chooses sources/destinations and owns destructive dialogs.
     let launch = LaunchPlan {
-        preferred: ricefield(desktop),
+        preferred: ricefield(desktop, true),
         fallback: Some(gio_open(desktop)),
     };
     Ok(RiceFieldHandoff {

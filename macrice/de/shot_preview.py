@@ -50,12 +50,19 @@ def available() -> bool:
     return bool(GtkLayerShell.is_supported() and Gdk.Display.get_default() is not None)
 
 
+def _preview_argv(path: Path) -> list[str]:
+    wrapper = Path("/usr/bin/ricebowl-wayland-app")
+    if wrapper.is_file():
+        return [str(wrapper), "de", "screenshot-preview", "--share-path", str(path)]
+    return [sys.executable, "-m", "macrice", "de", "screenshot-preview", "--share-path", str(path)]
+
+
 def spawn(path: Path, *, popen=subprocess.Popen) -> bool:
     """Start the preview as a detached process; False when it cannot be started."""
     if not path.is_absolute() or not path.is_file():
         return False
     try:
-        popen([sys.executable, "-m", "macrice", "de", "screenshot-preview", "--share-path", str(path)],
+        popen(_preview_argv(path),
               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
               start_new_session=True)
     except OSError:
