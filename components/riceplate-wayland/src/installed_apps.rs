@@ -186,13 +186,25 @@ pub static BUILTIN_SETTINGS_ENTRY: std::sync::atomic::AtomicBool =
 
 const SYSTEM_SETTINGS_ENTRY: &str = "ricebowl-system-settings.desktop";
 
-fn system_settings_entry(program: &str) -> String {
-    format!(
-        "[Desktop Entry]\nType=Application\nName=System Settings\nName[de]=Systemeinstellungen\n\
-         Comment=Appearance, Dock, network, sound and more\nComment[de]=Erscheinungsbild, Dock, Netzwerk, Ton und mehr\n\
-         Exec={program} de settings\nIcon=ricebowl-settings\nCategories=Settings;\n\
-         Keywords=settings;preferences;einstellungen;\nStartupWMClass=ricebowl-settings\nStartupNotify=false\n"
-    )
+fn system_settings_entry(program: &str, is_luna: bool) -> String {
+    if is_luna {
+        format!(
+            "[Desktop Entry]\nType=Application\nName=Control Panel\nName[de]=Systemsteuerung\n\
+             Comment=Change settings, themes, users, network, sound and more\n\
+             Comment[de]=Einstellungen, Designs, Benutzer, Netzwerk, Ton und mehr ändern\n\
+             Exec={program} de settings\nIcon=ricebowl-settings\nCategories=Settings;\n\
+             Keywords=control panel;systemsteuerung;settings;preferences;einstellungen;systemeinstellungen;luna;\n\
+             StartupWMClass=ricebowl-settings\nStartupNotify=false\n"
+        )
+    } else {
+        format!(
+            "[Desktop Entry]\nType=Application\nName=System Settings\nName[de]=Systemeinstellungen\n\
+             Comment=Appearance, Dock, network, sound and more\nComment[de]=Erscheinungsbild, Dock, Netzwerk, Ton und mehr\n\
+             Exec={program} de settings\nIcon=ricebowl-settings\nCategories=Settings;\n\
+             Keywords=settings;preferences;einstellungen;control panel;systemsteuerung;\n\
+             StartupWMClass=ricebowl-settings\nStartupNotify=false\n"
+        )
+    }
 }
 
 /// Write the built-in System Settings entry into a private directory below the session's
@@ -223,8 +235,11 @@ pub fn builtin_entries_root(runtime: &Path) -> Option<PathBuf> {
     .into_iter()
     .find(|candidate| Path::new(candidate).is_file())
     .unwrap_or("ricebowl");
+    let is_luna = env::var("RICEBOWL_DE_RECIPE")
+        .map(|r| r.contains("xp-luna"))
+        .unwrap_or(false);
     let target = apps.join(SYSTEM_SETTINGS_ENTRY);
-    let text = system_settings_entry(program);
+    let text = system_settings_entry(program, is_luna);
     if fs::read_to_string(&target).ok().as_deref() != Some(text.as_str()) {
         let temporary = apps.join(".system-settings.tmp");
         fs::write(&temporary, &text).ok()?;

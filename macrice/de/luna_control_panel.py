@@ -32,11 +32,12 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "audio": {
         "title": "Sounds and Audio Devices Properties",
-        "tabs": (("volume", "Volume"), ("devices", "Audio"), ("media", "Media")),
+        "tabs": (("volume", "Volume"), ("devices", "Audio"), ("sounds", "Sounds"), ("media", "Media")),
         "sections": {
             "Master volume": "volume",
             "Volume and output per application": "volume",
             "Playback and recording devices": "devices",
+            "Sound effects": "sounds",
             "Now playing": "media",
         },
     },
@@ -75,10 +76,12 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "appearance": {
         "title": "Themes and Appearance",
-        "tabs": (("theme", "Themes"), ("options", "Options")),
+        "tabs": (("theme", "Themes"), ("desktop", "Desktop Icons"), ("options", "Options")),
         "sections": {
             "Desktop theme": "theme",
+            "App shortcuts on Desktop": "desktop",
             "Desktop background": "options",
+            "Graphics & Memory Mode": "options",
         },
     },
     "region": {
@@ -123,9 +126,11 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "users": {
         "title": "User Account Properties",
-        "tabs": (("account", "Account"), ("password", "Password")),
+        "tabs": (("account", "Account"), ("picture", "Picture"), ("password", "Password"), ("fingerprint", "Fingerprint")),
         "sections": {
+            "Account picture": "picture",
             "Password": "password",
+            "Fingerprint": "fingerprint",
         },
     },
     "updates": {
@@ -145,12 +150,19 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "defaults": {
         "title": "Default Programs Properties",
-        "tabs": (("web", "Web and e-mail"), ("files", "Files and terminal")),
+        "tabs": (("web", "Web and e-mail"), ("files", "Files and terminal"), ("media", "Documents and media")),
         "sections": {
             "Web browser": "web",
             "E-mail": "web",
             "File manager": "files",
             "Terminal": "files",
+            "Text editor": "media",
+            "PDF reader": "media",
+            "Image viewer": "media",
+            "Music player": "media",
+            "Video player": "media",
+            "Archive manager": "media",
+            "Calendar": "media",
         },
     },
     "keybinds": {

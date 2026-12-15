@@ -1936,38 +1936,27 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
         "log-off": ("Log Off", "Exit", None),
     }
     if recipe.has_feature("menu.xp_context_menus"):
-        # Labwc already handles right-click on the wallpaper. Keep this
-        # native desktop context inside the disposable session config; no
-        # fullscreen transparent input layer or global labwc menu mutation.
+        from . import ui_catalog
+        tr = ui_catalog.translate
+
         def desktop_item(parent: ET.Element, label: str, operation: str) -> None:
-            entry = ET.SubElement(parent, "item", {"label": label})
+            entry = ET.SubElement(parent, "item", {"label": tr(label)})
             ET.SubElement(entry, "action", {
                 "name": "Execute",
                 "command": f"riceplate-native --desktop-command {operation}",
             })
 
-        # LX6, XP order: Arrange Icons By > (Name), Refresh, separator,
-        # New > (Folder, Text Document), separator, Properties. Only
-        # operations the native desktop IPC really implements are listed:
-        # "arrange" sorts the shortcut icons by name; there is no
-        # Type/Size/Modified sort, no Shortcut creation and no selection
-        # rectangle (D4 = no), so those are absent rather than faked.
         arrange = ET.SubElement(menu, "menu", {"id": "luna-arrange-icons",
-                                               "label": "Arrange Icons By"})
+                                               "label": tr("Arrange Icons By")})
         desktop_item(arrange, "Name", "arrange")
         desktop_item(menu, "Refresh", "refresh")
         ET.SubElement(menu, "separator")
-        # Nested design previews share the user HOME with XFCE but do not
-        # expose its real XDG file desktop. Never advertise a file write
-        # to the user's actual Desktop from a non-persistent preview.
         if not nested:
-            new = ET.SubElement(menu, "menu", {"id": "luna-new", "label": "New"})
+            new = ET.SubElement(menu, "menu", {"id": "luna-new", "label": tr("New")})
             desktop_item(new, "Folder", "new-folder")
             desktop_item(new, "Text Document", "new-text-document")
             ET.SubElement(menu, "separator")
         desktop_item(menu, "Properties", "properties")
-        # XP's desktop menu has no Programs/Places/Session cascades: those
-        # live in the native Start menu. Keep only the safe exit below.
         groups = ()
     for index, group in enumerate(groups):
         # RiceSpice quick actions belong to native RicePlate's bounded worker;
@@ -1988,14 +1977,13 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
             ET.SubElement(item, "action", attributes)
     if not any({"logout", "log-off"} & set(group.actions) for group in groups):
         # A broken/mockup menu must never remove the only visible safe exit.
+        from . import ui_catalog
         ET.SubElement(menu, "separator")
-        emergency = ET.SubElement(menu, "item", {"label": "Log out of RiceBowl"})
+        emergency = ET.SubElement(menu, "item", {"label": ui_catalog.translate("Log out of RiceBowl")})
         ET.SubElement(emergency, "action", {"name": "Exit"})
     if recipe.has_feature("menu.xp_context_menus"):
-        # XP window menu (Alt+Space / titlebar menu button). labwc 0.7.x
-        # cannot grey items by window state and has no "unmaximize" action:
-        # Restore toggles maximize, Move/Size start pointer-driven
-        # interactive operations. Fixed actions only, no commands.
+        from . import ui_catalog
+        tr = ui_catalog.translate
         client = ET.SubElement(root, "menu", {"id": "client-menu", "label": ""})
         for label, action in (("Restore", "ToggleMaximize"), ("Move", "Move"),
                               ("Size", "Resize"), ("Minimize", "Iconify"),
@@ -2003,7 +1991,7 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
             if label is None:
                 ET.SubElement(client, "separator")
                 continue
-            entry = ET.SubElement(client, "item", {"label": label})
+            entry = ET.SubElement(client, "item", {"label": tr(label)})
             ET.SubElement(entry, "action", {"name": action})
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(
         root, encoding="unicode", short_empty_elements=True) + "\n"

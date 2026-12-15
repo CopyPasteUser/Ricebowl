@@ -4,18 +4,18 @@ from __future__ import annotations
 from macrice.de import lock, profile_picture
 
 
-def test_list_presets_returns_eight_original_avatars():
+def test_list_presets_returns_twelve_avatars():
     presets = profile_picture.list_presets()
-    assert len(presets) == 8
+    assert len(presets) == 12
     ids = {p["id"] for p in presets}
-    assert "alpine-peak" in ids
-    assert "cobalt-prism" in ids
+    assert "avatar-01" in ids
+    assert "avatar-12" in ids
 
 
 def test_set_preset_writes_readable_face_png(tmp_path, monkeypatch):
     monkeypatch.setenv("RICEBOWL_TEST_NO_DBUS", "1")
     env = {"HOME": str(tmp_path), "RICEBOWL_TEST_NO_DBUS": "1"}
-    target = profile_picture.set_preset(env, "alpine-peak")
+    target = profile_picture.set_preset(env, "avatar-01")
     assert target == tmp_path / ".face"
     assert target.is_file()
     assert (target.stat().st_mode & 0o777) == 0o644

@@ -7418,7 +7418,11 @@ impl RicePlate {
         self.close_meridian_menubar_dropdown(qh);
         self.close_mission_control();
         let wins = self.meridian_window_snapshots();
-        let Some(state) = meridian_windows::AppSwitcherState::build(&wins, &self.dock_apps) else {
+        let Some(state) = (if self.recipe.has(Feature::DialogsXpSession) {
+            meridian_windows::AppSwitcherState::build_windows(&wins, &self.dock_apps)
+        } else {
+            meridian_windows::AppSwitcherState::build(&wins, &self.dock_apps)
+        }) else {
             return;
         };
         let (sw, sh) = state.size();

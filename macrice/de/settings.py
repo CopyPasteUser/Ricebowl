@@ -25,7 +25,7 @@ from . import touch_settings
 from . import audio_devices, clip, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog
+from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog, desktop_shortcuts, renderer_prefs
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -457,11 +457,16 @@ def appearance_model(environ=None) -> dict:
     a native full login starts XP Luna, so that is the truthful next-login rice
     and not "classic".
     """
+    explicit_env = environ is not None
     environ = os.environ if environ is None else environ
     state = recipes._read_selection(recipes._private_recipe_dir(create=False)) \
         if recipes._private_recipe_dir(create=False).exists() else None
     saved = state["active"] if state else None
     running = environ.get("RICEBOWL_DE_RECIPE")
+    if not explicit_env:
+        live_st = live_rice_status()
+        if isinstance(live_st, dict) and isinstance(live_st.get("active"), str) and live_st["active"]:
+            running = live_st["active"]
     if running:
         running = Path(running).stem if running.startswith("/") else running
     default = (recipes_default_luna(environ) if saved is None else None)
@@ -3481,6 +3486,77 @@ class RiceSpiceWindow:
                        css="ricespice-note")
             self._text("Groups: " + (", ".join(info["groups"]) or "none"), css="ricespice-note")
             if self.luna:
+                self._text("Account picture", css="ricespice-section")
+                env = dict(os.environ)
+                found_pic = lock_scene.find_avatar(env)
+                pic_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=10)
+                pic_img = self.Gtk.Image()
+                pic_img.set_size_request(64, 64)
+                if found_pic is not None:
+                    try:
+                        from gi.repository import GdkPixbuf
+                        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(found_pic[0]), 64, 64, True)
+                        pic_img.set_from_pixbuf(pb)
+                    except Exception:
+                        pic_img.set_from_icon_name("avatar-default", self.Gtk.IconSize.DIALOG)
+                else:
+                    pic_img.set_from_icon_name("avatar-default", self.Gtk.IconSize.DIALOG)
+                pic_btns = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=4)
+                choose_pic = self.Gtk.Button(label=_("Change Picture…"))
+                remove_pic = self.Gtk.Button(label=_("Remove Picture"))
+                remove_pic.set_sensitive(found_pic is not None)
+                pic_btns.pack_start(choose_pic, False, False, 0)
+                pic_btns.pack_start(remove_pic, False, False, 0)
+                pic_box.pack_start(pic_img, False, False, 0)
+                pic_box.pack_start(pic_btns, False, False, 0)
+                self.content.pack_start(pic_box, False, False, 0)
+
+                def pick_luna_pic(_b):
+                    dialog = self.Gtk.FileChooserDialog(
+                        title=_("Choose a picture"), transient_for=self.window,
+                        action=self.Gtk.FileChooserAction.OPEN)
+                    dialog.add_buttons(_("Cancel"), self.Gtk.ResponseType.CANCEL,
+                                       _("Open"), self.Gtk.ResponseType.OK)
+                    flt = self.Gtk.FileFilter()
+                    flt.set_name(_("Images (PNG, JPEG, WebP)"))
+                    for pat in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
+                        flt.add_pattern(pat)
+                        flt.add_pattern(pat.upper())
+                    dialog.add_filter(flt)
+                    chosen = dialog.get_filename() if dialog.run() == self.Gtk.ResponseType.OK else None
+                    dialog.destroy()
+                    if chosen:
+                        self._background(lambda: profile_picture.set_picture(env, chosen),
+                                         lambda _t: self.show_page("users"))
+
+                choose_pic.connect("clicked", pick_luna_pic)
+                remove_pic.connect("clicked", lambda _b: self._background(
+                    lambda: profile_picture.remove_picture(env),
+                    lambda _r: self.show_page("users")))
+                presets = profile_picture.list_presets()
+                if presets:
+                    from gi.repository import GdkPixbuf
+                    pgrid = self.Gtk.Grid()
+                    pgrid.set_column_spacing(6)
+                    pgrid.set_row_spacing(6)
+                    for idx, preset in enumerate(presets):
+                        th = self.Gtk.Image()
+                        th.set_size_request(48, 48)
+                        try:
+                            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(preset["path"], 48, 48, True)
+                            th.set_from_pixbuf(pb)
+                        except Exception:
+                            th.set_from_icon_name("avatar-default", self.Gtk.IconSize.LARGE_TOOLBAR)
+                        pbtn = self.Gtk.Button()
+                        pbtn.set_image(th)
+                        pbtn.set_tooltip_text(preset["label"])
+                        pbtn.get_accessible().set_name(preset["label"])
+                        pbtn.connect("clicked", lambda _b, pid=preset["id"]: self._background(
+                            lambda: profile_picture.set_preset(env, pid),
+                            lambda _t: self.show_page("users")))
+                        pgrid.attach(pbtn, idx % 4, idx // 4, 1, 1)
+                    self.content.pack_start(pgrid, False, False, 0)
+
                 self._text("Password", css="ricespice-section")
             if info["password_tool"] is None:
                 self._state("Password change unavailable: no terminal with passwd is "
@@ -3491,6 +3567,27 @@ class RiceSpiceWindow:
                            css="ricespice-note")
                 self._launch_action("Change my password…", daily_settings.change_password,
                                     "Password prompt opened in {}")
+            if self.luna:
+                self._text("Fingerprint", css="ricespice-section")
+                from . import fingerprint
+                fp = fingerprint.snapshot()
+                if not fp["available"]:
+                    self._text(fp["reason"], css="ricespice-note")
+                else:
+                    enrolled = fp.get("enrolled", ())
+                    self._text(
+                        _("Enrolled fingers: ") + (", ".join(enrolled) if enrolled else _("none")),
+                        css="ricespice-note",
+                    )
+                    fp_btn = self._button("Enroll right index finger…", lambda: self._background(
+                        lambda: fingerprint.enrol("right-index-finger"),
+                        lambda _r: (self._state("Fingerprint enrolled"), self.show_page("users")),
+                    ))
+                    if enrolled:
+                        self._button("Remove enrolled fingerprints", lambda: self._background(
+                            lambda: fingerprint.delete_all(),
+                            lambda _r: (self._state("Fingerprints removed"), self.show_page("users")),
+                        ))
             self._show_content()
 
         self._background(daily_settings.users_snapshot, present)
@@ -5141,9 +5238,64 @@ class RiceSpiceWindow:
                    "Per-app icon visibility is provider-owned; no false toggles "
                    "are shown.", css="ricespice-note")
 
+    def _desktop_app_shortcuts_section(self, *, meridian_card=None) -> None:
+        """Add or remove installed .desktop app shortcuts on the user's Desktop."""
+        apps = desktop_shortcuts.available_apps()
+        on_desktop = [a for a in apps if a["on_desktop"]]
+        combo = self.Gtk.ComboBoxText()
+        combo.get_accessible().set_name("Add application to Desktop")
+        for app in apps:
+            combo.append(str(app["id"]), str(app["name"]))
+        if apps:
+            combo.set_active(0)
+
+        def add_selected(_b=None):
+            chosen = combo.get_active_id()
+            if not chosen:
+                return
+            self._background(
+                lambda: desktop_shortcuts.add_to_desktop(chosen),
+                lambda _p: (self._state(f"Added {chosen} to Desktop"),
+                            self.show_page("wallpaper" if self.meridian else "appearance")),
+            )
+
+        add_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        add_box.pack_start(combo, False, False, 0)
+        add_btn = self._button("Add to Desktop", add_selected, primary=True) if meridian_card is None else self.Gtk.Button(label=_("Add to Desktop"))
+        if meridian_card is not None:
+            add_btn.get_style_context().add_class("suggested-action")
+            add_btn.connect("clicked", add_selected)
+            add_box.pack_start(add_btn, False, False, 0)
+            self._meridian_row(meridian_card, "App shortcuts on Desktop", add_box)
+        else:
+            self._text("App shortcuts on Desktop", css="ricespice-section")
+            self.content.pack_start(add_box, False, False, 0)
+
+        for app in on_desktop:
+            ident = str(app["id"])
+            name = str(app["name"])
+            rm_btn = self.Gtk.Button(label=_("Remove from Desktop"))
+            rm_btn.connect(
+                "clicked",
+                lambda _b, did=ident: self._background(
+                    lambda: desktop_shortcuts.remove_from_desktop(did),
+                    lambda _r: (self._state(f"Removed {did} from Desktop"),
+                                self.show_page("wallpaper" if self.meridian else "appearance")),
+                ),
+            )
+            if meridian_card is not None:
+                self._meridian_row(meridian_card, name, rm_btn, subtitle=ident)
+            else:
+                row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+                lbl = self.Gtk.Label(label=name)
+                lbl.set_xalign(0)
+                row.pack_start(lbl, True, True, 0)
+                row.pack_start(rm_btn, False, False, 0)
+                self.content.pack_start(row, False, False, 0)
+
     def _appearance(self):
-        self._text("Changes here apply at the next RiceBowl Wayland login, not immediately. "
-                   "The running desktop is shown separately.", css="ricespice-note")
+        self._text("Choose a desktop rice to switch immediately (live) or save for your next login.",
+                   css="ricespice-note")
 
         def present():
             model = appearance_model()
@@ -5183,11 +5335,17 @@ class RiceSpiceWindow:
                         lambda _res: (self._state(f"Switched live to {selected}"),
                                       self.show_page("appearance")))
 
-                live_btn = self._button("Switch now (live)", apply_live)
+                live_btn = self._button("Switch now (live)", apply_live, primary=True)
                 combo.connect("changed", lambda widget: live_btn.set_sensitive(
                     widget.get_active_id() is not None
                     and widget.get_active_id() != active_live))
                 live_btn.set_sensitive(combo.get_active_id() is not None and combo.get_active_id() != active_live)
+                for tok, lbl in model["choices"]:
+                    if tok != active_live:
+                        self._button(f"Switch live to {lbl}", lambda t=tok: self._background(
+                            lambda: switch_rice_live(t, expected_active=active_live),
+                            lambda _res, target=t: (self._state(f"Switched live to {target}"),
+                                                    self.show_page("appearance"))))
                 if live_status.get("can_restore"):
                     self._button("Restore previous live rice", lambda: self._background(
                         lambda: restore_rice_live(expected_active=active_live),
@@ -5197,6 +5355,7 @@ class RiceSpiceWindow:
                 self._button("Restore previous next-login rice", lambda: self._background(
                     lambda: recipes.change_selection(restore=True, expected_active=current),
                     lambda _result: self.show_page("appearance")))
+            self._desktop_app_shortcuts_section()
             self._text("Desktop background", css="ricespice-section")
             self._text("Wallpapers belong to Rice recipes. The installed Rice Creator "
                        "can select bundled backgrounds or import verified private PNGs. "
@@ -5212,6 +5371,17 @@ class RiceSpiceWindow:
                 self._text("Rice Creator is not installed. Wallpaper editing is "
                            "unavailable in this session.", css="ricespice-note")
             self._button("Open Display & Wallpaper settings…", lambda: self.show_page("displays"))
+            self._text("Graphics & Memory Mode", css="ricespice-section")
+            rmode = renderer_prefs.load()
+            rcombo = self.Gtk.ComboBoxText()
+            rcombo.get_accessible().set_name("Graphics & Memory Mode")
+            rcombo.append("auto", _("Auto (GPU — smooth, Nvidia & Gaming)"))
+            rcombo.append("low-ram", _("Low-RAM (CPU pixman — lowest RAM)"))
+            rcombo.set_active_id("low-ram" if rmode == "low-ram" else "auto")
+            self.content.pack_start(rcombo, False, False, 0)
+            rcombo.connect("changed", lambda w: self._background(
+                lambda: renderer_prefs.save(w.get_active_id() or "auto"),
+                lambda _s: self._state("Graphics mode saved (applies on next login)")))
             self._show_content()
 
         try:
@@ -6175,6 +6345,8 @@ class RiceSpiceWindow:
                         str(saved) if isinstance(saved, Exception) else "Appearance switch saved")))
             self._meridian_row(card, label, switch, subtitle=subtitle)
         self._meridian_wallpaper_grid()
+        app_card = self._meridian_card("App shortcuts on Desktop")
+        self._desktop_app_shortcuts_section(meridian_card=app_card)
         self._show_content()
 
     def _meridian_wallpaper_grid(self) -> None:

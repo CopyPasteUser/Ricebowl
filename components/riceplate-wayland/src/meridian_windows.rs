@@ -104,6 +104,46 @@ impl AppSwitcherState {
         })
     }
 
+    /// Classic per-window Alt+Tab list (used by XP Luna), placing the active window first.
+    pub fn build_windows(
+        windows: &[WindowSnapshot],
+        installed: &[installed_apps::App],
+    ) -> Option<Self> {
+        let mut apps: Vec<SwitcherApp> = windows
+            .iter()
+            .map(|win| {
+                let (app_name, _) =
+                    meridian_menubar::resolve_active_app(Some(&win.app_id), installed);
+                let title = win.title.trim();
+                let display_name = if title.is_empty() {
+                    app_name
+                } else {
+                    title.to_string()
+                };
+                SwitcherApp {
+                    app_id: win.app_id.clone(),
+                    display_name,
+                    window_indices: vec![win.index],
+                    active: win.active,
+                }
+            })
+            .collect();
+        if apps.is_empty() {
+            return None;
+        }
+        if let Some(pos) = apps.iter().position(|a| a.active) {
+            let active_win = apps.remove(pos);
+            apps.insert(0, active_win);
+        }
+        apps.truncate(MAX_SWITCHER_APPS);
+        let selected = if apps.len() > 1 { 1 } else { 0 };
+        Some(Self {
+            apps,
+            selected,
+            hovered: None,
+        })
+    }
+
     pub fn step(&mut self, delta: isize) {
         if self.apps.is_empty() {
             return;
@@ -154,6 +194,10 @@ impl AppSwitcherState {
 }
 
 pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &PanelStyle) {
+    if style.has(crate::recipe::Feature::DialogsXpSession) {
+        paint_xp_app_switcher(canvas, state, style);
+        return;
+    }
     let (w, h) = state.size();
     let is_dark = style.active_scheme == ColorScheme::Dark;
     let (surface, border, ink, accent) = theme_colors(style);
@@ -236,6 +280,104 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
             SWITCHER_PAD_TOP + SWITCHER_TILE + 10,
             &label,
             ink,
+            style,
+        );
+    }
+}
+
+fn paint_xp_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &PanelStyle) {
+    let (w, h) = state.size();
+    // Classic Windows XP Alt+Tab dialog: Luna beige (#ECE9D8) with 3D bevel,
+    // #316AC5 blue selection frame, and sunken title box below.
+    raster::fill_rect(canvas, w, h, 0, 0, w, h, 0xffec_e9d8);
+    raster::fill_rect(canvas, w, h, 0, 0, w, 1, 0xff71_6f64);
+    raster::fill_rect(canvas, w, h, 0, h - 1, w, 1, 0xff71_6f64);
+    raster::fill_rect(canvas, w, h, 0, 0, 1, h, 0xff71_6f64);
+    raster::fill_rect(canvas, w, h, w - 1, 0, 1, h, 0xff71_6f64);
+    raster::fill_rect(canvas, w, h, 1, 1, w - 2, 1, 0xffff_ffff);
+    raster::fill_rect(canvas, w, h, 1, 1, 1, h - 2, 0xffff_ffff);
+    raster::fill_rect(canvas, w, h, 1, h - 2, w - 2, 1, 0xffac_a899);
+    raster::fill_rect(canvas, w, h, w - 2, 1, 1, h - 2, 0xffac_a899);
+
+    let active_idx = state.hovered.unwrap_or(state.selected);
+    for (i, app) in state.apps.iter().enumerate() {
+        let tx = state.tile_x(i);
+        let ty = SWITCHER_PAD_TOP;
+        if i == active_idx {
+            raster::fill_rect(
+                canvas,
+                w,
+                h,
+                tx,
+                ty,
+                SWITCHER_TILE,
+                SWITCHER_TILE,
+                0xff31_6ac5,
+            );
+            raster::fill_rect(
+                canvas,
+                w,
+                h,
+                tx + 2,
+                ty + 2,
+                SWITCHER_TILE - 4,
+                SWITCHER_TILE - 4,
+                0xfff5_f4ee,
+            );
+        }
+        let ix = tx + (SWITCHER_TILE - SWITCHER_ICON) / 2;
+        let iy = ty + (SWITCHER_TILE - SWITCHER_ICON) / 2;
+        draw_app_icon_or_monogram(
+            canvas,
+            w,
+            h,
+            ix,
+            iy,
+            SWITCHER_ICON,
+            &app.app_id,
+            &app.display_name,
+            0xff31_6ac5,
+            style,
+        );
+    }
+
+    let box_x = SWITCHER_PAD_X;
+    let box_y = SWITCHER_PAD_TOP + SWITCHER_TILE + 6;
+    let box_w = w.saturating_sub(SWITCHER_PAD_X * 2);
+    let box_h = 22;
+    raster::fill_rect(canvas, w, h, box_x, box_y, box_w, box_h, 0xfff5_f4ee);
+    raster::fill_rect(canvas, w, h, box_x, box_y, box_w, 1, 0xffac_a899);
+    raster::fill_rect(canvas, w, h, box_x, box_y, 1, box_h, 0xffac_a899);
+    raster::fill_rect(
+        canvas,
+        w,
+        h,
+        box_x,
+        box_y + box_h - 1,
+        box_w,
+        1,
+        0xffff_ffff,
+    );
+    raster::fill_rect(
+        canvas,
+        w,
+        h,
+        box_x + box_w - 1,
+        box_y,
+        1,
+        box_h,
+        0xffff_ffff,
+    );
+    if let Some(app) = state.apps.get(active_idx) {
+        let label = fit_text(&app.display_name, box_w.saturating_sub(12), style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            box_x + 6,
+            box_y + 4,
+            &label,
+            0xff00_0000,
             style,
         );
     }

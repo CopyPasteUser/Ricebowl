@@ -75,6 +75,8 @@ _SHORTCUTS = (
     # remains in this session (a held Super + other key still reaches clients).
     ("Super_L", "start-menu"),
     ("C-A-f", "search"),
+    ("A-Tab", "app-switcher-alt"),
+    ("A-S-Tab", "app-switcher-alt-back"),
     # P1-9 Fn row (feedback is drawn by RicePlate from the read-back state).
     ("XF86AudioMicMute", "mic-mute"),
     ("XF86AudioPlay", "media-play-pause"),

@@ -70,7 +70,7 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertEqual(commands["Print"], "ricebowl de screenshot")  # P1-7 replaces the base bind
         self.assertEqual(set(commands) - set(luna_hotkeys.commands(raw)),
                          {"C-A-d", "C-A-e", "C-A-r", "C-A-l", "C-A-f", "Super_L", "C-Escape", "C-A-Pause",
-                          "C-A-Return", "C-A-space", "XF86PowerOff", "A-Print", "XF86AudioMicMute",
+                          "C-A-Return", "C-A-space", "A-Tab", "A-S-Tab", "XF86PowerOff", "A-Print", "XF86AudioMicMute",
                           "XF86AudioPlay", "XF86AudioPause", "XF86AudioNext", "XF86AudioPrev",
                           "XF86AudioStop", "XF86Bluetooth", "XF86WLAN", "XF86RFKill",
                           "XF86Display", "XF86Tools", "C-A-k"}
