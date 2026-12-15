@@ -20,11 +20,26 @@ from pathlib import Path
 from . import preferences
 
 SOUNDS = Path(__file__).resolve().parents[2] / "assets" / "sounds" / "RiceBowl-Meridian-Sounds"
-EVENTS = ("alert", "screenshot", "volume")
+EVENTS = ("alert", "screenshot", "volume", "startup", "trash", "notification")
 PLAYERS = ("pw-play", "paplay")
 _FILE = "meridian-sound-effects.json"
-DEFAULTS = {"alert_volume": 70, "screenshot": True, "volume_feedback": False}
-_BOOLS = ("screenshot", "volume_feedback")
+DEFAULTS = {
+    "alert_volume": 70,
+    "screenshot": True,
+    "volume_feedback": False,
+    "startup": False,
+    "trash": True,
+    "notification": False,
+}
+_BOOLS = ("screenshot", "volume_feedback", "startup", "trash", "notification")
+_EVENT_TO_SWITCH = {
+    "screenshot": "screenshot",
+    "volume": "volume_feedback",
+    "startup": "startup",
+    "trash": "trash",
+    "notification": "notification",
+}
+_EVENT_TO_WAV = {"startup": "login"}
 
 
 def _clean(value: object) -> dict | None:
@@ -97,7 +112,8 @@ def command(event: str, volume: int = 100,
         raise ValueError("Unknown system sound")
     if type(volume) is not int or not 0 <= volume <= 100:
         raise ValueError("Sound volume is 0 to 100")
-    path = SOUNDS / f"{event}.wav"
+    wav_name = _EVENT_TO_WAV.get(event, event)
+    path = SOUNDS / f"{wav_name}.wav"
     binary = player(which)
     if binary is None or not path.is_file():
         return None
@@ -115,8 +131,8 @@ def play(event: str, *, force: bool = False, which: Callable[[str], str | None] 
     switch decides (the alert has none: it is only played on request).
     """
     chosen = (settings or load)()
-    if not force and (event == "alert" or not chosen.get(
-            "screenshot" if event == "screenshot" else "volume_feedback", False)):
+    switch_key = _EVENT_TO_SWITCH.get(event)
+    if not force and (switch_key is None or not chosen.get(switch_key, False)):
         return False
     volume = chosen["alert_volume"] if event == "alert" else 100
     if event == "alert" and chosen["alert_volume"] == 0:

@@ -8677,6 +8677,41 @@ impl RicePlate {
             (MenuTarget::EmptyDesktop, MenuItem::SortByKind) => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Type, qh);
             }
+            (MenuTarget::EmptyDesktop, MenuItem::SortByDateModified) => {
+                let base = self.file_desktop.clone();
+                self.file_layers.sort_by(|a, b| {
+                    let ma = base
+                        .as_ref()
+                        .and_then(|d| std::fs::metadata(d.join(&a.entry.key.name)).ok())
+                        .and_then(|m| m.modified().ok());
+                    let mb = base
+                        .as_ref()
+                        .and_then(|d| std::fs::metadata(d.join(&b.entry.key.name)).ok())
+                        .and_then(|m| m.modified().ok());
+                    mb.cmp(&ma)
+                        .then_with(|| a.entry.key.name.cmp(&b.entry.key.name))
+                });
+                self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
+            }
+            (MenuTarget::EmptyDesktop, MenuItem::SortBySize) => {
+                let base = self.file_desktop.clone();
+                self.file_layers.sort_by(|a, b| {
+                    let sa = base
+                        .as_ref()
+                        .and_then(|d| std::fs::metadata(d.join(&a.entry.key.name)).ok())
+                        .map_or(0, |m| m.len());
+                    let sb = base
+                        .as_ref()
+                        .and_then(|d| std::fs::metadata(d.join(&b.entry.key.name)).ok())
+                        .map_or(0, |m| m.len());
+                    sb.cmp(&sa)
+                        .then_with(|| a.entry.key.name.cmp(&b.entry.key.name))
+                });
+                self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
+            }
+            (MenuTarget::EmptyDesktop, MenuItem::CleanUp) => {
+                self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
+            }
             (MenuTarget::EmptyDesktop, MenuItem::GetInfo) => {
                 let loc = self
                     .file_desktop

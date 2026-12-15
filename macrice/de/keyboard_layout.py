@@ -76,6 +76,9 @@ def apply(env: MutableMapping[str, str], **kwargs) -> dict[str, str]:
     if env.get("XKB_DEFAULT_LAYOUT"):
         return {}
     found = detect(**kwargs)
+    merged_opts = _merged_xkb_options(found.get("XKB_DEFAULT_OPTIONS", ""))
+    if merged_opts:
+        found["XKB_DEFAULT_OPTIONS"] = merged_opts
     env.update(found)
     return found
 
@@ -95,6 +98,55 @@ _MAX_RING = 8
 _MAX_BYTES = 1024
 _EXTRA = ("XKB_DEFAULT_MODEL", "XKB_DEFAULT_OPTIONS")
 FALLBACK_LAYOUT = "us"
+MODIFIERS_FILE = "meridian-keyboard-modifiers.json"
+ALLOWED_MODIFIER_OPTIONS = (
+    "ctrl:swap_lwin_lctl",
+    "caps:ctrl_modifier",
+    "caps:escape",
+    "caps:none",
+)
+
+
+def load_modifier_options() -> list[str]:
+    """Return allowlisted session XKB modifier options from owner-private config."""
+    from . import preferences
+    try:
+        raw = preferences._checked_file(preferences._directory() / MODIFIERS_FILE)
+    except (OSError, preferences.PreferenceError):
+        return []
+    if not raw or len(raw) > 1024:
+        return []
+    try:
+        data = json.loads(raw)
+    except (ValueError, UnicodeError):
+        return []
+    if type(data) is not dict or data.get("version") != 1:
+        return []
+    opts = data.get("options")
+    if type(opts) is not list:
+        return []
+    return [o for o in opts if type(o) is str and o in ALLOWED_MODIFIER_OPTIONS]
+
+
+def save_modifier_options(options: list[str]) -> list[str]:
+    """Validate and atomically store allowlisted XKB modifier options."""
+    from . import preferences
+    cleaned = [o for o in dict.fromkeys(options) if o in ALLOWED_MODIFIER_OPTIONS]
+    directory = preferences._directory()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    preferences._atomic_text(
+        directory / MODIFIERS_FILE,
+        json.dumps({"version": 1, "options": cleaned}, sort_keys=True) + "\n",
+    )
+    return cleaned
+
+
+def _merged_xkb_options(base_value: str) -> str:
+    parts = [p.strip() for p in base_value.split(",") if p.strip()]
+    for opt in load_modifier_options():
+        if opt not in parts:
+            parts.append(opt)
+    return ",".join(parts)
 
 
 class LayoutError(ValueError):
@@ -193,6 +245,8 @@ def environment_text(state: dict, env: Mapping[str, str]) -> str:
     lines = [f"XKB_DEFAULT_LAYOUT={state['active']}", f"XKB_DEFAULT_VARIANT={variant}"]
     for name in _EXTRA:
         value = env.get(name, "")
+        if name == "XKB_DEFAULT_OPTIONS":
+            value = _merged_xkb_options(value)
         if value and _SAFE.fullmatch(value):
             lines.append(f"{name}={value}")
     return "\n".join(lines) + "\n"

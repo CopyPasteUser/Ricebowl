@@ -77,7 +77,7 @@ install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-plymouth" \
 manifest="$work/tracked-files"
 git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
     launcher.py macrice assets/wallpapers assets/icons/RiceHub-Luna-Icons \
-    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/sounds/RiceBowl-Meridian-Sounds \
+    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/plymouth \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
     assets/themes/RiceBowl-Meridian-Dark assets/themes/RiceHub-Luna/gtk-3.0 \

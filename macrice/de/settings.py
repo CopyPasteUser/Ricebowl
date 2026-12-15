@@ -2737,7 +2737,10 @@ class RiceSpiceWindow:
         self._button("Play alert sound", play_test)
         self._text("Sound effects", css="ricespice-section")
         for key, label in (("screenshot", "Play a sound when a screenshot is taken"),
-                           ("volume_feedback", "Play feedback when the output volume is changed")):
+                           ("volume_feedback", "Play feedback when the output volume is changed"),
+                           ("startup", "Play startup sound on login"),
+                           ("trash", "Play sound when moving items to Trash"),
+                           ("notification", "Play sound for notifications")):
             check = Gtk.CheckButton.new_with_label(_(label))
             check.set_active(bool(current[key]))
             check.get_accessible().set_name(label)

@@ -16,7 +16,8 @@ def _which(found):
 class SoundFilesTests(unittest.TestCase):
     def test_files_exist_and_are_wav(self):
         for event in ss.EVENTS:
-            data = (ss.SOUNDS / f"{event}.wav").read_bytes()
+            wav_name = ss._EVENT_TO_WAV.get(event, event)
+            data = (ss.SOUNDS / f"{wav_name}.wav").read_bytes()
             self.assertEqual(data[:4], b"RIFF")
             self.assertEqual(data[8:12], b"WAVE")
 
@@ -93,7 +94,10 @@ class PrefsTests(unittest.TestCase):
     def test_defaults_then_roundtrip(self):
         self.assertEqual(ss.load(), ss.DEFAULTS)
         ss.save({"alert_volume": 30, "volume_feedback": True})
-        self.assertEqual(ss.load(), {"alert_volume": 30, "screenshot": True, "volume_feedback": True})
+        self.assertEqual(
+            ss.load(),
+            {**ss.DEFAULTS, "alert_volume": 30, "volume_feedback": True},
+        )
 
     def test_invalid_values_are_rejected(self):
         for bad in ({"alert_volume": 101}, {"alert_volume": "5"}, {"screenshot": 1}, {"nope": 1}):

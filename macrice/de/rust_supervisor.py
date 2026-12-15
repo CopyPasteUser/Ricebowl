@@ -128,9 +128,11 @@ def wallpaper_command(
 
 
 def _reload_wallpaper(active: str, env: Mapping[str, str]) -> int:
-    from . import recipes, session, wallpaper_prefs, wallpaper_tint
-    default_wp = recipes.wallpaper_path(recipes.load(active or "classic"))
-    chosen_wp, wp_mode = wallpaper_prefs.resolve(default_wp)
+    from . import meridian_appearance, recipes, session, wallpaper_prefs, wallpaper_tint
+    recipe = recipes.load(active or "classic")
+    default_wp = recipes.wallpaper_path(recipe)
+    dark = meridian_appearance.prefers_dark(recipe, env)
+    chosen_wp, wp_mode = wallpaper_prefs.resolve(default_wp, dark=dark)
     if not chosen_wp.is_file():
         return _err("component_unavailable", "Selected wallpaper image is missing")
     argv = wallpaper_command(shutil.which, chosen_wp, wp_mode, env)
@@ -528,7 +530,11 @@ def plan_and_handover(
         if reg is not None:
             acc_spec = {"argv": reg, "busctl": which("busctl")}
 
-    wp, wp_mode = wallpaper_prefs.resolve(recipes.wallpaper_path(recipe))
+    dark = meridian_appearance.prefers_dark(recipe, env)
+    wp, wp_mode = wallpaper_prefs.resolve(recipes.wallpaper_path(recipe), dark=dark)
+    if recipe.recipe_id == "meridian":
+        from . import system_sounds
+        system_sounds.play("startup")
     wp_spec = None
     wp_argv = wallpaper_command(which, wp, wp_mode, env) if wp.is_file() else None
     if wp_argv:

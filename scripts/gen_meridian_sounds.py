@@ -79,6 +79,8 @@ SOUNDS = {
                          noise(0.2, 12.0, 0.7, 0.24, 0.8, 23)),
     # Very short tick for volume feedback.
     "volume": lambda: mix(tone(1046.5, 0.07, 55.0, 1.0, partials=((1.0, 1.0), (2.0, 0.15)))),
+    # Gentle two-tone chime for notifications.
+    "notification": lambda: mix(tone(880.0, 0.35, 9.0, 0.8), tone(1318.5, 0.45, 7.5, 0.7, start=0.09)),
 }
 
 

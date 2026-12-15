@@ -178,6 +178,9 @@ pub enum MenuItem {
     UseStacks,
     SortByName,
     SortByKind,
+    SortByDateModified,
+    SortBySize,
+    CleanUp,
     ShowViewOptions,
     Open,
     Rename,
@@ -194,6 +197,9 @@ impl MenuItem {
             Self::UseStacks => t("Use Stacks"),
             Self::SortByName => t("Sort By Name"),
             Self::SortByKind => t("Sort By Kind"),
+            Self::SortByDateModified => t("Sort By Date Modified"),
+            Self::SortBySize => t("Sort By Size"),
+            Self::CleanUp => t("Clean Up"),
             Self::ShowViewOptions => t("Show View Options"),
             Self::Open => t("Open"),
             Self::Rename => t("Rename"),
@@ -224,6 +230,9 @@ impl MeridianDesktopMenuState {
                 (MenuItem::UseStacks, false),
                 (MenuItem::SortByName, true),
                 (MenuItem::SortByKind, true),
+                (MenuItem::SortByDateModified, true),
+                (MenuItem::SortBySize, true),
+                (MenuItem::CleanUp, true),
                 (MenuItem::ShowViewOptions, false),
             ],
             MenuTarget::Shortcut(_) => vec![(MenuItem::Open, true), (MenuItem::GetInfo, true)],
@@ -580,15 +589,18 @@ mod tests {
     fn desktop_menu_empty_and_drive_hit_and_paint() {
         let style = recipe::load("meridian").expect("meridian");
         let mut menu = MeridianDesktopMenuState::new(MenuTarget::EmptyDesktop, true);
-        assert_eq!(menu.items.len(), 7);
+        assert_eq!(menu.items.len(), 10);
         // Stacks and View Options have no backend: visible but never hit-testable.
         let enabled: Vec<bool> = menu.items.iter().map(|(_, en)| *en).collect();
-        assert_eq!(enabled, [true, true, true, false, true, true, false]);
+        assert_eq!(
+            enabled,
+            [true, true, true, false, true, true, true, true, true, false]
+        );
         assert_eq!(
             menu.hit(40.0, f64::from(MENU_PAD_Y + MENU_ROW_H * 3 + 4)),
             None
         );
-        assert!(menu.divider_before(1) && menu.divider_before(3) && menu.divider_before(6));
+        assert!(menu.divider_before(1) && menu.divider_before(3) && menu.divider_before(9));
         assert!(!menu.divider_before(0) && !menu.divider_before(2));
         assert_eq!(menu.hit(40.0, f64::from(MENU_PAD_Y + 4)), Some(0));
         assert_eq!(
