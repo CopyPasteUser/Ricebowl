@@ -264,7 +264,7 @@ impl Pen<'_> {
         } else {
             self.colors.ink
         };
-        self.rounded(rect, 6, bg);
+        self.rounded(rect, 8, bg);
         if !label.is_empty() {
             let fitted = self.fit(label, (rect.w - 14).max(16) as u32);
             self.center_text(rect.x + rect.w / 2, rect.y + (rect.h - 10) / 2, &fitted, fg);
@@ -279,8 +279,34 @@ impl Pen<'_> {
         } else {
             self.colors.track_bg
         };
-        self.rounded(Rect { x, y, w: 14, h: 14 }, 4, bg);
-        if checked {
+        // Big Sur capsule switch (22x12) with circular knob
+        self.rounded(
+            Rect {
+                x: x - 4,
+                y: y + 1,
+                w: 22,
+                h: 12,
+            },
+            6,
+            bg,
+        );
+        let knob_x = if checked { x + 7 } else { x - 2 };
+        let knob_color = if enabled {
+            0xffff_ffff
+        } else {
+            self.colors.muted
+        };
+        self.rounded(
+            Rect {
+                x: knob_x,
+                y: y + 3,
+                w: 8,
+                h: 8,
+            },
+            4,
+            knob_color,
+        );
+        if false {
             let mark = if enabled {
                 0xffff_ffff
             } else {
@@ -710,7 +736,16 @@ fn paint_network(pen: &mut Pen, view: &View) {
     pen.close_dot(W as i32 - 24, 7);
     pen.rect(10, 27, W as i32 - 20, 1, pen.colors.divider);
 
-    pen.rect(2, 28, W as i32 - 4, NET_STRIP_H - 1, pen.colors.strip_bg);
+    pen.rounded(
+        Rect {
+            x: 8,
+            y: 32,
+            w: W as i32 - 16,
+            h: NET_STRIP_H - 6,
+        },
+        8,
+        pen.colors.strip_bg,
+    );
     let status_lines = wrap_rice_text(&view.network_status, W - 24, 2, pen.style);
     let first_y = if status_lines.len() < 2 { 36 } else { 30 };
     for (index, line) in status_lines.iter().enumerate() {

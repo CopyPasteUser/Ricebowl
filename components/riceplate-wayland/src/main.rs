@@ -6218,12 +6218,13 @@ impl RicePlate {
                 minimized: task.minimized,
             })
             .collect();
-        meridian_dock::build_entries(
+        meridian_dock::build_entries_for_prefs(
             &self.dock_pins,
             &self.dock_apps,
             &windows,
             &self.dock_launching,
             trash_has_items(),
+            &self.dock_prefs,
         )
     }
 
@@ -6658,6 +6659,24 @@ impl RicePlate {
                 self.dock_prefs.magnification = !self.dock_prefs.magnification;
                 let _ = meridian_dock::save_prefs(&self.dock_prefs);
                 self.apply_meridian_dock_prefs(qh);
+                return;
+            }
+            MenuAction::ToggleTrash => {
+                self.dock_prefs.show_trash = !self.dock_prefs.show_trash;
+                let _ = meridian_dock::save_prefs(&self.dock_prefs);
+                self.redraw_meridian_dock(qh);
+                return;
+            }
+            MenuAction::ToggleRunningApps => {
+                self.dock_prefs.show_running_apps = !self.dock_prefs.show_running_apps;
+                let _ = meridian_dock::save_prefs(&self.dock_prefs);
+                self.redraw_meridian_dock(qh);
+                return;
+            }
+            MenuAction::ToggleIndicators => {
+                self.dock_prefs.show_indicators = !self.dock_prefs.show_indicators;
+                let _ = meridian_dock::save_prefs(&self.dock_prefs);
+                self.redraw_meridian_dock(qh);
                 return;
             }
         }

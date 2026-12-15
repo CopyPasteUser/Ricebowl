@@ -432,6 +432,9 @@ def load_dock_prefs(env: Mapping[str, str] | None = None) -> dict[str, Any]:
         "magnification": False,
         "magnification_max": 1.6,
         "auto_hide": False,
+        "show_trash": True,
+        "show_running_apps": True,
+        "show_indicators": True,
     }
     cfg = _config_dir(env)
     if cfg is None:
@@ -454,6 +457,9 @@ def load_dock_prefs(env: Mapping[str, str] | None = None) -> dict[str, Any]:
         defaults["magnification_max"] = round(max(1.0, min(2.0, float(mag_max))), 2)
     if isinstance(data.get("auto_hide"), bool):
         defaults["auto_hide"] = data["auto_hide"]
+    for key in ("show_trash", "show_running_apps", "show_indicators"):
+        if isinstance(data.get(key), bool):
+            defaults[key] = data[key]
     return defaults
 
 
@@ -473,6 +479,9 @@ def save_dock_prefs(prefs: Mapping[str, Any], env: Mapping[str, str] | None = No
         "magnification": bool(prefs.get("magnification", True)),
         "magnification_max": round(max(1.0, min(2.0, float(prefs.get("magnification_max", 1.6)))), 2),
         "auto_hide": bool(prefs.get("auto_hide", False)),
+        "show_trash": bool(prefs.get("show_trash", True)),
+        "show_running_apps": bool(prefs.get("show_running_apps", True)),
+        "show_indicators": bool(prefs.get("show_indicators", True)),
     }
     # The Rust shell rejects unknown keys, so the file uses its field names.
     on_disk = {
@@ -482,6 +491,9 @@ def save_dock_prefs(prefs: Mapping[str, Any], env: Mapping[str, str] | None = No
         "auto_hide": cleaned["auto_hide"],
         "magnification": cleaned["magnification"],
         "magnification_scale": cleaned["magnification_max"],
+        "show_trash": cleaned["show_trash"],
+        "show_running_apps": cleaned["show_running_apps"],
+        "show_indicators": cleaned["show_indicators"],
     }
     _write_private_json(cfg / "meridian-dock-prefs.json", on_disk)
     return cleaned

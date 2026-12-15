@@ -6214,6 +6214,22 @@ class RiceSpiceWindow:
             ),
         )
         self._meridian_row(dock_card, "Magnification", mag_sw)
+        for pref_key, pref_label in (
+            ("show_trash", "Show Trash in Dock"),
+            ("show_running_apps", "Show unpinned running apps"),
+            ("show_indicators", "Show indicators for open applications"),
+        ):
+            sw = self.Gtk.Switch()
+            sw.set_active(bool(prefs.get(pref_key, True)))
+            sw.get_accessible().set_name(_(pref_label))
+            sw.connect(
+                "notify::active",
+                lambda w, _p, k=pref_key: self._background(
+                    lambda: meridian_settings.save_dock_prefs({**meridian_settings.load_dock_prefs(), k: w.get_active()}),
+                    lambda _r: self._state("Dock preferences saved"),
+                ),
+            )
+            self._meridian_row(dock_card, pref_label, sw)
 
         pos_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
         for pos, label in (("left", "Left"), ("bottom", "Bottom"), ("right", "Right")):

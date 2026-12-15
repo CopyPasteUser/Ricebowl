@@ -714,8 +714,24 @@ impl LaunchpadState {
     }
 
     pub fn grid_dims(&self) -> (usize, usize) {
-        let cols = if self.width >= 1360 { 7 } else { 6 };
-        let rows = if self.height >= 720 { 4 } else { 3 };
+        let cols = if self.width < 800 {
+            4
+        } else if self.width < 1000 {
+            5
+        } else if self.width < 1500 {
+            6
+        } else if self.width < 2100 {
+            7
+        } else {
+            8
+        };
+        let rows = if self.height < 640 {
+            3
+        } else if self.height < 1000 {
+            4
+        } else {
+            5
+        };
         (cols, rows)
     }
 
@@ -810,11 +826,11 @@ impl LaunchpadState {
         let (cols, rows) = self.grid_dims();
         let top_y = 92_u32;
         let bottom_pad = 116_u32;
-        let side_pad = 60_u32;
+        let side_pad = (self.width / 10).clamp(28, 180);
         let avail_w = self.width.saturating_sub(side_pad * 2).max(320);
         let avail_h = self.height.saturating_sub(top_y + bottom_pad).max(200);
-        let cell_w = (avail_w / cols as u32).clamp(96, 156);
-        let cell_h = (avail_h / rows as u32).clamp(88, 128);
+        let cell_w = (avail_w / cols as u32).clamp(88, 176);
+        let cell_h = (avail_h / rows as u32).clamp(82, 144);
         let grid_w = cell_w * cols as u32;
         let origin_x = self.width.saturating_sub(grid_w) / 2;
         (origin_x, top_y, cell_w, cell_h, cols, rows)

@@ -201,7 +201,8 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
             on_disk = json.loads(dock_file.read_text())
             self.assertEqual(
                 set(on_disk),
-                {"version", "position", "tile_size", "auto_hide", "magnification", "magnification_scale"},
+                {"version", "position", "tile_size", "auto_hide", "magnification", "magnification_scale",
+                 "show_trash", "show_running_apps", "show_indicators"},
             )
             self.assertEqual(on_disk["tile_size"], 64)
 

@@ -78,6 +78,9 @@ pub struct DockPrefs {
     pub auto_hide: bool,
     pub magnification: bool,
     pub magnification_scale: f64,
+    pub show_trash: bool,
+    pub show_running_apps: bool,
+    pub show_indicators: bool,
 }
 
 impl Default for DockPrefs {
@@ -88,6 +91,9 @@ impl Default for DockPrefs {
             auto_hide: false,
             magnification: false,
             magnification_scale: DEFAULT_MAG_SCALE,
+            show_trash: true,
+            show_running_apps: true,
+            show_indicators: true,
         }
     }
 }
@@ -152,6 +158,10 @@ struct SavedPins {
     pins: Vec<String>,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SavedPrefs {
@@ -163,6 +173,12 @@ struct SavedPrefs {
     magnification: bool,
     #[serde(alias = "magnification_max")]
     magnification_scale: f64,
+    #[serde(default = "default_true")]
+    show_trash: bool,
+    #[serde(default = "default_true")]
+    show_running_apps: bool,
+    #[serde(default = "default_true")]
+    show_indicators: bool,
 }
 
 fn config_dir() -> Option<PathBuf> {
@@ -308,6 +324,9 @@ pub fn load_prefs_at(path: &Path) -> Option<DockPrefs> {
         auto_hide: saved.auto_hide,
         magnification: saved.magnification,
         magnification_scale: saved.magnification_scale,
+        show_trash: saved.show_trash,
+        show_running_apps: saved.show_running_apps,
+        show_indicators: saved.show_indicators,
     })
 }
 
@@ -321,6 +340,9 @@ pub fn save_prefs_at(path: &Path, prefs: &DockPrefs) -> Result<(), Box<dyn Error
         magnification_scale: prefs
             .magnification_scale
             .clamp(MIN_MAG_SCALE, MAX_MAG_SCALE),
+        show_trash: prefs.show_trash,
+        show_running_apps: prefs.show_running_apps,
+        show_indicators: prefs.show_indicators,
     })?;
     write_private_bytes(path, &payload)
 }
@@ -501,6 +523,24 @@ pub fn build_entries(
     launching: &HashMap<String, Instant>,
     trash_full: bool,
 ) -> Vec<DockEntry> {
+    build_entries_for_prefs(
+        pins,
+        apps,
+        windows,
+        launching,
+        trash_full,
+        &DockPrefs::default(),
+    )
+}
+
+pub fn build_entries_for_prefs(
+    pins: &[String],
+    apps: &[installed_apps::App],
+    windows: &[WindowRef],
+    launching: &HashMap<String, Instant>,
+    trash_full: bool,
+    prefs: &DockPrefs,
+) -> Vec<DockEntry> {
     let mut pinned_windows: Vec<Vec<WindowRef>> = vec![Vec::new(); pins.len()];
     let mut unpinned_order: Vec<String> = Vec::new();
     let mut unpinned_windows: HashMap<String, Vec<WindowRef>> = HashMap::new();
@@ -558,38 +598,42 @@ pub fn build_entries(
         entries.push(DockEntry::Separator);
     }
 
-    for app_id in unpinned_order {
-        let wins = unpinned_windows.remove(&app_id).unwrap_or_default();
-        let matched = installed_apps::app_for_app_id(apps, &app_id);
-        let active = wins.iter().any(|w| w.active);
-        let label = matched
-            .map(|a| a.name.clone())
-            .or_else(|| {
-                wins.first()
-                    .map(|w| w.title.clone())
-                    .filter(|t| !t.is_empty())
-            })
-            .unwrap_or_else(|| app_id.clone());
-        let action = matched.map(|a| a.action.clone());
-        let key = action.clone().unwrap_or_else(|| format!("app:{app_id}"));
-        entries.push(DockEntry::App(DockApp {
-            key,
-            action,
-            desktop_path: matched.map(|a| a.path.clone()),
-            app_id,
-            label,
-            pinned: false,
-            pin_index: None,
-            windows: wins,
-            active,
-            launching: false,
-        }));
+    if prefs.show_running_apps {
+        for app_id in unpinned_order {
+            let wins = unpinned_windows.remove(&app_id).unwrap_or_default();
+            let matched = installed_apps::app_for_app_id(apps, &app_id);
+            let active = wins.iter().any(|w| w.active);
+            let label = matched
+                .map(|a| a.name.clone())
+                .or_else(|| {
+                    wins.first()
+                        .map(|w| w.title.clone())
+                        .filter(|t| !t.is_empty())
+                })
+                .unwrap_or_else(|| app_id.clone());
+            let action = matched.map(|a| a.action.clone());
+            let key = action.clone().unwrap_or_else(|| format!("app:{app_id}"));
+            entries.push(DockEntry::App(DockApp {
+                key,
+                action,
+                desktop_path: matched.map(|a| a.path.clone()),
+                app_id,
+                label,
+                pinned: false,
+                pin_index: None,
+                windows: wins,
+                active,
+                launching: false,
+            }));
+        }
     }
 
-    if !entries.is_empty() {
-        entries.push(DockEntry::Separator);
+    if prefs.show_trash {
+        if !entries.is_empty() {
+            entries.push(DockEntry::Separator);
+        }
+        entries.push(DockEntry::Trash { full: trash_full });
     }
-    entries.push(DockEntry::Trash { full: trash_full });
     entries
 }
 
@@ -971,6 +1015,33 @@ impl DockLayout {
     }
 }
 
+pub fn tile_slide_offsets(
+    anims: &mut HashMap<String, (f64, Instant)>,
+    now: Instant,
+    reduce_motion: bool,
+) -> HashMap<String, i32> {
+    if reduce_motion {
+        anims.clear();
+        return HashMap::new();
+    }
+    let dur = 0.18_f64;
+    let mut out = HashMap::new();
+    anims.retain(|key, (delta, started)| {
+        let elapsed = now.saturating_duration_since(*started).as_secs_f64();
+        if elapsed >= dur {
+            return false;
+        }
+        let t = (elapsed / dur).clamp(0.0, 1.0);
+        let eased = 1.0 - (1.0 - t).powi(3);
+        let offset = (*delta * (1.0 - eased)).round() as i32;
+        if offset != 0 {
+            out.insert(key.clone(), offset);
+        }
+        true
+    });
+    out
+}
+
 /// Interactive drag state for reordering pinned tiles or dragging out to unpin.
 #[derive(Debug, Clone)]
 pub struct DockDrag {
@@ -1045,6 +1116,9 @@ pub enum MenuAction {
     ToggleAutoHide,
     SetPosition(DockPosition),
     ToggleMagnification,
+    ToggleTrash,
+    ToggleRunningApps,
+    ToggleIndicators,
 }
 
 #[derive(Debug, Clone)]
@@ -1119,12 +1193,20 @@ pub fn app_menu_rows(app: &DockApp) -> Vec<MenuRow> {
 }
 
 pub fn trash_menu_rows() -> Vec<MenuRow> {
-    vec![MenuRow {
-        label: ui_language::t("Open Trash").to_owned(),
-        action: MenuAction::OpenTrash,
-        checked: false,
-        separator_before: false,
-    }]
+    vec![
+        MenuRow {
+            label: ui_language::t("Open Trash").to_owned(),
+            action: MenuAction::OpenTrash,
+            checked: false,
+            separator_before: false,
+        },
+        MenuRow {
+            label: ui_language::t("Remove Trash from Dock").to_owned(),
+            action: MenuAction::ToggleTrash,
+            checked: false,
+            separator_before: true,
+        },
+    ]
 }
 
 pub fn empty_dock_menu_rows(prefs: &DockPrefs) -> Vec<MenuRow> {
@@ -1165,6 +1247,24 @@ pub fn empty_dock_menu_rows(prefs: &DockPrefs) -> Vec<MenuRow> {
             label: ui_language::t("Position: Right").to_owned(),
             action: MenuAction::SetPosition(DockPosition::Right),
             checked: prefs.position == DockPosition::Right,
+            separator_before: false,
+        },
+        MenuRow {
+            label: ui_language::t("Show Trash").to_owned(),
+            action: MenuAction::ToggleTrash,
+            checked: prefs.show_trash,
+            separator_before: true,
+        },
+        MenuRow {
+            label: ui_language::t("Show Running Apps").to_owned(),
+            action: MenuAction::ToggleRunningApps,
+            checked: prefs.show_running_apps,
+            separator_before: false,
+        },
+        MenuRow {
+            label: ui_language::t("Show App Indicators").to_owned(),
+            action: MenuAction::ToggleIndicators,
+            checked: prefs.show_indicators,
             separator_before: false,
         },
     ]
@@ -1937,6 +2037,7 @@ mod tests {
             auto_hide: true,
             magnification: false,
             magnification_scale: 1.8,
+            ..DockPrefs::default()
         };
         save_prefs_at(&prefs_file, &prefs).unwrap();
         assert_eq!(load_prefs_at(&prefs_file), Some(prefs));
