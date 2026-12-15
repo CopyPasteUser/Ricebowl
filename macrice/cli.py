@@ -513,7 +513,22 @@ def main(argv: list[str] | None = None) -> int:
                     raise ValueError("--luna and --meridian cannot be combined")
                 from .de.settings import launch
                 if args.page is None and not args.luna and not args.meridian:
-                    launch()  # Keep the stable generic RiceSpice entrypoint contract.
+                    active_rice = ""
+                    try:
+                        from .de import live
+                        status = live.request("status")
+                        if isinstance(status, dict) and status.get("ok"):
+                            active_rice = str(status.get("active") or "")
+                    except Exception:
+                        active_rice = ""
+                    if not active_rice:
+                        active_rice = os.environ.get("RICEBOWL_DE_RECIPE", "")
+                    if "meridian" in active_rice:
+                        launch(page="home", meridian=True)
+                    elif "xp-luna" in active_rice:
+                        launch(page="home", luna=True)
+                    else:
+                        launch()  # Keep the stable generic RiceSpice entrypoint contract.
                 elif args.meridian:
                     launch(page=args.page or "home", meridian=True)
                 else:

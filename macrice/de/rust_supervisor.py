@@ -374,6 +374,16 @@ def _live_commit(tx_file: str, env: Mapping[str, str]) -> int:
         if tx["new_rc"] is not None and tx["new_rc"] != tx["old_rc"]:
             session._atomic_labwc_text(cfg_dir / "rc.xml", tx["new_rc"])
         _reconfigure(env)
+        dbus_upd = shutil.which("dbus-update-activation-environment")
+        if dbus_upd and not tx["nested"]:
+            subprocess.run(
+                [dbus_upd, f"RICEBOWL_DE_RECIPE={recipes.native_token(tx['token'])}"],
+                env=dict(env),
+                check=False,
+                timeout=2,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         apps = {"taskotto": "not_managed", "ricefield": "not_managed"}
         if any(k.env_key in env for k in riceprofile.CLIENTS):
             profile = riceprofile.ProfileSession.from_environment(env)

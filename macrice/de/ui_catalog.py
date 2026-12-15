@@ -1494,6 +1494,13 @@ GERMAN.update({
     "Dock preferences saved": "Dock-Einstellungen gespeichert",
     "Shown on both the login screen and lock screen.": "Wird sowohl auf dem Anmelde- als auch auf dem Sperrbildschirm angezeigt.",
     "Preset avatars": "Vorgefertigte Profilbilder",
+    "Text editor": "Texteditor",
+    "PDF reader": "PDF-Betrachter",
+    "Image viewer": "Bildbetrachter",
+    "Music player": "Musikplayer",
+    "Video player": "Videoplayer",
+    "Archive manager": "Archivmanager",
+    "Calendar": "Kalender",
 })
 
 FRENCH: dict[str, str] = {

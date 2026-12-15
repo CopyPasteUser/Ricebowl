@@ -1346,6 +1346,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         task_menu: None,
         task_menu_focused: false,
         loop_handle: event_loop.handle(),
+        desktop_listener: None,
         tooltip: None,
         tooltip_target: None,
         tooltip_timer: None,
@@ -1581,45 +1582,106 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The real login uses the legacy owner-private runtime socket. A nested
     // preview instead binds under its unique validated labwc config, so its
     // root-menu commands work without touching any full-login Luna session.
-    let desktop_listener = if app.recipe.has(Feature::DialogsXpSession)
+    if app.recipe.has(Feature::DialogsXpSession)
         || app.recipe.has(Feature::MeridianDock)
         || app.recipe.has(Feature::MeridianMenubar)
     {
-        match luna_desktop_ipc::bind() {
-            Ok(listener) => Some(listener),
-            Err(error) => {
-                eprintln!("RicePlate: desktop context commands unavailable: {error}");
-                None
-            }
-        }
-    } else {
-        None
-    };
-    if let Some(listener) = desktop_listener.as_ref() {
-        let registered = listener.try_clone()?;
-        let reader = listener.try_clone()?;
-        let desktop_qh = qh.clone();
-        event_loop.handle().insert_source(
-            Generic::new(registered, Interest::READ, Mode::Level),
-            move |_, _, app: &mut RicePlate| {
-                loop {
-                    match luna_desktop_ipc::receive_message(&reader) {
-                        Ok(Some(luna_desktop_ipc::Message::Request(request))) => {
-                            app.handle_luna_desktop_request(request, &desktop_qh)
-                        }
-                        Ok(Some(luna_desktop_ipc::Message::CloseWindows(reply))) => {
-                            app.start_window_close(reply, &desktop_qh)
-                        }
-                        Ok(None) => break,
-                        Err(error) => {
-                            eprintln!("RicePlate: desktop context IPC closed: {error}");
-                            return Ok(PostAction::Remove);
+        let attach_listener = |handle: &LoopHandle<'static, RicePlate>,
+                               listener: &luna_desktop_ipc::Listener,
+                               desktop_qh: QueueHandle<RicePlate>|
+         -> Result<(), Box<dyn std::error::Error>> {
+            let registered = listener.try_clone()?;
+            let reader = listener.try_clone()?;
+            handle.insert_source(
+                Generic::new(registered, Interest::READ, Mode::Level),
+                move |_, _, app: &mut RicePlate| {
+                    loop {
+                        match luna_desktop_ipc::receive_message(&reader) {
+                            Ok(Some(luna_desktop_ipc::Message::Request(request))) => {
+                                app.handle_luna_desktop_request(request, &desktop_qh)
+                            }
+                            Ok(Some(luna_desktop_ipc::Message::CloseWindows(reply))) => {
+                                app.start_window_close(reply, &desktop_qh)
+                            }
+                            Ok(None) => break,
+                            Err(error) => {
+                                eprintln!("RicePlate: desktop context IPC closed: {error}");
+                                return Ok(PostAction::Remove);
+                            }
                         }
                     }
-                }
-                Ok(PostAction::Continue)
-            },
-        )?;
+                    Ok(PostAction::Continue)
+                },
+            )?;
+            Ok(())
+        };
+        match luna_desktop_ipc::bind() {
+            Ok(listener) => {
+                attach_listener(&event_loop.handle(), &listener, qh.clone())?;
+                app.desktop_listener = Some(listener);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+                // During a live rice switch, the previous riceplate-native still holds the
+                // socket until this instance signals ready; retry briefly until it exits.
+                let mut attempts = 0u32;
+                let retry_qh = qh.clone();
+                let retry_handle = event_loop.handle();
+                event_loop.handle().insert_source(
+                    Timer::from_duration(Duration::from_millis(80)),
+                    move |_, _, app: &mut RicePlate| {
+                        attempts += 1;
+                        match luna_desktop_ipc::bind() {
+                            Ok(listener) => {
+                                if let Ok(registered) = listener.try_clone() {
+                                    if let Ok(reader) = listener.try_clone() {
+                                        let desktop_qh = retry_qh.clone();
+                                        if retry_handle
+                                            .insert_source(
+                                                Generic::new(registered, Interest::READ, Mode::Level),
+                                                move |_, _, app: &mut RicePlate| {
+                                                    loop {
+                                                        match luna_desktop_ipc::receive_message(&reader) {
+                                                            Ok(Some(luna_desktop_ipc::Message::Request(request))) => {
+                                                                app.handle_luna_desktop_request(request, &desktop_qh)
+                                                            }
+                                                            Ok(Some(luna_desktop_ipc::Message::CloseWindows(reply))) => {
+                                                                app.start_window_close(reply, &desktop_qh)
+                                                            }
+                                                            Ok(None) => break,
+                                                            Err(error) => {
+                                                                eprintln!("RicePlate: desktop context IPC closed: {error}");
+                                                                return Ok(PostAction::Remove);
+                                                            }
+                                                        }
+                                                    }
+                                                    Ok(PostAction::Continue)
+                                                },
+                                            )
+                                            .is_ok()
+                                        {
+                                            app.desktop_listener = Some(listener);
+                                        }
+                                    }
+                                }
+                                TimeoutAction::Drop
+                            }
+                            Err(err)
+                                if err.kind() == std::io::ErrorKind::AddrInUse && attempts < 60 =>
+                            {
+                                TimeoutAction::ToDuration(Duration::from_millis(80))
+                            }
+                            Err(err) => {
+                                eprintln!("RicePlate: desktop context commands unavailable: {err}");
+                                TimeoutAction::Drop
+                            }
+                        }
+                    },
+                )?;
+            }
+            Err(error) => {
+                eprintln!("RicePlate: desktop context commands unavailable: {error}");
+            }
+        }
     }
     app.notification_state.configure_glyph_scale(
         if app
@@ -3064,6 +3126,7 @@ struct RicePlate {
     task_menu: Option<TaskMenuLayer>,
     task_menu_focused: bool,
     loop_handle: LoopHandle<'static, RicePlate>,
+    desktop_listener: Option<luna_desktop_ipc::Listener>,
     tooltip: Option<TooltipLayer>,
     tooltip_target: Option<panel_tooltip::Target>,
     tooltip_timer: Option<RegistrationToken>,

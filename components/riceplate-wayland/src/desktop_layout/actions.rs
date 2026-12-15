@@ -393,7 +393,7 @@ pub fn prepare_trash(
     desktop: &Path,
     entry: &Entry,
 ) -> Result<LaunchPlan, ActionError> {
-    if !matches!(entry.kind, Kind::File | Kind::Directory) {
+    if !matches!(entry.kind, Kind::File | Kind::Directory | Kind::DesktopFile) {
         return Err(ActionError::Disabled("Untrusted item cannot be trashed"));
     }
     let target = verified_path(snapshot, desktop, entry, true)?;
@@ -827,7 +827,7 @@ mod tests {
             ]
         );
         assert!(f.0.join("safe.txt").exists(), "preparation must not mutate");
-        assert!(prepare_trash(&before, &f.0, f.entry(&before, "bad.desktop")).is_err());
+        assert!(prepare_trash(&before, &f.0, f.entry(&before, "bad.desktop")).is_ok());
         assert!(prepare_trash(&before, &f.0, f.entry(&before, "link")).is_err());
         fs::remove_file(f.0.join("safe.txt")).unwrap();
         assert!(prepare_trash(&before, &f.0, file).is_err());

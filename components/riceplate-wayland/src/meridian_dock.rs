@@ -443,6 +443,7 @@ pub fn default_pins(apps: &[installed_apps::App]) -> Vec<String> {
 
     // 4. Settings
     let settings_candidates = [
+        "ricebowl-system-settings.desktop",
         "ricebowl-settings.desktop",
         "ricebowl-wayland-settings.desktop",
         "org.gnome.Settings.desktop",

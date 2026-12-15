@@ -3624,20 +3624,35 @@ class RiceSpiceWindow:
                 subtitle="Shown on both the login screen and lock screen.")
             presets = profile_picture.list_presets()
             if presets:
-                preset_flow = self.Gtk.FlowBox()
-                preset_flow.set_selection_mode(self.Gtk.SelectionMode.NONE)
-                preset_flow.set_max_children_per_line(8)
-                preset_flow.set_column_spacing(6)
-                preset_flow.set_row_spacing(6)
-                for preset in presets:
+                preset_box = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=8)
+                preset_lbl = self.Gtk.Label(label=_("Preset avatars"))
+                preset_lbl.set_xalign(0)
+                preset_lbl.get_style_context().add_class("meridian-row-label")
+                preset_box.pack_start(preset_lbl, False, False, 0)
+                preset_grid = self.Gtk.Grid()
+                preset_grid.set_column_spacing(8)
+                preset_grid.set_row_spacing(8)
+                preset_grid.set_column_homogeneous(True)
+                for idx, preset in enumerate(presets):
                     thumb = self.Gtk.Image()
-                    thumb.set_size_request(40, 40)
+                    thumb.set_size_request(48, 48)
                     try:
-                        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(preset["path"], 40, 40, True)
-                        thumb.set_from_pixbuf(pb)
+                        import io
+                        from PIL import Image, ImageDraw
+                        im = Image.open(preset["path"]).convert("RGBA").resize((48, 48), Image.LANCZOS)
+                        mask = Image.new("L", (48, 48), 0)
+                        ImageDraw.Draw(mask).ellipse((0, 0, 47, 47), fill=255)
+                        im.putalpha(mask)
+                        buf = io.BytesIO()
+                        im.save(buf, "PNG")
+                        loader = GdkPixbuf.PixbufLoader()
+                        loader.write(buf.getvalue())
+                        loader.close()
+                        thumb.set_from_pixbuf(loader.get_pixbuf())
                     except Exception:
                         thumb.set_from_icon_name("avatar-default", self.Gtk.IconSize.LARGE_TOOLBAR)
                     pbtn = self.Gtk.Button()
+                    pbtn.set_relief(self.Gtk.ReliefStyle.NONE)
                     pbtn.set_image(thumb)
                     pbtn.set_tooltip_text(preset["label"])
                     pbtn.get_accessible().set_name(preset["label"])
@@ -3648,8 +3663,9 @@ class RiceSpiceWindow:
                             lambda _t: self.show_page("users"),
                         ),
                     )
-                    preset_flow.add(pbtn)
-                self._meridian_row(profile, "Preset avatars", preset_flow)
+                    preset_grid.attach(pbtn, idx % 4, idx // 4, 1, 1)
+                preset_box.pack_start(preset_grid, False, False, 0)
+                profile.pack_start(preset_box, False, False, 4)
 
             def pick(_b):
                 dialog = self.Gtk.FileChooserDialog(

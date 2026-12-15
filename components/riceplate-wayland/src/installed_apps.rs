@@ -190,8 +190,8 @@ fn system_settings_entry(program: &str) -> String {
     format!(
         "[Desktop Entry]\nType=Application\nName=System Settings\nName[de]=Systemeinstellungen\n\
          Comment=Appearance, Dock, network, sound and more\nComment[de]=Erscheinungsbild, Dock, Netzwerk, Ton und mehr\n\
-         Exec={program} de settings --meridian\nIcon=preferences-system\nCategories=Settings;\n\
-         Keywords=settings;preferences;einstellungen;\nStartupNotify=false\n"
+         Exec={program} de settings\nIcon=ricebowl-settings\nCategories=Settings;\n\
+         Keywords=settings;preferences;einstellungen;\nStartupWMClass=ricebowl-settings\nStartupNotify=false\n"
     )
 }
 

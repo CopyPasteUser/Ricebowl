@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Generate 8 original 256x256 PNG user avatar presets under assets/avatars/."""
+"""Generate 8 polished 256x256 PNG user avatar presets under assets/avatars/."""
 from __future__ import annotations
 
 import math
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "assets" / "avatars"
-SIZE = 512  # render at 2x and downsample for crisp anti-aliasing
+SIZE = 512
 FINAL = 256
 
 
@@ -23,98 +23,128 @@ def _vertical_gradient(top: tuple[int, int, int], bottom: tuple[int, int, int]) 
     return img
 
 
+def _glow(base: Image.Image, bbox: tuple[int, int, int, int], color: tuple[int, int, int, int], blur: int) -> Image.Image:
+    layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    ImageDraw.Draw(layer).ellipse(bbox, fill=color)
+    return Image.alpha_composite(base, layer.filter(ImageFilter.GaussianBlur(blur)))
+
+
 def _save(img: Image.Image, name: str) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     img.resize((FINAL, FINAL), Image.LANCZOS).save(OUT_DIR / f"{name}.png", "PNG", optimize=True)
 
 
 def gen_alpine_peak() -> None:
-    img = _vertical_gradient((38, 84, 156), (132, 186, 238))
+    img = _vertical_gradient((34, 48, 92), (226, 134, 118))
+    img = _glow(img, (260, 80, 460, 280), (255, 224, 168, 190), 38)
     d = ImageDraw.Draw(img)
-    d.ellipse((340, 72, 420, 152), fill=(255, 240, 190, 235))
-    d.polygon([(0, 440), (190, 190), (360, 440)], fill=(45, 72, 112, 255))
-    d.polygon([(190, 190), (242, 256), (198, 248), (170, 270), (140, 254)], fill=(242, 248, 255, 255))
-    d.polygon([(180, 460), (350, 230), (512, 460)], fill=(62, 95, 140, 255))
-    d.polygon([(350, 230), (392, 286), (356, 278), (324, 294)], fill=(235, 244, 255, 255))
-    d.rectangle((0, 420, SIZE, SIZE), fill=(32, 54, 88, 255))
+    d.ellipse((326, 136, 394, 204), fill=(255, 244, 214, 240))
+    d.polygon([(-20, 440), (140, 230), (310, 440)], fill=(68, 72, 114, 255))
+    d.polygon([(140, 230), (186, 290), (148, 280), (118, 300)], fill=(252, 232, 222, 230))
+    d.polygon([(170, 470), (356, 188), (540, 470)], fill=(44, 52, 88, 255))
+    d.polygon([(356, 188), (404, 260), (362, 246), (326, 268)], fill=(244, 246, 255, 245))
+    mist = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    ImageDraw.Draw(mist).rectangle((0, 380, SIZE, SIZE), fill=(210, 205, 225, 135))
+    img = Image.alpha_composite(img, mist.filter(ImageFilter.GaussianBlur(28)))
+    d2 = ImageDraw.Draw(img)
+    d2.polygon([(-20, 512), (240, 350), (532, 512)], fill=(26, 34, 62, 255))
     _save(img, "alpine-peak")
 
 
 def gen_blue_horizon() -> None:
-    img = _vertical_gradient((18, 48, 108), (74, 152, 236))
+    img = _vertical_gradient((10, 18, 42), (24, 52, 92))
+    img = _glow(img, (40, 100, 420, 280), (54, 236, 196, 145), 42)
+    img = _glow(img, (120, 60, 480, 240), (88, 168, 255, 135), 46)
     d = ImageDraw.Draw(img)
-    d.ellipse((156, 156, 356, 356), fill=(255, 255, 255, 48))
-    d.ellipse((196, 196, 316, 316), fill=(255, 255, 255, 96))
-    d.rectangle((0, 310, SIZE, SIZE), fill=(16, 42, 92, 220))
+    for x, y, r in ((90, 74, 3), (180, 52, 2), (290, 92, 3), (410, 64, 2), (452, 130, 3), (120, 140, 2)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(238, 248, 255, 210))
+    d.rectangle((0, 336, SIZE, SIZE), fill=(12, 24, 52, 235))
+    img = _glow(img, (90, 326, 420, 430), (62, 212, 196, 75), 26)
     _save(img, "blue-horizon")
 
 
 def gen_warm_sunset() -> None:
-    img = _vertical_gradient((96, 36, 92), (244, 134, 68))
+    img = _vertical_gradient((82, 34, 92), (248, 132, 76))
+    img = _glow(img, (136, 136, 376, 376), (255, 212, 118, 215), 32)
     d = ImageDraw.Draw(img)
-    d.ellipse((146, 170, 366, 390), fill=(255, 212, 102, 245))
-    d.rectangle((0, 330, SIZE, SIZE), fill=(58, 24, 64, 240))
+    d.ellipse((176, 176, 336, 336), fill=(255, 228, 146, 250))
+    d.polygon([(0, 360), (170, 300), (360, 355), (512, 315), (512, 512), (0, 512)], fill=(96, 38, 76, 255))
+    d.polygon([(0, 420), (220, 368), (512, 412), (512, 512), (0, 512)], fill=(54, 22, 54, 255))
     _save(img, "warm-sunset")
 
 
 def gen_forest_pine() -> None:
-    img = _vertical_gradient((26, 72, 58), (82, 162, 118))
+    img = _vertical_gradient((28, 66, 60), (146, 198, 168))
+    img = _glow(img, (190, 40, 470, 300), (252, 236, 176, 135), 42)
     d = ImageDraw.Draw(img)
-    d.polygon([(256, 96), (136, 260), (376, 260)], fill=(34, 108, 72, 255))
-    d.polygon([(256, 176), (112, 356), (400, 356)], fill=(26, 88, 58, 255))
-    d.rectangle((236, 356, 276, 430), fill=(92, 62, 44, 255))
-    d.rectangle((0, 420, SIZE, SIZE), fill=(20, 56, 40, 255))
+    for cx, base_y, w, h, col in (
+        (110, 420, 150, 220, (44, 92, 76, 220)),
+        (390, 430, 170, 240, (44, 92, 76, 220)),
+        (256, 460, 220, 300, (24, 62, 50, 255)),
+    ):
+        d.polygon([(cx, base_y - h), (cx - w // 2, base_y), (cx + w // 2, base_y)], fill=col)
+    d.rectangle((0, 428, SIZE, SIZE), fill=(18, 46, 38, 255))
     _save(img, "forest-pine")
 
 
 def gen_night_owl() -> None:
-    img = _vertical_gradient((18, 24, 48), (44, 60, 104))
+    img = _vertical_gradient((18, 22, 46), (48, 56, 102))
+    img = _glow(img, (116, 76, 396, 356), (255, 244, 214, 150), 34)
     d = ImageDraw.Draw(img)
-    d.ellipse((128, 128, 384, 400), fill=(86, 104, 148, 255))
-    d.ellipse((158, 190, 242, 274), fill=(245, 248, 255, 255))
-    d.ellipse((270, 190, 354, 274), fill=(245, 248, 255, 255))
-    d.ellipse((184, 216, 218, 250), fill=(22, 28, 48, 255))
-    d.ellipse((294, 216, 328, 250), fill=(22, 28, 48, 255))
-    d.polygon([(256, 266), (238, 296), (274, 296)], fill=(242, 178, 58, 255))
+    d.ellipse((136, 96, 376, 336), fill=(252, 244, 220, 245))
+    d.ellipse((150, 188, 362, 420), fill=(72, 84, 128, 255))
+    d.ellipse((174, 212, 250, 288), fill=(248, 250, 255, 255))
+    d.ellipse((262, 212, 338, 288), fill=(248, 250, 255, 255))
+    d.ellipse((196, 234, 228, 266), fill=(24, 28, 48, 255))
+    d.ellipse((284, 234, 316, 266), fill=(24, 28, 48, 255))
+    d.ellipse((202, 240, 212, 250), fill=(255, 255, 255, 255))
+    d.ellipse((290, 240, 300, 250), fill=(255, 255, 255, 255))
+    d.polygon([(256, 276), (240, 304), (272, 304)], fill=(244, 178, 62, 255))
     _save(img, "night-owl")
 
 
 def gen_minimal_cat() -> None:
-    img = _vertical_gradient((52, 64, 88), (94, 112, 144))
+    img = _vertical_gradient((104, 92, 148), (226, 164, 178))
+    img = _glow(img, (96, 96, 416, 416), (255, 228, 236, 110), 36)
     d = ImageDraw.Draw(img)
-    d.polygon([(140, 210), (164, 110), (232, 180)], fill=(238, 242, 248, 255))
-    d.polygon([(372, 210), (348, 110), (280, 180)], fill=(238, 242, 248, 255))
-    d.ellipse((136, 160, 376, 392), fill=(238, 242, 248, 255))
-    d.ellipse((190, 242, 224, 276), fill=(36, 44, 62, 255))
-    d.ellipse((288, 242, 322, 276), fill=(36, 44, 62, 255))
-    d.polygon([(256, 296), (242, 282), (270, 282)], fill=(234, 138, 146, 255))
+    d.polygon([(142, 230), (166, 114), (236, 186)], fill=(246, 244, 248, 255))
+    d.polygon([(370, 230), (346, 114), (276, 186)], fill=(246, 244, 248, 255))
+    d.polygon([(156, 214), (172, 138), (220, 186)], fill=(244, 176, 190, 255))
+    d.polygon([(356, 214), (340, 138), (292, 186)], fill=(244, 176, 190, 255))
+    d.ellipse((136, 168, 376, 400), fill=(246, 244, 248, 255))
+    d.ellipse((190, 248, 224, 282), fill=(42, 46, 66, 255))
+    d.ellipse((288, 248, 322, 282), fill=(42, 46, 66, 255))
+    d.ellipse((196, 254, 206, 264), fill=(255, 255, 255, 255))
+    d.ellipse((294, 254, 304, 264), fill=(255, 255, 255, 255))
+    d.polygon([(256, 304), (242, 288), (270, 288)], fill=(238, 138, 154, 255))
     _save(img, "minimal-cat")
 
 
 def gen_ocean_wave() -> None:
-    img = _vertical_gradient((16, 86, 132), (62, 182, 212))
+    img = _vertical_gradient((16, 68, 128), (58, 196, 214))
+    img = _glow(img, (140, 60, 380, 300), (168, 244, 255, 130), 36)
     d = ImageDraw.Draw(img)
-    pts = [(0, 512), (0, 320)]
+    pts = [(0, 512), (0, 300)]
     for x in range(0, SIZE + 1, 16):
-        y = 300 + round(34 * math.sin(x / 64.0))
-        pts.append((x, y))
+        pts.append((x, 290 + round(32 * math.sin(x / 64.0))))
     pts.append((SIZE, 512))
-    d.polygon(pts, fill=(24, 128, 176, 240))
-    pts2 = [(0, 512), (0, 370)]
+    d.polygon(pts, fill=(22, 118, 172, 245))
+    pts2 = [(0, 512), (0, 365)]
     for x in range(0, SIZE + 1, 16):
-        y = 360 + round(26 * math.cos(x / 58.0))
-        pts2.append((x, y))
+        pts2.append((x, 355 + round(24 * math.cos(x / 56.0))))
     pts2.append((SIZE, 512))
-    d.polygon(pts2, fill=(236, 248, 255, 220))
+    d.polygon(pts2, fill=(232, 248, 255, 215))
     _save(img, "ocean-wave")
 
 
 def gen_cobalt_prism() -> None:
-    img = _vertical_gradient((22, 36, 74), (48, 86, 168))
-    d = ImageDraw.Draw(img)
-    d.polygon([(256, 84), (420, 256), (256, 428), (92, 256)], fill=(82, 152, 244, 220))
-    d.polygon([(256, 84), (420, 256), (256, 256)], fill=(140, 200, 255, 230))
-    d.polygon([(256, 256), (420, 256), (256, 428)], fill=(48, 108, 206, 230))
+    img = _vertical_gradient((20, 26, 56), (36, 58, 122))
+    img = _glow(img, (60, 80, 340, 360), (64, 156, 255, 195), 48)
+    img = _glow(img, (180, 120, 450, 390), (168, 85, 247, 175), 48)
+    img = _glow(img, (120, 200, 380, 440), (34, 211, 238, 155), 44)
+    ring = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    ImageDraw.Draw(ring).ellipse((118, 118, 394, 394), outline=(255, 255, 255, 170), width=12)
+    img = Image.alpha_composite(img, ring)
     _save(img, "cobalt-prism")
 
 

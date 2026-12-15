@@ -171,13 +171,21 @@ mod tests {
             assert!(Item::ALL.contains(&navigate(Item::Properties, i32::MAX, kind)));
             assert!(Item::ALL.contains(&navigate(Item::Properties, i32::MIN, kind)));
         }
-        for kind in [Kind::Symlink, Kind::DesktopFile] {
-            for item in Item::ALL {
-                assert_eq!(item.enabled(kind), item == Item::Properties);
-            }
-            assert_eq!(navigate(Item::Properties, 1, kind), Item::Properties);
-            assert_eq!(hit(20.0, f64::from(row(Item::Trash) + 12), kind), None);
+        for item in Item::ALL {
+            assert_eq!(item.enabled(Kind::Symlink), item == Item::Properties);
+            assert_eq!(
+                item.enabled(Kind::DesktopFile),
+                matches!(item, Item::Trash | Item::Properties)
+            );
         }
+        assert_eq!(
+            navigate(Item::Properties, 1, Kind::Symlink),
+            Item::Properties
+        );
+        assert_eq!(
+            hit(20.0, f64::from(row(Item::Trash) + 12), Kind::Symlink),
+            None
+        );
         for (x, y) in [
             (f64::NAN, 50.0),
             (0.0, 50.0),

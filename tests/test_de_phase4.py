@@ -70,3 +70,10 @@ def test_meridian_defaults_section_wired():
     assert meridian_settings.resolve_page("defaults") == "defaults"
     assert "defaults" in meridian_settings.meridian_search_matches("browser", lang="en")
     assert "defaults" in meridian_settings.MERIDIAN_SIDEBAR_BADGES
+
+
+def test_default_apps_has_expanded_macos_categories():
+    from macrice.de import default_apps
+    for role in ("browser", "mail", "files", "terminal", "editor", "pdf", "image", "audio", "video", "archive", "calendar"):
+        assert role in default_apps.ROLES
+        assert role in default_apps._PROBE

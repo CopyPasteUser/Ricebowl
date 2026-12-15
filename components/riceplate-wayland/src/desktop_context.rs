@@ -887,10 +887,10 @@ pub fn file_permission(
     use FilePermission::*;
     match (action, kind) {
         (Properties, _) => Ready,
+        (MoveToTrash, Kind::File | Kind::Directory | Kind::DesktopFile) => ExplicitConfirmation,
         (_, Kind::DesktopFile | Kind::Symlink) => Disabled,
         (Open | OpenInExplorer, Kind::File | Kind::Directory) => Ready,
         (Rename, Kind::File | Kind::Directory) => UserEdit,
-        (MoveToTrash, Kind::File | Kind::Directory) => ExplicitConfirmation,
         (Move | Copy, _) => Disabled,
     }
 }

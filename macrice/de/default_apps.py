@@ -25,9 +25,20 @@ ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "mail": ("E-mail", ("x-scheme-handler/mailto",)),
     "files": ("File manager", ("inode/directory",)),
     "terminal": ("Terminal", ("x-scheme-handler/terminal",)),
+    "editor": ("Text editor", ("text/plain",)),
+    "pdf": ("PDF reader", ("application/pdf",)),
+    "image": ("Image viewer", ("image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml")),
+    "audio": ("Music player", ("audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav")),
+    "video": ("Video player", ("video/mp4", "video/x-matroska", "video/webm", "video/quicktime")),
+    "archive": ("Archive manager", ("application/zip", "application/x-tar", "application/gzip", "application/x-7z-compressed")),
+    "calendar": ("Calendar", ("text/calendar",)),
 }
 _PROBE = {"browser": "x-scheme-handler/http", "mail": "x-scheme-handler/mailto",
-          "files": "inode/directory", "terminal": "x-scheme-handler/terminal"}
+          "files": "inode/directory", "terminal": "x-scheme-handler/terminal",
+          "editor": "text/plain", "pdf": "application/pdf",
+          "image": "image/png", "audio": "audio/mpeg",
+          "video": "video/mp4", "archive": "application/zip",
+          "calendar": "text/calendar"}
 MAX_FILE = 1024 * 1024
 MAX_DESKTOP_FILES = 4000
 

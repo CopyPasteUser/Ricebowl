@@ -9,3 +9,4 @@ Icon=ricebowl-settings
 Terminal=false
 Categories=Settings;DesktopSettings;
 StartupWMClass=ricebowl-settings
+NoDisplay=true
