@@ -20,8 +20,8 @@ This document records the 5-phase vNext roadmap and the mandatory global guideli
 
 ## 5-Phase Roadmap
 
-- [ ] **Phase 1: Bugs, Performance & System** (Standby live-reload + battery fix, Desktop Icons paint fix + Meridian `.desktop` app icons + "Add to Desktop", Smart GPU/`gles2` + Nvidia auto-detect + Low-RAM `pixman` toggle, F4 Launchpad raster cache, clean `gnome-keyring` disable, `SystemhausGast` Wi-Fi DHCP fix, compatibility audit).
-- [ ] **Phase 2: Unified Lockscreen & User Avatar** (Lightweight Rust `ext-session-lock-v1` lockscreen matching SDDM per rice, User Avatar presets + custom image picker, System Settings `.desktop` icon).
+- [x] **Phase 1: Bugs, Performance & System** (Standby live-reload + battery fix, Desktop Icons paint fix + Meridian `.desktop` app icons + "Add to Desktop", Smart GPU/`gles2` + Nvidia auto-detect + Low-RAM `pixman` toggle, F4 Launchpad raster cache, clean `gnome-keyring` disable, `SystemhausGast` Wi-Fi DHCP fix, compatibility audit).
+- [x] **Phase 2: Unified Lockscreen & User Avatar** (Lightweight Rust `ext-session-lock-v1` lockscreen matching SDDM per rice, User Avatar presets + custom image picker, System Settings `.desktop` icon).
 - [ ] **Phase 3: Visual Polish, Dock & Scaling** (Big Sur topbar submenus incl. Wi-Fi, Dock customization — removable Trash, extra options, animated drag-reorder/swap — resolution/DPI scaling across topbar, Spotlight, Launchpad, Dock).
 - [ ] **Phase 4: Live Rice Switcher, Default Apps & EU Languages** (Live Rice Switcher UI/IPC, Default Apps pane in Meridian Settings, Major European Languages).
 - [ ] **Phase 5: Distro-/Repo-Agnostic Packaging & Installer** (Generic FHS `install.sh`, Arch PKGBUILD, Fedora RPM spec, Debian `.deb`, dependency & Steam/Wine/Nvidia preflight).

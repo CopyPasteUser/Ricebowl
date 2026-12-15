@@ -560,7 +560,9 @@ class RiceSpiceWindow:
             _("Control Panel") if luna
             else (_("System Settings") if meridian else "RiceSpice · System settings")
         )
+        GLib.set_prgname("ricebowl-settings")
         self.window = Gtk.Window(title=win_title)
+        self.window.set_icon_name("ricebowl-settings")
         self.window.set_default_size(960 if luna else (920 if meridian else 810), 660 if (luna or meridian) else 580)
         self.window.set_size_request(580 if luna else 570, 450 if luna else 400)
         self.window.get_style_context().add_class("ricespice-window")
@@ -3552,7 +3554,35 @@ class RiceSpiceWindow:
             holder.pack_start(buttons, False, False, 0)
             self._meridian_row(
                 profile, name, holder,
-                subtitle="Shown on the lock screen. The login screen keeps its own picture.")
+                subtitle="Shown on both the login screen and lock screen.")
+            presets = profile_picture.list_presets()
+            if presets:
+                preset_flow = self.Gtk.FlowBox()
+                preset_flow.set_selection_mode(self.Gtk.SelectionMode.NONE)
+                preset_flow.set_max_children_per_line(8)
+                preset_flow.set_column_spacing(6)
+                preset_flow.set_row_spacing(6)
+                for preset in presets:
+                    thumb = self.Gtk.Image()
+                    thumb.set_size_request(40, 40)
+                    try:
+                        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(preset["path"], 40, 40, True)
+                        thumb.set_from_pixbuf(pb)
+                    except Exception:
+                        thumb.set_from_icon_name("avatar-default", self.Gtk.IconSize.LARGE_TOOLBAR)
+                    pbtn = self.Gtk.Button()
+                    pbtn.set_image(thumb)
+                    pbtn.set_tooltip_text(preset["label"])
+                    pbtn.get_accessible().set_name(preset["label"])
+                    pbtn.connect(
+                        "clicked",
+                        lambda _b, pid=preset["id"]: self._background(
+                            lambda: profile_picture.set_preset(env, pid),
+                            lambda _t: self.show_page("users"),
+                        ),
+                    )
+                    preset_flow.add(pbtn)
+                self._meridian_row(profile, "Preset avatars", preset_flow)
 
             def pick(_b):
                 dialog = self.Gtk.FileChooserDialog(

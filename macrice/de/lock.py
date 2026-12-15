@@ -313,6 +313,72 @@ def announce_failure(reason: str, *, environment: Mapping[str, str] | None = Non
     return True
 
 
+def native_lock_argv(
+    native_bin: str,
+    environment: Mapping[str, str] | None = None,
+    *,
+    ready_fd: int | None = None,
+) -> list[str]:
+    """Build argv for ``riceplate-native --lock`` matching the active rice."""
+    from . import meridian_appearance, recipes, wallpaper_prefs, window_chrome
+
+    env = os.environ if environment is None else environment
+    try:
+        if window_chrome.session_shows_luna(env):
+            recipe_id = "xp-luna"
+        elif window_chrome.session_shows_meridian(env):
+            recipe_id = "meridian"
+        else:
+            recipe_id = "neutral"
+    except Exception:
+        recipe_id = "neutral"
+    argv = [native_bin, "--lock", "--recipe", recipe_id]
+    if recipe_id == "meridian":
+        try:
+            recipe = recipes.load("meridian")
+            dark = meridian_appearance.prefers_dark(recipe, env)
+            wp, _mode = wallpaper_prefs.resolve(recipes.wallpaper_path(recipe), dark=dark)
+            if wp.is_file():
+                argv.extend(["--wallpaper", str(wp)])
+        except Exception:
+            pass
+    if ready_fd is not None:
+        argv.extend(["--ready-fd", str(ready_fd)])
+    return argv
+
+
+def _run_native_lock(native_bin: str, env: Mapping[str, str], *, timeout: float = 10.0) -> bool:
+    """Spawn ``riceplate-native --lock`` and wait for ``locked\\n`` on ready_fd."""
+    r_fd, w_fd = os.pipe()
+    try:
+        argv = native_lock_argv(native_bin, env, ready_fd=w_fd)
+        proc = subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            pass_fds=(w_fd,),
+            start_new_session=True,
+            close_fds=True,
+            env=dict(env),
+        )
+    except OSError:
+        os.close(r_fd)
+        os.close(w_fd)
+        return False
+    os.close(w_fd)
+    try:
+        ready, _, _ = select.select([r_fd], [], [], timeout)
+        answer = os.read(r_fd, 16) if ready else b""
+    finally:
+        os.close(r_fd)
+    if answer.strip() == b"locked":
+        return True
+    if proc.poll() is None:
+        proc.terminate()
+    return False
+
+
 def lock_screen(
     *,
     environment: Mapping[str, str] | None = None,
@@ -332,12 +398,20 @@ def lock_screen(
             or not env.get("WAYLAND_DISPLAY")):
         raise ScreenLockError("Screen locking is available only in a full RiceBowl Wayland session")
     locker = which("swaylock")
-    if not locker:
+    native = which("riceplate-native") if env.get("RICEBOWL_LOCKER", "native") != "swaylock" else None
+    if not locker and not native:
         raise ScreenLockError("swaylock is unavailable; screen not locked")
     try:
         if run is None:
-            supervised_lock(swaylock_argv(locker, env))
+            if native and _run_native_lock(native, env):
+                pass
+            elif locker:
+                supervised_lock(swaylock_argv(locker, env))
+            else:
+                raise ScreenLockError("native lock failed and swaylock is unavailable")
         else:
+            if not locker:
+                raise ScreenLockError("swaylock is unavailable; screen not locked")
             run(swaylock_argv(locker, env), check=True, timeout=20, stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as exc:

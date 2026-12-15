@@ -78,6 +78,9 @@ for i in "${!files[@]}"; do
         case "$i:$relative" in
             0:usr|0:usr/bin|0:usr/lib|0:usr/lib/ricebowl-wayland|\
             0:usr/bin/ricebowl-wayland-app|0:usr/lib/ricebowl-wayland/*|\
+            0:usr/share|0:usr/share/applications|0:usr/share/applications/ricebowl-settings.desktop|\
+            0:usr/share/icons|0:usr/share/icons/hicolor|0:usr/share/icons/hicolor/scalable|\
+            0:usr/share/icons/hicolor/scalable/apps|0:usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg|\
             1:usr|1:usr/bin|1:usr/share|1:usr/share/wayland-sessions|\
             1:usr/share/xdg-desktop-portal|1:usr/lib|1:usr/lib/systemd|1:usr/lib/systemd/user|\
             1:usr/bin/ricebowl-wayland-session|1:usr/share/wayland-sessions/ricebowl.desktop|\

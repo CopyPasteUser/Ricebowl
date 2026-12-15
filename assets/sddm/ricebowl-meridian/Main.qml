@@ -8,7 +8,23 @@ Rectangle {
     color: "#0f141e"
 
     property string currentUser: userModel.lastUser
+    property int avatarStage: 0
+    property string avatarUrl: root.avatarStage === 0 ? ("file:///var/lib/AccountsService/icons/" + root.currentUser) : ("file:///usr/share/sddm/faces/" + root.currentUser + ".face.icon")
     property string statusMessage: ""
+
+    Image {
+        id: avatarImg
+        visible: false
+        source: root.avatarUrl
+        onStatusChanged: {
+            if (status === Image.Ready) {
+                meridianAvatarCanvas.requestPaint();
+                lunaAvatarCanvas.requestPaint();
+            } else if (status === Image.Error && root.avatarStage === 0) {
+                root.avatarStage = 1;
+            }
+        }
+    }
     property bool loggingIn: false
     property string clockText: Qt.formatDateTime(new Date(), "ddd d. MMM  HH:mm")
 
@@ -180,8 +196,27 @@ Rectangle {
             border.width: 2
             border.color: "#55ffffff"
 
+            Canvas {
+                id: meridianAvatarCanvas
+                anchors.fill: parent
+                visible: avatarImg.status === Image.Ready
+                onPaint: {
+                    var ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    if (avatarImg.status === Image.Ready) {
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.arc(width / 2, height / 2, (width / 2) - 2, 0, Math.PI * 2);
+                        ctx.clip();
+                        ctx.drawImage(avatarImg, 2, 2, width - 4, height - 4);
+                        ctx.restore();
+                    }
+                }
+            }
+
             Text {
                 anchors.centerIn: parent
+                visible: avatarImg.status !== Image.Ready
                 text: root.currentUser.length > 0 ? root.currentUser.charAt(0).toUpperCase() : "S"
                 color: "#ffffff"
                 font.family: config.font ? config.font : "Inter"
@@ -335,8 +370,26 @@ Rectangle {
                     color: "#2952b8"
                     border.width: 2
                     border.color: "#ffffff"
+                    Canvas {
+                        id: lunaAvatarCanvas
+                        anchors.fill: parent
+                        visible: avatarImg.status === Image.Ready
+                        onPaint: {
+                            var ctx = getContext("2d");
+                            ctx.clearRect(0, 0, width, height);
+                            if (avatarImg.status === Image.Ready) {
+                                ctx.save();
+                                ctx.beginPath();
+                                ctx.roundedRect(2, 2, width - 4, height - 4, 6, 6);
+                                ctx.clip();
+                                ctx.drawImage(avatarImg, 2, 2, width - 4, height - 4);
+                                ctx.restore();
+                            }
+                        }
+                    }
                     Text {
                         anchors.centerIn: parent
+                        visible: avatarImg.status !== Image.Ready
                         text: root.currentUser.length > 0 ? root.currentUser.charAt(0).toUpperCase() : "S"
                         color: "#ffffff"
                         font.family: config.font ? config.font : "Inter"

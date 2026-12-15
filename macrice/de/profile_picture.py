@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Mapping
@@ -15,6 +17,59 @@ from . import lock_scene
 
 SIZE = 256
 MAX_SOURCE_BYTES = 24 * 1024 * 1024
+PRESET_DIRS = (
+    Path(__file__).resolve().parents[2] / "assets" / "avatars",
+    Path("/usr/lib/ricebowl-wayland/assets/avatars"),
+)
+
+
+def list_presets() -> list[dict[str, str]]:
+    """Return bundled original avatar presets sorted by label."""
+    for directory in PRESET_DIRS:
+        if directory.is_dir():
+            items = []
+            for path in sorted(directory.glob("*.png")):
+                if path.is_file() and not path.is_symlink():
+                    items.append({
+                        "id": path.stem,
+                        "label": path.stem.replace("-", " ").title(),
+                        "path": str(path),
+                    })
+            if items:
+                return items
+    return []
+
+
+def _sync_accounts_service(env: Mapping[str, str], icon_path: str) -> None:
+    """Best-effort AccountsService icon sync when editing the real user's HOME."""
+    if env.get("RICEBOWL_TEST_NO_DBUS") == "1" or os.environ.get("RICEBOWL_TEST_NO_DBUS") == "1":
+        return
+    home = env.get("HOME", "")
+    if not home or Path(home) != Path.home():
+        return
+    busctl = shutil.which("busctl")
+    if not busctl:
+        return
+    try:
+        subprocess.run(
+            [
+                busctl,
+                "call",
+                "org.freedesktop.Accounts",
+                f"/org/freedesktop/Accounts/User{os.getuid()}",
+                "org.freedesktop.Accounts.User",
+                "SetIconFile",
+                "s",
+                icon_path,
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 class PictureError(ValueError):
@@ -62,14 +117,23 @@ def set_picture(env: Mapping[str, str], source: str | Path) -> Path:
         try:
             with os.fdopen(fd, "wb") as stream:
                 stream.write(buffer.getvalue())
-            os.chmod(temporary, 0o600)
+            os.chmod(temporary, 0o644)
             os.replace(temporary, target)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise
     except OSError as exc:
         raise PictureError(f"Could not save the picture: {exc}") from exc
+    _sync_accounts_service(env, str(target))
     return target
+
+
+def set_preset(env: Mapping[str, str], preset_id: str) -> Path:
+    """Apply one of the bundled original avatar presets."""
+    for item in list_presets():
+        if item["id"] == preset_id:
+            return set_picture(env, item["path"])
+    raise PictureError(f"Unknown avatar preset: {preset_id}")
 
 
 def remove_picture(env: Mapping[str, str]) -> None:
@@ -82,6 +146,7 @@ def remove_picture(env: Mapping[str, str]) -> None:
         pass
     except OSError as exc:
         raise PictureError(f"Could not remove the picture: {exc}") from exc
+    _sync_accounts_service(env, "")
 
 
 def current_picture(env: Mapping[str, str], login: str) -> tuple[bytes, str] | None:

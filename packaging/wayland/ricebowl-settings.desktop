@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=System Settings
+Name[de]=Systemeinstellungen
+Comment=Configure RiceBowl desktop, display, network, power and appearance
+Comment[de]=RiceBowl-Desktop, Anzeige, Netzwerk, Energie und Darstellung einrichten
+Exec=/usr/lib/ricebowl-wayland/bin/ricebowl de settings
+Icon=ricebowl-settings
+Terminal=false
+Categories=Settings;DesktopSettings;
+StartupWMClass=ricebowl-settings

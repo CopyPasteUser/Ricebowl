@@ -40,7 +40,8 @@ git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/core-control packaging/wayland/ricebowl-wayland-app \
     packaging/wayland/ricebowl-wayland-command \
     packaging/wayland/ricebowl-fingerprint-pam packaging/wayland/ricebowl-plymouth \
-    launcher.py macrice assets/wallpapers assets/icons/RiceHub-Luna-Icons \
+    packaging/wayland/ricebowl-settings.desktop \
+    launcher.py macrice assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/plymouth \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
@@ -71,12 +72,16 @@ install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-fingerprint-pam" \
     "$stage/usr/lib/ricebowl-wayland/bin/ricebowl-fingerprint-pam"
 install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-plymouth" \
     "$stage/usr/lib/ricebowl-wayland/bin/ricebowl-plymouth"
+install -D -m 0644 "$snapshot/packaging/wayland/ricebowl-settings.desktop" \
+    "$stage/usr/share/applications/ricebowl-settings.desktop"
+install -D -m 0644 "$snapshot/assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg" \
+    "$stage/usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg"
 
 # Only committed files can enter the package; Python __file__ paths still
 # point to a real tree so recipes, wallpapers and Creator work.
 manifest="$work/tracked-files"
 git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
-    launcher.py macrice assets/wallpapers assets/icons/RiceHub-Luna-Icons \
+    launcher.py macrice assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/plymouth \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \

@@ -45,6 +45,7 @@ mod icon_positions;
 mod icon_tile;
 mod input_core;
 mod installed_apps;
+mod lock_screen;
 mod look;
 mod luna_chrome;
 mod luna_clock;
@@ -595,6 +596,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some((flag, rest)) = arguments.split_first() {
         if flag == "--wallpaper" {
             wallpaper_layer::run(rest)?;
+            return Ok(());
+        }
+        if flag == "--lock" {
+            lock_screen::run(rest)?;
             return Ok(());
         }
     }
