@@ -1957,6 +1957,15 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
             desktop_item(new, "Text Document", "new-text-document")
             ET.SubElement(menu, "separator")
         desktop_item(menu, "Properties", "properties")
+        ET.SubElement(menu, "separator")
+        for lbl, cmd in (
+            ("Open Terminal", panel_action_command("terminal")),
+            ("Control Panel…", "ricebowl de settings --luna"),
+            ("Desktop Icons & Apps…", "ricebowl de settings --luna --page appearance"),
+            ("Switch Desktop Rice…", "ricebowl de settings --luna --page appearance"),
+        ):
+            it = ET.SubElement(menu, "item", {"label": tr(lbl)})
+            ET.SubElement(it, "action", {"name": "Execute", "command": cmd})
         groups = ()
     for index, group in enumerate(groups):
         # RiceSpice quick actions belong to native RicePlate's bounded worker;

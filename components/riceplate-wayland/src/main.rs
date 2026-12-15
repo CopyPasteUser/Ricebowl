@@ -949,8 +949,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     // LX4/P0-1: the native XP Luna shell (Start, taskbar, desktop, popups,
     // dialogs) renders at the preferred buffer scale; other rices stay 1:1.
     let meridian_hidpi = recipe.has(Feature::MeridianMenubar) || recipe.has(Feature::MeridianDock);
-    installed_apps::BUILTIN_SETTINGS_ENTRY
-        .store(meridian_hidpi, std::sync::atomic::Ordering::Relaxed);
+    installed_apps::BUILTIN_SETTINGS_ENTRY.store(
+        meridian_hidpi || recipe.has(Feature::DialogsXpSession),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     let start_native = recipe
         .menu
         .as_ref()
@@ -2219,6 +2221,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.reload_keyboard_state();
             app.reload_touch_prefs();
             app.apply_luna_options(luna_taskbar::load(), clock_format, &qh);
+            if app.recipe.has(Feature::TaskbarQuickLaunch) {
+                let loaded =
+                    quick_launch::load().unwrap_or_else(|| app.quick_launch_defaults.clone());
+                if loaded != app.quick_launch_items {
+                    app.show_quick_launch(loaded, &qh);
+                }
+            }
             app.reload_meridian_appearance(&qh);
         }
         if !app.dock_launching.is_empty() {
@@ -7418,6 +7427,9 @@ impl RicePlate {
         self.close_meridian_menubar_dropdown(qh);
         self.close_mission_control();
         let wins = self.meridian_window_snapshots();
+        if self.dock_apps.is_empty() {
+            self.dock_apps = installed_apps::discover();
+        }
         let Some(state) = (if self.recipe.has(Feature::DialogsXpSession) {
             meridian_windows::AppSwitcherState::build_windows(&wins, &self.dock_apps)
         } else {
@@ -9461,7 +9473,27 @@ impl RicePlate {
             luna_desktop_ipc::Request::AppSwitcher
                 | luna_desktop_ipc::Request::AppSwitcherAlt
                 | luna_desktop_ipc::Request::AppSwitcherAltBack
-                | luna_desktop_ipc::Request::NextAppWindow
+        ) {
+            if self.recipe.has(Feature::MeridianMenubar)
+                || self.recipe.has(Feature::MeridianDock)
+                || self.recipe.has(Feature::DialogsXpSession)
+            {
+                match request {
+                    luna_desktop_ipc::Request::AppSwitcher => self.open_or_step_app_switcher(qh),
+                    luna_desktop_ipc::Request::AppSwitcherAlt => {
+                        self.open_or_step_app_switcher_held(qh, false)
+                    }
+                    luna_desktop_ipc::Request::AppSwitcherAltBack => {
+                        self.open_or_step_app_switcher_held(qh, true)
+                    }
+                    _ => {}
+                }
+            }
+            return;
+        }
+        if matches!(
+            request,
+            luna_desktop_ipc::Request::NextAppWindow
                 | luna_desktop_ipc::Request::QuitApp
                 | luna_desktop_ipc::Request::HideApp
                 | luna_desktop_ipc::Request::ForceQuit

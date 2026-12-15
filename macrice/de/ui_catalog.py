@@ -1521,6 +1521,15 @@ GERMAN.update({
     "Sounds": "Klänge",
     "Documents and media": "Dokumente und Medien",
     "Picture": "Bild",
+    "Default Programs": "Standardprogramme",
+    "Quick Launch": "Schnellstartleiste",
+    "Quick Launch programs": "Schnellstart-Programme",
+    "Add to Quick Launch": "Zur Schnellstartleiste hinzufügen",
+    "Reset Quick Launch": "Schnellstart zurücksetzen",
+    "Open Terminal": "Terminal öffnen",
+    "Control Panel…": "Systemsteuerung…",
+    "Desktop Icons & Apps…": "Desktopsymbole & Apps…",
+    "Switch Desktop Rice…": "Desktop-Rice wechseln…",
 })
 
 FRENCH: dict[str, str] = {

@@ -77,3 +77,21 @@ def test_default_apps_has_expanded_macos_categories():
     for role in ("browser", "mail", "files", "terminal", "editor", "pdf", "image", "audio", "video", "archive", "calendar"):
         assert role in default_apps.ROLES
         assert role in default_apps._PROBE
+
+
+def test_luna_quick_launch_round_trip_and_validation(tmp_path):
+    from macrice.de import luna_quick_launch
+    env = {"XDG_CONFIG_HOME": str(tmp_path)}
+    assert luna_quick_launch.load(env) == ["files", "terminal", "show-desktop"]
+    saved = luna_quick_launch.save(["terminal", "desktop:waterfox.desktop"], env)
+    assert saved == ["terminal", "desktop:waterfox.desktop"]
+    assert luna_quick_launch.load(env) == ["terminal", "desktop:waterfox.desktop"]
+    with pytest.raises(ValueError):
+        luna_quick_launch.save(["../bad.desktop"], env)
+    assert luna_quick_launch.reset(env) == ["files", "terminal", "show-desktop"]
+
+
+def test_luna_sections_default_programs_is_english_msgid():
+    title = next(t for k, t, _ in settings.LUNA_SECTIONS if k == "defaults")
+    assert title == "Default Programs"
+    assert ui_catalog.translate(title, "de") == "Standardprogramme"

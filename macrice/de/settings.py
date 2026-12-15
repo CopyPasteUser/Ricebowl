@@ -25,7 +25,7 @@ from . import touch_settings
 from . import audio_devices, clip, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog, desktop_shortcuts, renderer_prefs
+from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog, desktop_shortcuts, renderer_prefs, luna_quick_launch
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -81,7 +81,7 @@ LUNA_SECTIONS = (
     ("users", "User Accounts", "Change your password"),
     ("updates", "Automatic Updates", "See which updates are ready to install"),
     ("printers", "Printers and Faxes", "See your printers and choose the default one"),
-    ("defaults", "Standardprogramme", "Choose the programs that open web pages, e-mail, folders and the terminal"),
+    ("defaults", "Default Programs", "Choose the programs that open web pages, e-mail, folders and the terminal"),
     ("help", "Help and Support", "Learn how this desktop works and where to find each setting"),
 )
 
@@ -3488,7 +3488,7 @@ class RiceSpiceWindow:
             if self.luna:
                 self._text("Account picture", css="ricespice-section")
                 env = dict(os.environ)
-                found_pic = lock_scene.find_avatar(env)
+                found_pic = lock_scene.find_avatar(env, info["user"])
                 pic_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=10)
                 pic_img = self.Gtk.Image()
                 pic_img.set_size_request(64, 64)
@@ -5229,6 +5229,73 @@ class RiceSpiceWindow:
             self._state(f"Current saved clock format: {current_format}"
                         + ("" if live else " · " + _("next Luna login")))
 
+        self._text("Quick Launch programs", css="ricespice-section")
+        ql_items = luna_quick_launch.load()
+        installed = default_apps.installed_applications()
+        builtin_names = dict(luna_quick_launch.BUILTINS)
+        for idx, item in enumerate(ql_items):
+            if item.startswith("desktop:"):
+                did = item[len("desktop:"):]
+                disp = installed.get(did, {}).get("Name", did)
+            else:
+                disp = _(builtin_names.get(item, item))
+            qrow = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+            qlbl = self.Gtk.Label(label=disp)
+            qlbl.set_xalign(0)
+            qrow.pack_start(qlbl, True, True, 0)
+            up_btn = self.Gtk.Button(label="↑")
+            up_btn.set_sensitive(idx > 0)
+            up_btn.connect("clicked", lambda _b, i=idx: self._background(
+                lambda: luna_quick_launch.save(
+                    ql_items[:i - 1] + [ql_items[i], ql_items[i - 1]] + ql_items[i + 1:]
+                ),
+                lambda _r: self.show_page("taskbar"),
+            ))
+            dn_btn = self.Gtk.Button(label="↓")
+            dn_btn.set_sensitive(idx + 1 < len(ql_items))
+            dn_btn.connect("clicked", lambda _b, i=idx: self._background(
+                lambda: luna_quick_launch.save(
+                    ql_items[:i] + [ql_items[i + 1], ql_items[i]] + ql_items[i + 2:]
+                ),
+                lambda _r: self.show_page("taskbar"),
+            ))
+            rm_btn = self.Gtk.Button(label=_("Remove"))
+            rm_btn.connect("clicked", lambda _b, i=idx: self._background(
+                lambda: luna_quick_launch.save(ql_items[:i] + ql_items[i + 1:]),
+                lambda _r: self.show_page("taskbar"),
+            ))
+            qrow.pack_start(up_btn, False, False, 0)
+            qrow.pack_start(dn_btn, False, False, 0)
+            qrow.pack_start(rm_btn, False, False, 0)
+            self.content.pack_start(qrow, False, False, 0)
+
+        ql_add_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        ql_combo = self.Gtk.ComboBoxText()
+        ql_combo.get_accessible().set_name("Add to Quick Launch")
+        for bid, bname in luna_quick_launch.BUILTINS:
+            if bid not in ql_items:
+                ql_combo.append(bid, _(bname))
+        for did, entry in sorted(installed.items(), key=lambda kv: kv[1].get("Name", kv[0]).casefold()):
+            key = f"desktop:{did}"
+            if key not in ql_items:
+                ql_combo.append(key, entry.get("Name", did))
+        ql_combo.set_active(0)
+        ql_add_btn = self.Gtk.Button(label=_("Add to Quick Launch"))
+        ql_add_btn.set_sensitive(len(ql_items) < luna_quick_launch.MAX_ITEMS)
+        ql_add_btn.connect("clicked", lambda _b: self._background(
+            lambda: luna_quick_launch.save(ql_items + ([ql_combo.get_active_id()] if ql_combo.get_active_id() else [])),
+            lambda _r: self.show_page("taskbar"),
+        ))
+        ql_reset_btn = self.Gtk.Button(label=_("Reset Quick Launch"))
+        ql_reset_btn.connect("clicked", lambda _b: self._background(
+            lambda: luna_quick_launch.reset(),
+            lambda _r: self.show_page("taskbar"),
+        ))
+        ql_add_box.pack_start(ql_combo, False, False, 0)
+        ql_add_box.pack_start(ql_add_btn, False, False, 0)
+        ql_add_box.pack_start(ql_reset_btn, False, False, 0)
+        self.content.pack_start(ql_add_box, False, False, 0)
+
         self._text("Related controls", css="ricespice-section")
         flow = self._luna_new_flow()
         for key in ("notifications", "network", "audio", "power", "timezone", "appearance"):
@@ -5293,6 +5360,24 @@ class RiceSpiceWindow:
                 row.pack_start(rm_btn, False, False, 0)
                 self.content.pack_start(row, False, False, 0)
 
+    def _reopen_settings_for_live_rice(self, target_token: str) -> None:
+        """If live-switching changed between Meridian/Luna/generic, reopen settings in the new UI."""
+        new_meridian = "meridian" in target_token
+        new_luna = "xp-luna" in target_token
+        if new_meridian == self.meridian and new_luna == self.luna:
+            self.show_page("wallpaper" if self.meridian else "appearance")
+            return
+        import subprocess
+        cli = Path(__file__).resolve().parents[2] / "launcher.py"
+        self._close()
+        subprocess.Popen(
+            [sys.executable, "-B", str(cli), "de", "settings"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
     def _appearance(self):
         self._text("Choose a desktop rice to switch immediately (live) or save for your next login.",
                    css="ricespice-note")
@@ -5332,8 +5417,8 @@ class RiceSpiceWindow:
                         return
                     self._background(
                         lambda: switch_rice_live(selected, expected_active=active_live),
-                        lambda _res: (self._state(f"Switched live to {selected}"),
-                                      self.show_page("appearance")))
+                        lambda _res, target=selected: (self._state(f"Switched live to {target}"),
+                                                       self._reopen_settings_for_live_rice(target)))
 
                 live_btn = self._button("Switch now (live)", apply_live, primary=True)
                 combo.connect("changed", lambda widget: live_btn.set_sensitive(
@@ -5345,7 +5430,7 @@ class RiceSpiceWindow:
                         self._button(f"Switch live to {lbl}", lambda t=tok: self._background(
                             lambda: switch_rice_live(t, expected_active=active_live),
                             lambda _res, target=t: (self._state(f"Switched live to {target}"),
-                                                    self.show_page("appearance"))))
+                                                    self._reopen_settings_for_live_rice(target))))
                 if live_status.get("can_restore"):
                     self._button("Restore previous live rice", lambda: self._background(
                         lambda: restore_rice_live(expected_active=active_live),
@@ -6236,8 +6321,8 @@ class RiceSpiceWindow:
                         return
                     self._background(
                         lambda: switch_rice_live(selected, expected_active=active_live),
-                        lambda _res: (self._state(f"Switched live to {selected}"),
-                                      self.show_page("wallpaper")))
+                        lambda _res, target=selected: (self._state(f"Switched live to {target}"),
+                                                       self._reopen_settings_for_live_rice(target)))
 
                 live_btn = self.Gtk.Button(label=_("Switch now (live)"))
                 live_btn.get_style_context().add_class("suggested-action")
