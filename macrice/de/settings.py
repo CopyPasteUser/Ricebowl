@@ -5570,6 +5570,40 @@ class RiceSpiceWindow:
             lambda result: self._state(str(result) if isinstance(result, Exception) else "Opening clipboard history")))
         self._meridian_row(card, "Shortcut", open_button, subtitle="Shift + Super + V opens the history.")
 
+        from . import keyboard_layout
+        mod_card = self._meridian_card("Modifier Keys")
+        current_mods = set(keyboard_layout.load_modifier_options())
+        swap_check = self.Gtk.CheckButton(label=_("Swap Ctrl and Super"))
+        swap_check.set_active("ctrl:swap_lwin_lctl" in current_mods)
+        caps_combo = self.Gtk.ComboBoxText()
+        caps_options = [("", _("Default")), ("caps:ctrl_modifier", "Ctrl"), ("caps:escape", "Escape")]
+        for _opt, label in caps_options:
+            caps_combo.append_text(label)
+        active_caps = next(
+            (i for i, (opt, _l) in enumerate(caps_options) if opt and opt in current_mods),
+            0,
+        )
+        caps_combo.set_active(active_caps)
+
+        def save_modifiers(*_args) -> None:
+            chosen = []
+            if swap_check.get_active():
+                chosen.append("ctrl:swap_lwin_lctl")
+            caps_idx = max(0, caps_combo.get_active())
+            if caps_options[caps_idx][0]:
+                chosen.append(caps_options[caps_idx][0])
+
+            def work():
+                keyboard_layout.save_modifier_options(chosen)
+                return "saved"
+
+            self._background(work, lambda _r: self._state("Modifier keys saved"))
+
+        swap_check.connect("toggled", save_modifiers)
+        caps_combo.connect("changed", save_modifiers)
+        self._meridian_row(mod_card, "Ctrl / Super", swap_check)
+        self._meridian_row(mod_card, "Caps Lock", caps_combo)
+
     def _meridian_custom_shortcuts(self) -> None:
         """Your own key combinations that start a program (validated, applied live)."""
         card = self._meridian_card("Custom Shortcuts")
@@ -5885,7 +5919,7 @@ class RiceSpiceWindow:
             mode = state["mode"]
 
             def work():
-                wallpaper_prefs.save(path, mode)
+                wallpaper_prefs.save(path, mode, dynamic=dyn_check.get_active())
                 if os.environ.get("RICEBOWL_DE_LIVE") == "1":
                     try:
                         return ("applied-live" if live.request("reload-wallpaper").get("ok")
@@ -5900,6 +5934,10 @@ class RiceSpiceWindow:
 
         card.pack_start(preview, False, False, 6)
         card.pack_start(name_label, False, False, 0)
+        dyn_check = self.Gtk.CheckButton(label=_("Automatic light/dark wallpaper"))
+        dyn_check.set_active(bool((wallpaper_prefs.load() or {}).get("dynamic", False)))
+        dyn_check.connect("toggled", lambda _w: apply(False))
+        card.pack_start(dyn_check, False, False, 4)
         flow = self.Gtk.FlowBox()
         flow.set_selection_mode(self.Gtk.SelectionMode.SINGLE)
         flow.set_max_children_per_line(6)

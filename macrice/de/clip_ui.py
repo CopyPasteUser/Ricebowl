@@ -110,6 +110,31 @@ def restore_row(row: ClipRow, snapshot: ClipSnapshot) -> None:
                  session_id=snapshot.session_id)
 
 
+def _apply_meridian_css(Gtk, window) -> None:
+    try:
+        import os
+        from . import meridian_appearance, recipes
+        dark = meridian_appearance.prefers_dark(recipes.load("meridian"), os.environ)
+        bg = "#1e232b" if dark else "#f5f7fa"
+        fg = "#eef2f7" if dark else "#1c222b"
+        entry_bg = "#2a313d" if dark else "#ffffff"
+        border = "#3c4657" if dark else "#cfd7e2"
+        css = (
+            f"window {{ background-color: {bg}; color: {fg}; }}\n"
+            f"entry {{ background-color: {entry_bg}; color: {fg}; border-radius: 10px; border: 1px solid {border}; padding: 6px 10px; }}\n"
+            f"button {{ border-radius: 8px; padding: 5px 12px; }}\n"
+        ).encode("utf-8")
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css)
+        screen = window.get_screen()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+    except Exception:
+        pass
+
+
 class RiceClipWindow:
     def __init__(self, Gtk, GLib):
         self.Gtk, self.GLib = Gtk, GLib
@@ -126,6 +151,8 @@ class RiceClipWindow:
         self.window.set_default_size(700, 480)
         self.window.set_size_request(430, 300)
         self.window.connect("destroy", self._close)
+        self.window.connect("key-press-event", self._on_key_press)
+        _apply_meridian_css(Gtk, self.window)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
         root.set_border_width(14)
         self.window.add(root)
@@ -196,6 +223,12 @@ class RiceClipWindow:
         self.window.show_all()
         self._start_events()
         self.refresh()
+
+    def _on_key_press(self, _window, event):
+        if event.keyval == 0xFF1B:  # Escape
+            self.window.destroy()
+            return True
+        return False
 
     def _close(self, _window):
         self.closed = True

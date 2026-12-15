@@ -27,8 +27,91 @@ TONE_LABELS = ("Default", "Light", "Medium-light", "Medium", "Medium-dark", "Dar
 RECENT = -1  # pseudo category for the recent list
 TAB_ICONS = ("\U0001F600", "\U0001F43B", "\U0001F34E", "\u26bd", "\U0001F697", "\U0001F4A1", "\u2764")
 _VS16 = "️"
+EXTRA_SEQUENCES: tuple[tuple[str, str, int, bool], ...] = (
+    ("🇩🇪", "flag germany deutschland", 4, False),
+    ("🇦🇹", "flag austria oesterreich", 4, False),
+    ("🇨🇭", "flag switzerland schweiz", 4, False),
+    ("🇪🇺", "flag european union europa", 4, False),
+    ("🇺🇸", "flag united states usa", 4, False),
+    ("🇬🇧", "flag united kingdom uk", 4, False),
+    ("🇫🇷", "flag france frankreich", 4, False),
+    ("🇯🇵", "flag japan", 4, False),
+    ("🏳️\u200d🌈", "rainbow flag pride", 4, False),
+    ("❤️\u200d🔥", "heart on fire", 6, False),
+    ("👨\u200d👩\u200d👧\u200d👦", "family parents child", 0, False),
+    ("🤷\u200d♂️", "man shrugging", 0, True),
+    ("🤷\u200d♀️", "woman shrugging", 0, True),
+    ("🤦\u200d♂️", "man facepalming", 0, True),
+    ("🤦\u200d♀️", "woman facepalming", 0, True),
+    ("👨\u200d💻", "man technologist developer", 0, True),
+    ("👩\u200d💻", "woman technologist developer", 0, True),
+)
+_ALL_EMOJI = emoji_data.EMOJI + EXTRA_SEQUENCES
 _BY_BASE = {text.replace(_VS16, ""): (text, name, cat, tone)
-            for text, name, cat, tone in emoji_data.EMOJI}
+            for text, name, cat, tone in _ALL_EMOJI}
+
+GERMAN_ALIASES: dict[str, tuple[str, ...]] = {
+    "lachen": ("laugh", "tears of joy", "grinning"),
+    "lächeln": ("smil",),
+    "herz": ("heart",),
+    "liebe": ("heart", "love"),
+    "daumen": ("thumbs",),
+    "feuer": ("fire",),
+    "stern": ("star",),
+    "sonne": ("sun",),
+    "mond": ("moon",),
+    "regen": ("rain", "cloud"),
+    "schnee": ("snow",),
+    "kaffee": ("coffee",),
+    "bier": ("beer",),
+    "pizza": ("pizza",),
+    "kuchen": ("cake",),
+    "auto": ("automobile", "car"),
+    "flugzeug": ("airplane",),
+    "haus": ("house",),
+    "baum": ("tree",),
+    "blume": ("blossom", "flower"),
+    "hund": ("dog",),
+    "katze": ("cat",),
+    "musik": ("music", "note"),
+    "buch": ("book",),
+    "telefon": ("phone",),
+    "computer": ("computer", "laptop"),
+    "uhr": ("clock", "watch"),
+    "geld": ("money", "dollar"),
+    "geschenk": ("gift",),
+    "party": ("party", "confetti"),
+    "weinen": ("crying",),
+    "traurig": ("sad", "disappointed", "crying"),
+    "wütend": ("angry",),
+    "kuss": ("kiss",),
+    "danke": ("folded hands",),
+    "ok": ("ok",),
+    "haken": ("check",),
+    "kreuz": ("cross",),
+    "warnung": ("warning",),
+    "blitz": ("high voltage", "lightning"),
+    "erde": ("globe", "earth"),
+    "flagge": ("flag",),
+    "deutschland": ("germany",),
+    "österreich": ("austria",),
+    "schweiz": ("switzerland",),
+    "europa": ("european",),
+    "familie": ("family",),
+    "schulterzucken": ("shrugging",),
+    "facepalm": ("facepalm",),
+    "entwickler": ("technologist", "developer"),
+    "müde": ("tired", "sleepy"),
+    "schlafen": ("sleeping",),
+    "krank": ("sick", "thermometer", "mask"),
+    "geist": ("ghost",),
+    "roboter": ("robot",),
+    "rakete": ("rocket",),
+    "idee": ("light bulb",),
+    "glühbirne": ("light bulb",),
+    "schloss": ("lock",),
+    "schlüssel": ("key",),
+}
 
 
 def _base(text: str) -> str:
@@ -51,17 +134,49 @@ def lookup(text: str) -> tuple[str, str, int, bool] | None:
     return _BY_BASE.get(stripped)
 
 
+def _word_matches(word: str, name: str) -> bool:
+    if word in name or (word.endswith("e") and word[:-1] + "ing" in name):
+        return True
+    for key, targets in GERMAN_ALIASES.items():
+        if key == word or (len(word) >= 3 and key.startswith(word)):
+            if any(t in name for t in targets):
+                return True
+    return False
+
+
+def _apply_meridian_css(Gtk, window) -> None:
+    try:
+        from . import meridian_appearance, recipes
+        dark = meridian_appearance.prefers_dark(recipes.load("meridian"), os.environ)
+        bg = "#1e232b" if dark else "#f5f7fa"
+        fg = "#eef2f7" if dark else "#1c222b"
+        entry_bg = "#2a313d" if dark else "#ffffff"
+        border = "#3c4657" if dark else "#cfd7e2"
+        css = (
+            f"window {{ background-color: {bg}; color: {fg}; }}\n"
+            f"entry {{ background-color: {entry_bg}; color: {fg}; border-radius: 10px; border: 1px solid {border}; padding: 6px 10px; }}\n"
+            f"button {{ border-radius: 8px; padding: 4px 8px; }}\n"
+        ).encode("utf-8")
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css)
+        screen = window.get_screen()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+    except Exception:
+        pass
+
+
 def search(query: str, category: int | None = None) -> list[tuple[str, str, int, bool]]:
-    """Rows whose English name contains every word of ``query`` (all if empty)."""
+    """Rows whose English name (or German alias) matches every word of ``query``."""
     words = query.lower().split()
     rows = []
-    for row in emoji_data.EMOJI:
+    for row in _ALL_EMOJI:
         if category is not None and row[2] != category:
             continue
         name = row[1]
-        # "smile" should also find "smiling"; no other stemming.
-        if all(word in name or (word.endswith("e") and word[:-1] + "ing" in name)
-               for word in words):
+        if all(_word_matches(word, name) for word in words):
             rows.append(row)
             if category is None and words and len(rows) >= SEARCH_MAX:
                 break
@@ -147,13 +262,14 @@ class EmojiWindow:
         self.window.set_size_request(340, 320)
         self.window.connect("destroy", lambda _w: Gtk.main_quit())
         self.window.connect("key-press-event", self._key)
+        _apply_meridian_css(Gtk, self.window)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         root.set_border_width(10)
         self.window.add(root)
 
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.search_entry = Gtk.SearchEntry()
-        self.search_entry.set_placeholder_text(self._("Search emoji by English name"))
+        self.search_entry.set_placeholder_text(self._("Search emoji (English / Deutsch)"))
         self.search_entry.get_accessible().set_name(self._("Search emoji"))
         self.search_entry.connect("search-changed", lambda _e: self._fill())
         self.search_entry.connect("activate", lambda _e: self._pick_first())
