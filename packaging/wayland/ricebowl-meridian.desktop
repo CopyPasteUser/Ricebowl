@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=RiceBowl Meridian
+Comment=Meridian (macOS-inspired) Wayland desktop on labwc
+Exec=/usr/bin/ricebowl-wayland-session --native --recipe meridian
+TryExec=/usr/bin/riceplate-native
+Type=Application
+DesktopNames=RiceBowl;labwc;wlroots;

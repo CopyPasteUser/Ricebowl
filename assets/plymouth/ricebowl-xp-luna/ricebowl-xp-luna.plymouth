@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=RiceBowl XP Luna
+Description=Original animated XP Luna boot splash for RiceBowl
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/ricebowl-xp-luna
+ScriptFile=/usr/share/plymouth/themes/ricebowl-xp-luna/ricebowl-xp-luna.script

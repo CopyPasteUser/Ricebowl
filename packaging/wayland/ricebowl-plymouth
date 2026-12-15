@@ -13,21 +13,29 @@
 # kernel command line in GRUB, then run "sudo ricebowl-plymouth disable".
 set -eu
 
-NAME=ricebowl-meridian
+THEME_ARG=meridian
+DRY=0
+action=${1:-status}
+shift || true
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run) DRY=1 ;;
+        meridian|xp-luna) THEME_ARG=$arg ;;
+        *) echo "Usage: $0 status|enable [meridian|xp-luna] [--dry-run]|disable [--dry-run]" >&2; exit 2 ;;
+    esac
+done
+
+NAME="ricebowl-$THEME_ARG"
 SRC=${RICEBOWL_PLYMOUTH_SRC:-/usr/lib/ricebowl-wayland/assets/plymouth/$NAME}
 DEST=/usr/share/plymouth/themes/$NAME
 LINK=/usr/share/plymouth/themes/default.plymouth
 STATE=/var/lib/ricebowl/plymouth-previous
-DRY=0
 
 run() {
     if [ "$DRY" -eq 1 ]; then echo "would run: $*"; else "$@"; fi
 }
 
 current() { readlink -f "$LINK" 2>/dev/null || true; }
-
-action=${1:-status}
-[ "${2:-}" = "--dry-run" ] && DRY=1
 
 case "$action" in
 status)

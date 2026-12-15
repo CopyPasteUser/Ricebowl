@@ -82,6 +82,10 @@ for i in "${!files[@]}"; do
             1:usr/share/xdg-desktop-portal|1:usr/lib|1:usr/lib/systemd|1:usr/lib/systemd/user|\
             1:usr/bin/ricebowl-wayland-session|1:usr/share/wayland-sessions/ricebowl.desktop|\
             1:usr/share/wayland-sessions/ricebowl-native.desktop|\
+            1:usr/share/wayland-sessions/ricebowl-meridian.desktop|\
+            1:usr/share/wayland-sessions/ricebowl-xp-luna.desktop|\
+            1:usr/share/wayland-sessions/ricebowl-classic.desktop|\
+            1:usr/share/wayland-sessions/ricebowl-chrome.desktop|\
             1:usr/share/xdg-desktop-portal/ricebowl-portals.conf|\
             1:usr/lib/systemd/user/ricebowl-session.target|\
             2:usr|2:usr/bin|2:usr/bin/riceplate-native|\

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=RiceBowl Classic
+Comment=RiceBowl Classic Wayland desktop on labwc
+Exec=/usr/bin/ricebowl-wayland-session --native --recipe classic
+TryExec=/usr/bin/riceplate-native
+Type=Application
+DesktopNames=RiceBowl;labwc;wlroots;
