@@ -2138,6 +2138,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.redraw_launchpad();
             app.redraw_control_center();
             app.redraw_mission_control();
+            app.redraw_meridian_menubar_dropdown();
+            app.redraw_meridian_desktop_menu();
+            app.redraw_notif_drawer();
         }
         if !startup_trimmed && Instant::now() >= startup_trim_at {
             startup_trimmed = true;
@@ -2823,6 +2826,7 @@ struct MeridianMenubarDropdownLayer {
     bar_width: u32,
     bar_mirror: Option<usize>,
     opened_by_hover: bool,
+    fade: anim::Tween,
 }
 
 /// Transparent catcher under the top-bar dropdown: a click anywhere outside the menu (below
@@ -2898,6 +2902,7 @@ struct MeridianNotifDrawerLayer {
     pool: Option<SlotPool>,
     configured: bool,
     state: meridian_notif_center::NotifCenterState,
+    fade: anim::Tween,
 }
 
 struct MeridianDesktopMenuLayer {
@@ -2905,6 +2910,7 @@ struct MeridianDesktopMenuLayer {
     pool: Option<SlotPool>,
     configured: bool,
     state: meridian_desktop::MeridianDesktopMenuState,
+    fade: anim::Tween,
 }
 
 struct MeridianInfoSheetLayer {
@@ -6844,6 +6850,11 @@ impl RicePlate {
             bar_width,
             bar_mirror: mirror_index,
             opened_by_hover: false,
+            fade: anim::Tween::new(
+                Instant::now(),
+                anim::FADE_IN,
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.menubar_dropdown_focused = false;
         self.menubar_focused_menu = Some(kind);
@@ -6951,6 +6962,7 @@ impl RicePlate {
                 &self.recipe,
             );
         });
+        anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -8213,6 +8225,18 @@ impl RicePlate {
                 .mission_control
                 .as_ref()
                 .is_some_and(|l| l.fade.active(now))
+            || self
+                .menubar_dropdown
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            || self
+                .meridian_desktop_menu
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            || self
+                .notif_drawer
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
     }
 
     fn close_launchpad(&mut self) {
@@ -8355,6 +8379,11 @@ impl RicePlate {
             pool: None,
             configured: false,
             state,
+            fade: anim::Tween::new(
+                Instant::now(),
+                anim::FADE_IN,
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.notif_drawer_focused = false;
         if let Some(sender) = self.status_sender.clone() {
@@ -8522,6 +8551,11 @@ impl RicePlate {
             pool: None,
             configured: false,
             state,
+            fade: anim::Tween::new(
+                Instant::now(),
+                anim::FADE_IN,
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.meridian_desktop_menu_focused = false;
     }
@@ -8556,6 +8590,7 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_desktop::paint_menu(canvas, &menu.state, &self.recipe);
         });
+        anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -8880,6 +8915,7 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_notif_center::paint(canvas, &drawer.state, &self.recipe);
         });
+        anim::scale_alpha(canvas, drawer.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {

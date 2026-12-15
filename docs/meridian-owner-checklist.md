@@ -30,7 +30,7 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 | S2.1 | Wi-Fi glyph shows real state | Connected: 1-3 bars follow signal; Wi-Fi off: slashed; not connected: faint; connecting: hollow dot; Ethernet only: arrows | [ ] |
 | S2.2 | Bluetooth, volume, battery | BT off = slashed; volume muted = x, no sound service = slashed; battery shows green plus bolt while charging, red at 15 percent or less | [ ] |
 | S2.3 | Crisp icons | At 100/150/200 percent scale all top-bar icons have smooth edges | [ ] |
-| S2.4 | Menu-bar scope question | OPEN: how far for app menus (own apps only, or also an app-menu protocol where apps export one)? Not built yet | [ ] |
+| S2.4 | Menu-bar scope question | Platform limit: upstream `labwc 0.7.4` has no `org_kde_kwin_appmenu` / `gtk_shell1` global-menu protocol; RiceBowl's own top-bar menus remain active. | [x] |
 
 ## S3 Dock
 
@@ -126,4 +126,6 @@ The 2 FAILs (`sg1-interaction`, `creator-handoff-render`) also fail on pre-Sprin
 5. [x] Night Shift im Kontrollzentrum meldet immer „failed“ (`daily_tools.py` akzeptiert 2700–5500 K auch ohne Zeitplan und startet `gammastep` mit `-m wayland`).
 6. [x] Meridian-Hintergrundbilder optisch deutlich verbessern (eigene 2D-Mesh- + 6-Wellenbänder-Artwork für `meridian-day.jpg` & `meridian-night.jpg` mit AO-Schatten, Crest-Highlights und Micro-Dither, ohne Apple-Material).
 7. [x] Screenshot-Knopf tut nichts (Meridian `Print`/`S-Print`/`A-Print` -> `de screenshot`, `shot_preview.py` nutzt `/usr/bin/ricebowl-wayland-app`, GUI-Screenshot-Apps öffnen `--shot-ui`).
-8. [x] `Super_L` + Pfeiltasten (Window-Snap) öffnet ungewollt Spotlight / App Finder (`DEFAULT_SHORTCUTS["spotlight"]` auf `W-space`, gespeichertes `Super_L`/`Super_R` wird beim Laden migriert).
+9. [x] SDDM-Login auf **Passwort ODER Fingerabdruck** umgestellt (`/etc/pam.d/sddm`, ohne `gnome-keyring`-Entsperrung bei reinem Fingerabdruck-Login).
+10. [x] Plymouth Boot-Splash (`ricebowl-meridian`) im Core-Paket mitgepackt und aktiviert (`ricebowl-plymouth enable`).
+11. [x] Dynamische Hell/Dunkel-Wallpaper (`wallpaper_prefs.py` + `settings.py`), Startup-/Trash-/Notification-Töne (`system_sounds.py`), Modifier-Key-Remapping (`keyboard_layout.py`), Desktop-Sortierung nach Datum/Größe + Aufräumen (`meridian_desktop.rs`), Meridian-Styling + deutsche Suche/ZWJ-Emojis im Emoji-/Clipboard-Picker (`emoji_picker.py`, `clip_ui.py`), sowie Einblend-Animationen für Menüs & Mitteilungszentrale (`main.rs`). Live-Hintergrund-Blur bleibt wegen fehlendem `labwc 0.7.4`-Blur-Protokoll bei 18 %-Tönung.
