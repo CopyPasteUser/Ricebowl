@@ -3099,19 +3099,28 @@ class RiceSpiceWindow:
             else:
                 combos[key] = (combo, options)
             self.content.pack_start(combo, False, False, 0)
-        self._text("Applies from the next RiceBowl login. Timeouts for plugged in or on "
-                   "battery are chosen by the power source when you log in. Locking is "
-                   "also done before every stand by.", css="ricespice-note")
+        self._text("Idle timeouts apply immediately in the live session. Lid and power-button "
+                   "inhibitors apply from the next RiceBowl login. Locking is also done before every stand by.",
+                   css="ricespice-note")
 
         def apply():
             changes = {}
             for key, (combo, options) in combos.items():
                 chosen = combo.get_active_id()
                 changes[key] = int(chosen) if key.endswith("_s") else chosen
-            self._background(lambda: energy_policy.save(changes),
-                             lambda _saved: self.show_page("power"))
 
-        commit = self._button("Save power options for next login", apply, primary=True,
+            def save_and_reload():
+                saved = energy_policy.save(changes)
+                try:
+                    live.request("reload-energy")
+                except Exception:
+                    pass
+                return saved
+
+            self._background(save_and_reload,
+                             lambda _saved: self.show_page("battery" if self.meridian else "power"))
+
+        commit = self._button("Save & apply power options", apply, primary=True,
                               sheet="footer")
         self._luna_sheet_commit(commit, [combo for combo, _options in combos.values()])
 
@@ -4803,6 +4812,30 @@ class RiceSpiceWindow:
 
         self._button("Suspend computer…", confirm)
 
+    def _meridian_renderer_card(self) -> None:
+        from . import renderer_prefs
+        card = self._meridian_card("Graphics & Memory Mode")
+        current = renderer_prefs.load().get("mode", "auto")
+        combo = self.Gtk.ComboBoxText()
+        combo.get_accessible().set_name(_("Graphics & Memory Mode"))
+        combo.append("auto", _("Auto (GPU — smooth, Nvidia & Gaming)"))
+        combo.append("low-ram", _("Low-RAM (CPU pixman — lowest RAM)"))
+        combo.set_active_id(current if current in ("auto", "low-ram") else "auto")
+
+        def changed(widget):
+            chosen = widget.get_active_id()
+            if chosen:
+                renderer_prefs.save(chosen)
+                self._state("Graphics mode saved (applies on next login)")
+
+        combo.connect("changed", changed)
+        self._meridian_row(
+            card,
+            "Compositor renderer",
+            combo,
+            subtitle="GPU mode enables smooth animations, Nvidia & Steam/Wine. Low-RAM saves ~40-60 MB RAM. Applies on next login.",
+        )
+
     def _meridian_battery(self) -> None:
         """Big Sur style Battery pane: level card first, then power mode, timers, lock/suspend."""
         self._button("Refresh power state", lambda: self.show_page("battery"), sheet="above")
@@ -4860,6 +4893,7 @@ class RiceSpiceWindow:
             self._show_content()
 
         self._background(backend.power_snapshot, present)
+        self._meridian_renderer_card()
         self._energy_policy()
         actions = self._meridian_card("Lock or stand by now")
         lock_btn = self.Gtk.Button(label=_("Lock Screen"))
@@ -6079,16 +6113,20 @@ class RiceSpiceWindow:
         card = self._meridian_card("Screen Lock")
         screen_off = 0
         suspend_s = 0
+        battery_suspend_s = 0
         try:
             policy, _note = energy_policy.load()
             screen_off = policy.get("screen_off_s", 0)
             suspend_s = policy.get("suspend_idle_s", 0)
+            battery_suspend_s = policy.get("battery_suspend_idle_s", 0)
         except Exception as exc:  # noqa: BLE001
             self._state(f"Lock screen policy unavailable: {exc}")
         val_off = self.Gtk.Label(label=self._meridian_duration(screen_off))
         val_off.get_style_context().add_class("meridian-row-value")
         self._meridian_row(card, "Display sleep timeout", val_off)
-        val_sus = self.Gtk.Label(label=self._meridian_duration(suspend_s))
+        val_sus = self.Gtk.Label(
+            label=f"{self._meridian_duration(suspend_s)} (AC) · {self._meridian_duration(battery_suspend_s)} (Battery)"
+        )
         val_sus.get_style_context().add_class("meridian-row-value")
         self._meridian_row(card, "Idle suspend timeout", val_sus)
         btn_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)

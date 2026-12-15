@@ -295,7 +295,7 @@ pub(crate) fn parse_live_request(raw: &[u8]) -> Result<LiveRequest, (&'static st
         .map_err(|_| ("invalid_live_request", "Malformed live request"))?;
     if !matches!(
         req.action.as_str(),
-        "status" | "apply" | "restore" | "refresh-outputs" | "reload-wallpaper"
+        "status" | "apply" | "restore" | "refresh-outputs" | "reload-wallpaper" | "reload-energy"
     ) {
         return Err(("invalid_live_request", "Unsupported live request"));
     }
@@ -619,6 +619,36 @@ impl SupervisorState {
                 return st;
             }
             return serde_json::json!({"version": LIVE_VERSION, "ok": false, "error": {"code": "component_unavailable", "message": "Waybar output refresh not active"}});
+        }
+        if req.action == "reload-energy" {
+            match self.run_helper(&["--sup-op", "reload-energy"], None) {
+                Ok(res) => {
+                    let Ok(spec) = serde_json::from_value::<CommandSpec>(res["idle_guard"].clone())
+                    else {
+                        return serde_json::json!({"version": LIVE_VERSION, "ok": false, "error": {"code": "component_failed", "message": "Invalid energy idle command"}});
+                    };
+                    match spawn_spec(&spec) {
+                        Ok(mut new_guard) => {
+                            thread::sleep(Duration::from_millis(50));
+                            if new_guard.try_wait().ok().flatten().is_some() {
+                                return serde_json::json!({"version": LIVE_VERSION, "ok": false, "error": {"code": "component_failed", "message": "Idle watcher exited immediately"}});
+                            }
+                            if let Some(mut old) = self.idle_guard.replace(new_guard) {
+                                stop_process(&mut old);
+                            }
+                            let mut st = self.status_json();
+                            st["changed"] = Value::Bool(true);
+                            return st;
+                        }
+                        Err(e) => {
+                            return serde_json::json!({"version": LIVE_VERSION, "ok": false, "error": {"code": "component_failed", "message": e}});
+                        }
+                    }
+                }
+                Err((code, msg)) => {
+                    return serde_json::json!({"version": LIVE_VERSION, "ok": false, "error": {"code": code, "message": msg}});
+                }
+            }
         }
         if req.action == "reload-wallpaper" {
             let active = self

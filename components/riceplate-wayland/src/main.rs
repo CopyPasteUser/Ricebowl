@@ -2895,6 +2895,9 @@ struct MeridianLaunchpadLayer {
     /// Page last painted, and the page-turn slide in flight (previous page, direction, tween).
     shown_page: usize,
     page_slide: Option<(usize, i8, anim::Tween)>,
+    cached_key: Option<(usize, Option<usize>, String, u32, u32, u32)>,
+    cached_pixels: Vec<u8>,
+    slide_from_pixels: Option<(usize, Vec<u8>)>,
 }
 
 struct MeridianNotifDrawerLayer {
@@ -6606,6 +6609,22 @@ impl RicePlate {
                     }
                 }
             }
+            MenuAction::AddToDesktop(path) => {
+                if let (Some(desktop_dir), Some(file_name)) =
+                    (self.file_desktop.as_deref(), path.file_name())
+                {
+                    if let Ok(meta) = std::fs::symlink_metadata(&path) {
+                        if meta.is_file() && meta.len() <= 65_536 {
+                            let dest = desktop_dir.join(file_name);
+                            if !dest.exists() {
+                                if let Ok(bytes) = std::fs::read(&path) {
+                                    let _ = std::fs::write(&dest, bytes);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             MenuAction::QuitApp(indices) => {
                 for index in indices {
                     if let Some(task) = self.tasks.get(index) {
@@ -8200,6 +8219,9 @@ impl RicePlate {
             configured: false,
             shown_page: state.page,
             page_slide: None,
+            cached_key: None,
+            cached_pixels: Vec::new(),
+            slide_from_pixels: None,
             state,
             fade: anim::Tween::new(
                 Instant::now(),
@@ -8266,14 +8288,37 @@ impl RicePlate {
         ) else {
             return;
         };
+        let key = (
+            lp.state.page,
+            lp.state.hovered,
+            lp.state.query.clone(),
+            plan.buffer.0,
+            plan.buffer.1,
+            plan.scale120,
+        );
         let flipped = (lp.state.page != lp.shown_page).then(|| {
             let dir = if lp.state.page > lp.shown_page { 1 } else { -1 };
             (lp.shown_page, dir)
         });
+        if flipped.is_some() && lp.cached_pixels.len() == canvas.len() {
+            lp.slide_from_pixels = Some((lp.shown_page, lp.cached_pixels.clone()));
+        }
         lp.shown_page = lp.state.page;
-        raster::with_paint_scale(plan.scale120, || {
-            meridian_spotlight::paint_launchpad(canvas, &lp.state, &self.dock_apps, &self.recipe);
-        });
+        if lp.cached_key.as_ref() != Some(&key) || lp.cached_pixels.len() != canvas.len() {
+            raster::with_paint_scale(plan.scale120, || {
+                meridian_spotlight::paint_launchpad(
+                    canvas,
+                    &lp.state,
+                    &self.dock_apps,
+                    &self.recipe,
+                );
+            });
+            lp.cached_pixels.resize(canvas.len(), 0);
+            lp.cached_pixels.copy_from_slice(canvas);
+            lp.cached_key = Some(key);
+        } else {
+            canvas.copy_from_slice(&lp.cached_pixels);
+        }
         // The first visit of a page loads its icons (slow); time the slide from after that
         // paint so the turn is not already over when it is shown.
         let now = Instant::now();
@@ -8287,19 +8332,36 @@ impl RicePlate {
         if let Some((from, dir, tween)) = lp.page_slide {
             if tween.progress(now) >= 1.0 {
                 lp.page_slide = None;
+                lp.slide_from_pixels = None;
             } else {
-                let mut old_state = lp.state.clone();
-                old_state.page = from;
-                old_state.hovered = None;
-                let mut old = vec![0_u8; canvas.len()];
-                raster::with_paint_scale(plan.scale120, || {
-                    meridian_spotlight::paint_launchpad(
-                        &mut old,
-                        &old_state,
-                        &self.dock_apps,
-                        &self.recipe,
-                    );
-                });
+                let old_buf = if let Some((cached_from, ref pixels)) = lp.slide_from_pixels {
+                    if cached_from == from && pixels.len() == canvas.len() {
+                        pixels.as_slice()
+                    } else {
+                        &[]
+                    }
+                } else {
+                    &[]
+                };
+                let mut fallback_old = Vec::new();
+                let old_slice = if !old_buf.is_empty() {
+                    old_buf
+                } else {
+                    let mut old_state = lp.state.clone();
+                    old_state.page = from;
+                    old_state.hovered = None;
+                    fallback_old.resize(canvas.len(), 0);
+                    raster::with_paint_scale(plan.scale120, || {
+                        meridian_spotlight::paint_launchpad(
+                            &mut fallback_old,
+                            &old_state,
+                            &self.dock_apps,
+                            &self.recipe,
+                        );
+                    });
+                    lp.slide_from_pixels = Some((from, fallback_old.clone()));
+                    fallback_old.as_slice()
+                };
                 let ratio = plan.buffer.0 as f32 / width.max(1) as f32;
                 let band = (
                     (84.0 * ratio) as usize,
@@ -8307,7 +8369,7 @@ impl RicePlate {
                 );
                 anim::slide_pages(
                     canvas,
-                    &old,
+                    old_slice,
                     plan.buffer.0 as usize,
                     plan.buffer.1 as usize,
                     band,
@@ -22768,6 +22830,10 @@ fn paint_icon(
         "trash" => ui_language::t("Bin"),
         "computer" => "PC",
         "documents" => ui_language::t("Docs"),
+        "files" => ui_language::t("Home"),
+        "downloads" => "DL",
+        "pictures" => ui_language::t("Pictures"),
+        "music" => ui_language::t("Music"),
         "network" => ui_language::t("Net"),
         "internet" => ui_language::t("Internet"),
         _ => return,
@@ -22779,6 +22845,43 @@ fn paint_icon(
         // Transparent 48px artwork sits in the existing, keyboard-reachable
         // 104x88 desktop icon surface. Wayland focus/label stay unchanged.
         style_art::paint_icon(canvas, width, pixels, 28, 4);
+    } else if matches!(
+        icon.action.as_str(),
+        "files" | "downloads" | "pictures" | "music"
+    ) {
+        // Original Meridian folder/media silhouettes.
+        fill_rounded_rect(canvas, width, height, 28, 10, 28, 12, 4, 0xff2b_7bd8);
+        fill_rounded_rect(canvas, width, height, 26, 16, 52, 34, 6, 0xff46_99f2);
+        fill_rounded_rect(canvas, width, height, 26, 19, 52, 31, 6, 0xff67_b4ff);
+        match icon.action.as_str() {
+            "files" => {
+                // Small house emblem.
+                fill_rect(canvas, width, height, 45, 29, 14, 12, 0xffe8_f4ff);
+                fill_rect(canvas, width, height, 43, 27, 18, 3, 0xffe8_f4ff);
+                fill_rect(canvas, width, height, 50, 34, 4, 7, 0xff2b_7bd8);
+            }
+            "downloads" => {
+                // Downward arrow emblem.
+                fill_rect(canvas, width, height, 50, 24, 4, 12, 0xffe8_f4ff);
+                fill_rect(canvas, width, height, 45, 34, 14, 3, 0xffe8_f4ff);
+                fill_rect(canvas, width, height, 48, 37, 8, 3, 0xffe8_f4ff);
+            }
+            "pictures" => {
+                // Photo frame emblem.
+                fill_rounded_rect(canvas, width, height, 41, 25, 22, 16, 2, 0xffe8_f4ff);
+                fill_rect(canvas, width, height, 44, 28, 16, 10, 0xff2b_7bd8);
+                fill_rect(canvas, width, height, 54, 29, 4, 4, 0xffff_df7a);
+            }
+            "music" => {
+                // Musical note emblem.
+                fill_rect(canvas, width, height, 46, 25, 3, 14, 0xffe8_f4ff);
+                fill_rect(canvas, width, height, 55, 23, 3, 14, 0xffe8_f4ff);
+                fill_rect(canvas, width, height, 46, 23, 12, 3, 0xffe8_f4ff);
+                fill_rounded_rect(canvas, width, height, 42, 36, 7, 5, 2, 0xffe8_f4ff);
+                fill_rounded_rect(canvas, width, height, 51, 34, 7, 5, 2, 0xffe8_f4ff);
+            }
+            _ => {}
+        }
     } else if matches!(
         icon.action.as_str(),
         "computer" | "documents" | "network" | "internet"
@@ -22880,7 +22983,14 @@ fn paint_icon(
         && !native_bin
         && !matches!(
             icon.action.as_str(),
-            "computer" | "documents" | "network" | "internet"
+            "computer"
+                | "documents"
+                | "network"
+                | "internet"
+                | "files"
+                | "downloads"
+                | "pictures"
+                | "music"
         )
     {
         draw_rice_text(
@@ -23068,7 +23178,14 @@ fn paint_file_icon(
     };
     if style.has(Feature::MeridianDesktop) {
         // Big Sur flavoured, caption-free artwork (original shapes).
-        if entry.kind == desktop_layout::inventory::Kind::Directory {
+        if entry.kind == desktop_layout::inventory::Kind::DesktopFile
+            && paint_launcher_icon(canvas, w, entry)
+        {
+            // Real installed app icon painted.
+        } else if entry.kind == desktop_layout::inventory::Kind::DesktopFile {
+            fill_rounded_rect(canvas, w, h, 28, 8, 48, 44, 10, 0xff2b_7bd8);
+            fill_rounded_rect(canvas, w, h, 34, 14, 36, 32, 6, 0xffe8_f4ff);
+        } else if entry.kind == desktop_layout::inventory::Kind::Directory {
             fill_rounded_rect(canvas, w, h, 28, 9, 30, 14, 4, 0xffd9_a43a);
             fill_rounded_rect(canvas, w, h, 26, 16, 52, 35, 6, 0xffe9_b23f);
             fill_rounded_rect(canvas, w, h, 26, 19, 52, 32, 6, 0xfff5_c95c);

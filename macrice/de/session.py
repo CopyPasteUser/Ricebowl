@@ -569,9 +569,8 @@ def start(
     except (OSError, riceprofile.ProfileError, ValueError):
         _cleanup_labwc_config(env)
         raise
-    renderer = env.get("RICEBOWL_LABWC_RENDERER", "").strip()
-    if renderer and renderer != "auto":
-        env["WLR_RENDERER"] = renderer
+    from . import renderer_prefs
+    env = renderer_prefs.resolve_env(env)
     try:
         execute(labwc, [labwc, "--config-dir", str(config), "--startup", session_command], env)
     except OSError:

@@ -127,6 +127,39 @@ def wallpaper_command(
     return None
 
 
+def _idle_guard_spec(which: Callable[[str], str | None], env: Mapping[str, str]) -> tuple[dict[str, Any] | None, list[str]]:
+    """Build the swayidle CommandSpec and energy notices for the current policy."""
+    from . import energy_policy, session
+
+    idle = which("swayidle")
+    locker = which("swaylock")
+    if not idle or not locker:
+        return None, []
+    lock_cmd = f"{sys.executable} {session.project_root() / 'launcher.py'} de lock"
+    policy, policy_problem = energy_policy.load()
+    energy_notices = [policy_problem] if policy_problem else []
+    energy_args, more = energy_policy.idle_arguments(
+        policy,
+        wlopm=which("wlopm"),
+        suspend_command=f"{sys.executable} {session.project_root() / 'launcher.py'} de power --action suspend",
+        lock_command=lock_cmd,
+        battery=energy_policy.on_battery(),
+    )
+    energy_notices += more
+    spec = {
+        "argv": [idle, "-w", *energy_args, "before-sleep", lock_cmd, "lock", lock_cmd],
+        "env": {},
+    }
+    return spec, energy_notices
+
+
+def _reload_energy(env: Mapping[str, str]) -> int:
+    spec, notices = _idle_guard_spec(shutil.which, env)
+    if spec is None:
+        return _err("component_unavailable", "swayidle or swaylock is not installed")
+    return _ok({"idle_guard": spec, "notices": notices})
+
+
 def _reload_wallpaper(active: str, env: Mapping[str, str]) -> int:
     from . import meridian_appearance, recipes, session, wallpaper_prefs, wallpaper_tint
     recipe = recipes.load(active or "classic")
@@ -501,28 +534,10 @@ def plan_and_handover(
 
     idle_spec = None
     energy_notices: list[str] = []
-    policy: dict[str, Any] = {}
     if not nested:
-        idle = which("swayidle")
-        locker = which("swaylock")
-        if not idle or not locker:
+        idle_spec, energy_notices = _idle_guard_spec(which, env)
+        if idle_spec is None:
             return
-        lock_cmd = f"{sys.executable} {session.project_root() / 'launcher.py'} de lock"
-        policy, policy_problem = energy_policy.load()
-        if policy_problem:
-            energy_notices.append(policy_problem)
-        energy_args, more = energy_policy.idle_arguments(
-            policy,
-            wlopm=which("wlopm"),
-            suspend_command=f"{sys.executable} {session.project_root() / 'launcher.py'} de power --action suspend",
-            lock_command=lock_cmd,
-            battery=energy_policy.on_battery(),
-        )
-        energy_notices += more
-        idle_spec = {
-            "argv": [idle, "-w", *energy_args, "before-sleep", lock_cmd, "lock", lock_cmd],
-            "env": {},
-        }
 
     acc_spec = None
     if not nested and window_chrome.uses_meridian_theme(recipe):
@@ -713,6 +728,8 @@ def helper_main(
         return _err("invalid_live_request", "Missing supervisor-helper subcommand")
     if op == "reload-wallpaper":
         return _reload_wallpaper(active or "classic", env)
+    if op == "reload-energy":
+        return _reload_energy(env)
     if op == "live-prepare":
         req = json.loads(sys.stdin.read() or "{}")
         return _live_prepare(req, env)

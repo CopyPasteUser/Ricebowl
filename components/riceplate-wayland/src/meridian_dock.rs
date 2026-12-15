@@ -1039,6 +1039,7 @@ pub enum MenuAction {
     KeepInDock(String),
     RemoveFromDock(String),
     ShowInFileManager(PathBuf),
+    AddToDesktop(PathBuf),
     QuitApp(Vec<usize>),
     OpenTrash,
     ToggleAutoHide,
@@ -1096,6 +1097,12 @@ pub fn app_menu_rows(app: &DockApp) -> Vec<MenuRow> {
             action: MenuAction::ShowInFileManager(path.clone()),
             checked: false,
             separator_before: need_sep,
+        });
+        rows.push(MenuRow {
+            label: ui_language::t("Add to Desktop").to_owned(),
+            action: MenuAction::AddToDesktop(path.clone()),
+            checked: false,
+            separator_before: false,
         });
         need_sep = false;
     }
