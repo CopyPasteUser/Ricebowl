@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=RiceBowl Meridian
+Description=Big-Sur-inspired translucent login screen for RiceBowl Meridian
+Author=RiceBowl
+Copyright=(c) 2026 RiceBowl
+License=MIT
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=ricebowl-meridian
+Theme-API=2.0
