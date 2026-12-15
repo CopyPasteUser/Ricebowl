@@ -33,6 +33,12 @@ pub enum Language {
     #[default]
     English,
     German,
+    French,
+    Spanish,
+    Italian,
+    Portuguese,
+    Dutch,
+    Polish,
 }
 
 impl Language {
@@ -43,6 +49,18 @@ impl Language {
         let language = primary.split(['_', '-', '.', '@']).next().unwrap_or("");
         if language.eq_ignore_ascii_case("de") {
             Self::German
+        } else if language.eq_ignore_ascii_case("fr") {
+            Self::French
+        } else if language.eq_ignore_ascii_case("es") {
+            Self::Spanish
+        } else if language.eq_ignore_ascii_case("it") {
+            Self::Italian
+        } else if language.eq_ignore_ascii_case("pt") {
+            Self::Portuguese
+        } else if language.eq_ignore_ascii_case("nl") {
+            Self::Dutch
+        } else if language.eq_ignore_ascii_case("pl") {
+            Self::Polish
         } else {
             Self::English
         }
@@ -64,15 +82,26 @@ impl Language {
         match self {
             Self::English => english,
             Self::German => german,
+            other => other.tr_static(english).unwrap_or(english),
+        }
+    }
+
+    fn tr_static(self, msgid: &str) -> Option<&'static str> {
+        match self {
+            Self::English => None,
+            Self::German => german_table().get(msgid).copied(),
+            Self::French => french_table().get(msgid).copied(),
+            Self::Spanish => spanish_table().get(msgid).copied(),
+            Self::Italian => italian_table().get(msgid).copied(),
+            Self::Portuguese => portuguese_table().get(msgid).copied(),
+            Self::Dutch => dutch_table().get(msgid).copied(),
+            Self::Polish => polish_table().get(msgid).copied(),
         }
     }
 
     /// The catalog text for an English msgid; unknown text passes through.
-    pub fn tr(self, msgid: &str) -> &str {
-        match self {
-            Self::English => msgid,
-            Self::German => german_table().get(msgid).copied().unwrap_or(msgid),
-        }
+    pub fn tr<'a>(self, msgid: &'a str) -> &'a str {
+        self.tr_static(msgid).unwrap_or(msgid)
     }
 
     /// Translate a template and fill its `{}` / `{name}` holes in order.
@@ -82,13 +111,57 @@ impl Language {
 
     /// Clock tooltip: "Tuesday, December 1, 2026" / "Dienstag, 1. Dezember 2026".
     pub fn long_date(self, date: NaiveDate) -> String {
+        let wd = date.weekday().num_days_from_monday() as usize;
+        let m = date.month0() as usize;
         match self {
             Self::English => date.format("%A, %B %-d, %Y").to_string(),
             Self::German => format!(
                 "{}, {}. {} {}",
-                WEEKDAYS_DE[date.weekday().num_days_from_monday() as usize],
+                WEEKDAYS_DE[wd],
                 date.day(),
-                MONTHS_DE[date.month0() as usize],
+                MONTHS_DE[m],
+                date.year()
+            ),
+            Self::French => format!(
+                "{} {} {} {}",
+                WEEKDAYS_FR[wd],
+                date.day(),
+                MONTHS_FR[m],
+                date.year()
+            ),
+            Self::Spanish => format!(
+                "{}, {} de {} de {}",
+                WEEKDAYS_ES[wd],
+                date.day(),
+                MONTHS_ES[m],
+                date.year()
+            ),
+            Self::Italian => format!(
+                "{} {} {} {}",
+                WEEKDAYS_IT[wd],
+                date.day(),
+                MONTHS_IT[m],
+                date.year()
+            ),
+            Self::Portuguese => format!(
+                "{}, {} de {} de {}",
+                WEEKDAYS_PT[wd],
+                date.day(),
+                MONTHS_PT[m],
+                date.year()
+            ),
+            Self::Dutch => format!(
+                "{} {} {} {}",
+                WEEKDAYS_NL[wd],
+                date.day(),
+                MONTHS_NL[m],
+                date.year()
+            ),
+            Self::Polish => format!(
+                "{}, {} {} {}",
+                WEEKDAYS_PL[wd],
+                date.day(),
+                MONTHS_PL[m],
                 date.year()
             ),
         }
@@ -96,19 +169,24 @@ impl Language {
 
     /// Calendar heading: "December 2026" / "Dezember 2026" (short: "Dec"/"Dez").
     pub fn month_year(self, date: NaiveDate, short: bool) -> String {
+        let m = date.month0() as usize;
         match (self, short) {
             (Self::English, false) => date.format("%B %Y").to_string(),
             (Self::English, true) => date.format("%b %Y").to_string(),
-            (Self::German, false) => {
-                format!("{} {}", MONTHS_DE[date.month0() as usize], date.year())
-            }
-            (Self::German, true) => {
-                format!(
-                    "{} {}",
-                    MONTHS_SHORT_DE[date.month0() as usize],
-                    date.year()
-                )
-            }
+            (Self::German, false) => format!("{} {}", MONTHS_DE[m], date.year()),
+            (Self::German, true) => format!("{} {}", MONTHS_SHORT_DE[m], date.year()),
+            (Self::French, false) => format!("{} {}", MONTHS_FR[m], date.year()),
+            (Self::French, true) => format!("{} {}", MONTHS_SHORT_FR[m], date.year()),
+            (Self::Spanish, false) => format!("{} {}", MONTHS_ES[m], date.year()),
+            (Self::Spanish, true) => format!("{} {}", MONTHS_SHORT_ES[m], date.year()),
+            (Self::Italian, false) => format!("{} {}", MONTHS_IT[m], date.year()),
+            (Self::Italian, true) => format!("{} {}", MONTHS_SHORT_IT[m], date.year()),
+            (Self::Portuguese, false) => format!("{} {}", MONTHS_PT[m], date.year()),
+            (Self::Portuguese, true) => format!("{} {}", MONTHS_SHORT_PT[m], date.year()),
+            (Self::Dutch, false) => format!("{} {}", MONTHS_NL[m], date.year()),
+            (Self::Dutch, true) => format!("{} {}", MONTHS_SHORT_NL[m], date.year()),
+            (Self::Polish, false) => format!("{} {}", MONTHS_PL[m], date.year()),
+            (Self::Polish, true) => format!("{} {}", MONTHS_SHORT_PL[m], date.year()),
         }
     }
 
@@ -116,19 +194,63 @@ impl Language {
     pub fn day_name(self, date: NaiveDate) -> String {
         match self {
             Self::English => date.format("%A %d %B %Y").to_string(),
-            Self::German => self.long_date(date),
+            _ => self.long_date(date),
         }
     }
 
     /// Compact date: "Tue 01 Dec 2026" / "Di 01. Dez 2026".
     pub fn short_date(self, date: NaiveDate) -> String {
+        let wd = date.weekday().num_days_from_monday() as usize;
+        let m = date.month0() as usize;
         match self {
             Self::English => date.format("%a %d %b %Y").to_string(),
             Self::German => format!(
                 "{} {:02}. {} {}",
-                WEEKDAYS_SHORT_DE[date.weekday().num_days_from_monday() as usize],
+                WEEKDAYS_SHORT_DE[wd],
                 date.day(),
-                MONTHS_SHORT_DE[date.month0() as usize],
+                MONTHS_SHORT_DE[m],
+                date.year()
+            ),
+            Self::French => format!(
+                "{} {:02} {} {}",
+                WEEKDAYS_SHORT_FR[wd],
+                date.day(),
+                MONTHS_SHORT_FR[m],
+                date.year()
+            ),
+            Self::Spanish => format!(
+                "{} {:02} {} {}",
+                WEEKDAYS_SHORT_ES[wd],
+                date.day(),
+                MONTHS_SHORT_ES[m],
+                date.year()
+            ),
+            Self::Italian => format!(
+                "{} {:02} {} {}",
+                WEEKDAYS_SHORT_IT[wd],
+                date.day(),
+                MONTHS_SHORT_IT[m],
+                date.year()
+            ),
+            Self::Portuguese => format!(
+                "{} {:02} {} {}",
+                WEEKDAYS_SHORT_PT[wd],
+                date.day(),
+                MONTHS_SHORT_PT[m],
+                date.year()
+            ),
+            Self::Dutch => format!(
+                "{} {:02} {} {}",
+                WEEKDAYS_SHORT_NL[wd],
+                date.day(),
+                MONTHS_SHORT_NL[m],
+                date.year()
+            ),
+            Self::Polish => format!(
+                "{} {:02} {} {}",
+                WEEKDAYS_SHORT_PL[wd],
+                date.day(),
+                MONTHS_SHORT_PL[m],
                 date.year()
             ),
         }
@@ -139,15 +261,27 @@ impl Language {
         match self {
             Self::English => ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
             Self::German => WEEKDAYS_SHORT_DE,
+            Self::French => WEEKDAYS_SHORT_FR,
+            Self::Spanish => WEEKDAYS_SHORT_ES,
+            Self::Italian => WEEKDAYS_SHORT_IT,
+            Self::Portuguese => WEEKDAYS_SHORT_PT,
+            Self::Dutch => WEEKDAYS_SHORT_NL,
+            Self::Polish => WEEKDAYS_SHORT_PL,
         }
     }
 
-    /// 3-letter English or 2-letter German weekday abbreviation for the menu bar clock.
+    /// Weekday abbreviation for the menu bar clock.
     pub fn menubar_weekday(self, index: usize) -> &'static str {
         const EN: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
         match self {
             Self::English => EN[index % 7],
             Self::German => WEEKDAYS_SHORT_DE[index % 7],
+            Self::French => WEEKDAYS_SHORT_FR[index % 7],
+            Self::Spanish => WEEKDAYS_SHORT_ES[index % 7],
+            Self::Italian => WEEKDAYS_SHORT_IT[index % 7],
+            Self::Portuguese => WEEKDAYS_SHORT_PT[index % 7],
+            Self::Dutch => WEEKDAYS_SHORT_NL[index % 7],
+            Self::Polish => WEEKDAYS_SHORT_PL[index % 7],
         }
     }
 
@@ -160,6 +294,12 @@ impl Language {
         match self {
             Self::English => EN[idx],
             Self::German => MONTHS_SHORT_DE[idx],
+            Self::French => MONTHS_SHORT_FR[idx],
+            Self::Spanish => MONTHS_SHORT_ES[idx],
+            Self::Italian => MONTHS_SHORT_IT[idx],
+            Self::Portuguese => MONTHS_SHORT_PT[idx],
+            Self::Dutch => MONTHS_SHORT_NL[idx],
+            Self::Polish => MONTHS_SHORT_PL[idx],
         }
     }
 }
@@ -294,6 +434,399 @@ const WEEKDAYS_SHORT_DE: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 fn german_table() -> &'static HashMap<&'static str, &'static str> {
     static TABLE: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     TABLE.get_or_init(|| CATALOG.iter().copied().collect())
+}
+
+const MONTHS_FR: [&str; 12] = [
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+];
+const MONTHS_SHORT_FR: [&str; 12] = [
+    "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
+    "déc.",
+];
+const WEEKDAYS_FR: [&str; 7] = [
+    "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
+];
+const WEEKDAYS_SHORT_FR: [&str; 7] = ["lu", "ma", "me", "je", "ve", "sa", "di"];
+
+const MONTHS_ES: [&str; 12] = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+];
+const MONTHS_SHORT_ES: [&str; 12] = [
+    "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
+];
+const WEEKDAYS_ES: [&str; 7] = [
+    "lunes",
+    "martes",
+    "miércoles",
+    "jueves",
+    "viernes",
+    "sábado",
+    "domingo",
+];
+const WEEKDAYS_SHORT_ES: [&str; 7] = ["lu", "ma", "mi", "ju", "vi", "sá", "do"];
+
+const MONTHS_IT: [&str; 12] = [
+    "gennaio",
+    "febbraio",
+    "marzo",
+    "aprile",
+    "maggio",
+    "giugno",
+    "luglio",
+    "agosto",
+    "settembre",
+    "ottobre",
+    "novembre",
+    "dicembre",
+];
+const MONTHS_SHORT_IT: [&str; 12] = [
+    "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic",
+];
+const WEEKDAYS_IT: [&str; 7] = [
+    "lunedì",
+    "martedì",
+    "mercoledì",
+    "giovedì",
+    "venerdì",
+    "sabato",
+    "domenica",
+];
+const WEEKDAYS_SHORT_IT: [&str; 7] = ["lu", "ma", "me", "gi", "ve", "sa", "do"];
+
+const MONTHS_PT: [&str; 12] = [
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+];
+const MONTHS_SHORT_PT: [&str; 12] = [
+    "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez",
+];
+const WEEKDAYS_PT: [&str; 7] = [
+    "segunda-feira",
+    "terça-feira",
+    "quarta-feira",
+    "quinta-feira",
+    "sexta-feira",
+    "sábado",
+    "domingo",
+];
+const WEEKDAYS_SHORT_PT: [&str; 7] = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
+
+const MONTHS_NL: [&str; 12] = [
+    "januari",
+    "februari",
+    "maart",
+    "april",
+    "mei",
+    "juni",
+    "juli",
+    "augustus",
+    "september",
+    "oktober",
+    "november",
+    "december",
+];
+const MONTHS_SHORT_NL: [&str; 12] = [
+    "jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec",
+];
+const WEEKDAYS_NL: [&str; 7] = [
+    "maandag",
+    "dinsdag",
+    "woensdag",
+    "donderdag",
+    "vrijdag",
+    "zaterdag",
+    "zondag",
+];
+const WEEKDAYS_SHORT_NL: [&str; 7] = ["ma", "di", "wo", "do", "vr", "za", "zo"];
+
+const MONTHS_PL: [&str; 12] = [
+    "stycznia",
+    "lutego",
+    "marca",
+    "kwietnia",
+    "maja",
+    "czerwca",
+    "lipca",
+    "sierpnia",
+    "września",
+    "października",
+    "listopada",
+    "grudnia",
+];
+const MONTHS_SHORT_PL: [&str; 12] = [
+    "sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru",
+];
+const WEEKDAYS_PL: [&str; 7] = [
+    "poniedziałek",
+    "wtorek",
+    "środa",
+    "czwartek",
+    "piątek",
+    "sobota",
+    "niedziela",
+];
+const WEEKDAYS_SHORT_PL: [&str; 7] = ["pn", "wt", "śr", "cz", "pt", "so", "nd"];
+
+fn french_table() -> &'static HashMap<&'static str, &'static str> {
+    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    T.get_or_init(|| {
+        HashMap::from([
+            ("System Settings", "Réglages Système"),
+            ("Control Center", "Centre de contrôle"),
+            ("Notifications", "Notifications"),
+            ("Do Not Disturb", "Ne pas déranger"),
+            ("Wi-Fi", "Wi-Fi"),
+            ("Bluetooth", "Bluetooth"),
+            ("Sound", "Son"),
+            ("Display", "Moniteur"),
+            ("Keyboard", "Clavier"),
+            ("Battery", "Batterie"),
+            ("Lock Screen", "Écran verrouillé"),
+            ("Log Out", "Fermer la session"),
+            ("Restart", "Redémarrer"),
+            ("Shut Down", "Éteindre"),
+            ("Sleep", "Suspendre"),
+            ("Cancel", "Annuler"),
+            ("Trash", "Corbeille"),
+            ("Desktop", "Bureau"),
+            ("Documents", "Documents"),
+            ("Downloads", "Téléchargements"),
+            ("Pictures", "Images"),
+            ("Music", "Musique"),
+            ("Applications", "Applications"),
+            ("Search", "Rechercher"),
+            ("Remove Trash from Dock", "Retirer la Corbeille du Dock"),
+            ("Show Trash", "Afficher la Corbeille"),
+            ("Show Running Apps", "Afficher les apps actives"),
+            ("Show App Indicators", "Afficher les indicateurs"),
+            ("Add to Desktop", "Ajouter au Bureau"),
+            ("Open", "Ouvrir"),
+            ("Unlock", "Déverrouiller"),
+            ("Password", "Mot de passe"),
+        ])
+    })
+}
+
+fn spanish_table() -> &'static HashMap<&'static str, &'static str> {
+    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    T.get_or_init(|| {
+        HashMap::from([
+            ("System Settings", "Ajustes del Sistema"),
+            ("Control Center", "Centro de control"),
+            ("Notifications", "Notificaciones"),
+            ("Do Not Disturb", "No molestar"),
+            ("Sound", "Sonido"),
+            ("Display", "Pantalla"),
+            ("Keyboard", "Teclado"),
+            ("Battery", "Batería"),
+            ("Lock Screen", "Pantalla de bloqueo"),
+            ("Log Out", "Cerrar sesión"),
+            ("Restart", "Reiniciar"),
+            ("Shut Down", "Apagar"),
+            ("Sleep", "Suspender"),
+            ("Cancel", "Cancelar"),
+            ("Trash", "Papelera"),
+            ("Desktop", "Escritorio"),
+            ("Documents", "Documentos"),
+            ("Downloads", "Descargas"),
+            ("Pictures", "Imágenes"),
+            ("Music", "Música"),
+            ("Applications", "Aplicaciones"),
+            ("Search", "Buscar"),
+            ("Remove Trash from Dock", "Quitar Papelera del Dock"),
+            ("Show Trash", "Mostrar Papelera"),
+            ("Show Running Apps", "Mostrar apps abiertas"),
+            ("Show App Indicators", "Mostrar indicadores"),
+            ("Add to Desktop", "Añadir al Escritorio"),
+            ("Open", "Abrir"),
+            ("Unlock", "Desbloquear"),
+            ("Password", "Contraseña"),
+        ])
+    })
+}
+
+fn italian_table() -> &'static HashMap<&'static str, &'static str> {
+    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    T.get_or_init(|| {
+        HashMap::from([
+            ("System Settings", "Impostazioni di Sistema"),
+            ("Control Center", "Centro di controllo"),
+            ("Notifications", "Notifiche"),
+            ("Do Not Disturb", "Non disturbare"),
+            ("Sound", "Suono"),
+            ("Display", "Schermo"),
+            ("Keyboard", "Tastiera"),
+            ("Battery", "Batteria"),
+            ("Lock Screen", "Schermata di blocco"),
+            ("Log Out", "Esci"),
+            ("Restart", "Riavvia"),
+            ("Shut Down", "Spegni"),
+            ("Sleep", "Stop"),
+            ("Cancel", "Annulla"),
+            ("Trash", "Cestino"),
+            ("Desktop", "Scrivania"),
+            ("Documents", "Documenti"),
+            ("Downloads", "Download"),
+            ("Pictures", "Immagini"),
+            ("Music", "Musica"),
+            ("Applications", "Applicazioni"),
+            ("Search", "Cerca"),
+            ("Remove Trash from Dock", "Rimuovi Cestino dal Dock"),
+            ("Show Trash", "Mostra Cestino"),
+            ("Show Running Apps", "Mostra app attive"),
+            ("Show App Indicators", "Mostra indicatori"),
+            ("Add to Desktop", "Aggiungi alla Scrivania"),
+            ("Open", "Apri"),
+            ("Unlock", "Sblocca"),
+            ("Password", "Password"),
+        ])
+    })
+}
+
+fn portuguese_table() -> &'static HashMap<&'static str, &'static str> {
+    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    T.get_or_init(|| {
+        HashMap::from([
+            ("System Settings", "Definições do Sistema"),
+            ("Control Center", "Central de controlo"),
+            ("Notifications", "Notificações"),
+            ("Do Not Disturb", "Não incomodar"),
+            ("Sound", "Som"),
+            ("Display", "Monitor"),
+            ("Keyboard", "Teclado"),
+            ("Battery", "Bateria"),
+            ("Lock Screen", "Ecrã bloqueado"),
+            ("Log Out", "Terminar sessão"),
+            ("Restart", "Reiniciar"),
+            ("Shut Down", "Desligar"),
+            ("Sleep", "Suspender"),
+            ("Cancel", "Cancelar"),
+            ("Trash", "Lixo"),
+            ("Desktop", "Ambiente de trabalho"),
+            ("Documents", "Documentos"),
+            ("Downloads", "Transferências"),
+            ("Pictures", "Imagens"),
+            ("Music", "Música"),
+            ("Applications", "Aplicações"),
+            ("Search", "Pesquisar"),
+            ("Remove Trash from Dock", "Remover Lixo da Dock"),
+            ("Show Trash", "Mostrar Lixo"),
+            ("Show Running Apps", "Mostrar apps abertas"),
+            ("Show App Indicators", "Mostrar indicadores"),
+            ("Add to Desktop", "Adicionar ao ambiente"),
+            ("Open", "Abrir"),
+            ("Unlock", "Desbloquear"),
+            ("Password", "Palavra-passe"),
+        ])
+    })
+}
+
+fn dutch_table() -> &'static HashMap<&'static str, &'static str> {
+    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    T.get_or_init(|| {
+        HashMap::from([
+            ("System Settings", "Systeeminstellingen"),
+            ("Control Center", "Bedieningspaneel"),
+            ("Notifications", "Meldingen"),
+            ("Do Not Disturb", "Niet storen"),
+            ("Sound", "Geluid"),
+            ("Display", "Beeldscherm"),
+            ("Keyboard", "Toetsenbord"),
+            ("Battery", "Batterij"),
+            ("Lock Screen", "Toegangsscherm"),
+            ("Log Out", "Log uit"),
+            ("Restart", "Herstart"),
+            ("Shut Down", "Zet uit"),
+            ("Sleep", "Sluimerstand"),
+            ("Cancel", "Annuleer"),
+            ("Trash", "Prullenmand"),
+            ("Desktop", "Bureaublad"),
+            ("Documents", "Documenten"),
+            ("Downloads", "Downloads"),
+            ("Pictures", "Afbeeldingen"),
+            ("Music", "Muziek"),
+            ("Applications", "Apps"),
+            ("Search", "Zoek"),
+            ("Remove Trash from Dock", "Verwijder Prullenmand uit Dock"),
+            ("Show Trash", "Toon Prullenmand"),
+            ("Show Running Apps", "Toon actieve apps"),
+            ("Show App Indicators", "Toon app-indicatoren"),
+            ("Add to Desktop", "Zet op bureaublad"),
+            ("Open", "Open"),
+            ("Unlock", "Ontgrendel"),
+            ("Password", "Wachtwoord"),
+        ])
+    })
+}
+
+fn polish_table() -> &'static HashMap<&'static str, &'static str> {
+    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    T.get_or_init(|| {
+        HashMap::from([
+            ("System Settings", "Ustawienia systemowe"),
+            ("Control Center", "Centrum sterowania"),
+            ("Notifications", "Powiadomienia"),
+            ("Do Not Disturb", "Nie przeszkadzać"),
+            ("Sound", "Dźwięk"),
+            ("Display", "Ekran"),
+            ("Keyboard", "Klawiatura"),
+            ("Battery", "Bateria"),
+            ("Lock Screen", "Ekran blokady"),
+            ("Log Out", "Wyloguj"),
+            ("Restart", "Uruchom ponownie"),
+            ("Shut Down", "Wyłącz"),
+            ("Sleep", "Uśpij"),
+            ("Cancel", "Anuluj"),
+            ("Trash", "Kosz"),
+            ("Desktop", "Biurko"),
+            ("Documents", "Dokumenty"),
+            ("Downloads", "Pobrane"),
+            ("Pictures", "Obrazy"),
+            ("Music", "Muzyka"),
+            ("Applications", "Aplikacje"),
+            ("Search", "Szukaj"),
+            ("Remove Trash from Dock", "Usuń Kosz z Docka"),
+            ("Show Trash", "Pokaż Kosz"),
+            ("Show Running Apps", "Pokaż uruchomione"),
+            ("Show App Indicators", "Pokaż wskaźniki"),
+            ("Add to Desktop", "Dodaj na biurko"),
+            ("Open", "Otwórz"),
+            ("Unlock", "Odblokuj"),
+            ("Password", "Hasło"),
+        ])
+    })
 }
 
 /// Words that are the same in German; a catalog entry may repeat them.
@@ -1221,7 +1754,7 @@ mod tests {
         for locale in ["de", "de_DE.UTF-8", "de-AT", "de:en", "de_DE@euro"] {
             assert_eq!(Language::parse(locale), Language::German, "{locale}");
         }
-        for locale in ["C", "C.UTF-8", "en_US.UTF-8", "debug", "", "fr_FR", "en:de"] {
+        for locale in ["C", "C.UTF-8", "en_US.UTF-8", "debug", "", "ja_JP", "en:de"] {
             assert_eq!(Language::parse(locale), Language::English, "{locale}");
         }
     }
@@ -1757,5 +2290,31 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn eu_languages_parse_dates_and_catalog() {
+        let cases = [
+            ("fr_FR.UTF-8", Language::French, "mardi", "décembre"),
+            ("es_ES.UTF-8", Language::Spanish, "martes", "diciembre"),
+            ("it_IT.UTF-8", Language::Italian, "martedì", "dicembre"),
+            (
+                "pt_PT.UTF-8",
+                Language::Portuguese,
+                "terça-feira",
+                "dezembro",
+            ),
+            ("nl_NL.UTF-8", Language::Dutch, "dinsdag", "december"),
+            ("pl_PL.UTF-8", Language::Polish, "wtorek", "grudnia"),
+        ];
+        let d = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        for (locale, expected_lang, wd, month) in cases {
+            let lang = Language::parse(locale);
+            assert_eq!(lang, expected_lang);
+            let long = lang.long_date(d);
+            assert!(long.contains(wd) && long.contains(month), "{long}");
+            assert_ne!(lang.tr("System Settings"), "System Settings");
+        }
+        assert_eq!(Language::parse("debug"), Language::English);
     }
 }

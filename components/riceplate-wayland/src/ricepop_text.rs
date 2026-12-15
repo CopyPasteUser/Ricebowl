@@ -176,8 +176,8 @@ pub fn host_unavailable_retrying(lang: Language) -> &'static str {
 
 pub fn page_status(lang: Language, first: usize, last: usize, total: usize) -> String {
     match lang {
-        Language::English => format!("Showing notifications {first} to {last} of {total}"),
         Language::German => format!("Benachrichtigungen {first} bis {last} von {total}"),
+        _ => format!("Showing notifications {first} to {last} of {total}"),
     }
 }
 
@@ -202,8 +202,8 @@ pub fn next_page(lang: Language) -> &'static str {
 
 pub fn view_row(lang: Language, app: &str, summary: &str) -> String {
     match lang {
-        Language::English => format!("View notification from {app}: {summary}"),
         Language::German => format!("Benachrichtigung von {app} anzeigen: {summary}"),
+        _ => format!("View notification from {app}: {summary}"),
     }
 }
 

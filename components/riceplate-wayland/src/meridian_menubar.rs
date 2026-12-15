@@ -160,7 +160,7 @@ pub fn format_clock(now: DateTime<Local>, fmt: ClockFormat, lang: Language) -> S
     };
     match lang {
         Language::German => format!("{day} {}. {month} {time}", now.day()),
-        Language::English => format!("{day} {} {month} {time}", now.day()),
+        _ => format!("{day} {} {month} {time}", now.day()),
     }
 }
 

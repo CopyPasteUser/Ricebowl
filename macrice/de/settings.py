@@ -22,7 +22,7 @@ from macrice.riceware import media
 
 from . import settings_instance
 from . import touch_settings
-from . import audio_devices, clip, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
+from . import audio_devices, clip, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog
@@ -496,6 +496,44 @@ def save_next_login(selected: str, saved: str | None) -> None:
         recipes.change_selection("classic", expected_active="xp-luna-columns")
     else:
         recipes.change_selection(selected, expected_active=saved or "classic")
+
+
+def live_rice_status(env=None) -> dict | None:
+    """Return live supervisor status dict, or None outside a running RiceBowl session."""
+    try:
+        resp = live.request("status", environment=env)
+    except live.LiveError:
+        return None
+    return resp if isinstance(resp, dict) and resp.get("ok") else None
+
+
+def switch_rice_live(selected: str, *, expected_active: str | None = None, env=None) -> dict:
+    """Validate and apply ``selected`` rice live via the Wayland supervisor."""
+    from . import staging
+    recipes.load(selected)
+    digest = staging._hash(selected)
+    try:
+        resp = live.request(
+            "apply", recipe=selected, sha256=digest, expected=expected_active, environment=env,
+        )
+    except live.LiveError as exc:
+        raise backend.SettingsError(str(exc)) from exc
+    if not resp.get("ok"):
+        err = resp.get("error", {})
+        raise backend.SettingsError(err.get("message", "Live rice switch failed"))
+    return resp
+
+
+def restore_rice_live(*, expected_active: str | None = None, env=None) -> dict:
+    """Restore the previous live rice via the Wayland supervisor."""
+    try:
+        resp = live.request("restore", expected=expected_active, environment=env)
+    except live.LiveError as exc:
+        raise backend.SettingsError(str(exc)) from exc
+    if not resp.get("ok"):
+        err = resp.get("error", {})
+        raise backend.SettingsError(err.get("message", "Live rice restore failed"))
+    return resp
 
 
 def recipes_default_luna(environ) -> str | None:
@@ -1913,7 +1951,10 @@ class RiceSpiceWindow:
         elif name == "printers":
             self._printers()
         elif name == "defaults":
-            self._defaults()
+            if self.meridian:
+                self._meridian_defaults()
+            else:
+                self._defaults()
         elif name == "keybinds":
             self._keybinds()
         elif name == "help":
@@ -3142,6 +3183,24 @@ class RiceSpiceWindow:
             self._text("The locale is shown from systemd-localed. Changing the interface "
                        "language needs installed language packs and is not done here.",
                        css="ricespice-note")
+            self._text("Session interface language", css="ricespice-section")
+            lang_combo = self.Gtk.ComboBoxText()
+            lang_combo.get_accessible().set_name("Session interface language")
+            for code in language_prefs.SUPPORTED:
+                lang_combo.append(code, _(language_prefs.LANGUAGE_LABELS[code]))
+            lang_combo.set_active_id(language_prefs.load())
+            self.content.pack_start(lang_combo, False, False, 0)
+
+            def save_lang():
+                chosen = lang_combo.get_active_id()
+                if chosen is None:
+                    return
+                language_prefs.save(chosen)
+                self._state("Session language saved; applies at next login")
+
+            self._button("Save session language", save_lang)
+            self._text("Applies at the next login for this RiceBowl session only; system locale files stay unchanged.",
+                       css="ricespice-note")
             self._session_layout(layouts)
             self._input_method()
             self._text("System-wide keyboard layout (all sessions)", css="ricespice-section")
@@ -3201,8 +3260,16 @@ class RiceSpiceWindow:
         combo = self.Gtk.ComboBoxText()
         combo.get_accessible().set_name("Keyboard layout for this session")
         choices = list(dict.fromkeys([*state["layouts"], *(layouts or ())]))
+        eu_names = {
+            "de": "de (Deutsch)", "us": "us (English US)", "gb": "gb (English UK)",
+            "fr": "fr (Français)", "es": "es (Español)", "it": "it (Italiano)",
+            "pt": "pt (Português)", "nl": "nl (Nederlands)", "pl": "pl (Polski)",
+            "ch": "ch (Schweiz)", "at": "at (Österreich)", "be": "be (Belgique/België)",
+            "se": "se (Svenska)", "no": "no (Norsk)", "dk": "dk (Dansk)",
+            "fi": "fi (Suomi)", "cz": "cz (Čeština)",
+        }
         for code in choices:
-            combo.append(code, code)
+            combo.append(code, eu_names.get(code, code))
         combo.set_active_id(state["active"])
         self.content.pack_start(combo, False, False, 0)
 
@@ -5082,11 +5149,34 @@ class RiceSpiceWindow:
                 self._background(lambda: save_next_login(selected, model["saved"]),
                                  lambda _result: self.show_page("appearance"))
 
+            live_status = live_rice_status()
             save = self._button("Use at next login", apply, primary=True)
             combo.connect("changed", lambda widget: save.set_sensitive(
                 widget.get_active_id() is not None
                 and widget.get_active_id() != model["next_login"]))
             save.set_sensitive(False)
+            if live_status is not None:
+                active_live = live_status.get("active")
+
+                def apply_live():
+                    selected = combo.get_active_id()
+                    if selected is None or selected == active_live:
+                        return
+                    self._background(
+                        lambda: switch_rice_live(selected, expected_active=active_live),
+                        lambda _res: (self._state(f"Switched live to {selected}"),
+                                      self.show_page("appearance")))
+
+                live_btn = self._button("Switch now (live)", apply_live)
+                combo.connect("changed", lambda widget: live_btn.set_sensitive(
+                    widget.get_active_id() is not None
+                    and widget.get_active_id() != active_live))
+                live_btn.set_sensitive(combo.get_active_id() is not None and combo.get_active_id() != active_live)
+                if live_status.get("can_restore"):
+                    self._button("Restore previous live rice", lambda: self._background(
+                        lambda: restore_rice_live(expected_active=active_live),
+                        lambda res: (self._state(f"Restored live rice to {res.get('active', '')}"),
+                                     self.show_page("appearance"))))
             if previous is not None:
                 self._button("Restore previous next-login rice", lambda: self._background(
                     lambda: recipes.change_selection(restore=True, expected_active=current),
@@ -5864,7 +5954,122 @@ class RiceSpiceWindow:
 
         self._button("Apply Night Shift", apply_night_shift, parent=card)
 
+    def _meridian_defaults(self) -> None:
+        card = self._meridian_card("Default applications")
+        search = self.Gtk.Entry()
+        search.set_placeholder_text("Filter programs...")
+        search.get_accessible().set_name("Filter programs")
+        self._meridian_row(card, "Filter programs", search)
+
+        def present(info):
+            role_combos = []
+
+            def populate(combo, candidates, current, query):
+                selected = combo.get_active_id() or current
+                combo.remove_all()
+                needle = query.strip().casefold()
+                for candidate in candidates:
+                    if needle and needle not in candidate["name"].casefold() \
+                            and needle not in candidate["id"].casefold():
+                        continue
+                    prefix = "★ " if candidate.get("recommended") else ""
+                    combo.append(candidate["id"], f"{prefix}{candidate['name']}")
+                if selected:
+                    combo.set_active_id(selected)
+
+            for row in info["roles"]:
+                if not row["candidates"]:
+                    self._meridian_row(card, row["label"], None, subtitle="not set")
+                    continue
+                box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+                combo = self.Gtk.ComboBoxText()
+                combo.get_accessible().set_name(row["label"])
+                populate(combo, row["candidates"], row["current"], search.get_text())
+                role_combos.append((combo, row["candidates"], row["current"]))
+                box.pack_start(combo, False, False, 0)
+
+                def apply(_b, row=row, combo=combo):
+                    chosen = combo.get_active_id()
+                    if chosen is None:
+                        self._state("Select a program first")
+                        return
+                    self._background(
+                        lambda: default_apps.set_default(
+                            row["role"], chosen, expected=row["current"]),
+                        lambda name: (self._state(f"{row['label']} set to {name}"),
+                                      self.show_page("defaults")))
+
+                btn = self._button("Apply", apply, primary=True)
+                box.pack_start(btn, False, False, 0)
+                self._meridian_row(
+                    card, row["label"], box,
+                    subtitle="Current: " + (row["current_name"] or "not set"))
+
+            search.connect(
+                "changed",
+                lambda entry: [
+                    populate(combo, candidates, current, entry.get_text())
+                    for combo, candidates, current in role_combos
+                ],
+            )
+            self._show_content()
+
+        self._background(default_apps.snapshot, present)
+
     def _meridian_wallpaper(self) -> None:
+        try:
+            model = appearance_model()
+            live_status = live_rice_status()
+            rice_card = self._meridian_card("Desktop Rice")
+            rice_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+            rice_combo = self.Gtk.ComboBoxText()
+            rice_combo.get_accessible().set_name("Desktop Rice")
+            for token, label in model["choices"]:
+                rice_combo.append(token, label)
+            active_id = (live_status.get("active") if live_status else None) or model["next_login"]
+            rice_combo.set_active_id(active_id)
+            rice_box.pack_start(rice_combo, False, False, 0)
+
+            def apply_next():
+                selected = rice_combo.get_active_id()
+                if selected is None or selected == model["next_login"]:
+                    return
+                self._background(lambda: save_next_login(selected, model["saved"]),
+                                 lambda _res: (self._state("Saved"), self.show_page("wallpaper")))
+
+            next_btn = self.Gtk.Button(label=_("Use at next login"))
+            next_btn.connect("clicked", lambda _b: apply_next())
+            rice_box.pack_start(next_btn, False, False, 0)
+
+            if live_status is not None:
+                active_live = live_status.get("active")
+
+                def apply_live_meridian():
+                    selected = rice_combo.get_active_id()
+                    if selected is None or selected == active_live:
+                        return
+                    self._background(
+                        lambda: switch_rice_live(selected, expected_active=active_live),
+                        lambda _res: (self._state(f"Switched live to {selected}"),
+                                      self.show_page("wallpaper")))
+
+                live_btn = self.Gtk.Button(label=_("Switch now (live)"))
+                live_btn.get_style_context().add_class("suggested-action")
+                live_btn.connect("clicked", lambda _b: apply_live_meridian())
+                rice_box.pack_start(live_btn, False, False, 0)
+                if live_status.get("can_restore"):
+                    rest_btn = self.Gtk.Button(label=_("Restore previous live rice"))
+                    rest_btn.connect("clicked", lambda _b: self._background(
+                        lambda: restore_rice_live(expected_active=active_live),
+                        lambda res: (self._state(f"Restored live rice to {res.get('active', '')}"),
+                                     self.show_page("wallpaper"))))
+                    rice_box.pack_start(rest_btn, False, False, 0)
+                rice_sub = f"Running now: {model['running_text']}"
+            else:
+                rice_sub = "Live rice switching is unavailable outside a running RiceBowl Wayland session."
+            self._meridian_row(rice_card, "Desktop Rice", rice_box, subtitle=rice_sub)
+        except (OSError, recipes.RecipeError):
+            pass
         card = self._meridian_card("Appearance")
         current_mode = meridian_settings.load_appearance_mode()
         row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)

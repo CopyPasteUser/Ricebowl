@@ -1453,54 +1453,444 @@ NOT_UI = NOT_UI_BACKEND | frozenset({
 
 _HOLE = re.compile(r"\{[A-Za-z0-9_]*\}")
 
+SUPPORTED_LANGUAGES = ("en", "de", "fr", "es", "it", "pt", "nl", "pl")
+
+GERMAN.update({
+    "Default Apps": "Standardprogramme",
+    "Web browser, mail, file manager, and terminal": "Webbrowser, E-Mail, Dateimanager und Terminal",
+    "Desktop Rice": "Desktop-Rice",
+    "Switch now (live)": "Jetzt wechseln (live)",
+    "Restore previous live rice": "Vorheriges Live-Rice wiederherstellen",
+    "Live rice switching is unavailable outside a running RiceBowl Wayland session.": "Live-Rice-Wechsel ist außerhalb einer laufenden RiceBowl-Wayland-Sitzung nicht verfügbar.",
+    "Switched live to {}": "Live gewechselt auf {}",
+    "Restored live rice to {}": "Live-Rice wiederhergestellt auf {}",
+    "Session interface language": "Oberflächensprache dieser Sitzung",
+    "Save session language": "Sitzungssprache speichern",
+    "Session language saved; applies at next login": "Sitzungssprache gespeichert; gilt ab der nächsten Anmeldung",
+    "Automatic (system locale)": "Automatisch (Systemsprache)",
+    "Applies at the next login for this RiceBowl session only; system locale files stay unchanged.": "Gilt ab der nächsten Anmeldung nur für diese RiceBowl-Sitzung; Systemsprachdateien bleiben unverändert.",
+    "Default applications": "Standardanwendungen",
+    "Live rice switch failed": "Live-Rice-Wechsel fehlgeschlagen",
+    "Live rice restore failed": "Live-Rice-Wiederherstellung fehlgeschlagen",
+    "Saved": "Gespeichert",
+    "Idle timeouts apply immediately in the live session. Lid and power-button inhibitors apply from the next RiceBowl login. Locking is also done before every stand by.": "Leerlauf-Zeitlimits gelten sofort in der laufenden Sitzung. Deckel- und Netzschalter-Regeln gelten ab der nächsten RiceBowl-Anmeldung. Vor jedem Standby wird ebenfalls gesperrt.",
+    "Save & apply power options": "Energieoptionen speichern & anwenden",
+    "Graphics & Memory Mode": "Grafik- & Speichermodus",
+    "Compositor renderer": "Compositor-Renderer",
+    "Auto (GPU — smooth, Nvidia & Gaming)": "Auto (GPU — flüssig, Nvidia & Gaming)",
+    "Low-RAM (CPU pixman — lowest RAM)": "Wenig RAM (CPU-Pixman — minimaler RAM)",
+    "Graphics mode saved (applies on next login)": "Grafikmodus gespeichert (gilt ab nächster Anmeldung)",
+    "Modifier Keys": "Sondertasten",
+    "Caps Lock": "Feststelltaste",
+    "Ctrl": "Strg",
+    "Swap Ctrl and Super": "Strg und Super tauschen",
+    "Modifier keys saved": "Sondertasten gespeichert",
+    "Play startup sound on login": "Startton bei Anmeldung abspielen",
+    "Play sound when moving items to Trash": "Ton beim Verschieben in den Papierkorb",
+    "Play sound for notifications": "Ton bei Benachrichtigungen",
+    "Show Trash in Dock": "Papierkorb im Dock anzeigen",
+    "Show unpinned running apps": "Nicht angeheftete laufende Apps anzeigen",
+    "Show indicators for open applications": "Indikatoren für geöffnete Apps anzeigen",
+    "Dock preferences saved": "Dock-Einstellungen gespeichert",
+    "Shown on both the login screen and lock screen.": "Wird sowohl auf dem Anmelde- als auch auf dem Sperrbildschirm angezeigt.",
+    "Preset avatars": "Vorgefertigte Profilbilder",
+})
+
+FRENCH: dict[str, str] = {
+    "Refresh": "Actualiser",
+    "Apply": "Appliquer",
+    "Cancel": "Annuler",
+    "OK": "OK",
+    "Save": "Enregistrer",
+    "Close": "Fermer",
+    "System Settings": "Réglages Système",
+    "Wi-Fi": "Wi-Fi",
+    "Bluetooth": "Bluetooth",
+    "Network": "Réseau",
+    "Notifications": "Notifications",
+    "Sound": "Son",
+    "Focus": "Concentration",
+    "Display": "Moniteur",
+    "Desktop & Screen Saver": "Bureau et économiseur d'écran",
+    "Battery": "Batterie",
+    "Lock Screen": "Écran verrouillé",
+    "Users & Groups": "Utilisateurs et groupes",
+    "Fingerprint": "Empreinte digitale",
+    "Keyboard": "Clavier",
+    "Printers": "Imprimantes",
+    "Trackpad": "Trackpad",
+    "Language & Region": "Langue et région",
+    "Date & Time": "Date et heure",
+    "Dock & Menu Bar": "Dock et barre des menus",
+    "Default Apps": "Applications par défaut",
+    "Web browser, mail, file manager, and terminal": "Navigateur web, messagerie, gestionnaire de fichiers et terminal",
+    "Default applications": "Applications par défaut",
+    "General · About": "Général · À propos",
+    "Desktop Rice": "Rice du bureau",
+    "Switch now (live)": "Changer maintenant (en direct)",
+    "Use at next login": "Utiliser à la prochaine connexion",
+    "Restore previous live rice": "Restaurer le rice précédent",
+    "Switched live to {}": "Basculé en direct vers {}",
+    "Restored live rice to {}": "Rice restauré vers {}",
+    "Session interface language": "Langue de l'interface de session",
+    "Save session language": "Enregistrer la langue",
+    "Session language saved; applies at next login": "Langue enregistrée ; appliquée à la prochaine connexion",
+    "Automatic (system locale)": "Automatique (locale système)",
+    "Appearance": "Apparence",
+    "Light": "Clair",
+    "Dark": "Sombre",
+    "System": "Système",
+    "Auto": "Automatique",
+    "Web browser": "Navigateur web",
+    "E-mail": "Courrier",
+    "File manager": "Gestionnaire de fichiers",
+    "Terminal": "Terminal",
+    "Filter programs...": "Filtrer les programmes...",
+    "Keyboard layout for this session": "Disposition du clavier pour cette session",
+    "Switch layout for this session": "Changer la disposition de cette session",
+}
+
+SPANISH: dict[str, str] = {
+    "Refresh": "Actualizar",
+    "Apply": "Aplicar",
+    "Cancel": "Cancelar",
+    "OK": "Aceptar",
+    "Save": "Guardar",
+    "Close": "Cerrar",
+    "System Settings": "Ajustes del Sistema",
+    "Wi-Fi": "Wi-Fi",
+    "Bluetooth": "Bluetooth",
+    "Network": "Red",
+    "Notifications": "Notificaciones",
+    "Sound": "Sonido",
+    "Focus": "Concentración",
+    "Display": "Pantalla",
+    "Desktop & Screen Saver": "Escritorio y salvapantallas",
+    "Battery": "Batería",
+    "Lock Screen": "Pantalla de bloqueo",
+    "Users & Groups": "Usuarios y grupos",
+    "Fingerprint": "Huella dactilar",
+    "Keyboard": "Teclado",
+    "Printers": "Impresoras",
+    "Trackpad": "Trackpad",
+    "Language & Region": "Idioma y región",
+    "Date & Time": "Fecha y hora",
+    "Dock & Menu Bar": "Dock y barra de menús",
+    "Default Apps": "Aplicaciones predeterminadas",
+    "Web browser, mail, file manager, and terminal": "Navegador web, correo, gestor de archivos y terminal",
+    "Default applications": "Aplicaciones predeterminadas",
+    "General · About": "General · Acerca de",
+    "Desktop Rice": "Rice del escritorio",
+    "Switch now (live)": "Cambiar ahora (en vivo)",
+    "Use at next login": "Usar en el próximo inicio",
+    "Restore previous live rice": "Restaurar rice anterior",
+    "Switched live to {}": "Cambiado en vivo a {}",
+    "Restored live rice to {}": "Rice restaurado a {}",
+    "Session interface language": "Idioma de la interfaz de sesión",
+    "Save session language": "Guardar idioma",
+    "Session language saved; applies at next login": "Idioma guardado; se aplica al iniciar sesión",
+    "Automatic (system locale)": "Automático (configuración del sistema)",
+    "Appearance": "Aspecto",
+    "Light": "Claro",
+    "Dark": "Oscuro",
+    "System": "Sistema",
+    "Auto": "Automático",
+    "Web browser": "Navegador web",
+    "E-mail": "Correo",
+    "File manager": "Gestor de archivos",
+    "Terminal": "Terminal",
+    "Filter programs...": "Filtrar programas...",
+    "Keyboard layout for this session": "Distribución de teclado para esta sesión",
+    "Switch layout for this session": "Cambiar distribución de esta sesión",
+}
+
+ITALIAN: dict[str, str] = {
+    "Refresh": "Aggiorna",
+    "Apply": "Applica",
+    "Cancel": "Annulla",
+    "OK": "OK",
+    "Save": "Salva",
+    "Close": "Chiudi",
+    "System Settings": "Impostazioni di Sistema",
+    "Wi-Fi": "Wi-Fi",
+    "Bluetooth": "Bluetooth",
+    "Network": "Rete",
+    "Notifications": "Notifiche",
+    "Sound": "Suono",
+    "Focus": "Full immersion",
+    "Display": "Schermo",
+    "Desktop & Screen Saver": "Scrivania e salvaschermo",
+    "Battery": "Batteria",
+    "Lock Screen": "Schermata di blocco",
+    "Users & Groups": "Utenti e gruppi",
+    "Fingerprint": "Impronta digitale",
+    "Keyboard": "Tastiera",
+    "Printers": "Stampanti",
+    "Trackpad": "Trackpad",
+    "Language & Region": "Lingua e zona",
+    "Date & Time": "Data e ora",
+    "Dock & Menu Bar": "Dock e barra dei menu",
+    "Default Apps": "App predefinite",
+    "Web browser, mail, file manager, and terminal": "Browser web, posta, gestore file e terminale",
+    "Default applications": "Applicazioni predefinite",
+    "General · About": "Generali · Informazioni",
+    "Desktop Rice": "Rice del desktop",
+    "Switch now (live)": "Cambia ora (live)",
+    "Use at next login": "Usa al prossimo accesso",
+    "Restore previous live rice": "Ripristina rice precedente",
+    "Switched live to {}": "Passato live a {}",
+    "Restored live rice to {}": "Rice ripristinato a {}",
+    "Session interface language": "Lingua interfaccia di sessione",
+    "Save session language": "Salva lingua",
+    "Session language saved; applies at next login": "Lingua salvata; attiva al prossimo accesso",
+    "Automatic (system locale)": "Automatico (lingua di sistema)",
+    "Appearance": "Aspetto",
+    "Light": "Chiaro",
+    "Dark": "Scuro",
+    "System": "Sistema",
+    "Auto": "Automatico",
+    "Web browser": "Browser web",
+    "E-mail": "Posta",
+    "File manager": "Gestore file",
+    "Terminal": "Terminale",
+    "Filter programs...": "Filtra programmi...",
+    "Keyboard layout for this session": "Layout tastiera per questa sessione",
+    "Switch layout for this session": "Cambia layout per questa sessione",
+}
+
+PORTUGUESE: dict[str, str] = {
+    "Refresh": "Atualizar",
+    "Apply": "Aplicar",
+    "Cancel": "Cancelar",
+    "OK": "OK",
+    "Save": "Guardar",
+    "Close": "Fechar",
+    "System Settings": "Definições do Sistema",
+    "Wi-Fi": "Wi-Fi",
+    "Bluetooth": "Bluetooth",
+    "Network": "Rede",
+    "Notifications": "Notificações",
+    "Sound": "Som",
+    "Focus": "Concentração",
+    "Display": "Monitor",
+    "Desktop & Screen Saver": "Ambiente de trabalho",
+    "Battery": "Bateria",
+    "Lock Screen": "Ecrã bloqueado",
+    "Users & Groups": "Utilizadores e grupos",
+    "Fingerprint": "Impressão digital",
+    "Keyboard": "Teclado",
+    "Printers": "Impressoras",
+    "Trackpad": "Trackpad",
+    "Language & Region": "Idioma e região",
+    "Date & Time": "Data e hora",
+    "Dock & Menu Bar": "Dock e barra de menus",
+    "Default Apps": "Aplicações predefinidas",
+    "Web browser, mail, file manager, and terminal": "Navegador web, correio, gestor de ficheiros e terminal",
+    "Default applications": "Aplicações predefinidas",
+    "General · About": "Geral · Acerca",
+    "Desktop Rice": "Rice do ambiente",
+    "Switch now (live)": "Mudar agora (ao vivo)",
+    "Use at next login": "Usar no próximo início",
+    "Restore previous live rice": "Restaurar rice anterior",
+    "Switched live to {}": "Mudado ao vivo para {}",
+    "Restored live rice to {}": "Rice restaurado para {}",
+    "Session interface language": "Idioma da interface de sessão",
+    "Save session language": "Guardar idioma",
+    "Session language saved; applies at next login": "Idioma guardado; aplica-se no próximo início",
+    "Automatic (system locale)": "Automático (sistema)",
+    "Appearance": "Aspeto",
+    "Light": "Claro",
+    "Dark": "Escuro",
+    "System": "Sistema",
+    "Auto": "Automático",
+    "Web browser": "Navegador web",
+    "E-mail": "Correio",
+    "File manager": "Gestor de ficheiros",
+    "Terminal": "Terminal",
+    "Filter programs...": "Filtrar programas...",
+    "Keyboard layout for this session": "Esquema de teclado desta sessão",
+    "Switch layout for this session": "Mudar esquema desta sessão",
+}
+
+DUTCH: dict[str, str] = {
+    "Refresh": "Vernieuwen",
+    "Apply": "Toepassen",
+    "Cancel": "Annuleren",
+    "OK": "OK",
+    "Save": "Opslaan",
+    "Close": "Sluiten",
+    "System Settings": "Systeeminstellingen",
+    "Wi-Fi": "Wifi",
+    "Bluetooth": "Bluetooth",
+    "Network": "Netwerk",
+    "Notifications": "Meldingen",
+    "Sound": "Geluid",
+    "Focus": "Focus",
+    "Display": "Beeldscherm",
+    "Desktop & Screen Saver": "Bureaublad en schermbeveiliging",
+    "Battery": "Batterij",
+    "Lock Screen": "Toegangsscherm",
+    "Users & Groups": "Gebruikers en groepen",
+    "Fingerprint": "Vingerafdruk",
+    "Keyboard": "Toetsenbord",
+    "Printers": "Printers",
+    "Trackpad": "Trackpad",
+    "Language & Region": "Taal en regio",
+    "Date & Time": "Datum en tijd",
+    "Dock & Menu Bar": "Dock en menubalk",
+    "Default Apps": "Standaardapps",
+    "Web browser, mail, file manager, and terminal": "Webbrowser, e-mail, bestandsbeheer en terminal",
+    "Default applications": "Standaardapplicaties",
+    "General · About": "Algemeen · Over",
+    "Desktop Rice": "Bureaublad-rice",
+    "Switch now (live)": "Nu wisselen (live)",
+    "Use at next login": "Bij volgende aanmelding gebruiken",
+    "Restore previous live rice": "Vorige live-rice herstellen",
+    "Switched live to {}": "Live gewisseld naar {}",
+    "Restored live rice to {}": "Live-rice hersteld naar {}",
+    "Session interface language": "Taal van deze sessie",
+    "Save session language": "Sessietal opslaan",
+    "Session language saved; applies at next login": "Taal opgeslagen; actief bij volgende aanmelding",
+    "Automatic (system locale)": "Automatisch (systeemtaal)",
+    "Appearance": "Weergave",
+    "Light": "Licht",
+    "Dark": "Donker",
+    "System": "Systeem",
+    "Auto": "Automatisch",
+    "Web browser": "Webbrowser",
+    "E-mail": "E-mail",
+    "File manager": "Bestandsbeheer",
+    "Terminal": "Terminal",
+    "Filter programs...": "Programma's filteren...",
+    "Keyboard layout for this session": "Toetsenbordindeling voor deze sessie",
+    "Switch layout for this session": "Indeling voor deze sessie wisselen",
+}
+
+POLISH: dict[str, str] = {
+    "Refresh": "Odśwież",
+    "Apply": "Zastosuj",
+    "Cancel": "Anuluj",
+    "OK": "OK",
+    "Save": "Zapisz",
+    "Close": "Zamknij",
+    "System Settings": "Ustawienia systemowe",
+    "Wi-Fi": "Wi-Fi",
+    "Bluetooth": "Bluetooth",
+    "Network": "Sieć",
+    "Notifications": "Powiadomienia",
+    "Sound": "Dźwięk",
+    "Focus": "Skupienie",
+    "Display": "Ekran",
+    "Desktop & Screen Saver": "Biurko i wygaszacz ekranu",
+    "Battery": "Bateria",
+    "Lock Screen": "Ekran blokady",
+    "Users & Groups": "Użytkownicy i grupy",
+    "Fingerprint": "Odcisk palca",
+    "Keyboard": "Klawiatura",
+    "Printers": "Drukarki",
+    "Trackpad": "Gładzik",
+    "Language & Region": "Język i region",
+    "Date & Time": "Data i czas",
+    "Dock & Menu Bar": "Dock i pasek menu",
+    "Default Apps": "Domyślne aplikacje",
+    "Web browser, mail, file manager, and terminal": "Przeglądarka, poczta, menedżer plików i terminal",
+    "Default applications": "Domyślne aplikacje",
+    "General · About": "Ogólne · Informacje",
+    "Desktop Rice": "Rice pulpitu",
+    "Switch now (live)": "Przełącz teraz (na żywo)",
+    "Use at next login": "Użyj przy następnym logowaniu",
+    "Restore previous live rice": "Przywróć poprzedni rice",
+    "Switched live to {}": "Przełączono na żywo na {}",
+    "Restored live rice to {}": "Przywrócono rice {}",
+    "Session interface language": "Język interfejsu sesji",
+    "Save session language": "Zapisz język sesji",
+    "Session language saved; applies at next login": "Język zapisany; aktywny po ponownym logowaniu",
+    "Automatic (system locale)": "Automatyczny (język systemu)",
+    "Appearance": "Wygląd",
+    "Light": "Jasny",
+    "Dark": "Ciemny",
+    "System": "Systemowy",
+    "Auto": "Automatyczny",
+    "Web browser": "Przeglądarka WWW",
+    "E-mail": "Poczta",
+    "File manager": "Menedżer plików",
+    "Terminal": "Terminal",
+    "Filter programs...": "Filtruj programy...",
+    "Keyboard layout for this session": "Układ klawiatury dla tej sesji",
+    "Switch layout for this session": "Zmień układ dla tej sesji",
+}
+
+CATALOGS: dict[str, dict[str, str]] = {
+    "de": GERMAN,
+    "fr": FRENCH,
+    "es": SPANISH,
+    "it": ITALIAN,
+    "pt": PORTUGUESE,
+    "nl": DUTCH,
+    "pl": POLISH,
+}
+
 
 def language(environ: Mapping[str, str] | None = None) -> str:
-    """``"de"`` or ``"en"`` from LC_ALL > LC_MESSAGES > LANGUAGE > LANG."""
+    """ISO-639-1 code in ``SUPPORTED_LANGUAGES`` from LC_ALL > LC_MESSAGES > LANGUAGE > LANG."""
     env = os.environ if environ is None else environ
     for key in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
         value = env.get(key, "")
         if value:
             primary = value.split(":", 1)[0]
             code = re.split(r"[_.@-]", primary, maxsplit=1)[0].lower()
-            return "de" if code == "de" else "en"
+            return code if code in SUPPORTED_LANGUAGES else "en"
     return "en"
 
 
-def _templates() -> list[tuple[re.Pattern[str], str]]:
-    global _TEMPLATE_CACHE
-    if _TEMPLATE_CACHE is None:
+_TEMPLATE_CACHE: dict[str, list[tuple[re.Pattern[str], str]]] = {}
+_PREFIX_CACHE: dict[str, list[str]] = {}
+
+
+def _templates(lang: str = "de") -> list[tuple[re.Pattern[str], str]]:
+    cached = _TEMPLATE_CACHE.get(lang)
+    if cached is None:
+        catalog = CATALOGS.get(lang, {})
         built = []
-        for english, german in GERMAN.items():
+        for english, target in catalog.items():
             if _HOLE.search(english):
                 parts = _HOLE.split(english)
                 pattern = "(.+?)".join(re.escape(part) for part in parts)
-                built.append((re.compile(f"^{pattern}$", re.S), german))
-        _TEMPLATE_CACHE = built
-    return _TEMPLATE_CACHE
+                built.append((re.compile(f"^{pattern}$", re.S), target))
+        _TEMPLATE_CACHE[lang] = built
+        cached = built
+    return cached
 
 
-_TEMPLATE_CACHE: list[tuple[re.Pattern[str], str]] | None = None
-_PREFIXES = sorted((key for key in GERMAN if key.endswith((" ", ": "))), key=len, reverse=True)
+def _prefixes_for(lang: str) -> list[str]:
+    cached = _PREFIX_CACHE.get(lang)
+    if cached is None:
+        catalog = CATALOGS.get(lang, {})
+        cached = sorted((key for key in catalog if key.endswith((" ", ": "))), key=len, reverse=True)
+        _PREFIX_CACHE[lang] = cached
+    return cached
 
 
 def translate(text: str, lang: str | None = None) -> str:
-    """German text for an English msgid, template or prefix; else unchanged."""
+    """Localized text for an English msgid, template or prefix; else unchanged."""
     if not isinstance(text, str) or not text:
         return text
-    if (lang or language()) != "de":
+    active = lang or language()
+    catalog = CATALOGS.get(active)
+    if catalog is None:
         return text
-    exact = GERMAN.get(text)
+    exact = catalog.get(text)
     if exact is not None:
         return exact
-    for pattern, german in _templates():
+    for pattern, target in _templates(active):
         match = pattern.match(text)
         if match:
-            values = iter(GERMAN.get(value, value) for value in match.groups())
-            return _HOLE.sub(lambda _hole: next(values, ""), german)
-    for prefix in _PREFIXES:
+            values = iter(catalog.get(value, value) for value in match.groups())
+            return _HOLE.sub(lambda _hole: next(values, ""), target)
+    for prefix in _prefixes_for(active):
         if text.startswith(prefix) and len(text) > len(prefix):
             rest = text[len(prefix):]
-            return GERMAN[prefix] + GERMAN.get(rest, rest)
+            return catalog[prefix] + catalog.get(rest, rest)
     return text
 
 
@@ -1513,7 +1903,8 @@ def translate_widget_tree(widget, Gtk, lang: str | None = None) -> None:
     Labels with Pango markup, entries' typed text and combo values are left
     untouched (they can be user data or ids read back by the page code).
     """
-    if (lang or language()) != "de" or widget is None:
+    active = lang or language()
+    if active not in CATALOGS or widget is None:
         return
     stack = [widget]
     while stack:
@@ -1522,30 +1913,30 @@ def translate_widget_tree(widget, Gtk, lang: str | None = None) -> None:
             if isinstance(item, Gtk.Window):
                 title = item.get_title()
                 if title:
-                    item.set_title(translate(title, "de"))
+                    item.set_title(translate(title, active))
             if isinstance(item, Gtk.Label) and not item.get_use_markup():
                 text = item.get_label()
-                translated = translate(text, "de")
+                translated = translate(text, active)
                 if translated != text:
                     item.set_label(translated)
             elif isinstance(item, Gtk.Button) and not isinstance(item, Gtk.ComboBox):
                 text = item.get_label()
                 if text:
-                    translated = translate(text, "de")
+                    translated = translate(text, active)
                     if translated != text:
                         item.set_label(translated)
                         item.get_accessible().set_name(translated)
             elif isinstance(item, Gtk.Entry):
                 hint = item.get_placeholder_text()
                 if hint:
-                    item.set_placeholder_text(translate(hint, "de"))
+                    item.set_placeholder_text(translate(hint, active))
             elif isinstance(item, Gtk.Frame):
                 text = item.get_label()
                 if text:
-                    item.set_label(translate(text, "de"))
+                    item.set_label(translate(text, active))
             tip = item.get_tooltip_text()
             if tip:
-                translated = translate(tip, "de")
+                translated = translate(tip, active)
                 if translated != tip:
                     item.set_tooltip_text(translated)
         except (AttributeError, TypeError):

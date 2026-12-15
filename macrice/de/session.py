@@ -511,8 +511,9 @@ def start(
     else:
         env.pop("RICEBOWL_DE_SCREEN_READER", None)
     # Follow the system keyboard layout (session environment only).
-    from . import keyboard_layout
+    from . import keyboard_layout, language_prefs
     keyboard_layout.apply(env)
+    language_prefs.apply(env)
     # Input-method variables for apps: only with an installed, chosen or
     # autostarted fcitx5/ibus; a nested preview never sets them.
     from . import input_method

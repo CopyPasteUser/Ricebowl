@@ -39,6 +39,7 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("region", "Language & Region", "Display language, formats, time format and first weekday"),
     ("timezone", "Date & Time", "Clock, timezone, and automatic time sync"),
     ("dock", "Dock & Menu Bar", "Dock size, edge, magnification, auto-hide, and Hot Corners"),
+    ("defaults", "Default Apps", "Web browser, mail, file manager, and terminal"),
     ("about", "General · About", "Hardware, operating system, and RiceBowl version"),
 )
 
@@ -46,7 +47,7 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
 MERIDIAN_HOME_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen", "fingerprint", "region")),
     ("Hardware", ("displays", "sound", "battery", "keyboard", "trackpad", "printers", "bluetooth")),
-    ("Internet & System", ("wifi", "network", "users", "timezone", "about")),
+    ("Internet & System", ("wifi", "network", "users", "defaults", "timezone", "about")),
 )
 
 HOME_PAGE = "home"
@@ -60,7 +61,6 @@ PAGE_ALIASES: dict[str, str] = {
     "keybinds": "keyboard",
     "accessibility": "displays",
     "updates": "about",
-    "defaults": "about",
     "help": "about",
 }
 
@@ -84,6 +84,7 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
     "users": ("account", "password", "groups", "login", "name", "benutzer"),
     "fingerprint": ("touch", "unlock", "fprintd", "finger", "reader", "fingerabdruck"),
     "region": ("language", "locale", "format", "sprache", "region", "24-hour", "first day of week"),
+    "defaults": ("default", "browser", "mail", "email", "files", "terminal", "standardprogramme", "mimeapps"),
     "about": ("general", "system", "hardware", "cpu", "ram", "memory", "kernel", "os", "über"),
 }
 
@@ -110,6 +111,7 @@ MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
     "region": ("preferences-desktop-locale-symbolic", "meridian-badge-blue", False),
     "timezone": ("preferences-system-time-symbolic", "meridian-badge-blue", False),
     "dock": ("view-grid-symbolic", "meridian-badge-indigo", True),
+    "defaults": ("applications-system-symbolic", "meridian-badge-blue", False),
     "about": ("emblem-system-symbolic", "meridian-badge-slate", False),
 }
 
