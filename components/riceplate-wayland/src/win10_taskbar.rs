@@ -80,6 +80,16 @@ pub fn default_win10_tiles() -> Vec<Win10Tile> {
 }
 
 impl Win10Prefs {
+    pub fn accent_argb(&self) -> u32 {
+        let hex = self.accent.trim().trim_start_matches('#');
+        if hex.len() == 6 {
+            if let Ok(rgb) = u32::from_str_radix(hex, 16) {
+                return 0xff00_0000 | rgb;
+            }
+        }
+        0xff00_78d7
+    }
+
     pub fn load_default() -> Self {
         let cfg = std::env::var_os("XDG_CONFIG_HOME")
             .map(std::path::PathBuf::from)
@@ -272,5 +282,15 @@ mod tests {
             hit_test_win10_taskbar(&slots, 200),
             Some(Win10TaskbarTarget::Search)
         );
+    }
+
+    #[test]
+    fn accent_argb_parses_hex_and_falls_back() {
+        let mut prefs = Win10Prefs::default();
+        assert_eq!(prefs.accent_argb(), 0xff00_78d7);
+        prefs.accent = "#e81123".to_string();
+        assert_eq!(prefs.accent_argb(), 0xffe8_1123);
+        prefs.accent = "invalid".to_string();
+        assert_eq!(prefs.accent_argb(), 0xff00_78d7);
     }
 }

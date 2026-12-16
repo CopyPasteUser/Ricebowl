@@ -9120,7 +9120,11 @@ impl RicePlate {
                 let dw = meridian_notif_center::DRAWER_WIDTH;
                 let dh = drawer.state.height;
                 for (tile, act) in tiles.iter().zip(actions.iter()) {
-                    let bg: u32 = if act.active { 0xff00_78d7 } else { 0xff2d_2d2d };
+                    let bg: u32 = if act.active {
+                        win10_taskbar::Win10Prefs::load_default().accent_argb()
+                    } else {
+                        0xff2d_2d2d
+                    };
                     for py in tile.y..(tile.y + tile.height).min(dh) {
                         for px in tile.x..(tile.x + tile.width).min(dw) {
                             let idx = ((py * dw + px) * 4) as usize;
@@ -9146,7 +9150,7 @@ impl RicePlate {
                 for py in sy..(sy + 4).min(dh) {
                     for px in 16..(16 + bar_w).min(dw) {
                         let c: u32 = if px < 16 + fill_w {
-                            0xff00_78d7
+                            win10_taskbar::Win10Prefs::load_default().accent_argb()
                         } else {
                             0xff44_4444
                         };
@@ -19122,7 +19126,7 @@ fn paint_panel_pointer(
                 let luna_start = style.has(Feature::TaskbarXpChrome) && style.launcher.is_some();
                 if style.has(Feature::Win10Taskbar) {
                     let tile_color: u32 = if visual.button(Hit::Launcher) != Default::default() {
-                        0xff00_78d7
+                        win10_taskbar::Win10Prefs::load_default().accent_argb()
                     } else {
                         0xffff_ffff
                     };
@@ -19554,8 +19558,11 @@ fn paint_panel_pointer(
                             for px in bar_start..bar_end.min(width) {
                                 let idx = ((py * width + px) * 4) as usize;
                                 if idx + 3 < canvas.len() {
-                                    canvas[idx..idx + 4]
-                                        .copy_from_slice(&0xff00_78d7_u32.to_le_bytes());
+                                    canvas[idx..idx + 4].copy_from_slice(
+                                        &win10_taskbar::Win10Prefs::load_default()
+                                            .accent_argb()
+                                            .to_le_bytes(),
+                                    );
                                 }
                             }
                         }
@@ -21420,8 +21427,11 @@ fn paint_menu_state(
                         for px in tx..(tx + tw) {
                             let idx = ((py * width + px) * 4) as usize;
                             if idx + 3 < canvas.len() {
-                                canvas[idx..idx + 4]
-                                    .copy_from_slice(&0xff00_78d7_u32.to_le_bytes());
+                                canvas[idx..idx + 4].copy_from_slice(
+                                    &win10_taskbar::Win10Prefs::load_default()
+                                        .accent_argb()
+                                        .to_le_bytes(),
+                                );
                             }
                         }
                     }

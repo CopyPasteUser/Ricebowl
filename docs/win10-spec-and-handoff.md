@@ -24,6 +24,7 @@
 | **Phase 1B** | Clickable Win10 Start Menu tiles (`default_win10_tiles()` hit-testing + app launch) | `DONE` | `components/riceplate-wayland/src/main.rs` |
 | **Phase 1C** | Win10 Settings `← Home` button, live search box, 8 accent swatches | `DONE` | `macrice/de/settings.py`, `macrice/de/ten_settings.py` |
 | **Phase 1D** | Action Center brightness slider + 8 accent color buttons in Settings | `DONE` | `components/riceplate-wayland/src/main.rs`, `macrice/de/settings.py` |
+| **Phase 2A** | Dynamic Win10 accent color (`win10_prefs.json`) across taskbar, start tiles & Action Center | `DONE` | `components/riceplate-wayland/src/win10_taskbar.rs`, `components/riceplate-wayland/src/main.rs` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
