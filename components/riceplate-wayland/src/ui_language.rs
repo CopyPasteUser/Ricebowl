@@ -875,6 +875,11 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Dark mode", "Dunkelmodus"),
     ("Screen snip", "Bildschirmausschnitt"),
     ("All settings", "Alle Einstellungen"),
+    ("Action Center", "Info-Center"),
+    (
+        "Brightness cannot be changed here",
+        "Helligkeit ist hier nicht einstellbar",
+    ),
     ("Quiet", "Ruhemodus"),
     ("Browser", "Webbrowser"),
     ("Editor", "Texteditor"),

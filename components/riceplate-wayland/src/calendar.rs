@@ -23,6 +23,8 @@ pub struct CalendarState {
     pub month: NaiveDate,
     pub selected: NaiveDate,
     pub visible: bool,
+    /// Windows 10: the arrows sit in the month row under the clock.
+    pub month_row: bool,
 }
 
 impl CalendarState {
@@ -32,6 +34,7 @@ impl CalendarState {
             month: NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap(),
             selected: today,
             visible: false,
+            month_row: false,
         }
     }
 
@@ -100,7 +103,12 @@ impl CalendarState {
         {
             return None;
         }
-        if (10.0..46.0).contains(&y) {
+        let arrows = if self.month_row {
+            60.0..88.0
+        } else {
+            10.0..46.0
+        };
+        if arrows.contains(&y) {
             if (244.0..286.0).contains(&x) {
                 return Some(Hit::Previous);
             }

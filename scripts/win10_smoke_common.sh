@@ -46,6 +46,71 @@ prefs="$runtime/config/ricebowl/win10_prefs.json"
 printf '%s\n' "$prefs_json" > "$prefs"
 printf '#!/bin/sh\nprintf "gio %%s\\n" "$*" >> "$XDG_RUNTIME_DIR/calls"\n' > "$runtime/mock-bin/gio"
 chmod 0700 "$runtime/mock-bin/gio"
+# Fixed devices: the smoke never reads or changes the real sound, network,
+# Bluetooth or backlight. Writes land in small state files.
+mkdir -p "$runtime/state" "$runtime/backlight/panel"
+printf '0.65' > "$runtime/state/volume"
+printf 'enabled\n' > "$runtime/state/wifi"
+printf "${BLUETOOTH:-false}" > "$runtime/state/bluetooth"
+printf '1000\n' > "$runtime/backlight/panel/max_brightness"
+printf '600\n' > "$runtime/backlight/panel/brightness"
+: > "$runtime/state/muted"
+cat > "$runtime/mock-bin/wpctl" <<'SH'
+#!/bin/sh
+state=$XDG_RUNTIME_DIR/state
+case "$1" in
+    get-volume) printf 'Volume: %s%s\n' "$(cat "$state/volume")" "$(cat "$state/muted")" ;;
+    set-mute)
+        if [ -s "$state/muted" ]; then : > "$state/muted"; else printf ' [MUTED]' > "$state/muted"; fi ;;
+    set-volume)
+        for value in "$@"; do case "$value" in [0-9]*%) percent=${value%\%} ;; esac; done
+        awk -v p="$percent" 'BEGIN { printf "%.2f", p / 100 }' > "$state/volume" ;;
+    status) printf '%s\n' 'Audio' ' ├─ Sinks:' \
+        ' │  *   42. Built-in Speakers                   [vol: 0.65]' \
+        ' │      43. Headphones                          [vol: 0.50]' ' │' ' └─ Sources:' ;;
+    *) exit 64 ;;
+esac
+SH
+cat > "$runtime/mock-bin/pactl" <<'SH'
+#!/bin/sh
+exit 64
+SH
+cat > "$runtime/mock-bin/nmcli" <<'SH'
+#!/bin/sh
+wifi=$XDG_RUNTIME_DIR/state/wifi
+case "$*" in
+    *"STATE general") if grep -q enabled "$wifi"; then echo connected; else echo disconnected; fi ;;
+    *"radio wifi off") echo disabled > "$wifi" ;;
+    *"radio wifi on") echo enabled > "$wifi" ;;
+    *"radio wifi") cat "$wifi" ;;
+    *"dev wifi list"*) printf '%s\n' '*:Example Home:82:WPA2' ' :Example Cafe:54:' ' :Example Office:31:WPA2' ;;
+    *"connection show") printf 'Example Home:802-11-wireless\n' ;;
+    *) exit 1 ;;
+esac
+SH
+cat > "$runtime/mock-bin/busctl" <<'SH'
+#!/bin/sh
+power=$XDG_RUNTIME_DIR/state/bluetooth
+case "$*" in
+    *GetManagedObjects)
+        [ "$(cat "$power")" != none ] || exit 1
+        printf '{"type":"x","data":[{"/org/bluez/hci0":{"org.bluez.Adapter1":{"Powered":{"type":"b","data":%s}}}}]}\n' "$(cat "$power")" ;;
+    *"Powered b true") printf true > "$power" ;;
+    *"Powered b false") printf false > "$power" ;;
+    *) exit 1 ;;
+esac
+SH
+cat > "$runtime/mock-bin/brightnessctl" <<'SH'
+#!/bin/sh
+for value in "$@"; do case "$value" in [0-9]*%) percent=${value%\%} ;; esac; done
+echo $((percent * 10)) > "$XDG_RUNTIME_DIR/backlight/panel/brightness"
+SH
+cat > "$runtime/mock-bin/bluetoothctl" <<'SH'
+#!/bin/sh
+exit 1
+SH
+chmod 0700 "$runtime/mock-bin/"*
+export RICEBOWL_BACKLIGHT_DIR="$runtime/backlight"
 export PATH="$runtime/mock-bin:$PATH"
 : > "$runtime/calls"
 install -m 0600 "$root/examples/wayland/win10.json" "$runtime/win10.json"

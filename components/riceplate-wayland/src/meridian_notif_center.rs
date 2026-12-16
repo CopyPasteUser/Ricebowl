@@ -8,11 +8,12 @@
 
 use crate::{
     luna_notifications::{self, Dnd},
-    menu_chrome, raster,
+    menu_chrome, meridian_cards, raster,
     recipe::{ColorScheme, PanelStyle},
     ricepop,
     text_render::{draw_rice_text, rice_text_width},
     ui_language::t,
+    win10_action_center,
 };
 
 pub const DRAWER_WIDTH: u32 = 340;
@@ -48,6 +49,8 @@ pub struct NotifCenterState {
     pub history: Vec<ricepop::Notice>,
     pub owner_pid: Option<u32>,
     pub hovered: Option<DrawerHit>,
+    /// Windows 10 Action Center below the list; `None` in every other rice.
+    pub quick: Option<win10_action_center::Quick>,
 }
 
 impl NotifCenterState {
@@ -62,7 +65,26 @@ impl NotifCenterState {
             history: Vec::new(),
             owner_pid: None,
             hovered: None,
+            quick: None,
         }
+    }
+
+    fn header_height(&self) -> u32 {
+        if self.quick.is_some() {
+            48
+        } else {
+            HEADER_H
+        }
+    }
+
+    /// The list ends here; quick actions own the rest.
+    fn list_bottom(&self) -> u32 {
+        let below = if self.quick.is_some() {
+            win10_action_center::HEIGHT
+        } else {
+            0
+        };
+        self.height.saturating_sub(12 + below)
     }
 
     pub fn apply_snapshot(&mut self, snap: ricepop::Snapshot) {
@@ -82,7 +104,8 @@ impl NotifCenterState {
     }
 
     fn clear_rect(&self) -> (u32, u32, u32, u32) {
-        (self.width - 126, 46, 112, 26)
+        let top = if self.quick.is_some() { 11 } else { 46 };
+        (self.width - 126, top, 112, 26)
     }
 
     fn dismiss_rect(&self, active_idx: usize) -> Option<(u32, u32, u32, u32)> {
@@ -103,12 +126,12 @@ impl NotifCenterState {
             }
         }
         let mut rows = Vec::new();
-        let mut y = HEADER_H + 10 + if self.dnd_error.is_some() { 20 } else { 0 };
+        let mut y = self.header_height() + 10 + if self.dnd_error.is_some() { 20 } else { 0 };
         let mut cards = 0;
         'groups: for (app, members) in order {
             let heading = members.len() >= 2;
             let needed = if heading { GROUP_HEADER_H } else { 0 } + CARD_H;
-            if cards >= MAX_VISIBLE_CARDS || y + needed > self.height.saturating_sub(12) {
+            if cards >= MAX_VISIBLE_CARDS || y + needed > self.list_bottom() {
                 break;
             }
             if heading {
@@ -120,7 +143,7 @@ impl NotifCenterState {
                 y += GROUP_HEADER_H;
             }
             for idx in members {
-                if cards >= MAX_VISIBLE_CARDS || y + CARD_H > self.height.saturating_sub(12) {
+                if cards >= MAX_VISIBLE_CARDS || y + CARD_H > self.list_bottom() {
                     break 'groups;
                 }
                 rows.push(Row::Card { idx, y });
@@ -142,7 +165,8 @@ impl NotifCenterState {
             return None;
         }
         let (px, py) = (x as u32, y as u32);
-        if rect_contains(self.dnd_rect(), px, py) {
+        // Windows 10 has a Focus assist tile instead of the pill.
+        if self.quick.is_none() && rect_contains(self.dnd_rect(), px, py) {
             return Some(DrawerHit::DndToggle);
         }
         if rect_contains(self.clear_rect(), px, py) && !self.active.is_empty() {
@@ -200,44 +224,29 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
         menu_chrome::blend(surface, 0xff00_0000, 26)
     };
 
-    canvas.fill(0);
-    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 14, border);
-    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 13, bg);
-
-    // Header
-    draw_rice_text(canvas, w, h, 16, 16, t("Notification Center"), ink, style);
-
-    // DND toggle pill
-    let (dx, dy, dw, dh) = state.dnd_rect();
-    let (dnd_on, dnd_enabled) = match &state.card_state {
-        luna_notifications::State::Ready(ready) => match ready.dnd {
-            Dnd::On => (true, !state.dnd_busy),
-            Dnd::Off => (false, !state.dnd_busy),
-            Dnd::Unavailable(_) => (false, false),
-        },
-        _ => (false, false),
-    };
-    let dnd_bg = if dnd_on { accent } else { pill };
-    let dnd_fg = if dnd_on {
-        0xffff_ffff
-    } else if dnd_enabled {
-        ink
+    let flat = state.quick.is_some();
+    let (surface, border, ink, accent, bg, card, muted, pill, divider) = if flat {
+        let c = meridian_cards::palette(style);
+        (
+            c.surface, c.border, c.ink, c.accent, c.surface, c.strip_bg, c.muted, c.pill_bg,
+            c.divider,
+        )
     } else {
-        muted
+        (surface, border, ink, accent, bg, card, muted, pill, divider)
     };
-    raster::fill_rounded_rect(canvas, w, h, dx, dy, dw, dh, 8, dnd_bg);
-    let dnd_lbl = fit_text(t("Do Not Disturb"), dw - 16, style);
-    let dlw = rice_text_width(&dnd_lbl, style);
-    draw_rice_text(
-        canvas,
-        w,
-        h,
-        dx + dw.saturating_sub(dlw) / 2,
-        dy + 7,
-        &dnd_lbl,
-        dnd_fg,
-        style,
-    );
+    let round = |radius: u32| if flat { 0 } else { radius };
+
+    canvas.fill(0);
+    if flat {
+        raster::fill_rect(canvas, w, h, 0, 0, w, h, surface);
+        raster::fill_rect(canvas, w, h, 0, 0, 1, h, border);
+        draw_rice_text(canvas, w, h, 16, 17, t("Action Center"), ink, style);
+    } else {
+        raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 14, border);
+        raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 13, bg);
+        draw_rice_text(canvas, w, h, 16, 16, t("Notification Center"), ink, style);
+        paint_dnd_pill(canvas, state, (accent, pill, ink, muted), style);
+    }
 
     // Clear All button
     let (cx, cy, cw, ch) = state.clear_rect();
@@ -251,7 +260,7 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
         cy,
         cw,
         ch,
-        8,
+        round(8),
         if clear_hl { accent } else { pill },
     );
     let clbl = fit_text(t("Clear All"), cw - 12, style);
@@ -273,9 +282,9 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
         style,
     );
 
-    raster::fill_rect(canvas, w, h, 14, HEADER_H, w - 28, 1, divider);
+    raster::fill_rect(canvas, w, h, 14, state.header_height(), w - 28, 1, divider);
 
-    let mut y = HEADER_H + 10;
+    let mut y = state.header_height() + 10;
     let mut drawn = 0;
 
     if let Some(err) = state.dnd_error {
@@ -322,13 +331,13 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
                     cy,
                     w - 28,
                     CARD_H,
+                    round(12),
                     &state.active[idx],
                     true,
                     card,
                     border,
                     ink,
                     muted,
-                    pill,
                     style,
                 );
                 if let Some((bx, by, bw, bh)) = state.dismiss_rect(idx) {
@@ -341,7 +350,7 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
                         by,
                         bw,
                         bh,
-                        8,
+                        round(8),
                         if b_hl { accent } else { pill },
                     );
                     let x_ink = if b_hl { 0xffff_ffff } else { muted };
@@ -356,11 +365,11 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
         }
     }
 
-    if !state.history.is_empty() && drawn < MAX_VISIBLE_CARDS && y + 24 < h {
+    if !state.history.is_empty() && drawn < MAX_VISIBLE_CARDS && y + 24 < state.list_bottom() {
         draw_rice_text(canvas, w, h, 16, y, t("Earlier"), muted, style);
         y += 18;
         for notice in state.history.iter().take(MAX_VISIBLE_CARDS - drawn) {
-            if y + CARD_H > h.saturating_sub(12) {
+            if y + CARD_H > state.list_bottom() {
                 break;
             }
             draw_notice_card(
@@ -371,13 +380,13 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
                 y,
                 w - 28,
                 CARD_H,
+                round(12),
                 notice,
                 false,
                 card,
                 border,
                 ink,
                 muted,
-                pill,
                 style,
             );
             y += CARD_H + CARD_GAP;
@@ -407,6 +416,45 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
     }
 }
 
+fn paint_dnd_pill(
+    canvas: &mut [u8],
+    state: &NotifCenterState,
+    (accent, pill, ink, muted): (u32, u32, u32, u32),
+    style: &PanelStyle,
+) {
+    let (w, h) = (state.width, state.height);
+    let (dx, dy, dw, dh) = state.dnd_rect();
+    let (dnd_on, dnd_enabled) = match &state.card_state {
+        luna_notifications::State::Ready(ready) => match ready.dnd {
+            Dnd::On => (true, !state.dnd_busy),
+            Dnd::Off => (false, !state.dnd_busy),
+            Dnd::Unavailable(_) => (false, false),
+        },
+        _ => (false, false),
+    };
+    let dnd_bg = if dnd_on { accent } else { pill };
+    let dnd_fg = if dnd_on {
+        0xffff_ffff
+    } else if dnd_enabled {
+        ink
+    } else {
+        muted
+    };
+    raster::fill_rounded_rect(canvas, w, h, dx, dy, dw, dh, 8, dnd_bg);
+    let dnd_lbl = fit_text(t("Do Not Disturb"), dw - 16, style);
+    let dlw = rice_text_width(&dnd_lbl, style);
+    draw_rice_text(
+        canvas,
+        w,
+        h,
+        dx + dw.saturating_sub(dlw) / 2,
+        dy + 7,
+        &dnd_lbl,
+        dnd_fg,
+        style,
+    );
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_notice_card(
     canvas: &mut [u8],
@@ -416,17 +464,19 @@ fn draw_notice_card(
     y: u32,
     cw: u32,
     ch: u32,
+    radius: u32,
     notice: &ricepop::Notice,
     active: bool,
     card: u32,
     border: u32,
     ink: u32,
     muted: u32,
-    _pill: u32,
     style: &PanelStyle,
 ) {
-    raster::fill_rounded_rect(canvas, w, h, x, y, cw, ch, 12, border);
-    raster::fill_rounded_rect(canvas, w, h, x + 1, y + 1, cw - 2, ch - 2, 11, card);
+    raster::fill_rounded_rect(canvas, w, h, x, y, cw, ch, radius, border);
+    let (ix, iy, iw, ih) = (x + 1, y + 1, cw - 2, ch - 2);
+    let inner = radius.saturating_sub(1);
+    raster::fill_rounded_rect(canvas, w, h, ix, iy, iw, ih, inner, card);
     let app = if notice.app_name.is_empty() {
         t("Notifications")
     } else {

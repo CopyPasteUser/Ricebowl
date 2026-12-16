@@ -103,6 +103,19 @@ pub fn parse_accent(value: &str) -> Option<u32> {
         .map(|rgb| 0xff00_0000 | rgb)
 }
 
+/// Text and glyphs on the light taskbar.
+pub const LIGHT_INK: u32 = 0xff1a_1a1a;
+
+/// Black or white, whichever reads better on `accent`.
+pub fn ink_on(accent: u32) -> u32 {
+    let channel = |shift: u32| (accent >> shift) & 0xff;
+    if channel(16) * 299 + channel(8) * 587 + channel(0) * 114 > 150_000 {
+        0xff00_0000
+    } else {
+        0xffff_ffff
+    }
+}
+
 impl Win10Prefs {
     pub fn accent_argb(&self) -> u32 {
         parse_accent(&self.accent).unwrap_or(0xff00_78d7)
@@ -398,6 +411,9 @@ pub fn sync_controls(recipe: &mut PanelStyle, prefs: &Win10Prefs) -> bool {
         TASK_ICON_WIDTH
     };
     let mut changed = std::mem::replace(&mut recipe.widths[1], task_width) != task_width;
+    if recipe.has(Feature::Win10ActionCenter) {
+        crate::win10_tray::insert_action_center(recipe);
+    }
     changed |= place(&mut recipe.sections, width);
     if let Some((_, compact)) = recipe.compact.as_mut() {
         changed |= place(compact, SEARCH_ICON_WIDTH);
@@ -672,7 +688,11 @@ mod tests {
         assert_eq!(search(&style, 1920), SEARCH_BOX_WIDTH);
         assert_eq!(search(&style, 1366), SEARCH_BOX_WIDTH);
         assert_eq!(search(&style, 800), SEARCH_ICON_WIDTH);
-        assert_eq!(hit(1900.0, 1920, 2, 0, &style), Some(Hit::Clock));
+        assert_eq!(hit(1850.0, 1920, 2, 0, &style), Some(Hit::Clock));
+        assert_eq!(
+            hit(1900.0, 1920, 2, 0, &style),
+            Some(Hit::Status(Widget::Notifications))
+        );
 
         prefs.search_bar_mode = false;
         assert!(sync_controls(&mut style, &prefs));

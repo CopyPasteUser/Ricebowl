@@ -115,6 +115,7 @@ mod wallpaper_layer;
 mod win10_action_center;
 mod win10_start_menu;
 mod win10_taskbar;
+mod win10_tray;
 mod window_close;
 mod window_lifecycle;
 mod xp_menu;
@@ -769,7 +770,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             |id| quick_launch_label(&apps, id),
         );
     }
-    if recipe.has(Feature::TrayStatusCards)
+    if recipe.status_cards()
         && recipe
             .sections
             .iter()
@@ -845,7 +846,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .any(|widget| widget == Widget::Clock);
     let status_present = |widget| recipe.all_bar_widgets().any(|item| item == widget);
     // O-8: Luna's own network icon replaces nm-applet's duplicate SNI item.
-    let hide_nm_applet = recipe.has(Feature::TrayStatusCards) && status_present(Widget::Network);
+    let hide_nm_applet = recipe.status_cards() && status_present(Widget::Network);
     let menu_controls: Vec<_> = recipe
         .menu
         .as_ref()
@@ -1920,6 +1921,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                                 cc.state.night = state;
                                 cc.state.night_busy = false;
                             }
+                            app.update_quick(|quick| {
+                                quick.night = state;
+                                quick.night_busy = false;
+                            });
                             app.redraw_control_center();
                             return;
                         }
@@ -2010,6 +2015,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                     }
                     if (status_changed || control_completed) && app.control_center.is_some() {
                         app.redraw_control_center();
+                    }
+                    if status_changed || control_completed {
+                        app.update_quick(|_| {});
                     }
                     if observed_audio {
                         app.settle_volume_override();
@@ -5535,8 +5543,14 @@ impl RicePlate {
                 task_preview::paint(canvas, w, h, card, &self.recipe);
                 return;
             }
-            fill_rect(canvas, w, h, 0, 0, w, h, 0xff00_0000);
-            fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, 0xffff_ffe1);
+            let (edge, body, ink) = if self.recipe.has(Feature::Win10Taskbar) {
+                let colors = meridian_cards::palette(&self.recipe);
+                (colors.border, colors.strip_bg, colors.ink)
+            } else {
+                (0xff00_0000, 0xffff_ffe1, 0xff00_0000)
+            };
+            fill_rect(canvas, w, h, 0, 0, w, h, edge);
+            fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, body);
             draw_rice_text(
                 canvas,
                 w,
@@ -5544,7 +5558,7 @@ impl RicePlate {
                 panel_tooltip::PAD_X,
                 h.saturating_sub(8 * self.recipe.font_scale) / 2,
                 &tip.text,
-                0xff00_0000,
+                ink,
                 &self.recipe,
             );
         });
@@ -8932,7 +8946,10 @@ impl RicePlate {
                 (meridian_menubar::BAR_HEIGHT + 8, 8_u32, 12_u32)
             };
         let drawer_h = screen_h.saturating_sub(top_margin + bottom_margin).max(320);
-        let state = meridian_notif_center::NotifCenterState::new(drawer_h);
+        let mut state = meridian_notif_center::NotifCenterState::new(drawer_h);
+        if self.recipe.has(Feature::Win10ActionCenter) {
+            state.quick = Some(win10_action_center::Quick::new(brightness::read_level()));
+        }
         let surface = self.layer_shell.create_layer_surface(
             qh,
             self.compositor.create_surface(qh),
@@ -8958,6 +8975,17 @@ impl RicePlate {
             ),
         });
         self.notif_drawer_focused = false;
+        if self.recipe.has(Feature::Win10ActionCenter) {
+            if self.calendar_state.visible {
+                self.set_calendar_visible(false, qh);
+            }
+            if let Some(sender) = self.status_sender.clone() {
+                std::thread::spawn(move || {
+                    let state = night_shift::read(ricebowl_cli_program());
+                    let _ = sender.send(StatusEvent::NightShift(state));
+                });
+            }
+        }
         if let Some(sender) = self.status_sender.clone() {
             let s1 = sender.clone();
             std::thread::spawn(move || {
@@ -9486,71 +9514,22 @@ impl RicePlate {
         };
         raster::with_paint_scale(plan.scale120, || {
             meridian_notif_center::paint(canvas, &drawer.state, &self.recipe);
-            if self.recipe.has(Feature::Win10ActionCenter) {
-                let mut actions = win10_action_center::default_quick_actions();
-                let wprefs = win10_taskbar::Win10Prefs::load_default();
-                for act in &mut actions {
-                    match act.id {
-                        win10_action_center::QuickActionId::Bluetooth => {
-                            act.active = self.system_status.bluetooth
-                                == system_status::BluetoothRadio::Enabled;
-                        }
-                        win10_action_center::QuickActionId::ThemeMode => {
-                            act.active = wprefs.dark_mode;
-                        }
-                        _ => {}
-                    }
-                }
-                let qy = drawer.state.height.saturating_sub(192);
-                let tiles = win10_action_center::layout_quick_actions(
-                    &actions,
-                    12,
-                    qy,
-                    meridian_notif_center::DRAWER_WIDTH,
+            if let Some(quick) = drawer.state.quick.as_ref() {
+                let sources = win10_action_center::Sources {
+                    status: &self.system_status,
+                    notifications: &drawer.state.card_state,
+                    dnd_busy: drawer.state.dnd_busy,
+                    dark_mode: win10_taskbar::Win10Prefs::load_default().dark_mode,
+                };
+                let colors = meridian_cards::palette(&self.recipe);
+                win10_action_center::paint(
+                    canvas,
+                    (width, height),
+                    quick,
+                    &sources,
+                    &colors,
+                    &self.recipe,
                 );
-                let dw = meridian_notif_center::DRAWER_WIDTH;
-                let dh = drawer.state.height;
-                for (tile, act) in tiles.iter().zip(actions.iter()) {
-                    let bg: u32 = if act.active {
-                        win10_taskbar::Win10Prefs::load_default().accent_argb()
-                    } else {
-                        0xff2d_2d2d
-                    };
-                    for py in tile.y..(tile.y + tile.height).min(dh) {
-                        for px in tile.x..(tile.x + tile.width).min(dw) {
-                            let idx = ((py * dw + px) * 4) as usize;
-                            if idx + 3 < canvas.len() {
-                                canvas[idx..idx + 4].copy_from_slice(&bg.to_le_bytes());
-                            }
-                        }
-                    }
-                    draw_rice_text(
-                        canvas,
-                        dw,
-                        dh,
-                        tile.x + 6,
-                        tile.y + tile.height - 18,
-                        act.label,
-                        0xffff_ffff,
-                        &self.recipe,
-                    );
-                }
-                let sy = dh.saturating_sub(28);
-                let bar_w = dw.saturating_sub(32);
-                let fill_w = (bar_w * 75) / 100;
-                for py in sy..(sy + 4).min(dh) {
-                    for px in 16..(16 + bar_w).min(dw) {
-                        let c: u32 = if px < 16 + fill_w {
-                            win10_taskbar::Win10Prefs::load_default().accent_argb()
-                        } else {
-                            0xff44_4444
-                        };
-                        let idx = ((py * dw + px) * 4) as usize;
-                        if idx + 3 < canvas.len() {
-                            canvas[idx..idx + 4].copy_from_slice(&c.to_le_bytes());
-                        }
-                    }
-                }
             }
         });
         anim::scale_alpha(canvas, drawer.fade.fade(Instant::now()));
@@ -9626,6 +9605,171 @@ impl RicePlate {
                         });
                         let _ = sender.send(StatusEvent::NotifDrawerSnapshot(res));
                     });
+                }
+            }
+        }
+    }
+
+    /// Change the open Action Center and show it; nothing happens without one.
+    fn update_quick(&mut self, change: impl FnOnce(&mut win10_action_center::Quick)) {
+        let quick = self
+            .notif_drawer
+            .as_mut()
+            .and_then(|drawer| drawer.state.quick.as_mut());
+        if let Some(quick) = quick {
+            change(quick);
+            self.redraw_notif_drawer();
+        }
+    }
+
+    fn set_quick_brightness(&mut self, level: u16) {
+        self.set_brightness_from_card(level);
+        self.update_quick(|quick| quick.brightness_wanted = Some(level));
+    }
+
+    /// Pointer over the tiles and the slider; `true` when it was theirs.
+    fn handle_quick_pointer(
+        &mut self,
+        kind: &PointerEventKind,
+        (x, y): (f64, f64),
+        qh: &QueueHandle<Self>,
+    ) -> bool {
+        use win10_action_center::{brightness_value, hit, Hit as QuickHit};
+        let Some(state) = self.notif_drawer.as_ref().map(|drawer| &drawer.state) else {
+            return false;
+        };
+        let Some(quick) = state.quick.as_ref() else {
+            return false;
+        };
+        let (width, dragging, hovered) = (state.width, quick.dragging, quick.hovered);
+        let target = hit(quick, (state.width, state.height), x, y);
+        match kind {
+            PointerEventKind::Motion { .. } if dragging => {
+                self.set_quick_brightness(brightness_value(x, width));
+                return true;
+            }
+            PointerEventKind::Release { .. } if dragging => {
+                self.update_quick(|quick| quick.dragging = false);
+                self.backlight_written(true);
+                return true;
+            }
+            PointerEventKind::Enter { .. }
+            | PointerEventKind::Motion { .. }
+            | PointerEventKind::Leave { .. } => {
+                let over = match target {
+                    Some(QuickHit::Tile(index))
+                        if !matches!(kind, PointerEventKind::Leave { .. }) =>
+                    {
+                        Some(index)
+                    }
+                    _ => None,
+                };
+                if over != hovered {
+                    self.update_quick(|quick| quick.hovered = over);
+                }
+            }
+            PointerEventKind::Press {
+                button: BTN_LEFT, ..
+            } => match target {
+                Some(QuickHit::Tile(index)) => self.press_quick_tile(index, qh),
+                Some(QuickHit::Brightness(level)) => {
+                    self.update_quick(|quick| quick.dragging = true);
+                    self.set_quick_brightness(level);
+                }
+                None => {}
+            },
+            _ => {}
+        }
+        target.is_some()
+    }
+
+    /// Arrows and Tab move over the tiles, Enter or Space presses one.
+    fn handle_quick_key(&mut self, key: Keysym, qh: &QueueHandle<Self>) {
+        let delta = match key {
+            Keysym::Right | Keysym::Tab => 1,
+            Keysym::Left | Keysym::ISO_Left_Tab => -1,
+            Keysym::Down => 4,
+            Keysym::Up => -4,
+            Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                let selected = self
+                    .notif_drawer
+                    .as_ref()
+                    .and_then(|drawer| drawer.state.quick.as_ref())
+                    .and_then(|quick| quick.selected);
+                if let Some(index) = selected {
+                    self.press_quick_tile(index, qh);
+                }
+                return;
+            }
+            _ => return,
+        };
+        self.update_quick(|quick| quick.step(delta));
+    }
+
+    /// Run a tile's real action; a tile without a backend does nothing.
+    fn press_quick_tile(&mut self, index: usize, qh: &QueueHandle<Self>) {
+        use win10_action_center::{Sources, Tile, TILES};
+        let Some(&tile) = TILES.get(index) else {
+            return;
+        };
+        let enabled = self.notif_drawer.as_ref().is_some_and(|drawer| {
+            let sources = Sources {
+                status: &self.system_status,
+                notifications: &drawer.state.card_state,
+                dnd_busy: drawer.state.dnd_busy,
+                dark_mode: true,
+            };
+            let quick = drawer.state.quick.as_ref();
+            quick.is_some_and(|quick| quick.state(tile, &sources).1)
+        });
+        if !enabled {
+            return;
+        }
+        match tile {
+            Tile::FocusAssist => {
+                self.invoke_notif_drawer_hit(meridian_notif_center::DrawerHit::DndToggle)
+            }
+            Tile::NightLight => {
+                let Some(sender) = self.status_sender.clone() else {
+                    return;
+                };
+                self.update_quick(|quick| quick.night_busy = true);
+                std::thread::spawn(move || {
+                    let state = night_shift::toggle(ricebowl_cli_program());
+                    let _ = sender.send(StatusEvent::NightShift(state));
+                });
+            }
+            Tile::DarkMode => {
+                self.edit_win10_prefs(|prefs| prefs.dark_mode = !prefs.dark_mode);
+                self.redraw(qh);
+                self.redraw_notif_drawer();
+            }
+            Tile::Wifi => self.activate_action("wifi-toggle", qh),
+            Tile::Bluetooth => {
+                let Some(sender) = self.status_sender.clone() else {
+                    return;
+                };
+                self.update_quick(|quick| quick.bluetooth_busy = true);
+                std::thread::spawn(move || {
+                    let (state, error) = bluetooth::toggle();
+                    let _ = sender.send(StatusEvent::Bluetooth { state, error });
+                });
+            }
+            Tile::AllSettings => {
+                self.close_notif_drawer();
+                self.activate_action("settings", qh);
+            }
+            Tile::Network => {
+                self.close_notif_drawer();
+                self.launch_luna_settings("network");
+            }
+            Tile::ScreenSnip => {
+                self.close_notif_drawer();
+                let child = Command::new(ricebowl_cli_program())
+                    .args(["de", "screenshot", "--shot-ui"])
+                    .spawn();
+                if let Ok(child) = child {
+                    self.file_launches.push(child);
                 }
             }
         }
@@ -12269,7 +12413,7 @@ impl RicePlate {
                         }
                     }
                     Widget::Network | Widget::Audio | Widget::Battery | Widget::Bluetooth => {
-                        let luna = self.recipe.has(Feature::TrayStatusCards);
+                        let luna = self.recipe.status_cards();
                         let (number, label) = match placed.widget {
                             Widget::Network => (
                                 5,
@@ -16150,7 +16294,10 @@ impl RicePlate {
             self.set_tray_popup_visible(false, qh);
         }
         self.calendar_state.open(Local::now().date_naive());
+        self.calendar_state.month_row = self.recipe.has(Feature::Win10Taskbar);
         self.calendar_focused = false;
+        self.close_notif_drawer();
+        let gap = if self.calendar_state.month_row { 0 } else { 8 };
         self.active_calendar = Some(surface.clone());
         for layer in self
             .calendar_layer
@@ -16169,7 +16316,7 @@ impl RicePlate {
                 } else {
                     0
                 },
-                if active { 8 } else { MAX_WIDTH as i32 },
+                if active { gap } else { MAX_WIDTH as i32 },
                 if self.recipe.top {
                     0
                 } else {
@@ -16259,7 +16406,12 @@ impl RicePlate {
             }
         };
         raster::with_paint_scale(plan.scale120, || {
-            paint_calendar(canvas, &self.recipe, &self.calendar_state)
+            if self.recipe.has(Feature::Win10Taskbar) {
+                let clock = Local::now().format("%H:%M").to_string();
+                win10_tray::paint_calendar(canvas, &self.recipe, &self.calendar_state, &clock);
+            } else {
+                paint_calendar(canvas, &self.recipe, &self.calendar_state)
+            }
         });
         self.surface_scales
             .apply(surface, (calendar::WIDTH, calendar::HEIGHT), plan);
@@ -17388,9 +17540,21 @@ impl RicePlate {
         source: &wl_surface::WlSurface,
         qh: &QueueHandle<Self>,
     ) {
-        if !(self.recipe.has(Feature::TrayStatusCards) || self.recipe.has(Feature::MeridianMenubar))
-        {
+        if !(self.recipe.status_cards() || self.recipe.has(Feature::MeridianMenubar)) {
             return;
+        }
+        if self.recipe.has(Feature::Win10Taskbar) {
+            let mirror = self.panel_geometry(source).and_then(|geometry| geometry.0);
+            if widget == Widget::Notifications {
+                self.toggle_notif_drawer(mirror, qh);
+                return;
+            }
+            self.close_notif_drawer();
+            // A second click on the same icon closes its flyout.
+            if self.tray_menu_state.visible && self.luna_status_widget == Some(widget) {
+                self.set_tray_popup_visible(false, qh);
+                return;
+            }
         }
         // The Bluetooth icon exists only with a real adapter.
         if widget == Widget::Bluetooth
@@ -17631,6 +17795,14 @@ impl RicePlate {
             }
             self.redraw_control_center();
         }
+        if idle {
+            self.update_quick(|quick| {
+                quick.brightness = level.or(quick.brightness);
+                if !quick.dragging {
+                    quick.brightness_wanted = None;
+                }
+            });
+        }
         self.refresh_luna_status_menu();
     }
 
@@ -17641,6 +17813,7 @@ impl RicePlate {
             _ => system_status::BluetoothRadio::Unavailable,
         };
         self.bluetooth_state = state.clone();
+        self.update_quick(|quick| quick.bluetooth_busy = false);
         if let Some(card) = self
             .luna_card
             .as_mut()
@@ -18062,7 +18235,13 @@ impl RicePlate {
             0.0
         };
         let shifted_y = position.1 + y_shift;
-        let hit = luna_popups::hit(kind, rows, first, position.0, shifted_y);
+        let win10_volume =
+            kind == luna_popups::Kind::Volume && self.recipe.has(Feature::Win10Taskbar);
+        let hit = if win10_volume {
+            win10_tray::volume_hit(rows, position.0, shifted_y)
+        } else {
+            luna_popups::hit(kind, rows, first, position.0, shifted_y)
+        };
         match event_kind {
             PointerEventKind::Press { button, .. } if tray::menu_activation_button(*button) => {
                 match hit {
@@ -18119,7 +18298,11 @@ impl RicePlate {
                     let level = luna_popups::brightness_drag_value(kind, position.0, shifted_y);
                     self.set_brightness_from_card(level);
                 } else if dragging {
-                    self.set_volume_from_card(luna_popups::slider_value(shifted_y));
+                    self.set_volume_from_card(if win10_volume {
+                        win10_tray::volume_value(position.0)
+                    } else {
+                        luna_popups::slider_value(shifted_y)
+                    });
                 } else if let Hit::Row(index) = hit {
                     if self
                         .tray_menu_state
@@ -18740,6 +18923,12 @@ impl RicePlate {
             self.set_calendar_visible(false, qh);
         }
         self.tray_popup_focused = false;
+        // Windows 10 flyouts touch the taskbar and the screen edge.
+        let gap = if self.recipe.has(Feature::Win10Taskbar) {
+            0
+        } else {
+            8
+        };
         self.active_tray_popup = Some(surface.clone());
         if std::env::var("RICEBOWL_DE_TRACE_TRAY").as_deref() == Ok("1") {
             let ready = self
@@ -18777,11 +18966,11 @@ impl RicePlate {
                 } else {
                     0
                 },
-                if active { 8 } else { MAX_WIDTH as i32 },
+                if active { gap } else { MAX_WIDTH as i32 },
                 if self.recipe.top {
                     0
                 } else {
-                    self.recipe.height as i32 + 8
+                    self.recipe.height as i32 + gap
                 },
                 0,
             );
@@ -18945,7 +19134,12 @@ impl RicePlate {
                 wifi_radio: self.system_status.wifi,
             };
             raster::with_paint_scale(plan.scale120, || {
-                if self.recipe.has(Feature::MeridianMenubar) {
+                if self.recipe.has(Feature::Win10Taskbar) && card.kind == luna_popups::Kind::Volume
+                {
+                    win10_tray::paint_volume(canvas, &self.recipe, &view);
+                } else if self.recipe.has(Feature::MeridianMenubar)
+                    || self.recipe.has(Feature::Win10Taskbar)
+                {
                     meridian_cards::paint(canvas, &self.recipe, &view);
                 } else {
                     luna_popups::paint(canvas, &self.recipe, &view);
@@ -19589,6 +19783,15 @@ fn paint_panel_pointer(
         return;
     }
     let layout = recipe::layout(style, width, groups.len());
+    // The recipe states the ink for the dark taskbar; the light one needs dark
+    // text for the clock, labels and focus rings.
+    let panel_ink = if style.has(Feature::Win10Taskbar)
+        && !win10_taskbar::Win10Prefs::load_default().dark_mode
+    {
+        win10_taskbar::LIGHT_INK
+    } else {
+        style.foreground
+    };
     if style.has(Feature::Win10Taskbar) {
         let wprefs = win10_taskbar::Win10Prefs::load_default();
         let bg_bar: u32 = if wprefs.dark_mode {
@@ -19601,23 +19804,11 @@ fn paint_panel_pointer(
         } else {
             0xffcc_cccc
         };
-        for py in 0..height {
-            let row_color: u32 = if py == 0 { border_bar } else { bg_bar };
-            for px in 0..width {
-                let idx = ((py * width + px) * 4) as usize;
-                if idx + 3 < canvas.len() {
-                    canvas[idx..idx + 4].copy_from_slice(&row_color.to_le_bytes());
-                }
-            }
-        }
+        fill_rect(canvas, width, height, 0, 0, width, height, bg_bar);
+        fill_rect(canvas, width, height, 0, 0, width, 1, border_bar);
         if width > 6 && height > 12 {
-            let sx = width - 6;
-            for py in 6..height.saturating_sub(6) {
-                let idx = ((py * width + sx) * 4) as usize;
-                if idx + 3 < canvas.len() {
-                    canvas[idx..idx + 4].copy_from_slice(&0xff44_4444_u32.to_le_bytes());
-                }
-            }
+            let strip = height - 12;
+            fill_rect(canvas, width, height, width - 6, 6, 1, strip, 0xff77_7777);
         }
     } else {
         panel_chrome::background(canvas, width, height, style, &layout);
@@ -19626,7 +19817,7 @@ fn paint_panel_pointer(
         // Keyboard focus on a status icon or the clock (Tab reaches them and
         // Enter opens their card) needs a visible ring like every other
         // control. Luna only: other recipes keep their historical pixels.
-        let status_focused = style.has(Feature::TrayStatusCards)
+        let status_focused = style.status_cards()
             && match placed.widget {
                 Widget::Network
                 | Widget::Audio
@@ -19654,6 +19845,27 @@ fn paint_panel_pointer(
                     style.foreground
                 },
             );
+        }
+        if style.has(Feature::Win10Taskbar)
+            && matches!(
+                placed.widget,
+                Widget::Network
+                    | Widget::Audio
+                    | Widget::Battery
+                    | Widget::Bluetooth
+                    | Widget::Notifications
+            )
+        {
+            let hit = Hit::Status(placed.widget);
+            win10_tray::paint_status(
+                canvas,
+                (width, height),
+                (placed.x, placed.width),
+                placed.widget,
+                (status, power),
+                visual.button(hit) != panel_chrome::ButtonVisual::Normal,
+            );
+            continue;
         }
         match placed.widget {
             Widget::Search(_) => {
@@ -19798,7 +20010,7 @@ fn paint_panel_pointer(
                     style
                         .launcher
                         .as_ref()
-                        .map_or(style.foreground, |item| item.foreground),
+                        .map_or(panel_ink, |item| item.foreground),
                     style,
                 );
                 if selected == Some(KeyboardTarget::Launcher) {
@@ -19811,7 +20023,7 @@ fn paint_panel_pointer(
                         if style.focus != 0 {
                             style.focus
                         } else {
-                            style.foreground
+                            panel_ink
                         },
                     );
                 }
@@ -19853,7 +20065,7 @@ fn paint_panel_pointer(
                                 if style.focus != 0 {
                                     style.focus
                                 } else {
-                                    style.foreground
+                                    panel_ink
                                 },
                             );
                         }
@@ -19873,7 +20085,7 @@ fn paint_panel_pointer(
                         let (tile_bg, tile_border, tile_r, tile_size) = style
                             .theme
                             .as_ref()
-                            .map_or((style.active, style.foreground, 11, 48), |t| {
+                            .map_or((style.active, panel_ink, 11, 48), |t| {
                                 let p = t.palette(style.active_scheme);
                                 (
                                     p.surface,
@@ -20008,7 +20220,7 @@ fn paint_panel_pointer(
                                 if style.focus != 0 {
                                     style.focus
                                 } else {
-                                    style.foreground
+                                    panel_ink
                                 },
                             );
                         }
@@ -20041,7 +20253,7 @@ fn paint_panel_pointer(
                         },
                         &action.label,
                         if available || style.disabled == 0 {
-                            style.foreground
+                            panel_ink
                         } else {
                             style.disabled
                         },
@@ -20055,7 +20267,7 @@ fn paint_panel_pointer(
                             placed.x + style.label_padding + 4,
                             height / 2 + 2,
                             &value,
-                            style.foreground,
+                            panel_ink,
                             style,
                         );
                     }
@@ -20069,7 +20281,7 @@ fn paint_panel_pointer(
                             if style.focus != 0 {
                                 style.focus
                             } else {
-                                style.foreground
+                                panel_ink
                             },
                         );
                     }
@@ -20213,7 +20425,7 @@ fn paint_panel_pointer(
                             if style.focus != 0 {
                                 style.focus
                             } else {
-                                style.foreground
+                                panel_ink
                             },
                         );
                     }
@@ -20226,7 +20438,7 @@ fn paint_panel_pointer(
                         placed.x + view.content_width + 8,
                         height / 2 - 4,
                         "<",
-                        style.foreground,
+                        panel_ink,
                     );
                 }
                 if view.next {
@@ -20237,7 +20449,7 @@ fn paint_panel_pointer(
                         placed.x + view.content_width + 32,
                         height / 2 - 4,
                         ">",
-                        style.foreground,
+                        panel_ink,
                     );
                 }
             }
@@ -20245,16 +20457,7 @@ fn paint_panel_pointer(
                 if style.has(Feature::Win10Taskbar) {
                     let time_w = rice_text_width(clock, style);
                     let time_x = placed.x + placed.width.saturating_sub(time_w) / 2;
-                    draw_rice_text(
-                        canvas,
-                        width,
-                        height,
-                        time_x,
-                        6,
-                        clock,
-                        style.foreground,
-                        style,
-                    );
+                    draw_rice_text(canvas, width, height, time_x, 6, clock, panel_ink, style);
                     let date_str = {
                         let now = std::time::SystemTime::now()
                             .duration_since(std::time::UNIX_EPOCH)
@@ -20271,14 +20474,7 @@ fn paint_panel_pointer(
                     let date_w = rice_text_width(&date_str, style);
                     let date_x = placed.x + placed.width.saturating_sub(date_w) / 2;
                     draw_rice_text(
-                        canvas,
-                        width,
-                        height,
-                        date_x,
-                        22,
-                        &date_str,
-                        style.foreground,
-                        style,
+                        canvas, width, height, date_x, 22, &date_str, panel_ink, style,
                     );
                 } else {
                     // Center the shorter/longer Luna time inside its reserved slot.
@@ -20301,14 +20497,14 @@ fn paint_panel_pointer(
                         left,
                         height.saturating_sub(8 * style.font_scale) / 2,
                         clock,
-                        style.foreground,
+                        panel_ink,
                         style,
                     );
                 }
             }
             Widget::Battery => {
                 let label = power.label();
-                if style.has(Feature::TrayStatusCards) || style.has(Feature::Win10Taskbar) {
+                if style.has(Feature::TrayStatusCards) {
                     panel_chrome::status_icon(
                         canvas,
                         width,
@@ -20325,7 +20521,7 @@ fn paint_panel_pointer(
                         placed.x + 30,
                         height.saturating_sub(8 * style.font_scale) / 2,
                         &label,
-                        style.foreground,
+                        panel_ink,
                         style,
                     );
                 } else {
@@ -20340,7 +20536,7 @@ fn paint_panel_pointer(
                                 / 2,
                         height.saturating_sub(8 * style.font_scale) / 2,
                         &label,
-                        style.foreground,
+                        panel_ink,
                         style,
                     );
                 }
@@ -20355,7 +20551,7 @@ fn paint_panel_pointer(
                         placed.x + placed.width.saturating_sub(label_width) / 2,
                         height.saturating_sub(8 * style.font_scale) / 2,
                         label,
-                        style.foreground,
+                        panel_ink,
                         style,
                     );
                 }
@@ -20400,12 +20596,12 @@ fn paint_panel_pointer(
                             / 2,
                     height.saturating_sub(8 * style.font_scale) / 2,
                     &label,
-                    style.foreground,
+                    panel_ink,
                     style,
                 );
             }
             Widget::Network | Widget::Audio => {
-                if style.has(Feature::TrayStatusCards) || style.has(Feature::Win10Taskbar) {
+                if style.has(Feature::TrayStatusCards) {
                     use system_status::Network;
                     let unavailable = if placed.widget == Widget::Network {
                         matches!(status.network, Network::Offline | Network::Unavailable)
@@ -20439,7 +20635,7 @@ fn paint_panel_pointer(
                             / 2,
                     height.saturating_sub(8 * style.font_scale) / 2,
                     &label,
-                    style.foreground,
+                    panel_ink,
                     style,
                 );
             }
@@ -20489,7 +20685,7 @@ fn paint_panel_pointer(
                             x + 10,
                             height.saturating_sub(8) / 2,
                             &symbol.to_string(),
-                            style.foreground,
+                            panel_ink,
                         );
                     }
                 }
@@ -20510,7 +20706,7 @@ fn paint_panel_pointer(
                             placed.x + tray::WIDTH - 27,
                             height.saturating_sub(8) / 2,
                             &format!("+{overflow}"),
-                            style.foreground,
+                            panel_ink,
                         );
                     }
                 }
@@ -20527,7 +20723,7 @@ fn paint_panel_pointer(
                             if style.focus != 0 {
                                 style.focus
                             } else {
-                                style.foreground
+                                panel_ink
                             },
                         );
                     }
@@ -20544,7 +20740,7 @@ fn paint_panel_pointer(
                     (height - line_height) / 2,
                     1,
                     line_height,
-                    style.foreground,
+                    panel_ink,
                 );
             }
             Widget::Label(index) => {
@@ -20556,7 +20752,7 @@ fn paint_panel_pointer(
                         placed.x + style.label_padding,
                         height.saturating_sub(8 * style.font_scale) / 2,
                         label,
-                        style.foreground,
+                        panel_ink,
                         style,
                     );
                 }
@@ -26661,6 +26857,8 @@ impl KeyboardHandler for RicePlate {
         if self.notif_drawer_focused {
             if event.keysym == Keysym::Escape {
                 self.close_notif_drawer();
+            } else {
+                self.handle_quick_key(event.keysym, qh);
             }
             return;
         }
@@ -28597,6 +28795,9 @@ impl RicePlate {
                 .as_ref()
                 .is_some_and(|nd| nd.surface.wl_surface() == &event.surface)
             {
+                if self.handle_quick_pointer(&event.kind, event.position, qh) {
+                    continue;
+                }
                 let hit = self
                     .notif_drawer
                     .as_ref()
@@ -28613,67 +28814,6 @@ impl RicePlate {
                     PointerEventKind::Press {
                         button: BTN_LEFT, ..
                     } => {
-                        if self.recipe.has(Feature::Win10ActionCenter) {
-                            let drawer_h =
-                                self.notif_drawer.as_ref().map_or(0, |nd| nd.state.height);
-                            let px = event.position.0.max(0.0) as u32;
-                            let py = event.position.1.max(0.0) as u32;
-                            let dw = meridian_notif_center::DRAWER_WIDTH;
-                            if py >= drawer_h.saturating_sub(44)
-                                && px >= 16
-                                && px <= dw.saturating_sub(16)
-                            {
-                                let level = ((px - 16) * 100 / dw.saturating_sub(32).max(1))
-                                    .clamp(5, 100)
-                                    as u8;
-                                self.set_brightness_from_card(level.into());
-                                self.redraw_notif_drawer();
-                                continue;
-                            }
-                            let actions = win10_action_center::default_quick_actions();
-                            let qy = drawer_h.saturating_sub(192);
-                            let tiles = win10_action_center::layout_quick_actions(
-                                &actions,
-                                12,
-                                qy,
-                                meridian_notif_center::DRAWER_WIDTH,
-                            );
-                            if let Some(qa) = win10_action_center::hit_test_quick_action(
-                                &tiles,
-                                event.position.0.max(0.0) as u32,
-                                event.position.1.max(0.0) as u32,
-                            ) {
-                                use win10_action_center::QuickActionId;
-                                match qa {
-                                    QuickActionId::Wifi => self.activate_action("wifi-toggle", qh),
-                                    QuickActionId::Bluetooth => self.toggle_bluetooth_from_cc(),
-                                    QuickActionId::NightLight => self.toggle_night_shift_from_cc(),
-                                    QuickActionId::FocusAssist | QuickActionId::QuietHours => {
-                                        self.toggle_dnd_from_cc()
-                                    }
-                                    QuickActionId::ThemeMode => {
-                                        self.edit_win10_prefs(|prefs| {
-                                            prefs.dark_mode = !prefs.dark_mode
-                                        });
-                                        self.redraw(qh);
-                                    }
-                                    QuickActionId::Screenshot => {
-                                        self.close_notif_drawer();
-                                        let _ = std::process::Command::new("ricebowl")
-                                            .args(["de", "screenshot", "--shot-ui"])
-                                            .spawn();
-                                        continue;
-                                    }
-                                    QuickActionId::AllSettings => {
-                                        self.close_notif_drawer();
-                                        self.activate_action("settings", qh);
-                                        continue;
-                                    }
-                                }
-                                self.redraw_notif_drawer();
-                                continue;
-                            }
-                        }
                         if let Some(h) = hit {
                             self.invoke_notif_drawer_hit(h);
                         }
@@ -30397,7 +30537,7 @@ impl RicePlate {
             }
             // Physical feedback is per surface, while the shared recipe hit
             // geometry stays authoritative for actual activation.
-            if self.recipe.has(Feature::TaskbarXpChrome) {
+            if self.recipe.has(Feature::TaskbarXpChrome) || self.recipe.has(Feature::Win10Taskbar) {
                 let raw_hit = input_core::panel_hit(
                     &self.recipe,
                     panel_width,
@@ -30415,7 +30555,12 @@ impl RicePlate {
                     }
                     _ => {}
                 }
-                let hit = luna_hover_target(raw_hit);
+                let hit = if self.recipe.has(Feature::Win10Taskbar) {
+                    raw_hit.filter(|hit| matches!(hit, Hit::Status(_) | Hit::Clock))
+                } else {
+                    None
+                }
+                .or_else(|| luna_hover_target(raw_hit));
                 let signal = match event.kind {
                     PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                         Some(PointerSignal::Hover)
@@ -30443,7 +30588,7 @@ impl RicePlate {
             }
             // XP: the wheel over the tray volume icon steps the volume.
             if let PointerEventKind::Axis { vertical, .. } = event.kind {
-                if self.recipe.has(Feature::TrayStatusCards)
+                if self.recipe.status_cards()
                     && event.position.1 >= 0.0
                     && event.position.1 < f64::from(panel_height)
                     && matches!(
@@ -30513,6 +30658,15 @@ impl RicePlate {
                             input_core::panel_hit(&self.recipe, panel_width,
                                 panel_height, event.position, groups.len(), panel_offset),
                             self.tray_state.entries.len());
+                    }
+                    let strip =
+                        panel_width.saturating_sub(win10_taskbar::SHOW_DESKTOP_SLIVER_WIDTH);
+                    if self.recipe.has(Feature::Win10Taskbar)
+                        && button == BTN_LEFT
+                        && event.position.0 >= f64::from(strip)
+                    {
+                        self.toggle_show_desktop(qh);
+                        continue;
                     }
                     match input_core::panel_hit(
                         &self.recipe,

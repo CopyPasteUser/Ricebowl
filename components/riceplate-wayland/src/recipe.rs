@@ -690,6 +690,11 @@ impl PanelStyle {
         self.shell.has(feature)
     }
 
+    /// The notification-area icons are buttons that open a status card.
+    pub fn status_cards(&self) -> bool {
+        self.has(Feature::TrayStatusCards) || self.has(Feature::Win10Taskbar)
+    }
+
     pub fn profile(&self) -> ShellProfileKind {
         self.shell.profile
     }
@@ -2333,15 +2338,19 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
         }
         // XP's notification area uses tightly packed 16px status glyphs,
         // whereas the other recipes intentionally retain readable labels.
+        Widget::Notifications if style.has(Feature::Win10Taskbar) => {
+            crate::win10_tray::ACTION_CENTER_WIDTH
+        }
         Widget::Network
         | Widget::Audio
         | Widget::Bluetooth
         | Widget::Keyboard
         | Widget::Notifications
-            if style.has(Feature::TrayStatusCards) =>
+            if style.status_cards() =>
         {
             28
         }
+        Widget::Battery if style.has(Feature::Win10Taskbar) => 30,
         Widget::Battery if style.has(Feature::TrayStatusCards) => 70,
         Widget::Battery
         | Widget::Network
@@ -2462,7 +2471,7 @@ pub fn layout(style: &PanelStyle, screen_width: u32, tasks: usize) -> Vec<Placed
         // XP always reserves its notification-area icons when one task slot
         // remains, and so does Win10: its pins must not push them out.
         // Other rices retain the original task-first policy.
-        let fits = if style.has(Feature::TrayStatusCards) || style.has(Feature::Win10Taskbar) {
+        let fits = if style.status_cards() {
             slots >= 1
         } else {
             slots >= tasks.min(MAX_TRACKED_TASKS) as u32 || slots == baseline_slots
@@ -2608,7 +2617,7 @@ pub fn hit(
             | Widget::Bluetooth
             | Widget::Keyboard
             | Widget::Notifications
-                if style.has(Feature::TrayStatusCards) =>
+                if style.status_cards() =>
             {
                 Some(Hit::Status(item.widget))
             }

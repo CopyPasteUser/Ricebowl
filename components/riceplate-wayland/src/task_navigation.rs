@@ -39,11 +39,15 @@ fn available(style: &PanelStyle, width: u32, task_count: usize, tray_count: usiz
             | Widget::Bluetooth
             | Widget::Keyboard
             | Widget::Notifications
-                if style.has(Feature::TrayStatusCards) =>
+                if style.status_cards() =>
             {
                 targets.push(Target::Status(item.widget))
             }
-            Widget::Clock if style.has(Feature::ClockLunaFormat) => targets.push(Target::Clock),
+            Widget::Clock
+                if style.has(Feature::ClockLunaFormat) || style.has(Feature::Win10Taskbar) =>
+            {
+                targets.push(Target::Clock)
+            }
             _ => {}
         }
     }

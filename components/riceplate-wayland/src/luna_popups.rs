@@ -12,7 +12,7 @@ use crate::{
     luna_notifications::{self, Dnd, DndReason},
     power::{ChargeState, Detail},
     raster::fill_rect,
-    recipe::{Feature, PanelStyle},
+    recipe::PanelStyle,
     system_status::{self, Audio, Sink, SinkList, SystemStatus, WifiRadio},
     text_render::{rice_text_width, wrap_rice_text},
     tray::{self, MenuKind, MenuRow},
@@ -524,7 +524,7 @@ pub const TRAY_POPUP_LAYER: Layer = Layer::Overlay;
 /// Layer for the tray popup surfaces of `style`. Only status-card profiles move
 /// up; other rices keep their existing Top-layer overflow popups.
 pub fn tray_popup_layer(style: &PanelStyle) -> Layer {
-    if style.has(Feature::TrayStatusCards) {
+    if style.status_cards() {
         TRAY_POPUP_LAYER
     } else {
         Layer::Top

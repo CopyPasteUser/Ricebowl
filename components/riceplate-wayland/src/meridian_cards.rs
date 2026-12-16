@@ -12,12 +12,13 @@ use crate::{
         volume_layout, Kind, Rect, Tone, View, NET_ROW_H, NET_ROW_TOP, NET_STRIP_H, NET_WINDOW,
         SINK_H, SINK_TOP, TRACK_LEN, VOLUME_LEADING_ROWS,
     },
-    menu_chrome, raster,
-    recipe::{ColorScheme, PanelStyle},
+    menu_chrome, meridian_glyphs as glyphs, raster,
+    recipe::{ColorScheme, Feature, PanelStyle},
     system_status::WifiRadio,
     text_render::{draw_rice_text, rice_text_width, wrap_rice_text},
     tray::{self, MenuKind},
     ui_language::{t, tf},
+    win10_taskbar::{self, Win10Prefs},
 };
 
 const W: u32 = tray::POPUP_WIDTH;
@@ -40,9 +41,43 @@ pub(crate) struct Colors {
     pub(crate) track_bg: u32,
     pub(crate) strip_bg: u32,
     pub(crate) is_dark: bool,
+    /// Text on the accent colour.
+    pub(crate) on_accent: u32,
+    /// The accent, or its readable variant on the surface.
+    pub(crate) accent_text: u32,
+    /// Part of a slider track that is not filled.
+    pub(crate) slider_rest: u32,
+}
+
+/// Windows 10 flyout colours from the user's mode and accent.
+fn win10_palette(prefs: &Win10Prefs) -> Colors {
+    let is_dark = prefs.dark_mode;
+    let accent = prefs.accent_argb();
+    let pick = |dark, light| if is_dark { dark } else { light };
+    let surface = pick(0xff1f_1f1f, 0xfff2_f2f2);
+    let ink = pick(0xffff_ffff, 0xff11_1111);
+    Colors {
+        surface,
+        border: pick(0xff3f_3f3f, 0xffc8_c8c8),
+        ink,
+        muted: pick(0xffa0_a0a0, 0xff5f_5f5f),
+        accent,
+        divider: pick(0xff3a_3a3a, 0xffd0_d0d0),
+        pill_bg: pick(0xff3a_3a3a, 0xffdc_dcdc),
+        pill_disabled: pick(0xff2a_2a2a, 0xffe8_e8e8),
+        track_bg: pick(0xff5a_5a5a, 0xffb0_b0b0),
+        strip_bg: pick(0xff2b_2b2b, 0xffe6_e6e6),
+        is_dark,
+        on_accent: win10_taskbar::ink_on(accent),
+        accent_text: menu_chrome::blend(accent, ink, pick(110, 60)),
+        slider_rest: pick(0xff7a_7a7a, 0xff9a_9a9a),
+    }
 }
 
 pub(crate) fn palette(style: &PanelStyle) -> Colors {
+    if style.has(Feature::Win10Taskbar) {
+        return win10_palette(&Win10Prefs::load_default());
+    }
     let is_dark = style.active_scheme == ColorScheme::Dark;
     if let Some(theme) = style.theme.as_ref() {
         let p = theme.palette(style.active_scheme);
@@ -92,6 +127,9 @@ pub(crate) fn palette(style: &PanelStyle) -> Colors {
             track_bg,
             strip_bg,
             is_dark,
+            on_accent: 0xffff_ffff,
+            accent_text: accent,
+            slider_rest: track_bg,
         };
     }
     Colors {
@@ -106,6 +144,9 @@ pub(crate) fn palette(style: &PanelStyle) -> Colors {
         track_bg: 0xffd2_d6e0,
         strip_bg: 0xffe6_eefc,
         is_dark: false,
+        on_accent: 0xffff_ffff,
+        accent_text: 0xff2b_6ef2,
+        slider_rest: 0xffd2_d6e0,
     }
 }
 
@@ -120,19 +161,38 @@ pub fn top_anchor_shift(style: &PanelStyle, kind: Kind) -> i32 {
     }
 }
 
-struct Pen<'a> {
+pub(crate) struct Pen<'a> {
     canvas: &'a mut [u8],
     style: &'a PanelStyle,
-    colors: Colors,
+    pub(crate) colors: Colors,
     y_shift: i32,
+    /// Square corners (Windows 10); round knobs and switches stay round.
+    flat: bool,
 }
 
-impl Pen<'_> {
+impl<'a> Pen<'a> {
+    pub(crate) fn new(canvas: &'a mut [u8], style: &'a PanelStyle) -> Self {
+        Self {
+            canvas,
+            style,
+            colors: palette(style),
+            y_shift: 0,
+            flat: style.has(Feature::Win10Taskbar),
+        }
+    }
+
+    /// A glyph in the card's ink.
+    pub(crate) fn glyph(&mut self, layers: &glyphs::Layers) {
+        let ink = self.colors.ink;
+        glyphs::paint(self.canvas, W, H, &layers.dim, ink, 0.35);
+        glyphs::paint(self.canvas, W, H, &layers.ink, ink, 1.0);
+    }
+
     fn sy(&self, y: i32) -> i32 {
         y - self.y_shift
     }
 
-    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+    pub(crate) fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
         let y = self.sy(y);
         let x0 = x.max(0) as u32;
         let y0 = y.max(0) as u32;
@@ -143,7 +203,9 @@ impl Pen<'_> {
         }
     }
 
-    fn rounded(&mut self, r: Rect, radius: u32, color: u32) {
+    pub(crate) fn rounded(&mut self, r: Rect, radius: u32, color: u32) {
+        let knob = r.w == r.h || radius as i32 * 2 >= r.h.min(r.w);
+        let radius = if self.flat && !knob { 0 } else { radius };
         let y = self.sy(r.y);
         if r.w <= 0 || r.h <= 0 || r.x < 0 || y < 0 {
             self.rect(r.x, r.y, r.w, r.h, color);
@@ -168,7 +230,7 @@ impl Pen<'_> {
         }
     }
 
-    fn card_frame(&mut self, card: Rect) {
+    pub(crate) fn card_frame(&mut self, card: Rect) {
         let r = self
             .style
             .theme
@@ -195,7 +257,7 @@ impl Pen<'_> {
         self.rect(r.x + r.w - 1, r.y, 1, r.h, c);
     }
 
-    fn text(&mut self, x: i32, y: i32, text: &str, color: u32) {
+    pub(crate) fn text(&mut self, x: i32, y: i32, text: &str, color: u32) {
         let sy = self.sy(y);
         if x >= 0 && sy >= 0 {
             draw_rice_text(
@@ -211,7 +273,7 @@ impl Pen<'_> {
         }
     }
 
-    fn text_right(&mut self, right: i32, y: i32, text: &str, color: u32) {
+    pub(crate) fn text_right(&mut self, right: i32, y: i32, text: &str, color: u32) {
         let width = rice_text_width(text, self.style) as i32;
         self.text((right - width).max(0), y, text, color);
     }
@@ -221,7 +283,7 @@ impl Pen<'_> {
         self.text((center - width / 2).max(0), y, text, color);
     }
 
-    fn fit(&self, text: &str, max_width: u32) -> String {
+    pub(crate) fn fit(&self, text: &str, max_width: u32) -> String {
         if rice_text_width(text, self.style) <= max_width {
             return text.to_owned();
         }
@@ -337,14 +399,8 @@ impl Pen<'_> {
 /// Meridian painter for all five shared status card kinds.
 pub fn paint(canvas: &mut [u8], style: &PanelStyle, view: &View) {
     canvas.fill(0);
-    let colors = palette(style);
-    let y_shift = top_anchor_shift(style, view.state.kind);
-    let mut pen = Pen {
-        canvas,
-        style,
-        colors,
-        y_shift,
-    };
+    let mut pen = Pen::new(canvas, style);
+    pen.y_shift = top_anchor_shift(style, view.state.kind);
     match view.state.kind {
         Kind::Volume => paint_volume(&mut pen, view),
         Kind::Network => paint_network(&mut pen, view),

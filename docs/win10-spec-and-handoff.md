@@ -37,6 +37,7 @@
 | **Phase 2G** | Real three-column Start menu. Before this phase the three columns were never painted: `win10.json` has no menu palette, so the shared tab menu showed and invisible tile areas took clicks. Now an own 640x560 surface (shrinks with the screen) with rail, lettered app list, inline search, keyboard and AT-SPI access. Tiles come from `tiles` in `win10_prefs.json`; right-click or the Menu key on an app or tile offers pin, unpin, wide/medium and taskbar pin | `DONE` | `components/riceplate-wayland/src/win10_start_menu.rs`, `components/riceplate-wayland/src/main.rs`, `components/riceplate-wayland/src/task_menu.rs`, `scripts/smoke_win10_start.sh` |
 | **Phase 4A** | Windows 10 Settings window: category home with live search, one sidebar per category, 23 pages, own pages for Background, Colors, Taskbar and Keyboard; the shell opens it with `de settings --win10` (it opened the XP Control Panel before). Restores the Meridian settings style and search that the first Windows 10 sprint had removed | `DONE` | `macrice/de/ten_settings.py`, `macrice/de/ten_settings_view.py`, `macrice/de/settings.py`, `scripts/smoke_win10_settings.sh` |
 | **Phase 2H** | Menu of the empty taskbar (right-click, or the Menu key on Start, Search and Task View): search box and window labels with check marks, Show desktop, Task Manager when a system monitor is installed, Taskbar settings. Choices are saved to `win10_prefs.json` and apply at once. Smoke: `scripts/smoke_win10_taskbar.sh`. | `DONE` | `components/riceplate-wayland/src/{win10_taskbar,task_menu,main}.rs` |
+| **Phase 2I** | Notification area: monochrome status icons with hover and tooltips, Action Center button, flat volume, network, battery and calendar flyouts flush to the taskbar, working Show desktop strip. Action Center tiles show and switch the real state (a tile without a backend is disabled) and the brightness slider sets the real backlight. Dark and light. Smoke with fixed devices: `scripts/smoke_win10_tray.sh`. | `DONE` | `components/riceplate-wayland/src/{win10_tray,win10_action_center,meridian_cards,meridian_notif_center,main}.rs`, `examples/wayland/win10.json` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
@@ -45,9 +46,8 @@
 - **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`
 
 ## 4. 100% Roadmap — STOPPED HERE (Next for Claude)
-Checked against the code after Phase 2H. Still open:
+Checked against the code after Phase 2I. Still open:
 
-1. **Tray and flyouts:** monochrome tray icons, Action Center button in the taskbar, flat Windows 10 flyouts for calendar, volume, network and battery, Action Center brightness slider.
-2. **Chrome:** thin Windows 10 `.xbm` window buttons, check of the live chrome reload.
-3. **Lockscreen** clock and avatar layout (never touch PAM or the fingerprint reader).
-4. **RAM check** (<300 MB PSS at idle).
+1. **Chrome:** thin Windows 10 `.xbm` window buttons, check of the live chrome reload.
+2. **Lockscreen** clock and avatar layout (never touch PAM or the fingerprint reader).
+3. **RAM check** (<300 MB PSS at idle).

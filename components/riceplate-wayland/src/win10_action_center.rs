@@ -1,143 +1,455 @@
-//! Windows 10 Action Center drawer: notifications, 4xN quick actions, and brightness slider.
+//! Windows 10 Action Center: quick action tiles and the brightness slider
+//! below the notification list (`meridian_notif_center`).
+//!
+//! A tile shows the state its backend reports. Without a backend the tile is
+//! dimmed and cannot be pressed; nothing here guesses a state.
 
-pub const DRAWER_WIDTH: u32 = 360;
-pub const QUICK_ACTION_COLS: u32 = 4;
-pub const QUICK_ACTION_GAP: u32 = 6;
-pub const QUICK_ACTION_HEIGHT: u32 = 64;
+use crate::{
+    brightness,
+    luna_notifications::{self, Dnd},
+    meridian_cards::Colors,
+    meridian_glyphs::{self as glyphs, Layers, Shape},
+    meridian_menubar,
+    night_shift::NightShift,
+    raster,
+    recipe::PanelStyle,
+    system_status::{BluetoothRadio, SystemStatus, WifiRadio},
+    text_render::{draw_rice_text, fit_rice_text, wrap_rice_text},
+    ui_language::t,
+};
+
+const COLS: u32 = 4;
+const GAP: u32 = 6;
+const MARGIN: u32 = 12;
+const TILE_H: u32 = 64;
+const SLIDER_H: u32 = 44;
+/// Height of everything below the notification list.
+pub const HEIGHT: u32 = MARGIN + 2 * TILE_H + GAP + SLIDER_H;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum QuickActionId {
+pub enum Tile {
+    FocusAssist,
+    NightLight,
+    DarkMode,
+    AllSettings,
     Wifi,
     Bluetooth,
-    NightLight,
-    FocusAssist,
-    ThemeMode,
-    Screenshot,
-    AllSettings,
-    QuietHours,
+    Network,
+    ScreenSnip,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QuickActionState {
-    pub id: QuickActionId,
-    pub label: &'static str,
-    pub active: bool,
-    pub available: bool,
+pub const TILES: [Tile; 8] = [
+    Tile::FocusAssist,
+    Tile::NightLight,
+    Tile::DarkMode,
+    Tile::AllSettings,
+    Tile::Wifi,
+    Tile::Bluetooth,
+    Tile::Network,
+    Tile::ScreenSnip,
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hit {
+    Tile(usize),
+    Brightness(u16),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QuickActionTile {
-    pub x: u32,
-    pub y: u32,
-    pub width: u32,
-    pub height: u32,
-    pub id: QuickActionId,
+/// What only the open Action Center needs to know.
+#[derive(Debug, Clone)]
+pub struct Quick {
+    pub night: NightShift,
+    pub night_busy: bool,
+    pub bluetooth_busy: bool,
+    /// `None`: no backlight, so there is no slider.
+    pub brightness: Option<u16>,
+    pub brightness_wanted: Option<u16>,
+    pub dragging: bool,
+    pub hovered: Option<usize>,
+    /// Keyboard selection; hidden until a key is used.
+    pub selected: Option<usize>,
 }
 
-pub fn default_quick_actions() -> Vec<QuickActionState> {
-    vec![
-        QuickActionState {
-            id: QuickActionId::Wifi,
-            label: "Wi-Fi",
-            active: false,
-            available: true,
-        },
-        QuickActionState {
-            id: QuickActionId::Bluetooth,
-            label: "Bluetooth",
-            active: false,
-            available: true,
-        },
-        QuickActionState {
-            id: QuickActionId::NightLight,
-            label: "Night light",
-            active: false,
-            available: true,
-        },
-        QuickActionState {
-            id: QuickActionId::FocusAssist,
-            label: "Focus assist",
-            active: false,
-            available: true,
-        },
-        QuickActionState {
-            id: QuickActionId::ThemeMode,
-            label: "Dark mode",
-            active: true,
-            available: true,
-        },
-        QuickActionState {
-            id: QuickActionId::Screenshot,
-            label: "Screen snip",
-            active: false,
-            available: true,
-        },
-        QuickActionState {
-            id: QuickActionId::AllSettings,
-            label: "All settings",
-            active: false,
-            available: true,
-        },
-        QuickActionState {
-            id: QuickActionId::QuietHours,
-            label: "Quiet",
-            active: false,
-            available: true,
-        },
-    ]
+/// The states the tiles read from the running shell.
+pub struct Sources<'a> {
+    pub status: &'a SystemStatus,
+    pub notifications: &'a luna_notifications::State,
+    pub dnd_busy: bool,
+    pub dark_mode: bool,
 }
 
-pub fn layout_quick_actions(
-    actions: &[QuickActionState],
-    origin_x: u32,
-    origin_y: u32,
-    drawer_width: u32,
-) -> Vec<QuickActionTile> {
-    let inner_w = drawer_width.saturating_sub(24);
-    let tile_w =
-        (inner_w.saturating_sub((QUICK_ACTION_COLS - 1) * QUICK_ACTION_GAP)) / QUICK_ACTION_COLS;
-    actions
-        .iter()
-        .enumerate()
-        .map(|(idx, action)| {
-            let col = (idx as u32) % QUICK_ACTION_COLS;
-            let row = (idx as u32) / QUICK_ACTION_COLS;
-            QuickActionTile {
-                x: origin_x + col * (tile_w + QUICK_ACTION_GAP),
-                y: origin_y + row * (QUICK_ACTION_HEIGHT + QUICK_ACTION_GAP),
-                width: tile_w,
-                height: QUICK_ACTION_HEIGHT,
-                id: action.id,
+impl Quick {
+    pub fn new(brightness: Option<u16>) -> Self {
+        Self {
+            night: NightShift::Loading,
+            night_busy: false,
+            bluetooth_busy: false,
+            brightness,
+            brightness_wanted: None,
+            dragging: false,
+            hovered: None,
+            selected: None,
+        }
+    }
+
+    pub fn shown_brightness(&self) -> Option<u16> {
+        self.brightness?;
+        self.brightness_wanted.or(self.brightness)
+    }
+
+    /// `(on, pressable)` of a tile.
+    pub fn state(&self, tile: Tile, from: &Sources) -> (bool, bool) {
+        match tile {
+            Tile::FocusAssist => match from.notifications.ready().map(|ready| ready.dnd) {
+                Some(Dnd::On) => (true, !from.dnd_busy),
+                Some(Dnd::Off) => (false, !from.dnd_busy),
+                _ => (false, false),
+            },
+            Tile::NightLight => (
+                self.night == NightShift::On,
+                !self.night_busy
+                    && !matches!(self.night, NightShift::Loading | NightShift::Unavailable),
+            ),
+            Tile::DarkMode => (from.dark_mode, true),
+            Tile::Wifi => (
+                from.status.wifi == WifiRadio::Enabled,
+                from.status.wifi != WifiRadio::Unavailable,
+            ),
+            Tile::Bluetooth => (
+                from.status.bluetooth == BluetoothRadio::Enabled,
+                from.status.bluetooth != BluetoothRadio::Unavailable && !self.bluetooth_busy,
+            ),
+            Tile::AllSettings | Tile::Network | Tile::ScreenSnip => (false, true),
+        }
+    }
+
+    /// Move the keyboard selection; the first key shows it.
+    pub fn step(&mut self, delta: i32) {
+        let count = TILES.len() as i32;
+        self.selected = Some(match self.selected {
+            None => 0,
+            Some(index) => (index as i32 + delta).rem_euclid(count) as usize,
+        });
+    }
+}
+
+/// Tile rectangle `(x, y, w, h)` in a drawer of `size`.
+fn tile_rect(index: usize, (w, h): (u32, u32)) -> (u32, u32, u32, u32) {
+    let index = index as u32;
+    let width = (w.saturating_sub(2 * MARGIN + (COLS - 1) * GAP)) / COLS;
+    (
+        MARGIN + index % COLS * (width + GAP),
+        h.saturating_sub(HEIGHT - MARGIN) + index / COLS * (TILE_H + GAP),
+        width,
+        TILE_H,
+    )
+}
+
+/// Left and right end of the slider track.
+fn track(w: u32) -> (u32, u32) {
+    (MARGIN + 34, w.saturating_sub(MARGIN + 8))
+}
+
+/// Pointer x to a level that never turns the screen black.
+pub fn brightness_value(x: f64, w: u32) -> u16 {
+    let (left, right) = track(w);
+    let fraction = (x - f64::from(left)) / f64::from(right.saturating_sub(left).max(1));
+    let percent = if fraction.is_finite() {
+        (fraction.clamp(0.0, 1.0) * 100.0).round() as u16
+    } else {
+        100
+    };
+    percent.max(brightness::MIN_PERCENT)
+}
+
+pub fn hit(quick: &Quick, size: (u32, u32), x: f64, y: f64) -> Option<Hit> {
+    if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
+        return None;
+    }
+    let (px, py) = (x as u32, y as u32);
+    let tile = (0..TILES.len()).find(|&index| {
+        let (tx, ty, tw, th) = tile_rect(index, size);
+        (tx..tx + tw).contains(&px) && (ty..ty + th).contains(&py)
+    });
+    if let Some(index) = tile {
+        return Some(Hit::Tile(index));
+    }
+    let slider = size.1.saturating_sub(SLIDER_H)..size.1;
+    (quick.brightness.is_some() && slider.contains(&py))
+        .then(|| Hit::Brightness(brightness_value(x, size.0)))
+}
+
+fn label(tile: Tile) -> &'static str {
+    match tile {
+        Tile::FocusAssist => t("Focus assist"),
+        Tile::NightLight => t("Night light"),
+        Tile::DarkMode => t("Dark mode"),
+        Tile::AllSettings => t("All settings"),
+        Tile::Wifi => t("Wi-Fi"),
+        Tile::Bluetooth => t("Bluetooth"),
+        Tile::Network => t("Network"),
+        Tile::ScreenSnip => t("Screen snip"),
+    }
+}
+
+fn ring(c: (f32, f32), r: f32) -> Shape {
+    Shape::Arc {
+        c,
+        r,
+        a0: 0.0,
+        a1: std::f32::consts::TAU - 0.001,
+        w: 1.3,
+    }
+}
+
+/// Glyph shapes; the last list is painted in the tile's own colour on top.
+fn tile_glyph(
+    tile: Tile,
+    (cx, cy): (f32, f32),
+    on: bool,
+    status: &SystemStatus,
+) -> (Vec<Shape>, Vec<Shape>) {
+    let seg = |a, b| Shape::Seg { a, b, w: 1.4 };
+    let flat = |layers: Layers| {
+        let mut shapes = layers.ink;
+        shapes.extend(layers.dim);
+        (shapes, Vec::new())
+    };
+    match tile {
+        Tile::FocusAssist => (
+            vec![Shape::Disc {
+                c: (cx, cy),
+                r: 7.0,
+            }],
+            vec![Shape::Disc {
+                c: (cx + 3.4, cy - 2.6),
+                r: 5.8,
+            }],
+        ),
+        Tile::NightLight => (glyphs::sun_shapes(cx, cy), Vec::new()),
+        Tile::DarkMode => (
+            vec![
+                ring((cx, cy), 6.6),
+                Shape::HalfDisc {
+                    c: (cx, cy),
+                    r: 6.6,
+                },
+            ],
+            Vec::new(),
+        ),
+        Tile::AllSettings => {
+            let mut shapes = vec![ring((cx, cy), 4.4)];
+            for step in 0..8 {
+                let (sin, cos) = (step as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                shapes.push(Shape::Seg {
+                    a: (cx + cos * 5.2, cy + sin * 5.2),
+                    b: (cx + cos * 7.2, cy + sin * 7.2),
+                    w: 2.2,
+                });
             }
-        })
-        .collect()
+            (shapes, Vec::new())
+        }
+        Tile::Wifi if on => {
+            let quality = glyphs::current_wifi_quality();
+            match meridian_menubar::wifi_glyph_state(status, quality) {
+                state @ glyphs::WifiGlyph::Connected(_) => flat(glyphs::wifi_layers(cx, cy, state)),
+                _ => flat(glyphs::wifi_layers(cx, cy, glyphs::WifiGlyph::Disconnected)),
+            }
+        }
+        Tile::Wifi => flat(glyphs::wifi_layers(cx, cy, glyphs::WifiGlyph::Disconnected)),
+        Tile::Bluetooth => flat(glyphs::bluetooth_layers(cx, cy, true)),
+        Tile::Network => (
+            vec![
+                ring((cx, cy), 7.0),
+                seg((cx - 7.0, cy), (cx + 7.0, cy)),
+                seg((cx, cy - 7.0), (cx, cy + 7.0)),
+                seg((cx - 5.4, cy - 4.0), (cx + 5.4, cy - 4.0)),
+                seg((cx - 5.4, cy + 4.0), (cx + 5.4, cy + 4.0)),
+            ],
+            Vec::new(),
+        ),
+        Tile::ScreenSnip => {
+            let mut shapes = Vec::new();
+            for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+                let corner = (cx + sx * 7.0, cy + sy * 5.6);
+                shapes.push(seg(corner, (corner.0 - sx * 4.0, corner.1)));
+                shapes.push(seg(corner, (corner.0, corner.1 - sy * 3.4)));
+            }
+            (shapes, Vec::new())
+        }
+    }
 }
 
-pub fn hit_test_quick_action(tiles: &[QuickActionTile], px: u32, py: u32) -> Option<QuickActionId> {
-    tiles
-        .iter()
-        .find(|t| px >= t.x && px < t.x + t.width && py >= t.y && py < t.y + t.height)
-        .map(|t| t.id)
+pub fn paint(
+    canvas: &mut [u8],
+    (w, h): (u32, u32),
+    quick: &Quick,
+    from: &Sources,
+    colors: &Colors,
+    style: &PanelStyle,
+) {
+    for (index, tile) in TILES.into_iter().enumerate() {
+        let (x, y, tw, th) = tile_rect(index, (w, h));
+        let (on, enabled) = quick.state(tile, from);
+        let (bg, ink) = match (on, enabled) {
+            (true, _) => (colors.accent, colors.on_accent),
+            (false, true) => (colors.pill_bg, colors.ink),
+            (false, false) => (colors.pill_disabled, colors.muted),
+        };
+        raster::fill_rect(canvas, w, h, x, y, tw, th, bg);
+        if quick.selected == Some(index) || (enabled && quick.hovered == Some(index)) {
+            for (ex, ey, ew, eh) in [
+                (x, y, tw, 2),
+                (x, y + th - 2, tw, 2),
+                (x, y, 2, th),
+                (x + tw - 2, y, 2, th),
+            ] {
+                let edge = if quick.selected == Some(index) {
+                    colors.ink
+                } else {
+                    colors.track_bg
+                };
+                raster::fill_rect(canvas, w, h, ex, ey, ew, eh, edge);
+            }
+        }
+        let centre = (x as f32 + 17.0, y as f32 + 17.0);
+        let (shapes, cut) = tile_glyph(tile, centre, on, from.status);
+        glyphs::paint(canvas, w, h, &shapes, ink, 1.0);
+        glyphs::paint(canvas, w, h, &cut, bg, 1.0);
+        // Two lines like the original; a single long word is shortened.
+        let lines = wrap_rice_text(label(tile), tw - 12, 2, style);
+        let top = y + th - 6 - 13 * lines.len() as u32;
+        for (line, text) in lines.iter().enumerate() {
+            let ly = top + 13 * line as u32;
+            draw_rice_text(canvas, w, h, x + 7, ly, text, ink, style);
+        }
+    }
+
+    let middle = h.saturating_sub(SLIDER_H / 2);
+    let sun: Vec<Shape> = glyphs::sun_shapes(MARGIN as f32 + 12.0, middle as f32);
+    let Some(level) = quick.shown_brightness() else {
+        glyphs::paint(canvas, w, h, &sun, colors.muted, 1.0);
+        let text = t("Brightness cannot be changed here");
+        let text = fit_rice_text(text, w - 2 * MARGIN - 34, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            MARGIN + 34,
+            middle - 7,
+            &text,
+            colors.muted,
+            style,
+        );
+        return;
+    };
+    glyphs::paint(canvas, w, h, &sun, colors.ink, 1.0);
+    let (left, right) = track(w);
+    let thumb = left + (right - left) * u32::from(level.min(100)) / 100;
+    let mut bar = |x, width, color| {
+        raster::fill_rect(canvas, w, h, x, middle - 1, width, 2, color);
+    };
+    bar(left, right - left, colors.slider_rest);
+    bar(left, thumb - left, colors.accent);
+    let grip = if quick.dragging {
+        colors.ink
+    } else {
+        colors.accent
+    };
+    raster::fill_rounded_rect(canvas, w, h, thumb - 4, middle - 12, 8, 24, 4, grip);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::system_status::{Audio, Network};
+
+    const SIZE: (u32, u32) = (340, 760);
+
+    fn status(wifi: WifiRadio, bluetooth: BluetoothRadio) -> SystemStatus {
+        SystemStatus {
+            network: Network::Offline,
+            audio: Audio::Unavailable,
+            wifi,
+            bluetooth,
+            muted_level: None,
+        }
+    }
+
+    fn middle(index: usize) -> (f64, f64) {
+        let (x, y, w, h) = tile_rect(index, SIZE);
+        (f64::from(x + w / 2), f64::from(y + h / 2))
+    }
 
     #[test]
-    fn quick_actions_layout_renders_two_rows_of_four() {
-        let actions = default_quick_actions();
-        let tiles = layout_quick_actions(&actions, 12, 400, DRAWER_WIDTH);
-        assert_eq!(tiles.len(), 8);
-        assert_eq!(tiles[0].y, tiles[3].y);
-        assert!(tiles[4].y > tiles[0].y);
-        assert_eq!(
-            hit_test_quick_action(&tiles, 20, 410),
-            Some(QuickActionId::Wifi)
-        );
-        assert_eq!(
-            hit_test_quick_action(&tiles, 20, 410 + QUICK_ACTION_HEIGHT + QUICK_ACTION_GAP),
-            Some(QuickActionId::ThemeMode)
-        );
+    fn every_tile_is_hit_in_its_middle_and_stays_above_the_slider() {
+        let quick = Quick::new(Some(50));
+        for index in 0..TILES.len() {
+            let (x, y) = middle(index);
+            assert_eq!(hit(&quick, SIZE, x, y), Some(Hit::Tile(index)));
+            let (_, top, _, height) = tile_rect(index, SIZE);
+            assert!(top >= SIZE.1 - HEIGHT && top + height <= SIZE.1 - SLIDER_H);
+        }
+    }
+
+    #[test]
+    fn the_slider_exists_only_with_a_backlight() {
+        let y = f64::from(SIZE.1 - 20);
+        let (left, right) = track(SIZE.0);
+        let at = |x: u32| hit(&Quick::new(Some(50)), SIZE, f64::from(x), y);
+        assert_eq!(at(right), Some(Hit::Brightness(100)));
+        assert_eq!(at(left), Some(Hit::Brightness(brightness::MIN_PERCENT)));
+        assert_eq!(hit(&Quick::new(None), SIZE, f64::from(right), y), None);
+        assert_eq!(Quick::new(None).shown_brightness(), None);
+    }
+
+    #[test]
+    fn missing_backends_cannot_be_pressed() {
+        let status = status(WifiRadio::Unavailable, BluetoothRadio::Unavailable);
+        let sources = Sources {
+            status: &status,
+            notifications: &luna_notifications::State::Loading,
+            dnd_busy: false,
+            dark_mode: true,
+        };
+        let quick = Quick::new(None);
+        for tile in [
+            Tile::FocusAssist,
+            Tile::NightLight,
+            Tile::Wifi,
+            Tile::Bluetooth,
+        ] {
+            assert_eq!(quick.state(tile, &sources), (false, false), "{tile:?}");
+        }
+        assert_eq!(quick.state(Tile::DarkMode, &sources), (true, true));
+    }
+
+    #[test]
+    fn tiles_follow_the_real_radios() {
+        let status = status(WifiRadio::Enabled, BluetoothRadio::Disabled);
+        let sources = Sources {
+            status: &status,
+            notifications: &luna_notifications::State::Loading,
+            dnd_busy: false,
+            dark_mode: false,
+        };
+        let mut quick = Quick::new(None);
+        quick.night = NightShift::On;
+        assert_eq!(quick.state(Tile::Wifi, &sources), (true, true));
+        assert_eq!(quick.state(Tile::Bluetooth, &sources), (false, true));
+        assert_eq!(quick.state(Tile::NightLight, &sources), (true, true));
+        quick.bluetooth_busy = true;
+        assert_eq!(quick.state(Tile::Bluetooth, &sources), (false, false));
+    }
+
+    #[test]
+    fn keyboard_selection_starts_at_the_first_tile_and_wraps() {
+        let mut quick = Quick::new(None);
+        quick.step(1);
+        assert_eq!(quick.selected, Some(0));
+        quick.step(-1);
+        assert_eq!(quick.selected, Some(TILES.len() - 1));
+        quick.step(COLS as i32);
+        assert_eq!(quick.selected, Some(3));
     }
 }

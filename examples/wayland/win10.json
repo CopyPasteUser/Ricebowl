@@ -113,12 +113,12 @@
         "center": [],
         "end": [
           {
-            "type": "component",
-            "ref": "bluetooth-indicator"
-          },
-          {
             "type": "widget",
             "id": "tray"
+          },
+          {
+            "type": "component",
+            "ref": "bluetooth-indicator"
           },
           {
             "type": "component",
