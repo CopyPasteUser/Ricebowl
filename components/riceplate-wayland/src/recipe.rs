@@ -589,6 +589,8 @@ pub enum Widget {
     Notifications,
     /// Win10 taskbar search of the given width; injected by the shell, never by a recipe.
     Search(u32),
+    /// Win10 Task View button; injected by the shell, never by a recipe.
+    TaskView,
     Tray,
     Gap(u32),
     Divider(u32),
@@ -614,6 +616,7 @@ pub struct PlacedWidget {
 pub enum Hit {
     Launcher,
     Search,
+    TaskView,
     Action(u8),
     Clock,
     Status(Widget),
@@ -2349,6 +2352,7 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
         Widget::Tray => crate::tray::WIDTH,
         Widget::Tasks => tasks as u32 * style.widths[1],
         Widget::Search(width) => width,
+        Widget::TaskView => crate::win10_taskbar::TASK_VIEW_WIDTH,
         Widget::Gap(width) => width,
         Widget::Divider(width) => width,
         Widget::Label(index) => {
@@ -2456,8 +2460,9 @@ pub fn layout(style: &PanelStyle, screen_width: u32, tasks: usize) -> Vec<Placed
         let next_width = effective_fixed + width_for(style, optional[index], 0);
         let slots = screen_width.saturating_sub(next_width + 8) / style.widths[1];
         // XP always reserves its notification-area icons when one task slot
-        // remains. Other rices retain the original task-first policy.
-        let fits = if style.has(Feature::TrayStatusCards) {
+        // remains, and so does Win10: its pins must not push them out.
+        // Other rices retain the original task-first policy.
+        let fits = if style.has(Feature::TrayStatusCards) || style.has(Feature::Win10Taskbar) {
             slots >= 1
         } else {
             slots >= tasks.min(MAX_TRACKED_TASKS) as u32 || slots == baseline_slots
@@ -2573,6 +2578,7 @@ pub fn hit(
         return match item.widget {
             Widget::Launcher => Some(Hit::Launcher),
             Widget::Search(_) => Some(Hit::Search),
+            Widget::TaskView => Some(Hit::TaskView),
             Widget::Tasks => {
                 let view = task_view(style, screen_width, tasks, offset)?;
                 let local = x - f64::from(item.x);

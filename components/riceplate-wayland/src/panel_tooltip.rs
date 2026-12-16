@@ -32,7 +32,7 @@ pub fn target(hit: Option<Hit>) -> Option<Target> {
         Hit::Task(index) => Some(Target::Task(index)),
         Hit::Status(widget) => Some(Target::Status(widget)),
         Hit::Tray(slot) => Some(Target::Tray(slot)),
-        Hit::Search | Hit::PreviousTasks | Hit::NextTasks => None,
+        Hit::Search | Hit::TaskView | Hit::PreviousTasks | Hit::NextTasks => None,
     }
 }
 

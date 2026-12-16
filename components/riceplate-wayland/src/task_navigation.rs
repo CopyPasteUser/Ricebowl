@@ -7,6 +7,7 @@ use crate::recipe::{self, Feature, PanelStyle, Widget};
 pub enum Target {
     Launcher,
     Search,
+    TaskView,
     Action(u8),
     Task(usize),
     Tray(usize),
@@ -24,6 +25,7 @@ fn available(style: &PanelStyle, width: u32, task_count: usize, tray_count: usiz
         match item.widget {
             Widget::Launcher => targets.push(Target::Launcher),
             Widget::Search(_) => targets.push(Target::Search),
+            Widget::TaskView => targets.push(Target::TaskView),
             Widget::Action(index) => targets.push(Target::Action(index)),
             Widget::Tasks if recipe::task_view(style, width, task_count, 0).is_some() => {
                 targets.extend((0..task_count).map(Target::Task))

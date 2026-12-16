@@ -1006,6 +1006,7 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Log off (Start footer)", "Abmelden (Startmenü)"),
     ("Log off unavailable (Start footer)", "Abmelden nicht verfügbar (Startmenü)"),
     ("Open applications", "Programme öffnen"),
+    ("Task View", "Taskansicht"),
     ("Esc: back", "Esc: zurück"),
     ("Esc: close", "Esc: schließen"),
     ("Enter open  Esc back", "Eingabe öffnen  Esc zurück"),

@@ -631,7 +631,7 @@ fn desktop_entry_fields(path: &Path) -> Option<HashMap<String, String>> {
     Some(fields)
 }
 
-fn startup_wm_class(path: &Path) -> Option<String> {
+pub(crate) fn startup_wm_class(path: &Path) -> Option<String> {
     desktop_entry_fields(path)?
         .remove("StartupWMClass")
         .filter(|class| !class.is_empty())

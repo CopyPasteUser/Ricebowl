@@ -1,6 +1,8 @@
 //! Windows 10 flat taskbar layout, preferences, and hit-testing.
 
+use crate::installed_apps::{self, App};
 use crate::recipe::{Feature, PanelStyle, Widget};
+use crate::task_groups::TaskGroup;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -128,16 +130,85 @@ impl Win10Prefs {
 
 pub const SEARCH_ICON_WIDTH: u32 = 48;
 pub const SEARCH_BOX_WIDTH: u32 = 220;
+pub const TASK_VIEW_WIDTH: u32 = 48;
+pub const TASK_ICON_WIDTH: u32 = 48;
+pub const TASK_LABEL_WIDTH: u32 = 160;
 
-/// Place the search control right after the Start button, replacing an earlier
-/// one. `recipe::layout` narrows the box on small screens. Returns whether anything changed.
-pub fn sync_search(recipe: &mut PanelStyle, prefs: &Win10Prefs) -> bool {
+/// One pinned application that is really installed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pin {
+    /// `desktop:<file>` launch action.
+    pub action: String,
+    pub name: String,
+    /// Desktop-file stem: the icon key and the id of a button without windows.
+    pub app_id: String,
+    /// Lowercase window `app_id`s that belong to this application.
+    window_ids: Vec<String>,
+}
+
+/// Resolve the configured ids; unknown and repeated applications are skipped.
+pub fn resolve_pins(prefs: &Win10Prefs, apps: &[App]) -> Vec<Pin> {
+    let mut pins: Vec<Pin> = Vec::new();
+    for wanted in &prefs.pinned_apps {
+        let wanted = wanted.trim().trim_end_matches(".desktop");
+        let Some(app) = installed_apps::app_for_app_id(apps, wanted) else {
+            continue;
+        };
+        if pins.iter().any(|pin| pin.action == app.action) {
+            continue;
+        }
+        let file = app.action.strip_prefix("desktop:").unwrap_or(&app.action);
+        let stem = file.strip_suffix(".desktop").unwrap_or(file);
+        let mut window_ids = vec![stem.to_lowercase(), wanted.to_lowercase()];
+        window_ids
+            .extend(installed_apps::startup_wm_class(&app.path).map(|class| class.to_lowercase()));
+        pins.push(Pin {
+            action: app.action.clone(),
+            name: app.name.clone(),
+            app_id: stem.to_owned(),
+            window_ids,
+        });
+    }
+    pins
+}
+
+/// Pins come first in their configured order. A running pinned application
+/// uses the place of its pin; a pin without windows has no `members`.
+pub fn merge_pins(mut groups: Vec<TaskGroup>, pins: &[Pin]) -> Vec<TaskGroup> {
+    let mut merged: Vec<TaskGroup> = pins
+        .iter()
+        .map(|pin| {
+            let running = groups.iter().position(|group| {
+                let id = group.app_id.to_lowercase();
+                pin.window_ids.contains(&id)
+            });
+            running.map_or_else(
+                || TaskGroup {
+                    members: Vec::new(),
+                    representative: usize::MAX,
+                    label: pin.name.chars().take(18).collect(),
+                    app_id: pin.app_id.clone(),
+                    active: false,
+                    minimized: false,
+                },
+                |index| groups.remove(index),
+            )
+        })
+        .collect();
+    merged.append(&mut groups);
+    merged
+}
+
+/// Place search and Task View right after the Start button, replacing earlier
+/// ones, and size the window buttons. `recipe::layout` narrows the box on small screens. Returns whether anything changed.
+pub fn sync_controls(recipe: &mut PanelStyle, prefs: &Win10Prefs) -> bool {
     fn place(sections: &mut [Vec<Widget>; 3], width: u32) -> bool {
         let before = sections.clone();
         for section in sections.iter_mut() {
-            section.retain(|widget| !matches!(widget, Widget::Search(_)));
+            section.retain(|widget| !matches!(widget, Widget::Search(_) | Widget::TaskView));
             if let Some(at) = section.iter().position(|w| *w == Widget::Launcher) {
                 section.insert(at + 1, Widget::Search(width));
+                section.insert(at + 2, Widget::TaskView);
             }
         }
         *sections != before
@@ -150,11 +221,48 @@ pub fn sync_search(recipe: &mut PanelStyle, prefs: &Win10Prefs) -> bool {
     } else {
         SEARCH_ICON_WIDTH
     };
-    let mut changed = place(&mut recipe.sections, width);
+    let task_width = if prefs.taskbar_labels {
+        TASK_LABEL_WIDTH
+    } else {
+        TASK_ICON_WIDTH
+    };
+    let mut changed = std::mem::replace(&mut recipe.widths[1], task_width) != task_width;
+    changed |= place(&mut recipe.sections, width);
     if let Some((_, compact)) = recipe.compact.as_mut() {
         changed |= place(compact, SEARCH_ICON_WIDTH);
     }
     changed
+}
+
+/// Two stacked windows with a scroll rail, the Task View mark.
+pub fn paint_task_view(
+    canvas: &mut [u8],
+    (width, height): (u32, u32),
+    (x, slot): (u32, u32),
+    hovered: bool,
+) {
+    let dark = Win10Prefs::load_default().dark_mode;
+    let (ink, hover) = if dark {
+        (0xffff_ffff, 0xff24_2424)
+    } else {
+        (0xff11_1111, 0xffe2_e2e2)
+    };
+    let mut fill = |x, y, w, h, color| {
+        crate::raster::fill_rect(canvas, width, height, x, y, w, h, color);
+    };
+    if hovered {
+        fill(x, 1, slot, height - 1, hover);
+    }
+    let left = x + slot.saturating_sub(16) / 2;
+    let top = height.saturating_sub(14) / 2;
+    for (y, tall) in [(top, 8), (top + 10, 4)] {
+        fill(left, y, 11, 1, ink);
+        fill(left, y + tall - 1, 11, 1, ink);
+        fill(left, y, 1, tall, ink);
+        fill(left + 10, y, 1, tall, ink);
+    }
+    fill(left + 14, top, 1, 14, ink);
+    fill(left + 13, top + 2, 3, 4, ink);
 }
 
 /// The magnifier, inside a labelled field when the wide box is selected.
@@ -376,32 +484,118 @@ mod tests {
             assert_eq!(placed[0].widget, Widget::Launcher);
             let item = placed[1];
             assert!(matches!(item.widget, Widget::Search(_)));
+            assert_eq!(placed[2].widget, Widget::TaskView);
+            let view = f64::from(placed[2].x + placed[2].width / 2);
+            assert_eq!(hit(view, width, 2, 0, style), Some(Hit::TaskView));
             let middle = f64::from(item.x + item.width / 2);
             assert_eq!(hit(middle, width, 2, 0, style), Some(Hit::Search));
             item.width
         };
 
-        assert!(sync_search(&mut style, &prefs));
-        assert!(!sync_search(&mut style, &prefs));
+        assert!(sync_controls(&mut style, &prefs));
+        assert!(!sync_controls(&mut style, &prefs));
         assert_eq!(search(&style, 1920), SEARCH_ICON_WIDTH);
 
         prefs.search_bar_mode = true;
-        assert!(sync_search(&mut style, &prefs));
+        assert!(sync_controls(&mut style, &prefs));
         assert_eq!(search(&style, 1920), SEARCH_BOX_WIDTH);
         assert_eq!(search(&style, 1366), SEARCH_BOX_WIDTH);
         assert_eq!(search(&style, 800), SEARCH_ICON_WIDTH);
         assert_eq!(hit(1900.0, 1920, 2, 0, &style), Some(Hit::Clock));
 
         prefs.search_bar_mode = false;
-        assert!(sync_search(&mut style, &prefs));
+        assert!(sync_controls(&mut style, &prefs));
         assert_eq!(search(&style, 1920), SEARCH_ICON_WIDTH);
+    }
+
+    fn app(id: &str, name: &str) -> App {
+        App {
+            action: format!("desktop:{id}.desktop"),
+            name: name.into(),
+            search_text: String::new(),
+            path: format!("/nonexistent/{id}.desktop").into(),
+            category: installed_apps::Category::Other,
+        }
+    }
+
+    fn group(index: usize, app_id: &str) -> TaskGroup {
+        TaskGroup {
+            members: vec![index],
+            representative: index,
+            label: app_id.into(),
+            app_id: app_id.into(),
+            active: false,
+            minimized: false,
+        }
+    }
+
+    #[test]
+    fn pins_resolve_only_installed_apps_once() {
+        let prefs = Win10Prefs {
+            pinned_apps: ["foot", "missing", "waterfox", "waterfox.desktop", "../x"]
+                .map(String::from)
+                .to_vec(),
+            ..Win10Prefs::default()
+        };
+        let apps = [
+            app("waterfox", "Waterfox"),
+            app("org.codeberg.dnkl.foot", "Foot"),
+        ];
+        let pins = resolve_pins(&prefs, &apps);
+        let actions: Vec<_> = pins.iter().map(|pin| pin.action.as_str()).collect();
+        assert_eq!(
+            actions,
+            [
+                "desktop:org.codeberg.dnkl.foot.desktop",
+                "desktop:waterfox.desktop"
+            ]
+        );
+    }
+
+    #[test]
+    fn running_app_takes_the_place_of_its_pin() {
+        let prefs = Win10Prefs {
+            pinned_apps: vec!["foot".into(), "waterfox".into()],
+            ..Win10Prefs::default()
+        };
+        let apps = [
+            app("waterfox", "Waterfox"),
+            app("org.codeberg.dnkl.foot", "Foot"),
+        ];
+        let pins = resolve_pins(&prefs, &apps);
+
+        let merged = merge_pins(vec![group(0, "mousepad"), group(1, "Waterfox")], &pins);
+        let ids: Vec<_> = merged.iter().map(|g| g.app_id.as_str()).collect();
+        assert_eq!(ids, ["org.codeberg.dnkl.foot", "Waterfox", "mousepad"]);
+        assert!(merged[0].members.is_empty());
+        assert_eq!(merged[0].label, "Foot");
+        assert_eq!(merged[1].members, [1]);
+
+        // Without pins (every other recipe) the groups stay untouched.
+        assert_eq!(merge_pins(vec![group(0, "foot")], &[]), [group(0, "foot")]);
+    }
+
+    #[test]
+    fn window_buttons_are_icons_unless_labels_are_on_and_status_icons_stay() {
+        use crate::recipe::{layout, load};
+        let mut style = load("win10").unwrap();
+        let mut prefs = Win10Prefs::default();
+        for (labels, cell) in [(false, TASK_ICON_WIDTH), (true, TASK_LABEL_WIDTH)] {
+            prefs.taskbar_labels = labels;
+            sync_controls(&mut style, &prefs);
+            let placed = layout(&style, 1366, 4);
+            let tasks = placed.iter().find(|p| p.widget == Widget::Tasks).unwrap();
+            assert_eq!(tasks.width, 4 * cell);
+            let busy = layout(&style, 1366, 30);
+            assert!(busy.iter().any(|p| p.widget == Widget::Network));
+        }
     }
 
     #[test]
     fn other_recipes_get_no_search_control() {
         let mut luna = crate::recipe::load("xp-luna-columns").unwrap();
         let before = luna.sections.clone();
-        assert!(!sync_search(&mut luna, &Win10Prefs::default()));
+        assert!(!sync_controls(&mut luna, &Win10Prefs::default()));
         assert_eq!(luna.sections, before);
     }
 
