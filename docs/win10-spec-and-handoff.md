@@ -15,7 +15,7 @@
 | Sprint | Scope | Status | Key Files |
 | :--- | :--- | :--- | :--- |
 | **Sprint A** | Handoff doc, 1:1 Win10 taskbar (`main.rs`), 1:1 Win10 Settings (`ten_settings.py`, `settings.py`, `cli.py`) | `DONE` | `components/riceplate-wayland/src/main.rs`, `macrice/de/ten_settings.py`, `macrice/de/settings.py`, `macrice/cli.py` |
-| **Sprint B** | 3-column Start Menu & Search flyout | `TODO` | `components/riceplate-wayland/src/win10_start_menu.rs`, `components/riceplate-wayland/src/main.rs` |
+| **Sprint B** | 3-column Start Menu & Search flyout | `DONE` | `components/riceplate-wayland/src/win10_start_menu.rs`, `components/riceplate-wayland/src/main.rs` |
 | **Sprint C** | Action Center, Tray flyouts, Alt+Tab/Task View, Chrome & Desktop polish | `TODO` | `components/riceplate-wayland/src/win10_action_center.rs`, `macrice/de/window_chrome.py` |
 
 ## 3. Build, Test & Package Commands
@@ -23,3 +23,10 @@
 - **Rust release:** `cd components/riceplate-wayland && cargo fmt && cargo test --release && cargo build --release`
 - **CLI check:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY ./target/release/riceplate-native --print-layout win10 1920 1080 2`
 - **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`
+
+## 4. Next Steps for Claude (Sprint C)
+1. Start Menu tile click hit-testing + persistence (`win10_prefs.json`).
+2. Dedicated Win10 Action Center drawer on right edge (`win10_action_center.rs` wired to layer surface in `main.rs`).
+3. 2-line taskbar clock (`HH:MM` + `DD.MM.YYYY`) + Win10 tray flyouts (Calendar, Wi-Fi, Volume, Battery).
+4. Dedicated `_win10_home` `Gtk.FlowBox` tile grid + Win10 taskbar toggles in `macrice/de/settings.py`.
+5. Optional `titlebar_accent` toggle in `window_chrome.py` & Win10 desktop context menu polish.

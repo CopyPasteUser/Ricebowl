@@ -21266,6 +21266,55 @@ fn paint_menu_state(
                     }
                 }
             }
+            let tiles = win10_taskbar::default_win10_tiles();
+            let grid_x = width / 2 + 8;
+            let mut col = 0u32;
+            let mut row = 0u32;
+            let cell = 72u32;
+            let gap = 4u32;
+            for tile in &tiles {
+                let span = if tile.wide { 2 } else { 1 };
+                if col + span > 2 {
+                    col = 0;
+                    row += 1;
+                }
+                let tx = grid_x + col * (cell + gap);
+                let ty = 52 + row * (cell + gap);
+                let tw = span * cell + (span - 1) * gap;
+                if tx + tw < width && ty + cell < height {
+                    for py in ty..(ty + cell) {
+                        for px in tx..(tx + tw) {
+                            let idx = ((py * width + px) * 4) as usize;
+                            if idx + 3 < canvas.len() {
+                                canvas[idx..idx + 4]
+                                    .copy_from_slice(&0xff00_78d7_u32.to_le_bytes());
+                            }
+                        }
+                    }
+                    app_icons::blit(
+                        canvas,
+                        width,
+                        tx + (tw.saturating_sub(app_icons::SIZE)) / 2,
+                        ty + 14,
+                        &app_icons::task_icon(&tile.app_id),
+                    );
+                    draw_rice_text(
+                        canvas,
+                        width,
+                        height,
+                        tx + 6,
+                        ty + cell - 16,
+                        &tile.label,
+                        0xffff_ffff,
+                        style,
+                    );
+                }
+                col += span;
+                if col >= 2 {
+                    col = 0;
+                    row += 1;
+                }
+            }
         } else {
             menu_chrome::header(canvas, menu.palette.unwrap());
         }
