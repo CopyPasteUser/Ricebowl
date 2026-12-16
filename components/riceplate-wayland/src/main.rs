@@ -112,6 +112,8 @@ mod touch_input;
 mod tray;
 mod ui_language;
 mod wallpaper_layer;
+mod win10_action_center;
+mod win10_start_menu;
 mod win10_taskbar;
 mod window_close;
 mod window_lifecycle;
