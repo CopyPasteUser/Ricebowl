@@ -133,7 +133,7 @@ fn gio_open(target: &Path) -> LaunchCommand {
 }
 fn ricefield(target: &Path, xp_luna_theme: bool) -> LaunchCommand {
     let mut args = Vec::with_capacity(4);
-    if xp_luna_theme {
+    if crate::luna_places::fixed_xp_theme(xp_luna_theme) {
         args.push(OsString::from("--theme"));
         args.push(OsString::from("xp-luna"));
     }

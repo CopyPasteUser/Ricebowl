@@ -16176,7 +16176,9 @@ impl RicePlate {
                 | "trash"
                 | "files"
         ) {
-            luna_places::launch(action, self.recipe.has(Feature::StartMenuColumns));
+            let luna = self.recipe.has(Feature::StartMenuColumns);
+            let own_look = luna || matches!(self.recipe.id.as_str(), "win10" | "meridian");
+            luna_places::launch(action, own_look, luna);
             return;
         }
         if action.starts_with("desktop:") {
@@ -19247,7 +19249,7 @@ impl RicePlate {
         }
         match command {
             "documents" | "pictures" | "music" => {
-                luna_places::launch(command, luna);
+                luna_places::launch(command, luna, luna);
             }
             "control-panel" => {
                 self.launch_luna_settings("home");

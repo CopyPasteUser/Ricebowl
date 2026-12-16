@@ -153,6 +153,16 @@ class MeridianM8RiceFieldTests(unittest.TestCase):
                 )
                 self.assertEqual(res.returncode, 0, res.stderr)
 
+    def test_win10_gets_the_windows_10_file_manager_in_both_modes(self):
+        win10 = recipes.load("win10")
+        for mode, surface in (("light", win10.theme.light.surface), ("dark", win10.theme.dark.surface)):
+            with self.subTest(mode=mode), mock.patch(
+                "macrice.de.meridian_appearance.prefers_dark", return_value=mode == "dark",
+            ):
+                toml = riceprofile.render_ricefield(win10, env={}).decode()
+                self.assertIn('base_theme = "win10"', toml)
+                self.assertIn(f'surface = "{surface}"', toml)
+
     def test_luna_ricefield_profile_unchanged(self):
         luna = recipes.parse((ROOT / "examples/wayland/xp-luna-columns.json").read_bytes())
         toml = riceprofile.render_ricefield(luna).decode()

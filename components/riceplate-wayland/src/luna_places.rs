@@ -53,8 +53,8 @@ const GVFS_COMPUTER_MOUNT: &str = "/usr/share/gvfs/mounts/computer.mount";
 
 fn location_command(action: &str) -> Option<Command> {
     if action == "computer" && Path::new(GVFS_COMPUTER_MOUNT).is_file() {
-        // P1-6: the real drive view. RiceField only takes local folders, so
-        // the user's default GVfs-aware handler opens this one.
+        // P1-6: the real drive view. RiceField has its own page for it; the
+        // user's default GVfs-aware handler is the fallback.
         let mut command = Command::new("gio");
         command.arg("open").arg("computer:///");
         return Some(command);
@@ -127,11 +127,14 @@ fn location_command(action: &str) -> Option<Command> {
     Some(command)
 }
 
-/// The only local locations RiceField 1.0 accepts here: absolute filesystem
-/// paths. Virtual GVfs locations (trash/network) must remain in the user's
-/// default Gio/GVfs handler because RiceField does not claim those URIs.
-/// The option is exclusive to the opt-in Luna recipe.
-fn ricefield_command(action: &str, fallback: &Command) -> Option<Command> {
+/// RiceField's page of drives ("This PC", "My Computer").
+const DRIVES: &str = "computer:///";
+
+/// The only locations RiceField accepts here: absolute filesystem paths and
+/// its page of drives. Other virtual GVfs locations (trash/network) must
+/// remain in the user's default Gio/GVfs handler because RiceField does not
+/// claim those URIs.
+fn ricefield_command(action: &str, fallback: &Command, xp_luna_theme: bool) -> Option<Command> {
     if !matches!(
         action,
         "computer" | "documents" | "pictures" | "music" | "downloads" | "files"
@@ -143,10 +146,31 @@ fn ricefield_command(action: &str, fallback: &Command) -> Option<Command> {
         return None;
     }
     let target = Path::new(args.next()?);
+    if action == "computer" && args.len() == 0 && matches!(target.to_str(), Some(DRIVES | "/")) {
+        let mut cmd = ricefield_window(xp_luna_theme);
+        cmd.arg(DRIVES);
+        return Some(cmd);
+    }
     if !target.is_absolute() || !target.is_dir() || args.next().is_some() {
         return None;
     }
-    ricefield_local_command(target, true)
+    ricefield_local_command(target, xp_luna_theme)
+}
+
+/// The session hands its look to RiceField in this variable. A window that
+/// reads it also follows a later change of the rice; `--theme` would fix the
+/// look for good, so that is only for sessions without the variable.
+pub fn fixed_xp_theme(xp_luna_theme: bool) -> bool {
+    xp_luna_theme && env::var_os("RICEBOWL_RICEFIELD_THEME_FILE").is_none()
+}
+
+fn ricefield_window(xp_luna_theme: bool) -> Command {
+    let mut cmd = Command::new("ricefield");
+    if fixed_xp_theme(xp_luna_theme) {
+        cmd.args(["--theme", "xp-luna"]);
+    }
+    cmd.arg("--separate-window");
+    cmd
 }
 
 /// Construct a RiceField invocation for an owned, real filesystem directory
@@ -157,11 +181,8 @@ fn ricefield_local_command(target: &Path, xp_luna_theme: bool) -> Option<Command
     if !target.is_absolute() || !target.is_dir() {
         return None;
     }
-    let mut cmd = Command::new("ricefield");
-    if xp_luna_theme {
-        cmd.args(["--theme", "xp-luna"]);
-    }
-    cmd.arg("--separate-window").arg(target);
+    let mut cmd = ricefield_window(xp_luna_theme);
+    cmd.arg(target);
     Some(cmd)
 }
 
@@ -235,15 +256,15 @@ pub fn available(action: &str) -> bool {
 }
 
 /// Prefer the existing installed RiceField 1.0 for real local Explorer
-/// navigation in the XP profile, but keep working Gio fallback for machines
+/// navigation in the rices it has a look for, but keep working Gio fallback for machines
 /// without RiceField. This does not change desktop file associations.
-pub fn launch(action: &str, prefer_ricefield: bool) -> bool {
+pub fn launch(action: &str, prefer_ricefield: bool, xp_luna_theme: bool) -> bool {
     let Some(fallback) = location_command(action) else {
         eprintln!("RicePlate: {action} location unavailable");
         return false;
     };
     let preferred = prefer_ricefield
-        .then(|| ricefield_command(action, &fallback))
+        .then(|| ricefield_command(action, &fallback, xp_luna_theme))
         .flatten();
     spawn_preferred(action, preferred, fallback)
 }
@@ -257,11 +278,15 @@ mod tests {
         for action in ["computer", "documents", "pictures", "music"] {
             if let Some(gio) = location_command(action) {
                 if gio.get_args().any(|arg| arg == "computer:///") {
-                    // GVfs drive view: not a local folder, RiceField declines it.
-                    assert!(ricefield_command(action, &gio).is_none());
+                    // GVfs' drive view has its own page in RiceField.
+                    let cmd = ricefield_command(action, &gio, false).unwrap();
+                    assert_eq!(
+                        cmd.get_args().collect::<Vec<_>>(),
+                        ["--separate-window", "computer:///"]
+                    );
                     continue;
                 }
-                let cmd = ricefield_command(action, &gio)
+                let cmd = ricefield_command(action, &gio, true)
                     .expect("existing local location accepted by RiceField");
                 assert_eq!(cmd.get_program(), "ricefield");
                 let args = cmd
@@ -269,23 +294,23 @@ mod tests {
                     .map(|arg| arg.to_string_lossy().into_owned())
                     .collect::<Vec<_>>();
                 assert_eq!(&args[0..3], &["--theme", "xp-luna", "--separate-window"]);
-                assert!(Path::new(&args[3]).is_absolute());
+                assert!(Path::new(&args[3]).is_absolute() || args[3] == DRIVES);
                 assert_eq!(args.len(), 4);
             }
         }
         for action in ["network", "trash"] {
             let fallback = location_command(action).unwrap();
-            assert!(ricefield_command(action, &fallback).is_none());
+            assert!(ricefield_command(action, &fallback, true).is_none());
         }
         let mut malicious = Command::new("gio");
         malicious.arg("open").arg("--dangerous");
-        assert!(ricefield_command("computer", &malicious).is_none());
+        assert!(ricefield_command("computer", &malicious, true).is_none());
         let mut extra = Command::new("gio");
         extra.arg("open").arg("/").arg("/etc");
-        assert!(ricefield_command("computer", &extra).is_none());
+        assert!(ricefield_command("computer", &extra, true).is_none());
         let mut relative = Command::new("gio");
         relative.arg("open").arg("relative/path");
-        assert!(ricefield_command("computer", &relative).is_none());
+        assert!(ricefield_command("computer", &relative, true).is_none());
     }
 
     #[test]
