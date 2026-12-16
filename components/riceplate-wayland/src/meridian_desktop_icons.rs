@@ -28,6 +28,7 @@ pub struct Prefs {
     pub music: bool,
     pub drives: bool,
     pub removable_drives: bool,
+    pub network: bool,
 }
 
 impl Default for Prefs {
@@ -41,6 +42,7 @@ impl Default for Prefs {
             music: false,
             drives: false,
             removable_drives: true,
+            network: true,
         }
     }
 }
@@ -65,6 +67,8 @@ struct RawPrefs {
     drives: bool,
     #[serde(default = "default_true")]
     removable_drives: bool,
+    #[serde(default = "default_true")]
+    network: bool,
 }
 
 fn default_true() -> bool {
@@ -131,6 +135,7 @@ pub fn load_at(path: &Path) -> Prefs {
         music: parsed.music,
         drives: parsed.drives,
         removable_drives: parsed.removable_drives,
+        network: parsed.network,
     }
 }
 
@@ -143,6 +148,7 @@ pub fn action_visible(prefs: &Prefs, action: &str) -> bool {
         "pictures" => prefs.pictures,
         "music" => prefs.music,
         "computer" => prefs.drives,
+        "network" => prefs.network,
         _ => true,
     }
 }
@@ -233,6 +239,7 @@ mod tests {
                 music: true,
                 drives: true,
                 removable_drives: false,
+                network: true,
             }
         );
 

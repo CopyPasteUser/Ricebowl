@@ -19,6 +19,11 @@ use crate::{
 };
 
 pub const SPOTLIGHT_WIDTH: u32 = 560;
+
+/// Responsive Spotlight width for narrow outputs (clamped to `[320, SPOTLIGHT_WIDTH]`).
+pub fn spotlight_width_for_screen(screen_w: u32) -> u32 {
+    screen_w.saturating_sub(48).clamp(320, SPOTLIGHT_WIDTH)
+}
 const SPOTLIGHT_HEADER_H: u32 = 56;
 const SPOTLIGHT_ROW_H: u32 = 38;
 const SPOTLIGHT_FOOTER_H: u32 = 28;

@@ -5467,6 +5467,22 @@ class RiceSpiceWindow:
                 self._button("Restore previous next-login rice", lambda: self._background(
                     lambda: recipes.change_selection(restore=True, expected_active=current),
                     lambda _result: self.show_page("appearance")))
+            if self.luna:
+                self._text("System desktop icons", css="ricespice-section")
+                d_icons = meridian_settings.load_desktop_icons()
+                for ikey, ilabel in (
+                    ("drives", "My Computer"),
+                    ("files", "My Documents"),
+                    ("trash", "Recycle Bin"),
+                    ("network", "My Network Places"),
+                ):
+                    chk = self.Gtk.CheckButton(label=_(ilabel))
+                    chk.set_active(bool(d_icons.get(ikey, True)))
+                    chk.connect("toggled", lambda w, k=ikey: self._background(
+                        lambda: meridian_settings.save_desktop_icons({k: bool(w.get_active())}),
+                        lambda _r: self._state("Desktop icon preference saved"),
+                    ))
+                    self.content.pack_start(chk, False, False, 0)
             self._desktop_app_shortcuts_section()
             self._text("Desktop background", css="ricespice-section")
             self._text("Wallpapers belong to Rice recipes. The installed Rice Creator "

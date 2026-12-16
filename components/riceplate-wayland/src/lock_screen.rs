@@ -444,7 +444,7 @@ fn current_username() -> String {
     env::var("USER").unwrap_or_else(|_| String::from("user"))
 }
 
-fn load_avatar_rgba(explicit: Option<&Path>, user: &str) -> Option<(u32, u32, Vec<u8>)> {
+pub(crate) fn load_avatar_rgba(explicit: Option<&Path>, user: &str) -> Option<(u32, u32, Vec<u8>)> {
     let mut candidates = Vec::new();
     if let Some(p) = explicit {
         candidates.push(p.to_path_buf());

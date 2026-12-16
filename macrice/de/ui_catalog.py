@@ -1530,6 +1530,12 @@ GERMAN.update({
     "Control Panel…": "Systemsteuerung…",
     "Desktop Icons & Apps…": "Desktopsymbole & Apps…",
     "Switch Desktop Rice…": "Desktop-Rice wechseln…",
+    "System desktop icons": "System-Desktopsymbole",
+    "Desktop icon preference saved": "Desktopsymbol-Einstellung gespeichert",
+    "My Computer": "Arbeitsplatz",
+    "My Documents": "Eigene Dateien",
+    "Recycle Bin": "Papierkorb",
+    "My Network Places": "Netzwerkumgebung",
 })
 
 FRENCH: dict[str, str] = {

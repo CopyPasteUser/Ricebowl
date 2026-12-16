@@ -1054,7 +1054,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
     }
-    let meridian_icon_prefs = if recipe.has(Feature::MeridianDesktop) && full_session {
+    let meridian_icon_prefs = if (recipe.has(Feature::MeridianDesktop)
+        || recipe.has(Feature::DesktopXpIcons))
+        && full_session
+    {
         meridian_desktop_icons::load()
     } else {
         meridian_desktop_icons::Prefs::default()
@@ -6258,7 +6261,7 @@ impl RicePlate {
                 self.sync_hot_corners(qh);
             }
         }
-        if self.recipe.has(Feature::MeridianDesktop) {
+        if self.recipe.has(Feature::MeridianDesktop) || self.recipe.has(Feature::DesktopXpIcons) {
             let next_icons = meridian_desktop_icons::load();
             if next_icons != self.meridian_icon_prefs {
                 self.meridian_icon_prefs = next_icons;
@@ -10835,7 +10838,8 @@ impl RicePlate {
             });
         let requests = (0..count)
             .map(|slot| {
-                let shown = (!self.recipe.has(Feature::MeridianDesktop)
+                let shown = ((!self.recipe.has(Feature::MeridianDesktop)
+                    && !self.recipe.has(Feature::DesktopXpIcons))
                     || meridian_desktop_icons::action_visible(
                         &self.meridian_icon_prefs,
                         &self.recipe.desktop_icons[slot].action,
@@ -21056,6 +21060,54 @@ fn toggle_menu_pin(state: &mut MenuState, recipe_id: &str, menu: &recipe::Native
     }
 }
 
+fn load_start_menu_avatar(size: u32) -> Option<Vec<u8>> {
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<Option<(std::time::SystemTime, Vec<u8>)>>> = OnceLock::new();
+    let home = std::env::var_os("HOME")?;
+    let mut path = std::path::PathBuf::from(home).join(".face");
+    if !path.is_file() {
+        let user = std::env::var("USER").ok()?;
+        let acct = std::path::PathBuf::from(format!("/var/lib/AccountsService/icons/{user}"));
+        if acct.is_file() {
+            path = acct;
+        } else {
+            return None;
+        }
+    }
+    let meta = std::fs::symlink_metadata(&path).ok()?;
+    if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > 8 * 1024 * 1024 {
+        return None;
+    }
+    let mtime = meta.modified().ok()?;
+    let lock = CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = lock.lock() {
+        if let Some((cached_mtime, ref bytes)) = *guard {
+            if cached_mtime == mtime && bytes.len() == (size * size * 4) as usize {
+                return Some(bytes.clone());
+            }
+        }
+    }
+    let user = std::env::var("USER").unwrap_or_default();
+    let (src_w, src_h, rgba) = lock_screen::load_avatar_rgba(None, &user)?;
+    if src_w == 0 || src_h == 0 || rgba.len() != (src_w * src_h * 4) as usize {
+        return None;
+    }
+    let mut scaled = vec![0u8; (size * size * 4) as usize];
+    for y in 0..size {
+        let sy = (y * src_h) / size;
+        for x in 0..size {
+            let sx = (x * src_w) / size;
+            let s = ((sy * src_w + sx) * 4) as usize;
+            let d = ((y * size + x) * 4) as usize;
+            scaled[d..d + 4].copy_from_slice(&rgba[s..s + 4]);
+        }
+    }
+    if let Ok(mut guard) = lock.lock() {
+        *guard = Some((mtime, scaled.clone()));
+    }
+    Some(scaled)
+}
+
 #[cfg(test)]
 fn paint_menu(canvas: &mut [u8], menu: &recipe::NativeMenu, style: &PanelStyle, state: &MenuState) {
     paint_menu_state(canvas, menu, style, state, None);
@@ -21088,6 +21140,29 @@ fn paint_menu_state(
         menu.presentation == recipe::MenuPresentation::Columns && menu.palette.is_some();
     if luna_columns {
         menu_chrome::header(canvas, menu.palette.unwrap());
+        if let Some(av) = load_start_menu_avatar(26) {
+            for ay in 0..26u32 {
+                for ax in 0..26u32 {
+                    let src_idx = ((ay * 26 + ax) * 4) as usize;
+                    let a = av[src_idx + 3] as u32;
+                    if a == 0 {
+                        continue;
+                    }
+                    let dst_idx = (((9 + ay) * width + (9 + ax)) * 4) as usize;
+                    if dst_idx + 3 < canvas.len() {
+                        let inv = 255 - a;
+                        let r = (av[src_idx] as u32 * a + canvas[dst_idx + 2] as u32 * inv) / 255;
+                        let g =
+                            (av[src_idx + 1] as u32 * a + canvas[dst_idx + 1] as u32 * inv) / 255;
+                        let b = (av[src_idx + 2] as u32 * a + canvas[dst_idx] as u32 * inv) / 255;
+                        canvas[dst_idx] = b as u8;
+                        canvas[dst_idx + 1] = g as u8;
+                        canvas[dst_idx + 2] = r as u8;
+                        canvas[dst_idx + 3] = 255;
+                    }
+                }
+            }
+        }
     } else {
         fill_rect(canvas, width, height, 0, 0, width, 38, header);
     }

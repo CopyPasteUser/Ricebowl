@@ -957,7 +957,7 @@ pub fn compute_layout(
                 }
             }
         };
-        let dot = if is_sep {
+        let dot = if is_sep || !prefs.show_indicators {
             None
         } else {
             match prefs.position {

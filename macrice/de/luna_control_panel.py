@@ -79,6 +79,7 @@ PROPERTY_SHEETS: dict[str, dict] = {
         "tabs": (("theme", "Themes"), ("desktop", "Desktop Icons"), ("options", "Options")),
         "sections": {
             "Desktop theme": "theme",
+            "System desktop icons": "desktop",
             "App shortcuts on Desktop": "desktop",
             "Desktop background": "options",
             "Graphics & Memory Mode": "options",
