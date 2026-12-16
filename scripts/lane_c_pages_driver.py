@@ -33,6 +33,18 @@ def walk(Gtk, widget, found):
             walk(Gtk, child, found)
 
 
+def rice_choices(Gtk, window):
+    """The picture buttons of the rice picker by accessible name."""
+    found, pending = {}, [window.content]
+    while pending:
+        widget = pending.pop()
+        if widget.get_style_context().has_class("rice-choice"):
+            found[widget.get_accessible().get_name()] = widget
+        elif isinstance(widget, Gtk.Container):
+            pending += widget.get_children()
+    return found
+
+
 def inspect(Gtk, window):
     widgets: list = []
     walk(Gtk, window.content, widgets)
@@ -68,19 +80,15 @@ def main() -> int:
             GLib.timeout_add(1200, appearance_first)
 
         def appearance_first():
-            texts, combos, buttons = inspect(Gtk, window)
+            texts, _combos, _buttons = inspect(Gtk, window)
             blob = "\n".join(texts)
             check("appearance running separate", "Running now: XP Luna (running)" in blob, blob)
             check("appearance next login default",
                   "Next login: XP Luna (default, nothing saved yet)" in blob, blob)
-            combo = combos["Rice recipe for the next Wayland login"]
-            labels = [row[0] for row in combo.get_model()]
+            choices = rice_choices(Gtk, window)
             check("appearance offers xp-luna-columns",
-                  "XP Luna" in labels and "Classic" in labels, str(labels))
-            check("appearance combo starts on next login",
-                  combo.get_active_id() == "xp-luna-columns")
-            combo.set_active_id("classic")
-            buttons["Use at next login"].clicked()
+                  "XP Luna (Next login)" in choices and "Classic" in choices, str(sorted(choices)))
+            choices["Classic"].clicked()
             GLib.timeout_add(1500, appearance_second)
             return False
 

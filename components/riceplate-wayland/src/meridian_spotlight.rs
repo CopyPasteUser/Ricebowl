@@ -24,8 +24,8 @@ pub const SPOTLIGHT_WIDTH: u32 = 560;
 pub fn spotlight_width_for_screen(screen_w: u32) -> u32 {
     screen_w.saturating_sub(48).clamp(320, SPOTLIGHT_WIDTH)
 }
-const SPOTLIGHT_HEADER_H: u32 = 56;
-const SPOTLIGHT_ROW_H: u32 = 38;
+pub const SPOTLIGHT_HEADER_H: u32 = 56;
+pub const SPOTLIGHT_ROW_H: u32 = 38;
 const SPOTLIGHT_FOOTER_H: u32 = 28;
 const MAX_SPOTLIGHT_RESULTS: usize = 8;
 pub const SPOTLIGHT_SURFACE_HEIGHT: u32 =
@@ -846,6 +846,17 @@ impl LaunchpadState {
 
     pub fn selected_app_index(&self) -> Option<usize> {
         self.filtered.get(self.selected).copied()
+    }
+
+    /// Centre of the selected tile, where its keyboard menu opens.
+    pub fn selected_center(&self) -> (f64, f64) {
+        let (ox, oy, cw, ch, cols, _) = self.grid_geometry();
+        let slot = self.selected % self.per_page().max(1);
+        let (col, row) = ((slot % cols) as u32, (slot / cols) as u32);
+        (
+            f64::from(ox + col * cw + cw / 2),
+            f64::from(oy + row * ch + ch / 2),
+        )
     }
 
     fn grid_geometry(&self) -> (u32, u32, u32, u32, usize, usize) {

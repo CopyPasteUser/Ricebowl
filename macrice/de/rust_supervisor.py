@@ -11,7 +11,10 @@ import sys
 import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .recipes import PanelRecipe
 
 SUPERVISOR_ENV = "RICEBOWL_DE_SUPERVISOR"
 _MAX_TX_BYTES = 131_072
@@ -161,11 +164,9 @@ def _reload_energy(env: Mapping[str, str]) -> int:
 
 
 def _reload_wallpaper(active: str, env: Mapping[str, str]) -> int:
-    from . import meridian_appearance, recipes, session, wallpaper_prefs, wallpaper_tint
+    from . import recipes, session, wallpaper_prefs, wallpaper_tint
     recipe = recipes.load(active or "classic")
-    default_wp = recipes.wallpaper_path(recipe)
-    dark = meridian_appearance.prefers_dark(recipe, env)
-    chosen_wp, wp_mode = wallpaper_prefs.resolve(default_wp, dark=dark)
+    chosen_wp, wp_mode = wallpaper_prefs.for_recipe(recipe, env)
     if not chosen_wp.is_file():
         return _err("component_unavailable", "Selected wallpaper image is missing")
     argv = wallpaper_command(shutil.which, chosen_wp, wp_mode, env)
@@ -183,7 +184,7 @@ def _reload_wallpaper(active: str, env: Mapping[str, str]) -> int:
 def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
     from . import (
         live_recovery, luna_appearance, luna_hotkeys, meridian_appearance,
-        recipes, riceprofile, session, staging, window_chrome,
+        recipes, riceprofile, session, staging, wallpaper_prefs, window_chrome,
     )
     action = req.get("action")
     token = req.get("recipe")
@@ -218,8 +219,9 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
             return _err("recipe_changed", "Recipe changed since review")
         if token == active:
             return _ok({"changed": False})
-        wp_path = recipes.wallpaper_path(recipe)
-        wp_argv = wallpaper_command(shutil.which, wp_path, "fill", env) if wp_path.is_file() else None
+        wallpaper_prefs.adopt(active or "classic")
+        wp_path, wp_mode = wallpaper_prefs.for_recipe(recipe, env)
+        wp_argv = wallpaper_command(shutil.which, wp_path, wp_mode, env) if wp_path.is_file() else None
         if not wp_argv:
             return _err("component_unavailable", "Wallpaper component is unavailable")
 
@@ -361,6 +363,25 @@ def _reconfigure(env: Mapping[str, str]) -> None:
     )
 
 
+def _restyle_notifications(recipe: PanelRecipe, env: Mapping[str, str]) -> None:
+    """Show the banners of ``recipe`` from now on; a failure never blocks the switch."""
+    from . import notification_prefs, session
+    target = env.get("RICEBOWL_DE_MAKO_CONFIG")
+    makoctl = shutil.which("makoctl")
+    if not target or not makoctl:
+        return
+    try:
+        path = Path(target)
+        info = path.lstat()
+        if path.name != "mako.conf" or not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
+            return
+        session._atomic_labwc_text(path, notification_prefs.for_recipe(recipe, env, shutil.which))
+        subprocess.run([makoctl, "reload"], env=dict(env), check=False, timeout=3,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"RiceBowl: notification style not switched: {exc}", file=sys.stderr)
+
+
 def _live_commit(tx_file: str, env: Mapping[str, str]) -> int:
     from . import live_recovery, recipes, riceprofile, session, wallpaper_tint
     tx_path = _checked_tx_path(tx_file, env)
@@ -377,6 +398,7 @@ def _live_commit(tx_file: str, env: Mapping[str, str]) -> int:
         if tx["new_rc"] is not None and tx["new_rc"] != tx["old_rc"]:
             session._atomic_labwc_text(cfg_dir / "rc.xml", tx["new_rc"])
         _reconfigure(env)
+        _restyle_notifications(recipes.load(tx["token"]), env)
         dbus_upd = shutil.which("dbus-update-activation-environment")
         if dbus_upd and not tx["nested"]:
             subprocess.run(
@@ -531,7 +553,7 @@ def plan_and_handover(
     """Assemble the complete SupervisorPlan before spawning any child and exec Rust."""
     from . import (
         autostart, energy_policy, helpers, input_method, live,
-        meridian_appearance, notification_prefs, recipes, riceprofile,
+        notification_prefs, recipes, riceprofile,
         session, session_services, session_text, staging,
         wallpaper_prefs, wallpaper_tint, window_chrome,
     )
@@ -558,8 +580,9 @@ def plan_and_handover(
         if reg is not None:
             acc_spec = {"argv": reg, "busctl": which("busctl")}
 
-    dark = meridian_appearance.prefers_dark(recipe, env)
-    wp, wp_mode = wallpaper_prefs.resolve(recipes.wallpaper_path(recipe), dark=dark)
+    if not nested:
+        wallpaper_prefs.adopt(recipe.recipe_id)
+    wp, wp_mode = wallpaper_prefs.for_recipe(recipe, env)
     if recipe.recipe_id == "meridian":
         from . import system_sounds
         system_sounds.play("startup")
@@ -574,16 +597,13 @@ def plan_and_handover(
     opt_specs: list[dict[str, Any]] = []
     if mako:
         mako_config = base / "mako.conf"
-        luna_b = window_chrome.uses_luna_theme(recipe)
-        meridian_b = window_chrome.uses_meridian_theme(recipe)
-        meridian_dark = meridian_appearance.prefers_dark(recipe, env) if meridian_b else False
-        if env.get("RICEBOWL_DE_NESTED") == "0" or luna_b or meridian_b:
+        if env.get("RICEBOWL_DE_NESTED") == "0" or any(uses(recipe) for uses in (
+                window_chrome.uses_luna_theme, window_chrome.uses_meridian_theme,
+                window_chrome.uses_win10_theme)):
             try:
-                app_prefs = notification_prefs.load_optional() if env.get("RICEBOWL_DE_NESTED") == "0" else None
-                rendered = notification_prefs.render_session(
-                    app_prefs, luna=luna_b, meridian=meridian_b, meridian_dark=meridian_dark,
-                )
-                if rendered is not None:
+                # Always a private file: a live switch restyles it in place.
+                rendered = notification_prefs.for_recipe(recipe, env, which)
+                if rendered:
                     session._check_runtime_dir(env)
                     pop_dir = Path(tempfile.mkdtemp(prefix="ricebowl-pop-", dir=env["XDG_RUNTIME_DIR"]))
                     cleanup_paths.append({"path": str(pop_dir), "require_managed_marker": False})

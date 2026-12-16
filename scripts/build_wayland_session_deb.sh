@@ -51,16 +51,12 @@ if command -v git >/dev/null 2>&1 && \
     mkdir -p -- "$source_root"
     git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
         packaging/wayland/control packaging/wayland/ricebowl-wayland-session \
-        packaging/wayland/ricebowl.desktop packaging/wayland/ricebowl-native.desktop \
-        packaging/wayland/ricebowl-meridian.desktop packaging/wayland/ricebowl-xp-luna.desktop packaging/wayland/ricebowl-win10.desktop \
-        packaging/wayland/ricebowl-classic.desktop packaging/wayland/ricebowl-chrome.desktop \
+        packaging/wayland/ricebowl.desktop \
         packaging/wayland/ricebowl-portals.conf packaging/wayland/ricebowl-session.target
     tar -xf "$work/source.tar" -C "$source_root"
 fi
 for relative in packaging/wayland/control packaging/wayland/ricebowl-wayland-session \
-    packaging/wayland/ricebowl.desktop packaging/wayland/ricebowl-native.desktop \
-    packaging/wayland/ricebowl-meridian.desktop packaging/wayland/ricebowl-xp-luna.desktop packaging/wayland/ricebowl-win10.desktop \
-    packaging/wayland/ricebowl-classic.desktop packaging/wayland/ricebowl-chrome.desktop \
+    packaging/wayland/ricebowl.desktop \
     packaging/wayland/ricebowl-portals.conf packaging/wayland/ricebowl-session.target; do
     if [ ! -f "$source_root/$relative" ] || [ -L "$source_root/$relative" ]; then
         echo "Package source is missing or a symlink: $relative" >&2
@@ -87,18 +83,6 @@ install -D -m 0755 "$source_root/packaging/wayland/ricebowl-wayland-session" \
     "$stage/usr/bin/ricebowl-wayland-session"
 install -D -m 0644 "$source_root/packaging/wayland/ricebowl.desktop" \
     "$stage/usr/share/wayland-sessions/ricebowl.desktop"
-install -D -m 0644 "$source_root/packaging/wayland/ricebowl-native.desktop" \
-    "$stage/usr/share/wayland-sessions/ricebowl-native.desktop"
-install -D -m 0644 "$source_root/packaging/wayland/ricebowl-meridian.desktop" \
-    "$stage/usr/share/wayland-sessions/ricebowl-meridian.desktop"
-install -D -m 0644 "$source_root/packaging/wayland/ricebowl-win10.desktop" \
-    "$stage/usr/share/wayland-sessions/ricebowl-win10.desktop"
-install -D -m 0644 "$source_root/packaging/wayland/ricebowl-xp-luna.desktop" \
-    "$stage/usr/share/wayland-sessions/ricebowl-xp-luna.desktop"
-install -D -m 0644 "$source_root/packaging/wayland/ricebowl-classic.desktop" \
-    "$stage/usr/share/wayland-sessions/ricebowl-classic.desktop"
-install -D -m 0644 "$source_root/packaging/wayland/ricebowl-chrome.desktop" \
-    "$stage/usr/share/wayland-sessions/ricebowl-chrome.desktop"
 install -D -m 0644 "$source_root/packaging/wayland/ricebowl-portals.conf" \
     "$stage/usr/share/xdg-desktop-portal/ricebowl-portals.conf"
 install -D -m 0644 "$source_root/packaging/wayland/ricebowl-session.target" \

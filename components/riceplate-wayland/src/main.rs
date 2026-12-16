@@ -37,6 +37,7 @@ mod desktop_file_menu;
 mod desktop_layout;
 mod desktop_pointer;
 mod desktop_selection;
+mod desktop_shortcut;
 mod dnd;
 mod dnd_wayland;
 mod external_launcher;
@@ -5773,7 +5774,12 @@ impl RicePlate {
         qh: &QueueHandle<Self>,
     ) -> bool {
         if !self.recipe.has(Feature::StartMenuColumns) {
-            return false;
+            // Other menus keep right-click pinning for their own entries.
+            if !action.starts_with("desktop:") {
+                return false;
+            }
+            let rows = task_menu::finder_rows(self.can_add_to_desktop(action));
+            return self.open_menu_over_start(rows, action.to_owned(), position, qh);
         }
         let app = match action {
             "internet" | "email" => self
@@ -5788,14 +5794,43 @@ impl RicePlate {
         let mut rows = task_menu::start_rows(
             self.menu_state.pins.contains(&app),
             self.quick_launch_items.contains(&app),
+            self.can_add_to_desktop(&app),
         );
         let addable = self.luna_options.quick_launch
             && (self.quick_launch_items.contains(&app)
                 || self.quick_launch_items.len() < quick_launch::MAX_ITEMS);
-        if let Some(row) = rows.last_mut() {
-            row.enabled = addable;
+        use task_menu::Item;
+        for row in &mut rows {
+            if matches!(row.item, Item::AddQuickLaunch | Item::RemoveQuickLaunch) {
+                row.enabled = addable;
+            }
         }
         self.open_menu_over_start(rows, app, position, qh)
+    }
+
+    /// Whether the application finders may offer "Add to Desktop" for `action`.
+    fn can_add_to_desktop(&self, action: &str) -> bool {
+        self.file_desktop
+            .as_deref()
+            .is_some_and(|desktop| !desktop_shortcut::present(desktop, action))
+    }
+
+    fn add_to_desktop(&mut self, action: &str, qh: &QueueHandle<Self>) {
+        let Some(desktop) = self.file_desktop.clone() else {
+            return;
+        };
+        let apps = installed_apps::discover();
+        let added = match apps.iter().find(|app| app.action == action) {
+            Some(app) => desktop_shortcut::add(&desktop, app),
+            None => Err(std::io::ErrorKind::NotFound.into()),
+        };
+        match added {
+            Ok(_) => self.refresh_file_desktop(qh),
+            Err(error) => {
+                eprintln!("RicePlate: cannot add the application to the Desktop: {error}");
+                self.show_failure(osd::Failure::DropFiles);
+            }
+        }
     }
 
     /// A context menu at `position` on the Start surface, opening upwards
@@ -5916,7 +5951,11 @@ impl RicePlate {
         };
         let tile = self.win10_start.tiles.iter().find(|t| t.action == app);
         let on_taskbar = self.win10_pins.iter().any(|pin| pin.action == app);
-        let rows = task_menu::win10_start_rows(tile.map(|tile| tile.wide), on_taskbar);
+        let rows = task_menu::win10_start_rows(
+            tile.map(|tile| tile.wide),
+            on_taskbar,
+            self.can_add_to_desktop(&app),
+        );
         let surface = self.active_menu.clone();
         if self.open_menu_over_start(rows, app, position, qh) {
             self.win10_start_return = surface;
@@ -6204,6 +6243,7 @@ impl RicePlate {
                 let apps = installed_apps::discover();
                 self.edit_win10_prefs(|prefs| prefs.unpin(&apps, &target));
             }
+            Item::AddDesktop => self.add_to_desktop(&target, qh),
             Item::CloseAll => {
                 let groups = self.grouped_tasks();
                 let group = groups.iter().find(|group| {
@@ -7086,6 +7126,95 @@ impl RicePlate {
         self.dock_menu_focused = false;
     }
 
+    /// Menu of the application selected in Launchpad or Spotlight, at `at` on
+    /// the finder's surface (the selected entry without a pointer).
+    fn open_finder_menu(&mut self, at: Option<(f64, f64)>, qh: &QueueHandle<Self>) {
+        use meridian_spotlight::{self as finder, SpotlightKind};
+        let output = self
+            .primary_output
+            .clone()
+            .or_else(|| self.outputs.outputs().next());
+        let screen = output
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .unwrap_or((self.width.max(1024), 768));
+        let found = if let Some(lp) = self.launchpad.as_ref() {
+            lp.state
+                .selected_app_index()
+                .and_then(|index| self.dock_apps.get(index))
+                .map(|app| {
+                    let at = at.unwrap_or_else(|| lp.state.selected_center());
+                    (app.action.clone(), app.path.clone(), at)
+                })
+        } else {
+            self.spotlight.as_ref().and_then(|sp| {
+                let item = sp.state.results.get(sp.state.selected)?;
+                let SpotlightKind::App { action, path, .. } = &item.kind else {
+                    return None;
+                };
+                let row = sp.state.selected as u32 * finder::SPOTLIGHT_ROW_H;
+                let at = at.unwrap_or((
+                    f64::from(finder::SPOTLIGHT_WIDTH / 2),
+                    f64::from(finder::SPOTLIGHT_HEADER_H + row + finder::SPOTLIGHT_ROW_H / 2),
+                ));
+                let (x, y) = self.spotlight_origin(screen);
+                let at = (at.0 + f64::from(x), at.1 + f64::from(y));
+                Some((action.clone(), path.clone(), at))
+            })
+        };
+        let Some((action, path, at)) = found.filter(|(action, ..)| action.starts_with("desktop:"))
+        else {
+            return;
+        };
+        let rows = meridian_dock::finder_menu_rows(
+            &action,
+            &path,
+            self.dock_pins.contains(&action),
+            !self.can_add_to_desktop(&action),
+        );
+        self.close_meridian_dock_menu();
+        let size = (meridian_dock::MENU_WIDTH, meridian_dock::menu_height(&rows));
+        let place = |at: f64, size: u32, screen: u32| {
+            (at.max(0.0) as u32).min(screen.saturating_sub(size + 8)) as i32
+        };
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Overlay,
+            Some("riceplate-meridian-dock-menu"),
+            output.as_ref(),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        surface.set_margin(
+            place(at.1, size.1, screen.1),
+            0,
+            0,
+            place(at.0, size.0, screen.0),
+        );
+        surface.set_size(size.0, size.1);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.commit();
+        self.dock_menu = Some(MeridianDockMenuLayer {
+            surface,
+            pool: None,
+            configured: false,
+            rows,
+            selected: 0,
+            hovered: None,
+            pressed: None,
+        });
+        self.dock_menu_focused = false;
+    }
+
+    /// Top left corner of Spotlight on its output.
+    fn spotlight_origin(&self, screen: (u32, u32)) -> (u32, u32) {
+        (
+            screen.0.saturating_sub(meridian_spotlight::SPOTLIGHT_WIDTH) / 2,
+            (screen.1 / 5).max(self.recipe.height + 24),
+        )
+    }
+
     fn close_meridian_dock_menu(&mut self) {
         self.dock_menu = None;
         self.dock_menu_focused = false;
@@ -7161,21 +7290,17 @@ impl RicePlate {
                     }
                 }
             }
-            MenuAction::AddToDesktop(path) => {
-                if let (Some(desktop_dir), Some(file_name)) =
-                    (self.file_desktop.as_deref(), path.file_name())
-                {
-                    if let Ok(meta) = std::fs::symlink_metadata(&path) {
-                        if meta.is_file() && meta.len() <= 65_536 {
-                            let dest = desktop_dir.join(file_name);
-                            if !dest.exists() {
-                                if let Ok(bytes) = std::fs::read(&path) {
-                                    let _ = std::fs::write(&dest, bytes);
-                                }
-                            }
-                        }
-                    }
-                }
+            MenuAction::OpenApp(action) => {
+                self.close_spotlight();
+                self.close_launchpad();
+                self.menu_state.refresh_apps();
+                self.launch_installed_app(&action);
+            }
+            MenuAction::AddToDesktop(action) => {
+                // Show the new icon instead of the finder that covers it.
+                self.close_spotlight();
+                self.close_launchpad();
+                self.add_to_desktop(&action, qh);
             }
             MenuAction::QuitApp(indices) => {
                 for index in indices {
@@ -7719,6 +7844,7 @@ impl RicePlate {
                     "open meridian settings",
                 );
             }
+            MenuAction::ChangeDesign => self.launch_luna_settings("wallpaper"),
             MenuAction::ForceQuit => {
                 let apps = self.force_quit_entries();
                 self.open_meridian_modal(
@@ -8624,8 +8750,7 @@ impl RicePlate {
             .as_ref()
             .and_then(|o| self.logical_output_size(o))
             .unwrap_or((self.width.max(1024), 768));
-        let x = screen.0.saturating_sub(meridian_spotlight::SPOTLIGHT_WIDTH) / 2;
-        let y = (screen.1 / 5).max(self.recipe.height + 24);
+        let (x, y) = self.spotlight_origin(screen);
         let surface = self.layer_shell.create_layer_surface(
             qh,
             self.compositor.create_surface(qh),
@@ -9465,6 +9590,13 @@ impl RicePlate {
                 if self.recipe.has(Feature::Win10Taskbar) =>
             {
                 self.launch_luna_settings("wallpaper");
+            }
+            (MenuTarget::EmptyDesktop, MenuItem::ChangeDesign) => {
+                self.launch_luna_settings(if self.recipe.has(Feature::Win10Taskbar) {
+                    "appearance"
+                } else {
+                    "wallpaper"
+                });
             }
             (_, MenuItem::EmptyTrash) => {
                 self.close_desktop_keyboard_focus();
@@ -27133,6 +27265,8 @@ impl KeyboardHandler for RicePlate {
         if self.spotlight_focused {
             match event.keysym {
                 Keysym::Escape => self.close_spotlight(),
+                Keysym::Menu => self.open_finder_menu(None, qh),
+                Keysym::F10 if self.selection_modifiers.shift => self.open_finder_menu(None, qh),
                 Keysym::Up | Keysym::ISO_Left_Tab => {
                     if let Some(sp) = self.spotlight.as_mut() {
                         sp.state.step(-1);
@@ -27230,6 +27364,8 @@ impl KeyboardHandler for RicePlate {
                     }
                     self.redraw_launchpad();
                 }
+                Keysym::Menu => self.open_finder_menu(None, qh),
+                Keysym::F10 if self.selection_modifiers.shift => self.open_finder_menu(None, qh),
                 Keysym::Return | Keysym::KP_Enter => self.activate_launchpad_selected(),
                 Keysym::BackSpace => {
                     if let Some(lp) = self.launchpad.as_mut() {
@@ -28969,6 +29105,18 @@ impl RicePlate {
                             }
                         }
                     }
+                    PointerEventKind::Press { .. } if self.dock_menu.is_some() => {
+                        self.close_meridian_dock_menu();
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_RIGHT, ..
+                    } => {
+                        if let (Some(idx), Some(sp)) = (hit, self.spotlight.as_mut()) {
+                            sp.state.selected = idx;
+                            self.redraw_spotlight();
+                            self.open_finder_menu(Some(event.position), qh);
+                        }
+                    }
                     PointerEventKind::Press {
                         button: BTN_LEFT, ..
                     } => {
@@ -29035,6 +29183,19 @@ impl RicePlate {
                                 lp.state.turn_page(step);
                             }
                             self.redraw_launchpad();
+                        }
+                    }
+                    PointerEventKind::Press { .. } if self.dock_menu.is_some() => {
+                        self.close_meridian_dock_menu();
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_RIGHT, ..
+                    } => {
+                        if let (Some(meridian_spotlight::LaunchpadHit::Tile(slot)), Some(lp)) =
+                            (hit, self.launchpad.as_mut())
+                        {
+                            lp.state.selected = slot;
+                            self.open_finder_menu(Some(event.position), qh);
                         }
                     }
                     PointerEventKind::Press {

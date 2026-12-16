@@ -3,7 +3,7 @@
 # session, started as the top-level session exactly the way a display manager starts it.
 #
 # Session entry: the packaged login script `packaging/wayland/ricebowl-wayland-session --native`
-# (the file /usr/share/wayland-sessions/ricebowl-native.desktop executes) with no WAYLAND_DISPLAY /
+# (the file /usr/share/wayland-sessions/ricebowl.desktop executes) with no WAYLAND_DISPLAY /
 # DISPLAY, which exports RICEBOWL_DM_SESSION=1 and execs `ricebowl de start --panel native` WITHOUT
 # --nested. labwc is therefore the top compositor (headless backend), `session.shell()` runs in
 # full-login mode (RICEBOWL_DE_NESTED=0: swayidle lock guard, Mako owned by the session, the
@@ -91,7 +91,7 @@ timeout -k 5s "${SG4G_BUDGET_LOGIN:-720}s" dbus-run-session -- sh -eu -c '
     #   persist    Creator apply, logout WITHOUT restoring (the choice persists)
     #   relogin    the next login comes up on the applied rice; Creator restore; logout; residue
     for phase in ${SG4G_PHASES:-roundtrip persist relogin}; do
-        # The login entry, exactly as ricebowl-native.desktop runs it (Exec=... --native).
+        # The login entry, exactly as ricebowl.desktop runs it (Exec=... --native).
         PATH="$bin:$release:$PATH" sh "$root/packaging/wayland/ricebowl-wayland-session" --native \
             >"$runtime/session-$phase.log" 2>&1 &
         session=$!

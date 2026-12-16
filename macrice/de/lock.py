@@ -338,17 +338,14 @@ def native_lock_argv(
     if recipe_id == "meridian":
         try:
             recipe = recipes.load("meridian")
-            dark = meridian_appearance.prefers_dark(recipe, env)
-            wp, _mode = wallpaper_prefs.resolve(recipes.wallpaper_path(recipe), dark=dark)
+            wp, _mode = wallpaper_prefs.for_recipe(recipe, env)
             if wp.is_file():
                 argv.extend(["--wallpaper", str(wp)])
         except Exception:
             pass
     elif recipe_id == "win10":
         try:
-            from . import ten_settings
-            dark = bool(ten_settings.load_win10_prefs(env).get("dark_mode", True))
-            wp, _mode = wallpaper_prefs.resolve(recipes.wallpaper_path(recipes.load("win10")), dark=dark)
+            wp, _mode = wallpaper_prefs.for_recipe(recipes.load("win10"), env)
             if wp.is_file():
                 argv.extend(["--wallpaper", str(wp)])
         except Exception:

@@ -17,7 +17,6 @@ ALLOWED_KEYS = frozenset(
     {"Name", "Comment", "Exec", "TryExec", "Type", "DesktopNames"}
 )
 SESSION_EXEC = "/usr/bin/ricebowl-wayland-session"
-NATIVE_EXEC = "/usr/bin/riceplate-native"
 DESKTOP_NAMES = "RiceBowl;labwc;wlroots;"
 
 
@@ -25,7 +24,7 @@ class UnsafeSessionEntry(ValueError):
     """A packaged login choice deviates from the reviewed entrypoint."""
 
 
-def verify_session_entry(path: Path, *, native: bool) -> None:
+def verify_session_entry(path: Path) -> None:
     # Disable interpolation and preserve key case. strict=True rejects
     # duplicate Exec/TryExec entries instead of silently using the last one.
     parser = configparser.ConfigParser(
@@ -44,8 +43,8 @@ def verify_session_entry(path: Path, *, native: bool) -> None:
             f"unexpected or missing desktop keys: {sorted(set(fields) ^ ALLOWED_KEYS)}"
         )
     expected = {
-        "Exec": f"{SESSION_EXEC} --native" if native else SESSION_EXEC,
-        "TryExec": NATIVE_EXEC if native else SESSION_EXEC,
+        "Exec": f"{SESSION_EXEC} --native",
+        "TryExec": SESSION_EXEC,
         "Type": "Application",
         "DesktopNames": DESKTOP_NAMES,
     }
@@ -58,12 +57,11 @@ def verify_session_entry(path: Path, *, native: bool) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        print(f"Usage: {argv[0]} REGULAR.desktop NATIVE.desktop", file=sys.stderr)
+    if len(argv) != 2:
+        print(f"Usage: {argv[0]} ENTRY.desktop", file=sys.stderr)
         return 2
     try:
-        verify_session_entry(Path(argv[1]), native=False)
-        verify_session_entry(Path(argv[2]), native=True)
+        verify_session_entry(Path(argv[1]))
     except (OSError, UnicodeError, configparser.Error, UnsafeSessionEntry) as exc:
         print(f"Unsafe Wayland session entry: {exc}", file=sys.stderr)
         return 1

@@ -94,7 +94,7 @@ done
 test -x /usr/bin/riceplate-native
 test -x /usr/bin/ricebowl-wayland-app
 test -x /usr/bin/ricebowl-wayland-session
-test -f /usr/share/wayland-sessions/ricebowl-native.desktop
+test -f /usr/share/wayland-sessions/ricebowl.desktop
 runuser -u "$owner" -- env HOME="/home/$owner" \
     XDG_CONFIG_HOME="/home/$owner/.config" \
     /usr/bin/ricebowl-wayland-app de --help >/dev/null
@@ -168,7 +168,7 @@ apt-get purge -y \
 test ! -e /usr/bin/riceplate-native
 test ! -e /usr/bin/ricebowl-wayland-app
 test ! -e /usr/bin/ricebowl-wayland-session
-test ! -e /usr/share/wayland-sessions/ricebowl-native.desktop
+test ! -e /usr/share/wayland-sessions/ricebowl.desktop
 check_private_data
 check_clean_dpkg
 echo 'PASS: Mint 22.1 Xia software package lifecycle; no Mint hardware login/GPU claim'

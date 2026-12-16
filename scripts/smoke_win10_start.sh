@@ -10,6 +10,7 @@ out=${1:-"$here/../dist/riceplate-native-preview"}
 prefs_json='{"accent": "#107c10", "pinned_apps": [], "titlebar_accent": true, "tiles": [
   {"app_id": "alpha", "label": "Alpha", "wide": false, "accent_override": null},
   {"app_id": "beta", "label": "Beta", "wide": false, "accent_override": null}]}'
+prepare() { mkdir -p "$runtime/home/Desktop"; }
 . "$here/win10_smoke_common.sh"
 tiles() { # expected list of app:wide
     count=0
@@ -53,4 +54,14 @@ wtype -s 400 gam; sleep 0.8
 shot search
 wtype -k Return; sleep 1
 grep -q 'gio launch .*/gamma.desktop' "$runtime/calls" || fail 'search did not launch Gamma'
+# Beta of the list goes to the Desktop from its menu.
+click 24 780; sleep 0.4
+row 120 370 111 add
+count=0
+until cmp -s "$runtime/data/applications/beta.desktop" "$runtime/home/Desktop/beta.desktop"; do
+    count=$((count + 1)); [ "$count" -lt 30 ] || fail 'Beta is not on the Desktop'
+    sleep 0.1
+done
+[ "$(ls -A "$runtime/home/Desktop")" = beta.desktop ] || fail 'a draft file was left'
+sleep 0.4; shot desktop
 echo 'Win10 Start: PASS'

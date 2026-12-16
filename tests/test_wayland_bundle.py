@@ -187,14 +187,10 @@ class WaylandBundleTests(unittest.TestCase):
                  "\nExec=/usr/bin/ricebowl-wayland-session",
                  "\nExec=/bin/sh -c unauthorized",
                  "usr/share/wayland-sessions/ricebowl.desktop"),
-                ("native-exec",
-                 "Exec=/usr/bin/ricebowl-wayland-session --native",
-                 "Exec=/bin/true",
-                 "usr/share/wayland-sessions/ricebowl-native.desktop"),
-                ("native-tryexec",
-                 "TryExec=/usr/bin/riceplate-native",
+                ("tryexec",
+                 "TryExec=/usr/bin/ricebowl-wayland-session",
                  "TryExec=/usr/bin/true",
-                 "usr/share/wayland-sessions/ricebowl-native.desktop"),
+                 "usr/share/wayland-sessions/ricebowl.desktop"),
             ):
                 with self.subTest(redirected_login=label):
                     stage = folder / f"redirected-{label}-stage"

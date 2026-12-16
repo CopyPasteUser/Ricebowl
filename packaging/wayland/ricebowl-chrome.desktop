@@ -1,7 +1,0 @@
-[Desktop Entry]
-Name=RiceBowl Chrome
-Comment=RiceBowl Chrome Wayland desktop on labwc
-Exec=/usr/bin/ricebowl-wayland-session --native --recipe chrome
-TryExec=/usr/bin/riceplate-native
-Type=Application
-DesktopNames=RiceBowl;labwc;wlroots;

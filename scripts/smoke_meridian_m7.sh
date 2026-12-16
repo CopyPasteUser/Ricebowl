@@ -39,7 +39,7 @@ WORK=$(mktemp -d "${TMPDIR:-/tmp}/ricebowl-meridian-m7.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT INT TERM
 
 mkdir -p "$WORK/runtime/ricebowl-pop-m7" "$WORK/home" "$WORK/config/ricebowl" \
-         "$WORK/data/applications" "$WORK/deploy" "$WORK/bin" "$WORK/labwc" "$WORK/empty-dbus"
+         "$WORK/data/applications" "$WORK/deploy" "$WORK/home/Desktop" "$WORK/bin" "$WORK/labwc" "$WORK/empty-dbus"
 chmod 0700 "$WORK/runtime" "$WORK/runtime/ricebowl-pop-m7" "$WORK/home" "$WORK/config" "$WORK/config/ricebowl"
 cp "$ROOT/macrice/de/resources/labwc/rc.xml" "$WORK/labwc/rc.xml"
 
@@ -303,6 +303,40 @@ capture "$WORK/lp-page2.png"
 assert_region_changed "$WORK/lp-page1.png" "$WORK/lp-page2.png" 60 90 960 720 "launchpad-page2"
 run_wtype -k Escape
 sleep 0.35
+
+# 2b. Right click (Launchpad) and Shift+F10 (Spotlight) put an app on the Desktop
+on_desktop() {
+    n=0
+    while [ ! -f "$WORK/home/Desktop/$1" ]; do
+        n=$((n + 1))
+        [ "$n" -lt 30 ] || { echo "$1 is not on the Desktop" >&2; cat "$WORK/panel.log" >&2; exit 1; }
+        sleep 0.1
+    done
+    echo "OK add-to-desktop $1"
+}
+ipc launchpad
+sleep 0.45
+run_wtype "Meridian Tool 27"
+sleep 0.35
+click --right-click 190 150
+sleep 0.5
+if [ -n "$CAPTURE_DIR" ]; then capture "$CAPTURE_DIR/meridian-launchpad-menu.png"; fi
+run_wtype -k Down
+run_wtype -k Return
+on_desktop demo-app-27.desktop
+sleep 0.4
+ipc spotlight
+sleep 0.35
+run_wtype "Emerald Launcher"
+sleep 0.35
+run_wtype -M shift -k F10 -m shift
+sleep 0.4
+if [ -n "$CAPTURE_DIR" ]; then capture "$CAPTURE_DIR/meridian-spotlight-menu.png"; fi
+run_wtype -k Down
+run_wtype -k Return
+on_desktop "LCE Emerald Launcher.desktop"
+sleep 0.5
+if [ -n "$CAPTURE_DIR" ]; then capture "$CAPTURE_DIR/meridian-added.png"; fi
 
 # 3. Real Mako notifications + Notification Center drawer below the 24px menu bar
 gdbus call --session --dest org.freedesktop.Notifications \

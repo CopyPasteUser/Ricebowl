@@ -96,10 +96,10 @@ PAGES = {
         unavail="Unavailable or denied: Power profile provider unavailable; refresh",
         absent="Apply energy profile"),
     "appearance": dict(
-        control="Restore previous next-login rice", typed=False, base="Next login: Classic",
+        control="Chrome", typed=False, base="Next login: Classic",
         done="Next login: Chrome",
         unavail="Rice selection unavailable: rice selection store unreadable",
-        absent="Restore previous next-login rice"),
+        absent="Chrome"),
     "taskbar": dict(
         luna=True, control="Save taskbar options for next Luna login", typed=False,
         base="Current saved clock format: 24h · next Luna login",

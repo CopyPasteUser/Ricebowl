@@ -240,7 +240,7 @@ test "$(sha256sum /usr/bin/riceplate-native | cut -d ' ' -f 1)" = \
      "$(cat /tmp/ricebowl-new-native.sha256)"
 grep -Fxq 'version=0.1.0~preview2' /usr/lib/ricebowl-wayland/BUILDINFO
 test -f /usr/lib/ricebowl-wayland/macrice/de/session.py
-test -e /usr/share/wayland-sessions/ricebowl-native.desktop
+test -e /usr/share/wayland-sessions/ricebowl.desktop
 /usr/bin/ricebowl-wayland-app de --help >/dev/null
 assert_review "$legacy" heritage-modern-v10 10
 assert_selected heritage-modern-v10
@@ -451,7 +451,6 @@ test ! -e /usr/bin/ricebowl-wayland-app
 test ! -e /usr/lib/ricebowl-wayland/launcher.py
 test ! -e /usr/lib/ricebowl-wayland/BUILDINFO
 test ! -e /usr/share/wayland-sessions/ricebowl.desktop
-test ! -e /usr/share/wayland-sessions/ricebowl-native.desktop
 sha256sum -c --status /tmp/ricebowl-v12-before.sha256
 check_user_state
 echo 'PASS: real Session2->3 and Native1->2 transitions, core/meta upgrade, signal recovery, rollback, purge, user/XFCE preservation'

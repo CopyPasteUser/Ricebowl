@@ -2,6 +2,8 @@
 
 Stores an optional user-selected wallpaper path and swaybg scaling mode under
 RiceBowl's private configuration directory (never touches XFCE or ~/.config).
+Every rice keeps its own picture, so a live switch brings back the one last
+used there. Version 1 of the file held one picture for all rices.
 """
 
 from __future__ import annotations
@@ -9,9 +11,14 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import preferences
+
+if TYPE_CHECKING:
+    from .recipes import PanelRecipe
 
 _FILE = "ricespice-wallpaper.json"
 MODES = ("fill", "fit", "stretch", "center", "tile")
@@ -71,21 +78,10 @@ def _validate_image(path: str | Path) -> Path:
     return resolved
 
 
-def load() -> dict | None:
-    """Return {'path': str, 'mode': str} if a valid override is saved, else None."""
-    try:
-        raw = preferences._checked_file(preferences._directory() / _FILE)
-    except (OSError, ValueError, preferences.PreferenceError):
-        return None
-    if raw is None:
-        return None
-    try:
-        data = json.loads(raw, object_pairs_hook=preferences._unique_json_object)
-    except (ValueError, UnicodeError, RecursionError):
-        return None
-    if (type(data) is not dict or data.get("version") != 1
-            or not ({"version", "path", "mode"} <= set(data))
-            or (set(data) - {"version", "path", "mode", "dynamic"})):
+def _entry(data: object) -> dict | None:
+    """One validated {'path', 'mode', 'dynamic'}, or None."""
+    if (type(data) is not dict or not {"path", "mode"} <= set(data)
+            or set(data) - {"path", "mode", "dynamic"}):
         return None
     path_val, mode = data["path"], data["mode"]
     dynamic = data.get("dynamic", False)
@@ -99,38 +95,83 @@ def load() -> dict | None:
     return {"path": str(resolved), "mode": mode, "dynamic": dynamic}
 
 
-def save(path: str | Path | None, mode: str = "fill", *, dynamic: bool = False) -> dict | None:
-    """Persist a private wallpaper override, or clear it when path is None."""
+def _read() -> tuple[dict | None, dict[str, object]]:
+    """(picture of a version 1 file, raw pictures per rice)."""
+    try:
+        raw = preferences._checked_file(preferences._directory() / _FILE)
+        data = json.loads(raw, object_pairs_hook=preferences._unique_json_object) if raw else None
+    except (OSError, ValueError, UnicodeError, RecursionError, preferences.PreferenceError):
+        return None, {}
+    if type(data) is not dict:
+        return None, {}
+    if type(data.get("version")) is int and data["version"] == 1:
+        return _entry({key: value for key, value in data.items() if key != "version"}), {}
+    if data.get("version") == 2 and set(data) == {"version", "rices"} and type(data["rices"]) is dict:
+        return None, data["rices"]
+    return None, {}
+
+
+def _write(rices: Mapping[str, object]) -> None:
+    directory = preferences._directory()
+    directory.mkdir(parents=True, mode=0o700, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".ricespice-wallpaper-", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(json.dumps({"version": 2, "rices": rices}, sort_keys=True).encode("utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, directory / _FILE)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def running_rice() -> str:
+    """Id of the rice on screen: the live supervisor knows it best, then the environment."""
+    from . import live
+    try:
+        active = live.request("status").get("active")
+    except (OSError, ValueError, AttributeError, live.LiveError):
+        active = None
+    token = active if isinstance(active, str) and active else os.environ.get("RICEBOWL_DE_RECIPE")
+    # An imported rice arrives as the path of its private file.
+    return Path(token).stem if token else "classic"
+
+
+def adopt(rice: str) -> None:
+    """Give the one picture of a version 1 file to ``rice``, the rice it was chosen in."""
+    shared, _rices = _read()
+    if shared is not None:
+        _write({rice: shared})
+
+
+def load(rice: str | None = None) -> dict | None:
+    """Saved {'path', 'mode', 'dynamic'} of ``rice`` (default: the running one), else None."""
+    shared, rices = _read()
+    return shared if shared is not None else _entry(rices.get(rice or running_rice()))
+
+
+def save(path: str | Path | None, mode: str = "fill", *, dynamic: bool = False,
+         rice: str | None = None) -> dict | None:
+    """Persist the picture of one rice, or go back to its own one when path is None."""
     if mode not in MODES:
         raise ValueError("Unsupported wallpaper mode")
     if type(dynamic) is not bool:
         raise ValueError("dynamic must be a boolean")
-    directory = preferences._directory()
-    target = directory / _FILE
-    if path is None:
-        try:
-            target.unlink()
-        except FileNotFoundError:
-            pass
-        return None
-    resolved = _validate_image(path)
-    directory.mkdir(parents=True, mode=0o700, exist_ok=True)
-    payload = {"version": 1, "path": str(resolved), "mode": mode, "dynamic": dynamic}
-    fd, temporary = tempfile.mkstemp(prefix=".ricespice-wallpaper-", dir=directory)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(json.dumps(payload, sort_keys=True).encode("utf-8"))
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, target)
-    finally:
-        Path(temporary).unlink(missing_ok=True)
-    return {"path": str(resolved), "mode": mode, "dynamic": dynamic}
+    entry = None if path is None else {
+        "path": str(_validate_image(path)), "mode": mode, "dynamic": dynamic}
+    rice = rice or running_rice()
+    _shared, rices = _read()
+    rices = {name: value for name, value in rices.items() if name != rice}
+    if entry is not None:
+        rices[rice] = entry
+    _write(rices)
+    return entry
 
 
-def resolve(default_path: Path, *, dark: bool | None = None) -> tuple[Path, str]:
+def resolve(default_path: Path, *, dark: bool | None = None,
+            rice: str | None = None) -> tuple[Path, str]:
     """Return (image_path, swaybg_mode) honouring any valid user override."""
-    override = load()
+    override = load(rice)
     if override is not None:
         chosen = Path(override["path"])
         if override.get("dynamic") and dark is not None:
@@ -144,3 +185,13 @@ def resolve(default_path: Path, *, dark: bool | None = None) -> tuple[Path, str]
                         break
         return chosen, override["mode"]
     return default_path, "fill"
+
+
+def for_recipe(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> tuple[Path, str]:
+    """(image, swaybg mode) ``recipe`` shows now, with its own picture and light/dark mode."""
+    from . import meridian_appearance, recipes, ten_settings, window_chrome
+    if window_chrome.uses_win10_theme(recipe):
+        dark = bool(ten_settings.load_win10_prefs(env).get("dark_mode", True))
+    else:
+        dark = meridian_appearance.prefers_dark(recipe, env)
+    return resolve(recipes.wallpaper_path(recipe), dark=dark, rice=recipe.recipe_id)

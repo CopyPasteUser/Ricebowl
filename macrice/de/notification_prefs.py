@@ -1,7 +1,8 @@
 """Optional, owner-private next-login RicePop banner preferences.
 
 The active notification host is never reconfigured from this module; the
-Wayland session supervisor renders a small disposable Mako config at login.
+Wayland session supervisor renders a small disposable Mako config at login
+and again when it switches the rice.
 """
 
 from __future__ import annotations
@@ -11,11 +12,15 @@ import json
 import os
 import re
 import stat
+import sys
 import tempfile
 from pathlib import Path
-from typing import Mapping
+from typing import TYPE_CHECKING, Callable, Mapping
 
 from . import preferences
+
+if TYPE_CHECKING:
+    from .recipes import PanelRecipe
 
 
 DEFAULTS = {"font_family": "Sans", "font_size": 12,
@@ -155,6 +160,44 @@ MERIDIAN_CRITICAL = ("[urgency=critical]\ndefault-timeout=0\n"
                      "border-color=#d9382e\nborder-size=2\n")
 
 
+# Windows 10 toasts: flat square cards at the bottom right, above the taskbar.
+WIN10_TOAST_COMMON = (
+    ("border-size", "1"), ("border-radius", "0"), ("padding", "14,16"),
+    ("margin", "0,0,12,0"), ("width", "364"), ("height", "160"), ("anchor", "bottom-right"),
+    ("format", r"<b>%s</b>\n%b"), ("layer", "top"), ("default-timeout", "7000"),
+    ("icons", "1"), ("icon-location", "left"), ("max-icon-size", "48"),
+    ("on-button-left", "dismiss"),
+)
+WIN10_TOAST_LIGHT = (
+    ("background-color", "#f2f2f2"), ("text-color", "#000000"), ("border-color", "#cccccc"),
+)
+WIN10_TOAST_DARK = (
+    ("background-color", "#1f1f1f"), ("text-color", "#ffffff"), ("border-color", "#484848"),
+)
+
+
+def for_recipe(recipe: PanelRecipe, env: Mapping[str, str],
+               which: Callable[[str], str | None]) -> str:
+    """Complete Mako config of ``recipe`` for this session, the plain style included."""
+    from . import luna_sounds, meridian_appearance, session, ten_settings, window_chrome
+    luna = window_chrome.uses_luna_theme(recipe)
+    meridian = window_chrome.uses_meridian_theme(recipe)
+    full = env.get("RICEBOWL_DE_NESTED") == "0"
+    try:
+        values = load_optional() if full else None
+    except (OSError, RuntimeError, ValueError) as exc:
+        # A damaged preference file never costs the rice's style.
+        print(f"RiceBowl: ignoring RicePop preferences: {exc}", file=sys.stderr)
+        values = None
+    rendered = render_session(
+        values, luna=luna, meridian=meridian,
+        meridian_dark=meridian and meridian_appearance.prefers_dark(recipe, env),
+        win10_dark=(bool(ten_settings.load_win10_prefs(env).get("dark_mode", True))
+                    if window_chrome.uses_win10_theme(recipe) else None),
+        on_notify=luna_sounds.mako_on_notify(which) if luna and full else None)
+    return rendered or (session.resources() / "mako.conf").read_text(encoding="utf-8")
+
+
 def render(values: Mapping) -> str:
     """Only a small vetted subset of Mako's upstream configuration language."""
     value = validate(values)
@@ -166,6 +209,7 @@ def render(values: Mapping) -> str:
 
 def render_session(values: Mapping | None, *, luna: bool,
                    meridian: bool = False, meridian_dark: bool = False,
+                   win10_dark: bool | None = None,
                    on_notify: str | None = None) -> str | None:
     """The Mako config for one login, or ``None`` for the shipped default.
 
@@ -175,12 +219,18 @@ def render_session(values: Mapping | None, *, luna: bool,
     so it can hide every popup. Non-Luna/non-Meridian output is byte-identical
     to :func:`render` (or the shipped file).
     """
-    if not luna and not meridian:
+    if not luna and not meridian and win10_dark is None:
         return None if values is None else render(values)
-    if meridian and not luna:
-        lines = [_HEADER, "# Meridian notification banners (session-only)\n"]
-        palette = MERIDIAN_BANNER_DARK if meridian_dark else MERIDIAN_BANNER_LIGHT
-        for key, value in (*palette, *MERIDIAN_BANNER_COMMON):
+    if not luna:
+        if meridian:
+            lines = [_HEADER, "# Meridian notification banners (session-only)\n"]
+            style = (*(MERIDIAN_BANNER_DARK if meridian_dark else MERIDIAN_BANNER_LIGHT),
+                     *MERIDIAN_BANNER_COMMON)
+        else:
+            lines = [_HEADER, "# Windows 10 toasts (session-only)\n"]
+            style = (*(WIN10_TOAST_DARK if win10_dark else WIN10_TOAST_LIGHT),
+                     *WIN10_TOAST_COMMON)
+        for key, value in style:
             if values is not None and key == "default-timeout":
                 continue
             lines.append(f"{key}={value}\n")

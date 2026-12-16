@@ -1224,8 +1224,7 @@ class _LiveSwitch:
                 raise LiveError("Wallpaper component (swaybg) is unavailable",
                                 code="component_unavailable")
             from . import wallpaper_prefs
-            default_wp = recipes.wallpaper_path(recipes.load(self.active))
-            chosen_wp, wp_mode = wallpaper_prefs.resolve(default_wp)
+            chosen_wp, wp_mode = wallpaper_prefs.for_recipe(recipes.load(self.active), self.env)
             if not chosen_wp.is_file():
                 raise LiveError("Selected wallpaper image is missing", code="component_unavailable")
             try:
@@ -1261,7 +1260,10 @@ class _LiveSwitch:
             if token == self.active:
                 return {**self.status(), "changed": False}
             # Preflight *every* component before mutating the active compositor.
-            wallpaper_path = recipes.wallpaper_path(recipe)
+            from . import wallpaper_prefs
+            if not self.nested:
+                wallpaper_prefs.adopt(self.active)
+            wallpaper_path, wallpaper_mode = wallpaper_prefs.for_recipe(recipe, self.env)
             wallpaper_binary = self.which("swaybg")
             if not wallpaper_binary or not wallpaper_path.is_file():
                 raise LiveError("Wallpaper component is unavailable", code="component_unavailable")
@@ -1316,7 +1318,7 @@ class _LiveSwitch:
             if not self.nested:
                 pending_recovery = live_recovery.begin(token, digest, selection_before)
             new_wallpaper = self.spawn([wallpaper_binary, "--image", str(wallpaper_path),
-                                        "--mode", "fill"], env=wallpaper_env(self.env),
+                                        "--mode", wallpaper_mode], env=wallpaper_env(self.env),
                                        stdin=subprocess.DEVNULL)
             new_panel = self._start_panel(token, recipe)
             self._await_panel_frame(new_panel)
@@ -1578,9 +1580,8 @@ def shell(
 
             swaybg = which("swaybg")
             from . import wallpaper_prefs
-            from .recipes import load, wallpaper_path
-            wallpaper, wallpaper_mode = wallpaper_prefs.resolve(
-                wallpaper_path(load(selected or "classic")))
+            from .recipes import load
+            wallpaper, wallpaper_mode = wallpaper_prefs.for_recipe(load(selected or "classic"), env)
             if swaybg and wallpaper.is_file():
                 wallpaper_tint.publish(wallpaper, env)
                 wallpaper_process = _spawn_optional_process(
@@ -1605,7 +1606,7 @@ def shell(
             mako = which("mako") if not nested or private_bus else None
             if mako:
                 mako_config = base / "mako.conf"
-                from . import meridian_appearance, window_chrome
+                from . import meridian_appearance, ten_settings, window_chrome
                 # The login rice's notification style (XP Luna balloons or
                 # Meridian banners) is not a user preference, so isolated
                 # nested sessions show it too.
@@ -1617,7 +1618,9 @@ def shell(
                     if meridian_banners
                     else False
                 )
-                if env.get("RICEBOWL_DE_NESTED") == "0" or luna_balloons or meridian_banners:
+                win10_toasts = window_chrome.uses_win10_theme(active_recipe)
+                if (env.get("RICEBOWL_DE_NESTED") == "0" or luna_balloons or meridian_banners
+                        or win10_toasts):
                     from . import notification_prefs
                     appearance = None
                     if env.get("RICEBOWL_DE_NESTED") == "0":
@@ -1637,6 +1640,8 @@ def shell(
                             luna=luna_balloons,
                             meridian=meridian_banners,
                             meridian_dark=meridian_dark,
+                            win10_dark=(bool(ten_settings.load_win10_prefs(env).get("dark_mode", True))
+                                        if win10_toasts else None),
                             on_notify=chime,
                         )
                         if rendered is not None:

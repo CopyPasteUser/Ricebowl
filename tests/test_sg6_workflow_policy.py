@@ -55,7 +55,6 @@ class CrossRunnerWorkflowPolicyTests(unittest.TestCase):
             "components/riceplate-wayland/Cargo.lock",
             "components/riceplate-wayland/src/input_core.rs",
             "packaging/wayland/native-control.in",
-            "packaging/wayland/ricebowl-native.desktop",
             "packaging/wayland/desktop-control",
             "launcher.py",
             "macrice/cli.py",

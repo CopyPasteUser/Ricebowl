@@ -1,7 +1,0 @@
-[Desktop Entry]
-Name=RiceBowl XP Luna
-Comment=XP Luna Wayland desktop on labwc
-Exec=/usr/bin/ricebowl-wayland-session --native --recipe xp-luna-columns
-TryExec=/usr/bin/riceplate-native
-Type=Application
-DesktopNames=RiceBowl;labwc;wlroots;

@@ -33,6 +33,7 @@ pub enum Item {
     TileMedium,
     PinTaskbar,
     UnpinTaskbar,
+    AddDesktop,
     CloseAll,
     SearchBox,
     WindowLabels,
@@ -62,6 +63,7 @@ impl Item {
             Self::TileMedium => t("Make tile &medium"),
             Self::PinTaskbar => t("Pin to &taskbar"),
             Self::UnpinTaskbar => t("Unpin from &taskbar"),
+            Self::AddDesktop => t("Add to &Desktop"),
             Self::CloseAll => t("Close &all windows"),
             Self::SearchBox => t("Show &search box"),
             Self::WindowLabels => t("Show window &labels"),
@@ -178,7 +180,7 @@ pub fn win10_rows(window: Option<WindowState>, windows: usize, pinned: Option<bo
 }
 
 /// Win10 Start menu entry. `tile` is the width of its tile, if it has one.
-pub fn win10_start_rows(tile: Option<bool>, on_taskbar: bool) -> Vec<Row> {
+pub fn win10_start_rows(tile: Option<bool>, on_taskbar: bool, can_add: bool) -> Vec<Row> {
     let mut rows = vec![row(Item::Open, true)];
     match tile {
         None => rows.push(divided(Item::PinStart, true)),
@@ -202,7 +204,13 @@ pub fn win10_start_rows(tile: Option<bool>, on_taskbar: bool) -> Vec<Row> {
         },
         true,
     ));
+    rows.push(row(Item::AddDesktop, can_add));
     rows
+}
+
+/// Application found in a menu without pins of its own.
+pub fn finder_rows(can_add: bool) -> Vec<Row> {
+    vec![row(Item::Open, true), divided(Item::AddDesktop, can_add)]
 }
 
 /// Menu of the empty Win10 taskbar. The first two rows are switches; the Task
@@ -236,7 +244,8 @@ pub fn quick_launch_rows(can_left: bool, can_right: bool) -> Vec<Row> {
 }
 
 /// Menu of one application in the Start menu.
-pub fn start_rows(in_start: bool, pinned: bool) -> Vec<Row> {
+/// `can_add` is false while the application is on the Desktop already.
+pub fn start_rows(in_start: bool, pinned: bool, can_add: bool) -> Vec<Row> {
     let start = if in_start {
         Item::UnpinStart
     } else {
@@ -244,7 +253,12 @@ pub fn start_rows(in_start: bool, pinned: bool) -> Vec<Row> {
     };
     let mut quick = quick_launch_row(pinned);
     quick.separator = false;
-    vec![row(Item::Open, true), divided(start, true), quick]
+    vec![
+        row(Item::Open, true),
+        divided(start, true),
+        quick,
+        row(Item::AddDesktop, can_add),
+    ]
 }
 
 pub fn body_height(rows: &[Row]) -> u32 {
@@ -381,10 +395,10 @@ mod tests {
             (Some(true), vec![Item::UnpinStart, Item::TileMedium]),
         ] {
             for on_taskbar in [false, true] {
-                let rows = win10_start_rows(tile, on_taskbar);
+                let rows = win10_start_rows(tile, on_taskbar, true);
                 let items: Vec<_> = rows.iter().map(|row| row.item).collect();
                 assert_eq!(items[0], Item::Open);
-                assert_eq!(items[1..items.len() - 1], expected);
+                assert_eq!(items[1..items.len() - 2], expected);
                 for german in [false, true] {
                     let keys: std::collections::HashSet<_> = items
                         .iter()
@@ -504,9 +518,21 @@ mod tests {
                 Item::ResetQuickLaunch
             ]
         );
-        let start: Vec<_> = start_rows(false, true).iter().map(|r| r.item).collect();
-        assert_eq!(start, [Item::Open, Item::PinStart, Item::RemoveQuickLaunch]);
-        assert_eq!(start_rows(true, false)[1].item, Item::UnpinStart);
+        let start: Vec<_> = start_rows(false, true, true)
+            .iter()
+            .map(|r| r.item)
+            .collect();
+        assert_eq!(
+            start,
+            [
+                Item::Open,
+                Item::PinStart,
+                Item::RemoveQuickLaunch,
+                Item::AddDesktop
+            ]
+        );
+        assert!(!start_rows(false, true, false)[3].enabled, "on the Desktop");
+        assert_eq!(start_rows(true, false, false)[1].item, Item::UnpinStart);
     }
 
     #[test]
@@ -549,7 +575,7 @@ mod tests {
         for rows in [
             task_rows(MAX, Some(false)),
             quick_launch_rows(true, true),
-            start_rows(false, false),
+            start_rows(false, false, true),
         ] {
             for (index, row) in rows.iter().enumerate().filter(|(_, r)| r.enabled) {
                 let (plain, at) = crate::xp_menu::split_mnemonic(row.item.marked_label());

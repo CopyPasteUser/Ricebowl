@@ -1,7 +1,0 @@
-[Desktop Entry]
-Name=RiceBowl Windows 10
-Comment=Windows 10-inspired Wayland desktop on labwc
-Exec=/usr/bin/ricebowl-wayland-session --native --recipe win10
-TryExec=/usr/bin/riceplate-native
-Type=Application
-DesktopNames=RiceBowl;labwc;wlroots;

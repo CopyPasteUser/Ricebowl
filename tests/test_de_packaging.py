@@ -18,17 +18,8 @@ class SessionPackageTests(unittest.TestCase):
         desktop = configparser.ConfigParser(interpolation=None)
         desktop.read(source / "ricebowl.desktop")
         self.assertEqual(desktop["Desktop Entry"]["Type"], "Application")
-        self.assertEqual(desktop["Desktop Entry"]["Exec"], "/usr/bin/ricebowl-wayland-session")
+        self.assertEqual(desktop["Desktop Entry"]["Exec"], "/usr/bin/ricebowl-wayland-session --native")
         self.assertIn("RiceBowl;", desktop["Desktop Entry"]["DesktopNames"])
-        native = configparser.ConfigParser(interpolation=None)
-        self.assertEqual(native.read(source / "ricebowl-native.desktop"),
-                         [str(source / "ricebowl-native.desktop")])
-        self.assertEqual(native["Desktop Entry"]["Type"], "Application")
-        self.assertEqual(native["Desktop Entry"]["Exec"],
-                         "/usr/bin/ricebowl-wayland-session --native")
-        self.assertEqual(native["Desktop Entry"]["TryExec"], "/usr/bin/riceplate-native")
-        self.assertEqual(native["Desktop Entry"]["DesktopNames"],
-                         desktop["Desktop Entry"]["DesktopNames"])
         portal = configparser.ConfigParser(interpolation=None)
         portal.read(source / "ricebowl-portals.conf")
         self.assertEqual(portal["preferred"]["org.freedesktop.impl.portal.ScreenCast"], "wlr")
@@ -93,7 +84,6 @@ class SessionPackageTests(unittest.TestCase):
                 ["dpkg-deb", "--contents", str(package)], text=True, timeout=10)
             for name in ("usr/bin/ricebowl-wayland-session",
                          "usr/share/wayland-sessions/ricebowl.desktop",
-                         "usr/share/wayland-sessions/ricebowl-native.desktop",
                          "usr/share/xdg-desktop-portal/ricebowl-portals.conf",
                          "usr/lib/systemd/user/ricebowl-session.target"):
                 self.assertIn(name, contents)

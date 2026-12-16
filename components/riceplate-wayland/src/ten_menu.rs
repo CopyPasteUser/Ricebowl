@@ -142,6 +142,7 @@ impl Menu {
                 .below_line(),
                 Row::new("Display settings", MenuItem::DisplaySettings).below_line(),
                 Row::new("Personalize", MenuItem::ChangeDesktopBackground),
+                Row::new("Switch desktop design", MenuItem::ChangeDesign),
             ],
             MenuTarget::Shortcut(_) => {
                 let mut rows = vec![Row::new("Open", MenuItem::Open)];
@@ -577,6 +578,8 @@ mod tests {
         assert_eq!(menu.focus, Some((3, None)));
         assert!(!menu.escape());
         menu.focus = None;
+        menu.key(Key::Up);
+        assert_eq!(menu.activate(), Some(MenuItem::ChangeDesign));
         menu.key(Key::Up);
         assert_eq!(menu.activate(), Some(MenuItem::ChangeDesktopBackground));
     }

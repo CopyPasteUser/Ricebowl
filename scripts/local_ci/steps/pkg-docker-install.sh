@@ -20,7 +20,6 @@ docker run --rm --pull=missing \
     test -x /usr/lib/ricebowl-wayland/bin/ricebowl
     test "$(PATH=/usr/lib/ricebowl-wayland/bin:$PATH command -v ricebowl)" = /usr/lib/ricebowl-wayland/bin/ricebowl
     test -e /usr/share/wayland-sessions/ricebowl.desktop
-    test -e /usr/share/wayland-sessions/ricebowl-native.desktop
     test -x /usr/bin/riceplate-native
     apt-get install -y --no-install-recommends wayland-utils grim procps >/dev/null
     RICEBOWL_PACKAGED_CI=1 sh /tests/packaged-login.sh
@@ -38,7 +37,6 @@ docker run --rm --pull=missing \
     test ! -e /usr/bin/ricebowl-wayland-app
     test ! -e /usr/lib/ricebowl-wayland/launcher.py
     test ! -e /usr/share/wayland-sessions/ricebowl.desktop
-    test ! -e /usr/share/wayland-sessions/ricebowl-native.desktop
     test ! -e /usr/bin/riceplate-native
     test "$(cat /root/.config/ricebowl/upgrade-preservation-marker)" = user-state
     echo "Clean install, reinstall and purge preserved user state"

@@ -1111,7 +1111,8 @@ pub enum MenuAction {
     KeepInDock(String),
     RemoveFromDock(String),
     ShowInFileManager(PathBuf),
-    AddToDesktop(PathBuf),
+    OpenApp(String),
+    AddToDesktop(String),
     QuitApp(Vec<usize>),
     OpenTrash,
     ToggleAutoHide,
@@ -1173,12 +1174,9 @@ pub fn app_menu_rows(app: &DockApp) -> Vec<MenuRow> {
             checked: false,
             separator_before: need_sep,
         });
-        rows.push(MenuRow {
-            label: ui_language::t("Add to Desktop").to_owned(),
-            action: MenuAction::AddToDesktop(path.clone()),
-            checked: false,
-            separator_before: false,
-        });
+        if let Some(action) = app.action.as_ref().filter(|a| a.starts_with("desktop:")) {
+            rows.push(add_to_desktop_row(action));
+        }
         need_sep = false;
     }
     if !app.windows.is_empty() {
@@ -1190,6 +1188,50 @@ pub fn app_menu_rows(app: &DockApp) -> Vec<MenuRow> {
             separator_before: !rows.is_empty() || need_sep,
         });
     }
+    rows
+}
+
+fn add_to_desktop_row(action: &str) -> MenuRow {
+    MenuRow {
+        label: ui_language::t("Add to Desktop").to_owned(),
+        action: MenuAction::AddToDesktop(action.to_owned()),
+        checked: false,
+        separator_before: false,
+    }
+}
+
+/// Menu of one application in Launchpad or Spotlight. `on_desktop` marks an
+/// application that is on the Desktop already.
+pub fn finder_menu_rows(action: &str, path: &Path, pinned: bool, on_desktop: bool) -> Vec<MenuRow> {
+    let row = |label: &str, action, separator_before| MenuRow {
+        label: ui_language::t(label).to_owned(),
+        action,
+        checked: false,
+        separator_before,
+    };
+    let mut rows = vec![row("Open", MenuAction::OpenApp(action.to_owned()), false)];
+    let mut add = add_to_desktop_row(action);
+    add.checked = on_desktop;
+    add.separator_before = true;
+    rows.push(add);
+    if pinned {
+        rows.push(row(
+            "Remove from Dock",
+            MenuAction::RemoveFromDock(action.to_owned()),
+            false,
+        ));
+    } else if valid_pin(action) {
+        rows.push(row(
+            "Keep in Dock",
+            MenuAction::KeepInDock(action.to_owned()),
+            false,
+        ));
+    }
+    rows.push(row(
+        "Show in File Manager",
+        MenuAction::ShowInFileManager(path.to_owned()),
+        true,
+    ));
     rows
 }
 

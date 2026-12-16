@@ -63,11 +63,8 @@ class WaylandPackagePolicyTests(unittest.TestCase):
 
     def test_login_entries_are_opt_in_and_wrapper_never_changes_dm_or_xfce(self):
         launcher = (PACKAGE / "ricebowl-wayland-session").read_text(encoding="utf-8")
-        native = (PACKAGE / "ricebowl-native.desktop").read_text(encoding="utf-8")
         regular = (PACKAGE / "ricebowl.desktop").read_text(encoding="utf-8")
-        self.assertIn("TryExec=/usr/bin/riceplate-native", native)
-        self.assertIn("Exec=/usr/bin/ricebowl-wayland-session --native", native)
-        self.assertIn("Exec=/usr/bin/ricebowl-wayland-session", regular)
+        self.assertIn("Exec=/usr/bin/ricebowl-wayland-session --native\n", regular)
         self.assertIn("RICEBOWL_DM_SESSION=1", launcher)
         self.assertIn('exec "$app" de start', launcher)
         for forbidden in ("systemctl enable", "update-alternatives", "dpkg-reconfigure",

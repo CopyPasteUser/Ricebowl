@@ -163,6 +163,13 @@ GERMAN: dict[str, str] = {
     "Run a program or open a path": "Programm ausführen oder Pfad öffnen",
     "Desktop icon settings": "Desktopsymboleinstellungen",
     "Desktop icons": "Desktopsymbole",
+    "Desktop design": "Desktop-Design",
+    "In use": "Aktiv",
+    "Next login": "Nächste Anmeldung",
+    "A click switches the whole desktop at once and keeps the choice for the next login. Open programs stay open.":
+        "Ein Klick wechselt sofort den ganzen Desktop und gilt auch nach der nächsten Anmeldung. Offene Programme bleiben offen.",
+    "No RiceBowl session is running here. The choice is used at the next login.":
+        "Hier läuft keine RiceBowl-Sitzung. Die Auswahl gilt ab der nächsten Anmeldung.",
     "Shortcuts and files on the desktop": "Verknüpfungen und Dateien auf dem Desktop",
     "Show desktop icons": "Desktopsymbole anzeigen",
     "User's Files": "Dateien des Benutzers",

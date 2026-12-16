@@ -553,6 +553,8 @@ pub fn wifi_glyph_state(status: &SystemStatus, quality: Option<u16>) -> WifiGlyp
 pub enum MenuAction {
     AboutComputer,
     SystemSettings,
+    /// Opens the rice switcher of System Settings.
+    ChangeDesign,
     ForceQuit,
     Sleep,
     Restart,
@@ -636,6 +638,7 @@ pub fn build_ricebowl_menu(username: &str, logout_available: bool) -> Vec<Dropdo
     vec![
         DropdownRow::item(t("About This Computer"), MenuAction::AboutComputer, true),
         DropdownRow::item(t("System Settings..."), MenuAction::SystemSettings, true).with_sep(),
+        DropdownRow::item(t("Change Design..."), MenuAction::ChangeDesign, true),
         DropdownRow::item(t("Force Quit..."), MenuAction::ForceQuit, true).with_sep(),
         DropdownRow::item(t("Sleep"), MenuAction::Sleep, true).with_sep(),
         DropdownRow::item(t("Restart..."), MenuAction::Restart, true),

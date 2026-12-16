@@ -9,19 +9,6 @@ case "$#" in
             exit 2
         fi
         ;;
-    3)
-        if [ "$1" != "--native" ] || [ "$2" != "--recipe" ]; then
-            echo "RiceBowl: unsupported Wayland login arguments." >&2
-            exit 2
-        fi
-        case "$3" in
-            meridian|xp-luna-columns|classic|chrome|orbit-atelier|heritage-workstation) ;;
-            *)
-                echo "RiceBowl: unsupported Wayland rice recipe: $3" >&2
-                exit 2
-                ;;
-        esac
-        ;;
     *)
         echo "RiceBowl: unexpected Wayland login arguments." >&2
         exit 2
@@ -46,8 +33,9 @@ if [ ! -x "$app" ]; then
     app="$HOME/.local/bin/ricebowl"
 fi
 if [ "$#" -ge 1 ] && ! command -v riceplate-native >/dev/null 2>&1; then
-    echo "RiceBowl: riceplate-native is not installed; select the regular Wayland Preview instead." >&2
-    exit 1
+    # The only login entry must stay usable without the native shell.
+    echo "RiceBowl: riceplate-native is not installed; starting the Waybar recovery panel." >&2
+    shift
 fi
 RICEBOWL_DM_SESSION=1
 export RICEBOWL_DM_SESSION
@@ -55,9 +43,6 @@ RICEBOWL_DISABLE_POLKIT_AGENT="${RICEBOWL_DISABLE_POLKIT_AGENT:-1}"
 export RICEBOWL_DISABLE_POLKIT_AGENT
 if [ -n "${RICEBOWL_LABWC_RENDERER:-}" ]; then
     export RICEBOWL_LABWC_RENDERER
-fi
-if [ "$#" -eq 3 ]; then
-    exec "$app" de start --panel native --recipe "$3"
 fi
 if [ "$#" -eq 1 ]; then
     exec "$app" de start --panel native

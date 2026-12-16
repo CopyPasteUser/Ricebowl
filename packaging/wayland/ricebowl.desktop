@@ -1,7 +1,7 @@
 [Desktop Entry]
-Name=RiceBowl (Wayland Preview)
-Comment=Experimental lightweight labwc desktop session
-Exec=/usr/bin/ricebowl-wayland-session
+Name=RiceBowl
+Comment=Lightweight Wayland desktop; starts with the rice used last
+Exec=/usr/bin/ricebowl-wayland-session --native
 TryExec=/usr/bin/ricebowl-wayland-session
 Type=Application
 DesktopNames=RiceBowl;labwc;wlroots;

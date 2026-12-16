@@ -84,12 +84,6 @@ for i in "${!files[@]}"; do
             1:usr|1:usr/bin|1:usr/share|1:usr/share/wayland-sessions|\
             1:usr/share/xdg-desktop-portal|1:usr/lib|1:usr/lib/systemd|1:usr/lib/systemd/user|\
             1:usr/bin/ricebowl-wayland-session|1:usr/share/wayland-sessions/ricebowl.desktop|\
-            1:usr/share/wayland-sessions/ricebowl-native.desktop|\
-            1:usr/share/wayland-sessions/ricebowl-meridian.desktop|\
-            1:usr/share/wayland-sessions/ricebowl-win10.desktop|\
-            1:usr/share/wayland-sessions/ricebowl-xp-luna.desktop|\
-            1:usr/share/wayland-sessions/ricebowl-classic.desktop|\
-            1:usr/share/wayland-sessions/ricebowl-chrome.desktop|\
             1:usr/share/xdg-desktop-portal/ricebowl-portals.conf|\
             1:usr/lib/systemd/user/ricebowl-session.target|\
             2:usr|2:usr/bin|2:usr/bin/riceplate-native|\
@@ -235,8 +229,7 @@ fi
 # native hashes and self-reported source stamps still agree.
 # No .desktop command is executed during this read-only check.
 /usr/bin/python3 "$(dirname -- "$0")/verify_wayland_session_entries.py" \
-    "$work/package-1/usr/share/wayland-sessions/ricebowl.desktop" \
-    "$work/package-1/usr/share/wayland-sessions/ricebowl-native.desktop"
+    "$work/package-1/usr/share/wayland-sessions/ricebowl.desktop"
 
 echo "Verified four opt-in Wayland preview packages (no host installation)."
 sha256sum -- "${files[@]}"

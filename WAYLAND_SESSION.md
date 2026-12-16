@@ -200,9 +200,8 @@ substitute for Mint/ThinkPad acceptance. Corrupt metadata, package identity,
 missing files, unexpected XFCE/system paths and lifecycle scripts fail the
 gate. Packaging checks cannot establish the behavior of a running desktop.
 
-Log out and **manually** select either RiceBowl Wayland Preview (Waybar) or
-Native Wayland Preview (RicePlate) in your login manager. The existing XFCE
-selection stays available; neither package changes the default session.
+Log out and select **RiceBowl** in your login manager. The existing XFCE
+selection stays available; the package does not change the default session.
 The login wrapper **prefers** the versioned packaged application and only
 falls back to `~/.local/bin/ricebowl` if that package is absent, for users
 of the original session-only preview. No global `ricebowl` command replaces
@@ -293,24 +292,19 @@ sudo apt install ./dist/ricebowl-wayland-session_0.1.0~preview3_all.deb
 ```
 
 Log out. In the login manager's session selector, choose
-**RiceBowl (Wayland Preview)**. Your existing XFCE session remains an
+**RiceBowl**. Your existing XFCE session remains an
 independent choice. If the entry is not shown, use the current XFCE session
 and inspect the display manager's session-directory support before changing
 system settings.
 
-The same package now also provides **RiceBowl (Native Wayland Preview)**.
-This second entry starts native Rust RicePlate as the sole panel (`--panel
-native`); if it crashes during startup, the existing supervisor can recover
-with Waybar. The native entry uses `TryExec=/usr/bin/riceplate-native`, so it
-is normally hidden until the *separate, optional* native RicePlate preview
-package is installed in `/usr/bin`. A user-local Cargo binary on its own does
-not make this login-manager choice visible. The ordinary Wayland Preview
-continues to start Waybar by default, and neither choice touches XFCE.
+There is one entry for every rice. It starts the rice used last; switch in
+**Settings > Themes** (Windows 10), **Wallpaper** (Meridian) or from the
+desktop menu while the session runs. The native panel comes from the separate
+`riceplate-native` package. Without it the same entry starts the Waybar
+recovery panel. If the old entry was remembered by the login manager, select
+**RiceBowl** once.
 
-Both entries require a working user-local RiceBowl installation. If native
-RicePlate is missing, the native launcher fails before entering a compositor;
-select the normal Wayland Preview or XFCE and install the optional binary
-separately. No RiceBowl session is selected automatically.
+The entry requires a working RiceBowl installation.
 
 ### Wake and lost-lock-watcher recovery
 
