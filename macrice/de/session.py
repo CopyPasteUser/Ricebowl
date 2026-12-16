@@ -238,9 +238,7 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
         window_chrome.private_data_dir(directory).mkdir(mode=0o700)
         if recipe is not None:
             (directory / "menu.xml").write_text(labwc_menu(recipe, nested=nested), encoding="utf-8")
-            from . import meridian_appearance
-            meridian_dark = meridian_appearance.prefers_dark(recipe)
-            chrome = window_chrome.labwc_chrome(recipe, dark=meridian_dark)
+            chrome = window_chrome.labwc_chrome(recipe, **window_chrome.chrome_options(recipe))
             if chrome is not None:
                 _atomic_labwc_text(directory / "themerc-override", chrome)
         if preferences is not None:
@@ -259,12 +257,9 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
             _install_meridian_themes(directory)
             _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe, dark=meridian_dark))
         elif window_chrome.uses_win10_theme(recipe):
-            from . import ten_settings
-            wprefs = ten_settings.load_win10_prefs(env)
-            _atomic_labwc_text(
-                rc,
-                window_chrome.labwc_rc(base_rc, recipe, dark=bool(wprefs.get("dark_mode", True))),
-            )
+            from . import ten_chrome
+            ten_chrome.install_or_warn(directory)
+            _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe))
         if native_luna_hotkeys and recipe is not None and recipe.has_feature("hotkeys.luna"):
             from . import luna_hotkeys
             _atomic_labwc_text(rc, luna_hotkeys.render(rc.read_text(encoding="utf-8"), True,
@@ -1275,7 +1270,8 @@ class _LiveSwitch:
             old_menu = self.menu.read_text(encoding="utf-8")
             from . import meridian_appearance
             meridian_dark = meridian_appearance.prefers_dark(recipe, self.env)
-            new_chrome = window_chrome.labwc_chrome(recipe, dark=meridian_dark)
+            new_chrome = window_chrome.labwc_chrome(
+                recipe, **window_chrome.chrome_options(recipe, self.env))
             old_chrome = self.chrome.read_text(encoding="utf-8") if self.chrome.exists() else None
             self._refresh_base_rc()
             old_rc = (self.rc.read_text(encoding="utf-8")
@@ -1295,12 +1291,8 @@ class _LiveSwitch:
                         self.menu.parent, dark=meridian_dark)):
                 _install_meridian_themes(self.menu.parent)
             if window_chrome.uses_win10_theme(recipe):
-                from . import ten_settings
-                wprefs = ten_settings.load_win10_prefs(self.env)
-                _atomic_labwc_text(
-                    self.menu.parent / "rc.xml",
-                    window_chrome.labwc_rc(self._base_rc, recipe, dark=bool(wprefs.get("dark_mode", True))),
-                )
+                from . import ten_chrome
+                ten_chrome.install_or_warn(self.menu.parent)
             old_digest = self.active_digest
             prepared_profiles = self.profile.preflight(recipe) if self.profile else {}
             selection_before = recipes._selection_snapshot() if not self.nested else None

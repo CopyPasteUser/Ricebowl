@@ -84,7 +84,7 @@ def parser() -> argparse.ArgumentParser:
         "audio-devices", "audio-default",
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
-        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "night-shift", "night-shift-toggle", "power",
+        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "night-shift", "night-shift-toggle", "win10-chrome", "power",
         "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "computer", "keyboard", "helper", "supervisor-helper"))
     de.add_argument("--drive-path", metavar="OBJECT_PATH",
                     help="de drive-eject: udisks2 block device object path to unmount and eject")
@@ -1043,6 +1043,10 @@ def main(argv: list[str] | None = None) -> int:
                 from .de import daily_tools
                 print(f"Night Shift: {'on' if night_shift.active() else 'off'}; "
                       f"saved schedule: {saved['mode']}; backend: {daily_tools.night_light_backend() or 'none'}")
+                return 0
+            if args.action == "win10-chrome":
+                from .de import ten_chrome
+                print("Window frames: " + ("updated" if ten_chrome.refresh() else "unchanged"))
                 return 0
             if args.action in ("luna-sounds", "luna-sounds-on", "luna-sounds-off"):
                 if args.nested or args.recipe or args.panel != "waybar" or args.json:

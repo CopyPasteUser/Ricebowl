@@ -271,45 +271,23 @@ def uses_win10_theme(recipe: PanelRecipe | None) -> bool:
 
 
 def session_shows_win10(env: Mapping[str, str] | None = None) -> bool:
+    """Follow the rice on screen, like Luna and Meridian; without a session its name."""
     source = os.environ if env is None else env
+    if source.get("RICEBOWL_DE_SESSION_CONFIG"):
+        from . import ten_chrome
+        return _session_rc_theme_name(source) == ten_chrome.THEME_NAME
     token = str(source.get("RICEBOWL_DE_RECIPE", "") or "").strip().lower()
     return token == "win10"
 
 
-def win10_themerc(*, dark: bool = True, titlebar_accent: bool = False, accent: str = "#0078d7") -> str:
-    """Return crisp 1px flat Windows 10-style labwc themerc."""
-    if dark:
-        title_bg = accent if titlebar_accent else "#1f1f1f"
-        inactive_bg = "#2b2b2b"
-        border = accent if titlebar_accent else "#3a3a3a"
-        inactive_border = "#2d2d2d"
-        text = "#ffffff"
-        inactive_text = "#999999"
-    else:
-        title_bg = accent if titlebar_accent else "#ffffff"
-        inactive_bg = "#f3f3f3"
-        border = accent
-        inactive_border = "#cccccc"
-        text = "#ffffff" if titlebar_accent else "#111111"
-        inactive_text = "#666666"
-    return (
-        "# RiceBowl private Win10 labwc chrome\n"
-        "border.width: 1\n"
-        "padding.width: 6\n"
-        "padding.height: 5\n"
-        "window.titlebar.height: 28\n"
-        f"window.active.title.bg.color: {title_bg}\n"
-        f"window.inactive.title.bg.color: {inactive_bg}\n"
-        f"window.active.border.color: {border}\n"
-        f"window.inactive.border.color: {inactive_border}\n"
-        f"window.active.label.text.color: {text}\n"
-        f"window.inactive.label.text.color: {inactive_text}\n"
-        "window.label.text.justify: Left\n"
-        f"window.active.button.unpressed.image.color: {text}\n"
-        f"window.inactive.button.unpressed.image.color: {inactive_text}\n"
-        "window.active.button.close.hover.bg.color: #e81123\n"
-        "window.active.button.close.hover.image.color: #ffffff\n"
-    )
+def chrome_options(recipe: PanelRecipe | None,
+                   env: Mapping[str, str] | None = None) -> dict[str, object]:
+    """Saved colours of ``recipe`` as keyword arguments for :func:`labwc_chrome`."""
+    if uses_win10_theme(recipe):
+        from . import ten_chrome
+        return ten_chrome.options(env)
+    from . import meridian_appearance
+    return {"dark": meridian_appearance.prefers_dark(recipe, env)}
 
 
 def themerc_keys(text: str) -> list[str]:
@@ -337,7 +315,8 @@ def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bo
     if uses_meridian_theme(recipe):
         return meridian_themerc(dark=dark, shadows=labwc_has_shadows())
     if uses_win10_theme(recipe):
-        return win10_themerc(dark=dark, titlebar_accent=titlebar_accent, accent=accent)
+        from . import ten_chrome
+        return ten_chrome.themerc(dark=dark, titlebar_accent=titlebar_accent, accent=accent)
     palette = recipe.menu_palette
     if recipe.menu_presentation != "columns" or palette is None:
         return None
@@ -437,9 +416,16 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
     elif uses_meridian_theme(recipe):
         theme, switcher, core = _meridian_rc_elements(dark=dark)
     elif uses_win10_theme(recipe):
+        from . import ten_chrome
         theme = ET.Element("theme")
-        ET.SubElement(theme, "name").text = "RiceBowl-Ten-Dark" if dark else "RiceBowl-Ten-Light"
+        ET.SubElement(theme, "name").text = ten_chrome.THEME_NAME
         ET.SubElement(theme, "cornerRadius").text = "0"
+        for place in ("ActiveWindow", "InactiveWindow", "MenuItem", "OSD"):
+            font = ET.SubElement(theme, "font", place=place)
+            ET.SubElement(font, "name").text = MERIDIAN_TITLE_FONT
+            ET.SubElement(font, "size").text = "9"
+            ET.SubElement(font, "slant").text = "normal"
+            ET.SubElement(font, "weight").text = "normal"
         switcher = ET.Element("windowSwitcher", show="no")
         core = ET.Element("core")
         ET.SubElement(core, "decoration").text = "server"

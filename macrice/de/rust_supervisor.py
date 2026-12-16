@@ -246,7 +246,7 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
         )
         old_menu = menu_path.read_text(encoding="utf-8")
         meridian_dark = meridian_appearance.prefers_dark(recipe, env)
-        new_chrome = window_chrome.labwc_chrome(recipe, dark=meridian_dark)
+        new_chrome = window_chrome.labwc_chrome(recipe, **window_chrome.chrome_options(recipe, env))
         old_chrome = chrome_path.read_text(encoding="utf-8") if chrome_path.exists() else None
         old_rc = rc_path.read_text(encoding="utf-8") if base_rc is not None else None
         new_rc = (
@@ -264,6 +264,9 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
             cfg_dir, dark=meridian_dark
         ):
             session._install_meridian_themes(cfg_dir)
+        if window_chrome.uses_win10_theme(recipe):
+            from . import ten_chrome
+            ten_chrome.install_or_warn(cfg_dir)
 
         profile = (
             riceprofile.ProfileSession.from_environment(env)

@@ -38,6 +38,7 @@
 | **Phase 4A** | Windows 10 Settings window: category home with live search, one sidebar per category, 23 pages, own pages for Background, Colors, Taskbar and Keyboard; the shell opens it with `de settings --win10` (it opened the XP Control Panel before). Restores the Meridian settings style and search that the first Windows 10 sprint had removed | `DONE` | `macrice/de/ten_settings.py`, `macrice/de/ten_settings_view.py`, `macrice/de/settings.py`, `scripts/smoke_win10_settings.sh` |
 | **Phase 2H** | Menu of the empty taskbar (right-click, or the Menu key on Start, Search and Task View): search box and window labels with check marks, Show desktop, Task Manager when a system monitor is installed, Taskbar settings. Choices are saved to `win10_prefs.json` and apply at once. Smoke: `scripts/smoke_win10_taskbar.sh`. | `DONE` | `components/riceplate-wayland/src/{win10_taskbar,task_menu,main}.rs` |
 | **Phase 2I** | Notification area: monochrome status icons with hover and tooltips, Action Center button, flat volume, network, battery and calendar flyouts flush to the taskbar, working Show desktop strip. Action Center tiles show and switch the real state (a tile without a backend is disabled) and the brightness slider sets the real backlight. Dark and light. Smoke with fixed devices: `scripts/smoke_win10_tray.sh`. | `DONE` | `components/riceplate-wayland/src/{win10_tray,win10_action_center,meridian_cards,meridian_notif_center,main}.rs`, `examples/wayland/win10.json` |
+| **Phase 1B** | Window frames: thin one-pixel buttons (original XBM glyphs written into the private session folder), red close button under the pointer, valid themerc keys only, one theme for dark, light and accent title bars. Changes of dark mode, accent or accent title bars apply to open windows at once (`ricebowl de win10-chrome`). Also fixes a `NameError` that stopped a Win10 session from starting at login. labwc 0.7.x limits: buttons are 26px wide instead of 46px and there is no app icon in the title bar. Smoke: `scripts/smoke_win10_chrome.sh`. | `DONE` | `macrice/de/ten_chrome.py`, `macrice/de/{window_chrome,session,rust_supervisor}.py`, `components/riceplate-wayland/src/main.rs` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
@@ -46,8 +47,7 @@
 - **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`
 
 ## 4. 100% Roadmap — STOPPED HERE (Next for Claude)
-Checked against the code after Phase 2I. Still open:
+Checked against the code after Phase 1B. Still open:
 
-1. **Chrome:** thin Windows 10 `.xbm` window buttons, check of the live chrome reload.
-2. **Lockscreen** clock and avatar layout (never touch PAM or the fingerprint reader).
-3. **RAM check** (<300 MB PSS at idle).
+1. **Lockscreen** clock and avatar layout (never touch PAM or the fingerprint reader).
+2. **RAM check** (<300 MB PSS at idle).

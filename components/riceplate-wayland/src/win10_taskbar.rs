@@ -117,6 +117,16 @@ pub fn ink_on(accent: u32) -> u32 {
 }
 
 impl Win10Prefs {
+    /// The settings that colour window frames: dark mode, accent, accent title bars.
+    pub fn frame_colours(&self) -> (bool, String, bool) {
+        let accent_title = self.other.get("titlebar_accent");
+        (
+            self.dark_mode,
+            self.accent.clone(),
+            accent_title.and_then(serde_json::Value::as_bool) == Some(true),
+        )
+    }
+
     pub fn accent_argb(&self) -> u32 {
         parse_accent(&self.accent).unwrap_or(0xff00_78d7)
     }

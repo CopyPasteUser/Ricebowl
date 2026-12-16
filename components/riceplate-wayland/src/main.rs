@@ -733,6 +733,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The unfiltered layout, so a live Quick Launch change can restore it.
     let win10_prefs = win10_taskbar::Win10Prefs::load_default();
     win10_taskbar::sync_controls(&mut recipe, &win10_prefs);
+    let mut win10_frames = win10_prefs.frame_colours();
     // Before the first application scan, so a pinned Settings is found.
     installed_apps::BUILTIN_SETTINGS_ENTRY.store(
         recipe.has(Feature::MeridianMenubar)
@@ -2278,6 +2279,17 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.reload_meridian_appearance(&qh);
             if app.recipe.has(Feature::Win10Taskbar) {
                 let prefs = win10_taskbar::Win10Prefs::load_default();
+                let frames = prefs.frame_colours();
+                if std::mem::replace(&mut win10_frames, frames.clone()) != frames {
+                    // labwc draws the window frames, so they follow the saved
+                    // colours through the session's own theme file.
+                    std::thread::spawn(|| {
+                        let _ = Command::new(ricebowl_cli_program())
+                            .args(["de", "win10-chrome"])
+                            .stdout(std::process::Stdio::null())
+                            .status();
+                    });
+                }
                 let apps = installed_apps::discover();
                 let pins = win10_taskbar::resolve_pins(&prefs, &apps);
                 if app.win10_start_size().is_some() {
