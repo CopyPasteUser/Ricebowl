@@ -103,6 +103,33 @@ pub fn parse_accent(value: &str) -> Option<u32> {
         .map(|rgb| 0xff00_0000 | rgb)
 }
 
+/// Logical edge of an application icon on the taskbar.
+pub const APP_ICON: u32 = 24;
+
+/// The Start mark: RiceBowl's own bowl of rice, centred at `middle`.
+pub fn paint_start(canvas: &mut [u8], (w, h): (u32, u32), middle: u32, ink: u32) {
+    // Rows of the mark from the top: inset from the 18 px edge and height.
+    const ROWS: [(u32, u32); 9] = [
+        (6, 1),
+        (4, 1),
+        (3, 2),
+        (9, 1), // gap between rice and bowl
+        (0, 3),
+        (1, 2),
+        (2, 2),
+        (4, 1),
+        (6, 2),
+    ];
+    let (left, mut y) = (middle.saturating_sub(9), (h / 2).saturating_sub(8));
+    for (inset, rows) in ROWS {
+        crate::raster::fill_rect(canvas, w, h, left + inset, y, 18 - 2 * inset, rows, ink);
+        y += rows;
+    }
+}
+
+/// The Start button is as wide as a task button.
+const START_WIDTH: u32 = 48;
+
 /// Text and glyphs on the light taskbar.
 pub const LIGHT_INK: u32 = 0xff1a_1a1a;
 
@@ -421,6 +448,7 @@ pub fn sync_controls(recipe: &mut PanelStyle, prefs: &Win10Prefs) -> bool {
         TASK_ICON_WIDTH
     };
     let mut changed = std::mem::replace(&mut recipe.widths[1], task_width) != task_width;
+    changed |= std::mem::replace(&mut recipe.widths[0], START_WIDTH) != START_WIDTH;
     if recipe.has(Feature::Win10ActionCenter) {
         crate::win10_tray::insert_action_center(recipe);
     }

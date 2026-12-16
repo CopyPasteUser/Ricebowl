@@ -40,6 +40,7 @@
 | **Phase 2H** | Menu of the empty taskbar (right-click, or the Menu key on Start, Search and Task View): search box and window labels with check marks, Show desktop, Task Manager when a system monitor is installed, Taskbar settings. Choices are saved to `win10_prefs.json` and apply at once. Smoke: `scripts/smoke_win10_taskbar.sh`. | `DONE` | `components/riceplate-wayland/src/{win10_taskbar,task_menu,main}.rs` |
 | **Phase 2I** | Notification area: monochrome status icons with hover and tooltips, Action Center button, flat volume, network, battery and calendar flyouts flush to the taskbar, working Show desktop strip. Action Center tiles show and switch the real state (a tile without a backend is disabled) and the brightness slider sets the real backlight. Dark and light. Smoke with fixed devices: `scripts/smoke_win10_tray.sh`. | `DONE` | `components/riceplate-wayland/src/{win10_tray,win10_action_center,meridian_cards,meridian_notif_center,main}.rs`, `examples/wayland/win10.json` |
 | **Phase 1B** | Window frames: thin one-pixel buttons (original XBM glyphs written into the private session folder), red close button under the pointer, valid themerc keys only, one theme for dark, light and accent title bars. Changes of dark mode, accent or accent title bars apply to open windows at once (`ricebowl de win10-chrome`). Also fixes a `NameError` that stopped a Win10 session from starting at login. labwc 0.7.x limits: buttons are 26px wide instead of 46px and there is no app icon in the title bar. Smoke: `scripts/smoke_win10_chrome.sh`. | `DONE` | `macrice/de/ten_chrome.py`, `macrice/de/{window_chrome,session,rust_supervisor}.py`, `components/riceplate-wayland/src/main.rs` |
+| **Phase 2J** | Taskbar polish and RAM check: original rice-bowl Start mark in a 48 px button (instead of four squares, which came too close to the Windows logo), 24 px task icons, readable dark marks and labels on the light taskbar, painting that follows fractional scaling. The taskbar, Start and tray smokes also pass at 150 % (`HIDPI=1`). A complete private nested session uses **76 MB PSS** (limit 300 MB; without Mako and Xwayland, software rendering). | `DONE` | `win10_taskbar.rs`, `app_icons.rs`, `main.rs`, `scripts/win10_smoke_common.sh`, `scripts/smoke_win10_session.sh` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
@@ -47,7 +48,17 @@
 - **CLI check:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY ./target/release/riceplate-native --print-layout win10 1920 1080 2`
 - **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`
 
-## 4. 100% Roadmap — STOPPED HERE (Next for Claude)
-Checked against the code after Phase 3D. Still open:
+## 4. 100% Roadmap — all phases built
+Checked against the code after Phase 2J. No roadmap phase is open. What tests in
+a private session cannot show, the owner still has to check on the laptop:
 
-1. **RAM check** (<300 MB PSS at idle).
+1. Log out and in to the Windows 10 session on the real screen.
+2. Unlock the new lock screen with the password and with the fingerprint.
+3. RAM of that real session, with Mako and Xwayland running.
+
+Known limits:
+
+- labwc 0.7.x draws window buttons 26 px wide (Windows: 46) and no application
+  icon in the title bar.
+- Lock surfaces do not set the output buffer scale, so they are less sharp on
+  scaled screens.

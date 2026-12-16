@@ -19921,33 +19921,13 @@ fn paint_panel_pointer(
             Widget::Launcher => {
                 let luna_start = style.has(Feature::TaskbarXpChrome) && style.launcher.is_some();
                 if style.has(Feature::Win10Taskbar) {
-                    let tile_color: u32 = if visual.button(Hit::Launcher) != Default::default() {
+                    let ink = if visual.button(Hit::Launcher) != Default::default() {
                         win10_taskbar::Win10Prefs::load_default().accent_argb()
                     } else {
-                        0xffff_ffff
+                        panel_ink
                     };
-                    let cx = placed.x + placed.width / 2;
-                    let cy = height / 2;
-                    let s = 6u32;
-                    let g = 2u32;
-                    for (dx, dy) in [
-                        (-(s as i32) - 1, -(s as i32) - 1),
-                        (1, -(s as i32) - 1),
-                        (-(s as i32) - 1, 1),
-                        (1, 1),
-                    ] {
-                        let rx = (cx as i32 + dx).max(0) as u32;
-                        let ry = (cy as i32 + dy).max(0) as u32;
-                        for py in ry..(ry + s).min(height) {
-                            for px in rx..(rx + s).min(width) {
-                                let idx = ((py * width + px) * 4) as usize;
-                                if idx + 3 < canvas.len() {
-                                    canvas[idx..idx + 4].copy_from_slice(&tile_color.to_le_bytes());
-                                }
-                            }
-                        }
-                    }
-                    let _ = g;
+                    let middle = placed.x + placed.width / 2;
+                    win10_taskbar::paint_start(canvas, (width, height), middle, ink);
                 } else if luna_start {
                     // Anti-aliased XP Luna Start capsule, seal and label.
                     luna_chrome::start_button(
@@ -20332,14 +20312,8 @@ fn paint_panel_pointer(
                         } else {
                             0xffee_eeee
                         };
-                        for py in 1..height {
-                            for px in x..(x + cell_width).min(width) {
-                                let idx = ((py * width + px) * 4) as usize;
-                                if idx + 3 < canvas.len() {
-                                    canvas[idx..idx + 4].copy_from_slice(&bg.to_le_bytes());
-                                }
-                            }
-                        }
+                        let face = height.saturating_sub(1);
+                        fill_rect(canvas, width, height, x, 1, cell_width, face, bg);
                         let bar_start = if group.active {
                             x
                         } else {
@@ -20351,45 +20325,32 @@ fn paint_panel_pointer(
                             (x + cell_width).saturating_sub(8.min(cell_width / 4))
                         };
                         // Pins without a window have no "open" bar.
-                        let bar_top = if group.members.is_empty() {
-                            height
-                        } else {
-                            height.saturating_sub(3)
-                        };
-                        for py in bar_top..height {
-                            for px in bar_start..bar_end.min(width) {
-                                let idx = ((py * width + px) * 4) as usize;
-                                if idx + 3 < canvas.len() {
-                                    canvas[idx..idx + 4].copy_from_slice(
-                                        &win10_taskbar::Win10Prefs::load_default()
-                                            .accent_argb()
-                                            .to_le_bytes(),
-                                    );
-                                }
-                            }
+                        if !group.members.is_empty() {
+                            let (top, length) = (height.saturating_sub(3), bar_end - bar_start);
+                            let accent = wprefs.accent_argb();
+                            fill_rect(canvas, width, height, bar_start, top, length, 3, accent);
                         }
+                        const ICON: u32 = win10_taskbar::APP_ICON;
                         let icon_x = if wprefs.taskbar_labels {
                             x + 8
                         } else {
-                            x + cell_width.saturating_sub(app_icons::SIZE) / 2
+                            x + cell_width.saturating_sub(ICON) / 2
                         };
-                        app_icons::blit(
-                            canvas,
-                            width,
-                            icon_x,
-                            height.saturating_sub(app_icons::SIZE) / 2,
-                            &app_icons::task_icon(&group.app_id),
-                        );
+                        let icon = app_icons::task_icon(&group.app_id);
+                        let icon_y = height.saturating_sub(ICON) / 2;
+                        app_icons::blit_sized(canvas, width, (icon_x, icon_y), ICON, &icon);
                         if wprefs.taskbar_labels {
-                            let label = fitted_task_label(group, cell_width, style);
+                            // Other taskbars put the label 28 px in, here it is 38.
+                            let room = cell_width.saturating_sub(10);
+                            let label = fitted_task_label(group, room, style);
                             draw_rice_text(
                                 canvas,
                                 width,
                                 height,
-                                x + 28,
-                                height.saturating_sub(8 * style.font_scale) / 2,
+                                x + 38,
+                                height.saturating_sub(win10_taskbar::text_line(style)) / 2,
                                 &label,
-                                panel_chrome::task_label_color(style, group.minimized),
+                                panel_ink,
                                 style,
                             );
                         }
@@ -31758,8 +31719,8 @@ mod tests {
             let placed = recipe::layout(&style, width, groups.len());
             let (slot, tasks) = (placed[1], placed[3]);
             let (normal, hover) = (render(&style, None), render(&style, Some(Hit::Search)));
-            // The Start button is four tiles only, with no label over them.
-            let label_edge = ((height / 2 * width + 25) * 4) as usize;
+            // The Start button is its mark only (15..33), with no label beside it.
+            let label_edge = ((height / 2 * width + 36) * 4) as usize;
             assert!(normal[label_edge..label_edge + 8 * 4]
                 .chunks_exact(4)
                 .all(|pixel| pixel == 0xff10_1010_u32.to_le_bytes()));

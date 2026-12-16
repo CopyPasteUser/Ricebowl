@@ -124,11 +124,17 @@ while [ ! -S "$runtime/wayland-0" ]; do
 done
 export WAYLAND_DISPLAY=wayland-0
 output=$(wlr-randr | sed -n '1s/[[:space:]].*//p')
-wlr-randr --output "$output" --custom-mode 1280x800@60Hz --scale 1
+# HIDPI=1 shows the same 1280x800 layout at 150 percent.
+if [ "${HIDPI:-0}" = 1 ]; then mode="1920x1200@60Hz --scale 1.5"; else mode="1280x800@60Hz --scale 1"; fi
+wlr-randr --output "$output" --custom-mode $mode
 "$native" --recipe "$runtime/win10.json" >"$runtime/native.log" 2>&1 &
 plate=$!
 sleep 4
 kill -0 "$plate" 2>/dev/null || fail 'RicePlate exited'
 
 click() { "$clicker" "$@" 1280 800 >/dev/null; sleep 0.8; }
-shot() { grim "$out/$name-$1.png"; }
+# The checks count logical pixels; at 150 percent the true picture is kept too.
+shot() {
+    grim -s 1 "$out/$name-$1.png"
+    [ "${HIDPI:-0}" != 1 ] || grim "$out/$name-$1-150.png"
+}

@@ -188,6 +188,27 @@ pub fn blit(canvas: &mut [u8], canvas_width: u32, x: u32, y: u32, icon: &Icon) {
     }
 }
 
+/// Like [`blit`] for another logical edge than 16, from the best rendition.
+pub fn blit_sized(canvas: &mut [u8], width: u32, (x, y): (u32, u32), size: u32, icon: &Icon) {
+    use crate::raster::{blit_rgba_px, paint_scale, scale_len, scaled_rect};
+    let width = scale_len(width, paint_scale());
+    let rows = (canvas.len() / 4 / width.max(1) as usize) as u32;
+    let bitmap = sized_icon(icon, scale_len(size, paint_scale()));
+    let (left, top, _, _) = scaled_rect(x, y, size, size);
+    let edge = bitmap.size;
+    blit_rgba_px(
+        canvas,
+        (width, rows),
+        (left, top, edge, edge),
+        (edge, edge),
+        |sx, sy| {
+            let at = ((sy * edge + sx) * 4) as usize;
+            let pixel = bitmap.rgba.get(at..at + 4);
+            pixel.map_or([0; 4], |p| [p[0], p[1], p[2], p[3]])
+        },
+    );
+}
+
 /// The task icon at exactly `edge` physical pixels (P1-2), from the best
 /// rendition for that size; the generic glyph is drawn natively at `edge`.
 fn sized_icon(icon: &Icon, edge: u32) -> Rc<Bitmap> {
