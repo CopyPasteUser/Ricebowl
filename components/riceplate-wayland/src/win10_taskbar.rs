@@ -80,6 +80,18 @@ pub fn default_win10_tiles() -> Vec<Win10Tile> {
 }
 
 impl Win10Prefs {
+    pub fn load_default() -> Self {
+        let cfg = std::env::var_os("XDG_CONFIG_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config"))
+            });
+        let Some(dir) = cfg else {
+            return Self::default();
+        };
+        Self::load_from(&dir.join("ricebowl").join("win10_prefs.json"))
+    }
+
     pub fn load_from(path: &Path) -> Self {
         let Ok(raw) = fs::read_to_string(path) else {
             return Self::default();

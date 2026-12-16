@@ -259,7 +259,12 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
             _install_meridian_themes(directory)
             _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe, dark=meridian_dark))
         elif window_chrome.uses_win10_theme(recipe):
-            _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe, dark=True))
+            from . import ten_settings
+            wprefs = ten_settings.load_win10_prefs(env)
+            _atomic_labwc_text(
+                rc,
+                window_chrome.labwc_rc(base_rc, recipe, dark=bool(wprefs.get("dark_mode", True))),
+            )
         if native_luna_hotkeys and recipe is not None and recipe.has_feature("hotkeys.luna"):
             from . import luna_hotkeys
             _atomic_labwc_text(rc, luna_hotkeys.render(rc.read_text(encoding="utf-8"), True,
@@ -1290,9 +1295,11 @@ class _LiveSwitch:
                         self.menu.parent, dark=meridian_dark)):
                 _install_meridian_themes(self.menu.parent)
             if window_chrome.uses_win10_theme(recipe):
+                from . import ten_settings
+                wprefs = ten_settings.load_win10_prefs(self.env)
                 _atomic_labwc_text(
                     self.menu.parent / "rc.xml",
-                    window_chrome.labwc_rc(self._base_rc, recipe, dark=True),
+                    window_chrome.labwc_rc(self._base_rc, recipe, dark=bool(wprefs.get("dark_mode", True))),
                 )
             old_digest = self.active_digest
             prepared_profiles = self.profile.preflight(recipe) if self.profile else {}

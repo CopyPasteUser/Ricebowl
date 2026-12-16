@@ -18987,8 +18987,19 @@ fn paint_panel_pointer(
     }
     let layout = recipe::layout(style, width, groups.len());
     if style.has(Feature::Win10Taskbar) {
+        let wprefs = win10_taskbar::Win10Prefs::load_default();
+        let bg_bar: u32 = if wprefs.dark_mode {
+            0xff10_1010
+        } else {
+            0xffee_eeee
+        };
+        let border_bar: u32 = if wprefs.dark_mode {
+            0xff2b_2b2b
+        } else {
+            0xffcc_cccc
+        };
         for py in 0..height {
-            let row_color: u32 = if py == 0 { 0xff2b_2b2b } else { 0xff10_1010 };
+            let row_color: u32 = if py == 0 { border_bar } else { bg_bar };
             for px in 0..width {
                 let idx = ((py * width + px) * 4) as usize;
                 if idx + 3 < canvas.len() {

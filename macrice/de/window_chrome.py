@@ -327,7 +327,7 @@ def uses_luna_theme(recipe: PanelRecipe | None) -> bool:
             and recipe.menu_presentation == "columns" and recipe.menu_palette is not None)
 
 
-def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False) -> str | None:
+def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bool = False) -> str | None:
     """Use matching compositor chrome for Meridian and explicit two-column rices.
 
     Existing tabs/sidebar recipes retain labwc's usual theme. The palette has
@@ -337,7 +337,7 @@ def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False) -> str | None:
     if uses_meridian_theme(recipe):
         return meridian_themerc(dark=dark, shadows=labwc_has_shadows())
     if uses_win10_theme(recipe):
-        return win10_themerc(dark=dark)
+        return win10_themerc(dark=dark, titlebar_accent=titlebar_accent)
     palette = recipe.menu_palette
     if recipe.menu_presentation != "columns" or palette is None:
         return None
