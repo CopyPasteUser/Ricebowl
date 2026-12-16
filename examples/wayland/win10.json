@@ -1,0 +1,284 @@
+{
+  "schema_version": 14,
+  "id": "win10",
+  "name": "Windows 10 (RiceBowl Wayland)",
+  "shell": {
+    "profile": "win10",
+    "features": [
+      "win10.taskbar",
+      "win10.start_menu",
+      "win10.action_center",
+      "typography.proportional_ui",
+      "window_chrome.win10"
+    ]
+  },
+  "theme": {
+    "mode": "dark",
+    "accent": "#0078d7",
+    "light": {
+      "bar_background": "#eeeeee",
+      "bar_foreground": "#111111",
+      "bar_border": "#cccccc",
+      "dock_background": "#eeeeee",
+      "dock_border": "#cccccc",
+      "surface": "#f3f3f3",
+      "surface_foreground": "#111111",
+      "surface_muted": "#555555",
+      "surface_border": "#d0d0d0",
+      "hover": "#e0e0e0",
+      "focus": "#0078d7",
+      "disabled": "#999999",
+      "wallpaper": "ten-blue"
+    },
+    "dark": {
+      "bar_background": "#101010",
+      "bar_foreground": "#ffffff",
+      "bar_border": "#2b2b2b",
+      "dock_background": "#1f1f1f",
+      "dock_border": "#333333",
+      "surface": "#1f1f1f",
+      "surface_foreground": "#ffffff",
+      "surface_muted": "#a0a0a0",
+      "surface_border": "#333333",
+      "hover": "#2d2d2d",
+      "focus": "#0078d7",
+      "disabled": "#666666",
+      "wallpaper": "ten-midnight"
+    },
+    "radii": {
+      "bar": 0,
+      "dock": 0,
+      "tile": 0,
+      "card": 0,
+      "control": 0,
+      "window": 0
+    },
+    "metrics": {
+      "menubar_height": 40,
+      "dock_tile_size": 40,
+      "dock_tile_min": 32,
+      "dock_tile_max": 48,
+      "dock_padding": 0,
+      "dock_spacing": 2,
+      "menubar_item_spacing": 8
+    },
+    "typography": {
+      "family": "Inter",
+      "weights": {
+        "regular": 400,
+        "medium": 500,
+        "semibold": 600,
+        "bold": 700
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "bluetooth-indicator",
+      "role": "status",
+      "binding": "bluetooth",
+      "label": "Bluetooth"
+    },
+    {
+      "id": "network-indicator",
+      "role": "status",
+      "binding": "network",
+      "label": "Network"
+    },
+    {
+      "id": "volume-indicator",
+      "role": "status",
+      "binding": "audio",
+      "label": "Volume"
+    }
+  ],
+  "bars": [
+    {
+      "id": "taskbar",
+      "edge": "bottom",
+      "height": 40,
+      "exclusive_zone": 40,
+      "outputs": "all",
+      "layout": {
+        "start": [
+          {
+            "type": "widget",
+            "id": "launcher"
+          },
+          {
+            "type": "widget",
+            "id": "tasks"
+          }
+        ],
+        "center": [],
+        "end": [
+          {
+            "type": "component",
+            "ref": "network-indicator"
+          },
+          {
+            "type": "component",
+            "ref": "volume-indicator"
+          },
+          {
+            "type": "widget",
+            "id": "battery"
+          },
+          {
+            "type": "widget",
+            "id": "clock"
+          }
+        ]
+      }
+    }
+  ],
+  "panel": {
+    "position": "bottom",
+    "height": 40,
+    "metrics": {
+      "launcher_width": 80,
+      "task_width": 160,
+      "clock_width": 88
+    },
+    "layout": {
+      "start": [
+        {
+          "type": "widget",
+          "id": "launcher"
+        },
+        {
+          "type": "widget",
+          "id": "tasks"
+        }
+      ],
+      "center": [],
+      "end": [
+        {
+          "type": "component",
+          "ref": "network-indicator"
+        },
+        {
+          "type": "component",
+          "ref": "volume-indicator"
+        },
+        {
+          "type": "widget",
+          "id": "battery"
+        },
+        {
+          "type": "widget",
+          "id": "clock"
+        }
+      ]
+    }
+  },
+  "colors": {
+    "background": "#101010",
+    "foreground": "#ffffff",
+    "active": "#0078d7"
+  },
+  "menu": {
+    "title": "Start",
+    "groups": [
+      {
+        "title": "Apps",
+        "actions": [
+          "applications",
+          "documents",
+          "terminal",
+          "settings"
+        ]
+      },
+      {
+        "title": "Session",
+        "actions": [
+          "lock",
+          "logout"
+        ]
+      }
+    ]
+  },
+  "desktop": {
+    "wallpaper": "ten-midnight",
+    "icons": [
+      {
+        "label": "This PC",
+        "action": "computer",
+        "x": 24,
+        "y": 88
+      },
+      {
+        "label": "Documents",
+        "action": "documents",
+        "x": 24,
+        "y": 192
+      },
+      {
+        "label": "Network",
+        "action": "network",
+        "x": 24,
+        "y": 296
+      }
+    ]
+  },
+  "tokens": {
+    "label_padding": 6,
+    "task_radius": 0
+  },
+  "appearance": {
+    "font_scale": 1,
+    "font_weight": "regular",
+    "item_spacing": 6,
+    "hover": "#2d2d2d",
+    "focus": "#0078d7",
+    "disabled": "#666666"
+  },
+  "responsive": {
+    "compact_max_width": 1024,
+    "compact_layout": {
+      "start": [
+        {
+          "type": "widget",
+          "id": "launcher"
+        }
+      ],
+      "center": [],
+      "end": [
+        {
+          "type": "component",
+          "ref": "network-indicator"
+        },
+        {
+          "type": "component",
+          "ref": "volume-indicator"
+        },
+        {
+          "type": "widget",
+          "id": "battery"
+        },
+        {
+          "type": "widget",
+          "id": "clock"
+        }
+      ]
+    }
+  },
+  "composition": {
+    "widgets": [],
+    "window_region": {
+      "x": 2,
+      "y": 4,
+      "width": 96,
+      "height": 84
+    },
+    "compact_hide_widgets": []
+  },
+  "artwork": {
+    "font": "builtin-meridian-ui",
+    "icons": {
+      "applications": "builtin",
+      "terminal": "builtin",
+      "lock": "builtin"
+    }
+  }
+}

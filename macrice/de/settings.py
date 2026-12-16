@@ -441,7 +441,7 @@ LUNA_CSS = b"""
 """
 
 
-RICE_NAMES = {"classic": "Classic", "chrome": "Chrome", "xp-luna-columns": "XP Luna"}
+RICE_NAMES = {"classic": "Classic", "chrome": "Chrome", "xp-luna-columns": "XP Luna", "win10": "Windows 10"}
 RICE_NAMES["meridian"] = "Meridian"
 
 

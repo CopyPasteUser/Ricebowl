@@ -266,6 +266,46 @@ def uses_meridian_theme(recipe: PanelRecipe | None) -> bool:
     return recipe is not None and recipe.has_feature("window_chrome.meridian")
 
 
+def uses_win10_theme(recipe: PanelRecipe | None) -> bool:
+    return recipe is not None and recipe.has_feature("window_chrome.win10")
+
+
+def win10_themerc(*, dark: bool = True) -> str:
+    """Return crisp 1px flat Windows 10-style labwc themerc."""
+    if dark:
+        title_bg = "#1f1f1f"
+        inactive_bg = "#2b2b2b"
+        border = "#3a3a3a"
+        inactive_border = "#2d2d2d"
+        text = "#ffffff"
+        inactive_text = "#999999"
+    else:
+        title_bg = "#ffffff"
+        inactive_bg = "#f3f3f3"
+        border = "#0078d7"
+        inactive_border = "#cccccc"
+        text = "#111111"
+        inactive_text = "#666666"
+    return (
+        "# RiceBowl private Win10 labwc chrome\n"
+        "border.width: 1\n"
+        "padding.width: 6\n"
+        "padding.height: 5\n"
+        "window.titlebar.height: 28\n"
+        f"window.active.title.bg.color: {title_bg}\n"
+        f"window.inactive.title.bg.color: {inactive_bg}\n"
+        f"window.active.border.color: {border}\n"
+        f"window.inactive.border.color: {inactive_border}\n"
+        f"window.active.label.text.color: {text}\n"
+        f"window.inactive.label.text.color: {inactive_text}\n"
+        "window.label.text.justify: Left\n"
+        f"window.active.button.unpressed.image.color: {text}\n"
+        f"window.inactive.button.unpressed.image.color: {inactive_text}\n"
+        "window.active.button.close.hover.bg.color: #e81123\n"
+        "window.active.button.close.hover.image.color: #ffffff\n"
+    )
+
+
 def themerc_keys(text: str) -> list[str]:
     """Keys exactly as labwc's parse_config_line() reads them."""
     keys = []
@@ -290,6 +330,8 @@ def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False) -> str | None:
     """
     if uses_meridian_theme(recipe):
         return meridian_themerc(dark=dark, shadows=labwc_has_shadows())
+    if uses_win10_theme(recipe):
+        return win10_themerc(dark=dark)
     palette = recipe.menu_palette
     if recipe.menu_presentation != "columns" or palette is None:
         return None
@@ -388,6 +430,13 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
         theme, switcher, core = _luna_rc_elements()
     elif uses_meridian_theme(recipe):
         theme, switcher, core = _meridian_rc_elements(dark=dark)
+    elif uses_win10_theme(recipe):
+        theme = ET.Element("theme")
+        ET.SubElement(theme, "name").text = "RiceBowl-Ten-Dark" if dark else "RiceBowl-Ten-Light"
+        ET.SubElement(theme, "cornerRadius").text = "0"
+        switcher = ET.Element("windowSwitcher", show="no")
+        core = ET.Element("core")
+        ET.SubElement(core, "decoration").text = "server"
     else:
         return base
     root = _rc_root(base)
@@ -415,6 +464,21 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
         if keyboard is None:
             keyboard = ET.SubElement(root, "keyboard")
         _apply_meridian_keybinds(keyboard)
+    elif uses_win10_theme(recipe):
+        from . import ten_hotkeys
+        for child in list(root):
+            if child.tag in ("placement", "desktops"):
+                root.remove(child)
+        placement = ET.Element("placement")
+        ET.SubElement(placement, "policy").text = "center"
+        desktops = ET.Element("desktops", number="4")
+        ET.SubElement(desktops, "popupTime").text = "600"
+        root.insert(3, placement)
+        root.insert(4, desktops)
+        keyboard = root.find("keyboard")
+        if keyboard is None:
+            keyboard = ET.SubElement(root, "keyboard")
+        ten_hotkeys.apply_win10_keybinds(keyboard)
     return ET.tostring(root, encoding="unicode")
 
 

@@ -158,6 +158,7 @@ pub enum ShellProfileKind {
     Generic,
     XpLuna,
     Meridian,
+    Win10,
 }
 
 impl ShellProfileKind {
@@ -166,6 +167,7 @@ impl ShellProfileKind {
             "generic" => Some(Self::Generic),
             "xp-luna" => Some(Self::XpLuna),
             "meridian" => Some(Self::Meridian),
+            "win10" => Some(Self::Win10),
             _ => None,
         }
     }
@@ -175,6 +177,7 @@ impl ShellProfileKind {
             Self::Generic => "generic",
             Self::XpLuna => "xp-luna",
             Self::Meridian => "meridian",
+            Self::Win10 => "win10",
         }
     }
 }
@@ -198,6 +201,10 @@ pub enum Feature {
     TypographyProportionalUi,
     WindowChromeLuna,
     WindowChromeMeridian,
+    Win10Taskbar,
+    Win10StartMenu,
+    Win10ActionCenter,
+    WindowChromeWin10,
 }
 
 impl Feature {
@@ -234,6 +241,10 @@ impl Feature {
             "typography.proportional_ui" => Some(Self::TypographyProportionalUi),
             "window_chrome.luna" => Some(Self::WindowChromeLuna),
             "window_chrome.meridian" => Some(Self::WindowChromeMeridian),
+            "win10.taskbar" => Some(Self::Win10Taskbar),
+            "win10.start_menu" => Some(Self::Win10StartMenu),
+            "win10.action_center" => Some(Self::Win10ActionCenter),
+            "window_chrome.win10" => Some(Self::WindowChromeWin10),
             _ => None,
         }
     }
@@ -256,6 +267,10 @@ impl Feature {
             Self::TypographyProportionalUi => "typography.proportional_ui",
             Self::WindowChromeLuna => "window_chrome.luna",
             Self::WindowChromeMeridian => "window_chrome.meridian",
+            Self::Win10Taskbar => "win10.taskbar",
+            Self::Win10StartMenu => "win10.start_menu",
+            Self::Win10ActionCenter => "win10.action_center",
+            Self::WindowChromeWin10 => "window_chrome.win10",
         }
     }
 }

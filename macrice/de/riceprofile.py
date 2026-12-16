@@ -58,7 +58,7 @@ def render_ricefield(recipe: PanelRecipe, *, env: Mapping[str, str] | None = Non
     base = taskotto.WALLPAPER_THEME.get(recipe.wallpaper)
     if base is None and recipe.recipe_id == "chrome":
         base = "chromeos"
-    if base is None and recipe.recipe_id == "meridian":
+    if base is None and recipe.recipe_id in ("meridian", "win10"):
         base = "macos"
     base = FIELD_THEMES.get(base, "win7")
     name = f"RiceBowl: {recipe.name}"
