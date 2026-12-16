@@ -21407,6 +21407,18 @@ fn paint_menu_state(
                     }
                 }
             }
+            for py in 44..height {
+                for px in 0..40u32.min(width) {
+                    let idx = ((py * width + px) * 4) as usize;
+                    if idx + 3 < canvas.len() {
+                        canvas[idx..idx + 4].copy_from_slice(&0xff16_1616_u32.to_le_bytes());
+                    }
+                }
+            }
+            for (i, label) in ["Doc", "Pic", "Set", "Pwr"].iter().enumerate() {
+                let ry = height.saturating_sub(136) + (i as u32) * 32;
+                draw_rice_text(canvas, width, height, 8, ry + 10, label, 0xffcc_cccc, style);
+            }
             let tiles = win10_taskbar::default_win10_tiles();
             let grid_x = width / 2 + 8;
             let mut col = 0u32;
@@ -28647,6 +28659,21 @@ impl RicePlate {
                 {
                     let px = pointer.0.max(0.0) as u32;
                     let py = pointer.1.max(0.0) as u32;
+                    if px < 40 && py >= native_menu::HEIGHT.saturating_sub(136) {
+                        let idx = (py - native_menu::HEIGHT.saturating_sub(136)) / 32;
+                        let verb = match idx {
+                            0 => Some("documents"),
+                            1 => Some("pictures"),
+                            2 => Some("settings"),
+                            3 => Some("lock"),
+                            _ => None,
+                        };
+                        if let Some(v) = verb {
+                            self.set_menu_visible(false, qh);
+                            self.activate_action(v, qh);
+                            continue;
+                        }
+                    }
                     let tiles = win10_taskbar::default_win10_tiles();
                     let grid_x = native_menu::WIDTH / 2 + 8;
                     let mut col = 0u32;
@@ -29707,7 +29734,13 @@ impl RicePlate {
                                 self.activate_group(index, ActivationSource::Pointer);
                             }
                             Some(Hit::Clock) if button == BTN_LEFT => {
-                                self.toggle_calendar_for_panel(None, qh);
+                                if self.recipe.has(Feature::Win10Taskbar)
+                                    && event.position.0 >= f64::from(self.width.saturating_sub(8))
+                                {
+                                    self.activate_action("show-desktop", qh);
+                                } else {
+                                    self.toggle_calendar_for_panel(None, qh);
+                                }
                             }
                             Some(Hit::Status(widget)) => {
                                 self.open_luna_status_menu(widget, &event.surface, qh);
