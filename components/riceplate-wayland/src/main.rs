@@ -8534,9 +8534,12 @@ impl RicePlate {
             .as_ref()
             .and_then(|o| self.logical_output_size(o))
             .map_or(768, |(_, h)| h);
-        let top_margin = meridian_menubar::BAR_HEIGHT + 8;
-        let right_margin = 8_u32;
-        let bottom_margin = 12_u32;
+        let (top_margin, right_margin, bottom_margin) =
+            if self.recipe.has(Feature::Win10ActionCenter) {
+                (0_u32, 0_u32, win10_taskbar::TASKBAR_HEIGHT_BASE)
+            } else {
+                (meridian_menubar::BAR_HEIGHT + 8, 8_u32, 12_u32)
+            };
         let drawer_h = screen_h.saturating_sub(top_margin + bottom_margin).max(320);
         let state = meridian_notif_center::NotifCenterState::new(drawer_h);
         let surface = self.layer_shell.create_layer_surface(
@@ -9092,6 +9095,39 @@ impl RicePlate {
         };
         raster::with_paint_scale(plan.scale120, || {
             meridian_notif_center::paint(canvas, &drawer.state, &self.recipe);
+            if self.recipe.has(Feature::Win10ActionCenter) {
+                let actions = win10_action_center::default_quick_actions();
+                let qy = drawer.state.height.saturating_sub(156);
+                let tiles = win10_action_center::layout_quick_actions(
+                    &actions,
+                    12,
+                    qy,
+                    meridian_notif_center::DRAWER_WIDTH,
+                );
+                let dw = meridian_notif_center::DRAWER_WIDTH;
+                let dh = drawer.state.height;
+                for (tile, act) in tiles.iter().zip(actions.iter()) {
+                    let bg: u32 = if act.active { 0xff00_78d7 } else { 0xff2d_2d2d };
+                    for py in tile.y..(tile.y + tile.height).min(dh) {
+                        for px in tile.x..(tile.x + tile.width).min(dw) {
+                            let idx = ((py * dw + px) * 4) as usize;
+                            if idx + 3 < canvas.len() {
+                                canvas[idx..idx + 4].copy_from_slice(&bg.to_le_bytes());
+                            }
+                        }
+                    }
+                    draw_rice_text(
+                        canvas,
+                        dw,
+                        dh,
+                        tile.x + 6,
+                        tile.y + tile.height - 18,
+                        act.label,
+                        0xffff_ffff,
+                        &self.recipe,
+                    );
+                }
+            }
         });
         anim::scale_alpha(canvas, drawer.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
@@ -19449,12 +19485,23 @@ fn paint_panel_pointer(
                     };
                     let task_visual = visual.button(Hit::Task(view.start + index));
                     if style.has(Feature::Win10Taskbar) {
+                        let wprefs = win10_taskbar::Win10Prefs::load_default();
                         let bg: u32 = if group.active {
-                            0xff2d_2d2d
+                            if wprefs.dark_mode {
+                                0xff2d_2d2d
+                            } else {
+                                0xffd8_d8d8
+                            }
                         } else if task_visual != panel_chrome::ButtonVisual::Normal {
-                            0xff24_2424
-                        } else {
+                            if wprefs.dark_mode {
+                                0xff24_2424
+                            } else {
+                                0xffe2_e2e2
+                            }
+                        } else if wprefs.dark_mode {
                             0xff10_1010
+                        } else {
+                            0xffee_eeee
                         };
                         for py in 1..height {
                             for px in x..(x + cell_width).min(width) {
@@ -19483,24 +19530,31 @@ fn paint_panel_pointer(
                                 }
                             }
                         }
+                        let icon_x = if wprefs.taskbar_labels {
+                            x + 8
+                        } else {
+                            x + cell_width.saturating_sub(app_icons::SIZE) / 2
+                        };
                         app_icons::blit(
                             canvas,
                             width,
-                            x + 8,
+                            icon_x,
                             height.saturating_sub(app_icons::SIZE) / 2,
                             &app_icons::task_icon(&group.app_id),
                         );
-                        let label = fitted_task_label(group, cell_width, style);
-                        draw_rice_text(
-                            canvas,
-                            width,
-                            height,
-                            x + 28,
-                            height.saturating_sub(8 * style.font_scale) / 2,
-                            &label,
-                            panel_chrome::task_label_color(style, group.minimized),
-                            style,
-                        );
+                        if wprefs.taskbar_labels {
+                            let label = fitted_task_label(group, cell_width, style);
+                            draw_rice_text(
+                                canvas,
+                                width,
+                                height,
+                                x + 28,
+                                height.saturating_sub(8 * style.font_scale) / 2,
+                                &label,
+                                panel_chrome::task_label_color(style, group.minimized),
+                                style,
+                            );
+                        }
                     } else {
                         panel_chrome::task_button_visual(
                             canvas,
