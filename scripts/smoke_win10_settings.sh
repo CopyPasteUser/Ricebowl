@@ -11,7 +11,7 @@ done
 out=${1:-"$root/dist/riceplate-native-preview"}
 [ "$#" = 0 ] || shift
 pages=${*:-home displays sound notifications focus battery about bluetooth printers trackpad \
-    keyboard network wallpaper colors lockscreen appearance taskbar defaults users fingerprint \
+    keyboard network wallpaper colors desktopicons lockscreen appearance taskbar defaults users fingerprint \
     timezone region accessibility updates}
 mode=${MODE:-dark}
 mkdir -p "$out"

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import copy
 import json
 import os
 from pathlib import Path
@@ -138,7 +139,18 @@ DEFAULT_WIN10_PREFS: dict[str, Any] = {
     "search_bar_mode": False,
     "taskbar_labels": False,
     "titlebar_accent": False,
+    "show_desktop_icons": True,
+    "desktop_icons": ["trash", "computer", "files", "network"],
 }
+
+# Shortcuts the Windows 10 desktop can show: shell action and label.
+WIN10_DESKTOP_ICONS = (
+    ("computer", "This PC"),
+    ("files", "User's Files"),
+    ("network", "Network"),
+    ("trash", "Recycle Bin"),
+    ("documents", "Documents"),
+)
 
 WIN10_ACCENTS: tuple[tuple[str, str], ...] = (
     ("Blue", "#0078d7"),
@@ -167,7 +179,7 @@ def _prefs_path(env: Mapping[str, str] | None = None) -> Path:
 
 
 def load_win10_prefs(env: Mapping[str, str] | None = None) -> dict[str, Any]:
-    prefs = dict(DEFAULT_WIN10_PREFS)
+    prefs = copy.deepcopy(DEFAULT_WIN10_PREFS)
     path = _prefs_path(env)
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -178,6 +190,13 @@ def load_win10_prefs(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     except Exception:
         pass
     return prefs
+
+
+def with_desktop_icon(prefs: Mapping[str, Any], action: str, shown: bool) -> list[str]:
+    """The saved desktop shortcuts after switching ``action`` on or off."""
+    saved = prefs.get("desktop_icons")
+    actions = [item for item in saved if item != action] if isinstance(saved, list) else []
+    return [*actions, action] if shown else actions
 
 
 def save_win10_prefs(patch: Mapping[str, Any], env: Mapping[str, str] | None = None) -> dict[str, Any]:
@@ -241,7 +260,7 @@ def win10_css(prefs: Mapping[str, Any] | None = None) -> str:
 
 
 # Page ids are shared with the Meridian view where both show the same real
-# backend page; "colors", "taskbar" and "keyboard" are drawn by ten_settings_view.
+# backend page; "colors", "desktopicons", "taskbar" and "keyboard" are drawn by ten_settings_view.
 WIN10_SECTIONS = (
     ("displays", "Display", "Displays, scaling, night light and arrangement"),
     ("sound", "Sound", "Output, input and volume"),
@@ -256,6 +275,7 @@ WIN10_SECTIONS = (
     ("network", "Status", "NetworkManager connections and VPN"),
     ("wallpaper", "Background", "Desktop picture and desktop icons"),
     ("colors", "Colors", "Dark mode and accent color"),
+    ("desktopicons", "Desktop icons", "Shortcuts and files on the desktop"),
     ("lockscreen", "Lockscreen", "Lock now and screen timeouts"),
     ("appearance", "Themes", "Choose the desktop rice"),
     ("taskbar", "Taskbar", "Search box and window labels"),
@@ -269,7 +289,7 @@ WIN10_SECTIONS = (
 )
 
 # Pages without a counterpart in the shared settings code.
-WIN10_OWN_PAGES = ("wallpaper", "colors", "taskbar", "keyboard")
+WIN10_OWN_PAGES = ("wallpaper", "colors", "desktopicons", "taskbar", "keyboard")
 
 PAGE_ICONS = {
     "displays": "video-display-symbolic", "sound": "audio-volume-high-symbolic",
@@ -279,6 +299,7 @@ PAGE_ICONS = {
     "printers": "printer-symbolic", "trackpad": "input-mouse-symbolic",
     "keyboard": "input-keyboard-symbolic", "network": "network-wireless-symbolic",
     "wallpaper": "image-x-generic-symbolic", "colors": "preferences-color-symbolic",
+    "desktopicons": "user-desktop-symbolic",
     "lockscreen": "system-lock-screen-symbolic", "appearance": "applications-graphics-symbolic",
     "taskbar": "view-continuous-symbolic", "defaults": "view-list-symbolic",
     "users": "avatar-default-symbolic", "fingerprint": "dialog-password-symbolic",
@@ -307,6 +328,7 @@ _SEARCH_KEYWORDS = {
     "network": "wi-fi wifi wlan internet ethernet vpn",
     "wallpaper": "picture desktop icons hintergrundbild symbole",
     "colors": "dark mode light accent dunkel hell akzent farbe",
+    "desktopicons": "recycle bin this pc network shortcut papierkorb symbole verknüpfung",
     "lockscreen": "password timeout sperren",
     "appearance": "rice meridian luna theme design",
     "taskbar": "search labels suche leiste",
@@ -338,7 +360,7 @@ WIN10_CATEGORIES: tuple[Win10SettingsCategory, ...] = (
                           "network-wireless-symbolic", ("network",)),
     Win10SettingsCategory("personalization", "Personalization", "Background, lock screen, colors",
                           "preferences-desktop-wallpaper-symbolic",
-                          ("wallpaper", "colors", "lockscreen", "appearance", "taskbar")),
+                          ("wallpaper", "colors", "desktopicons", "lockscreen", "appearance", "taskbar")),
     Win10SettingsCategory("apps", "Apps", "Default apps", "view-list-symbolic", ("defaults",)),
     Win10SettingsCategory("accounts", "Accounts", "Your info, startup, fingerprint",
                           "avatar-default-symbolic", ("users", "fingerprint")),

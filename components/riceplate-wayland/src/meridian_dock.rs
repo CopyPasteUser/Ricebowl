@@ -25,7 +25,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    app_icons, installed_apps, raster,
+    app_icons, desktop_art, installed_apps, raster,
     recipe::{BarEdge, PanelStyle},
     start_backends, text_render, ui_language,
 };
@@ -1682,135 +1682,18 @@ pub fn paint_dock(
             }
             DockEntry::Trash { full } => {
                 let rect = placed.rect;
-                let tr = tile_r.min(rect.w / 2).min(rect.h / 2);
-                const DOCK_TRASH_CACHE_PX: u32 = 96;
-                let phys_rect = raster::scaled_rect(rect.x, rect.y, rect.w, rect.h);
-                let trash_icon_name = if *full {
-                    "user-trash-full"
-                } else {
-                    "user-trash"
-                };
-                if let Some(bmp) =
-                    app_icons::sized_bitmap_untiled(trash_icon_name, DOCK_TRASH_CACHE_PX)
-                {
-                    raster::blit_rgba_px(
-                        canvas,
-                        (buf_w, buf_h),
-                        phys_rect,
-                        (bmp.size, bmp.size),
-                        |x, y| {
-                            let idx = ((y * bmp.size + x) * 4) as usize;
-                            [
-                                bmp.rgba[idx],
-                                bmp.rgba[idx + 1],
-                                bmp.rgba[idx + 2],
-                                bmp.rgba[idx + 3],
-                            ]
-                        },
-                    );
-                } else {
-                    raster::fill_rounded_rect(
-                        canvas,
-                        width,
-                        height,
-                        rect.x,
-                        rect.y,
-                        rect.w,
-                        rect.h,
-                        tr,
-                        surface_border,
-                    );
-                    raster::fill_rounded_rect(
-                        canvas,
-                        width,
-                        height,
-                        rect.x + 1,
-                        rect.y + 1,
-                        rect.w.saturating_sub(2),
-                        rect.h.saturating_sub(2),
-                        tr.saturating_sub(1),
-                        surface_bg,
-                    );
-                    // Clean geometric basket with empty vs full paper contents.
-                    let bw = (rect.w * 56 / 100).max(14);
-                    let bh = (rect.h * 54 / 100).max(14);
-                    let bx = rect.x + (rect.w - bw) / 2;
-                    let by = rect.y + (rect.h - bh) / 2 + 2;
-                    if *full {
-                        raster::fill_rounded_rect(
-                            canvas,
-                            width,
-                            height,
-                            bx + 3,
-                            by.saturating_sub(5),
-                            bw.saturating_sub(6),
-                            8,
-                            3,
-                            0xffff_fdf4,
-                        );
-                        raster::fill_rounded_rect(
-                            canvas,
-                            width,
-                            height,
-                            bx + 5,
-                            by.saturating_sub(3),
-                            bw.saturating_sub(10),
-                            5,
-                            2,
-                            0xffdc_e5f2,
-                        );
-                    }
-                    raster::fill_rounded_rect(
-                        canvas,
-                        width,
-                        height,
-                        bx.saturating_sub(2),
-                        by,
-                        bw + 4,
-                        3,
-                        1,
-                        fg,
-                    );
-                    let body_fill = if *full { 0xff9a_a6b8 } else { surface_border };
-                    raster::fill_rounded_rect(
-                        canvas,
-                        width,
-                        height,
-                        bx + 1,
-                        by + 4,
-                        bw.saturating_sub(2),
-                        bh.saturating_sub(4),
-                        3,
-                        body_fill,
-                    );
-                    if *full {
-                        raster::fill_rect(
-                            canvas,
-                            width,
-                            height,
-                            bx + 4,
-                            by + 7,
-                            bw.saturating_sub(8),
-                            bh.saturating_sub(10),
-                            0xffdc_e5f2,
-                        );
-                    }
-                    let rib_y = by + 7;
-                    let rib_h = bh.saturating_sub(10);
-                    if rib_h > 2 {
-                        raster::fill_rect(canvas, width, height, bx + bw / 3, rib_y, 2, rib_h, fg);
-                        raster::fill_rect(
-                            canvas,
-                            width,
-                            height,
-                            bx + (bw * 2) / 3,
-                            rib_y,
-                            2,
-                            rib_h,
-                            fg,
-                        );
-                    }
-                }
+                let side = rect.w.min(rect.h);
+                desktop_art::paint_icon(
+                    canvas,
+                    (width, height),
+                    desktop_art::Set::Meridian,
+                    if *full { "bin-full" } else { "bin" },
+                    (
+                        rect.x + (rect.w - side) / 2,
+                        rect.y + (rect.h - side) / 2,
+                        side,
+                    ),
+                );
                 if focused_entry == Some(placed.entry_index) {
                     raster::fill_rect(canvas, width, height, rect.x, rect.y, rect.w, 2, accent);
                     raster::fill_rect(

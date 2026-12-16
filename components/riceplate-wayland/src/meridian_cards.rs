@@ -1359,7 +1359,12 @@ pub(crate) fn paint_meridian_dialog_btn(
     } else {
         c.ink
     };
-    raster::fill_rounded_rect(canvas, w, h, x, y, bw, bh, 7, bg);
+    let radius = if style.has(Feature::Win10Taskbar) {
+        0
+    } else {
+        7
+    };
+    raster::fill_rounded_rect(canvas, w, h, x, y, bw, bh, radius, bg);
     let lw = rice_text_width(label, style);
     draw_rice_text(
         canvas,

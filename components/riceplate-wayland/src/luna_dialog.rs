@@ -17,6 +17,8 @@ pub enum Kind {
     Help,
     FileRename,
     FileTrash,
+    /// Delete everything in the Recycle Bin; the user confirms here.
+    EmptyBin,
     /// XP "Turn off computer": Stand By / Turn Off / Restart / Cancel.
     TurnOff,
     /// XP "Log Off": Log Off / Cancel. No Switch User: there is no real

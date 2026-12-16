@@ -1088,17 +1088,22 @@ pub fn paint_launchpad(
 }
 
 pub(crate) fn draw_search_glass(canvas: &mut [u8], w: u32, h: u32, x: u32, y: u32, color: u32) {
-    raster::fill_rect(canvas, w, h, x + 2, y, 6, 1, color);
-    raster::fill_rect(canvas, w, h, x + 2, y + 9, 6, 1, color);
-    raster::fill_rect(canvas, w, h, x, y + 2, 1, 6, color);
-    raster::fill_rect(canvas, w, h, x + 9, y + 2, 1, 6, color);
-    raster::fill_rect(canvas, w, h, x + 1, y + 1, 1, 1, color);
-    raster::fill_rect(canvas, w, h, x + 8, y + 1, 1, 1, color);
-    raster::fill_rect(canvas, w, h, x + 1, y + 8, 1, 1, color);
-    raster::fill_rect(canvas, w, h, x + 8, y + 8, 1, 1, color);
-    for i in 0..5_u32 {
-        raster::fill_rect(canvas, w, h, x + 9 + i, y + 9 + i, 2, 1, color);
-    }
+    use crate::meridian_glyphs::{paint, Shape};
+    let (x, y) = (x as f32, y as f32);
+    let shapes = [
+        Shape::RRectLine {
+            c: (x + 5.2, y + 5.2),
+            half: (4.6, 4.6),
+            r: 4.6,
+            w: 1.3,
+        },
+        Shape::Seg {
+            a: (x + 8.7, y + 8.7),
+            b: (x + 13.4, y + 13.4),
+            w: 1.5,
+        },
+    ];
+    paint(canvas, w, h, &shapes, color, 1.0);
 }
 
 #[allow(clippy::too_many_arguments)]

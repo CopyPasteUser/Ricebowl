@@ -192,6 +192,7 @@ class Win10SettingsView:
     def _win10_own_page(self, name: str) -> None:
         {"wallpaper": self._win10_background,
          "colors": self._win10_colors,
+         "desktopicons": self._win10_desktop_icons,
          "taskbar": self._win10_taskbar,
          "keyboard": self._win10_keyboard}[name]()
 
@@ -221,6 +222,24 @@ class Win10SettingsView:
 
     def _win10_background(self) -> None:
         self._meridian_wallpaper_grid()
+
+    def _win10_desktop_icons(self) -> None:
+        card = self._meridian_card()
+        self._win10_toggle(card, "show_desktop_icons", "Show desktop icons",
+                           "When off, shortcuts and files on the desktop are hidden.")
+        shown = ten_settings.load_win10_prefs()["desktop_icons"]
+        for action, label in ten_settings.WIN10_DESKTOP_ICONS:
+            switch = self.Gtk.Switch()
+            switch.set_active(isinstance(shown, list) and action in shown)
+            switch.get_accessible().set_name(_(label))
+
+            def toggled(widget, _pspec, action=action):
+                prefs = ten_settings.load_win10_prefs()
+                self._win10_save({"desktop_icons": ten_settings.with_desktop_icon(
+                    prefs, action, bool(widget.get_active()))})
+
+            switch.connect("notify::active", toggled)
+            self._meridian_row(card, label, switch)
         self._desktop_app_shortcuts_section(
             meridian_card=self._meridian_card("App shortcuts on Desktop"))
 

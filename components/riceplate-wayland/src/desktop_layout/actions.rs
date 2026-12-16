@@ -533,6 +533,11 @@ pub fn trash_paths_confirmed(paths: &[PathBuf]) -> Result<Child, ActionError> {
     Ok(prepare_trash_paths(paths)?.spawn()?.1)
 }
 
+/// Delete everything in the Trash. Only after the user confirmed the dialog.
+pub fn empty_trash_confirmed() -> Result<Child, ActionError> {
+    Ok(Command::new("gio").args(["trash", "--empty"]).spawn()?)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Properties {
     pub name: OsString,

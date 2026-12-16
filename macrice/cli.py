@@ -122,6 +122,7 @@ def parser() -> argparse.ArgumentParser:
                     "appearance", "taskbar", "region", "users", "updates", "printers",
                     "help", "wifi", "sound", "focus", "wallpaper", "battery",
                     "lockscreen", "fingerprint", "keyboard", "trackpad", "dock", "about", "colors",
+                    "desktopicons",
                     "defaults", "home"),
                     help="Open one real RiceSpice settings page")
     de.add_argument("--luna", action="store_true",

@@ -656,9 +656,8 @@ fn paint_icon(canvas: &mut [u8], size: (u32, u32), (x, y, edge): (u32, u32, u32)
         blit(canvas, size, rect, &icon.rgba, icon.size);
         return;
     }
-    let inset = (edge - app_icons::SIZE) / 2;
-    let icon = app_icons::generic();
-    app_icons::blit(canvas, size.0, x + inset, y + inset, &icon);
+    use crate::desktop_art::{self, Set};
+    desktop_art::paint_icon(canvas, size, Set::Ten, "app", (x, y, edge));
 }
 
 /// Original 16 px line glyphs, in `RAIL` order.
@@ -669,67 +668,72 @@ fn paint_rail_glyph(
     index: usize,
     ink: u32,
 ) {
-    let parts: &[(u32, u32, u32, u32)] = match index {
+    use crate::meridian_glyphs::{paint, Shape};
+    use std::f32::consts::{FRAC_PI_2, PI};
+    const LINE: f32 = 1.2;
+    let at = |dx: f32, dy: f32| (x as f32 + dx, y as f32 + dy);
+    let seg = |a: (f32, f32), b: (f32, f32)| Shape::Seg {
+        a: at(a.0, a.1),
+        b: at(b.0, b.1),
+        w: LINE,
+    };
+    let frame = |c: (f32, f32), half: (f32, f32), r: f32| Shape::RRectLine {
+        c: at(c.0, c.1),
+        half,
+        r,
+        w: LINE,
+    };
+    let disc = |c: (f32, f32), r: f32| Shape::Disc { c: at(c.0, c.1), r };
+    let shapes = match index {
         // Person.
-        0 => &[
-            (5, 0, 6, 1),
-            (4, 1, 1, 5),
-            (11, 1, 1, 5),
-            (5, 6, 6, 1),
-            (3, 9, 10, 1),
-            (2, 10, 1, 5),
-            (13, 10, 1, 5),
-            (2, 15, 12, 1),
+        0 => vec![
+            frame((8.0, 4.2), (3.4, 3.4), 3.4),
+            Shape::Arc {
+                c: at(8.0, 15.4),
+                r: 6.2,
+                a0: PI,
+                a1: 2.0 * PI,
+                w: LINE,
+            },
         ],
         // Sheet with text lines.
-        1 => &[
-            (2, 0, 12, 1),
-            (2, 15, 12, 1),
-            (2, 0, 1, 16),
-            (13, 0, 1, 16),
-            (5, 4, 6, 1),
-            (5, 7, 6, 1),
-            (5, 10, 4, 1),
+        1 => vec![
+            frame((8.0, 8.0), (5.5, 7.4), 0.6),
+            seg((5.5, 5.0), (10.5, 5.0)),
+            seg((5.5, 8.0), (10.5, 8.0)),
+            seg((5.5, 11.0), (8.5, 11.0)),
         ],
         // Framed landscape.
-        2 => &[
-            (0, 2, 16, 1),
-            (0, 13, 16, 1),
-            (0, 2, 1, 12),
-            (15, 2, 1, 12),
-            (11, 5, 2, 2),
-            (2, 10, 12, 1),
-            (4, 8, 4, 2),
-            (5, 7, 2, 1),
+        2 => vec![
+            frame((8.0, 8.0), (7.4, 5.6), 0.6),
+            disc((11.4, 5.8), 1.2),
+            seg((1.4, 11.6), (5.4, 7.4)),
+            seg((5.4, 7.4), (9.4, 11.6)),
+            seg((8.4, 10.4), (10.4, 8.8)),
+            seg((10.4, 8.8), (14.0, 11.8)),
         ],
         // Three sliders.
-        3 => &[
-            (0, 3, 16, 1),
-            (0, 8, 16, 1),
-            (0, 13, 16, 1),
-            (3, 1, 3, 5),
-            (10, 6, 3, 5),
-            (5, 11, 3, 5),
+        3 => vec![
+            seg((0.8, 3.0), (15.2, 3.0)),
+            seg((0.8, 8.0), (15.2, 8.0)),
+            seg((0.8, 13.0), (15.2, 13.0)),
+            disc((4.6, 3.0), 2.0),
+            disc((11.2, 8.0), 2.0),
+            disc((6.6, 13.0), 2.0),
         ],
         // Power.
-        _ => &[
-            (7, 0, 2, 7),
-            (4, 2, 2, 1),
-            (10, 2, 2, 1),
-            (2, 4, 1, 7),
-            (3, 3, 1, 2),
-            (12, 3, 1, 2),
-            (13, 4, 1, 7),
-            (3, 11, 1, 2),
-            (12, 11, 1, 2),
-            (4, 13, 2, 1),
-            (10, 13, 2, 1),
-            (6, 14, 4, 1),
+        _ => vec![
+            Shape::Arc {
+                c: at(8.0, 8.8),
+                r: 6.2,
+                a0: 0.65 - FRAC_PI_2,
+                a1: 3.0 * FRAC_PI_2 - 0.65,
+                w: LINE,
+            },
+            seg((8.0, 1.2), (8.0, 7.6)),
         ],
     };
-    for &(dx, dy, rw, rh) in parts {
-        raster::fill_rect(canvas, w, h, x + dx, y + dy, rw, rh, ink);
-    }
+    paint(canvas, w, h, &shapes, ink, 1.0);
 }
 
 #[cfg(test)]

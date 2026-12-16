@@ -47,6 +47,8 @@ def test_malformed_accent_falls_back_to_the_default():
 def test_shortcut_list_names_every_keybind_in_german():
     rows = ten_hotkeys.shortcut_list()
     assert len(rows) == len(ten_hotkeys.WIN10_KEYBINDS)
+    assert ("W-r", "Execute", "riceplate-native --desktop-command run", False) \
+        in ten_hotkeys.WIN10_KEYBINDS
     assert ("Open Settings", "Win + I") in rows
     for label, _keys in rows:
         assert ui_catalog.translate(label, "de") != label
@@ -85,7 +87,8 @@ def test_window_navigates_home_category_search_and_saves_toggles(gtk):
         assert not window._win10_nav_scroll.get_visible()
         window.show_page("colors")
         assert window._win10_nav_scroll.get_visible()
-        assert _visible_pages(window) == ["wallpaper", "colors", "lockscreen", "appearance", "taskbar"]
+        assert _visible_pages(window) == [
+            "wallpaper", "colors", "desktopicons", "lockscreen", "appearance", "taskbar"]
         window._win10_choose_accent("#10893e")
         assert ten_settings.load_win10_prefs()["accent"] == "#10893e"
         window._win10_nav_search.set_text("printer")

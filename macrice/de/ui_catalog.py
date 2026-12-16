@@ -160,6 +160,15 @@ GERMAN: dict[str, str] = {
         "Benutzerdefinierte Farbe",
     "selected":
         "ausgewählt",
+    "Run a program or open a path": "Programm ausführen oder Pfad öffnen",
+    "Desktop icon settings": "Desktopsymboleinstellungen",
+    "Desktop icons": "Desktopsymbole",
+    "Shortcuts and files on the desktop": "Verknüpfungen und Dateien auf dem Desktop",
+    "Show desktop icons": "Desktopsymbole anzeigen",
+    "User's Files": "Dateien des Benutzers",
+    "This PC": "Dieser PC",
+    "When off, shortcuts and files on the desktop are hidden.":
+        "Wenn ausgeschaltet, sind Verknüpfungen und Dateien auf dem Desktop ausgeblendet.",
     "Show the search box":
         "Suchfeld anzeigen",
     "When off, the taskbar shows a search icon.":

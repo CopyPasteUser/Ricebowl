@@ -210,14 +210,14 @@
     "wallpaper": "ten-midnight",
     "icons": [
       {
-        "label": "This PC",
-        "action": "computer",
+        "label": "Recycle Bin",
+        "action": "trash",
         "x": 24,
         "y": 88
       },
       {
-        "label": "Documents",
-        "action": "documents",
+        "label": "This PC",
+        "action": "computer",
         "x": 24,
         "y": 192
       },
@@ -226,6 +226,12 @@
         "action": "network",
         "x": 24,
         "y": 296
+      },
+      {
+        "label": "Documents",
+        "action": "documents",
+        "x": 24,
+        "y": 400
       }
     ]
   },

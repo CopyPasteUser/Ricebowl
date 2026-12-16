@@ -1,7 +1,7 @@
 //! Windows 10 flat taskbar layout, preferences, and hit-testing.
 
 use crate::installed_apps::{self, App};
-use crate::recipe::{Feature, PanelStyle, Widget};
+use crate::recipe::{DesktopIcon, Feature, PanelStyle, Widget};
 use crate::task_groups::TaskGroup;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -28,6 +28,10 @@ pub struct Win10Prefs {
     pub accent: String,
     pub search_bar_mode: bool,
     pub taskbar_labels: bool,
+    /// "Show desktop icons" in the menu of the desktop.
+    pub show_desktop_icons: bool,
+    /// Actions of the shortcuts on the desktop (This PC, Recycle Bin, ...).
+    pub desktop_icons: Vec<String>,
     pub pinned_apps: Vec<String>,
     pub tiles: Vec<Win10Tile>,
     #[serde(flatten)]
@@ -41,6 +45,10 @@ impl Default for Win10Prefs {
             accent: DEFAULT_ACCENT.to_string(),
             search_bar_mode: false,
             taskbar_labels: false,
+            show_desktop_icons: true,
+            desktop_icons: ["trash", "computer", "files", "network"]
+                .map(str::to_owned)
+                .to_vec(),
             pinned_apps: vec![
                 "ricefield".to_string(),
                 "waterfox".to_string(),
@@ -51,6 +59,46 @@ impl Default for Win10Prefs {
             other: serde_json::Map::new(),
         }
     }
+}
+
+/// What the desktop shows; `shown` false hides files and shortcuts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DesktopIcons {
+    pub shown: bool,
+    pub shortcuts: Vec<String>,
+}
+
+impl Default for DesktopIcons {
+    fn default() -> Self {
+        Self {
+            shown: true,
+            shortcuts: Vec::new(),
+        }
+    }
+}
+
+impl DesktopIcons {
+    pub fn shows(&self, action: &str) -> bool {
+        self.shown && self.shortcuts.iter().any(|shortcut| shortcut == action)
+    }
+}
+
+/// The folder of the user is named after the account, as on Windows, so it
+/// cannot come from the recipe.
+pub fn add_user_folder(icons: &mut Vec<DesktopIcon>) {
+    if icons.iter().any(|icon| icon.action == "files") {
+        return;
+    }
+    let label = std::env::var("USER")
+        .ok()
+        .filter(|name| !name.is_empty() && !name.chars().any(char::is_control))
+        .unwrap_or_else(|| crate::ui_language::t("Home Folder").to_owned());
+    icons.push(DesktopIcon {
+        label,
+        action: "files".to_owned(),
+        x: 24,
+        y: 712,
+    });
 }
 
 pub fn default_win10_tiles() -> Vec<Win10Tile> {
@@ -108,23 +156,20 @@ pub const APP_ICON: u32 = 24;
 
 /// The Start mark: RiceBowl's own bowl of rice, centred at `middle`.
 pub fn paint_start(canvas: &mut [u8], (w, h): (u32, u32), middle: u32, ink: u32) {
-    // Rows of the mark from the top: inset from the 18 px edge and height.
-    const ROWS: [(u32, u32); 9] = [
-        (6, 1),
-        (4, 1),
-        (3, 2),
-        (9, 1), // gap between rice and bowl
-        (0, 3),
-        (1, 2),
-        (2, 2),
-        (4, 1),
-        (6, 2),
-    ];
-    let (left, mut y) = (middle.saturating_sub(9), (h / 2).saturating_sub(8));
-    for (inset, rows) in ROWS {
-        crate::raster::fill_rect(canvas, w, h, left + inset, y, 18 - 2 * inset, rows, ink);
-        y += rows;
-    }
+    use crate::meridian_glyphs::{paint, Shape};
+    let (cx, cy) = (middle as f32, (h / 2) as f32);
+    // Half an ellipse of rice, a gap, and the round bowl.
+    let rice = (0..=24)
+        .map(|step| {
+            let angle = std::f32::consts::PI * (1.0 + step as f32 / 24.0);
+            (cx + 6.6 * angle.cos(), cy - 3.6 + 4.6 * angle.sin())
+        })
+        .collect();
+    let bowl = Shape::HalfDisc {
+        c: (cx, cy - 2.2),
+        r: 8.8,
+    };
+    paint(canvas, w, h, &[Shape::Poly(rice), bowl], ink, 1.0);
 }
 
 /// The Start button is as wide as a task button.
@@ -156,6 +201,13 @@ impl Win10Prefs {
 
     pub fn accent_argb(&self) -> u32 {
         parse_accent(&self.accent).unwrap_or(0xff00_78d7)
+    }
+
+    pub fn desktop(&self) -> DesktopIcons {
+        DesktopIcons {
+            shown: self.show_desktop_icons,
+            shortcuts: self.desktop_icons.clone(),
+        }
     }
 
     fn default_path() -> Option<std::path::PathBuf> {

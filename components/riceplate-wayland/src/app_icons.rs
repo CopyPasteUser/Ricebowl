@@ -739,7 +739,7 @@ fn decode_png(path: &Path) -> Option<(Vec<u8>, usize)> {
     decode_png_bytes(&bytes)
 }
 
-fn decode_png_bytes(bytes: &[u8]) -> Option<(Vec<u8>, usize)> {
+pub(crate) fn decode_png_bytes(bytes: &[u8]) -> Option<(Vec<u8>, usize)> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().ok()?;
@@ -777,7 +777,7 @@ fn decode_png_bytes(bytes: &[u8]) -> Option<(Vec<u8>, usize)> {
 }
 
 /// Alpha-weighted area average to `s` x `s` (nearest when upscaling).
-fn downscale(rgba: &[u8], n: usize, s: usize) -> Vec<u8> {
+pub(crate) fn downscale(rgba: &[u8], n: usize, s: usize) -> Vec<u8> {
     let mut out = vec![0_u8; s * s * 4];
     for oy in 0..s {
         for ox in 0..s {

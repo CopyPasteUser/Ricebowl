@@ -31,6 +31,7 @@ mod calendar;
 mod child_lifetime;
 mod color_scheme;
 mod control_feedback;
+mod desktop_art;
 mod desktop_context;
 mod desktop_file_menu;
 mod desktop_layout;
@@ -107,6 +108,7 @@ mod task_groups;
 mod task_menu;
 mod task_navigation;
 mod task_preview;
+mod ten_menu;
 mod text_render;
 mod touch_input;
 mod tray;
@@ -1087,6 +1089,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
     }
+    let win10_desktop = if recipe.has(Feature::Win10Taskbar) {
+        if full_session {
+            win10_taskbar::add_user_folder(&mut recipe.desktop_icons);
+        }
+        win10_taskbar::Win10Prefs::load_default().desktop()
+    } else {
+        win10_taskbar::DesktopIcons::default()
+    };
     let meridian_icon_prefs = if (recipe.has(Feature::MeridianDesktop)
         || recipe.has(Feature::DesktopXpIcons)
         || recipe.has(Feature::Win10Taskbar))
@@ -1564,6 +1574,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         notif_drawer_focused: false,
         meridian_desktop_menu: None,
         meridian_desktop_menu_focused: false,
+        desktop_hover: None,
+        win10_desktop,
+        bin_was_full: None,
         meridian_info_sheet: None,
         meridian_info_sheet_focused: false,
         meridian_drives: Vec::new(),
@@ -2280,6 +2293,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.reload_meridian_appearance(&qh);
             if app.recipe.has(Feature::Win10Taskbar) {
                 let prefs = win10_taskbar::Win10Prefs::load_default();
+                let desktop = prefs.desktop();
+                if desktop != app.win10_desktop {
+                    app.win10_desktop = desktop;
+                    app.reflow_icons();
+                    app.reflow_file_layers();
+                }
                 let frames = prefs.frame_colours();
                 if std::mem::replace(&mut win10_frames, frames.clone()) != frames {
                     // labwc draws the window frames, so they follow the saved
@@ -3413,6 +3432,11 @@ struct RicePlate {
     notif_drawer_focused: bool,
     meridian_desktop_menu: Option<MeridianDesktopMenuLayer>,
     meridian_desktop_menu_focused: bool,
+    /// Desktop icon surface under the pointer (Windows 10 hover).
+    desktop_hover: Option<wl_surface::WlSurface>,
+    /// Which icons the Windows 10 desktop shows; everything elsewhere.
+    win10_desktop: win10_taskbar::DesktopIcons,
+    bin_was_full: Option<bool>,
     meridian_info_sheet: Option<MeridianInfoSheetLayer>,
     meridian_info_sheet_focused: bool,
     meridian_drives: Vec<meridian_desktop::MountedDrive>,
@@ -3974,7 +3998,9 @@ impl RicePlate {
     }
 
     fn desktop_uses_grid(&self) -> bool {
-        self.recipe.has(Feature::DesktopXpIcons) || self.recipe.has(Feature::MeridianDesktop)
+        self.recipe.has(Feature::DesktopXpIcons)
+            || self.recipe.has(Feature::MeridianDesktop)
+            || self.recipe.has(Feature::Win10Taskbar)
     }
 
     fn desktop_usable_size(&self, size: (u32, u32)) -> (u32, u32) {
@@ -4569,7 +4595,8 @@ impl RicePlate {
     /// asks for the normal Move to Trash confirmation: trashing stays an
     /// explicit, separate user decision.
     fn trash_shortcut_under_drag(&self, drag: &FileIconDrag, pointer: (f64, f64)) -> bool {
-        if !self.recipe.has(Feature::MeridianDesktop)
+        let mirrored = self.recipe.has(Feature::MeridianDesktop);
+        if !(mirrored || self.recipe.has(Feature::Win10Taskbar))
             || !pointer.0.is_finite()
             || !pointer.1.is_finite()
         {
@@ -4589,7 +4616,13 @@ impl RicePlate {
         ) else {
             return false;
         };
-        let left_of = |x: u32| width.saturating_sub(x).saturating_sub(recipe::ICON_WIDTH);
+        let left_of = |x: u32| {
+            if mirrored {
+                width.saturating_sub(x).saturating_sub(recipe::ICON_WIDTH)
+            } else {
+                x
+            }
+        };
         let point = (
             f64::from(left_of(current.0)) + pointer.0,
             f64::from(current.1) + pointer.1,
@@ -4926,6 +4959,7 @@ impl RicePlate {
                 .iter()
                 .position(|e| e.key == layer.entry.key)
                 .and_then(|i| placements.get(i).copied().flatten());
+            let placement = placement.filter(|_| self.win10_desktop.shown);
             let right_aligned = self.recipe.has(Feature::MeridianDesktop);
             let layer = &mut self.file_layers[index];
             if placement == layer.placed {
@@ -5006,12 +5040,16 @@ impl RicePlate {
             }
         };
         raster::with_paint_scale(plan.scale120, || {
-            paint_file_icon(
-                canvas,
-                &layer.entry,
-                &self.recipe,
-                self.file_selection.contains(&layer.entry.key),
-            )
+            let selected = self.file_selection.contains(&layer.entry.key);
+            let look = desktop_art::Look {
+                selected,
+                hovered: self.desktop_hover.as_ref() == Some(layer.surface.wl_surface()),
+            };
+            if !desktop_art::paint_file(canvas, &layer.entry, look, &self.recipe, |canvas| {
+                paint_launcher_icon(canvas, width, &layer.entry)
+            }) {
+                paint_file_icon(canvas, &layer.entry, &self.recipe, selected);
+            }
         });
         let surface = layer.surface.wl_surface();
         self.surface_scales.apply(surface, (width, height), plan);
@@ -5133,6 +5171,9 @@ impl RicePlate {
         );
         if let Some(failure) = failed.last() {
             self.show_failure(*failure);
+        }
+        if !self.trash_in_flight() {
+            self.refresh_bin_icon();
         }
     }
 
@@ -6321,7 +6362,7 @@ impl RicePlate {
     }
 
     fn open_file_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
-        if self.recipe.has(Feature::MeridianDesktop) {
+        if desktop_art::set(&self.recipe).is_some() {
             if let Some(icon) = self.file_layers.get(index) {
                 if let Some((rx, ry)) = icon.placed {
                     let output = shortcut_focus::resolved_output(
@@ -6334,10 +6375,12 @@ impl RicePlate {
                         .as_ref()
                         .and_then(|o| self.logical_output_size(o))
                         .unwrap_or((self.width.max(1024), 768));
-                    let sx = screen
-                        .0
-                        .saturating_sub(rx + recipe::ICON_WIDTH)
-                        .saturating_add(pointer.0 as u32);
+                    let left = if self.recipe.has(Feature::MeridianDesktop) {
+                        screen.0.saturating_sub(rx + recipe::ICON_WIDTH)
+                    } else {
+                        rx
+                    };
+                    let sx = left.saturating_add(pointer.0 as u32);
                     let sy = ry.saturating_add(pointer.1 as u32);
                     self.open_meridian_desktop_menu(
                         meridian_desktop::MenuTarget::File(index),
@@ -9103,11 +9146,11 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_desktop::paint_drive_icon(
                 canvas,
-                width,
-                height,
                 &dl.drive.label,
-                dl.selected,
-                dl.hovered,
+                desktop_art::Look {
+                    selected: dl.selected,
+                    hovered: dl.hovered,
+                },
                 &self.recipe,
             );
         });
@@ -9133,9 +9176,26 @@ impl RicePlate {
         self.close_meridian_desktop_menu();
         self.close_meridian_info_sheet();
         let allow_new_folder = std::env::var("RICEBOWL_DE_NESTED").as_deref() != Ok("1");
-        let state = meridian_desktop::MeridianDesktopMenuState::new(target, allow_new_folder);
-        let menu_w = meridian_desktop::MENU_WIDTH;
-        let menu_h = state.height();
+        let mut state = meridian_desktop::MeridianDesktopMenuState::new(target, allow_new_folder);
+        if self.recipe.has(Feature::Win10Taskbar) {
+            let bin = match target {
+                meridian_desktop::MenuTarget::Shortcut(index) => self
+                    .icon_layers
+                    .get(index)
+                    .map(|icon| &self.recipe.desktop_icons[icon.recipe_index].action)
+                    .filter(|action| *action == "trash")
+                    .map(|_| trash_has_items()),
+                _ => None,
+            };
+            state.ten = Some(ten_menu::Menu::new(
+                target,
+                ten_menu::Facts {
+                    can_create: allow_new_folder,
+                    icons_shown: self.win10_desktop.shown,
+                    bin,
+                },
+            ));
+        }
         let out = output
             .or_else(|| self.primary_output.clone())
             .or_else(|| self.outputs.outputs().next());
@@ -9144,8 +9204,18 @@ impl RicePlate {
             .and_then(|o| self.logical_output_size(o))
             .unwrap_or((self.width.max(1024), 768));
         let top_min = meridian_menubar::BAR_HEIGHT + 4;
-        let x = (pointer.0.max(0.0) as u32).min(sw.saturating_sub(menu_w + 8));
-        let y = (pointer.1.max(f64::from(top_min)) as u32).min(sh.saturating_sub(menu_h + 8));
+        let (x, y) = if let Some(menu) = state.ten.as_mut() {
+            let panel = self.recipe.height;
+            let top = if self.recipe.top { panel } else { 0 };
+            menu.place(pointer, (0, top, sw, sh.saturating_sub(panel)))
+        } else {
+            let (menu_w, menu_h) = state.size();
+            (
+                (pointer.0.max(0.0) as u32).min(sw.saturating_sub(menu_w + 8)),
+                (pointer.1.max(f64::from(top_min)) as u32).min(sh.saturating_sub(menu_h + 8)),
+            )
+        };
+        let (menu_w, menu_h) = state.size();
         let surface = self.layer_shell.create_layer_surface(
             qh,
             self.compositor.create_surface(qh),
@@ -9173,6 +9243,70 @@ impl RicePlate {
         self.meridian_desktop_menu_focused = false;
     }
 
+    fn press_ten_menu_key(&mut self, key: Keysym, qh: &QueueHandle<Self>) {
+        let Some(menu) = self
+            .meridian_desktop_menu
+            .as_mut()
+            .and_then(|layer| layer.state.ten.as_mut())
+        else {
+            return;
+        };
+        match key {
+            Keysym::Up => menu.key(ten_menu::Key::Up),
+            Keysym::Down => menu.key(ten_menu::Key::Down),
+            Keysym::Left => menu.key(ten_menu::Key::Left),
+            Keysym::Right => menu.key(ten_menu::Key::Right),
+            Keysym::Escape => {
+                if !menu.escape() {
+                    self.close_meridian_desktop_menu();
+                    return;
+                }
+            }
+            Keysym::Return | Keysym::KP_Enter | Keysym::space => {
+                if let Some(item) = menu.activate() {
+                    self.invoke_meridian_desktop_menu_item(item, qh);
+                    return;
+                }
+            }
+            _ => return,
+        }
+        self.redraw_meridian_desktop_menu();
+    }
+
+    /// Pointer over or on the Windows 10 desktop menu.
+    fn point_at_ten_menu(&mut self, event: &PointerEvent, qh: &QueueHandle<Self>) {
+        let Some(menu) = self
+            .meridian_desktop_menu
+            .as_mut()
+            .and_then(|layer| layer.state.ten.as_mut())
+        else {
+            return;
+        };
+        let hit = menu.hit(event.position.0, event.position.1);
+        match event.kind {
+            PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                if menu.hover(hit) {
+                    self.redraw_meridian_desktop_menu();
+                }
+            }
+            PointerEventKind::Leave { .. } => {
+                if menu.hover(None) {
+                    self.redraw_meridian_desktop_menu();
+                }
+            }
+            PointerEventKind::Press {
+                button: BTN_LEFT, ..
+            } if hit.is_some() => {
+                menu.hover(hit);
+                match menu.activate() {
+                    Some(item) => self.invoke_meridian_desktop_menu_item(item, qh),
+                    None => self.redraw_meridian_desktop_menu(),
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn close_meridian_desktop_menu(&mut self) {
         self.meridian_desktop_menu = None;
         self.meridian_desktop_menu_focused = false;
@@ -9185,9 +9319,17 @@ impl RicePlate {
         if !menu.configured {
             return;
         }
-        let width = meridian_desktop::MENU_WIDTH;
-        let height = menu.state.height();
+        let (width, height) = menu.state.size();
         let surface = menu.surface.wl_surface();
+        if let Some(ten) = menu.state.ten.as_ref() {
+            // Only the visible columns take the pointer, not the empty corner.
+            if let Ok(region) = Region::new(&self.compositor) {
+                for (x, y, w, h) in ten.input_rects() {
+                    region.add(x as i32, y as i32, w as i32, h as i32);
+                }
+                surface.set_input_region(Some(region.wl_region()));
+            }
+        }
         let plan = self.surface_scales.prepare(surface, (width, height));
         let Some(pool) = menu.pool.as_mut() else {
             return;
@@ -9200,8 +9342,9 @@ impl RicePlate {
         ) else {
             return;
         };
-        raster::with_paint_scale(plan.scale120, || {
-            meridian_desktop::paint_menu(canvas, &menu.state, &self.recipe);
+        raster::with_paint_scale(plan.scale120, || match menu.state.ten.as_ref() {
+            Some(ten) => ten.paint(canvas, &self.recipe),
+            None => meridian_desktop::paint_menu(canvas, &menu.state, &self.recipe),
         });
         anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
@@ -9298,6 +9441,35 @@ impl RicePlate {
         };
         use meridian_desktop::{InfoSheetState, MenuItem, MenuTarget};
         match (target, item) {
+            (_, MenuItem::ToggleDesktopIcons) => self.edit_win10_prefs(|prefs| {
+                prefs.show_desktop_icons = !prefs.show_desktop_icons;
+            }),
+            (_, MenuItem::DesktopIconSettings) => self.launch_luna_settings("desktopicons"),
+            (_, MenuItem::DisplaySettings) => self.launch_luna_settings("displays"),
+            (_, MenuItem::Refresh) => {
+                self.handle_luna_desktop_request(luna_desktop_ipc::Request::Refresh, qh);
+                self.refresh_file_desktop(qh);
+                for index in 0..self.file_layers.len() {
+                    self.redraw_file_icon(index);
+                }
+            }
+            (_, MenuItem::NewTextDocument) => {
+                self.handle_luna_desktop_request(luna_desktop_ipc::Request::NewTextDocument, qh);
+            }
+            (MenuTarget::EmptyDesktop, MenuItem::NewFolder)
+                if self.recipe.has(Feature::Win10Taskbar) =>
+            {
+                self.handle_luna_desktop_request(luna_desktop_ipc::Request::NewFolder, qh);
+            }
+            (MenuTarget::EmptyDesktop, MenuItem::ChangeDesktopBackground)
+                if self.recipe.has(Feature::Win10Taskbar) =>
+            {
+                self.launch_luna_settings("wallpaper");
+            }
+            (_, MenuItem::EmptyTrash) => {
+                self.close_desktop_keyboard_focus();
+                self.open_luna_dialog(luna_dialog::Kind::EmptyBin, qh);
+            }
             (MenuTarget::EmptyDesktop, MenuItem::NewFolder) => {
                 if std::env::var("RICEBOWL_DE_NESTED").as_deref() != Ok("1") {
                     match luna_desktop_ipc::new_folder() {
@@ -9326,36 +9498,10 @@ impl RicePlate {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Type, qh);
             }
             (MenuTarget::EmptyDesktop, MenuItem::SortByDateModified) => {
-                let base = self.file_desktop.clone();
-                self.file_layers.sort_by(|a, b| {
-                    let ma = base
-                        .as_ref()
-                        .and_then(|d| std::fs::metadata(d.join(&a.entry.key.name)).ok())
-                        .and_then(|m| m.modified().ok());
-                    let mb = base
-                        .as_ref()
-                        .and_then(|d| std::fs::metadata(d.join(&b.entry.key.name)).ok())
-                        .and_then(|m| m.modified().ok());
-                    mb.cmp(&ma)
-                        .then_with(|| a.entry.key.name.cmp(&b.entry.key.name))
-                });
-                self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
+                self.arrange_desktop_icons(desktop_context::ArrangeBy::Modified, qh);
             }
             (MenuTarget::EmptyDesktop, MenuItem::SortBySize) => {
-                let base = self.file_desktop.clone();
-                self.file_layers.sort_by(|a, b| {
-                    let sa = base
-                        .as_ref()
-                        .and_then(|d| std::fs::metadata(d.join(&a.entry.key.name)).ok())
-                        .map_or(0, |m| m.len());
-                    let sb = base
-                        .as_ref()
-                        .and_then(|d| std::fs::metadata(d.join(&b.entry.key.name)).ok())
-                        .map_or(0, |m| m.len());
-                    sb.cmp(&sa)
-                        .then_with(|| a.entry.key.name.cmp(&b.entry.key.name))
-                });
-                self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
+                self.arrange_desktop_icons(desktop_context::ArrangeBy::Size, qh);
             }
             (MenuTarget::EmptyDesktop, MenuItem::CleanUp) => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
@@ -10195,7 +10341,7 @@ impl RicePlate {
             }
             return;
         }
-        if !self.recipe.has(Feature::DialogsXpSession) {
+        if !self.recipe.has(Feature::DialogsXpSession) && !self.recipe.has(Feature::Win10Taskbar) {
             return;
         }
         if std::env::var("RICEBOWL_DE_TRACE_SHORTCUTS").as_deref() == Ok("1") {
@@ -10847,7 +10993,9 @@ impl RicePlate {
         }
         if matches!(
             kind,
-            luna_dialog::Kind::FileRename | luna_dialog::Kind::FileTrash
+            luna_dialog::Kind::FileRename
+                | luna_dialog::Kind::FileTrash
+                | luna_dialog::Kind::EmptyBin
         ) {
             // A trash helper is still running: a second confirmed operation
             // is refused (never queued or duplicated) and the dialog stays
@@ -10860,6 +11008,9 @@ impl RicePlate {
                 return;
             }
             let result = (|| {
+                if kind == luna_dialog::Kind::EmptyBin {
+                    return desktop_layout::actions::empty_trash_confirmed().map(Some);
+                }
                 if kind == luna_dialog::Kind::FileTrash {
                     if let Some(paths) = self.drop_trash.as_ref() {
                         // Files dropped on the Recycle Bin: re-verified now,
@@ -11471,12 +11622,15 @@ impl RicePlate {
             });
         let requests = (0..count)
             .map(|slot| {
-                let shown = ((!self.recipe.has(Feature::MeridianDesktop)
-                    && !self.recipe.has(Feature::DesktopXpIcons))
-                    || meridian_desktop_icons::action_visible(
-                        &self.meridian_icon_prefs,
-                        &self.recipe.desktop_icons[slot].action,
-                    ))
+                let action = &self.recipe.desktop_icons[slot].action;
+                let wanted = if self.recipe.has(Feature::Win10Taskbar) {
+                    self.win10_desktop.shows(action)
+                } else {
+                    (!self.recipe.has(Feature::MeridianDesktop)
+                        && !self.recipe.has(Feature::DesktopXpIcons))
+                        || meridian_desktop_icons::action_visible(&self.meridian_icon_prefs, action)
+                };
+                let shown = wanted
                     && self.icon_outputs.visible_on(
                         slot,
                         name.as_deref(),
@@ -11719,7 +11873,7 @@ impl RicePlate {
         pointer: (f64, f64),
         qh: &QueueHandle<Self>,
     ) {
-        if self.recipe.has(Feature::MeridianDesktop) {
+        if desktop_art::set(&self.recipe).is_some() {
             let output = self
                 .desktop_canvases
                 .get(canvas)
@@ -11952,7 +12106,8 @@ impl RicePlate {
     }
 
     fn open_desktop_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
-        if self.recipe.has(Feature::MeridianDesktop) {
+        if desktop_art::set(&self.recipe).is_some() {
+            self.select_luna_icon(index);
             if let Some(icon) = self.icon_layers.get(index) {
                 if let Some((rx, ry)) = icon.placed {
                     let output = shortcut_focus::resolved_output(
@@ -11965,10 +12120,12 @@ impl RicePlate {
                         .as_ref()
                         .and_then(|o| self.logical_output_size(o))
                         .unwrap_or((self.width.max(1024), 768));
-                    let sx = screen
-                        .0
-                        .saturating_sub(rx + recipe::ICON_WIDTH)
-                        .saturating_add(pointer.0 as u32);
+                    let left = if self.recipe.has(Feature::MeridianDesktop) {
+                        screen.0.saturating_sub(rx + recipe::ICON_WIDTH)
+                    } else {
+                        rx
+                    };
+                    let sx = left.saturating_add(pointer.0 as u32);
                     let sy = ry.saturating_add(pointer.1 as u32);
                     self.open_meridian_desktop_menu(
                         meridian_desktop::MenuTarget::Shortcut(index),
@@ -13246,6 +13403,7 @@ impl RicePlate {
                     Some(ui_language::t("File name")),
                 ),
                 luna_dialog::Kind::FileTrash => (ui_language::t("Move to Recycle Bin"), None),
+                luna_dialog::Kind::EmptyBin => (ui_language::t("Empty Recycle Bin"), None),
                 luna_dialog::Kind::Help => (ui_language::t("Help and Support"), None),
                 luna_dialog::Kind::TurnOff => (ui_language::t("Turn Off Computer"), None),
                 luna_dialog::Kind::LogOff => (ui_language::t("Log Off"), None),
@@ -13751,7 +13909,21 @@ impl RicePlate {
                 ui_language::t("Desktop actions"),
                 None,
             );
-            for (index, (item, _enabled)) in menu.state.items.iter().enumerate() {
+            if let Some(ten) = menu.state.ten.as_ref() {
+                for (index, (place, row)) in ten.visible().into_iter().enumerate() {
+                    let id = 88_100 + index as u64;
+                    model.add(id, 88_000, AccessibleRole::MenuItem, row.label, None);
+                    if self.meridian_desktop_menu_focused && ten.focus == Some(place) {
+                        model.focus = id;
+                    }
+                }
+            }
+            let items = if menu.state.ten.is_some() {
+                &[][..]
+            } else {
+                &menu.state.items[..]
+            };
+            for (index, (item, _enabled)) in items.iter().enumerate() {
                 model.add(
                     88_100 + index as u64,
                     88_000,
@@ -13760,7 +13932,7 @@ impl RicePlate {
                     None,
                 );
             }
-            if self.meridian_desktop_menu_focused {
+            if self.meridian_desktop_menu_focused && menu.state.ten.is_none() {
                 model.focus = 88_100 + menu.state.selected as u64;
             }
         }
@@ -14575,8 +14747,7 @@ impl RicePlate {
             self.rubber_band = None;
         }
         for output in &outputs {
-            if (self.recipe.has(Feature::DesktopXpIcons)
-                || self.recipe.has(Feature::MeridianDesktop))
+            if self.desktop_uses_grid()
                 && !self
                     .desktop_canvases
                     .iter()
@@ -15518,7 +15689,12 @@ impl RicePlate {
             return;
         }
         if matches!(action, "run" | "help") {
-            // The schema permits these only in the themed columns profile.
+            // The schema permits these only in the themed columns profile;
+            // Windows 10 opens Run with Win+R.
+            if action == "run" && self.recipe.has(Feature::Win10Taskbar) {
+                self.open_luna_dialog(luna_dialog::Kind::Run, qh);
+                return;
+            }
             if self.recipe.menu.as_ref().is_some_and(|menu| {
                 menu.presentation == recipe::MenuPresentation::Columns && menu.palette.is_some()
             }) {
@@ -16555,11 +16731,24 @@ impl RicePlate {
                 .as_ref()
                 .and_then(|art| art.icons[which].as_ref())
         });
+        let hovered = self.desktop_hover.as_ref() == Some(surface);
         let focused = self.focused_icon == Some(index)
-            || (self.recipe.has(Feature::DesktopXpIcons)
+            || ((self.recipe.has(Feature::DesktopXpIcons)
+                || self.recipe.has(Feature::Win10Taskbar))
                 && self.desktop_selection.is_selected(index));
         raster::with_paint_scale(plan.scale120, || {
-            paint_icon(canvas, icon, &self.recipe, focused, icon_pixels)
+            if !desktop_art::paint_shortcut(
+                canvas,
+                icon,
+                desktop_art::Look {
+                    selected: focused,
+                    hovered,
+                },
+                icon.action == "trash" && trash_has_items(),
+                &self.recipe,
+            ) {
+                paint_icon(canvas, icon, &self.recipe, focused, icon_pixels)
+            }
         });
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -17312,7 +17501,7 @@ impl RicePlate {
 
     /// What is drawn, by recipe slot (primary output), for the smoke.
     fn trace_desktop_layout(&self) {
-        if self.recipe.has(Feature::DesktopXpIcons)
+        if self.desktop_uses_grid()
             && std::env::var("RICEBOWL_DE_TRACE_DESKTOP").as_deref() == Ok("1")
         {
             let icons: Vec<_> = self
@@ -22860,6 +23049,7 @@ fn luna_dialog_primary_label(kind: luna_dialog::Kind) -> &'static str {
         luna_dialog::Kind::Help => ui_language::t("Close"),
         luna_dialog::Kind::FileRename => ui_language::t("Rename"),
         luna_dialog::Kind::FileTrash => ui_language::t("Trash"),
+        luna_dialog::Kind::EmptyBin => ui_language::t("Empty"),
         luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff | luna_dialog::Kind::CloseApps => {
             ui_language::t("Cancel")
         }
@@ -23146,12 +23336,23 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
     use luna_dialog::Hit;
     let (w, h) = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
     let c = meridian_cards::palette(style);
+    // Windows 10 has square corners and speaks of deleting and a Recycle Bin.
+    let ten = style.has(Feature::Win10Taskbar);
+    let round = |radius: u32| if ten { 0 } else { radius };
+    let empty = state.kind == luna_dialog::Kind::EmptyBin;
     canvas.fill(0);
-    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 14, c.border);
-    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 13, c.surface);
-    let rename = state.kind == luna_dialog::Kind::FileRename;
-    let title = if rename {
+    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, round(14), c.border);
+    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, round(13), c.surface);
+    let run = state.kind == luna_dialog::Kind::Run;
+    let rename = run || state.kind == luna_dialog::Kind::FileRename;
+    let title = if run {
+        ui_language::t("Run")
+    } else if rename {
         ui_language::t("Rename")
+    } else if empty {
+        ui_language::t("Empty Recycle Bin")
+    } else if ten {
+        ui_language::t("Delete File")
     } else {
         ui_language::t("Move to Trash")
     };
@@ -23174,12 +23375,24 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
             h,
             118,
             62,
-            ui_language::t("Edit the file name below."),
+            if run {
+                ui_language::t("Type a program name, or a folder or document path,")
+            } else {
+                ui_language::t("Edit the file name below.")
+            },
             c.ink,
             style,
         );
-        raster::fill_rounded_rect(canvas, w, h, 118, 111, 306, 32, 7, c.border);
-        raster::fill_rounded_rect(canvas, w, h, 119, 112, 304, 30, 6, c.pill_bg);
+        if ten && !run {
+            draw_rice_text(canvas, w, h, 25, 121, ui_language::t("Name:"), c.ink, style);
+        }
+        if run {
+            let more = ui_language::t("and RiceBowl will open it for you.");
+            draw_rice_text(canvas, w, h, 118, 79, more, c.ink, style);
+            draw_rice_text(canvas, w, h, 25, 121, ui_language::t("Open:"), c.ink, style);
+        }
+        raster::fill_rounded_rect(canvas, w, h, 118, 111, 306, 32, round(7), c.border);
+        raster::fill_rounded_rect(canvas, w, h, 119, 112, 304, 30, round(6), c.pill_bg);
         let view = state.view(
             282,
             |value| luna_dialog_text_width(style, value),
@@ -23218,11 +23431,14 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
             fill_rect(canvas, w, h, 128 + a, 138, (b - a).max(1), 1, c.accent);
         }
         fill_rect(canvas, w, h, 128 + view.caret_x, 120, 2, 16, c.accent);
-        let notice = ui_language::t(
-            state
-                .notice
-                .unwrap_or("Rename stays within the Desktop; no overwrite."),
-        );
+        let reason = (state.hover == Some(Hit::Browse))
+            .then(|| state.browse_reason())
+            .flatten();
+        let notice = ui_language::t(state.notice.or(reason).unwrap_or(if run {
+            "Up/Down recalls earlier entries; no shell is used."
+        } else {
+            "Rename stays within the Desktop; no overwrite."
+        }));
         draw_rice_text(
             canvas,
             w,
@@ -23244,7 +23460,13 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
             h,
             25,
             62,
-            ui_language::t("Move this item to the Trash?"),
+            if empty {
+                ui_language::t("Permanently delete everything in the Recycle Bin?")
+            } else if ten {
+                ui_language::t("Move this file to the Recycle Bin?")
+            } else {
+                ui_language::t("Move this item to the Trash?")
+            },
             c.ink,
             style,
         );
@@ -23256,11 +23478,13 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
             h,
             25,
             136,
-            ui_language::t(
-                state
-                    .notice
-                    .unwrap_or("Gio manages Trash. Cancel leaves the item intact."),
-            ),
+            ui_language::t(state.notice.unwrap_or(if empty {
+                "Deleted items cannot be restored."
+            } else if ten {
+                "You can restore it from the Recycle Bin."
+            } else {
+                "Gio manages Trash. Cancel leaves the item intact."
+            })),
             if state.notice.is_some() {
                 0xffd9_382e
             } else {
@@ -23269,7 +23493,28 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
             style,
         );
     }
-    let primary = luna_dialog_primary_label(state.kind);
+    let primary = if ten && state.kind == luna_dialog::Kind::FileTrash {
+        ui_language::t("Delete")
+    } else {
+        luna_dialog_primary_label(state.kind)
+    };
+    if run {
+        let mut colours = c;
+        if state.browse_reason().is_some() {
+            colours.ink = c.muted;
+        }
+        meridian_cards::paint_meridian_dialog_btn(
+            canvas,
+            (w, h),
+            (luna_dialog::BROWSE_X as u32, 188, 78, 30),
+            ui_language::t("Browse..."),
+            style,
+            colours,
+            false,
+            state.hover == Some(Hit::Browse) && state.browse_reason().is_none(),
+            false,
+        );
+    }
     for (x, label, hit) in [
         (260u32, primary, Hit::Accept),
         (346u32, ui_language::t("Cancel"), Hit::Cancel),
@@ -23289,12 +23534,14 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
 }
 
 fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog::State) {
-    if style.has(Feature::MeridianMenubar)
-        && matches!(
-            state.kind,
-            luna_dialog::Kind::FileRename | luna_dialog::Kind::FileTrash
-        )
-    {
+    let flat = match state.kind {
+        luna_dialog::Kind::FileRename
+        | luna_dialog::Kind::FileTrash
+        | luna_dialog::Kind::EmptyBin => desktop_art::set(style).is_some(),
+        luna_dialog::Kind::Run => style.has(Feature::Win10Taskbar),
+        _ => false,
+    };
+    if flat {
         paint_meridian_file_dialog(canvas, style, state);
         return;
     }
@@ -23323,6 +23570,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
             luna_dialog::Kind::Help => ui_language::t("Help and Support"),
             luna_dialog::Kind::FileRename => ui_language::t("Rename File"),
             luna_dialog::Kind::FileTrash => ui_language::t("Move to Recycle Bin"),
+            luna_dialog::Kind::EmptyBin => ui_language::t("Empty Recycle Bin"),
             luna_dialog::Kind::TurnOff
             | luna_dialog::Kind::LogOff
             | luna_dialog::Kind::CloseApps => "",
@@ -23448,7 +23696,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 style,
             );
         }
-        luna_dialog::Kind::FileTrash => {
+        luna_dialog::Kind::FileTrash | luna_dialog::Kind::EmptyBin => {
             draw_rice_text(
                 canvas,
                 w,
@@ -25407,11 +25655,11 @@ impl LayerShellHandler for RicePlate {
             .as_ref()
             .is_some_and(|m| m.surface.wl_surface() == layer.wl_surface())
         {
-            let expected_h = self
+            let expected = self
                 .meridian_desktop_menu
                 .as_ref()
-                .map_or(0, |m| m.state.height());
-            if config.new_size != (meridian_desktop::MENU_WIDTH, expected_h) {
+                .map_or((0, 0), |m| m.state.size());
+            if config.new_size != expected {
                 self.close_meridian_desktop_menu();
                 return;
             }
@@ -25420,7 +25668,7 @@ impl LayerShellHandler for RicePlate {
                 .as_mut()
                 .expect("matched meridian desktop menu");
             if menu.pool.is_none() {
-                let bytes = (meridian_desktop::MENU_WIDTH * expected_h * 4 * 2) as usize;
+                let bytes = (expected.0 * expected.1 * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => menu.pool = Some(pool),
                     Err(_) => {
@@ -26836,6 +27084,15 @@ impl KeyboardHandler for RicePlate {
             }
             return;
         }
+        if self.meridian_desktop_menu_focused
+            && self
+                .meridian_desktop_menu
+                .as_ref()
+                .is_some_and(|menu| menu.state.ten.is_some())
+        {
+            self.press_ten_menu_key(event.keysym, qh);
+            return;
+        }
         if self.meridian_desktop_menu_focused {
             match event.keysym {
                 Keysym::Escape => self.close_meridian_desktop_menu(),
@@ -28058,10 +28315,78 @@ impl PointerHandler for RicePlate {
 }
 
 impl RicePlate {
+    /// Light up the desktop icon under the pointer (Windows 10 and Meridian).
+    fn track_desktop_hover(&mut self, event: &PointerEvent) {
+        if desktop_art::set(&self.recipe).is_none() {
+            return;
+        }
+        let entered = match event.kind {
+            PointerEventKind::Enter { .. } => true,
+            PointerEventKind::Leave { .. } => false,
+            _ => return,
+        };
+        let is_icon = |surface: &wl_surface::WlSurface| {
+            self.icon_layers
+                .iter()
+                .any(|icon| icon.surface.wl_surface() == surface)
+                || self
+                    .file_layers
+                    .iter()
+                    .any(|file| file.surface.wl_surface() == surface)
+        };
+        let next = (entered && is_icon(&event.surface)).then(|| event.surface.clone());
+        if !entered && self.desktop_hover.as_ref() != Some(&event.surface) {
+            return;
+        }
+        let before = std::mem::replace(&mut self.desktop_hover, next.clone());
+        if before == next {
+            return;
+        }
+        for surface in [before, next].into_iter().flatten() {
+            self.redraw_desktop_item(&surface);
+        }
+        self.refresh_bin_icon();
+    }
+
+    fn redraw_desktop_item(&mut self, surface: &wl_surface::WlSurface) {
+        if let Some(index) = self
+            .icon_layers
+            .iter()
+            .position(|icon| icon.surface.wl_surface() == surface)
+        {
+            self.redraw_icon(index);
+        } else if let Some(index) = self
+            .file_layers
+            .iter()
+            .position(|file| file.surface.wl_surface() == surface)
+        {
+            self.redraw_file_icon(index);
+        }
+    }
+
+    /// Repaint the Recycle Bin / Trash when it became empty or got items.
+    /// Checked on real events only (pointer, finished `gio trash`), no polling.
+    fn refresh_bin_icon(&mut self) {
+        if desktop_art::set(&self.recipe).is_none() {
+            return;
+        }
+        let full = trash_has_items();
+        if self.bin_was_full.replace(full) == Some(full) {
+            return;
+        }
+        for index in 0..self.icon_layers.len() {
+            let slot = self.icon_layers[index].recipe_index;
+            if self.recipe.desktop_icons[slot].action == "trash" {
+                self.redraw_icon(index);
+            }
+        }
+    }
+
     /// Shared by the real pointer and by touch gestures, which are folded
     /// into the same pointer-equivalent events (P1-8).
     fn handle_pointer_events(&mut self, qh: &QueueHandle<Self>, events: &[PointerEvent]) {
         for event in events {
+            self.track_desktop_hover(event);
             // S1.5: a Leave swallowed during the reveal grace would leave the auto-hide Dock
             // up forever; any pointer event on another surface proves the pointer left it.
             if let Some(dock) = self.meridian_dock_bar_index() {
@@ -28801,6 +29126,14 @@ impl RicePlate {
                 .as_ref()
                 .is_some_and(|m| m.surface.wl_surface() == &event.surface)
             {
+                if self
+                    .meridian_desktop_menu
+                    .as_ref()
+                    .is_some_and(|menu| menu.state.ten.is_some())
+                {
+                    self.point_at_ten_menu(event, qh);
+                    continue;
+                }
                 let hit = self
                     .meridian_desktop_menu
                     .as_ref()
@@ -30013,10 +30346,7 @@ impl RicePlate {
                                                             f64::from(left) + drag.anchor.0,
                                                             f64::from(drag.hover.1) + drag.anchor.1,
                                                         )
-                                                    } else if self
-                                                        .recipe
-                                                        .has(Feature::DesktopXpIcons)
-                                                    {
+                                                    } else if self.desktop_uses_grid() {
                                                         (
                                                             f64::from(drag.hover.0) + drag.anchor.0,
                                                             f64::from(drag.hover.1) + drag.anchor.1,

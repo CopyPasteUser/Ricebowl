@@ -16,7 +16,7 @@ use serde::Deserialize;
 
 use crate::{
     menu_chrome, raster,
-    recipe::{ColorScheme, PanelStyle},
+    recipe::{ColorScheme, Feature, PanelStyle},
     text_render::{draw_rice_text, rice_text_width},
     ui_language::t,
 };
@@ -186,6 +186,13 @@ pub enum MenuItem {
     Rename,
     MoveToTrash,
     Eject,
+    // Windows 10 only; its rows carry their own labels.
+    ToggleDesktopIcons,
+    DesktopIconSettings,
+    Refresh,
+    NewTextDocument,
+    DisplaySettings,
+    EmptyTrash,
 }
 
 impl MenuItem {
@@ -205,6 +212,12 @@ impl MenuItem {
             Self::Rename => t("Rename"),
             Self::MoveToTrash => t("Move to Trash"),
             Self::Eject => t("Eject"),
+            Self::ToggleDesktopIcons => t("Show desktop icons"),
+            Self::DesktopIconSettings => t("Desktop icon settings"),
+            Self::Refresh => t("Refresh"),
+            Self::NewTextDocument => t("Text Document"),
+            Self::DisplaySettings => t("Display settings"),
+            Self::EmptyTrash => t("Empty Recycle Bin"),
         }
     }
 }
@@ -215,6 +228,8 @@ pub struct MeridianDesktopMenuState {
     pub items: Vec<(MenuItem, bool)>,
     pub selected: usize,
     pub hovered: Option<usize>,
+    /// The Windows 10 menu shown in place of the rows above.
+    pub ten: Option<crate::ten_menu::Menu>,
 }
 
 impl MeridianDesktopMenuState {
@@ -254,7 +269,14 @@ impl MeridianDesktopMenuState {
             items,
             selected,
             hovered: None,
+            ten: None,
         }
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        self.ten
+            .as_ref()
+            .map_or((MENU_WIDTH, self.height()), |menu| menu.size())
     }
 
     /// A hairline separator is drawn above this row (Big Sur groups).
@@ -402,7 +424,14 @@ impl InfoSheetState {
 pub fn paint_info_sheet(canvas: &mut [u8], state: &InfoSheetState, style: &PanelStyle) {
     let (w, h) = (INFO_WIDTH, INFO_HEIGHT);
     let is_dark = style.active_scheme == ColorScheme::Dark;
-    let (surface, border, ink, accent) = theme_colors(style);
+    let ten = style.has(Feature::Win10Taskbar);
+    let round = |radius: u32| if ten { 0 } else { radius };
+    let (surface, border, ink, accent) = if ten {
+        let c = crate::meridian_cards::palette(style);
+        (c.surface, c.border, c.ink, c.accent)
+    } else {
+        theme_colors(style)
+    };
     let muted = menu_chrome::blend(ink, surface, if is_dark { 115 } else { 130 });
     let divider = if is_dark {
         menu_chrome::blend(surface, 0xffff_ffff, 32)
@@ -410,8 +439,8 @@ pub fn paint_info_sheet(canvas: &mut [u8], state: &InfoSheetState, style: &Panel
         menu_chrome::blend(surface, 0xff00_0000, 24)
     };
     canvas.fill(0);
-    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 14, border);
-    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 13, surface);
+    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, round(14), border);
+    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, round(13), surface);
 
     let title = fit_text(&state.title, w - 36, style);
     draw_rice_text(canvas, w, h, 18, 16, &title, ink, style);
@@ -432,7 +461,7 @@ pub fn paint_info_sheet(canvas: &mut [u8], state: &InfoSheetState, style: &Panel
     } else {
         accent
     };
-    raster::fill_rounded_rect(canvas, w, h, bx, by, bw, bh, 8, bg);
+    raster::fill_rounded_rect(canvas, w, h, bx, by, bw, bh, round(8), bg);
     let cl = t("Close");
     let clw = rice_text_width(cl, style);
     draw_rice_text(
@@ -451,105 +480,12 @@ pub fn paint_info_sheet(canvas: &mut [u8], state: &InfoSheetState, style: &Panel
 
 pub fn paint_drive_icon(
     canvas: &mut [u8],
-    width: u32,
-    height: u32,
     label: &str,
-    selected: bool,
-    hovered: bool,
+    look: crate::desktop_art::Look,
     style: &PanelStyle,
 ) {
-    let (_, _, _, accent) = theme_colors(style);
-    canvas.fill(0);
-    if selected {
-        raster::fill_rounded_rect(
-            canvas,
-            width,
-            height,
-            4,
-            4,
-            width.saturating_sub(8),
-            height.saturating_sub(8),
-            10,
-            premultiplied(accent, 0x70),
-        );
-    } else if hovered {
-        raster::fill_rounded_rect(
-            canvas,
-            width,
-            height,
-            4,
-            4,
-            width.saturating_sub(8),
-            height.saturating_sub(8),
-            10,
-            0x3636_3636,
-        );
-    }
-    // Geometric external-drive icon centred in upper 56px
-    let ix = width.saturating_sub(44) / 2;
-    let iy = 12_u32;
-    raster::fill_rounded_rect(canvas, width, height, ix, iy + 6, 44, 34, 7, 0xff8d_96a6);
-    raster::fill_rounded_rect(
-        canvas,
-        width,
-        height,
-        ix + 1,
-        iy + 7,
-        42,
-        32,
-        6,
-        0xffe4_e8f0,
-    );
-    raster::fill_rounded_rect(
-        canvas,
-        width,
-        height,
-        ix + 2,
-        iy + 28,
-        40,
-        10,
-        4,
-        0xffc4_cbd8,
-    );
-    // Activity LED + drive slot
-    raster::fill_rounded_rect(
-        canvas,
-        width,
-        height,
-        ix + 7,
-        iy + 32,
-        16,
-        2,
-        1,
-        0xff6e_7787,
-    );
-    raster::fill_rounded_rect(
-        canvas,
-        width,
-        height,
-        ix + 33,
-        iy + 31,
-        4,
-        4,
-        2,
-        0xff2b_a84a,
-    );
-
-    let shown = fit_text(label, width.saturating_sub(10), style);
-    let tw = rice_text_width(&shown, style);
-    let tx = width.saturating_sub(tw) / 2;
-    let ty = 60_u32;
-    draw_rice_text(
-        canvas,
-        width,
-        height,
-        tx + 1,
-        ty + 1,
-        &shown,
-        0xb000_0000,
-        style,
-    );
-    draw_rice_text(canvas, width, height, tx, ty, &shown, 0xffff_ffff, style);
+    use crate::desktop_art::{paint_cell, Set};
+    paint_cell(canvas, Set::Meridian, "drive", label, look, style);
 }
 
 fn fit_text(text: &str, max_width: u32, style: &PanelStyle) -> String {
@@ -640,8 +576,12 @@ mod tests {
         paint_info_sheet(&mut canvas, &info, &style);
         assert!(canvas.iter().any(|&b| b != 0));
 
-        let mut icon = vec![0_u8; (96 * 88 * 4) as usize];
-        paint_drive_icon(&mut icon, 96, 88, "USB Backup", true, false, &style);
+        let mut icon = vec![0_u8; (recipe::ICON_WIDTH * recipe::ICON_HEIGHT * 4) as usize];
+        let look = crate::desktop_art::Look {
+            selected: true,
+            hovered: false,
+        };
+        paint_drive_icon(&mut icon, "USB Backup", look, &style);
         assert!(icon.iter().any(|&b| b != 0));
 
         let dir = env::temp_dir().join(format!("rb-m8-drives-{}", std::process::id()));

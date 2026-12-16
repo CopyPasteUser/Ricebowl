@@ -114,6 +114,7 @@ export RICEBOWL_BACKLIGHT_DIR="$runtime/backlight"
 export PATH="$runtime/mock-bin:$PATH"
 : > "$runtime/calls"
 install -m 0600 "$root/examples/wayland/win10.json" "$runtime/win10.json"
+if command -v prepare >/dev/null; then prepare; fi
 
 labwc --config-dir "$runtime/labwc" >"$runtime/labwc.log" 2>&1 &
 compositor=$!

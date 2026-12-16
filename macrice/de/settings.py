@@ -6656,6 +6656,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView):
         self._text("Light and dark variants that switch with the appearance are not available "
                    "yet. Pick the matching wallpaper by hand.", css="ricespice-note")
 
+        if self.win10:
+            return
         icons_card = self._meridian_card("Desktop Icons")
         icons_note = self._label("Choose which built-in icons appear on the Meridian desktop.",
                                  css="ricespice-note")
