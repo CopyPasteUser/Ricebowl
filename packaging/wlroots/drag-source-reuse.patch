@@ -1,0 +1,40 @@
+Fix a compositor crash when a client drags the same data source twice.
+
+wlr_seat_start_drag() destroyed the previous drag source even if it was the
+source of the new drag. The seat then kept a dangling pointer, and the next
+drag ended the whole session with SIGSEGV in wlr_data_source_destroy().
+A second start_drag during a running drag is ignored.
+
+--- a/types/data_device/wlr_data_device.c
++++ b/types/data_device/wlr_data_device.c
+@@ -55,6 +55,13 @@
+ 		return;
+ 	}
+ 
++	// Only one drag can run at a time. Replacing a running one would leave its
++	// grabs and listeners behind.
++	if (seat_client->seat->drag != NULL) {
++		wlr_log(WLR_DEBUG, "Ignoring start_drag: a drag is already active");
++		return;
++	}
++
+ 	struct wlr_surface *origin = wlr_surface_from_resource(origin_resource);
+ 
+ 	struct wlr_client_data_source *source = NULL;
+--- a/types/data_device/wlr_drag.c
++++ b/types/data_device/wlr_drag.c
+@@ -481,7 +481,13 @@
+ 
+ 	// We need to destroy the previous source, because listeners only expect one
+ 	// active drag source at a time.
+-	wlr_data_source_destroy(seat->drag_source);
++	// A client may drag the same source again: destroying it here would free
++	// the source of the drag that is being started.
++	if (seat->drag_source != drag->source) {
++		wlr_data_source_destroy(seat->drag_source);
++	} else if (seat->drag_source != NULL) {
++		wl_list_remove(&seat->drag_source_destroy.link);
++	}
+ 	seat->drag_source = drag->source;
+ 	if (drag->source != NULL) {
+ 		seat->drag_source_destroy.notify = seat_handle_drag_source_destroy;

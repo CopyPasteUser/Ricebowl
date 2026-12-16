@@ -69,6 +69,7 @@ Diese Anleitung dokumentiert alle auf dem ThinkPad X1 Yoga 2nd (Linux Mint 22 / 
 
 - **Kein `sddm` → `greetd`-Wechsel auf `vt = 1`:** `greetd` auf `vt = 1` kollidiert mit `getty@tty1` und hat den grafischen Login blockiert. Bei `sddm` bleiben.
 - **Keine engen `MemoryHigh`-Limits auf Netzwerk-/Hardware-Dienste:** Niedrige Limits (`2M–6M`) auf `NetworkManager.service`, `wpa_supplicant.service`, `systemd-udevd.service` oder `systemd-resolved.service` drosseln das aktive Working-Set beim Boot und brechen WLAN.
+- **Kein `MemoryHigh` auf Portale und gvfs:** `MemoryHigh=2M` auf `xdg-desktop-portal*` und `gvfs-*` hielt `xdg-desktop-portal-gtk` 21 s auf und ließ Programme erst nach „Timeout was reached“ starten.
 
 ---
 

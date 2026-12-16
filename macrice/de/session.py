@@ -495,10 +495,10 @@ def start(
     # tiny POSIX shell as the parent of our panel supervisor: it requests a
     # compositor exit even if Python crashes or is killed, not only on an
     # ordinary return from the supervisor.
-    session_command = shlex.join([
-        "sh", "-c", f'{shell_command}; status=$?; {shlex.quote(labwc)} --exit '
-                    '>/dev/null 2>&1; exit "$status"',
-    ])
+    from . import compositor_library
+    session_command = shlex.join(["sh", "-c", compositor_library.apply(
+        env, f'{shell_command}; status=$?; {shlex.quote(labwc)} --exit '
+             '>/dev/null 2>&1; exit "$status"')])
     from . import preferences as spice_prefs
     spice_values = None
     try:
