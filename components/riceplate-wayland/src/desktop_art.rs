@@ -85,7 +85,7 @@ fn shortcut_name(action: &str, bin_is_full: bool) -> Option<&'static str> {
 }
 
 /// Icon of a file by its name; the content is never read.
-fn file_name(name: &str) -> &'static str {
+pub fn file_name(name: &str) -> &'static str {
     let Some((_, extension)) = name.rsplit_once('.') else {
         return "file";
     };

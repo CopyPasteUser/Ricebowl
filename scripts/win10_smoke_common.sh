@@ -28,13 +28,14 @@ fail() {
 }
 mkdir -p "$runtime/config/ricebowl" "$runtime/data/applications" "$runtime/labwc" \
     "$runtime/mock-bin" "$runtime/home"
+chmod 0700 "$runtime/config/ricebowl"
 unset WAYLAND_DISPLAY DISPLAY LABWC_PID
 # A caller inside a RiceBowl session must not lend its pipes and recipe.
 for variable in $(env | sed -n 's/^\(RICEBOWL_[A-Z0-9_]*\)=.*/\1/p'); do unset "$variable"; done
 export XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config" HOME="$runtime/home"
 export XDG_DATA_HOME="$runtime/data" XDG_DATA_DIRS="$runtime/data" LC_ALL=C.UTF-8
 export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
-export RICEBOWL_DE_TRACE_MENU=1 RICEBOWL_DE_TRACE_WINDOWS=1 USER=win10user
+export RICEBOWL_DE_TRACE_MENU=1 RICEBOWL_DE_TRACE_WINDOWS=1 RICEBOWL_DE_TRACE_DND=1 USER=win10user
 app() { # id name
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nCategories=Utility;\n' "$2" \
         > "$runtime/data/applications/$1.desktop"

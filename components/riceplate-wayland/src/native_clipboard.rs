@@ -130,6 +130,7 @@ impl Clipboard {
     pub fn start_drag(
         &self,
         origin: &wl_surface::WlSurface,
+        icon: Option<&wl_surface::WlSurface>,
         serial: u32,
         qh: &QueueHandle<RicePlate>,
     ) -> Option<WlDataSource> {
@@ -137,7 +138,7 @@ impl Clipboard {
         let source = manager.create_data_source(qh, crate::dnd_wayland::DragOutData);
         source.offer(crate::dnd::ACCEPTED_MIME.to_owned());
         source.set_actions(wl_data_device_manager::DndAction::Copy);
-        device.start_drag(Some(&source), origin, None, serial);
+        device.start_drag(Some(&source), origin, icon, serial);
         Some(source)
     }
 
@@ -291,7 +292,7 @@ impl Dispatch<WlDataDevice, ()> for RicePlate {
         event: wl_data_device::Event,
         _: &(),
         _: &Connection,
-        _: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
     ) {
         if state.clipboard.device.as_ref() != Some(proxy) {
             return;
@@ -310,7 +311,7 @@ impl Dispatch<WlDataDevice, ()> for RicePlate {
             } => state.dnd_enter(serial, &surface, id, x, y),
             wl_data_device::Event::Motion { x, y, .. } => state.dnd_motion(x, y),
             wl_data_device::Event::Leave => state.dnd_leave(),
-            wl_data_device::Event::Drop => state.dnd_drop(),
+            wl_data_device::Event::Drop => state.dnd_drop(qh),
             _ => {}
         }
     }

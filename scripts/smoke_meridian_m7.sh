@@ -338,6 +338,30 @@ on_desktop "LCE Emerald Launcher.desktop"
 sleep 0.5
 if [ -n "$CAPTURE_DIR" ]; then capture "$CAPTURE_DIR/meridian-added.png"; fi
 
+# 2c. The same by dragging: Launchpad to its upper zone, Spotlight anywhere
+ipc launchpad
+sleep 0.45
+run_wtype "Meridian Tool 26"
+sleep 0.35
+WAYLAND_CLICK_DRAG_HOLD_MS=900; export WAYLAND_CLICK_DRAG_HOLD_MS
+click --drag-to 512 40 190 150 & DRAG_PID=$!
+sleep 0.9
+if [ -n "$CAPTURE_DIR" ]; then capture "$CAPTURE_DIR/meridian-launchpad-drag.png"; fi
+wait "$DRAG_PID"
+on_desktop demo-app-26.desktop
+ipc spotlight
+sleep 0.35
+run_wtype "Meridian Tool 25"
+sleep 0.35
+click --drag-to 200 600 400 232 & DRAG_PID=$!
+sleep 0.9
+if [ -n "$CAPTURE_DIR" ]; then capture "$CAPTURE_DIR/meridian-spotlight-drag.png"; fi
+wait "$DRAG_PID"
+on_desktop demo-app-25.desktop
+run_wtype -k Escape
+sleep 0.3
+if [ -n "$CAPTURE_DIR" ]; then capture "$CAPTURE_DIR/meridian-dragged.png"; fi
+
 # 3. Real Mako notifications + Notification Center drawer below the 24px menu bar
 gdbus call --session --dest org.freedesktop.Notifications \
     --object-path /org/freedesktop/Notifications \

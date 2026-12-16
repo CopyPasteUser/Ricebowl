@@ -496,16 +496,16 @@ impl State {
     }
 }
 
-struct Colors {
-    body: u32,
-    rail: u32,
-    ink: u32,
-    muted: u32,
-    hover: u32,
+pub(crate) struct Colors {
+    pub body: u32,
+    pub rail: u32,
+    pub ink: u32,
+    pub muted: u32,
+    pub hover: u32,
 }
 
 impl Colors {
-    fn new(dark: bool) -> Self {
+    pub fn new(dark: bool) -> Self {
         let [body, rail, ink, muted, hover] = if dark {
             [
                 0xff1f_1f1f,
@@ -650,7 +650,12 @@ fn paint_avatar(canvas: &mut [u8], size: (u32, u32), (x, y): (u32, u32), rgba: &
     blit(canvas, size, raster::scaled_rect(x, y, 26, 26), rgba, 26);
 }
 
-fn paint_icon(canvas: &mut [u8], size: (u32, u32), (x, y, edge): (u32, u32, u32), entry: &Path) {
+pub(crate) fn paint_icon(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    (x, y, edge): (u32, u32, u32),
+    entry: &Path,
+) {
     let rect = raster::scaled_rect(x, y, edge, edge);
     if let Some(icon) = app_icons::start_icon(entry, rect.2.clamp(8, 128)) {
         blit(canvas, size, rect, &icon.rgba, icon.size);

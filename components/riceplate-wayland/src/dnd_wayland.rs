@@ -47,6 +47,13 @@ struct Reading {
 struct DragOut {
     source: WlDataSource,
     payload: Vec<u8>,
+    /// Set when an application from a finder is dragged, not a Desktop file.
+    app: Option<AppDrag>,
+}
+
+struct AppDrag {
+    action: String,
+    _icon: Option<crate::app_drag::DragIcon>,
 }
 
 /// User data of the drag sources RicePlate creates (the clipboard source has
@@ -60,6 +67,8 @@ pub(crate) struct DropTarget {
     /// The surface of the current `enter` and its serial, for re-announcing
     /// acceptance as the pointer moves between targets on one surface.
     over: Option<(WlSurface, u32)>,
+    /// Last pointer position on that surface.
+    at: (f64, f64),
     drag_out: Option<DragOut>,
 }
 
@@ -80,6 +89,25 @@ impl DropTarget {
 
     pub fn dragging_out(&self) -> bool {
         self.drag_out.is_some()
+    }
+
+    /// The drag of an application's `.desktop` file has started.
+    pub(crate) fn begin_app(
+        &mut self,
+        source: WlDataSource,
+        action: String,
+        path: &std::path::Path,
+        icon: Option<crate::app_drag::DragIcon>,
+    ) {
+        trace(format_args!("app drag {action}"));
+        self.drag_out = Some(DragOut {
+            source,
+            payload: dnd::uri_list_payload(&[path.to_path_buf()]),
+            app: Some(AppDrag {
+                action,
+                _icon: icon,
+            }),
+        });
     }
 
     /// Abandon any drag in progress (seat or keyboard capability lost).
@@ -236,6 +264,7 @@ impl RicePlate {
         }
         Self::announce_drop_target(&offer, serial, verdict, &target);
         self.dnd.over = Some((surface.clone(), serial));
+        self.dnd.at = (x, y);
         trace(format_args!(
             "enter at ({x:.0}, {y:.0}) on_desktop={} target={} mimes={} verdict={verdict:?}",
             target == dnd::Target::Desktop,
@@ -246,6 +275,7 @@ impl RicePlate {
 
     pub(crate) fn dnd_motion(&mut self, x: f64, y: f64) {
         trace(format_args!("motion at ({x:.0}, {y:.0})"));
+        self.dnd.at = (x, y);
         let Some((surface, serial)) = self.dnd.over.clone() else {
             return;
         };
@@ -270,8 +300,8 @@ impl RicePlate {
         }
     }
 
-    pub(crate) fn dnd_drop(&mut self) {
-        self.dnd.over = None;
+    pub(crate) fn dnd_drop(&mut self, qh: &QueueHandle<Self>) {
+        let over = self.dnd.over.take();
         let Some(outcome) = self.dnd.tracker.drop_now() else {
             return;
         };
@@ -286,6 +316,37 @@ impl RicePlate {
                 return;
             }
         };
+        let app = self
+            .dnd
+            .drag_out
+            .as_ref()
+            .and_then(|drag| drag.app.as_ref());
+        if let Some(action) = app.map(|app| app.action.clone()) {
+            trace(format_args!("app dropped on {}", target_name(&target)));
+            match target {
+                dnd::Target::Desktop | dnd::Target::Refused | dnd::Target::Folder(_) => {
+                    offer.finish();
+                    let canvas = over.and_then(|(surface, _)| {
+                        self.desktop_canvases
+                            .iter()
+                            .find(|canvas| canvas.surface.wl_surface() == &surface)
+                    });
+                    let output = canvas
+                        .and_then(|canvas| canvas.bound_output.clone())
+                        .or_else(|| self.primary_output.clone().filter(|_| canvas.is_some()));
+                    let at = output.map(|output| (output, self.dnd.at));
+                    self.drop_app_on_desktop(&action, at, qh);
+                }
+                dnd::Target::Pins => {
+                    offer.finish();
+                    self.drop_app_on_pins(&action, qh);
+                }
+                // The bin, a program or nothing: the application stays put.
+                _ => {}
+            }
+            offer.destroy();
+            return;
+        }
         if self.dnd.drag_out.is_some()
             && matches!(
                 target,
@@ -632,13 +693,14 @@ impl RicePlate {
             return;
         };
         let origin = self.file_layers[layer_index].surface.wl_surface().clone();
-        let Some(source) = self.clipboard.start_drag(&origin, serial, qh) else {
+        let Some(source) = self.clipboard.start_drag(&origin, None, serial, qh) else {
             return;
         };
         trace(format_args!("drag out {}", path.display()));
         self.dnd.drag_out = Some(DragOut {
             source,
             payload: dnd::uri_list_payload(&[path]),
+            app: None,
         });
         // The reorder is abandoned: the icon is back at its saved cell.
         self.restore_file_drag(qh);

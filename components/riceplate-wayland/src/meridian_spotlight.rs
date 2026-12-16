@@ -288,6 +288,9 @@ pub struct SpotlightState {
     pub results: Vec<SpotlightItem>,
     pub selected: usize,
     pub hovered: Option<usize>,
+    /// Settings pages to find, and how many documents show without a query.
+    pages: &'static [(&'static str, &'static str, &'static str)],
+    home_documents: usize,
 }
 
 impl SpotlightState {
@@ -297,7 +300,18 @@ impl SpotlightState {
             results: Vec::new(),
             selected: 0,
             hovered: None,
+            pages: SETTINGS_PAGES,
+            home_documents: 0,
         };
+        st.rebuild(apps, recents);
+        st
+    }
+
+    /// The same list with the pages of the Win10 settings and recent documents.
+    pub fn for_win10(apps: &[installed_apps::App], recents: &[recent_documents::Document]) -> Self {
+        let mut st = Self::new(&[], &[]);
+        st.pages = crate::win10_search::PAGES;
+        st.home_documents = 7;
         st.rebuild(apps, recents);
         st
     }
@@ -344,7 +358,7 @@ impl SpotlightState {
         let trimmed = self.query.trim();
         if trimmed.is_empty() {
             // Show top installed apps when query is empty so Spotlight feels alive immediately.
-            for app in apps.iter().take(6) {
+            for app in apps.iter().take(crate::win10_search::TOP_APPS) {
                 let app_id = app
                     .action
                     .strip_prefix("desktop:")
@@ -358,6 +372,15 @@ impl SpotlightState {
                         action: app.action.clone(),
                         app_id,
                         path: app.path.clone(),
+                    },
+                });
+            }
+            for doc in recents.iter().take(self.home_documents) {
+                self.results.push(SpotlightItem {
+                    title: doc.name.clone(),
+                    subtitle: t("Recent Document").to_owned(),
+                    kind: SpotlightKind::RecentDoc {
+                        uri: doc.uri.clone(),
                     },
                 });
             }
@@ -409,7 +432,7 @@ impl SpotlightState {
         // 3. Meridian settings pages (EN + DE searchable)
         let q_lower = trimmed.to_lowercase();
         let q_words: Vec<&str> = q_lower.split_whitespace().collect();
-        for &(page, en_title, keywords) in SETTINGS_PAGES {
+        for &(page, en_title, keywords) in self.pages {
             if self.results.len() >= MAX_SPOTLIGHT_RESULTS {
                 break;
             }
@@ -490,23 +513,7 @@ pub fn paint_spotlight(canvas: &mut [u8], state: &SpotlightState, style: &PanelS
     let buf_h = SPOTLIGHT_SURFACE_HEIGHT;
     let h = state.height().min(buf_h);
     let is_dark = style.active_scheme == ColorScheme::Dark;
-    let (surface, border, ink, accent) = if style.has(crate::recipe::Feature::Win10Taskbar) {
-        let wp = crate::win10_taskbar::Win10Prefs::load_default();
-        let ac = wp.accent_argb();
-        let sf = if wp.dark_mode {
-            0xff1f_1f1f
-        } else {
-            0xfff3_f3f3
-        };
-        let fg = if wp.dark_mode {
-            0xffff_ffff
-        } else {
-            0xff11_1111
-        };
-        (sf, ac, fg, ac)
-    } else {
-        theme_colors(style)
-    };
+    let (surface, border, ink, accent) = theme_colors(style);
     let muted = menu_chrome::blend(ink, surface, if is_dark { 115 } else { 130 });
     let divider = if is_dark {
         menu_chrome::blend(surface, 0xffff_ffff, 30)
@@ -515,13 +522,8 @@ pub fn paint_spotlight(canvas: &mut [u8], state: &SpotlightState, style: &PanelS
     };
     canvas.fill(0);
 
-    if style.has(crate::recipe::Feature::Win10Taskbar) {
-        raster::fill_rect(canvas, w, buf_h, 0, 0, w, h, border);
-        raster::fill_rect(canvas, w, buf_h, 1, 1, w - 2, h - 2, surface);
-    } else {
-        raster::fill_rounded_rect(canvas, w, buf_h, 0, 0, w, h, 14, border);
-        raster::fill_rounded_rect(canvas, w, buf_h, 1, 1, w - 2, h - 2, 13, surface);
-    }
+    raster::fill_rounded_rect(canvas, w, buf_h, 0, 0, w, h, 14, border);
+    raster::fill_rounded_rect(canvas, w, buf_h, 1, 1, w - 2, h - 2, 13, surface);
 
     // Search header bar with magnifying glass + input text + caret
     draw_search_glass(canvas, w, buf_h, 20, 20, muted);
@@ -687,6 +689,12 @@ const LAUNCHPAD_DRAG_THRESHOLD: f64 = 8.0;
 pub const LAUNCHPAD_DROP_ZONE: u32 = 84;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropZone {
+    Dock,
+    Desktop,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaunchpadHit {
     Tile(usize), // index into `filtered`
     Dot(usize),  // page index
@@ -733,10 +741,14 @@ impl LaunchpadState {
         true
     }
 
-    pub fn over_drop_zone(&self) -> bool {
-        self.drag.is_some_and(|d| {
-            d.moved && d.pos.1 >= f64::from(self.height.saturating_sub(LAUNCHPAD_DROP_ZONE))
-        })
+    /// The zone a dragged tile is over: the Dock below, the Desktop above.
+    pub fn drop_zone(&self) -> Option<DropZone> {
+        let y = self.drag.filter(|drag| drag.moved)?.pos.1;
+        if y >= f64::from(self.height.saturating_sub(LAUNCHPAD_DROP_ZONE)) {
+            Some(DropZone::Dock)
+        } else {
+            (y < f64::from(LAUNCHPAD_DROP_ZONE)).then_some(DropZone::Desktop)
+        }
     }
 
     pub fn grid_dims(&self) -> (usize, usize) {
@@ -1044,35 +1056,47 @@ pub fn paint_launchpad(
         raster::fill_rounded_rect(canvas, w, h, dx, dots_y, 8, 8, 4, color);
     }
 
-    // A dragged tile: drop zone at the bottom and the icon under the pointer.
+    // A dragged tile: the two drop zones and the icon under the pointer.
     if let Some(drag) = state.drag.filter(|d| d.moved) {
-        let over = state.over_drop_zone();
         let zone_w = 320_u32.min(w.saturating_sub(48));
         let zone_h = 52_u32;
         let zone_x = w.saturating_sub(zone_w) / 2;
-        let zone_y = h.saturating_sub(LAUNCHPAD_DROP_ZONE - 16);
-        let fill = if over { accent } else { 0x6040_4a5e };
-        raster::fill_rounded_rect(canvas, w, h, zone_x, zone_y, zone_w, zone_h, 16, fill);
-        let msg = fit_text(
-            t(if over {
-                "Release to keep in Dock"
-            } else {
-                "Drag here to keep in Dock"
-            }),
-            zone_w.saturating_sub(24),
-            style,
-        );
-        let mw = rice_text_width(&msg, style);
-        draw_rice_text(
-            canvas,
-            w,
-            h,
-            zone_x + zone_w.saturating_sub(mw) / 2,
-            zone_y + 18,
-            &msg,
-            0xffff_ffff,
-            style,
-        );
+        let below = h.saturating_sub(LAUNCHPAD_DROP_ZONE - 16);
+        for (zone, zone_y, drag_here, release) in [
+            (
+                DropZone::Desktop,
+                16,
+                "Drag here to put on the Desktop",
+                "Release to put on the Desktop",
+            ),
+            (
+                DropZone::Dock,
+                below,
+                "Drag here to keep in Dock",
+                "Release to keep in Dock",
+            ),
+        ] {
+            let over = state.drop_zone() == Some(zone);
+            // The upper zone covers the search field, so it is not see-through.
+            let fill = if over { accent } else { 0xf040_4a5e };
+            raster::fill_rounded_rect(canvas, w, h, zone_x, zone_y, zone_w, zone_h, 16, fill);
+            let msg = fit_text(
+                t(if over { release } else { drag_here }),
+                zone_w.saturating_sub(24),
+                style,
+            );
+            let mw = rice_text_width(&msg, style);
+            draw_rice_text(
+                canvas,
+                w,
+                h,
+                zone_x + zone_w.saturating_sub(mw) / 2,
+                zone_y + 18,
+                &msg,
+                0xffff_ffff,
+                style,
+            );
+        }
         if let Some(app) = state.filtered.get(drag.slot).and_then(|&i| apps.get(i)) {
             let app_id = app
                 .action
@@ -1267,7 +1291,7 @@ mod tests {
     }
 
     #[test]
-    fn launchpad_tile_press_is_a_click_until_it_moves_and_drops_only_in_the_bottom_zone() {
+    fn launchpad_tile_press_is_a_click_until_it_moves_and_drops_only_in_a_zone() {
         let apps = demo_apps();
         let mut st = LaunchpadState::new(1024, 768, &apps);
         st.begin_drag(2, (100.0, 100.0));
@@ -1277,9 +1301,11 @@ mod tests {
         );
         assert!(!st.drag.expect("drag").moved);
         assert!(st.move_drag((300.0, 300.0)));
-        assert!(!st.over_drop_zone());
+        assert_eq!(st.drop_zone(), None);
         assert!(st.move_drag((500.0, 740.0)));
-        assert!(st.over_drop_zone());
+        assert_eq!(st.drop_zone(), Some(DropZone::Dock));
+        assert!(st.move_drag((500.0, 30.0)));
+        assert_eq!(st.drop_zone(), Some(DropZone::Desktop));
         assert!(LaunchpadState::new(1024, 768, &apps).drag.is_none());
     }
 

@@ -49,12 +49,8 @@ impl Default for Win10Prefs {
             desktop_icons: ["trash", "computer", "files", "network"]
                 .map(str::to_owned)
                 .to_vec(),
-            pinned_apps: vec![
-                "ricefield".to_string(),
-                "waterfox".to_string(),
-                "foot".to_string(),
-                "ricebowl-settings".to_string(),
-            ],
+            // Only what the user pins; open programs show by themselves.
+            pinned_apps: Vec::new(),
             tiles: default_win10_tiles(),
             other: serde_json::Map::new(),
         }

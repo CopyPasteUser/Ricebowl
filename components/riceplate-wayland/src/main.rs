@@ -20,6 +20,7 @@ use accesskit::{ActionRequest, Role as AccessibleRole};
 use chrono::{Local, Timelike};
 mod accessibility;
 mod anim;
+mod app_drag;
 mod app_icons;
 mod auto_rotate;
 mod bars;
@@ -118,6 +119,7 @@ mod ui_language;
 mod wallpaper_layer;
 mod win10_action_center;
 mod win10_lock;
+mod win10_search;
 mod win10_start_menu;
 mod win10_taskbar;
 mod win10_tray;
@@ -937,7 +939,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     // The file-backed XDG Desktop belongs only to a full session. Preview
     // captures and nested Creator compositors never inspect a user's files.
-    let (file_desktop, file_snapshot) = if full_session {
+    let desktop_apps = desktop_shortcut::Owners::load();
+    let (file_desktop, mut file_snapshot) = if full_session {
         match desktop_layout::inventory::scan_current() {
             Ok((desktop_layout::inventory::DesktopLocation::Path(path), snapshot)) => {
                 (Some(path), Some(snapshot))
@@ -953,6 +956,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     } else {
         (None, None)
     };
+    if let Some(snapshot) = file_snapshot.as_mut() {
+        desktop_apps.filter(snapshot, &recipe.id);
+    }
     let file_positions = if full_session {
         desktop_layout::file_state::FilePositions::default_path()
             .ok()
@@ -1376,6 +1382,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         extra_bars,
         icon_layers,
         file_layers,
+        desktop_apps,
         file_desktop,
         file_snapshot,
         file_positions,
@@ -1502,6 +1509,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         menu_focused: false,
         menu_focus_deadline: None,
         menu_focus_dismissed_at: None,
+        search_focus_dismissed_at: None,
         seat_assignments: seat_routing::SeatAssignments::default(),
         primary_output: None,
         primary_output_seen: false,
@@ -1592,7 +1600,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         win10_pins,
         win10_start: win10_start_menu::State::default(),
         win10_start_requested: None,
-        win10_start_return: None,
+        app_press: None,
         pool: None,
         width: 0,
         height: 0,
@@ -2966,6 +2974,8 @@ struct TaskMenuLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
     configured: bool,
+    /// The menu of an entry of the open Start menu.
+    over_start: bool,
     /// The window of a task button menu.
     window: Option<ZwlrForeignToplevelHandleV1>,
     /// The application or Quick Launch action the rows act on.
@@ -3054,8 +3064,20 @@ struct MeridianSpotlightLayer {
     configured: bool,
     state: meridian_spotlight::SpotlightState,
     recents: Vec<recent_documents::Document>,
+    /// Details of the Win10 flyout; Meridian shows its own finder.
+    ten: Option<win10_search::View>,
     height: u32,
     fade: anim::Tween,
+}
+
+impl MeridianSpotlightLayer {
+    fn size(&self) -> (u32, u32) {
+        let width = match self.ten {
+            Some(_) => win10_search::WIDTH,
+            None => meridian_spotlight::SPOTLIGHT_WIDTH,
+        };
+        (width, self.height)
+    }
 }
 
 struct MeridianLaunchpadLayer {
@@ -3204,6 +3226,8 @@ struct RicePlate {
     extra_bars: Vec<bars::ExtraBar>,
     icon_layers: Vec<IconLayer>,
     file_layers: Vec<FileIconLayer>,
+    /// Which rices show which application shortcut of the Desktop.
+    desktop_apps: desktop_shortcut::Owners,
     file_desktop: Option<std::path::PathBuf>,
     file_snapshot: Option<desktop_layout::inventory::Snapshot>,
     file_positions: desktop_layout::file_state::FilePositions,
@@ -3350,6 +3374,8 @@ struct RicePlate {
     /// pointer press right behind it is the closing click, not a toggle (see
     /// `input_core::press_ends_focus_dismissal`).
     menu_focus_dismissed_at: Option<Instant>,
+    /// The same for the Win10 search flyout.
+    search_focus_dismissed_at: Option<Instant>,
     seat_assignments: seat_routing::SeatAssignments<wl_seat::WlSeat>,
     primary_output: Option<wl_output::WlOutput>,
     primary_output_seen: bool,
@@ -3454,8 +3480,8 @@ struct RicePlate {
     win10_start: win10_start_menu::State,
     /// Size last asked for; a compositor that grants another is not asked again.
     win10_start_requested: Option<(u32, u32)>,
-    /// Start surface to show again after a tile was changed from its menu.
-    win10_start_return: Option<wl_surface::WlSurface>,
+    /// Held left button on an application of a finder.
+    app_press: Option<app_drag::Press>,
     pool: Option<SlotPool>,
     width: u32,
     height: u32,
@@ -4842,7 +4868,10 @@ impl RicePlate {
             return;
         };
         let next = match desktop_layout::inventory::scan(directory) {
-            Ok(snapshot) => snapshot,
+            Ok(mut snapshot) => {
+                self.desktop_apps.filter(&mut snapshot, &self.recipe.id);
+                snapshot
+            }
             Err(error) => {
                 eprintln!("RicePlate: XDG Desktop refresh refused: {error}");
                 return;
@@ -5628,6 +5657,11 @@ impl RicePlate {
         tip.surface.commit();
     }
 
+    /// The menu over Start gets its keys from Start, which has the keyboard.
+    fn task_menu_has_keyboard(&self) -> bool {
+        self.task_menu_focused || self.task_menu.as_ref().is_some_and(|menu| menu.over_start)
+    }
+
     fn close_task_menu(&mut self) {
         self.task_menu = None;
         self.task_menu_focused = false;
@@ -5813,7 +5847,7 @@ impl RicePlate {
     fn can_add_to_desktop(&self, action: &str) -> bool {
         self.file_desktop
             .as_deref()
-            .is_some_and(|desktop| !desktop_shortcut::present(desktop, action))
+            .is_some_and(|desktop| !self.desktop_apps.present(desktop, action, &self.recipe.id))
     }
 
     fn add_to_desktop(&mut self, action: &str, qh: &QueueHandle<Self>) {
@@ -5822,11 +5856,11 @@ impl RicePlate {
         };
         let apps = installed_apps::discover();
         let added = match apps.iter().find(|app| app.action == action) {
-            Some(app) => desktop_shortcut::add(&desktop, app),
+            Some(app) => self.desktop_apps.add(&desktop, app, &self.recipe.id),
             None => Err(std::io::ErrorKind::NotFound.into()),
         };
         match added {
-            Ok(_) => self.refresh_file_desktop(qh),
+            Ok(()) => self.refresh_file_desktop(qh),
             Err(error) => {
                 eprintln!("RicePlate: cannot add the application to the Desktop: {error}");
                 self.show_failure(osd::Failure::DropFiles);
@@ -5851,7 +5885,8 @@ impl RicePlate {
         else {
             return false;
         };
-        let (menu_height, output) = (layer.size.1, layer.output.clone());
+        let menu_height = layer.size.1;
+        let output = layer.output.clone().or_else(|| self.primary_output.clone());
         let above = f64::from(menu_height) - position.1;
         let height = f64::from(task_menu::metrics(&self.recipe).height(&rows));
         let lift = if above >= height {
@@ -5957,29 +5992,27 @@ impl RicePlate {
             on_taskbar,
             self.can_add_to_desktop(&app),
         );
-        let surface = self.active_menu.clone();
-        if self.open_menu_over_start(rows, app, position, qh) {
-            self.win10_start_return = surface;
-        }
+        self.open_menu_over_start(rows, app, position, qh);
     }
 
-    /// Save a tile change and show the Start menu again with its result.
+    /// Save a tile change and show its result in the open Start menu.
     fn edit_win10_tiles(
         &mut self,
         action: &str,
         change: impl FnOnce(&mut win10_taskbar::Win10Prefs, &[installed_apps::App]),
         qh: &QueueHandle<Self>,
     ) {
-        let surface = self.win10_start_return.take();
         let apps = installed_apps::discover();
         self.edit_win10_prefs(|prefs| change(prefs, &apps));
-        if let Some(surface) = surface {
-            self.show_menu_at(surface, qh);
-            self.arm_menu_focus_check();
-            let mut tiles = self.win10_start.tiles.iter();
-            if let Some(index) = tiles.position(|tile| tile.action == action) {
-                self.focus_win10_tile(index, qh);
-            }
+        if !self.menu_state.visible {
+            return;
+        }
+        let prefs = win10_taskbar::Win10Prefs::load_default();
+        self.win10_start.tiles = win10_start_menu::resolve_tiles(&prefs, &self.menu_state.apps);
+        let mut tiles = self.win10_start.tiles.iter();
+        match tiles.position(|tile| tile.action == action) {
+            Some(index) => self.focus_win10_tile(index, qh),
+            None => self.redraw_menu(qh),
         }
     }
 
@@ -6024,7 +6057,19 @@ impl RicePlate {
                 let Some(hit) = hit else { return };
                 self.win10_start.focus = hit;
                 match *button {
-                    BTN_LEFT => self.activate_win10_start(qh),
+                    BTN_LEFT => {
+                        let action =
+                            self.with_win10_start(|start, apps, _| start.action(hit, apps));
+                        let surface = self.active_menu.clone();
+                        let armed = action.zip(surface).is_some_and(|(action, surface)| {
+                            self.arm_app_press(&action, kind, &surface, position)
+                        });
+                        if armed {
+                            self.redraw_menu(qh);
+                        } else {
+                            self.activate_win10_start(qh);
+                        }
+                    }
                     BTN_RIGHT => self.open_win10_start_menu(position, qh),
                     _ => {}
                 }
@@ -6103,10 +6148,10 @@ impl RicePlate {
         pointer_x: f64,
         lift: u32,
         mirror: Option<usize>,
-        on_output: Option<wl_output::WlOutput>,
+        over_start: Option<wl_output::WlOutput>,
         qh: &QueueHandle<Self>,
     ) {
-        let output = on_output.or_else(|| match mirror {
+        let output = over_start.clone().or_else(|| match mirror {
             Some(index) => self.mirrors.get(index).map(|panel| panel.output.clone()),
             None => self.primary_output.clone(),
         });
@@ -6123,12 +6168,12 @@ impl RicePlate {
         let Some(room) = output_height.checked_sub(height + self.recipe.height) else {
             return;
         };
-        self.win10_start_return = None;
+        let over_start = over_start.is_some();
         self.close_desktop_keyboard_focus();
         self.close_desktop_context();
         self.close_file_context();
         self.close_task_menu();
-        if self.menu_state.visible {
+        if self.menu_state.visible && !over_start {
             self.set_menu_visible(false, qh);
         }
         if self.calendar_state.visible {
@@ -6155,12 +6200,19 @@ impl RicePlate {
             x as i32,
         );
         surface.set_exclusive_zone(-1);
-        surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+        // Start keeps the keyboard, and so stays open, below its own menu;
+        // `press_key` hands the keys on.
+        surface.set_keyboard_interactivity(if over_start {
+            KeyboardInteractivity::None
+        } else {
+            KeyboardInteractivity::OnDemand
+        });
         surface.commit();
         self.task_menu = Some(TaskMenuLayer {
             surface,
             pool: None,
             configured: false,
+            over_start,
             window,
             target,
             selected: task_menu::first_enabled(&rows),
@@ -6168,6 +6220,40 @@ impl RicePlate {
             hovered: None,
             pressed: None,
         });
+    }
+
+    /// Pin, unpin or add one application; the finder it was chosen in stays.
+    fn act_on_app(&mut self, item: task_menu::Item, target: &str, qh: &QueueHandle<Self>) {
+        use task_menu::Item;
+        match item {
+            Item::PinStart if self.recipe.has(Feature::Win10StartMenu) => {
+                self.edit_win10_tiles(target, |prefs, apps| prefs.pin_tile(apps, target), qh)
+            }
+            Item::UnpinStart if self.recipe.has(Feature::Win10StartMenu) => {
+                self.edit_win10_tiles(target, |prefs, apps| prefs.unpin_tile(apps, target), qh)
+            }
+            Item::TileWide | Item::TileMedium => {
+                let wide = item == Item::TileWide;
+                self.edit_win10_tiles(
+                    target,
+                    |prefs, apps| prefs.resize_tile(apps, target, wide),
+                    qh,
+                )
+            }
+            Item::PinStart => self.set_start_pin(target, true, qh),
+            Item::UnpinStart => self.set_start_pin(target, false, qh),
+            Item::PinTaskbar => {
+                let id = installed_apps::pin_id(target).to_owned();
+                self.edit_win10_prefs(|prefs| prefs.pin(&id));
+            }
+            Item::UnpinTaskbar => {
+                let apps = installed_apps::discover();
+                self.edit_win10_prefs(|prefs| prefs.unpin(&apps, target));
+            }
+            Item::AddDesktop => self.add_to_desktop(target, qh),
+            _ => {}
+        }
+        self.redraw_spotlight();
     }
 
     fn choose_task_menu(&mut self, row: usize, qh: &QueueHandle<Self>) {
@@ -6183,7 +6269,12 @@ impl RicePlate {
             return;
         };
         let (window, target) = (menu.window.clone(), menu.target.clone());
+        let over_start = menu.over_start;
         self.close_task_menu();
+        if over_start && item == task_menu::Item::Open {
+            self.close_spotlight();
+            self.set_menu_visible(false, qh);
+        }
         if self.trace_window_events {
             eprintln!("RicePlate task menu action={item:?}");
         }
@@ -6219,32 +6310,13 @@ impl RicePlate {
             Item::ShowDesktop => self.toggle_show_desktop(qh),
             Item::TaskManager => self.activate_action(&target, qh),
             Item::TaskbarSettings => self.launch_luna_settings("taskbar"),
-            Item::PinStart if self.recipe.has(Feature::Win10StartMenu) => {
-                self.edit_win10_tiles(&target, |prefs, apps| prefs.pin_tile(apps, &target), qh)
-            }
-            Item::UnpinStart if self.recipe.has(Feature::Win10StartMenu) => {
-                self.edit_win10_tiles(&target, |prefs, apps| prefs.unpin_tile(apps, &target), qh)
-            }
-            Item::TileWide | Item::TileMedium => {
-                let wide = item == Item::TileWide;
-                self.edit_win10_tiles(
-                    &target,
-                    |prefs, apps| prefs.resize_tile(apps, &target, wide),
-                    qh,
-                )
-            }
-            Item::PinStart => self.set_start_pin(&target, true),
-            Item::UnpinStart => self.set_start_pin(&target, false),
-            Item::PinTaskbar => {
-                let file = target.strip_prefix("desktop:").unwrap_or(&target);
-                let id = file.strip_suffix(".desktop").unwrap_or(file).to_owned();
-                self.edit_win10_prefs(|prefs| prefs.pin(&id));
-            }
-            Item::UnpinTaskbar => {
-                let apps = installed_apps::discover();
-                self.edit_win10_prefs(|prefs| prefs.unpin(&apps, &target));
-            }
-            Item::AddDesktop => self.add_to_desktop(&target, qh),
+            Item::PinStart
+            | Item::UnpinStart
+            | Item::TileWide
+            | Item::TileMedium
+            | Item::PinTaskbar
+            | Item::UnpinTaskbar
+            | Item::AddDesktop => self.act_on_app(item, &target, qh),
             Item::CloseAll => {
                 let groups = self.grouped_tasks();
                 let group = groups.iter().find(|group| {
@@ -6333,7 +6405,7 @@ impl RicePlate {
         self.request_redraw(qh);
     }
 
-    fn set_start_pin(&mut self, action: &str, pin: bool) {
+    fn set_start_pin(&mut self, action: &str, pin: bool, qh: &QueueHandle<Self>) {
         let Some(menu) = self.recipe.menu.as_ref() else {
             return;
         };
@@ -6351,6 +6423,9 @@ impl RicePlate {
         if !saved {
             self.menu_state.pins = previous;
             self.show_failure(osd::Failure::Command);
+        }
+        if self.menu_state.visible {
+            self.redraw_menu(qh);
         }
     }
 
@@ -8742,8 +8817,16 @@ impl RicePlate {
             recent_documents::Recent::Items(items) => items,
             _ => Vec::new(),
         };
-        let state = meridian_spotlight::SpotlightState::new(&self.dock_apps, &recents);
-        let height = meridian_spotlight::SPOTLIGHT_SURFACE_HEIGHT;
+        let ten = self.recipe.has(Feature::Win10Taskbar);
+        if ten {
+            // What is used most comes first.
+            let used = self.menu_state.frequency().ids();
+            let rank = |app: &installed_apps::App| {
+                let at = used.iter().position(|id| *id == app.action);
+                at.unwrap_or(usize::MAX)
+            };
+            self.dock_apps.sort_by_key(rank);
+        }
         let output = self
             .primary_output
             .clone()
@@ -8752,19 +8835,39 @@ impl RicePlate {
             .as_ref()
             .and_then(|o| self.logical_output_size(o))
             .unwrap_or((self.width.max(1024), 768));
-        let (x, y) = self.spotlight_origin(screen);
         let surface = self.layer_shell.create_layer_surface(
             qh,
             self.compositor.create_surface(qh),
             Layer::Overlay,
-            Some("riceplate-meridian-spotlight"),
+            Some(if ten {
+                "riceplate-win10-search"
+            } else {
+                "riceplate-meridian-spotlight"
+            }),
             output.as_ref(),
         );
-        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
-        surface.set_size(meridian_spotlight::SPOTLIGHT_WIDTH, height);
-        surface.set_margin(y as i32, 0, 0, x as i32);
+        let (state, height) = if ten {
+            let height = win10_search::height(screen.1, self.recipe.height);
+            let edge = self.recipe.height as i32;
+            let top = self.recipe.top;
+            surface.set_anchor(if top { Anchor::TOP } else { Anchor::BOTTOM } | Anchor::LEFT);
+            surface.set_margin(if top { edge } else { 0 }, 0, if top { 0 } else { edge }, 0);
+            surface.set_size(win10_search::WIDTH, height);
+            // A click beside takes the keyboard, which closes the flyout.
+            surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+            let state = meridian_spotlight::SpotlightState::for_win10(&self.dock_apps, &recents);
+            (state, height)
+        } else {
+            let (x, y) = self.spotlight_origin(screen);
+            let height = meridian_spotlight::SPOTLIGHT_SURFACE_HEIGHT;
+            surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+            surface.set_size(meridian_spotlight::SPOTLIGHT_WIDTH, height);
+            surface.set_margin(y as i32, 0, 0, x as i32);
+            surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+            let state = meridian_spotlight::SpotlightState::new(&self.dock_apps, &recents);
+            (state, height)
+        };
         surface.set_exclusive_zone(-1);
-        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         surface.commit();
         self.spotlight = Some(MeridianSpotlightLayer {
             surface,
@@ -8772,6 +8875,7 @@ impl RicePlate {
             configured: false,
             state,
             recents,
+            ten: ten.then(win10_search::View::default),
             height,
             fade: anim::Tween::new(
                 Instant::now(),
@@ -8783,7 +8887,13 @@ impl RicePlate {
     }
 
     fn close_spotlight(&mut self) {
-        if self.spotlight.take().is_some() {
+        if let Some(sp) = self.spotlight.take() {
+            self.app_press = None;
+            if sp.ten.is_some() {
+                if self.task_menu.as_ref().is_some_and(|menu| menu.over_start) {
+                    self.close_task_menu();
+                }
+            }
             trim_glibc_heap();
         }
         self.spotlight_focused = false;
@@ -8794,14 +8904,14 @@ impl RicePlate {
     }
 
     fn redraw_spotlight(&mut self) {
+        self.refresh_win10_search();
         let Some(sp) = self.spotlight.as_mut() else {
             return;
         };
         if !sp.configured {
             return;
         }
-        let width = meridian_spotlight::SPOTLIGHT_WIDTH;
-        let height = sp.height;
+        let (width, height) = sp.size();
         let surface = sp.surface.wl_surface();
         let plan = self.surface_scales.prepare(surface, (width, height));
         let Some(pool) = sp.pool.as_mut() else {
@@ -8816,7 +8926,11 @@ impl RicePlate {
             return;
         };
         raster::with_paint_scale(plan.scale120, || {
-            meridian_spotlight::paint_spotlight(canvas, &sp.state, &self.recipe);
+            let Some(view) = &sp.ten else {
+                return meridian_spotlight::paint_spotlight(canvas, &sp.state, &self.recipe);
+            };
+            let prefs = win10_taskbar::Win10Prefs::load_default();
+            win10_search::paint(canvas, height, &sp.state, view, &prefs, &self.recipe);
         });
         anim::scale_alpha(canvas, sp.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
@@ -8850,6 +8964,9 @@ impl RicePlate {
                     self.menu_state.refresh_apps();
                     self.launch_installed_app(&action);
                 }
+            }
+            SpotlightKind::Setting { page } if self.recipe.has(Feature::Win10Taskbar) => {
+                self.launch_luna_settings(page);
             }
             SpotlightKind::Setting { page } => {
                 self.watch_helper(
@@ -11182,6 +11299,12 @@ impl RicePlate {
                         std::ffi::OsStr::new(name),
                     )
                     .map(|_| None)
+                } else if self
+                    .desktop_apps
+                    .release(&entry.key.name, &self.recipe.id)?
+                {
+                    // Another rice still shows this application shortcut.
+                    Ok(None)
                 } else {
                     desktop_layout::actions::trash_confirmed(snapshot, root, entry).map(Some)
                 }
@@ -11199,7 +11322,10 @@ impl RicePlate {
                         });
                     }
                     self.close_luna_dialog();
-                    if kind == luna_dialog::Kind::FileRename {
+                    if matches!(
+                        kind,
+                        luna_dialog::Kind::FileRename | luna_dialog::Kind::FileTrash
+                    ) {
                         self.refresh_file_desktop(qh);
                     }
                     if std::env::var("RICEBOWL_DE_TRACE_FILES").as_deref() == Ok("1") {
@@ -11491,6 +11617,20 @@ impl RicePlate {
         event: &PointerEvent,
         qh: &QueueHandle<Self>,
     ) {
+        if matches!(event.kind, PointerEventKind::Press { .. }) {
+            // The empty Desktop takes no keyboard, so nothing else closes them.
+            if self.menu_state.visible {
+                self.set_menu_visible(false, qh);
+            }
+            if self.calendar_state.visible {
+                self.set_calendar_visible(false, qh);
+            }
+            if self.tray_popup_open() {
+                self.set_tray_popup_visible(false, qh);
+            }
+            self.close_task_menu();
+            self.close_spotlight();
+        }
         let position = event.position;
         match event.kind {
             PointerEventKind::Press { button, .. } => {
@@ -15458,6 +15598,10 @@ impl RicePlate {
         if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
             eprintln!("RicePlate: menu trace hide");
         }
+        if self.task_menu.as_ref().is_some_and(|menu| menu.over_start) {
+            self.close_task_menu();
+        }
+        self.app_press = None;
         self.menu_state.close();
         self.notification_state.close();
         self.menu_focused = false;
@@ -15707,7 +15851,15 @@ impl RicePlate {
                 self.set_menu_visible(false, qh);
             }
             if action == TASKBAR_SEARCH {
-                self.toggle_spotlight(qh);
+                // The press on the taskbar took the keyboard and so closed the
+                // flyout already.
+                let closing_click = input_core::press_ends_focus_dismissal(
+                    self.search_focus_dismissed_at.take(),
+                    Instant::now(),
+                );
+                if !closing_click {
+                    self.toggle_spotlight(qh);
+                }
             } else {
                 self.toggle_mission_control(qh);
             }
@@ -25723,14 +25875,14 @@ impl LayerShellHandler for RicePlate {
             .as_ref()
             .is_some_and(|sp| sp.surface.wl_surface() == layer.wl_surface())
         {
-            let expected_h = self.spotlight.as_ref().map_or(0, |sp| sp.height);
-            if config.new_size != (meridian_spotlight::SPOTLIGHT_WIDTH, expected_h) {
+            let size = self.spotlight.as_ref().map_or((0, 0), |sp| sp.size());
+            if config.new_size != size {
                 self.close_spotlight();
                 return;
             }
             let sp = self.spotlight.as_mut().expect("matched spotlight");
             if sp.pool.is_none() {
-                let bytes = (meridian_spotlight::SPOTLIGHT_WIDTH * expected_h * 4 * 2) as usize;
+                let bytes = (size.0 * size.1 * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => sp.pool = Some(pool),
                     Err(_) => {
@@ -26899,6 +27051,11 @@ impl KeyboardHandler for RicePlate {
             .as_ref()
             .is_some_and(|sp| sp.surface.wl_surface() == surface)
         {
+            let ten = self.spotlight.as_ref().is_some_and(|sp| sp.ten.is_some());
+            if ten && self.spotlight_focused {
+                self.search_focus_dismissed_at = Some(Instant::now());
+                self.close_spotlight();
+            }
             self.spotlight_focused = false;
         }
         if self
@@ -27284,7 +27441,15 @@ impl KeyboardHandler for RicePlate {
             }
             return;
         }
-        if self.spotlight_focused {
+        let menu_above = self.task_menu.as_ref().is_some_and(|menu| menu.over_start);
+        if self.spotlight_focused && !menu_above {
+            let menu_key = match event.keysym {
+                Keysym::F10 if self.selection_modifiers.shift => Keysym::Menu,
+                key => key,
+            };
+            if self.win10_search_key(menu_key, qh) {
+                return;
+            }
             match event.keysym {
                 Keysym::Escape => self.close_spotlight(),
                 Keysym::Menu => self.open_finder_menu(None, qh),
@@ -27664,7 +27829,7 @@ impl KeyboardHandler for RicePlate {
             }
             return;
         }
-        if self.task_menu_focused {
+        if self.task_menu_has_keyboard() {
             let mut invoke = None;
             let mut redraw = false;
             if let Some(menu) = self.task_menu.as_mut() {
@@ -28679,7 +28844,7 @@ impl RicePlate {
                 let mut invoke = None;
                 let mut repaint = false;
                 let mut dismiss = false;
-                let focused = self.task_menu_focused;
+                let focused = self.task_menu_has_keyboard();
                 if let Some(menu) = self.task_menu.as_mut() {
                     let hit = task_menu::metrics(&self.recipe).hit(
                         event.position.0,
@@ -29115,6 +29280,18 @@ impl RicePlate {
                 .as_ref()
                 .is_some_and(|sp| sp.surface.wl_surface() == &event.surface)
             {
+                if self.spotlight.as_ref().is_some_and(|sp| sp.ten.is_some()) {
+                    self.win10_search_pointer(&event.kind, &event.surface, event.position, qh);
+                    continue;
+                }
+                let (kind, at) = (&event.kind, event.position);
+                if self
+                    .follow_app_press(kind, &event.surface, at, qh)
+                    .is_some()
+                {
+                    self.activate_spotlight_selected(self.selection_modifiers.logo, qh);
+                    continue;
+                }
                 let hit = self
                     .spotlight
                     .as_ref()
@@ -29147,10 +29324,22 @@ impl RicePlate {
                         button: BTN_LEFT, ..
                     } => {
                         if let Some(idx) = hit {
+                            let mut app = None;
                             if let Some(sp) = self.spotlight.as_mut() {
                                 sp.state.selected = idx;
+                                if let meridian_spotlight::SpotlightKind::App { action, .. } =
+                                    &sp.state.results[idx].kind
+                                {
+                                    app = Some(action.clone());
+                                }
                             }
-                            self.activate_spotlight_selected(self.selection_modifiers.logo, qh);
+                            let armed = app.is_some_and(|app| {
+                                self.arm_app_press(&app, kind, &event.surface, at)
+                            });
+                            if !armed {
+                                let reveal = self.selection_modifiers.logo;
+                                self.activate_spotlight_selected(reveal, qh);
+                            }
                         } else if self
                             .spotlight
                             .as_ref()
@@ -29245,31 +29434,33 @@ impl RicePlate {
                     PointerEventKind::Release {
                         button: BTN_LEFT, ..
                     } => {
+                        let zone = self.launchpad.as_ref().and_then(|lp| lp.state.drop_zone());
                         let drag = self.launchpad.as_mut().and_then(|lp| lp.state.drag.take());
-                        if let Some(drag) = drag {
-                            if !drag.moved {
-                                self.activate_launchpad_selected();
-                            } else {
-                                let dropped = self.launchpad.as_ref().is_some_and(|lp| {
-                                    drag.pos.1
-                                        >= f64::from(lp.state.height)
-                                            - f64::from(meridian_spotlight::LAUNCHPAD_DROP_ZONE)
-                                });
-                                let pin = self
-                                    .launchpad
-                                    .as_ref()
-                                    .and_then(|lp| lp.state.filtered.get(drag.slot).copied())
-                                    .and_then(|i| self.dock_apps.get(i))
-                                    .map(|app| app.action.clone());
-                                match (dropped, pin) {
-                                    (true, Some(pin)) => {
-                                        self.keep_in_dock(pin);
-                                        self.close_launchpad();
-                                        self.redraw_meridian_dock(qh);
-                                    }
-                                    _ => self.redraw_launchpad(),
+                        let Some(drag) = drag else { continue };
+                        if !drag.moved {
+                            self.activate_launchpad_selected();
+                            continue;
+                        }
+                        let app = self
+                            .launchpad
+                            .as_ref()
+                            .and_then(|lp| lp.state.filtered.get(drag.slot).copied())
+                            .and_then(|i| self.dock_apps.get(i))
+                            .map(|app| app.action.clone());
+                        use meridian_spotlight::DropZone;
+                        match (zone, app) {
+                            (Some(DropZone::Dock), Some(app)) => {
+                                self.keep_in_dock(app);
+                                self.close_launchpad();
+                                self.redraw_meridian_dock(qh);
+                            }
+                            (Some(DropZone::Desktop), Some(app)) => {
+                                self.close_launchpad();
+                                if self.can_add_to_desktop(&app) {
+                                    self.add_to_desktop(&app, qh);
                                 }
                             }
+                            _ => self.redraw_launchpad(),
                         }
                     }
                     _ => {}
@@ -29792,6 +29983,28 @@ impl RicePlate {
                 continue;
             }
             if self.active_menu.as_ref() == Some(&event.surface) {
+                if self.task_menu.as_ref().is_some_and(|menu| menu.over_start) {
+                    // Its open menu comes first: a left click only closes it,
+                    // a right click goes on to the entry below.
+                    let PointerEventKind::Press { button, .. } = event.kind else {
+                        continue;
+                    };
+                    self.close_task_menu();
+                    if button != BTN_RIGHT {
+                        continue;
+                    }
+                }
+                if let Some(action) =
+                    self.follow_app_press(&event.kind, &event.surface, event.position, qh)
+                {
+                    if self.win10_start_size().is_some() {
+                        self.set_menu_visible(false, qh);
+                        self.activate_action(&action, qh);
+                    } else {
+                        self.activate_menu_action(&action, qh);
+                    }
+                    continue;
+                }
                 if let Some(size) = self.win10_start_size() {
                     self.win10_start_pointer(&event.kind, event.position, size, qh);
                     continue;
@@ -29831,7 +30044,12 @@ impl RicePlate {
                         }
                     }
                     if let Some(outcome) = self.pending_start_outcome.take() {
-                        self.start_outcome(outcome, qh);
+                        let armed = matches!(&outcome, native_menu::StartOutcome::Launch(action)
+                            if self.arm_app_press(
+                                action, &event.kind, &event.surface, event.position));
+                        if !armed {
+                            self.start_outcome(outcome, qh);
+                        }
                     }
                     let consumed = std::mem::take(&mut self.start_pointer_consumed);
                     if consumed
@@ -30060,7 +30278,14 @@ impl RicePlate {
                                 if let Some(action) =
                                     self.menu_state.current_action(menu).map(str::to_owned)
                                 {
-                                    self.activate_menu_action(&action, qh);
+                                    if !self.arm_app_press(
+                                        &action,
+                                        &event.kind,
+                                        &event.surface,
+                                        event.position,
+                                    ) {
+                                        self.activate_menu_action(&action, qh);
+                                    }
                                 }
                             }
                             Some(MenuHit::Close) => self.set_menu_visible(false, qh),

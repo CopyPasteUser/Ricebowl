@@ -367,6 +367,12 @@ fn desktop_id(relative: &Path) -> Option<String> {
     valid_desktop_id(&id).then_some(id)
 }
 
+/// The taskbar pin of an application action: its desktop ID without suffix.
+pub fn pin_id(action: &str) -> &str {
+    let file = action.strip_prefix("desktop:").unwrap_or(action);
+    file.strip_suffix(".desktop").unwrap_or(file)
+}
+
 /// A desktop-file ID is a file name (subdirectories joined with `-`) and is
 /// only ever used to look an entry up in the scanned catalog. Real apps use
 /// spaces, `;`, `+` and non-ASCII letters, so only paths and control
