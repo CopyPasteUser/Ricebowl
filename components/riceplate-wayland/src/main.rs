@@ -9096,7 +9096,20 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_notif_center::paint(canvas, &drawer.state, &self.recipe);
             if self.recipe.has(Feature::Win10ActionCenter) {
-                let actions = win10_action_center::default_quick_actions();
+                let mut actions = win10_action_center::default_quick_actions();
+                let wprefs = win10_taskbar::Win10Prefs::load_default();
+                for act in &mut actions {
+                    match act.id {
+                        win10_action_center::QuickActionId::Bluetooth => {
+                            act.active = self.system_status.bluetooth
+                                == system_status::BluetoothRadio::Enabled;
+                        }
+                        win10_action_center::QuickActionId::ThemeMode => {
+                            act.active = wprefs.dark_mode;
+                        }
+                        _ => {}
+                    }
+                }
                 let qy = drawer.state.height.saturating_sub(156);
                 let tiles = win10_action_center::layout_quick_actions(
                     &actions,
@@ -28016,6 +28029,64 @@ impl RicePlate {
                     PointerEventKind::Press {
                         button: BTN_LEFT, ..
                     } => {
+                        if self.recipe.has(Feature::Win10ActionCenter) {
+                            let drawer_h =
+                                self.notif_drawer.as_ref().map_or(0, |nd| nd.state.height);
+                            let actions = win10_action_center::default_quick_actions();
+                            let qy = drawer_h.saturating_sub(156);
+                            let tiles = win10_action_center::layout_quick_actions(
+                                &actions,
+                                12,
+                                qy,
+                                meridian_notif_center::DRAWER_WIDTH,
+                            );
+                            if let Some(qa) = win10_action_center::hit_test_quick_action(
+                                &tiles,
+                                event.position.0.max(0.0) as u32,
+                                event.position.1.max(0.0) as u32,
+                            ) {
+                                use win10_action_center::QuickActionId;
+                                match qa {
+                                    QuickActionId::Wifi => self.activate_action("wifi-toggle", qh),
+                                    QuickActionId::Bluetooth => self.toggle_bluetooth_from_cc(),
+                                    QuickActionId::NightLight => self.toggle_night_shift_from_cc(),
+                                    QuickActionId::FocusAssist | QuickActionId::QuietHours => {
+                                        self.toggle_dnd_from_cc()
+                                    }
+                                    QuickActionId::ThemeMode => {
+                                        let mut prefs = win10_taskbar::Win10Prefs::load_default();
+                                        prefs.dark_mode = !prefs.dark_mode;
+                                        if let Some(cfg) = std::env::var_os("XDG_CONFIG_HOME")
+                                            .map(std::path::PathBuf::from)
+                                            .or_else(|| {
+                                                std::env::var_os("HOME").map(|h| {
+                                                    std::path::PathBuf::from(h).join(".config")
+                                                })
+                                            })
+                                        {
+                                            let _ = prefs.save_to(
+                                                &cfg.join("ricebowl").join("win10_prefs.json"),
+                                            );
+                                        }
+                                        self.redraw(qh);
+                                    }
+                                    QuickActionId::Screenshot => {
+                                        self.close_notif_drawer();
+                                        let _ = std::process::Command::new("ricebowl")
+                                            .args(["de", "screenshot", "--shot-ui"])
+                                            .spawn();
+                                        continue;
+                                    }
+                                    QuickActionId::AllSettings => {
+                                        self.close_notif_drawer();
+                                        self.activate_action("settings", qh);
+                                        continue;
+                                    }
+                                }
+                                self.redraw_notif_drawer();
+                                continue;
+                            }
+                        }
                         if let Some(h) = hit {
                             self.invoke_notif_drawer_hit(h);
                         }
