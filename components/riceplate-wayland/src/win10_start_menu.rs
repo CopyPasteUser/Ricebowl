@@ -554,9 +554,7 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
     let accent = inputs.prefs.accent_argb();
     raster::fill_rect(canvas, w, h, 0, 0, w, h, colors.body);
     raster::fill_rect(canvas, w, h, 0, 0, RAIL_WIDTH, h, colors.rail);
-    // The scalable UI face has taller lines than the 8 px bitmap font.
-    let scalable = style.native_art.as_ref().is_some_and(|a| a.font.is_some());
-    let line = if scalable { 14 } else { 8 * style.font_scale };
+    let line = crate::win10_taskbar::text_line(style);
 
     for index in 0..RAIL.len() {
         let y = rail_top(size) + index as u32 * RAIL_ROW;

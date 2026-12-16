@@ -34,6 +34,11 @@ pub enum Item {
     PinTaskbar,
     UnpinTaskbar,
     CloseAll,
+    SearchBox,
+    WindowLabels,
+    ShowDesktop,
+    TaskManager,
+    TaskbarSettings,
     Restore,
     Minimize,
     Maximize,
@@ -58,6 +63,11 @@ impl Item {
             Self::PinTaskbar => t("Pin to &taskbar"),
             Self::UnpinTaskbar => t("Unpin from &taskbar"),
             Self::CloseAll => t("Close &all windows"),
+            Self::SearchBox => t("Show &search box"),
+            Self::WindowLabels => t("Show window &labels"),
+            Self::ShowDesktop => t("Show the &desktop"),
+            Self::TaskManager => t("Tas&k Manager"),
+            Self::TaskbarSettings => t("&Taskbar settings"),
             Self::Restore => t("&Restore"),
             Self::Minimize => t("Mi&nimize"),
             Self::Maximize => t("Ma&ximize"),
@@ -95,6 +105,8 @@ pub struct Row {
     pub enabled: bool,
     /// An XP separator line sits above this row.
     pub separator: bool,
+    /// The row is a setting that is switched on.
+    pub checked: bool,
 }
 
 fn row(item: Item, enabled: bool) -> Row {
@@ -102,6 +114,7 @@ fn row(item: Item, enabled: bool) -> Row {
         item,
         enabled,
         separator: false,
+        checked: false,
     }
 }
 
@@ -189,6 +202,25 @@ pub fn win10_start_rows(tile: Option<bool>, on_taskbar: bool) -> Vec<Row> {
         },
         true,
     ));
+    rows
+}
+
+/// Menu of the empty Win10 taskbar. The first two rows are switches; the Task
+/// Manager row exists only when one is installed.
+pub fn win10_taskbar_rows(search_box: bool, labels: bool, task_manager: bool) -> Vec<Row> {
+    let switch = |item, checked| Row {
+        checked,
+        ..row(item, true)
+    };
+    let mut rows = vec![
+        switch(Item::SearchBox, search_box),
+        switch(Item::WindowLabels, labels),
+        divided(Item::ShowDesktop, true),
+    ];
+    if task_manager {
+        rows.push(divided(Item::TaskManager, true));
+    }
+    rows.push(divided(Item::TaskbarSettings, true));
     rows
 }
 
@@ -369,6 +401,34 @@ mod tests {
                     assert_eq!(keys.len(), items.len(), "{items:?}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn win10_taskbar_rows_show_real_state_and_keep_unique_mnemonics() {
+        let rows = win10_taskbar_rows(true, false, true);
+        assert_eq!(
+            rows.iter().map(|r| (r.item, r.checked)).collect::<Vec<_>>(),
+            [
+                (Item::SearchBox, true),
+                (Item::WindowLabels, false),
+                (Item::ShowDesktop, false),
+                (Item::TaskManager, false),
+                (Item::TaskbarSettings, false),
+            ]
+        );
+        assert!(win10_taskbar_rows(true, true, false)
+            .iter()
+            .all(|row| row.item != Item::TaskManager));
+        for language in [
+            crate::ui_language::Language::English,
+            crate::ui_language::Language::German,
+        ] {
+            let keys: std::collections::HashSet<_> = rows
+                .iter()
+                .map(|row| xp_menu::mnemonic_key(language.tr(row.item.marked_label())))
+                .collect();
+            assert_eq!(keys.len(), rows.len());
         }
     }
 

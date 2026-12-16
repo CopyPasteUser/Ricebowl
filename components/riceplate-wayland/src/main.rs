@@ -5638,6 +5638,24 @@ impl RicePlate {
         }
     }
 
+    /// Menu of the taskbar itself: its switches, the desktop and its settings.
+    fn open_win10_taskbar_menu(
+        &mut self,
+        pointer_x: f64,
+        mirror: Option<usize>,
+        qh: &QueueHandle<Self>,
+    ) {
+        let prefs = win10_taskbar::Win10Prefs::load_default();
+        let manager =
+            win10_taskbar::task_manager(&self.menu_state.apps).map(|app| app.action.clone());
+        let rows = task_menu::win10_taskbar_rows(
+            prefs.search_bar_mode,
+            prefs.taskbar_labels,
+            manager.is_some(),
+        );
+        self.open_context_menu(rows, None, manager, pointer_x, 0, mirror, None, qh);
+    }
+
     /// Save a Win10 setting and apply it; a failed save is shown, not hidden.
     fn edit_win10_prefs(&mut self, change: impl FnOnce(&mut win10_taskbar::Win10Prefs)) {
         match win10_taskbar::Win10Prefs::edit(change) {
@@ -6084,6 +6102,15 @@ impl RicePlate {
                     self.show_failure(osd::Failure::Command);
                 }
             },
+            Item::SearchBox => {
+                self.edit_win10_prefs(|prefs| prefs.search_bar_mode = !prefs.search_bar_mode)
+            }
+            Item::WindowLabels => {
+                self.edit_win10_prefs(|prefs| prefs.taskbar_labels = !prefs.taskbar_labels)
+            }
+            Item::ShowDesktop => self.toggle_show_desktop(qh),
+            Item::TaskManager => self.activate_action(&target, qh),
+            Item::TaskbarSettings => self.launch_luna_settings("taskbar"),
             Item::PinStart if self.recipe.has(Feature::Win10StartMenu) => {
                 self.edit_win10_tiles(&target, |prefs, apps| prefs.pin_tile(apps, &target), qh)
             }
@@ -14180,6 +14207,11 @@ impl RicePlate {
                 self.sync_task_preview(mirror, qh);
             }
             Some(PanelKey::Invoke) => match self.focused_target {
+                Some(
+                    KeyboardTarget::Launcher | KeyboardTarget::Search | KeyboardTarget::TaskView,
+                ) if key == Keysym::Menu && self.recipe.has(Feature::Win10Taskbar) => {
+                    self.open_win10_taskbar_menu(0.0, mirror, qh)
+                }
                 Some(KeyboardTarget::Launcher) if key != Keysym::Menu => {
                     self.activate_launcher(mirror, qh)
                 }
@@ -30542,6 +30574,8 @@ impl RicePlate {
                                 // the existing genuine RiceSpice taskbar page.
                                 // Provider-owned tray and clock menus win above.
                                 self.launch_luna_settings("taskbar");
+                            } else if self.recipe.has(Feature::Win10Taskbar) {
+                                self.open_win10_taskbar_menu(event.position.0, mirror_index, qh);
                             }
                         }
                         Some(Hit::Search) => self.activate_action(TASKBAR_SEARCH, qh),

@@ -230,6 +230,16 @@ impl Pin {
     }
 }
 
+/// Line height to centre text with: the scalable UI face has taller lines than
+/// the 8 px bitmap font.
+pub fn text_line(style: &PanelStyle) -> u32 {
+    if style.native_art.as_ref().is_some_and(|a| a.font.is_some()) {
+        14
+    } else {
+        8 * style.font_scale
+    }
+}
+
 /// Flat Win10 look for the taskbar button menu; same geometry as `task_menu`.
 pub fn paint_menu(
     canvas: &mut [u8],
@@ -275,10 +285,34 @@ pub fn paint_menu(
             let top = y + (xp_menu::ROW - 9) / 2;
             xp_menu::glyph(canvas, w, h, xp_menu::ICON_X + 2, top, glyph, ink);
         }
+        if row.checked {
+            let (x, top) = (xp_menu::ICON_X + 2, y + (xp_menu::ROW - 9) / 2);
+            for step in 0..9 {
+                let rise = if step < 3 { 4 + step } else { 9 - step };
+                fill_rect(canvas, w, h, x + step, top + rise, 1, 2, ink);
+            }
+        }
         let label = xp_menu::split_mnemonic(row.item.marked_label()).0;
-        let top = y + xp_menu::ROW.saturating_sub(8 * style.font_scale) / 2;
+        let top = y + xp_menu::ROW.saturating_sub(text_line(style)) / 2;
         crate::text_render::draw_rice_text(canvas, w, h, 26, top, &label, ink, style);
     }
+}
+
+/// Desktop ids of system monitors, best match first.
+const TASK_MANAGERS: [&str; 6] = [
+    "gnome-system-monitor",
+    "org.gnome.SystemMonitor",
+    "xfce4-taskmanager",
+    "mate-system-monitor",
+    "lxtask",
+    "org.kde.plasma-systemmonitor",
+];
+
+/// The installed system monitor, if there is one.
+pub fn task_manager(apps: &[App]) -> Option<&App> {
+    TASK_MANAGERS
+        .iter()
+        .find_map(|id| installed_apps::app_for_app_id(apps, id))
 }
 
 /// Resolve the configured ids; unknown and repeated applications are skipped.

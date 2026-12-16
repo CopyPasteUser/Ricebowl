@@ -36,6 +36,7 @@
 | **Phase 2F** | Flat Win10 right-click menu on taskbar buttons (also the Menu key): Open, Pin/Unpin, Restore, Minimize, Maximize, Close, Close all windows; pins are saved atomically and a broken `win10_prefs.json` is never overwritten by the shell | `DONE` | `components/riceplate-wayland/src/task_menu.rs`, `components/riceplate-wayland/src/win10_taskbar.rs`, `components/riceplate-wayland/src/main.rs` |
 | **Phase 2G** | Real three-column Start menu. Before this phase the three columns were never painted: `win10.json` has no menu palette, so the shared tab menu showed and invisible tile areas took clicks. Now an own 640x560 surface (shrinks with the screen) with rail, lettered app list, inline search, keyboard and AT-SPI access. Tiles come from `tiles` in `win10_prefs.json`; right-click or the Menu key on an app or tile offers pin, unpin, wide/medium and taskbar pin | `DONE` | `components/riceplate-wayland/src/win10_start_menu.rs`, `components/riceplate-wayland/src/main.rs`, `components/riceplate-wayland/src/task_menu.rs`, `scripts/smoke_win10_start.sh` |
 | **Phase 4A** | Windows 10 Settings window: category home with live search, one sidebar per category, 23 pages, own pages for Background, Colors, Taskbar and Keyboard; the shell opens it with `de settings --win10` (it opened the XP Control Panel before). Restores the Meridian settings style and search that the first Windows 10 sprint had removed | `DONE` | `macrice/de/ten_settings.py`, `macrice/de/ten_settings_view.py`, `macrice/de/settings.py`, `scripts/smoke_win10_settings.sh` |
+| **Phase 2H** | Menu of the empty taskbar (right-click, or the Menu key on Start, Search and Task View): search box and window labels with check marks, Show desktop, Task Manager when a system monitor is installed, Taskbar settings. Choices are saved to `win10_prefs.json` and apply at once. Smoke: `scripts/smoke_win10_taskbar.sh`. | `DONE` | `components/riceplate-wayland/src/{win10_taskbar,task_menu,main}.rs` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
@@ -44,9 +45,9 @@
 - **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`
 
 ## 4. 100% Roadmap — STOPPED HERE (Next for Claude)
-Checked against the code after Phase 2G. Right-clicking the empty taskbar has no menu yet.
+Checked against the code after Phase 2H. Still open:
 
-1. **Phase 1B (Rest):** Left 48px rail clicks (User/Docs/Pics/Settings/Power), tile right-click (pin/unpin/resize), Action Center brightness slider.
-2. **Phase 2 (Taskbar Pinning & Tray Flyouts):** Pinned apps from `win10_prefs.json`, taskbar right-click menu, Show Desktop sliver click, `search_bar_mode` live in Rust, Win10 tray flyouts (Calendar, Volume, Wi-Fi, Battery).
-3. **Phase 3 (1:1 Overlays, Desktop & Chrome):** Win10 Search flyout (`Super+S`), flat `Alt+Tab` / Task View (`Super+Tab`), Win10 desktop context menu, thin Win10 `.xbm` window buttons + live chrome reload.
-4. **Phase 4 (Settings Polish & QA):** Live search box + `← Home` sidebar button in `settings.py`, 8 Win10 accent swatches, Lockscreen clock/avatar layout, RAM check (<300 MB PSS).
+1. **Tray and flyouts:** monochrome tray icons, Action Center button in the taskbar, flat Windows 10 flyouts for calendar, volume, network and battery, Action Center brightness slider.
+2. **Chrome:** thin Windows 10 `.xbm` window buttons, check of the live chrome reload.
+3. **Lockscreen** clock and avatar layout (never touch PAM or the fingerprint reader).
+4. **RAM check** (<300 MB PSS at idle).
