@@ -728,6 +728,10 @@ class RiceSpiceWindow:
         elif meridian:
             self.search_entry = Gtk.SearchEntry()
             self.search_entry.set_placeholder_text(_("Search"))
+        elif win10:
+            home_btn = Gtk.Button(label=_("← Home"))
+            home_btn.connect("clicked", lambda _b: self.show_page("home"))
+            navigation.pack_start(home_btn, False, False, 4)
             self.search_entry.get_style_context().add_class("meridian-search")
             self.search_entry.get_accessible().set_name("Search System Settings")
             self.search_entry.connect("changed", self._meridian_search_changed)
@@ -5887,10 +5891,21 @@ class RiceSpiceWindow:
         button.connect("clicked", lambda _b, name=key: self.show_page(name))
         return button
 
-    def _win10_home(self) -> None:
+    def _rebuild_win10_home(self, query: str) -> None:
+        for child in list(self.content.get_children()):
+            self.content.remove(child)
+        self._win10_home(query)
+        self.content.show_all()
+
+    def _win10_home(self, query: str = "") -> None:
         title = self.Gtk.Label(label=_("Windows Settings"), xalign=0.5)
         title.get_style_context().add_class("win10-home-title")
         self.content.pack_start(title, False, False, 8)
+        search = self.Gtk.SearchEntry()
+        search.set_placeholder_text(_("Find a setting"))
+        search.set_text(query)
+        search.connect("search-changed", lambda w: self._rebuild_win10_home(w.get_text()))
+        self.content.pack_start(search, False, False, 6)
         flow = self.Gtk.FlowBox()
         flow.set_max_children_per_line(3)
         flow.set_min_children_per_line(2)
@@ -5898,7 +5913,10 @@ class RiceSpiceWindow:
         flow.set_homogeneous(True)
         flow.set_column_spacing(12)
         flow.set_row_spacing(12)
+        q = query.strip().lower()
         for cat in ten_settings.WIN10_CATEGORIES:
+            if q and q not in _(cat.title).lower() and q not in _(cat.subtitle).lower():
+                continue
             btn = self.Gtk.Button()
             btn.get_style_context().add_class("win10-home-tile")
             row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=10)

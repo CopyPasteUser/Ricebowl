@@ -99,6 +99,17 @@ DEFAULT_WIN10_PREFS: dict[str, Any] = {
     "titlebar_accent": False,
 }
 
+WIN10_ACCENTS: tuple[tuple[str, str], ...] = (
+    ("Blue", "#0078d7"),
+    ("Teal", "#0099bc"),
+    ("Mint", "#00b294"),
+    ("Green", "#10893e"),
+    ("Red", "#e81123"),
+    ("Magenta", "#c239b3"),
+    ("Purple", "#881798"),
+    ("Orange", "#ff8c00"),
+)
+
 
 def _prefs_path(env: Mapping[str, str] | None = None) -> Path:
     source = os.environ if env is None else env
