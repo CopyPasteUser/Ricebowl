@@ -490,7 +490,23 @@ pub fn paint_spotlight(canvas: &mut [u8], state: &SpotlightState, style: &PanelS
     let buf_h = SPOTLIGHT_SURFACE_HEIGHT;
     let h = state.height().min(buf_h);
     let is_dark = style.active_scheme == ColorScheme::Dark;
-    let (surface, border, ink, accent) = theme_colors(style);
+    let (surface, border, ink, accent) = if style.has(crate::recipe::Feature::Win10Taskbar) {
+        let wp = crate::win10_taskbar::Win10Prefs::load_default();
+        let ac = wp.accent_argb();
+        let sf = if wp.dark_mode {
+            0xff1f_1f1f
+        } else {
+            0xfff3_f3f3
+        };
+        let fg = if wp.dark_mode {
+            0xffff_ffff
+        } else {
+            0xff11_1111
+        };
+        (sf, ac, fg, ac)
+    } else {
+        theme_colors(style)
+    };
     let muted = menu_chrome::blend(ink, surface, if is_dark { 115 } else { 130 });
     let divider = if is_dark {
         menu_chrome::blend(surface, 0xffff_ffff, 30)
@@ -499,8 +515,13 @@ pub fn paint_spotlight(canvas: &mut [u8], state: &SpotlightState, style: &PanelS
     };
     canvas.fill(0);
 
-    raster::fill_rounded_rect(canvas, w, buf_h, 0, 0, w, h, 14, border);
-    raster::fill_rounded_rect(canvas, w, buf_h, 1, 1, w - 2, h - 2, 13, surface);
+    if style.has(crate::recipe::Feature::Win10Taskbar) {
+        raster::fill_rect(canvas, w, buf_h, 0, 0, w, h, border);
+        raster::fill_rect(canvas, w, buf_h, 1, 1, w - 2, h - 2, surface);
+    } else {
+        raster::fill_rounded_rect(canvas, w, buf_h, 0, 0, w, h, 14, border);
+        raster::fill_rounded_rect(canvas, w, buf_h, 1, 1, w - 2, h - 2, 13, surface);
+    }
 
     // Search header bar with magnifying glass + input text + caret
     draw_search_glass(canvas, w, buf_h, 20, 20, muted);

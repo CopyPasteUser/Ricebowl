@@ -624,7 +624,15 @@ fn layout_mission_cards(
 pub fn paint_mission_control(canvas: &mut [u8], state: &MissionControlState, style: &PanelStyle) {
     let (w, h) = (state.width, state.height);
     let is_dark = style.active_scheme == ColorScheme::Dark;
-    let (surface, border, ink, accent) = theme_colors(style);
+    let (surface, border, ink, accent) = if style.has(crate::recipe::Feature::Win10Taskbar) {
+        let wp = crate::win10_taskbar::Win10Prefs::load_default();
+        let ac = wp.accent_argb();
+        let sf = if wp.dark_mode { 0x1f_1f1f } else { 0xf3_f3f3 };
+        let fg = if wp.dark_mode { 0xff_ffff } else { 0x11_1111 };
+        (sf, ac, fg, ac)
+    } else {
+        theme_colors(style)
+    };
     let muted = menu_chrome::blend(ink, surface, if is_dark { 115 } else { 130 });
     let pill = if is_dark {
         menu_chrome::blend(surface, 0xffff_ffff, 26)
