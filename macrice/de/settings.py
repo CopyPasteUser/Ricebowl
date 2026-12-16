@@ -3480,7 +3480,16 @@ class RiceSpiceWindow:
     def _users(self):
         self._button("Refresh", lambda: self.show_page("users"), sheet="above")
 
-        def present(info):
+        def collect():
+            info = daily_settings.users_snapshot()
+            fp = None
+            if self.luna:
+                from . import fingerprint
+                fp = fingerprint.status(user=info.get("user"))
+            return info, fp
+
+        def present(snapshot):
+            info, fp = snapshot
             self._text(f"{info['name']} ({info['user']})", css="ricespice-section")
             self._text(f"User ID {info['uid']} · home {info['home']} · shell {info['shell']}",
                        css="ricespice-note")
@@ -3570,27 +3579,45 @@ class RiceSpiceWindow:
             if self.luna:
                 self._text("Fingerprint", css="ricespice-section")
                 from . import fingerprint
-                fp = fingerprint.snapshot()
-                if not fp["available"]:
-                    self._text(fp["reason"], css="ricespice-note")
-                else:
-                    enrolled = fp.get("enrolled", ())
+                if not fp or fp["state"] != "ready":
                     self._text(
-                        _("Enrolled fingers: ") + (", ".join(enrolled) if enrolled else _("none")),
+                        (fp or {}).get("message") or "fprintd did not answer.",
                         css="ricespice-note",
                     )
-                    fp_btn = self._button("Enroll right index finger…", lambda: self._background(
-                        lambda: fingerprint.enrol("right-index-finger"),
-                        lambda _r: (self._state("Fingerprint enrolled"), self.show_page("users")),
-                    ))
-                    if enrolled:
-                        self._button("Remove enrolled fingerprints", lambda: self._background(
-                            lambda: fingerprint.delete_all(),
-                            lambda _r: (self._state("Fingerprints removed"), self.show_page("users")),
-                        ))
+                else:
+                    self._text(
+                        _("Fingerprint reader") + ": " + (fp.get("device") or "fprintd"),
+                        css="ricespice-note",
+                    )
+                    names = (
+                        ", ".join(_(f.replace("-", " ")) for f in fp["fingers"])
+                        if fp.get("fingers")
+                        else _("None added yet")
+                    )
+                    self._text(_("Enrolled fingers") + ": " + names, css="ricespice-note")
+                    chooser = self.Gtk.ComboBoxText()
+                    for finger in fingerprint.FINGERS:
+                        chooser.append(finger, _(finger.replace("-", " ")))
+                    chooser.set_active_id("right-index-finger")
+                    self.content.pack_start(chooser, False, False, 0)
+                    self._button(
+                        "Add fingerprint",
+                        lambda: self._background(
+                            lambda: fingerprint.enroll(chooser.get_active_id() or "right-index-finger"),
+                            lambda _r: (self._state("Fingerprint added."), self.show_page("users")),
+                        ),
+                    )
+                    if fp.get("fingers"):
+                        self._button(
+                            "Remove enrolled fingerprints",
+                            lambda: self._background(
+                                lambda: fingerprint.remove_all(user=info.get("user")),
+                                lambda _r: (self._state("Fingerprints removed"), self.show_page("users")),
+                            ),
+                        )
             self._show_content()
 
-        self._background(daily_settings.users_snapshot, present)
+        self._background(collect, present)
 
     def _meridian_fingerprint(self) -> None:
         """Fingerprint: real fprintd state, enrolment and removal. PAM is never touched here."""

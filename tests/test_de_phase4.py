@@ -95,3 +95,15 @@ def test_luna_sections_default_programs_is_english_msgid():
     title = next(t for k, t, _ in settings.LUNA_SECTIONS if k == "defaults")
     assert title == "Default Programs"
     assert ui_catalog.translate(title, "de") == "Standardprogramme"
+
+
+def test_users_uses_real_fingerprint_api():
+    from pathlib import Path
+    from macrice.de import fingerprint
+    assert callable(fingerprint.status)
+    assert callable(fingerprint.enroll)
+    assert callable(fingerprint.remove_all)
+    src = Path(settings.__file__).read_text(encoding="utf-8")
+    assert "fingerprint.snapshot" not in src
+    assert "fingerprint.enrol(" not in src
+    assert "fingerprint.delete_all" not in src

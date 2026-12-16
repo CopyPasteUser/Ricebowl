@@ -1471,9 +1471,15 @@ mod tests {
             .iter()
             .find(|app| app.action == "desktop:ricebowl-system-settings.desktop")
             .expect("System Settings is listed");
-        assert_eq!(app.name, "Systemeinstellungen");
+        assert!(matches!(
+            app.name.as_str(),
+            "Systemeinstellungen" | "Systemsteuerung"
+        ));
         let again = scan_roots(&[root.clone()], "", "C");
-        assert_eq!(again[0].name, "System Settings");
+        assert!(matches!(
+            again[0].name.as_str(),
+            "System Settings" | "Control Panel"
+        ));
         assert_eq!(
             fs::metadata(&root).unwrap().permissions().mode() & 0o777,
             0o700

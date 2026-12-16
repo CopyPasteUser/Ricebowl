@@ -7,9 +7,14 @@ use std::fs::File;
 use std::io::Write;
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::ptr;
-use std::sync::mpsc;
+use std::sync::{
+    atomic::{AtomicBool, AtomicI32, Ordering},
+    mpsc, Arc,
+};
 use std::thread;
+use std::time::Duration;
 
 use chrono::Local;
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
@@ -330,8 +335,22 @@ pub fn run(args: &[String]) -> Result<(), String> {
 
     crate::trim_glibc_heap();
 
+    let fprint_stop = Arc::new(AtomicBool::new(false));
+    let fprint_pid = Arc::new(AtomicI32::new(0));
+    let mut fprint_started = false;
+
     loop {
         let _ = event_queue.dispatch_pending(&mut state);
+        if state.locked && !fprint_started {
+            fprint_started = true;
+            spawn_fprint_worker(
+                state.username.clone(),
+                Arc::clone(&fprint_stop),
+                Arc::clone(&fprint_pid),
+                state.auth_tx.clone(),
+                wake_write_fd,
+            );
+        }
         while let Ok(msg) = state.auth_rx.try_recv() {
             match msg {
                 AuthMsg::Info(s) => {
@@ -365,6 +384,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             }
         }
         if state.unlocked {
+            stop_fprint_worker(&fprint_stop, &fprint_pid);
             unsafe {
                 libc::close(wake_read_fd);
                 libc::close(wake_write_fd);
@@ -372,6 +392,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             return Ok(());
         }
         if state.finished {
+            stop_fprint_worker(&fprint_stop, &fprint_pid);
             unsafe {
                 libc::close(wake_read_fd);
                 libc::close(wake_write_fd);
@@ -779,9 +800,19 @@ fn paint_foreground(
         }
         fill_rounded_rect(buf, w, h, rx + 218, ay + 72, 34, 34, 5, 0xff3a_b532);
         crate::draw_rice_text(buf, w, h, rx + 229, ay + 81, "→", 0xffff_ffff, style);
-        if !status_msg.is_empty() {
-            crate::draw_rice_text(buf, w, h, rx, ay + 116, status_msg, 0xffff_e082, style);
-        }
+        let hint = if !status_msg.is_empty() {
+            status_msg
+        } else if caps_lock {
+            "Feststelltaste aktiv"
+        } else {
+            "Passwort eingeben oder Finger auflegen"
+        };
+        let hint_color = if status_is_error || caps_lock {
+            0xffff_e082
+        } else {
+            0xffd8_e6ff
+        };
+        crate::draw_rice_text(buf, w, h, rx, ay + 116, hint, hint_color, style);
         return;
     }
 
@@ -849,7 +880,7 @@ fn paint_foreground(
     } else if caps_lock {
         "Feststelltaste aktiv"
     } else {
-        "Passwort + Enter  ·  oder Enter für Fingerabdruck"
+        "Passwort eingeben oder Finger auflegen"
     };
     let hint_color = if status_is_error || caps_lock {
         0xffff_d166
@@ -867,6 +898,97 @@ fn paint_foreground(
         hint_color,
         style,
     );
+}
+
+fn stop_fprint_worker(stop: &AtomicBool, child_pid: &AtomicI32) {
+    stop.store(true, Ordering::SeqCst);
+    let pid = child_pid.swap(0, Ordering::SeqCst);
+    if pid > 0 {
+        unsafe {
+            libc::kill(pid, libc::SIGTERM);
+        }
+    }
+}
+
+fn sleep_interruptible(stop: &AtomicBool, total_ms: u64) {
+    let mut elapsed = 0u64;
+    while elapsed < total_ms && !stop.load(Ordering::Relaxed) {
+        thread::sleep(Duration::from_millis(100));
+        elapsed += 100;
+    }
+}
+
+fn spawn_fprint_worker(
+    username: String,
+    stop: Arc<AtomicBool>,
+    child_pid: Arc<AtomicI32>,
+    tx: mpsc::Sender<AuthMsg>,
+    wake_fd: RawFd,
+) {
+    if !Path::new("/usr/bin/fprintd-verify").is_file()
+        || env::var("RICEBOWL_LOCK_NO_FPRINT").as_deref() == Ok("1")
+    {
+        return;
+    }
+    thread::spawn(move || {
+        let mut transient_failures = 0u32;
+        while !stop.load(Ordering::Relaxed) {
+            let child = match Command::new("/usr/bin/fprintd-verify")
+                .arg(&username)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+            {
+                Ok(c) => c,
+                Err(_) => {
+                    transient_failures += 1;
+                    if transient_failures >= 15 {
+                        break;
+                    }
+                    sleep_interruptible(&stop, 2000);
+                    continue;
+                }
+            };
+            child_pid.store(child.id() as i32, Ordering::SeqCst);
+            let output = child.wait_with_output();
+            child_pid.store(0, Ordering::SeqCst);
+            if stop.load(Ordering::Relaxed) {
+                break;
+            }
+            let Ok(output) = output else {
+                transient_failures += 1;
+                if transient_failures >= 15 {
+                    break;
+                }
+                sleep_interruptible(&stop, 2000);
+                continue;
+            };
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let combined = format!("{stdout}\n{stderr}");
+            if output.status.success() && stdout.contains("verify-match") {
+                stop.store(true, Ordering::Relaxed);
+                let _ = tx.send(AuthMsg::Success);
+                wake_pipe(wake_fd);
+                break;
+            }
+            if combined.contains("verify-no-match") {
+                let _ = tx.send(AuthMsg::Error(String::from("Fingerabdruck nicht erkannt")));
+                wake_pipe(wake_fd);
+                sleep_interruptible(&stop, 400);
+                continue;
+            }
+            if combined.contains("No devices available") || combined.contains("no fingerprints") {
+                break;
+            }
+            transient_failures += 1;
+            if transient_failures >= 15 {
+                break;
+            }
+            sleep_interruptible(&stop, 2000);
+        }
+    });
 }
 
 // --- PAM via dlopen(libpam.so.0) ---
