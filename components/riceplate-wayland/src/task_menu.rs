@@ -29,6 +29,9 @@ pub enum Item {
     ResetQuickLaunch,
     PinStart,
     UnpinStart,
+    PinTaskbar,
+    UnpinTaskbar,
+    CloseAll,
     Restore,
     Minimize,
     Maximize,
@@ -48,6 +51,9 @@ impl Item {
             Self::ResetQuickLaunch => t("Restore &Default Buttons"),
             Self::PinStart => t("P&in to Start menu"),
             Self::UnpinStart => t("Unp&in from Start menu"),
+            Self::PinTaskbar => t("Pin to &taskbar"),
+            Self::UnpinTaskbar => t("Unpin from &taskbar"),
+            Self::CloseAll => t("Close &all windows"),
             Self::Restore => t("&Restore"),
             Self::Minimize => t("Mi&nimize"),
             Self::Maximize => t("Ma&ximize"),
@@ -66,7 +72,7 @@ impl Item {
             Self::Restore => Some(xp_menu::Glyph::Restore),
             Self::Minimize => Some(xp_menu::Glyph::Minimize),
             Self::Maximize => Some(xp_menu::Glyph::Maximize),
-            Self::Close => Some(xp_menu::Glyph::Close),
+            Self::Close | Self::CloseAll => Some(xp_menu::Glyph::Close),
             _ => None,
         }
     }
@@ -124,6 +130,33 @@ pub fn task_rows(state: WindowState, pinned: Option<bool>) -> Vec<Row> {
         // XP puts a separator above Close, the default command.
         divided(Item::Close, true),
     ]);
+    rows
+}
+
+/// Win10 taskbar button menu. `window` is `None` for a pin without windows,
+/// `pinned` is `None` when no installed application matches the window.
+pub fn win10_rows(window: Option<WindowState>, windows: usize, pinned: Option<bool>) -> Vec<Row> {
+    let mut rows = Vec::new();
+    if let Some(pinned) = pinned {
+        rows.push(row(Item::Open, true));
+        rows.push(row(
+            if pinned {
+                Item::UnpinTaskbar
+            } else {
+                Item::PinTaskbar
+            },
+            true,
+        ));
+    }
+    if let Some(state) = window {
+        rows.extend(task_rows(state, None));
+        if let Some(restore) = rows.iter_mut().find(|row| row.item == Item::Restore) {
+            restore.separator = pinned.is_some();
+        }
+        if windows > 1 {
+            rows.push(row(Item::CloseAll, true));
+        }
+    }
     rows
 }
 
@@ -274,6 +307,53 @@ mod tests {
         );
         assert_eq!(first_enabled(&window(NORMAL)), 1);
         assert_eq!(first_enabled(&window(MIN)), 0);
+    }
+
+    #[test]
+    fn win10_rows_cover_pins_windows_and_groups() {
+        let items = |rows: Vec<Row>| rows.iter().map(|r| r.item).collect::<Vec<_>>();
+        assert_eq!(
+            items(win10_rows(None, 0, Some(true))),
+            [Item::Open, Item::UnpinTaskbar]
+        );
+        let single = win10_rows(Some(NORMAL), 1, Some(false));
+        assert_eq!(
+            items(single.clone()),
+            [
+                Item::Open,
+                Item::PinTaskbar,
+                Item::Restore,
+                Item::Minimize,
+                Item::Maximize,
+                Item::Close
+            ]
+        );
+        assert!(single[2].separator);
+        let group = win10_rows(Some(NORMAL), 3, Some(false));
+        assert_eq!(group.last().unwrap().item, Item::CloseAll);
+        // Nothing installed matches: no pin and no launch row is offered.
+        let unknown = win10_rows(Some(NORMAL), 1, None);
+        assert_eq!(unknown[0].item, Item::Restore);
+        assert!(!unknown[0].separator);
+        // Every row keeps its own access key, in English and German.
+        let german = |item: Item| {
+            crate::ui_language::Language::German
+                .tr(item.marked_label())
+                .to_owned()
+        };
+        for labels in [
+            group
+                .iter()
+                .map(|r| r.item.marked_label().to_owned())
+                .collect::<Vec<_>>(),
+            group.iter().map(|r| german(r.item)).collect(),
+        ] {
+            let keys: std::collections::HashSet<_> = labels
+                .iter()
+                .map(|label| xp_menu::mnemonic_key(label))
+                .collect();
+            assert_eq!(keys.len(), labels.len(), "{labels:?}");
+        }
     }
 
     #[test]

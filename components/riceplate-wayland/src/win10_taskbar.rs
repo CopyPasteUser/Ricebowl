@@ -4,8 +4,8 @@ use crate::installed_apps::{self, App};
 use crate::recipe::{Feature, PanelStyle, Widget};
 use crate::task_groups::TaskGroup;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::Path;
+use std::{fs, io};
 
 pub const DEFAULT_ACCENT: &str = "#0078d7";
 pub const TASKBAR_HEIGHT_BASE: u32 = 40;
@@ -99,16 +99,48 @@ impl Win10Prefs {
         0xff00_78d7
     }
 
-    pub fn load_default() -> Self {
-        let cfg = std::env::var_os("XDG_CONFIG_HOME")
+    fn default_path() -> Option<std::path::PathBuf> {
+        std::env::var_os("XDG_CONFIG_HOME")
             .map(std::path::PathBuf::from)
             .or_else(|| {
                 std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config"))
-            });
-        let Some(dir) = cfg else {
-            return Self::default();
+            })
+            .map(|dir| dir.join("ricebowl").join("win10_prefs.json"))
+    }
+
+    pub fn load_default() -> Self {
+        Self::default_path().map_or_else(Self::default, |path| Self::load_from(&path))
+    }
+
+    /// Change the saved settings. A file that exists but cannot be read is
+    /// reported and left alone instead of being replaced by defaults.
+    pub fn edit(change: impl FnOnce(&mut Self)) -> io::Result<()> {
+        let path = Self::default_path().ok_or(io::ErrorKind::NotFound)?;
+        Self::edit_at(&path, change)
+    }
+
+    fn edit_at(path: &Path, change: impl FnOnce(&mut Self)) -> io::Result<()> {
+        let mut prefs = match fs::read_to_string(path) {
+            Ok(raw) => serde_json::from_str(&raw)?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Self::default(),
+            Err(error) => return Err(error),
         };
-        Self::load_from(&dir.join("ricebowl").join("win10_prefs.json"))
+        change(&mut prefs);
+        prefs.save_to(path)
+    }
+
+    pub fn pin(&mut self, app_id: &str) {
+        if !self.pinned_apps.iter().any(|pin| pin == app_id) {
+            self.pinned_apps.push(app_id.to_owned());
+        }
+    }
+
+    /// Drop every entry that stands for `action`; other entries stay.
+    pub fn unpin(&mut self, apps: &[App], action: &str) {
+        self.pinned_apps.retain(|pin| {
+            let wanted = pin.trim().trim_end_matches(".desktop");
+            installed_apps::app_for_app_id(apps, wanted).is_none_or(|app| app.action != action)
+        });
     }
 
     pub fn load_from(path: &Path) -> Self {
@@ -124,7 +156,10 @@ impl Win10Prefs {
         }
         let json = serde_json::to_string_pretty(self)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
-        fs::write(path, json)
+        // Atomic: the live watcher and Settings never read half a file.
+        let tmp = path.with_extension("rust.tmp");
+        fs::write(&tmp, json)?;
+        fs::rename(&tmp, path)
     }
 }
 
@@ -144,6 +179,63 @@ pub struct Pin {
     pub app_id: String,
     /// Lowercase window `app_id`s that belong to this application.
     window_ids: Vec<String>,
+}
+
+impl Pin {
+    pub fn owns(&self, app_id: &str) -> bool {
+        self.window_ids.contains(&app_id.trim().to_lowercase())
+    }
+}
+
+/// Flat Win10 look for the taskbar button menu; same geometry as `task_menu`.
+pub fn paint_menu(
+    canvas: &mut [u8],
+    style: &PanelStyle,
+    rows: &[crate::task_menu::Row],
+    selected: usize,
+    hovered: Option<usize>,
+) {
+    use crate::{raster::fill_rect, task_menu, xp_menu};
+    let (w, h) = (task_menu::WIDTH, task_menu::height(rows));
+    let (body_w, body_h) = (task_menu::BODY_WIDTH, task_menu::body_height(rows));
+    let (body, border, highlight, text, disabled) = if Win10Prefs::load_default().dark_mode {
+        (
+            0xff2b_2b2b,
+            0xff4a_4a4a,
+            0xff41_4141,
+            0xffff_ffff,
+            0xff7a_7a7a,
+        )
+    } else {
+        (
+            0xfff2_f2f2,
+            0xffc8_c8c8,
+            0xffda_dada,
+            0xff11_1111,
+            0xff9a_9a9a,
+        )
+    };
+    canvas.fill(0);
+    fill_rect(canvas, w, h, 0, 0, body_w, body_h, border);
+    fill_rect(canvas, w, h, 1, 1, body_w - 2, body_h - 2, body);
+    for (index, row) in rows.iter().enumerate() {
+        let y = task_menu::row_y(rows, index);
+        if row.separator {
+            let top = y - xp_menu::SEPARATOR / 2 - 1;
+            fill_rect(canvas, w, h, 8, top, body_w - 16, 1, border);
+        }
+        if row.enabled && (selected == index || hovered == Some(index)) {
+            fill_rect(canvas, w, h, 1, y, body_w - 2, xp_menu::ROW, highlight);
+        }
+        let ink = if row.enabled { text } else { disabled };
+        if let Some(glyph) = row.item.glyph() {
+            let top = y + (xp_menu::ROW - 9) / 2;
+            xp_menu::glyph(canvas, w, h, xp_menu::ICON_X + 2, top, glyph, ink);
+        }
+        let label = xp_menu::split_mnemonic(row.item.marked_label()).0;
+        let top = y + xp_menu::ROW.saturating_sub(8 * style.font_scale) / 2;
+        crate::text_render::draw_rice_text(canvas, w, h, 26, top, &label, ink, style);
+    }
 }
 
 /// Resolve the configured ids; unknown and repeated applications are skipped.
@@ -178,10 +270,7 @@ pub fn merge_pins(mut groups: Vec<TaskGroup>, pins: &[Pin]) -> Vec<TaskGroup> {
     let mut merged: Vec<TaskGroup> = pins
         .iter()
         .map(|pin| {
-            let running = groups.iter().position(|group| {
-                let id = group.app_id.to_lowercase();
-                pin.window_ids.contains(&id)
-            });
+            let running = groups.iter().position(|group| pin.owns(&group.app_id));
             running.map_or_else(
                 || TaskGroup {
                     members: Vec::new(),
@@ -573,6 +662,45 @@ mod tests {
 
         // Without pins (every other recipe) the groups stay untouched.
         assert_eq!(merge_pins(vec![group(0, "foot")], &[]), [group(0, "foot")]);
+    }
+
+    #[test]
+    fn pin_and_unpin_persist_and_never_overwrite_a_broken_file() {
+        let dir = std::env::temp_dir().join(format!("win10-pins-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("win10_prefs.json");
+        fs::write(
+            &path,
+            r##"{"accent": "#e81123", "pinned_apps": ["foot", "gone"]}"##,
+        )
+        .unwrap();
+        let apps = [
+            app("waterfox", "Waterfox"),
+            app("org.codeberg.dnkl.foot", "Foot"),
+        ];
+
+        Win10Prefs::edit_at(&path, |prefs| {
+            prefs.pin("waterfox");
+            prefs.pin("waterfox");
+        })
+        .unwrap();
+        assert_eq!(
+            Win10Prefs::load_from(&path).pinned_apps,
+            ["foot", "gone", "waterfox"]
+        );
+
+        Win10Prefs::edit_at(&path, |prefs| {
+            prefs.unpin(&apps, "desktop:org.codeberg.dnkl.foot.desktop")
+        })
+        .unwrap();
+        let saved = Win10Prefs::load_from(&path);
+        assert_eq!(saved.pinned_apps, ["gone", "waterfox"]);
+        assert_eq!(saved.accent, "#e81123");
+
+        fs::write(&path, "{broken").unwrap();
+        assert!(Win10Prefs::edit_at(&path, |prefs| prefs.pin("foot")).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{broken");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

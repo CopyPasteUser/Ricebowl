@@ -5555,6 +5555,10 @@ impl RicePlate {
         mirror: Option<usize>,
         qh: &QueueHandle<Self>,
     ) {
+        if self.recipe.has(Feature::Win10Taskbar) {
+            self.open_win10_task_menu(group_index, pointer_x, mirror, qh);
+            return;
+        }
         if !self.recipe.has(Feature::MenuXpContextMenus) {
             return;
         }
@@ -5580,6 +5584,52 @@ impl RicePlate {
             .map(|app| self.quick_launch_items.contains(app));
         let rows = task_menu::task_rows(state, pinned);
         self.open_context_menu(rows, Some(handle), app, pointer_x, 0, mirror, None, qh);
+    }
+
+    /// The Win10 button menu: launch, pin or unpin, and the window commands.
+    fn open_win10_task_menu(
+        &mut self,
+        group_index: usize,
+        pointer_x: f64,
+        mirror: Option<usize>,
+        qh: &QueueHandle<Self>,
+    ) {
+        self.menu_state.refresh_apps();
+        let groups = self.grouped_tasks();
+        let Some(group) = groups.get(group_index) else {
+            return;
+        };
+        let task = self.tasks.get(group.representative);
+        let state = task.map(|task| task_menu::WindowState {
+            minimized: task.minimized,
+            maximized: task.maximized,
+        });
+        let handle = task.map(|task| task.handle.clone());
+        let pin = self
+            .win10_pins
+            .iter()
+            .find(|pin| pin.owns(&group.app_id))
+            .map(|pin| pin.action.clone());
+        let pinned = pin.is_some();
+        let app = pin.or_else(|| {
+            installed_apps::app_for_app_id(&self.menu_state.apps, &group.app_id)
+                .map(|app| app.action.clone())
+        });
+        let rows = task_menu::win10_rows(state, group.members.len(), app.as_ref().map(|_| pinned));
+        if !rows.is_empty() {
+            self.open_context_menu(rows, handle, app, pointer_x, 0, mirror, None, qh);
+        }
+    }
+
+    /// Save a Win10 setting and apply it; a failed save is shown, not hidden.
+    fn edit_win10_prefs(&mut self, change: impl FnOnce(&mut win10_taskbar::Win10Prefs)) {
+        match win10_taskbar::Win10Prefs::edit(change) {
+            Ok(()) => self.live_prefs_dirty = true,
+            Err(error) => {
+                eprintln!("RicePlate: cannot save Win10 settings: {error}");
+                self.show_failure(osd::Failure::Command);
+            }
+        }
     }
 
     /// Open, move or remove one Quick Launch button.
@@ -5789,6 +5839,28 @@ impl RicePlate {
             },
             Item::PinStart => self.set_start_pin(&target, true),
             Item::UnpinStart => self.set_start_pin(&target, false),
+            Item::PinTaskbar => {
+                let file = target.strip_prefix("desktop:").unwrap_or(&target);
+                let id = file.strip_suffix(".desktop").unwrap_or(file).to_owned();
+                self.edit_win10_prefs(|prefs| prefs.pin(&id));
+            }
+            Item::UnpinTaskbar => {
+                let apps = installed_apps::discover();
+                self.edit_win10_prefs(|prefs| prefs.unpin(&apps, &target));
+            }
+            Item::CloseAll => {
+                let groups = self.grouped_tasks();
+                let group = groups.iter().find(|group| {
+                    group
+                        .members
+                        .iter()
+                        .any(|&member| Some(&self.tasks[member].handle) == window.as_ref())
+                });
+                for &member in group.map_or(&[][..], |group| &group.members) {
+                    self.tasks[member].handle.close();
+                }
+                self.request_redraw(qh);
+            }
             Item::Restore | Item::Minimize | Item::Maximize | Item::Close => {
                 // Only act on a window that is still live and ready.
                 let Some(task) = self
@@ -22960,6 +23032,10 @@ fn paint_task_menu(
     selected: usize,
     hovered: Option<usize>,
 ) {
+    if style.has(Feature::Win10Taskbar) {
+        win10_taskbar::paint_menu(canvas, style, rows, selected, hovered);
+        return;
+    }
     // P2-4: the shared XP menu painter (frame, shadow, icons, mnemonics).
     let (w, h) = (task_menu::WIDTH, task_menu::height(rows));
     canvas.fill(0);
@@ -28225,20 +28301,9 @@ impl RicePlate {
                                         self.toggle_dnd_from_cc()
                                     }
                                     QuickActionId::ThemeMode => {
-                                        let mut prefs = win10_taskbar::Win10Prefs::load_default();
-                                        prefs.dark_mode = !prefs.dark_mode;
-                                        if let Some(cfg) = std::env::var_os("XDG_CONFIG_HOME")
-                                            .map(std::path::PathBuf::from)
-                                            .or_else(|| {
-                                                std::env::var_os("HOME").map(|h| {
-                                                    std::path::PathBuf::from(h).join(".config")
-                                                })
-                                            })
-                                        {
-                                            let _ = prefs.save_to(
-                                                &cfg.join("ricebowl").join("win10_prefs.json"),
-                                            );
-                                        }
+                                        self.edit_win10_prefs(|prefs| {
+                                            prefs.dark_mode = !prefs.dark_mode
+                                        });
                                         self.redraw(qh);
                                     }
                                     QuickActionId::Screenshot => {
@@ -30197,7 +30262,8 @@ impl RicePlate {
                         }
                         Some(Hit::Task(index))
                             if button == BTN_RIGHT
-                                && self.recipe.has(Feature::MenuXpContextMenus) =>
+                                && (self.recipe.has(Feature::MenuXpContextMenus)
+                                    || self.recipe.has(Feature::Win10Taskbar)) =>
                         {
                             // LX5: the XP task button menu (Minimize/Restore,
                             // Close) replaces the settings shortcut here.
@@ -31146,6 +31212,24 @@ mod tests {
         assert_eq!(canvas_buffer_size(plan, false, true), (1, 1));
         assert_eq!(canvas_buffer_size(plan, true, true), plan.buffer);
         assert_eq!(canvas_buffer_size(plan, false, false), plan.buffer);
+    }
+
+    #[test]
+    fn win10_task_menu_is_flat_and_not_the_xp_menu() {
+        let style = recipe::load("win10").unwrap();
+        let state = task_menu::WindowState::default();
+        let rows = task_menu::win10_rows(Some(state), 2, Some(false));
+        let (w, h) = (task_menu::WIDTH, task_menu::height(&rows));
+        let mut frame = vec![0_u8; (w * h * 4) as usize];
+        paint_task_menu(&mut frame, &style, &rows, 1, None);
+        let pixel = |x: u32, y: u32| {
+            let at = ((y * w + x) * 4) as usize;
+            u32::from_le_bytes(frame[at..at + 4].try_into().unwrap())
+        };
+        let right = task_menu::BODY_WIDTH - 4;
+        assert_eq!(pixel(right, task_menu::row_y(&rows, 0) + 4), 0xff2b_2b2b);
+        assert_eq!(pixel(right, task_menu::row_y(&rows, 1) + 4), 0xff41_4141);
+        assert_eq!(pixel(w - 1, h - 1), 0, "no XP shadow");
     }
 
     #[test]

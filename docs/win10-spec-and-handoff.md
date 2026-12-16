@@ -33,6 +33,7 @@
 | **Fix 3C.1** | Shared `win10_prefs.json`: Settings values reach the Rust shell (missing keys use defaults), both writers keep each other's keys; `win10_action_center.rs` added to Git so a fresh clone builds | `DONE` | `components/riceplate-wayland/src/win10_taskbar.rs`, `components/riceplate-wayland/src/win10_action_center.rs`, `macrice/de/ten_settings.py`, `tests/test_win10_prefs.py` |
 | **Phase 2D** | Taskbar search control (48px magnifier, 220px box with `search_bar_mode`, icon on screens up to 1024px) opening the `Super+S` flyout; `win10_prefs.json` changes redraw the taskbar live; Start button shows tiles only | `DONE` | `components/riceplate-wayland/src/win10_taskbar.rs`, `components/riceplate-wayland/src/main.rs`, `components/riceplate-wayland/src/recipe.rs`, `components/riceplate-wayland/src/luna_live_prefs.rs` |
 | **Phase 2E** | Taskbar Task View button (same overview as `Super+Tab`); `pinned_apps` from `win10_prefs.json` shown first, a running app takes the place of its pin; window buttons are 48px icons, 160px with `taskbar_labels` | `DONE` | `components/riceplate-wayland/src/win10_taskbar.rs`, `components/riceplate-wayland/src/main.rs`, `components/riceplate-wayland/src/recipe.rs` |
+| **Phase 2F** | Flat Win10 right-click menu on taskbar buttons (also the Menu key): Open, Pin/Unpin, Restore, Minimize, Maximize, Close, Close all windows; pins are saved atomically and a broken `win10_prefs.json` is never overwritten by the shell | `DONE` | `components/riceplate-wayland/src/task_menu.rs`, `components/riceplate-wayland/src/win10_taskbar.rs`, `components/riceplate-wayland/src/main.rs` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
@@ -41,7 +42,7 @@
 - **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`
 
 ## 4. 100% Roadmap — STOPPED HERE (Next for Claude)
-Checked against the code after Phase 3C: `tiles` is stored but not used by the Start menu yet. `pinned_apps` can only be changed in the file: pin/unpin belongs to the open taskbar right-click menu.
+Checked against the code after Phase 3C: `tiles` is stored but not used by the Start menu yet. Right-clicking the empty taskbar has no menu yet.
 
 1. **Phase 1B (Rest):** Left 48px rail clicks (User/Docs/Pics/Settings/Power), tile right-click (pin/unpin/resize), Action Center brightness slider.
 2. **Phase 2 (Taskbar Pinning & Tray Flyouts):** Pinned apps from `win10_prefs.json`, taskbar right-click menu, Show Desktop sliver click, `search_bar_mode` live in Rust, Win10 tray flyouts (Calendar, Volume, Wi-Fi, Battery).
