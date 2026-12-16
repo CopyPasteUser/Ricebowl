@@ -138,9 +138,15 @@ def save_win10_prefs(patch: Mapping[str, Any], env: Mapping[str, str] | None = N
         if key in patch:
             prefs[key] = patch[key]
     path = _prefs_path(env)
+    # The Rust shell keeps its own keys (pins, tiles) in the same file.
+    try:
+        existing = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        existing = None
+    stored = {**existing, **prefs} if isinstance(existing, dict) else prefs
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(prefs, indent=2) + "\n", encoding="utf-8")
+    tmp.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp, path)
     return prefs
 

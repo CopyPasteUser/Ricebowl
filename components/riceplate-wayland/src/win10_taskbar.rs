@@ -16,7 +16,10 @@ pub struct Win10Tile {
     pub accent_override: Option<String>,
 }
 
+/// Shared with `macrice/de/ten_settings.py`, which writes only its own keys:
+/// missing fields take their default and unknown keys survive a save.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
 pub struct Win10Prefs {
     pub dark_mode: bool,
     pub accent: String,
@@ -24,6 +27,8 @@ pub struct Win10Prefs {
     pub taskbar_labels: bool,
     pub pinned_apps: Vec<String>,
     pub tiles: Vec<Win10Tile>,
+    #[serde(flatten)]
+    pub other: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Default for Win10Prefs {
@@ -40,6 +45,7 @@ impl Default for Win10Prefs {
                 "ricebowl-settings".to_string(),
             ],
             tiles: default_win10_tiles(),
+            other: serde_json::Map::new(),
         }
     }
 }
@@ -292,5 +298,30 @@ mod tests {
         assert_eq!(prefs.accent_argb(), 0xffe8_1123);
         prefs.accent = "invalid".to_string();
         assert_eq!(prefs.accent_argb(), 0xff00_78d7);
+    }
+
+    #[test]
+    fn prefs_written_by_settings_load_without_pins_and_tiles() {
+        // Exactly the keys macrice/de/ten_settings.py writes.
+        let raw = r##"{"dark_mode": false, "accent": "#e81123", "search_bar_mode": true,
+            "taskbar_labels": true, "titlebar_accent": true}"##;
+        let prefs: Win10Prefs = serde_json::from_str(raw).expect("settings file must load");
+        assert!(!prefs.dark_mode);
+        assert_eq!(prefs.accent_argb(), 0xffe8_1123);
+        assert!(prefs.search_bar_mode);
+        assert!(prefs.taskbar_labels);
+        assert_eq!(prefs.pinned_apps, Win10Prefs::default().pinned_apps);
+        assert_eq!(prefs.tiles, default_win10_tiles());
+    }
+
+    #[test]
+    fn toggling_dark_mode_keeps_keys_owned_by_settings() {
+        let raw = r##"{"dark_mode": true, "titlebar_accent": true, "future_key": 7}"##;
+        let mut prefs: Win10Prefs = serde_json::from_str(raw).expect("settings file must load");
+        prefs.dark_mode = false;
+        let saved = serde_json::to_value(&prefs).unwrap();
+        assert_eq!(saved["dark_mode"], false);
+        assert_eq!(saved["titlebar_accent"], true);
+        assert_eq!(saved["future_key"], 7);
     }
 }

@@ -30,6 +30,7 @@
 | **Phase 3A** | Win10 desktop context menu (`recipes.py`) + dynamic Lockscreen accent (`lock_screen.rs`) | `DONE` | `macrice/de/recipes.py`, `components/riceplate-wayland/src/lock_screen.rs` |
 | **Phase 3B** | Flat `0px` Win10 `Alt+Tab`, Action Center taskbar icon (`notifications`), German context menu labels | `DONE` | `components/riceplate-wayland/src/meridian_windows.rs`, `examples/wayland/win10.json`, `macrice/de/ui_catalog.py` |
 | **Phase 3C** | Flat `0px` Win10 Search flyout (`Super+S`) & Win10 Task View (`Super+Tab`) | `DONE` | `components/riceplate-wayland/src/meridian_spotlight.rs`, `components/riceplate-wayland/src/meridian_windows.rs` |
+| **Fix 3C.1** | Shared `win10_prefs.json`: Settings values reach the Rust shell (missing keys use defaults), both writers keep each other's keys; `win10_action_center.rs` added to Git so a fresh clone builds | `DONE` | `components/riceplate-wayland/src/win10_taskbar.rs`, `components/riceplate-wayland/src/win10_action_center.rs`, `macrice/de/ten_settings.py`, `tests/test_win10_prefs.py` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
@@ -38,6 +39,8 @@
 - **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`
 
 ## 4. 100% Roadmap — STOPPED HERE (Next for Claude)
+Checked against the code after Phase 3C: `search_bar_mode`, `pinned_apps` and `tiles` are stored but not used by the running taskbar or Start menu yet, and a Settings change shows at the next taskbar redraw, not immediately.
+
 1. **Phase 1B (Rest):** Left 48px rail clicks (User/Docs/Pics/Settings/Power), tile right-click (pin/unpin/resize), Action Center brightness slider.
 2. **Phase 2 (Taskbar Pinning & Tray Flyouts):** Pinned apps from `win10_prefs.json`, taskbar right-click menu, Show Desktop sliver click, `search_bar_mode` live in Rust, Win10 tray flyouts (Calendar, Volume, Wi-Fi, Battery).
 3. **Phase 3 (1:1 Overlays, Desktop & Chrome):** Win10 Search flyout (`Super+S`), flat `Alt+Tab` / Task View (`Super+Tab`), Win10 desktop context menu, thin Win10 `.xbm` window buttons + live chrome reload.
