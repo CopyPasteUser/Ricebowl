@@ -546,8 +546,9 @@ fn render_background(recipe: LockRecipe, w: u32, h: u32, wallpaper: Option<&Path
         }
         LockRecipe::Win10 => {
             fill_vertical_gradient(&mut buf, w, h, (0x0a, 0x12, 0x22), (0x0d, 0x1b, 0x33));
-            if h > 2 {
-                fill_rect(&mut buf, w, h, 0, h - 2, w, 2, 0xff00_78d7);
+            let accent = crate::win10_taskbar::Win10Prefs::load_default().accent_argb();
+            if h > 3 {
+                fill_rect(&mut buf, w, h, 0, h - 3, w, 3, accent);
             }
         }
         LockRecipe::Neutral => {

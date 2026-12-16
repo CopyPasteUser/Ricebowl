@@ -1941,6 +1941,26 @@ def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:
         # dialog, so it compiles to the same direct Exit as logout.
         "log-off": ("Log Off", "Exit", None),
     }
+    if recipe.has_feature("window_chrome.win10"):
+        from . import ui_catalog
+        tr = ui_catalog.translate
+        for lbl, cmd in (
+            (tr("Refresh"), "riceplate-native --desktop-command refresh"),
+            (None, None),
+            (tr("New") + " · " + tr("Folder"), "riceplate-native --desktop-command new-folder"),
+            (tr("New") + " · " + tr("Text Document"), "riceplate-native --desktop-command new-text"),
+            (tr("Open Terminal"), panel_action_command("terminal")),
+            (None, None),
+            (tr("Display settings"), "ricebowl de settings --page displays"),
+            (tr("Personalize"), "ricebowl de settings --page appearance"),
+            (tr("Switch Desktop Rice…"), "ricebowl de settings --page appearance"),
+        ):
+            if lbl is None:
+                ET.SubElement(menu, "separator")
+            else:
+                entry = ET.SubElement(menu, "item", {"label": lbl})
+                ET.SubElement(entry, "action", {"name": "Execute", "command": cmd})
+        return ET.tostring(root, encoding="unicode")
     if recipe.has_feature("menu.xp_context_menus"):
         from . import ui_catalog
         tr = ui_catalog.translate
