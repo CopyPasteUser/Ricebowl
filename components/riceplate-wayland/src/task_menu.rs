@@ -29,6 +29,8 @@ pub enum Item {
     ResetQuickLaunch,
     PinStart,
     UnpinStart,
+    TileWide,
+    TileMedium,
     PinTaskbar,
     UnpinTaskbar,
     CloseAll,
@@ -51,6 +53,8 @@ impl Item {
             Self::ResetQuickLaunch => t("Restore &Default Buttons"),
             Self::PinStart => t("P&in to Start menu"),
             Self::UnpinStart => t("Unp&in from Start menu"),
+            Self::TileWide => t("Make tile &wide"),
+            Self::TileMedium => t("Make tile &medium"),
             Self::PinTaskbar => t("Pin to &taskbar"),
             Self::UnpinTaskbar => t("Unpin from &taskbar"),
             Self::CloseAll => t("Close &all windows"),
@@ -157,6 +161,34 @@ pub fn win10_rows(window: Option<WindowState>, windows: usize, pinned: Option<bo
             rows.push(row(Item::CloseAll, true));
         }
     }
+    rows
+}
+
+/// Win10 Start menu entry. `tile` is the width of its tile, if it has one.
+pub fn win10_start_rows(tile: Option<bool>, on_taskbar: bool) -> Vec<Row> {
+    let mut rows = vec![row(Item::Open, true)];
+    match tile {
+        None => rows.push(divided(Item::PinStart, true)),
+        Some(wide) => rows.extend([
+            divided(Item::UnpinStart, true),
+            row(
+                if wide {
+                    Item::TileMedium
+                } else {
+                    Item::TileWide
+                },
+                true,
+            ),
+        ]),
+    }
+    rows.push(row(
+        if on_taskbar {
+            Item::UnpinTaskbar
+        } else {
+            Item::PinTaskbar
+        },
+        true,
+    ));
     rows
 }
 
@@ -307,6 +339,37 @@ mod tests {
         );
         assert_eq!(first_enabled(&window(NORMAL)), 1);
         assert_eq!(first_enabled(&window(MIN)), 0);
+    }
+
+    #[test]
+    fn win10_start_rows_match_the_tile_and_keep_unique_mnemonics() {
+        for (tile, expected) in [
+            (None, vec![Item::PinStart]),
+            (Some(false), vec![Item::UnpinStart, Item::TileWide]),
+            (Some(true), vec![Item::UnpinStart, Item::TileMedium]),
+        ] {
+            for on_taskbar in [false, true] {
+                let rows = win10_start_rows(tile, on_taskbar);
+                let items: Vec<_> = rows.iter().map(|row| row.item).collect();
+                assert_eq!(items[0], Item::Open);
+                assert_eq!(items[1..items.len() - 1], expected);
+                for german in [false, true] {
+                    let keys: std::collections::HashSet<_> = items
+                        .iter()
+                        .map(|item| {
+                            let label = item.marked_label();
+                            let label = if german {
+                                crate::ui_language::Language::German.tr(label)
+                            } else {
+                                label
+                            };
+                            xp_menu::mnemonic_key(label)
+                        })
+                        .collect();
+                    assert_eq!(keys.len(), items.len(), "{items:?}");
+                }
+            }
+        }
     }
 
     #[test]

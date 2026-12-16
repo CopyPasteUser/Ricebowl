@@ -184,7 +184,7 @@ pub fn discover() -> Vec<App> {
 pub static BUILTIN_SETTINGS_ENTRY: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
-const SYSTEM_SETTINGS_ENTRY: &str = "ricebowl-system-settings.desktop";
+pub(crate) const SYSTEM_SETTINGS_ENTRY: &str = "ricebowl-system-settings.desktop";
 
 fn system_settings_entry(program: &str, is_luna: bool) -> String {
     if is_luna {

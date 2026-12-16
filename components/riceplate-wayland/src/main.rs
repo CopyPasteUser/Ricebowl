@@ -732,6 +732,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The unfiltered layout, so a live Quick Launch change can restore it.
     let win10_prefs = win10_taskbar::Win10Prefs::load_default();
     win10_taskbar::sync_controls(&mut recipe, &win10_prefs);
+    // Before the first application scan, so a pinned Settings is found.
+    installed_apps::BUILTIN_SETTINGS_ENTRY.store(
+        recipe.has(Feature::MeridianMenubar)
+            || recipe.has(Feature::MeridianDock)
+            || recipe.has(Feature::Win10Taskbar)
+            || recipe.has(Feature::DialogsXpSession),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     let win10_pins = if recipe.has(Feature::Win10Taskbar) {
         win10_taskbar::resolve_pins(&win10_prefs, &installed_apps::discover())
     } else {
@@ -972,10 +980,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let meridian_hidpi = recipe.has(Feature::MeridianMenubar)
         || recipe.has(Feature::MeridianDock)
         || recipe.has(Feature::Win10Taskbar);
-    installed_apps::BUILTIN_SETTINGS_ENTRY.store(
-        meridian_hidpi || recipe.has(Feature::DialogsXpSession),
-        std::sync::atomic::Ordering::Relaxed,
-    );
     let start_native = recipe
         .menu
         .as_ref()
@@ -1568,6 +1572,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         // Refreshed when real task state is painted, not on mouse motion.
         cached_task_group_count: 0,
         win10_pins,
+        win10_start: win10_start_menu::State::default(),
+        win10_start_requested: None,
+        win10_start_return: None,
         pool: None,
         width: 0,
         height: 0,
@@ -2263,7 +2270,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.reload_meridian_appearance(&qh);
             if app.recipe.has(Feature::Win10Taskbar) {
                 let prefs = win10_taskbar::Win10Prefs::load_default();
-                let pins = win10_taskbar::resolve_pins(&prefs, &installed_apps::discover());
+                let apps = installed_apps::discover();
+                let pins = win10_taskbar::resolve_pins(&prefs, &apps);
+                if app.win10_start_size().is_some() {
+                    app.win10_start.tiles = win10_start_menu::resolve_tiles(&prefs, &apps);
+                    app.redraw_menu(&qh);
+                }
                 let repinned = pins != app.win10_pins;
                 app.win10_pins = pins;
                 if win10_taskbar::sync_controls(&mut app.recipe, &prefs) || repinned {
@@ -3392,6 +3404,11 @@ struct RicePlate {
     cached_task_group_count: usize,
     /// Resolved Win10 taskbar pins; empty in every other recipe.
     win10_pins: Vec<win10_taskbar::Pin>,
+    win10_start: win10_start_menu::State,
+    /// Size last asked for; a compositor that grants another is not asked again.
+    win10_start_requested: Option<(u32, u32)>,
+    /// Start surface to show again after a tile was changed from its menu.
+    win10_start_return: Option<wl_surface::WlSurface>,
     pool: Option<SlotPool>,
     width: u32,
     height: u32,
@@ -5682,15 +5699,6 @@ impl RicePlate {
         let Some(app) = app else {
             return false;
         };
-        let Some(layer) = self
-            .menu_layer
-            .iter()
-            .chain(self.menu_mirrors.iter())
-            .find(|menu| Some(menu.surface.wl_surface()) == self.active_menu.as_ref())
-        else {
-            return false;
-        };
-        let (menu_height, output) = (layer.size.1, layer.output.clone());
         let mut rows = task_menu::start_rows(
             self.menu_state.pins.contains(&app),
             self.quick_launch_items.contains(&app),
@@ -5701,7 +5709,27 @@ impl RicePlate {
         if let Some(row) = rows.last_mut() {
             row.enabled = addable;
         }
-        // The menu opens at the pointer, upwards when there is no room below.
+        self.open_menu_over_start(rows, app, position, qh)
+    }
+
+    /// A context menu at `position` on the Start surface, opening upwards
+    /// when there is no room below.
+    fn open_menu_over_start(
+        &mut self,
+        rows: Vec<task_menu::Row>,
+        app: String,
+        position: (f64, f64),
+        qh: &QueueHandle<Self>,
+    ) -> bool {
+        let Some(layer) = self
+            .menu_layer
+            .iter()
+            .chain(self.menu_mirrors.iter())
+            .find(|menu| Some(menu.surface.wl_surface()) == self.active_menu.as_ref())
+        else {
+            return false;
+        };
+        let (menu_height, output) = (layer.size.1, layer.output.clone());
         let above = f64::from(menu_height) - position.1;
         let height = f64::from(task_menu::height(&rows));
         let lift = if above >= height {
@@ -5720,6 +5748,224 @@ impl RicePlate {
             qh,
         );
         true
+    }
+
+    /// Size of the open Win10 Start menu, `None` while another menu shows.
+    fn win10_start_size(&self) -> Option<(u32, u32)> {
+        let size = self.active_menu_size();
+        (self.recipe.has(Feature::Win10StartMenu)
+            && self.menu_state.visible
+            && self.active_menu.is_some()
+            && !self.notification_state.open
+            && win10_start_menu::usable(size))
+        .then_some(size)
+    }
+
+    /// Ask for the Win10 Start size, or the shared one for notifications and
+    /// tiny outputs. False while the resize is pending.
+    fn sync_win10_start_size(&mut self, qh: &QueueHandle<Self>) -> bool {
+        let Some(active) = self.active_menu.clone() else {
+            return true;
+        };
+        let panel = self.recipe.height;
+        let output = self
+            .menu_layer
+            .iter()
+            .chain(self.menu_mirrors.iter())
+            .find(|layer| layer.surface.wl_surface() == &active)
+            .and_then(|layer| layer.output.clone())
+            .or_else(|| self.primary_output.clone());
+        let Some((width, height)) = output.and_then(|output| self.logical_output_size(&output))
+        else {
+            return true;
+        };
+        let wanted = win10_start_menu::surface_size((width, height), panel)
+            .filter(|_| !self.notification_state.open)
+            .unwrap_or_else(|| native_menu::fitted_size(width, height, panel));
+        if self.win10_start_requested == Some(wanted) {
+            return true;
+        }
+        let Some(layer) = self
+            .menu_layer
+            .iter_mut()
+            .chain(self.menu_mirrors.iter_mut())
+            .find(|layer| layer.surface.wl_surface() == &active)
+        else {
+            return true;
+        };
+        if !layer.configured {
+            return true;
+        }
+        self.win10_start_requested = Some(wanted);
+        if layer.size == wanted {
+            return true;
+        }
+        layer.request_size(wanted, qh);
+        false
+    }
+
+    /// Run `act` on the Start state with the applications the query shows.
+    fn with_win10_start<R>(
+        &mut self,
+        act: impl FnOnce(&mut win10_start_menu::State, &[&installed_apps::App], bool) -> R,
+    ) -> R {
+        let query = self.menu_state.search.trim();
+        let apps = win10_start_menu::filter_apps(&self.menu_state.apps, query);
+        act(&mut self.win10_start, &apps, !query.is_empty())
+    }
+
+    fn activate_win10_start(&mut self, qh: &QueueHandle<Self>) {
+        let action = self.with_win10_start(|start, apps, _| start.action(start.focus, apps));
+        if let Some(action) = action {
+            self.set_menu_visible(false, qh);
+            self.activate_action(&action, qh);
+        }
+    }
+
+    /// Menu of the focused application or tile; rail entries have none.
+    fn open_win10_start_menu(&mut self, position: (f64, f64), qh: &QueueHandle<Self>) {
+        let action = self.with_win10_start(|start, apps, _| start.action(start.focus, apps));
+        let Some(app) = action.filter(|action| action.starts_with("desktop:")) else {
+            return;
+        };
+        let tile = self.win10_start.tiles.iter().find(|t| t.action == app);
+        let on_taskbar = self.win10_pins.iter().any(|pin| pin.action == app);
+        let rows = task_menu::win10_start_rows(tile.map(|tile| tile.wide), on_taskbar);
+        let surface = self.active_menu.clone();
+        if self.open_menu_over_start(rows, app, position, qh) {
+            self.win10_start_return = surface;
+        }
+    }
+
+    /// Save a tile change and show the Start menu again with its result.
+    fn edit_win10_tiles(
+        &mut self,
+        action: &str,
+        change: impl FnOnce(&mut win10_taskbar::Win10Prefs, &[installed_apps::App]),
+        qh: &QueueHandle<Self>,
+    ) {
+        let surface = self.win10_start_return.take();
+        let apps = installed_apps::discover();
+        self.edit_win10_prefs(|prefs| change(prefs, &apps));
+        if let Some(surface) = surface {
+            self.show_menu_at(surface, qh);
+            self.arm_menu_focus_check();
+            let mut tiles = self.win10_start.tiles.iter();
+            if let Some(index) = tiles.position(|tile| tile.action == action) {
+                self.focus_win10_tile(index, qh);
+            }
+        }
+    }
+
+    fn focus_win10_tile(&mut self, index: usize, qh: &QueueHandle<Self>) {
+        let size = self.active_menu_size();
+        self.with_win10_start(|start, apps, searching| {
+            start.focus = win10_start_menu::Focus::Tile(index);
+            start.reveal(apps, searching, size);
+        });
+        self.redraw_menu(qh);
+    }
+
+    fn win10_start_pointer(
+        &mut self,
+        kind: &PointerEventKind,
+        position: (f64, f64),
+        size: (u32, u32),
+        qh: &QueueHandle<Self>,
+    ) {
+        let hit = self
+            .with_win10_start(|start, apps, searching| start.hit(apps, searching, size, position));
+        match kind {
+            PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                if let Some(hit) = hit.filter(|hit| *hit != self.win10_start.focus) {
+                    self.win10_start.focus = hit;
+                    self.redraw_menu(qh);
+                }
+            }
+            PointerEventKind::Axis { vertical, .. } => {
+                let steps = if vertical.discrete != 0 {
+                    f64::from(vertical.discrete)
+                } else {
+                    vertical.absolute / 15.0
+                };
+                if self.with_win10_start(|start, apps, searching| {
+                    start.scroll(apps, searching, size, position.0, steps)
+                }) {
+                    self.redraw_menu(qh);
+                }
+            }
+            PointerEventKind::Press { button, .. } => {
+                let Some(hit) = hit else { return };
+                self.win10_start.focus = hit;
+                match *button {
+                    BTN_LEFT => self.activate_win10_start(qh),
+                    BTN_RIGHT => self.open_win10_start_menu(position, qh),
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn win10_start_key(
+        &mut self,
+        key: Keysym,
+        text: Option<&str>,
+        size: (u32, u32),
+        qh: &QueueHandle<Self>,
+    ) {
+        use win10_start_menu::{Focus, Move};
+        let searching = !self.menu_state.search.trim().is_empty();
+        let step = match key {
+            Keysym::Up => Move::Up,
+            Keysym::Down => Move::Down,
+            Keysym::Left => Move::Left,
+            Keysym::Right => Move::Right,
+            Keysym::Tab => Move::NextColumn,
+            Keysym::ISO_Left_Tab => Move::PreviousColumn,
+            Keysym::Prior => Move::PageUp,
+            Keysym::Next => Move::PageDown,
+            Keysym::Home => Move::Home,
+            Keysym::End => Move::End,
+            Keysym::Return | Keysym::KP_Enter => return self.activate_win10_start(qh),
+            Keysym::space if !searching => return self.activate_win10_start(qh),
+            Keysym::Menu => return self.open_win10_start_menu_at_focus(size, qh),
+            Keysym::F10 if self.selection_modifiers.shift => {
+                return self.open_win10_start_menu_at_focus(size, qh)
+            }
+            Keysym::Escape => {
+                if !self.menu_state.back() {
+                    self.set_menu_visible(false, qh);
+                    return;
+                }
+                self.win10_start.open();
+                return self.redraw_menu(qh);
+            }
+            _ => {
+                let changed = if key == Keysym::BackSpace {
+                    self.menu_state.backspace()
+                } else {
+                    text.is_some_and(|text| {
+                        let modifiers = &self.selection_modifiers;
+                        let (ctrl, alt) = (modifiers.ctrl, modifiers.alt);
+                        self.menu_state.keyboard_text(text, ctrl, alt)
+                    })
+                };
+                if changed {
+                    self.win10_start.focus = Focus::App(0);
+                    self.redraw_menu(qh);
+                }
+                return;
+            }
+        };
+        self.with_win10_start(|start, apps, searching| start.step(step, apps, searching, size));
+        self.redraw_menu(qh);
+    }
+
+    fn open_win10_start_menu_at_focus(&mut self, size: (u32, u32), qh: &QueueHandle<Self>) {
+        let at =
+            self.with_win10_start(|start, apps, searching| start.anchor(apps, searching, size));
+        self.open_win10_start_menu(at, qh);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -5751,6 +5997,7 @@ impl RicePlate {
         let Some(room) = output_height.checked_sub(height + self.recipe.height) else {
             return;
         };
+        self.win10_start_return = None;
         self.close_desktop_keyboard_focus();
         self.close_desktop_context();
         self.close_file_context();
@@ -5837,6 +6084,20 @@ impl RicePlate {
                     self.show_failure(osd::Failure::Command);
                 }
             },
+            Item::PinStart if self.recipe.has(Feature::Win10StartMenu) => {
+                self.edit_win10_tiles(&target, |prefs, apps| prefs.pin_tile(apps, &target), qh)
+            }
+            Item::UnpinStart if self.recipe.has(Feature::Win10StartMenu) => {
+                self.edit_win10_tiles(&target, |prefs, apps| prefs.unpin_tile(apps, &target), qh)
+            }
+            Item::TileWide | Item::TileMedium => {
+                let wide = item == Item::TileWide;
+                self.edit_win10_tiles(
+                    &target,
+                    |prefs, apps| prefs.resize_tile(apps, &target, wide),
+                    qh,
+                )
+            }
             Item::PinStart => self.set_start_pin(&target, true),
             Item::UnpinStart => self.set_start_pin(&target, false),
             Item::PinTaskbar => {
@@ -10033,7 +10294,9 @@ impl RicePlate {
         if enable {
             self.deactivate_ime();
         }
-        let (paint_size, origin) = if native_menu::compact_layout(size) {
+        let (paint_size, origin) = if self.win10_start_size().is_some() {
+            (size, win10_start_menu::QUERY_ORIGIN)
+        } else if native_menu::compact_layout(size) {
             (
                 size,
                 (
@@ -11780,6 +12043,65 @@ impl RicePlate {
             })
     }
 
+    /// The rail, the applications and the tiles on screen as real buttons.
+    fn add_win10_start(&self, model: &mut accessibility::Model, size: (u32, u32)) {
+        use accessibility::{Target, ROOT};
+        use win10_start_menu::Focus;
+
+        const MENU: u64 = 20_000;
+        let title = ui_language::t("Start").to_owned();
+        model.add(MENU, ROOT, AccessibleRole::Menu, title, None);
+        let query = self.menu_state.search.trim();
+        let apps = win10_start_menu::filter_apps(&self.menu_state.apps, query);
+        let start = &self.win10_start;
+        let mut entries: Vec<(u64, Focus, String)> = win10_start_menu::RAIL
+            .iter()
+            .enumerate()
+            .map(|(index, (_, label))| {
+                let label = ui_language::t(label).to_owned();
+                (22_000 + index as u64, Focus::Rail(index), label)
+            })
+            .collect();
+        for (index, _) in start.visible_apps(&apps, !query.is_empty(), size) {
+            let id = 23_000 + index as u64;
+            entries.push((id, Focus::App(index), apps[index].name.clone()));
+        }
+        for rect in start.visible_tiles(size) {
+            let label = ui_language::tf("{}, tile", &[&start.tiles[rect.index].label]);
+            let id = 22_100 + rect.index as u64;
+            entries.push((id, Focus::Tile(rect.index), label));
+        }
+        let mut focused = None;
+        for (id, focus, label) in entries {
+            if focus == start.focus {
+                focused = Some(id);
+            }
+            let target = start.action(focus, &apps).map(Target::MenuAction);
+            model.add(id, MENU, AccessibleRole::Button, label, target);
+        }
+        if self.menu_state.view == native_menu::View::Search {
+            model.add_text_input(
+                20_950,
+                MENU,
+                ui_language::t("Search applications and actions"),
+                &self.menu_state.displayed_query(),
+                self.menu_state.search_caret(),
+                self.menu_state.search_anchor(),
+            );
+        }
+        let close = ui_language::t("Close menu");
+        model.add(
+            20_999,
+            MENU,
+            AccessibleRole::Button,
+            close,
+            Some(Target::MenuClose),
+        );
+        if self.menu_focused {
+            model.focus = focused.unwrap_or(20_999);
+        }
+    }
+
     fn accessibility_model(&self) -> accessibility::Model {
         use accessibility::{Model, Target, ROOT};
 
@@ -12447,6 +12769,8 @@ impl RicePlate {
                         22_900
                     };
                 }
+            } else if let Some(size) = self.win10_start_size() {
+                self.add_win10_start(&mut model, size);
             } else if let Some(menu) = self.recipe.menu.as_ref() {
                 model.add(20_000, ROOT, AccessibleRole::Menu, menu.title.clone(), None);
                 let active_size = self
@@ -14257,8 +14581,12 @@ impl RicePlate {
             menu.presentation == recipe::MenuPresentation::Columns && menu.palette.is_some()
         });
         let panel_height = self.recipe.height;
+        let win10_start = self.recipe.has(Feature::Win10StartMenu);
         let fit = |width, height| {
-            if luna_columns {
+            let win10 = win10_start_menu::surface_size((width, height), panel_height);
+            if let Some(size) = win10.filter(|_| win10_start) {
+                size
+            } else if luna_columns {
                 native_menu::fitted_luna_size(width, height, panel_height)
             } else {
                 native_menu::fitted_size(width, height, panel_height)
@@ -14717,6 +15045,12 @@ impl RicePlate {
         if let Some(menu) = self.recipe.menu.as_ref() {
             self.menu_state.refresh_start_backends(menu);
             self.menu_state.refresh_helper_gaps(menu);
+        }
+        if self.recipe.has(Feature::Win10StartMenu) {
+            let prefs = win10_taskbar::Win10Prefs::load_default();
+            self.win10_start.open();
+            self.win10_start.tiles = win10_start_menu::resolve_tiles(&prefs, &self.menu_state.apps);
+            self.win10_start_requested = None;
         }
         self.menu_state.open();
         self.notification_state.close();
@@ -15238,6 +15572,9 @@ impl RicePlate {
     /// LX4: grow/shrink the active native Start surface for its open
     /// cascades and prepare faces. False while a resize is pending.
     fn sync_start_menu_size(&mut self, qh: &QueueHandle<Self>) -> bool {
+        if self.recipe.has(Feature::Win10StartMenu) {
+            return self.sync_win10_start_size(qh);
+        }
         let Some(menu) = self.recipe.menu.as_ref() else {
             return true;
         };
@@ -15553,14 +15890,18 @@ impl RicePlate {
         if !self.sync_start_menu_size(qh) {
             return; // a resized Start surface repaints on its configure
         }
-        let Some(active) = self.active_menu.as_ref() else {
-            return;
-        };
         if self.notification_state.open {
             let size = self.active_menu_size();
             self.notification_state
                 .set_compact_viewport(native_menu::compact_layout(size).then_some(size));
         }
+        let win10_start = self.win10_start_size();
+        if let Some(size) = win10_start {
+            self.with_win10_start(|start, apps, searching| start.clamp(apps, searching, size));
+        }
+        let Some(active) = self.active_menu.as_ref() else {
+            return;
+        };
         // The renderer and AT-SPI model consume one verified owner-worker snapshot.
         let controls = Some(MenuControlVisual {
             status: &self.system_status,
@@ -15599,7 +15940,7 @@ impl RicePlate {
         let logical_state = native_menu::compact_layout(layer.size)
             || layer.size == (native_menu::WIDTH, native_menu::HEIGHT);
         let plan = self.surface_scales.prepare(surface, layer.size);
-        let scaled = native_start || logical_state;
+        let scaled = native_start || logical_state || win10_start.is_some();
         let state_scale = if scaled && !native_start {
             plan.scale120
         } else {
@@ -15623,7 +15964,18 @@ impl RicePlate {
                 return;
             }
         };
-        if native_start {
+        if let Some(size) = win10_start {
+            raster::with_paint_scale(state_scale, || {
+                paint_win10_start(
+                    canvas,
+                    size,
+                    &self.recipe,
+                    &self.menu_state,
+                    &self.win10_start,
+                    &win10_taskbar::Win10Prefs::load_default(),
+                )
+            });
+        } else if native_start {
             // LX4: XP Start painted at output resolution (luna_start).
             if let Some(fonts) = self.start_fonts.as_ref() {
                 luna_start::paint(
@@ -21558,6 +21910,42 @@ fn load_start_menu_avatar(size: u32) -> Option<Vec<u8>> {
     Some(scaled)
 }
 
+fn paint_win10_start(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    style: &PanelStyle,
+    menu: &MenuState,
+    state: &win10_start_menu::State,
+    prefs: &win10_taskbar::Win10Prefs,
+) {
+    let apps = win10_start_menu::filter_apps(&menu.apps, &menu.search);
+    let editing = menu.view == native_menu::View::Search;
+    win10_start_menu::paint(
+        canvas,
+        size,
+        &win10_start_menu::Inputs {
+            style,
+            prefs,
+            state,
+            apps: &apps,
+            searching: !menu.search.trim().is_empty(),
+            heading: !editing,
+            avatar: load_start_menu_avatar(26).as_deref(),
+        },
+    );
+    let ink = if prefs.dark_mode {
+        0xffff_ffff
+    } else {
+        0xff11_1111
+    };
+    let (x, y) = win10_start_menu::QUERY_ORIGIN;
+    if editing && !paint_menu_preedit(canvas, size, (x, y), ink, style, menu) {
+        let query = format!("{}{}", menu_query_prefix(menu.view), menu.search);
+        let query = text_render::fit_rice_text(&query, size.0.saturating_sub(x + 16), style);
+        draw_rice_text(canvas, size.0, size.1, x, y, &query, ink, style);
+    }
+}
+
 #[cfg(test)]
 fn paint_menu(canvas: &mut [u8], menu: &recipe::NativeMenu, style: &PanelStyle, state: &MenuState) {
     paint_menu_state(canvas, menu, style, state, None);
@@ -21589,82 +21977,7 @@ fn paint_menu_state(
     let luna_columns =
         menu.presentation == recipe::MenuPresentation::Columns && menu.palette.is_some();
     if luna_columns {
-        if style.has(Feature::Win10StartMenu) {
-            for py in 0..44u32.min(height) {
-                for px in 0..width {
-                    let idx = ((py * width + px) * 4) as usize;
-                    if idx + 3 < canvas.len() {
-                        canvas[idx..idx + 4].copy_from_slice(&0xff16_1616_u32.to_le_bytes());
-                    }
-                }
-            }
-            for py in 44..height {
-                for px in 0..40u32.min(width) {
-                    let idx = ((py * width + px) * 4) as usize;
-                    if idx + 3 < canvas.len() {
-                        canvas[idx..idx + 4].copy_from_slice(&0xff16_1616_u32.to_le_bytes());
-                    }
-                }
-            }
-            for (i, label) in ["Doc", "Pic", "Set", "Pwr"].iter().enumerate() {
-                let ry = height.saturating_sub(136) + (i as u32) * 32;
-                draw_rice_text(canvas, width, height, 8, ry + 10, label, 0xffcc_cccc, style);
-            }
-            let tiles = win10_taskbar::default_win10_tiles();
-            let grid_x = width / 2 + 8;
-            let mut col = 0u32;
-            let mut row = 0u32;
-            let cell = 72u32;
-            let gap = 4u32;
-            for tile in &tiles {
-                let span = if tile.wide { 2 } else { 1 };
-                if col + span > 2 {
-                    col = 0;
-                    row += 1;
-                }
-                let tx = grid_x + col * (cell + gap);
-                let ty = 52 + row * (cell + gap);
-                let tw = span * cell + (span - 1) * gap;
-                if tx + tw < width && ty + cell < height {
-                    for py in ty..(ty + cell) {
-                        for px in tx..(tx + tw) {
-                            let idx = ((py * width + px) * 4) as usize;
-                            if idx + 3 < canvas.len() {
-                                canvas[idx..idx + 4].copy_from_slice(
-                                    &win10_taskbar::Win10Prefs::load_default()
-                                        .accent_argb()
-                                        .to_le_bytes(),
-                                );
-                            }
-                        }
-                    }
-                    app_icons::blit(
-                        canvas,
-                        width,
-                        tx + (tw.saturating_sub(app_icons::SIZE)) / 2,
-                        ty + 14,
-                        &app_icons::task_icon(&tile.app_id),
-                    );
-                    draw_rice_text(
-                        canvas,
-                        width,
-                        height,
-                        tx + 6,
-                        ty + cell - 16,
-                        &tile.label,
-                        0xffff_ffff,
-                        style,
-                    );
-                }
-                col += span;
-                if col >= 2 {
-                    col = 0;
-                    row += 1;
-                }
-            }
-        } else {
-            menu_chrome::header(canvas, menu.palette.unwrap());
-        }
+        menu_chrome::header(canvas, menu.palette.unwrap());
         if let Some(av) = load_start_menu_avatar(26) {
             for ay in 0..26u32 {
                 for ax in 0..26u32 {
@@ -27290,6 +27603,10 @@ impl KeyboardHandler for RicePlate {
                 return;
             }
         }
+        if let Some(size) = self.win10_start_size() {
+            self.win10_start_key(event.keysym, event.utf8.as_deref(), size, qh);
+            return;
+        }
         let active_compact = self
             .active_menu
             .as_ref()
@@ -28807,6 +29124,10 @@ impl RicePlate {
                 continue;
             }
             if self.active_menu.as_ref() == Some(&event.surface) {
+                if let Some(size) = self.win10_start_size() {
+                    self.win10_start_pointer(&event.kind, event.position, size, qh);
+                    continue;
+                }
                 let menu_size = self
                     .menu_layer
                     .iter()
@@ -28832,71 +29153,6 @@ impl RicePlate {
                 };
                 let start_view = self.menu_state.view == native_menu::View::Groups
                     || self.menu_state.flyout().programs;
-                if self.recipe.has(Feature::Win10StartMenu)
-                    && matches!(
-                        event.kind,
-                        PointerEventKind::Press {
-                            button: BTN_LEFT,
-                            ..
-                        }
-                    )
-                {
-                    let px = pointer.0.max(0.0) as u32;
-                    let py = pointer.1.max(0.0) as u32;
-                    if px < 40 && py >= native_menu::HEIGHT.saturating_sub(136) {
-                        let idx = (py - native_menu::HEIGHT.saturating_sub(136)) / 32;
-                        let verb = match idx {
-                            0 => Some("documents"),
-                            1 => Some("pictures"),
-                            2 => Some("settings"),
-                            3 => Some("lock"),
-                            _ => None,
-                        };
-                        if let Some(v) = verb {
-                            self.set_menu_visible(false, qh);
-                            self.activate_action(v, qh);
-                            continue;
-                        }
-                    }
-                    let tiles = win10_taskbar::default_win10_tiles();
-                    let grid_x = native_menu::WIDTH / 2 + 8;
-                    let mut col = 0u32;
-                    let mut row = 0u32;
-                    let cell = 72u32;
-                    let gap = 4u32;
-                    let mut hit_app: Option<String> = None;
-                    for tile in &tiles {
-                        let span = if tile.wide { 2 } else { 1 };
-                        if col + span > 2 {
-                            col = 0;
-                            row += 1;
-                        }
-                        let tx = grid_x + col * (cell + gap);
-                        let ty = 52 + row * (cell + gap);
-                        let tw = span * cell + (span - 1) * gap;
-                        if px >= tx && px < tx + tw && py >= ty && py < ty + cell {
-                            hit_app = Some(tile.app_id.clone());
-                            break;
-                        }
-                        col += span;
-                        if col >= 2 {
-                            col = 0;
-                            row += 1;
-                        }
-                    }
-                    if let Some(app_id) = hit_app {
-                        self.set_menu_visible(false, qh);
-                        match app_id.as_str() {
-                            "ricebowl-settings" => self.activate_action("settings", qh),
-                            "ricefield" => self.activate_action("documents", qh),
-                            "foot" => self.activate_action("terminal", qh),
-                            other => {
-                                let _ = std::process::Command::new(other).spawn();
-                            }
-                        }
-                        continue;
-                    }
-                }
                 if native_start && start_view {
                     if self.start_pointer(&event.kind, pointer) {
                         self.redraw_menu(qh);
@@ -31230,6 +31486,28 @@ mod tests {
         assert_eq!(pixel(right, task_menu::row_y(&rows, 0) + 4), 0xff2b_2b2b);
         assert_eq!(pixel(right, task_menu::row_y(&rows, 1) + 4), 0xff41_4141);
         assert_eq!(pixel(w - 1, h - 1), 0, "no XP shadow");
+    }
+
+    #[test]
+    fn win10_start_shows_the_typed_query_instead_of_the_heading() {
+        let style = recipe::load("win10").unwrap();
+        let prefs = win10_taskbar::Win10Prefs::default();
+        let size = (win10_start_menu::WIDTH, win10_start_menu::HEIGHT);
+        let mut menu = MenuState::default();
+        menu.open();
+        let start = win10_start_menu::State::default();
+        let render = |menu: &MenuState| {
+            let mut frame = vec![0; (size.0 * size.1 * 4) as usize];
+            paint_win10_start(&mut frame, size, &style, menu, &start, &prefs);
+            frame
+        };
+        let heading = render(&menu);
+        assert!(menu.keyboard_text("fo", false, false));
+        let query = render(&menu);
+        assert_ne!(heading, query);
+        assert!(menu.backspace() && menu.backspace());
+        assert!(menu.back(), "Escape first leaves the search");
+        assert_eq!(render(&menu), heading);
     }
 
     #[test]

@@ -88,15 +88,24 @@ pub fn default_win10_tiles() -> Vec<Win10Tile> {
     ]
 }
 
+/// Whether the configured id resolves to the application `action`.
+fn stands_for(id: &str, apps: &[App], action: &str) -> bool {
+    let wanted = id.trim().trim_end_matches(".desktop");
+    installed_apps::app_for_app_id(apps, wanted).is_some_and(|app| app.action == action)
+}
+
+/// `#rrggbb` as an opaque pixel.
+pub fn parse_accent(value: &str) -> Option<u32> {
+    let hex = value.trim().trim_start_matches('#');
+    (hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then(|| u32::from_str_radix(hex, 16).ok())
+        .flatten()
+        .map(|rgb| 0xff00_0000 | rgb)
+}
+
 impl Win10Prefs {
     pub fn accent_argb(&self) -> u32 {
-        let hex = self.accent.trim().trim_start_matches('#');
-        if hex.len() == 6 {
-            if let Ok(rgb) = u32::from_str_radix(hex, 16) {
-                return 0xff00_0000 | rgb;
-            }
-        }
-        0xff00_78d7
+        parse_accent(&self.accent).unwrap_or(0xff00_78d7)
     }
 
     fn default_path() -> Option<std::path::PathBuf> {
@@ -137,10 +146,44 @@ impl Win10Prefs {
 
     /// Drop every entry that stands for `action`; other entries stay.
     pub fn unpin(&mut self, apps: &[App], action: &str) {
-        self.pinned_apps.retain(|pin| {
-            let wanted = pin.trim().trim_end_matches(".desktop");
-            installed_apps::app_for_app_id(apps, wanted).is_none_or(|app| app.action != action)
-        });
+        self.pinned_apps
+            .retain(|pin| !stands_for(pin, apps, action));
+    }
+
+    /// Put an installed application into the Start menu as a medium tile.
+    pub fn pin_tile(&mut self, apps: &[App], action: &str) {
+        let Some(app) = apps.iter().find(|app| app.action == action) else {
+            return;
+        };
+        if self.tiles_of(apps, action).next().is_none() {
+            let file = action.strip_prefix("desktop:").unwrap_or(action);
+            self.tiles.push(Win10Tile {
+                app_id: file.strip_suffix(".desktop").unwrap_or(file).to_owned(),
+                label: app.name.clone(),
+                wide: false,
+                accent_override: None,
+            });
+        }
+    }
+
+    pub fn unpin_tile(&mut self, apps: &[App], action: &str) {
+        self.tiles
+            .retain(|tile| !stands_for(&tile.app_id, apps, action));
+    }
+
+    pub fn resize_tile(&mut self, apps: &[App], action: &str, wide: bool) {
+        self.tiles_of(apps, action)
+            .for_each(|tile| tile.wide = wide);
+    }
+
+    fn tiles_of<'a>(
+        &'a mut self,
+        apps: &'a [App],
+        action: &'a str,
+    ) -> impl Iterator<Item = &'a mut Win10Tile> {
+        self.tiles
+            .iter_mut()
+            .filter(move |tile| stands_for(&tile.app_id, apps, action))
     }
 
     pub fn load_from(path: &Path) -> Self {
@@ -250,7 +293,12 @@ pub fn resolve_pins(prefs: &Win10Prefs, apps: &[App]) -> Vec<Pin> {
             continue;
         }
         let file = app.action.strip_prefix("desktop:").unwrap_or(&app.action);
-        let stem = file.strip_suffix(".desktop").unwrap_or(file);
+        let stem = if file == installed_apps::SYSTEM_SETTINGS_ENTRY {
+            // The session's own entry: its icon is known by the window id.
+            "ricebowl-settings"
+        } else {
+            file.strip_suffix(".desktop").unwrap_or(file)
+        };
         let mut window_ids = vec![stem.to_lowercase(), wanted.to_lowercase()];
         window_ids
             .extend(installed_apps::startup_wm_class(&app.path).map(|class| class.to_lowercase()));
@@ -662,6 +710,48 @@ mod tests {
 
         // Without pins (every other recipe) the groups stay untouched.
         assert_eq!(merge_pins(vec![group(0, "foot")], &[]), [group(0, "foot")]);
+    }
+
+    #[test]
+    fn tiles_can_be_pinned_resized_and_removed() {
+        let apps = [
+            app("waterfox", "Waterfox"),
+            app("org.codeberg.dnkl.foot", "Foot"),
+            app("gimp", "GIMP"),
+        ];
+        let foot = "desktop:org.codeberg.dnkl.foot.desktop";
+        let mut prefs = Win10Prefs::default();
+        let before = prefs.tiles.len();
+
+        prefs.pin_tile(&apps, "desktop:gimp.desktop");
+        prefs.pin_tile(&apps, "desktop:gimp.desktop");
+        prefs.pin_tile(&apps, foot);
+        prefs.pin_tile(&apps, "desktop:missing.desktop");
+        assert_eq!(prefs.tiles.len(), before + 1);
+        assert_eq!(prefs.tiles[before].label, "GIMP");
+
+        prefs.resize_tile(&apps, foot, true);
+        let wide: Vec<_> = prefs
+            .tiles
+            .iter()
+            .filter(|tile| tile.wide)
+            .map(|tile| tile.app_id.as_str())
+            .collect();
+        assert_eq!(wide, ["waterfox", "foot"]);
+
+        // Removing one keeps the entries of applications not installed here.
+        prefs.unpin_tile(&apps, foot);
+        assert_eq!(prefs.tiles.len(), before);
+        assert!(prefs.tiles.iter().all(|tile| tile.app_id != "foot"));
+        assert!(prefs.tiles.iter().any(|tile| tile.app_id == "mousepad"));
+    }
+
+    #[test]
+    fn accent_accepts_only_six_hex_digits() {
+        assert_eq!(parse_accent(" #e81123"), Some(0xffe8_1123));
+        for bad in ["", "#fff", "+12345", "#12345g"] {
+            assert_eq!(parse_accent(bad), None, "{bad}");
+        }
     }
 
     #[test]
