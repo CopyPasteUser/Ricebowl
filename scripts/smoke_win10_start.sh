@@ -37,15 +37,15 @@ row() { # x y row-center-offset
     [ -z "${4:-}" ] || shot "$4"
     click $(($1 + 30)) $(($2 + $3))
 }
-row 400 250 67 menu
+row 400 250 75 menu
 grep -q 'task menu action=TileWide' "$runtime/native.log" || fail 'no tile resize'
 tiles 'alpha:1 beta:0'
 shot wide
 # The menu came back by itself; Beta moved to the third cell.
-row 560 250 45
+row 560 250 49
 tiles 'alpha:1'
 # The list: letter A, Alpha, letter B, Beta.
-row 120 370 45
+row 120 370 49
 tiles 'alpha:1 beta:0'
 shot pinned
 grep -q titlebar_accent "$prefs" || fail 'a Settings key was lost'
@@ -56,7 +56,7 @@ wtype -k Return; sleep 1
 grep -q 'gio launch .*/gamma.desktop' "$runtime/calls" || fail 'search did not launch Gamma'
 # Beta of the list goes to the Desktop from its menu.
 click 24 780; sleep 0.4
-row 120 370 111 add
+row 120 370 127 add
 count=0
 until cmp -s "$runtime/data/applications/beta.desktop" "$runtime/home/Desktop/beta.desktop"; do
     count=$((count + 1)); [ "$count" -lt 30 ] || fail 'Beta is not on the Desktop'

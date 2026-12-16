@@ -76,7 +76,7 @@ pub struct Rect {
 }
 
 impl Rect {
-    const fn new(x: i32, y: i32, w: i32, h: i32) -> Self {
+    pub(crate) const fn new(x: i32, y: i32, w: i32, h: i32) -> Self {
         Self { x, y, w, h }
     }
 
@@ -1232,24 +1232,24 @@ pub fn power_popup_available(power: &crate::power::PowerStatus) -> bool {
     !power.hides_item()
 }
 
-/// Keep the selected Wi-Fi row inside the five-row window.
-pub fn fix_first(first: usize, selected: usize, networks: usize) -> usize {
-    let max_first = networks.saturating_sub(NET_WINDOW);
+/// Keep the selected Wi-Fi row inside the visible `window`.
+pub fn fix_first(first: usize, selected: usize, networks: usize, window: usize) -> usize {
+    let max_first = networks.saturating_sub(window);
     let mut first = first.min(max_first);
     if selected < networks {
         if selected < first {
             first = selected;
-        } else if selected >= first + NET_WINDOW {
-            first = selected + 1 - NET_WINDOW;
+        } else if selected >= first + window {
+            first = selected + 1 - window;
         }
     }
     first.min(max_first)
 }
 
-pub fn scroll_first(first: usize, delta: isize, networks: usize) -> usize {
+pub fn scroll_first(first: usize, delta: isize, networks: usize, window: usize) -> usize {
     first
         .saturating_add_signed(delta)
-        .min(networks.saturating_sub(NET_WINDOW))
+        .min(networks.saturating_sub(window))
 }
 
 // ---- hit testing -----------------------------------------------------------
@@ -3098,12 +3098,16 @@ mod tests {
             Hit::Row(3)
         );
         assert_eq!(hit(Kind::Power, 4, 0, 2.0, 2.0), Hit::Outside);
-        assert_eq!(fix_first(0, 7, 8), 3);
-        assert_eq!(fix_first(3, 1, 8), 1);
-        assert_eq!(fix_first(3, 9, 8), 3, "footer selection keeps the window");
-        assert_eq!(scroll_first(0, 1, 3), 0);
-        assert_eq!(scroll_first(2, -5, 9), 0);
-        assert_eq!(scroll_first(0, 99, 9), 4);
+        assert_eq!(fix_first(0, 7, 8, NET_WINDOW), 3);
+        assert_eq!(fix_first(3, 1, 8, NET_WINDOW), 1);
+        assert_eq!(
+            fix_first(3, 9, 8, NET_WINDOW),
+            3,
+            "footer selection keeps the window"
+        );
+        assert_eq!(scroll_first(0, 1, 3, NET_WINDOW), 0);
+        assert_eq!(scroll_first(2, -5, 9, NET_WINDOW), 0);
+        assert_eq!(scroll_first(0, 99, 9, NET_WINDOW), 4);
     }
 
     fn luna() -> PanelStyle {

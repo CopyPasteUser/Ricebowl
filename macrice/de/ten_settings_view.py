@@ -5,9 +5,10 @@ the navigation around them and the pages that exist for the Windows 10 rice alon
 """
 from __future__ import annotations
 
+import os
 from typing import Any
 
-from . import ten_hotkeys, ten_settings
+from . import ten_appearance, ten_hotkeys, ten_settings
 from .ui_catalog import translate as _
 
 
@@ -198,11 +199,13 @@ class Win10SettingsView:
 
     def _win10_save(self, patch: dict[str, Any]) -> bool:
         try:
-            ten_settings.save_win10_prefs(patch)
+            prefs = ten_settings.save_win10_prefs(patch)
         except OSError as exc:
             self._state(f"Could not save the setting: {exc}")
             return False
         self._state("")
+        if {"dark_mode", "accent"} & set(patch):
+            ten_appearance.refresh(prefs, os.environ)
         self._reload_win10_css()
         return True
 

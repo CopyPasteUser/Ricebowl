@@ -28,12 +28,12 @@ base = column[300]
 print(next(y for y in range(400, 760) if column[y] != base))
 PY
 )
-click 640 $((top + 14))
+click 640 $((top + 16))
 grep -q 'task menu action=SearchBox' "$runtime/native.log" || fail 'no search box switch'
 pref search_bar_mode True
 click --right-click 700 780
 shot menu-checked
-click 740 $((top + 36))
+click 740 $((top + 42))
 pref taskbar_labels True
 pref titlebar_accent True
 shot panel-search

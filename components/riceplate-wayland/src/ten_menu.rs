@@ -23,6 +23,15 @@ const OVERLAP: u32 = 2;
 /// Soft shadow to the right of and below both columns.
 const SHADOW: u32 = 5;
 
+/// The same look for the one-column menus of the taskbar and Start.
+pub const METRICS: crate::task_menu::Metrics = crate::task_menu::Metrics {
+    body_width: COLUMN,
+    row: ROW,
+    pad: PAD,
+    separator: DIVIDER,
+    shadow: SHADOW,
+};
+
 type Rect = (u32, u32, u32, u32);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -386,11 +395,7 @@ impl Menu {
         let main = focus(false).or(self.open);
         // Both shadows first: they must not darken the other column.
         for (x, y, w, h) in self.input_rects() {
-            for spread in (1..=SHADOW).rev() {
-                let shade = (0x18 - spread * 3) << 24;
-                let (x, y) = (x + spread, y + spread);
-                fill_rounded_rect(canvas, size.0, size.1, x, y, w, h, 2, shade);
-            }
+            shadow(canvas, size, (x, y, w, h));
         }
         paint_column(canvas, size, self.main_rect(), &self.rows, main, style);
         if let (Some(open), Some(rect)) = (self.open, self.flyout_rect()) {
@@ -403,6 +408,14 @@ impl Menu {
                 style,
             );
         }
+    }
+}
+
+pub fn shadow(canvas: &mut [u8], size: (u32, u32), (x, y, w, h): Rect) {
+    for spread in (1..=SHADOW).rev() {
+        let shade = (0x18 - spread * 3) << 24;
+        let (x, y) = (x + spread, y + spread);
+        fill_rounded_rect(canvas, size.0, size.1, x, y, w, h, 2, shade);
     }
 }
 

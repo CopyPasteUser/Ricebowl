@@ -41,6 +41,7 @@ mod desktop_shortcut;
 mod dnd;
 mod dnd_wayland;
 mod external_launcher;
+mod flyouts;
 mod frame_scheduler;
 mod helpers;
 mod icon_positions;
@@ -5852,7 +5853,7 @@ impl RicePlate {
         };
         let (menu_height, output) = (layer.size.1, layer.output.clone());
         let above = f64::from(menu_height) - position.1;
-        let height = f64::from(task_menu::height(&rows));
+        let height = f64::from(task_menu::metrics(&self.recipe).height(&rows));
         let lift = if above >= height {
             above - height
         } else {
@@ -6115,10 +6116,10 @@ impl RicePlate {
         let Some((output_width, output_height)) = self.logical_output_size(&output) else {
             return;
         };
-        let Some(x) = task_menu::placement_x(pointer_x, output_width) else {
+        let Some(x) = task_menu::metrics(&self.recipe).placement_x(pointer_x, output_width) else {
             return;
         };
-        let height = task_menu::height(&rows);
+        let height = task_menu::metrics(&self.recipe).height(&rows);
         let Some(room) = output_height.checked_sub(height + self.recipe.height) else {
             return;
         };
@@ -6145,7 +6146,7 @@ impl RicePlate {
         );
         let top = self.recipe.top;
         surface.set_anchor(if top { Anchor::TOP } else { Anchor::BOTTOM } | Anchor::LEFT);
-        surface.set_size(task_menu::WIDTH, height);
+        surface.set_size(task_menu::metrics(&self.recipe).width(), height);
         let edge = (self.recipe.height + lift.min(room)) as i32;
         surface.set_margin(
             if top { edge } else { 0 },
@@ -6361,7 +6362,8 @@ impl RicePlate {
             return;
         }
         let (selected, hovered) = (menu.selected, menu.hovered);
-        let (w, h) = (task_menu::WIDTH, task_menu::height(&menu.rows));
+        let metrics = task_menu::metrics(&self.recipe);
+        let (w, h) = (metrics.width(), metrics.height(&menu.rows));
         let rows = &menu.rows;
         let Some(pool) = menu.pool.as_mut() else {
             return;
@@ -18571,8 +18573,11 @@ impl RicePlate {
         let shifted_y = position.1 + y_shift;
         let win10_volume =
             kind == luna_popups::Kind::Volume && self.recipe.has(Feature::Win10Taskbar);
+        let own_card = flyouts::handles(&self.recipe, kind);
         let hit = if win10_volume {
             win10_tray::volume_hit(rows, position.0, shifted_y)
+        } else if own_card {
+            flyouts::hit(&self.recipe, kind, rows, first, position.0, position.1)
         } else {
             luna_popups::hit(kind, rows, first, position.0, shifted_y)
         };
@@ -18629,11 +18634,17 @@ impl RicePlate {
                     .as_ref()
                     .is_some_and(|c| c.dragging_brightness);
                 if dragging_brightness {
-                    let level = luna_popups::brightness_drag_value(kind, position.0, shifted_y);
+                    let level = if own_card {
+                        flyouts::slider_value(&self.recipe, kind, position.0)
+                    } else {
+                        luna_popups::brightness_drag_value(kind, position.0, shifted_y)
+                    };
                     self.set_brightness_from_card(level);
                 } else if dragging {
                     self.set_volume_from_card(if win10_volume {
                         win10_tray::volume_value(position.0)
+                    } else if own_card {
+                        flyouts::slider_value(&self.recipe, kind, position.0)
                     } else {
                         luna_popups::slider_value(shifted_y)
                     });
@@ -18692,8 +18703,9 @@ impl RicePlate {
                         (vertical.absolute / 15.0).round() as i32
                     };
                     let networks = rows.saturating_sub(2);
+                    let window = flyouts::network_window(&self.recipe);
                     self.tray_menu_state.first =
-                        luna_popups::scroll_first(first, steps as isize, networks);
+                        luna_popups::scroll_first(first, steps as isize, networks, window);
                     self.redraw_tray_popup();
                 }
                 luna_popups::Kind::Power => {
@@ -18772,6 +18784,7 @@ impl RicePlate {
             }
             Kind::Network => {
                 let networks = self.tray_menu_state.rows().len().saturating_sub(2);
+                let window = flyouts::network_window(&self.recipe);
                 match key {
                     Keysym::Up | Keysym::ISO_Left_Tab | Keysym::Down | Keysym::Tab => {
                         let delta = if matches!(key, Keysym::Up | Keysym::ISO_Left_Tab) {
@@ -18784,16 +18797,21 @@ impl RicePlate {
                             self.tray_menu_state.first,
                             self.tray_menu_state.selected,
                             networks,
+                            window,
                         );
                     }
                     Keysym::Prior | Keysym::Next => {
                         let delta = if key == Keysym::Prior {
-                            -(luna_popups::NET_WINDOW as isize)
+                            -(window as isize)
                         } else {
-                            luna_popups::NET_WINDOW as isize
+                            window as isize
                         };
-                        self.tray_menu_state.first =
-                            luna_popups::scroll_first(self.tray_menu_state.first, delta, networks);
+                        self.tray_menu_state.first = luna_popups::scroll_first(
+                            self.tray_menu_state.first,
+                            delta,
+                            networks,
+                            window,
+                        );
                     }
                     Keysym::Left => {
                         self.set_tray_popup_visible(false, qh);
@@ -18956,6 +18974,7 @@ impl RicePlate {
                     self.tray_menu_state.first,
                     self.tray_menu_state.selected,
                     self.tray_menu_state.rows().len().saturating_sub(2),
+                    flyouts::network_window(&self.recipe),
                 );
             }
             self.redraw_tray_popup();
@@ -19471,6 +19490,8 @@ impl RicePlate {
                 if self.recipe.has(Feature::Win10Taskbar) && card.kind == luna_popups::Kind::Volume
                 {
                     win10_tray::paint_volume(canvas, &self.recipe, &view);
+                } else if flyouts::handles(&self.recipe, card.kind) {
+                    flyouts::paint(canvas, &self.recipe, &view);
                 } else if self.recipe.has(Feature::MeridianMenubar)
                     || self.recipe.has(Feature::Win10Taskbar)
                 {
@@ -23934,7 +23955,7 @@ fn paint_task_menu(
         return;
     }
     // P2-4: the shared XP menu painter (frame, shadow, icons, mnemonics).
-    let (w, h) = (task_menu::WIDTH, task_menu::height(rows));
+    let (w, h) = (task_menu::XP.width(), task_menu::XP.height(rows));
     canvas.fill(0);
     xp_menu::frame(
         canvas,
@@ -23942,18 +23963,18 @@ fn paint_task_menu(
         h,
         0,
         0,
-        task_menu::BODY_WIDTH,
-        task_menu::body_height(rows),
+        task_menu::XP.body_width,
+        task_menu::XP.body_height(rows),
     );
     for (index, row) in rows.iter().enumerate() {
-        let y = task_menu::row_y(rows, index);
+        let y = task_menu::XP.row_y(rows, index);
         if row.separator {
             let top = y - xp_menu::SEPARATOR;
-            xp_menu::separator(canvas, w, h, 0, top, task_menu::BODY_WIDTH);
+            xp_menu::separator(canvas, w, h, 0, top, task_menu::XP.body_width);
         }
         let active = row.enabled && (selected == index || hovered == Some(index));
         if active {
-            xp_menu::highlight(canvas, w, h, 0, y, task_menu::BODY_WIDTH);
+            xp_menu::highlight(canvas, w, h, 0, y, task_menu::XP.body_width);
         }
         let ink = xp_menu::ink(active, row.enabled);
         if let Some(glyph) = row.item.glyph() {
@@ -25474,18 +25495,19 @@ impl LayerShellHandler for RicePlate {
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
         {
+            let metrics = task_menu::metrics(&self.recipe);
             let height = self
                 .task_menu
                 .as_ref()
-                .map_or(0, |menu| task_menu::height(&menu.rows));
-            if config.new_size != (task_menu::WIDTH, height) {
+                .map_or(0, |menu| metrics.height(&menu.rows));
+            if config.new_size != (metrics.width(), height) {
                 eprintln!("RicePlate: compositor rejected task menu geometry");
                 self.close_task_menu();
                 return;
             }
             let menu = self.task_menu.as_mut().expect("matched task menu");
             if menu.pool.is_none() {
-                let bytes = (task_menu::WIDTH * height * 4 * 2) as usize;
+                let bytes = (metrics.width() * height * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => menu.pool = Some(pool),
                     Err(error) => {
@@ -28659,7 +28681,11 @@ impl RicePlate {
                 let mut dismiss = false;
                 let focused = self.task_menu_focused;
                 if let Some(menu) = self.task_menu.as_mut() {
-                    let hit = task_menu::hit(event.position.0, event.position.1, &menu.rows);
+                    let hit = task_menu::metrics(&self.recipe).hit(
+                        event.position.0,
+                        event.position.1,
+                        &menu.rows,
+                    );
                     match event.kind {
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                             if menu.hovered != hit {
@@ -32130,17 +32156,18 @@ mod tests {
         let style = recipe::load("win10").unwrap();
         let state = task_menu::WindowState::default();
         let rows = task_menu::win10_rows(Some(state), 2, Some(false));
-        let (w, h) = (task_menu::WIDTH, task_menu::height(&rows));
+        let metrics = task_menu::metrics(&style);
+        let (w, h) = (metrics.width(), metrics.height(&rows));
         let mut frame = vec![0_u8; (w * h * 4) as usize];
         paint_task_menu(&mut frame, &style, &rows, 1, None);
         let pixel = |x: u32, y: u32| {
             let at = ((y * w + x) * 4) as usize;
             u32::from_le_bytes(frame[at..at + 4].try_into().unwrap())
         };
-        let right = task_menu::BODY_WIDTH - 4;
-        assert_eq!(pixel(right, task_menu::row_y(&rows, 0) + 4), 0xff2b_2b2b);
-        assert_eq!(pixel(right, task_menu::row_y(&rows, 1) + 4), 0xff41_4141);
-        assert_eq!(pixel(w - 1, h - 1), 0, "no XP shadow");
+        let right = metrics.body_width - 4;
+        assert_eq!(pixel(right, metrics.row_y(&rows, 0) + 4), 0xff2b_2b2b);
+        assert_eq!(pixel(right, metrics.row_y(&rows, 1) + 4), 0xff41_4141);
+        assert!(pixel(w - 1, h - 1) >> 24 < 0x20, "only the soft shadow");
     }
 
     #[test]
@@ -33068,7 +33095,7 @@ mod tests {
                 .expect("embedded Luna artwork"),
         );
         let rows = task_menu::task_rows(task_menu::WindowState::default(), Some(false));
-        let (w, h) = (task_menu::WIDTH, task_menu::height(&rows));
+        let (w, h) = (task_menu::XP.width(), task_menu::XP.height(&rows));
         let mut one = vec![0_u8; (w * h * 4) as usize];
         paint_task_menu(&mut one, &luna, &rows, 0, None);
         let mut two = vec![0_u8; (w * h * 16) as usize];

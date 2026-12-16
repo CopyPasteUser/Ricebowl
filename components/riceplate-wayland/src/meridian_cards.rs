@@ -6,25 +6,20 @@
 //! rounded matte light/dark surface painting (M4-1 & M4-3).
 
 use crate::{
-    bluetooth, luna_chrome, luna_dialog,
-    luna_popups::{
-        self, card_rect, net_footer, notifications_buttons, power_bright_rect, sink_rect,
-        volume_layout, Kind, Rect, Tone, View, NET_ROW_H, NET_ROW_TOP, NET_STRIP_H, NET_WINDOW,
-        SINK_H, SINK_TOP, TRACK_LEN, VOLUME_LEADING_ROWS,
-    },
+    luna_chrome, luna_dialog,
+    luna_popups::{self, card_rect, notifications_buttons, Kind, Rect, Tone, View},
     menu_chrome, meridian_glyphs as glyphs, raster,
     recipe::{ColorScheme, Feature, PanelStyle},
-    system_status::WifiRadio,
     text_render::{draw_rice_text, rice_text_width, wrap_rice_text},
     tray::{self, MenuKind},
-    ui_language::{t, tf},
+    ui_language::t,
     win10_taskbar::{self, Win10Prefs},
 };
 
 const W: u32 = tray::POPUP_WIDTH;
 const H: u32 = tray::POPUP_HEIGHT;
 
-const RED: u32 = 0xffd9_382e;
+pub(crate) const RED: u32 = 0xffd9_382e;
 const AMBER: u32 = 0xffd9_8a1e;
 const GREEN: u32 = 0xff2b_a84a;
 
@@ -183,9 +178,33 @@ impl<'a> Pen<'a> {
 
     /// A glyph in the card's ink.
     pub(crate) fn glyph(&mut self, layers: &glyphs::Layers) {
-        let ink = self.colors.ink;
+        self.glyph_in(layers, self.colors.ink);
+    }
+
+    pub(crate) fn glyph_in(&mut self, layers: &glyphs::Layers, ink: u32) {
         glyphs::paint(self.canvas, W, H, &layers.dim, ink, 0.35);
         glyphs::paint(self.canvas, W, H, &layers.ink, ink, 1.0);
+    }
+
+    pub(crate) fn style(&self) -> &'a PanelStyle {
+        self.style
+    }
+
+    /// Text at `zoom` times the interface size.
+    pub(crate) fn big_text(&mut self, zoom: u32, x: i32, y: i32, text: &str, color: u32) {
+        let (x, y) = (x.max(0) as u32 / zoom, self.sy(y).max(0) as u32 / zoom);
+        raster::with_paint_zoom(zoom, || {
+            draw_rice_text(
+                self.canvas,
+                W / zoom,
+                H / zoom,
+                x,
+                y,
+                text,
+                color,
+                self.style,
+            );
+        });
     }
 
     fn sy(&self, y: i32) -> i32 {
@@ -250,7 +269,11 @@ impl<'a> Pen<'a> {
     }
 
     fn focus_ring(&mut self, r: Rect) {
-        let c = self.colors.accent;
+        self.outline(r, self.colors.accent);
+    }
+
+    /// One pixel frame.
+    pub(crate) fn outline(&mut self, r: Rect, c: u32) {
         self.rect(r.x, r.y, r.w, 1, c);
         self.rect(r.x, r.y + r.h - 1, r.w, 1, c);
         self.rect(r.x, r.y, 1, r.h, c);
@@ -278,7 +301,7 @@ impl<'a> Pen<'a> {
         self.text((right - width).max(0), y, text, color);
     }
 
-    fn center_text(&mut self, center: i32, y: i32, text: &str, color: u32) {
+    pub(crate) fn center_text(&mut self, center: i32, y: i32, text: &str, color: u32) {
         let width = rice_text_width(text, self.style) as i32;
         self.text((center - width / 2).max(0), y, text, color);
     }
@@ -396,279 +419,18 @@ impl<'a> Pen<'a> {
     }
 }
 
-/// Meridian painter for all five shared status card kinds.
+/// The notification status card; every other kind is drawn by `flyouts`.
 pub fn paint(canvas: &mut [u8], style: &PanelStyle, view: &View) {
     canvas.fill(0);
     let mut pen = Pen::new(canvas, style);
     pen.y_shift = top_anchor_shift(style, view.state.kind);
-    match view.state.kind {
-        Kind::Volume => paint_volume(&mut pen, view),
-        Kind::Network => paint_network(&mut pen, view),
-        Kind::Power => paint_power(&mut pen, view),
-        Kind::Bluetooth => paint_bluetooth(&mut pen, view),
-        Kind::Notifications => paint_notifications(&mut pen, view),
+    if view.state.kind == Kind::Notifications {
+        paint_notifications(&mut pen, view);
     }
 }
 
 fn row_selected(view: &View, id: i32) -> bool {
     view.rows.get(view.selected).is_some_and(|row| row.id == id)
-}
-
-fn paint_volume(pen: &mut Pen, view: &View) {
-    let layout = volume_layout();
-    let card = layout.card;
-    pen.card_frame(card);
-    pen.center_text(layout.track_x, card.y + 9, t("Volume"), pen.colors.ink);
-    pen.rect(card.x + 10, card.y + 26, card.w - 20, 1, pen.colors.divider);
-
-    let readout = match (view.volume, view.muted) {
-        (None, _) => t("N/A").to_owned(),
-        (Some(_), true) => t("Muted").to_owned(),
-        (Some(level), false) => format!("{level}%"),
-    };
-    pen.center_text(
-        layout.track_x,
-        layout.track_bottom + 4,
-        &readout,
-        pen.colors.muted,
-    );
-
-    // Vertical pill track + filled accent segment + round white thumb.
-    if view.volume.is_some() {
-        pen.rounded(
-            Rect {
-                x: layout.track_x - 3,
-                y: layout.track_top,
-                w: 6,
-                h: TRACK_LEN,
-            },
-            3,
-            pen.colors.track_bg,
-        );
-    }
-    if let Some(level) = view.volume {
-        let thumb_top = luna_popups::thumb_y(level);
-        let fill_color = if view.muted {
-            pen.colors.muted
-        } else {
-            pen.colors.accent
-        };
-        let fill_h = (layout.track_bottom - thumb_top).max(0);
-        if fill_h > 0 {
-            pen.rounded(
-                Rect {
-                    x: layout.track_x - 3,
-                    y: thumb_top,
-                    w: 6,
-                    h: fill_h,
-                },
-                3,
-                fill_color,
-            );
-        }
-        let thumb = Rect {
-            x: layout.track_x - 8,
-            y: thumb_top - 8,
-            w: 16,
-            h: 16,
-        };
-        pen.rounded(thumb, 8, pen.colors.border);
-        pen.rounded(
-            Rect {
-                x: thumb.x + 1,
-                y: thumb.y + 1,
-                w: thumb.w - 2,
-                h: thumb.h - 2,
-            },
-            7,
-            0xffff_ffff,
-        );
-        if row_selected(view, luna_popups::ID_SLIDER) {
-            pen.focus_ring(Rect {
-                x: thumb.x - 2,
-                y: thumb.y - 2,
-                w: thumb.w + 4,
-                h: thumb.h + 4,
-            });
-        }
-    } else {
-        pen.center_text(
-            layout.track_x,
-            card.y + 62,
-            t("Audio service"),
-            pen.colors.muted,
-        );
-        pen.center_text(
-            layout.track_x,
-            card.y + 76,
-            t("unavailable"),
-            pen.colors.muted,
-        );
-    }
-
-    // Output devices
-    pen.rect(
-        card.x + 10,
-        card.y + SINK_TOP - 16,
-        card.w - 20,
-        1,
-        pen.colors.divider,
-    );
-    pen.text(
-        card.x + 12,
-        card.y + SINK_TOP - 12,
-        t("Output device"),
-        pen.colors.muted,
-    );
-    let sinks = luna_popups::visible_sinks(view.state);
-    for (index, sink) in sinks.iter().enumerate() {
-        let rect = sink_rect(index);
-        let row = view.rows.get(VOLUME_LEADING_ROWS + index);
-        let enabled = row.is_some_and(|r| r.enabled);
-        let selected = view.selected == VOLUME_LEADING_ROWS + index;
-        if selected {
-            pen.rounded(rect, 4, pen.colors.accent);
-        }
-        let dot_color = if selected {
-            0xffff_ffff
-        } else if sink.default {
-            pen.colors.accent
-        } else {
-            pen.colors.track_bg
-        };
-        pen.rounded(
-            Rect {
-                x: rect.x + 3,
-                y: rect.y + 3,
-                w: 8,
-                h: 8,
-            },
-            4,
-            dot_color,
-        );
-        let label = pen.fit(&sink.label, (rect.w - 20) as u32);
-        let fg = if selected {
-            0xffff_ffff
-        } else if enabled {
-            pen.colors.ink
-        } else {
-            pen.colors.muted
-        };
-        pen.text(rect.x + 16, rect.y + 2, &label, fg);
-    }
-    if let Some(text) = luna_popups::sink_status_text(view.state) {
-        let color = if view.state.sink_error.is_some() {
-            RED
-        } else {
-            pen.colors.muted
-        };
-        let fitted = pen.fit(&text, (card.w - 20) as u32);
-        let top = if sinks.is_empty() {
-            SINK_TOP
-        } else {
-            SINK_TOP + SINK_H * sinks.len() as i32
-        };
-        pen.text(card.x + 12, card.y + top.min(210) + 2, &fitted, color);
-    }
-
-    pen.rect(
-        card.x + 10,
-        card.y + 212,
-        card.w - 20,
-        1,
-        pen.colors.divider,
-    );
-    let mute_index = VOLUME_LEADING_ROWS + sinks.len();
-    pen.toggle_dot(
-        layout.mute.x + 6,
-        layout.mute.y + 3,
-        view.muted,
-        view.rows.get(mute_index).is_some_and(|row| row.enabled),
-    );
-    pen.text(
-        layout.mute.x + 26,
-        layout.mute.y + 5,
-        t("Mute"),
-        pen.colors.ink,
-    );
-    if view.selected == mute_index {
-        pen.focus_ring(layout.mute);
-    }
-    let sound_label = pen.fit(
-        t("Sound settings"),
-        (card.x + card.w - layout.link.x - 10).max(20) as u32,
-    );
-    pen.link(
-        layout.link.x + 6,
-        layout.link.y + 5,
-        &sound_label,
-        view.selected == mute_index + 1,
-    );
-}
-
-fn paint_bluetooth(pen: &mut Pen, view: &View) {
-    let card = card_rect(Kind::Bluetooth);
-    pen.card_frame(card);
-    pen.text(card.x + 12, card.y + 9, t("Bluetooth"), pen.colors.ink);
-    pen.close_dot(card.x + card.w - 24, card.y + 7);
-    pen.rect(card.x + 10, card.y + 27, card.w - 20, 1, pen.colors.divider);
-
-    let status = luna_popups::bluetooth_status_text(view.state);
-    let color = if view.state.bt_error.is_some() {
-        RED
-    } else if view.state.bluetooth.present() {
-        pen.colors.ink
-    } else {
-        pen.colors.muted
-    };
-    let fitted = pen.fit(&status, (card.w - 24) as u32);
-    pen.text(card.x + 12, card.y + 34, &fitted, color);
-    if let bluetooth::State::Ready(adapter) = &view.state.bluetooth {
-        for (index, device) in adapter.devices.iter().enumerate() {
-            let y = card.y + 54 + index as i32 * 16;
-            pen.rounded(
-                Rect {
-                    x: card.x + 12,
-                    y: y + 3,
-                    w: 6,
-                    h: 6,
-                },
-                3,
-                GREEN,
-            );
-            let name = pen.fit(&device.name, (card.w - 36) as u32);
-            pen.text(card.x + 24, y, &name, pen.colors.ink);
-        }
-        if adapter.more > 0 {
-            let y = card.y + 54 + adapter.devices.len() as i32 * 16;
-            let more = tf("+{} more", &[&adapter.more]);
-            pen.text(card.x + 24, y, &more, pen.colors.muted);
-        }
-    }
-    let toggle = Rect {
-        x: card.x + 8,
-        y: card.y + card.h - 54,
-        w: card.w - 16,
-        h: 22,
-    };
-    let enabled = view.rows.first().is_some_and(|row| row.enabled);
-    let label = view
-        .rows
-        .first()
-        .map_or(t("Bluetooth unavailable"), |r| r.label.as_str());
-    pen.button(toggle, label, enabled, view.selected == 0);
-    let link = Rect {
-        x: card.x + 8,
-        y: card.y + card.h - 28,
-        w: card.w - 16,
-        h: 22,
-    };
-    pen.link(
-        link.x + 4,
-        link.y + 5,
-        t("Bluetooth Settings"),
-        view.selected + 1 == view.rows.len(),
-    );
 }
 
 fn paint_notifications(pen: &mut Pen, view: &View) {
@@ -767,389 +529,6 @@ fn paint_notifications(pen: &mut Pen, view: &View) {
         link.x + 4,
         link.y + 5,
         t("Notification Center"),
-        view.selected + 1 == view.rows.len(),
-    );
-}
-
-fn signal_glyph(pen: &mut Pen, x: i32, y: i32, filled: u8, color: u32) {
-    for index in 0..4_i32 {
-        let height = 4 + index * 3;
-        let on = index < i32::from(filled);
-        pen.rect(
-            x + index * 5,
-            y + 13 - height,
-            3,
-            height,
-            if on { color } else { pen.colors.track_bg },
-        );
-    }
-}
-
-fn paint_network(pen: &mut Pen, view: &View) {
-    let card = card_rect(Kind::Network);
-    pen.card_frame(card);
-    pen.text(12, 9, t("Wi-Fi"), pen.colors.ink);
-    pen.close_dot(W as i32 - 24, 7);
-    pen.rect(10, 27, W as i32 - 20, 1, pen.colors.divider);
-
-    pen.rounded(
-        Rect {
-            x: 8,
-            y: 32,
-            w: W as i32 - 16,
-            h: NET_STRIP_H - 6,
-        },
-        8,
-        pen.colors.strip_bg,
-    );
-    let status_lines = wrap_rice_text(&view.network_status, W - 24, 2, pen.style);
-    let first_y = if status_lines.len() < 2 { 36 } else { 30 };
-    for (index, line) in status_lines.iter().enumerate() {
-        pen.text(12, first_y + index as i32 * 12, line, pen.colors.ink);
-    }
-
-    let networks = view.rows.len().saturating_sub(2);
-    let list = Rect {
-        x: 6,
-        y: NET_ROW_TOP as i32,
-        w: W as i32 - 12,
-        h: (NET_WINDOW as u32 * NET_ROW_H) as i32,
-    };
-    if let Some(prompt) = &view.state.prompt {
-        pen.rounded(list, 6, pen.colors.pill_bg);
-        let ssid = pen.fit(&prompt.ssid, W - 40);
-        pen.text(list.x + 8, list.y + 10, &ssid, pen.colors.ink);
-        pen.text(
-            list.x + 8,
-            list.y + 26,
-            t("Type the network key:"),
-            pen.colors.muted,
-        );
-        let field = Rect {
-            x: list.x + 8,
-            y: list.y + 46,
-            w: list.w - 16,
-            h: 22,
-        };
-        pen.rounded(field, 5, pen.colors.border);
-        pen.rounded(
-            Rect {
-                x: field.x + 1,
-                y: field.y + 1,
-                w: field.w - 2,
-                h: field.h - 2,
-            },
-            4,
-            pen.colors.surface,
-        );
-        let dots = prompt.len().min(((field.w - 12) / 8) as usize);
-        for i in 0..dots as i32 {
-            pen.rounded(
-                Rect {
-                    x: field.x + 6 + i * 8,
-                    y: field.y + 8,
-                    w: 5,
-                    h: 5,
-                },
-                2,
-                pen.colors.ink,
-            );
-        }
-        pen.rect(
-            field.x + 6 + dots as i32 * 8,
-            field.y + 4,
-            1,
-            14,
-            pen.colors.accent,
-        );
-        pen.text(
-            list.x + 8,
-            list.y + 78,
-            t("Enter: Connect   Esc: Cancel"),
-            pen.colors.muted,
-        );
-        paint_network_footer(pen, view);
-        return;
-    }
-    let show = view
-        .rows
-        .iter()
-        .take(networks)
-        .enumerate()
-        .skip(view.first)
-        .take(NET_WINDOW);
-    for (index, row) in show {
-        let top = NET_ROW_TOP as i32 + (index - view.first) as i32 * NET_ROW_H as i32;
-        let net = match &view.state.wifi {
-            luna_popups::WifiList::Ready(list) => list.get(index),
-            _ => None,
-        };
-        let selected = index == view.selected;
-        if selected {
-            pen.rounded(
-                Rect {
-                    x: list.x + 2,
-                    y: top + 1,
-                    w: list.w - 4,
-                    h: NET_ROW_H as i32 - 2,
-                },
-                5,
-                pen.colors.accent,
-            );
-        } else if index > view.first {
-            pen.rect(list.x + 6, top, list.w - 12, 1, pen.colors.divider);
-        }
-        let ink = if selected {
-            0xffff_ffff
-        } else {
-            pen.colors.ink
-        };
-        if let Some(net) = net {
-            signal_glyph(
-                pen,
-                14,
-                top + 4,
-                luna_popups::signal_bars(net.signal),
-                if selected {
-                    0xffff_ffff
-                } else {
-                    pen.colors.accent
-                },
-            );
-            if net.secured {
-                pen.rect(41, top + 5, 1, 3, ink);
-                pen.rect(45, top + 5, 1, 3, ink);
-                pen.rect(41, top + 5, 5, 1, ink);
-                pen.rect(40, top + 8, 7, 6, ink);
-            }
-            let right = match (net.active, selected, net.secured) {
-                (true, true, _) => t("Disconnect"),
-                (true, false, _) => t("Connected"),
-                (false, true, _) => t("Connect"),
-                (false, false, _) if net.known => t("Known network"),
-                (false, false, true) => t("Secured"),
-                (false, false, false) => t("Open network"),
-            };
-            let right_color = if selected {
-                0xffff_ffff
-            } else if net.active {
-                GREEN
-            } else {
-                pen.colors.muted
-            };
-            let right_width = rice_text_width(right, pen.style) as i32;
-            let ssid = pen.fit(
-                &net.ssid,
-                (W as i32 - 12 - 56 - right_width - 20).max(24) as u32,
-            );
-            pen.text(
-                56,
-                top + 6,
-                &ssid,
-                if row.enabled { ink } else { pen.colors.muted },
-            );
-            pen.text_right(W as i32 - 16, top + 6, right, right_color);
-        }
-    }
-    if networks == 0 {
-        let (heading, hint) = luna_popups::network_empty_state(view.wifi_radio, view.state);
-        let width = (list.w - 24).max(40) as u32;
-        let hint_lines = wrap_rice_text(&hint, width, 4, pen.style);
-        let total = 14 + 4 + hint_lines.len() as i32 * 13;
-        let mut y = list.y + ((list.h - total) / 2).max(4);
-        let heading = pen.fit(&heading, width);
-        pen.center_text(list.x + list.w / 2, y, &heading, pen.colors.ink);
-        y += 18;
-        for line in &hint_lines {
-            pen.center_text(list.x + list.w / 2, y, line, pen.colors.muted);
-            y += 13;
-        }
-    }
-    paint_network_footer(pen, view);
-}
-
-fn paint_network_footer(pen: &mut Pen, view: &View) {
-    let networks = view.rows.len().saturating_sub(2);
-    for (slot, label) in [
-        (
-            0_u32,
-            if view.wifi_radio == WifiRadio::Enabled {
-                t("Turn Wi-Fi off")
-            } else {
-                t("Turn Wi-Fi on")
-            },
-        ),
-        (1, t("Network Connections...")),
-    ] {
-        let rect = net_footer(slot);
-        let row = view.rows.get(networks + slot as usize);
-        let enabled = row.is_some_and(|r| r.enabled);
-        let shown = row
-            .map(|r| r.label.as_str())
-            .filter(|s| !s.is_empty())
-            .unwrap_or(label);
-        pen.button(
-            rect,
-            shown,
-            enabled,
-            view.selected == networks + slot as usize,
-        );
-    }
-}
-
-fn paint_power(pen: &mut Pen, view: &View) {
-    let card = card_rect(Kind::Power);
-    pen.card_frame(card);
-    pen.text(card.x + 12, card.y + 9, t("Battery"), pen.colors.ink);
-    pen.rect(card.x + 10, card.y + 26, card.w - 20, 1, pen.colors.divider);
-    let lines = luna_popups::power_lines(view.state.power.as_ref());
-    if let Some(detail) = view.state.power {
-        let (bx, by) = (card.x + 12, card.y + 38);
-        pen.rounded(
-            Rect {
-                x: bx,
-                y: by,
-                w: 34,
-                h: 16,
-            },
-            4,
-            pen.colors.muted,
-        );
-        pen.rect(bx + 34, by + 5, 3, 6, pen.colors.muted);
-        pen.rounded(
-            Rect {
-                x: bx + 1,
-                y: by + 1,
-                w: 32,
-                h: 14,
-            },
-            3,
-            pen.colors.surface,
-        );
-        let fill = 28 * i32::from(detail.percent.min(100)) / 100;
-        let color = if detail.percent <= 15 {
-            RED
-        } else if detail.percent <= 30 {
-            AMBER
-        } else {
-            GREEN
-        };
-        if fill > 0 {
-            pen.rounded(
-                Rect {
-                    x: bx + 3,
-                    y: by + 3,
-                    w: fill,
-                    h: 10,
-                },
-                2,
-                color,
-            );
-        }
-        pen.text(
-            bx + 46,
-            by + 3,
-            &format!("{}%", detail.percent),
-            pen.colors.ink,
-        );
-    }
-    for (index, line) in lines.iter().enumerate() {
-        if view.state.power.is_some() && index == 0 {
-            continue;
-        }
-        let fitted = pen.fit(line, card.w as u32 - 24);
-        pen.text(
-            card.x + 12,
-            card.y + 62 + (index as i32 - 1).max(0) * 14,
-            &fitted,
-            pen.colors.muted,
-        );
-    }
-
-    let bright = view.state.shown_brightness();
-    let bright_rect = power_bright_rect(card);
-    pen.rect(card.x + 10, card.y + 92, card.w - 20, 1, pen.colors.divider);
-    pen.text(card.x + 12, card.y + 98, t("Brightness"), pen.colors.ink);
-    let bright_readout = if view.state.brightness_error {
-        t("Change failed").to_owned()
-    } else {
-        bright.map_or_else(|| t("N/A").to_owned(), |level| format!("{level}%"))
-    };
-    pen.text_right(
-        card.x + card.w - 12,
-        card.y + 98,
-        &bright_readout,
-        if view.state.brightness_error {
-            RED
-        } else {
-            pen.colors.muted
-        },
-    );
-    let bar_y = bright_rect.y + 8;
-    let track_x0 = bright_rect.x + 6;
-    let track_w = (bright_rect.w - 12).max(16);
-    pen.rounded(
-        Rect {
-            x: track_x0,
-            y: bar_y,
-            w: track_w,
-            h: 6,
-        },
-        3,
-        pen.colors.track_bg,
-    );
-    if let Some(level) = bright {
-        let fill_w = track_w * i32::from(level.min(100)) / 100;
-        if fill_w > 0 {
-            pen.rounded(
-                Rect {
-                    x: track_x0,
-                    y: bar_y,
-                    w: fill_w,
-                    h: 6,
-                },
-                3,
-                pen.colors.accent,
-            );
-        }
-        let thumb_x = (track_x0 + fill_w - 7).clamp(track_x0, track_x0 + track_w - 14);
-        let thumb = Rect {
-            x: thumb_x,
-            y: bar_y - 4,
-            w: 14,
-            h: 14,
-        };
-        pen.rounded(thumb, 7, pen.colors.border);
-        pen.rounded(
-            Rect {
-                x: thumb.x + 1,
-                y: thumb.y + 1,
-                w: thumb.w - 2,
-                h: thumb.h - 2,
-            },
-            6,
-            0xffff_ffff,
-        );
-        if row_selected(view, luna_popups::ID_BRIGHT) {
-            pen.focus_ring(Rect {
-                x: thumb.x - 2,
-                y: thumb.y - 2,
-                w: thumb.w + 4,
-                h: thumb.h + 4,
-            });
-        }
-    }
-
-    let link = Rect {
-        x: card.x + 8,
-        y: card.y + card.h - 28,
-        w: card.w - 16,
-        h: 22,
-    };
-    pen.link(
-        link.x + 4,
-        link.y + 5,
-        t("Power Options"),
         view.selected + 1 == view.rows.len(),
     );
 }
@@ -1382,7 +761,7 @@ pub(crate) fn paint_meridian_dialog_btn(
 mod tests {
     use super::*;
     use crate::luna_popups::CardState;
-    use crate::recipe;
+    use crate::{recipe, system_status::WifiRadio};
 
     fn meridian_style(scheme: ColorScheme) -> PanelStyle {
         let mut style = recipe::load("meridian").expect("meridian recipe");
@@ -1413,7 +792,11 @@ mod tests {
                     wifi_radio: WifiRadio::Enabled,
                 };
                 let mut canvas = vec![0_u8; (W * H * 4) as usize];
-                paint(&mut canvas, &style, &view);
+                if kind == Kind::Notifications {
+                    paint(&mut canvas, &style, &view);
+                } else {
+                    crate::flyouts::paint(&mut canvas, &style, &view);
+                }
                 assert!(
                     canvas.iter().any(|&b| b != 0),
                     "empty render for {kind:?} in {scheme:?}"

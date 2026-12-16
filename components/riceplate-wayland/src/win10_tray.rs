@@ -58,7 +58,7 @@ fn bubble(cx: f32, cy: f32) -> Vec<Shape> {
     ]
 }
 
-fn battery(cx: f32, cy: f32, power: &PowerStatus) -> Layers {
+pub(crate) fn battery(cx: f32, cy: f32, power: &PowerStatus) -> Layers {
     let (x, y) = (cx - 9.0, cy - 4.5);
     let mut layers = Layers {
         ink: vec![

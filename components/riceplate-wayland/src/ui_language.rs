@@ -1395,6 +1395,17 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Network Connections...", "Netzwerkverbindungen..."),
     ("Power Meter", "Energieanzeige"),
     ("Power Options", "Energieoptionen"),
+    (
+        "Network & Internet settings",
+        "Netzwerk- und Interneteinstellungen",
+    ),
+    ("Network Settings...", "Netzwerkeinstellungen..."),
+    ("Battery settings", "Akkueinstellungen"),
+    ("Battery Settings...", "Batterieeinstellungen..."),
+    (
+        "Turn Wi-Fi on to see networks nearby.",
+        "WLAN einschalten, um Netze in der Nähe zu sehen.",
+    ),
     ("Power Options...", "Energieoptionen..."),
     ("Date and Time", "Datum und Uhrzeit"),
     ("Adjust Date/Time...", "Datum/Uhrzeit ändern..."),

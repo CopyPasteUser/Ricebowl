@@ -6,13 +6,36 @@
 //! or removes its application from Quick Launch. Quick Launch buttons and
 //! Start menu applications use the same menu with their own rows.
 
-use crate::xp_menu;
+use crate::{
+    recipe::{Feature, PanelStyle},
+    xp_menu,
+};
 
-/// P2-4: the visible menu body; the surface adds the shared drop shadow.
-pub const BODY_WIDTH: u32 = 208;
-pub const ROW_HEIGHT: u32 = xp_menu::ROW;
-const PAD: u32 = xp_menu::PAD;
-pub const WIDTH: u32 = BODY_WIDTH + xp_menu::SHADOW;
+/// Menu geometry of a rice; rows and actions are the same everywhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Metrics {
+    pub body_width: u32,
+    pub row: u32,
+    pub pad: u32,
+    pub separator: u32,
+    pub shadow: u32,
+}
+
+pub const XP: Metrics = Metrics {
+    body_width: 208,
+    row: xp_menu::ROW,
+    pad: xp_menu::PAD,
+    separator: xp_menu::SEPARATOR,
+    shadow: xp_menu::SHADOW,
+};
+
+pub fn metrics(style: &PanelStyle) -> Metrics {
+    if style.has(Feature::Win10Taskbar) {
+        crate::ten_menu::METRICS
+    } else {
+        XP
+    }
+}
 
 /// Evdev codes, kept here so the policy below is testable without Wayland.
 pub const BTN_LEFT: u32 = 0x110;
@@ -261,13 +284,50 @@ pub fn start_rows(in_start: bool, pinned: bool, can_add: bool) -> Vec<Row> {
     ]
 }
 
-pub fn body_height(rows: &[Row]) -> u32 {
-    let separators = rows.iter().filter(|row| row.separator).count() as u32;
-    ROW_HEIGHT * rows.len() as u32 + xp_menu::SEPARATOR * separators + PAD * 2
-}
+impl Metrics {
+    pub fn width(self) -> u32 {
+        self.body_width + self.shadow
+    }
 
-pub fn height(rows: &[Row]) -> u32 {
-    body_height(rows) + xp_menu::SHADOW
+    pub fn body_height(self, rows: &[Row]) -> u32 {
+        let separators = rows.iter().filter(|row| row.separator).count() as u32;
+        self.row * rows.len() as u32 + self.separator * separators + self.pad * 2
+    }
+
+    pub fn height(self, rows: &[Row]) -> u32 {
+        self.body_height(rows) + self.shadow
+    }
+
+    pub fn row_y(self, rows: &[Row], index: usize) -> u32 {
+        let separators = rows.iter().take(index + 1).filter(|r| r.separator).count() as u32;
+        self.pad + index as u32 * self.row + separators * self.separator
+    }
+
+    /// Row under the pointer; disabled rows do not react.
+    pub fn hit(self, x: f64, y: f64, rows: &[Row]) -> Option<usize> {
+        if !x.is_finite()
+            || !y.is_finite()
+            || x < 2.0
+            || x >= f64::from(self.body_width - 2)
+            || y < f64::from(self.pad)
+        {
+            return None;
+        }
+        let index = (0..rows.len()).find(|&index| {
+            let top = f64::from(self.row_y(rows, index));
+            (top..top + f64::from(self.row)).contains(&y)
+        })?;
+        rows[index].enabled.then_some(index)
+    }
+
+    /// Left edge for a menu opened from a task button at panel-local `pointer_x`,
+    /// kept inside the output.
+    pub fn placement_x(self, pointer_x: f64, output_width: u32) -> Option<u32> {
+        if !pointer_x.is_finite() || pointer_x < 0.0 || output_width < self.width() {
+            return None;
+        }
+        Some((pointer_x.round() as u32).min(output_width - self.width()))
+    }
 }
 
 /// Initial keyboard selection: the first enabled row.
@@ -275,33 +335,11 @@ pub fn first_enabled(rows: &[Row]) -> usize {
     rows.iter().position(|row| row.enabled).unwrap_or(0)
 }
 
-pub fn row_y(rows: &[Row], index: usize) -> u32 {
-    let separators = rows.iter().take(index + 1).filter(|r| r.separator).count() as u32;
-    PAD + index as u32 * ROW_HEIGHT + separators * xp_menu::SEPARATOR
-}
-
 /// Enabled row whose mnemonic letter is `key` (disabled rows never react).
 pub fn mnemonic_row(key: char, rows: &[Row]) -> Option<usize> {
     rows.iter().position(|row| {
         row.enabled && xp_menu::find_mnemonic([row.item.marked_label()], key).is_some()
     })
-}
-
-/// Row under the pointer; disabled rows do not react.
-pub fn hit(x: f64, y: f64, rows: &[Row]) -> Option<usize> {
-    if !x.is_finite()
-        || !y.is_finite()
-        || x < 2.0
-        || x >= f64::from(BODY_WIDTH - 2)
-        || y < f64::from(PAD)
-    {
-        return None;
-    }
-    let index = (0..rows.len()).find(|&index| {
-        let top = f64::from(row_y(rows, index));
-        (top..top + f64::from(ROW_HEIGHT)).contains(&y)
-    })?;
-    rows[index].enabled.then_some(index)
 }
 
 /// Move the selection by `delta`, wrapping and skipping disabled rows.
@@ -315,15 +353,6 @@ pub fn navigate(selected: usize, delta: i32, rows: &[Row]) -> usize {
         }
     }
     selected
-}
-
-/// Left edge for a menu opened from a task button at panel-local `pointer_x`,
-/// kept inside the output.
-pub fn placement_x(pointer_x: f64, output_width: u32) -> Option<u32> {
-    if !pointer_x.is_finite() || pointer_x < 0.0 || output_width < WIDTH {
-        return None;
-    }
-    Some((pointer_x.round() as u32).min(output_width - WIDTH))
 }
 
 /// What a pointer button does on a task button.
@@ -505,8 +534,8 @@ mod tests {
         let plain = window(NORMAL);
         for index in 0..plain.len() {
             assert_eq!(
-                height(&add) - row_y(&add, index + 1),
-                height(&plain) - row_y(&plain, index)
+                XP.height(&add) - XP.row_y(&add, index + 1),
+                XP.height(&plain) - XP.row_y(&plain, index)
             );
         }
         assert_eq!(
@@ -538,31 +567,37 @@ mod tests {
     #[test]
     fn hit_testing_skips_disabled_rows_and_is_bounded() {
         let normal = window(NORMAL);
-        let top = |index| f64::from(row_y(&normal, index));
-        assert_eq!(hit(10.0, top(0) + 1.0, &normal), None);
-        assert_eq!(hit(10.0, top(0) + 1.0, &window(MIN)), Some(0));
-        assert_eq!(hit(10.0, top(3) + 1.0, &normal), Some(3));
-        assert_eq!(hit(10.0, 0.0, &normal), None);
-        assert_eq!(hit(10.0, f64::from(height(&normal)), &normal), None);
-        assert_eq!(hit(f64::from(WIDTH), 10.0, &normal), None);
-        assert_eq!(hit(f64::NAN, 10.0, &normal), None);
+        let top = |index| f64::from(XP.row_y(&normal, index));
+        assert_eq!(XP.hit(10.0, top(0) + 1.0, &normal), None);
+        assert_eq!(XP.hit(10.0, top(0) + 1.0, &window(MIN)), Some(0));
+        assert_eq!(XP.hit(10.0, top(3) + 1.0, &normal), Some(3));
+        assert_eq!(XP.hit(10.0, 0.0, &normal), None);
+        assert_eq!(XP.hit(10.0, f64::from(XP.height(&normal)), &normal), None);
+        assert_eq!(XP.hit(f64::from(XP.width()), 10.0, &normal), None);
+        assert_eq!(XP.hit(f64::NAN, 10.0, &normal), None);
         // The separator gap and the drop shadow are not rows.
-        assert_eq!(hit(10.0, top(3) - 2.0, &normal), None);
-        assert_eq!(hit(f64::from(BODY_WIDTH), 10.0, &window(MIN)), None);
-        assert_eq!(hit(10.0, f64::from(body_height(&normal)), &normal), None);
+        assert_eq!(XP.hit(10.0, top(3) - 2.0, &normal), None);
+        assert_eq!(XP.hit(f64::from(XP.body_width), 10.0, &window(MIN)), None);
+        assert_eq!(
+            XP.hit(10.0, f64::from(XP.body_height(&normal)), &normal),
+            None
+        );
     }
 
     #[test]
     fn xp_menu_geometry_mnemonics_and_icons() {
-        assert!(crate::xp_menu::row_height_is_xp(ROW_HEIGHT));
+        assert!(crate::xp_menu::row_height_is_xp(XP.row));
         let normal = window(NORMAL);
         assert_eq!(
-            row_y(&normal, 3),
-            row_y(&normal, 2) + ROW_HEIGHT + crate::xp_menu::SEPARATOR
+            XP.row_y(&normal, 3),
+            XP.row_y(&normal, 2) + XP.row + crate::xp_menu::SEPARATOR
         );
-        assert_eq!(row_y(&normal, 3) + ROW_HEIGHT + PAD, body_height(&normal));
         assert_eq!(
-            height(&normal) - body_height(&normal),
+            XP.row_y(&normal, 3) + XP.row + XP.pad,
+            XP.body_height(&normal)
+        );
+        assert_eq!(
+            XP.height(&normal) - XP.body_height(&normal),
             crate::xp_menu::SHADOW
         );
         assert_eq!(mnemonic_row('n', &normal), Some(1));
@@ -601,10 +636,10 @@ mod tests {
 
     #[test]
     fn placement_is_clamped_to_the_output() {
-        assert_eq!(placement_x(10.0, 1024), Some(10));
-        assert_eq!(placement_x(1020.0, 1024), Some(1024 - WIDTH));
-        assert_eq!(placement_x(-1.0, 1024), None);
-        assert_eq!(placement_x(5.0, 100), None);
+        assert_eq!(XP.placement_x(10.0, 1024), Some(10));
+        assert_eq!(XP.placement_x(1020.0, 1024), Some(1024 - XP.width()));
+        assert_eq!(XP.placement_x(-1.0, 1024), None);
+        assert_eq!(XP.placement_x(5.0, 100), None);
     }
 
     #[test]

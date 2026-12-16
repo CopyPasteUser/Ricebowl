@@ -85,7 +85,22 @@ tooltip label { color: #eef2f7; }
 toolbar, .toolbar { background-image: none; background-color: transparent; }
 
 /* menus and popovers */
-menu, .menu, .popup, popover, popover.background { border-radius: 8px; background-color: #2a2f3a; color: #eef2f7;
+menu, .menu, popover, popover.background { border-radius: 8px; background-color: #2a2f3a; color: #eef2f7;
   border: 1px solid #4a5265; box-shadow: 0 8px 24px rgba(0,0,0,0.28); }
-menuitem { border-radius: 4px; margin: 0 4px; padding: 3px 8px; min-height: 22px; }
-menuitem:hover, modelbutton:hover { background-color: #2b6ef2; color: #ffffff; }
+menu, .menu, .context-menu { padding: 5px 0; }
+menuitem { border-radius: 5px; margin: 0 5px; padding: 3px 9px; min-height: 20px; }
+menuitem:hover, modelbutton:hover, menu > menuitem:hover, .menu > menuitem:hover,
+.context-menu > menuitem:hover { background-image: none; background-color: #2b6ef2; color: #ffffff; }
+menu separator, .context-menu separator { min-height: 1px; margin: 5px 14px; background-color: #4a5265; }
+menu menuitem check, menu menuitem radio, .context-menu menuitem check { background-image: none;
+  background-color: transparent; border: none; box-shadow: none; color: inherit; }
+menubar { background-image: none; background-color: #2a2f3a; color: #eef2f7; box-shadow: none; border: none; padding: 2px 4px; }
+menubar > menuitem { margin: 0; padding: 3px 9px; border-radius: 5px; }
+menubar > menuitem:hover { background-color: #2b6ef2; color: #ffffff; box-shadow: none; }
+
+/* windows */
+.background { background-color: #232730; color: #eef2f7; }
+.view, iconview, treeview.view, textview text { background-color: #1c2028; color: #eef2f7; }
+.view:selected, iconview:selected, treeview.view:selected, textview text selection {
+  background-color: #2b6ef2; color: #ffffff; }
+.background.popup { background-color: transparent; }

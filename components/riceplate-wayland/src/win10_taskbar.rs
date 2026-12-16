@@ -342,7 +342,7 @@ pub fn text_line(style: &PanelStyle) -> u32 {
     }
 }
 
-/// Flat Win10 look for the taskbar button menu; same geometry as `task_menu`.
+/// Flat Win10 look for the taskbar button menu; geometry of `ten_menu`.
 pub fn paint_menu(
     canvas: &mut [u8],
     style: &PanelStyle,
@@ -350,9 +350,14 @@ pub fn paint_menu(
     selected: usize,
     hovered: Option<usize>,
 ) {
-    use crate::{raster::fill_rect, task_menu, xp_menu};
-    let (w, h) = (task_menu::WIDTH, task_menu::height(rows));
-    let (body_w, body_h) = (task_menu::BODY_WIDTH, task_menu::body_height(rows));
+    use crate::{
+        meridian_glyphs::{self as glyphs, Shape},
+        raster::fill_rect,
+        ten_menu::{self, METRICS},
+        xp_menu,
+    };
+    let (w, h) = (METRICS.width(), METRICS.height(rows));
+    let (body_w, body_h) = (METRICS.body_width, METRICS.body_height(rows));
     let (body, border, highlight, text, disabled) = if Win10Prefs::load_default().dark_mode {
         (
             0xff2b_2b2b,
@@ -371,32 +376,36 @@ pub fn paint_menu(
         )
     };
     canvas.fill(0);
+    ten_menu::shadow(canvas, (w, h), (0, 0, body_w, body_h));
     fill_rect(canvas, w, h, 0, 0, body_w, body_h, border);
     fill_rect(canvas, w, h, 1, 1, body_w - 2, body_h - 2, body);
     for (index, row) in rows.iter().enumerate() {
-        let y = task_menu::row_y(rows, index);
+        let y = METRICS.row_y(rows, index);
         if row.separator {
-            let top = y - xp_menu::SEPARATOR / 2 - 1;
-            fill_rect(canvas, w, h, 8, top, body_w - 16, 1, border);
+            let top = y - METRICS.separator / 2 - 1;
+            fill_rect(canvas, w, h, 10, top, body_w - 20, 1, border);
         }
         if row.enabled && (selected == index || hovered == Some(index)) {
-            fill_rect(canvas, w, h, 1, y, body_w - 2, xp_menu::ROW, highlight);
+            fill_rect(canvas, w, h, 1, y, body_w - 2, METRICS.row, highlight);
         }
         let ink = if row.enabled { text } else { disabled };
         if let Some(glyph) = row.item.glyph() {
-            let top = y + (xp_menu::ROW - 9) / 2;
-            xp_menu::glyph(canvas, w, h, xp_menu::ICON_X + 2, top, glyph, ink);
+            let top = y + (METRICS.row - 9) / 2;
+            xp_menu::glyph(canvas, w, h, 12, top, glyph, ink);
         }
         if row.checked {
-            let (x, top) = (xp_menu::ICON_X + 2, y + (xp_menu::ROW - 9) / 2);
-            for step in 0..9 {
-                let rise = if step < 3 { 4 + step } else { 9 - step };
-                fill_rect(canvas, w, h, x + step, top + rise, 1, 2, ink);
-            }
+            let middle = y as f32 + METRICS.row as f32 / 2.0;
+            let points = [(12.0, middle), (15.6, middle + 3.6), (22.4, middle - 3.6)];
+            let lines = [(points[0], points[1]), (points[1], points[2])].map(|(a, b)| Shape::Seg {
+                a,
+                b,
+                w: 1.3,
+            });
+            glyphs::paint(canvas, w, h, &lines, ink, 1.0);
         }
         let label = xp_menu::split_mnemonic(row.item.marked_label()).0;
-        let top = y + xp_menu::ROW.saturating_sub(text_line(style)) / 2;
-        crate::text_render::draw_rice_text(canvas, w, h, 26, top, &label, ink, style);
+        let top = y + METRICS.row.saturating_sub(text_line(style)) / 2;
+        crate::text_render::draw_rice_text(canvas, w, h, 34, top, &label, ink, style);
     }
 }
 

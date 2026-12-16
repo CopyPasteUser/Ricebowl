@@ -344,9 +344,13 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             ) -> dict[str, str]:
     """Write private Meridian GTK theme, settings.ini & dconf overlay; return env overrides.
 
-    Non-Meridian rices get ``{}`` and nothing is written. System cursor theme is
+    The Windows 10 rice gets its own theme through the same variables
+    (``ten_appearance``). Every other rice gets ``{}`` and nothing is written. System cursor theme is
     never modified, and HighContrast GTK accessibility themes always win.
     """
+    if window_chrome.uses_win10_theme(recipe):  # type: ignore[arg-type]
+        from . import ten_appearance
+        return ten_appearance.prepare(config, env, which=which, run=run)
     if not window_chrome.uses_meridian_theme(recipe):  # type: ignore[arg-type]
         return {}
     base = base_environment(env)
