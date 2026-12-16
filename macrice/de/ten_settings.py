@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+from typing import Any, Mapping
 
 WIN10_DARK_CSS = """
 .ricespice-win10 {
@@ -44,6 +48,89 @@ WIN10_DARK_CSS = """
     background-color: #2d2d2d;
 }
 """
+
+WIN10_LIGHT_CSS = """
+.ricespice-win10 {
+    background-color: #f3f3f3;
+    color: #111111;
+}
+.ricespice-win10 .ricespice-nav {
+    background-color: #e6e6e6;
+    border-right: 1px solid #d0d0d0;
+}
+.ricespice-win10 button {
+    border-radius: 0px;
+}
+.ricespice-win10 button.suggested-action {
+    background-color: #0078d7;
+    color: #ffffff;
+}
+.win10-home-title {
+    font-size: 24px;
+    font-weight: 300;
+    margin-bottom: 12px;
+}
+.win10-home-tile {
+    min-width: 210px;
+    min-height: 76px;
+    background-color: #ffffff;
+    border: 1px solid #d6d6d6;
+    padding: 10px;
+}
+.win10-home-tile:hover {
+    border-color: #0078d7;
+    background-color: #eef5fc;
+}
+.win10-tile-sub {
+    color: #555555;
+    font-size: 11px;
+}
+.ricespice-win10 row:selected {
+    border-left: 3px solid #0078d7;
+    background-color: #dce9f7;
+}
+"""
+
+DEFAULT_WIN10_PREFS: dict[str, Any] = {
+    "dark_mode": True,
+    "accent": "#0078d7",
+    "search_bar_mode": False,
+    "taskbar_labels": False,
+    "titlebar_accent": False,
+}
+
+
+def _prefs_path(env: Mapping[str, str] | None = None) -> Path:
+    source = os.environ if env is None else env
+    cfg = source.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(cfg) / "ricebowl" / "win10_prefs.json"
+
+
+def load_win10_prefs(env: Mapping[str, str] | None = None) -> dict[str, Any]:
+    prefs = dict(DEFAULT_WIN10_PREFS)
+    path = _prefs_path(env)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            for key in DEFAULT_WIN10_PREFS:
+                if key in raw:
+                    prefs[key] = raw[key]
+    except Exception:
+        pass
+    return prefs
+
+
+def save_win10_prefs(patch: Mapping[str, Any], env: Mapping[str, str] | None = None) -> dict[str, Any]:
+    prefs = load_win10_prefs(env)
+    for key in DEFAULT_WIN10_PREFS:
+        if key in patch:
+            prefs[key] = patch[key]
+    path = _prefs_path(env)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(prefs, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return prefs
 
 WIN10_SECTIONS = (
     ("appearance", "Personalization", "Background, colors, taskbar and live rice"),

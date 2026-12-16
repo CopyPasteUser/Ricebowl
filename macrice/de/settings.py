@@ -597,7 +597,12 @@ class RiceSpiceWindow:
                 meridian_css, meridian_settings.load_appearance_accent())
             provider.load_from_data(CSS + b"\n" + meridian_css.encode("utf-8"))
         elif win10:
-            provider.load_from_data(CSS + b"\n" + ten_settings.WIN10_DARK_CSS.encode("utf-8"))
+            win10_css = (
+                ten_settings.WIN10_DARK_CSS
+                if ten_settings.load_win10_prefs().get("dark_mode", True)
+                else ten_settings.WIN10_LIGHT_CSS
+            )
+            provider.load_from_data(CSS + b"\n" + win10_css.encode("utf-8"))
         else:
             provider.load_from_data(cpl.stylesheet(CSS, LUNA_CSS, luna))
         if Gdk.Screen.get_default() is not None:
@@ -5415,6 +5420,25 @@ class RiceSpiceWindow:
         )
 
     def _appearance(self):
+        if self.win10:
+            self._text("Windows 10 Personalization", css="ricespice-section")
+            wprefs = ten_settings.load_win10_prefs()
+            for key, label in (
+                ("dark_mode", "Dark mode"),
+                ("search_bar_mode", "Wide search box on taskbar"),
+                ("taskbar_labels", "Show window labels on taskbar"),
+                ("titlebar_accent", "Show accent color on title bars"),
+            ):
+                row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+                row.pack_start(self.Gtk.Label(label=_(label), xalign=0), True, True, 0)
+                sw = self.Gtk.Switch()
+                sw.set_active(bool(wprefs.get(key, False)))
+                sw.connect(
+                    "notify::active",
+                    lambda w, _p, k=key: ten_settings.save_win10_prefs({k: bool(w.get_active())}),
+                )
+                row.pack_end(sw, False, False, 0)
+                self.content.pack_start(row, False, False, 2)
         self._text("Choose a desktop rice to switch immediately (live) or save for your next login.",
                    css="ricespice-note")
 
@@ -5892,6 +5916,22 @@ class RiceSpiceWindow:
             btn.connect("clicked", lambda _b, sec=cat.target_section: self.show_page(sec))
             flow.add(btn)
         self.content.pack_start(flow, False, False, 8)
+        live_status = live_rice_status()
+        if live_status is not None:
+            active_live = live_status.get("active")
+            bar = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            for tok, lbl in (("meridian", "Meridian"), ("xp-luna-columns", "XP Luna")):
+                if tok != active_live:
+                    b = self.Gtk.Button(label=_(f"Switch live to {lbl}"))
+                    b.connect(
+                        "clicked",
+                        lambda _btn, t=tok, act=active_live: self._background(
+                            lambda: switch_rice_live(t, expected_active=act),
+                            lambda _res, target=t: self._reopen_settings_for_live_rice(target),
+                        ),
+                    )
+                    bar.pack_start(b, False, False, 0)
+            self.content.pack_start(bar, False, False, 8)
 
     def _meridian_home(self, matches=None) -> None:
         """Show All grid (or the search results when ``matches`` is given)."""

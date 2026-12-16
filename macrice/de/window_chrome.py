@@ -276,21 +276,21 @@ def session_shows_win10(env: Mapping[str, str] | None = None) -> bool:
     return token == "win10"
 
 
-def win10_themerc(*, dark: bool = True) -> str:
+def win10_themerc(*, dark: bool = True, titlebar_accent: bool = False) -> str:
     """Return crisp 1px flat Windows 10-style labwc themerc."""
     if dark:
-        title_bg = "#1f1f1f"
+        title_bg = "#0078d7" if titlebar_accent else "#1f1f1f"
         inactive_bg = "#2b2b2b"
-        border = "#3a3a3a"
+        border = "#0078d7" if titlebar_accent else "#3a3a3a"
         inactive_border = "#2d2d2d"
         text = "#ffffff"
         inactive_text = "#999999"
     else:
-        title_bg = "#ffffff"
+        title_bg = "#0078d7" if titlebar_accent else "#ffffff"
         inactive_bg = "#f3f3f3"
         border = "#0078d7"
         inactive_border = "#cccccc"
-        text = "#111111"
+        text = "#ffffff" if titlebar_accent else "#111111"
         inactive_text = "#666666"
     return (
         "# RiceBowl private Win10 labwc chrome\n"

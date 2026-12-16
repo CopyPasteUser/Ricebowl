@@ -16,7 +16,8 @@
 | :--- | :--- | :--- | :--- |
 | **Sprint A** | Handoff doc, 1:1 Win10 taskbar (`main.rs`), 1:1 Win10 Settings (`ten_settings.py`, `settings.py`, `cli.py`) | `DONE` | `components/riceplate-wayland/src/main.rs`, `macrice/de/ten_settings.py`, `macrice/de/settings.py`, `macrice/cli.py` |
 | **Sprint B** | 3-column Start Menu & Search flyout | `DONE` | `components/riceplate-wayland/src/win10_start_menu.rs`, `components/riceplate-wayland/src/main.rs` |
-| **Sprint C** | Win10 Settings home tile grid (`_win10_home`), 2-line taskbar clock (`HH:MM` + `DD.MM.YYYY`), status icons | `DONE (core)` | `macrice/de/settings.py`, `macrice/de/ten_settings.py`, `components/riceplate-wayland/src/main.rs` |
+| **Sprint C** | Win10 Settings home tile grid (`_win10_home`), 2-line taskbar clock (`HH:MM` + `DD.MM.YYYY`), status icons | `DONE` | `macrice/de/settings.py`, `macrice/de/ten_settings.py`, `components/riceplate-wayland/src/main.rs` |
+| **Sprint D** | Win10 `win10_prefs.json`, Dark/Light CSS, `← Home` sidebar button, `titlebar_accent` | `DONE` | `macrice/de/ten_settings.py`, `macrice/de/settings.py`, `macrice/de/window_chrome.py` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
