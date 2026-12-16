@@ -597,12 +597,8 @@ class RiceSpiceWindow:
                 meridian_css, meridian_settings.load_appearance_accent())
             provider.load_from_data(CSS + b"\n" + meridian_css.encode("utf-8"))
         elif win10:
-            win10_css = (
-                ten_settings.WIN10_DARK_CSS
-                if ten_settings.load_win10_prefs().get("dark_mode", True)
-                else ten_settings.WIN10_LIGHT_CSS
-            )
-            provider.load_from_data(CSS + b"\n" + win10_css.encode("utf-8"))
+            self._win10_provider = provider
+            provider.load_from_data(CSS + b"\n" + ten_settings.win10_css().encode("utf-8"))
         else:
             provider.load_from_data(cpl.stylesheet(CSS, LUNA_CSS, luna))
         if Gdk.Screen.get_default() is not None:
@@ -5439,7 +5435,10 @@ class RiceSpiceWindow:
                 sw.set_active(bool(wprefs.get(key, False)))
                 sw.connect(
                     "notify::active",
-                    lambda w, _p, k=key: ten_settings.save_win10_prefs({k: bool(w.get_active())}),
+                    lambda w, _p, k=key: (
+                        ten_settings.save_win10_prefs({k: bool(w.get_active())}),
+                        self._reload_win10_css(),
+                    ),
                 )
                 row.pack_end(sw, False, False, 0)
                 self.content.pack_start(row, False, False, 2)
@@ -5447,7 +5446,13 @@ class RiceSpiceWindow:
             acc_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
             for name, hx in ten_settings.WIN10_ACCENTS:
                 b = self.Gtk.Button(label=_(name))
-                b.connect("clicked", lambda _w, c=hx: ten_settings.save_win10_prefs({"accent": c}))
+                b.connect(
+                    "clicked",
+                    lambda _w, c=hx: (
+                        ten_settings.save_win10_prefs({"accent": c}),
+                        self._reload_win10_css(),
+                    ),
+                )
                 acc_row.pack_start(b, False, False, 0)
             self.content.pack_start(acc_row, False, False, 4)
         self._text("Choose a desktop rice to switch immediately (live) or save for your next login.",
@@ -5897,6 +5902,11 @@ class RiceSpiceWindow:
         button.get_accessible().set_name(f"{title} settings")
         button.connect("clicked", lambda _b, name=key: self.show_page(name))
         return button
+
+    def _reload_win10_css(self) -> None:
+        provider = getattr(self, "_win10_provider", None)
+        if provider is not None:
+            provider.load_from_data(CSS + b"\n" + ten_settings.win10_css().encode("utf-8"))
 
     def _rebuild_win10_home(self, query: str) -> None:
         for child in list(self.content.get_children()):

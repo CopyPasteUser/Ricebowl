@@ -276,19 +276,19 @@ def session_shows_win10(env: Mapping[str, str] | None = None) -> bool:
     return token == "win10"
 
 
-def win10_themerc(*, dark: bool = True, titlebar_accent: bool = False) -> str:
+def win10_themerc(*, dark: bool = True, titlebar_accent: bool = False, accent: str = "#0078d7") -> str:
     """Return crisp 1px flat Windows 10-style labwc themerc."""
     if dark:
-        title_bg = "#0078d7" if titlebar_accent else "#1f1f1f"
+        title_bg = accent if titlebar_accent else "#1f1f1f"
         inactive_bg = "#2b2b2b"
-        border = "#0078d7" if titlebar_accent else "#3a3a3a"
+        border = accent if titlebar_accent else "#3a3a3a"
         inactive_border = "#2d2d2d"
         text = "#ffffff"
         inactive_text = "#999999"
     else:
-        title_bg = "#0078d7" if titlebar_accent else "#ffffff"
+        title_bg = accent if titlebar_accent else "#ffffff"
         inactive_bg = "#f3f3f3"
-        border = "#0078d7"
+        border = accent
         inactive_border = "#cccccc"
         text = "#ffffff" if titlebar_accent else "#111111"
         inactive_text = "#666666"
@@ -327,7 +327,7 @@ def uses_luna_theme(recipe: PanelRecipe | None) -> bool:
             and recipe.menu_presentation == "columns" and recipe.menu_palette is not None)
 
 
-def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bool = False) -> str | None:
+def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bool = False, accent: str = "#0078d7") -> str | None:
     """Use matching compositor chrome for Meridian and explicit two-column rices.
 
     Existing tabs/sidebar recipes retain labwc's usual theme. The palette has
@@ -337,7 +337,7 @@ def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bo
     if uses_meridian_theme(recipe):
         return meridian_themerc(dark=dark, shadows=labwc_has_shadows())
     if uses_win10_theme(recipe):
-        return win10_themerc(dark=dark, titlebar_accent=titlebar_accent)
+        return win10_themerc(dark=dark, titlebar_accent=titlebar_accent, accent=accent)
     palette = recipe.menu_palette
     if recipe.menu_presentation != "columns" or palette is None:
         return None

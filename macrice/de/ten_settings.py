@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import re
 from typing import Any, Mapping
 
 WIN10_DARK_CSS = """
@@ -142,6 +143,15 @@ def save_win10_prefs(patch: Mapping[str, Any], env: Mapping[str, str] | None = N
     tmp.write_text(json.dumps(prefs, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp, path)
     return prefs
+
+
+def win10_css(prefs: Mapping[str, Any] | None = None) -> str:
+    data = prefs if prefs is not None else load_win10_prefs()
+    css = WIN10_DARK_CSS if data.get("dark_mode", True) else WIN10_LIGHT_CSS
+    accent = str(data.get("accent", "#0078d7") or "#0078d7").strip()
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+        accent = "#0078d7"
+    return css.replace("#0078d7", accent)
 
 WIN10_SECTIONS = (
     ("appearance", "Personalization", "Background, colors, taskbar and live rice"),
