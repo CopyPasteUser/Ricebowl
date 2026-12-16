@@ -25,7 +25,7 @@ from . import touch_settings
 from . import audio_devices, clip, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch
+from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -548,7 +548,8 @@ def recipes_default_luna(environ) -> str | None:
     return None
 
 
-class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwitcherView):
+class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwitcherView,
+                      wallpaper_gallery_view.WallpaperGalleryView):
     @property
     def cards(self) -> bool:
         """Views built from cards and rows (Meridian, Windows 10), not the plain column."""
@@ -4722,11 +4723,13 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 chosen = dialog.get_filename() if dialog.run() == self.Gtk.ResponseType.OK else None
                 dialog.destroy()
                 if chosen:
-                    wp_state["path"] = chosen
+                    _pick_wallpaper(chosen)
+
+            def _pick_wallpaper(chosen: str):
+                wp_state["path"] = chosen
+                if not wp_combo.set_active_id(chosen):
                     wp_combo.append(chosen, Path(chosen).name)
                     wp_combo.set_active_id(chosen)
-                    wp_path_label.set_text(Path(chosen).name)
-                    _update_wp_thumb(chosen)
 
             def _apply_wallpaper(reset: bool = False):
                 chosen_path = None if reset else (wp_state["path"] or None)
@@ -4764,6 +4767,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             wp_actions.pack_start(apply_wp_btn, False, False, 0)
             wp_actions.pack_start(reset_wp_btn, False, False, 0)
             self.content.pack_start(wp_actions, False, False, 0)
+            self._text("Own galleries", css="ricespice-section")
+            self._wallpaper_galleries(self.content, _pick_wallpaper, lambda: wp_state["path"])
 
             self._text("Saved monitor layout", css="ricespice-section")
             self._text("Save the current arrangement as a private preset. At every "
@@ -6495,6 +6500,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         def chosen(_flow, child) -> None:
             path = paths.get(child.get_index())
             if path and path != state["path"]:
+                for other in galleries:
+                    other.unselect_all()
                 state["path"] = path
                 show(path)
                 apply()
@@ -6549,8 +6556,15 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         buttons.pack_start(browse_btn, False, False, 0)
         buttons.pack_start(reset_btn, False, False, 0)
         self._meridian_row(card, "Your pictures", buttons)
-        self._text("Light and dark variants that switch with the appearance are not available "
-                   "yet. Pick the matching wallpaper by hand.", css="ricespice-note")
+
+        def pick(path: str) -> None:
+            flow.unselect_all()
+            state["path"] = path
+            show(path)
+            apply()
+
+        galleries = self._wallpaper_galleries(self._meridian_card("Own galleries"), pick,
+                                              lambda: state["path"])
 
         if self.win10:
             return

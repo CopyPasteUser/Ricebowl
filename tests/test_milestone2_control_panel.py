@@ -28,7 +28,7 @@ class Milestone2ControlPanelTests(unittest.TestCase):
                 default_wp = bundled[0][2]
                 self.assertEqual(wallpaper_prefs.resolve(default_wp), (default_wp, "fill"))
                 saved = wallpaper_prefs.save(img, "fit")
-                self.assertEqual(saved, {"path": str(img.resolve()), "mode": "fit"})
+                self.assertEqual(saved, {"path": str(img.resolve()), "mode": "fit", "dynamic": False})
                 self.assertEqual(wallpaper_prefs.load(), saved)
                 self.assertEqual(wallpaper_prefs.resolve(default_wp), (img.resolve(), "fit"))
                 with self.assertRaises(ValueError):
