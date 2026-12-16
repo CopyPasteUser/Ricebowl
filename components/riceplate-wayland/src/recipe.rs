@@ -587,6 +587,8 @@ pub enum Widget {
     Keyboard,
     /// XP Luna notification-area bell; injected by the shell, never by a recipe.
     Notifications,
+    /// Win10 taskbar search of the given width; injected by the shell, never by a recipe.
+    Search(u32),
     Tray,
     Gap(u32),
     Divider(u32),
@@ -611,6 +613,7 @@ pub struct PlacedWidget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hit {
     Launcher,
+    Search,
     Action(u8),
     Clock,
     Status(Widget),
@@ -2345,6 +2348,7 @@ fn width_for(style: &PanelStyle, widget: Widget, tasks: usize) -> u32 {
         | Widget::Notifications => 64 * style.font_scale,
         Widget::Tray => crate::tray::WIDTH,
         Widget::Tasks => tasks as u32 * style.widths[1],
+        Widget::Search(width) => width,
         Widget::Gap(width) => width,
         Widget::Divider(width) => width,
         Widget::Label(index) => {
@@ -2380,6 +2384,14 @@ pub fn layout(style: &PanelStyle, screen_width: u32, tasks: usize) -> Vec<Placed
     let sections = match &style.compact {
         Some((threshold, compact)) if screen_width <= *threshold => compact,
         _ => &style.sections,
+    };
+    // A wide search box falls back to its icon on narrow screens, also for
+    // recipes whose explicit bars declare no compact layout.
+    let width_for = |style: &PanelStyle, widget: Widget, tasks: usize| match widget {
+        Widget::Search(width) if screen_width <= 1024 => {
+            width.min(crate::win10_taskbar::SEARCH_ICON_WIDTH)
+        }
+        _ => width_for(style, widget, tasks),
     };
     // A tray is an interactive region. Do not reserve fake hit targets on
     // narrow displays where it would eliminate the only task slot.
@@ -2560,6 +2572,7 @@ pub fn hit(
         }
         return match item.widget {
             Widget::Launcher => Some(Hit::Launcher),
+            Widget::Search(_) => Some(Hit::Search),
             Widget::Tasks => {
                 let view = task_view(style, screen_width, tasks, offset)?;
                 let local = x - f64::from(item.x);

@@ -1087,7 +1087,7 @@ pub fn paint_launchpad(
     }
 }
 
-fn draw_search_glass(canvas: &mut [u8], w: u32, h: u32, x: u32, y: u32, color: u32) {
+pub(crate) fn draw_search_glass(canvas: &mut [u8], w: u32, h: u32, x: u32, y: u32, color: u32) {
     raster::fill_rect(canvas, w, h, x + 2, y, 6, 1, color);
     raster::fill_rect(canvas, w, h, x + 2, y + 9, 6, 1, color);
     raster::fill_rect(canvas, w, h, x, y + 2, 1, 6, color);

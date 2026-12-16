@@ -1,5 +1,6 @@
 //! Windows 10 flat taskbar layout, preferences, and hit-testing.
 
+use crate::recipe::{Feature, PanelStyle, Widget};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -122,6 +123,81 @@ impl Win10Prefs {
         let json = serde_json::to_string_pretty(self)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
         fs::write(path, json)
+    }
+}
+
+pub const SEARCH_ICON_WIDTH: u32 = 48;
+pub const SEARCH_BOX_WIDTH: u32 = 220;
+
+/// Place the search control right after the Start button, replacing an earlier
+/// one. `recipe::layout` narrows the box on small screens. Returns whether anything changed.
+pub fn sync_search(recipe: &mut PanelStyle, prefs: &Win10Prefs) -> bool {
+    fn place(sections: &mut [Vec<Widget>; 3], width: u32) -> bool {
+        let before = sections.clone();
+        for section in sections.iter_mut() {
+            section.retain(|widget| !matches!(widget, Widget::Search(_)));
+            if let Some(at) = section.iter().position(|w| *w == Widget::Launcher) {
+                section.insert(at + 1, Widget::Search(width));
+            }
+        }
+        *sections != before
+    }
+    if !recipe.has(Feature::Win10Taskbar) {
+        return false;
+    }
+    let width = if prefs.search_bar_mode {
+        SEARCH_BOX_WIDTH
+    } else {
+        SEARCH_ICON_WIDTH
+    };
+    let mut changed = place(&mut recipe.sections, width);
+    if let Some((_, compact)) = recipe.compact.as_mut() {
+        changed |= place(compact, SEARCH_ICON_WIDTH);
+    }
+    changed
+}
+
+/// The magnifier, inside a labelled field when the wide box is selected.
+pub fn paint_search(
+    canvas: &mut [u8],
+    (width, height): (u32, u32),
+    (x, slot): (u32, u32),
+    style: &PanelStyle,
+    hovered: bool,
+) {
+    const GLASS: u32 = 15;
+    let dark = Win10Prefs::load_default().dark_mode;
+    let wide = slot > SEARCH_ICON_WIDTH;
+    let background = match (dark, wide, hovered) {
+        (true, true, false) => Some(0xff2d_2d2d),
+        (true, true, true) => Some(0xff3a_3a3a),
+        (true, false, true) => Some(0xff24_2424),
+        (false, true, _) => Some(0xffff_ffff),
+        (false, false, true) => Some(0xffe2_e2e2),
+        (_, false, false) => None,
+    };
+    if let Some(color) = background {
+        crate::raster::fill_rect(canvas, width, height, x, 1, slot, height - 1, color);
+    }
+    let ink = if dark { 0xffff_ffff } else { 0xff11_1111 };
+    let glass_x = if wide {
+        x + 12
+    } else {
+        x + slot.saturating_sub(GLASS) / 2
+    };
+    let glass_y = height.saturating_sub(GLASS) / 2;
+    crate::meridian_spotlight::draw_search_glass(canvas, width, height, glass_x, glass_y, ink);
+    if wide {
+        crate::text_render::draw_rice_text(
+            canvas,
+            width,
+            height,
+            x + 38,
+            height.saturating_sub(8 * style.font_scale) / 2,
+            crate::ui_language::t("Search"),
+            if dark { 0xffb0_b0b0 } else { 0xff55_5555 },
+            style,
+        );
     }
 }
 
@@ -288,6 +364,45 @@ mod tests {
             hit_test_win10_taskbar(&slots, 200),
             Some(Win10TaskbarTarget::Search)
         );
+    }
+
+    #[test]
+    fn search_is_a_real_taskbar_control_and_follows_the_setting() {
+        use crate::recipe::{hit, layout, load, Hit};
+        let mut style = load("win10").unwrap();
+        let mut prefs = Win10Prefs::default();
+        let search = |style: &PanelStyle, width| {
+            let placed = layout(style, width, 2);
+            assert_eq!(placed[0].widget, Widget::Launcher);
+            let item = placed[1];
+            assert!(matches!(item.widget, Widget::Search(_)));
+            let middle = f64::from(item.x + item.width / 2);
+            assert_eq!(hit(middle, width, 2, 0, style), Some(Hit::Search));
+            item.width
+        };
+
+        assert!(sync_search(&mut style, &prefs));
+        assert!(!sync_search(&mut style, &prefs));
+        assert_eq!(search(&style, 1920), SEARCH_ICON_WIDTH);
+
+        prefs.search_bar_mode = true;
+        assert!(sync_search(&mut style, &prefs));
+        assert_eq!(search(&style, 1920), SEARCH_BOX_WIDTH);
+        assert_eq!(search(&style, 1366), SEARCH_BOX_WIDTH);
+        assert_eq!(search(&style, 800), SEARCH_ICON_WIDTH);
+        assert_eq!(hit(1900.0, 1920, 2, 0, &style), Some(Hit::Clock));
+
+        prefs.search_bar_mode = false;
+        assert!(sync_search(&mut style, &prefs));
+        assert_eq!(search(&style, 1920), SEARCH_ICON_WIDTH);
+    }
+
+    #[test]
+    fn other_recipes_get_no_search_control() {
+        let mut luna = crate::recipe::load("xp-luna-columns").unwrap();
+        let before = luna.sections.clone();
+        assert!(!sync_search(&mut luna, &Win10Prefs::default()));
+        assert_eq!(luna.sections, before);
     }
 
     #[test]

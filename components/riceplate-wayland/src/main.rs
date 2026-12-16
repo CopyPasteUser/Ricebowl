@@ -311,11 +311,18 @@ const MAX_WIDTH: u32 = 16384;
 const MAX_HEIGHT: u32 = 256;
 const MAX_OUTPUT_PANELS: usize = 8;
 const BTN_LEFT: u32 = 0x110;
+/// The Win10 taskbar search control: same flyout as Super+S.
+const TASKBAR_SEARCH: &str = "taskbar-search";
 const BTN_RIGHT: u32 = 0x111;
 const BTN_MIDDLE: u32 = task_menu::BTN_MIDDLE;
 
 fn luna_hover_target(hit: Option<Hit>) -> Option<Hit> {
-    hit.filter(|target| matches!(target, Hit::Launcher | Hit::Task(_) | Hit::Action(_)))
+    hit.filter(|target| {
+        matches!(
+            target,
+            Hit::Launcher | Hit::Search | Hit::Task(_) | Hit::Action(_)
+        )
+    })
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -445,7 +452,9 @@ fn print_layout(
     if !(1..=16_384).contains(&width) || !(1..=16_384).contains(&height) || tasks > 64 {
         return Err("width or task count out of range".into());
     }
-    layout_report(&recipe::load(recipe_name)?, width, height, tasks)
+    let mut style = recipe::load(recipe_name)?;
+    win10_taskbar::sync_search(&mut style, &win10_taskbar::Win10Prefs::load_default());
+    layout_report(&style, width, height, tasks)
 }
 
 fn layout_report(
@@ -719,6 +728,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         luna_taskbar::insert_notifications_icon(&mut recipe);
     }
     // The unfiltered layout, so a live Quick Launch change can restore it.
+    win10_taskbar::sync_search(&mut recipe, &win10_taskbar::Win10Prefs::load_default());
     let mut full_layout = (recipe.sections.clone(), recipe.compact.clone());
     let quick_launch_defaults = quick_launch::defaults(&recipe);
     if recipe.has(Feature::TaskbarQuickLaunch) && !luna_options.quick_launch {
@@ -2242,6 +2252,13 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             }
             app.reload_meridian_appearance(&qh);
+            if app.recipe.has(Feature::Win10Taskbar) {
+                let prefs = win10_taskbar::Win10Prefs::load_default();
+                if win10_taskbar::sync_search(&mut app.recipe, &prefs) {
+                    app.request_redraw(&qh);
+                }
+                app.redraw_notif_drawer();
+            }
         }
         if !app.dock_launching.is_empty() {
             let entries = app.meridian_dock_entries();
@@ -11709,6 +11726,13 @@ impl RicePlate {
                         ui_language::t("Open applications"),
                         Some(Target::Launcher(panel_index)),
                     ),
+                    Widget::Search(_) => model.add(
+                        base + 3,
+                        base,
+                        AccessibleRole::Button,
+                        ui_language::t("Search"),
+                        Some(Target::PanelAction(TASKBAR_SEARCH.to_owned())),
+                    ),
                     Widget::Action(index) => {
                         if let Some(action) = self.recipe.actions.get(index as usize) {
                             let control = action
@@ -12889,6 +12913,7 @@ impl RicePlate {
                     let base = 10_000 + mirror.map_or(0, |index| index + 1) as u64 * 500;
                     model.focus = match self.focused_target {
                         Some(KeyboardTarget::Launcher) => base + 1,
+                        Some(KeyboardTarget::Search) => base + 3,
                         Some(KeyboardTarget::Action(index)) => base + 30 + index as u64,
                         Some(KeyboardTarget::Task(index)) => base + 100 + index as u64,
                         Some(KeyboardTarget::Tray(index)) => base + 300 + index as u64,
@@ -13549,6 +13574,7 @@ impl RicePlate {
             Some(PanelKey::Invoke) => {
                 match self.focused_target {
                     Some(KeyboardTarget::Launcher) => self.activate_launcher(None, qh),
+                    Some(KeyboardTarget::Search) => self.activate_action(TASKBAR_SEARCH, qh),
                     Some(KeyboardTarget::Action(index)) => {
                         if let Some(action_id) = self
                             .recipe
@@ -13726,6 +13752,9 @@ impl RicePlate {
             Some(PanelKey::Invoke) => match self.focused_target {
                 Some(KeyboardTarget::Launcher) if key != Keysym::Menu => {
                     self.activate_launcher(mirror, qh)
+                }
+                Some(KeyboardTarget::Search) if key != Keysym::Menu => {
+                    self.activate_action(TASKBAR_SEARCH, qh)
                 }
                 Some(KeyboardTarget::Action(index)) if key != Keysym::Menu => {
                     if let Some(action) = self.recipe.actions.get(index as usize) {
@@ -14736,6 +14765,13 @@ impl RicePlate {
     }
 
     fn activate_action(&mut self, action: &str, qh: &QueueHandle<Self>) {
+        if action == TASKBAR_SEARCH {
+            if self.menu_state.visible {
+                self.set_menu_visible(false, qh);
+            }
+            self.toggle_spotlight(qh);
+            return;
+        }
         if action == "show-desktop" {
             if self.menu_state.visible {
                 self.set_menu_visible(false, qh);
@@ -19122,6 +19158,25 @@ fn paint_panel_pointer(
             );
         }
         match placed.widget {
+            Widget::Search(_) => {
+                win10_taskbar::paint_search(
+                    canvas,
+                    (width, height),
+                    (placed.x, placed.width),
+                    style,
+                    visual.button(Hit::Search) != panel_chrome::ButtonVisual::Normal,
+                );
+                if selected == Some(KeyboardTarget::Search) {
+                    paint_focus_border(
+                        canvas,
+                        width,
+                        height,
+                        placed.x,
+                        placed.width,
+                        win10_taskbar::Win10Prefs::load_default().accent_argb(),
+                    );
+                }
+            }
             Widget::Launcher => {
                 let luna_start = style.has(Feature::TaskbarXpChrome) && style.launcher.is_some();
                 if style.has(Feature::Win10Taskbar) {
@@ -19199,7 +19254,7 @@ fn paint_panel_pointer(
                         style.active,
                     );
                 }
-                let launcher_label = if luna_start {
+                let launcher_label = if luna_start || style.has(Feature::Win10Taskbar) {
                     ""
                 } else {
                     style
@@ -29720,6 +29775,9 @@ impl RicePlate {
                             Some(Hit::Launcher) if button == BTN_LEFT => {
                                 self.activate_launcher(None, qh);
                             }
+                            Some(Hit::Search) if button == BTN_LEFT => {
+                                self.activate_action(TASKBAR_SEARCH, qh);
+                            }
                             Some(Hit::Action(index)) if button == BTN_LEFT => {
                                 if let Some(action_id) = self
                                     .recipe
@@ -30095,6 +30153,7 @@ impl RicePlate {
                                 self.launch_luna_settings("taskbar");
                             }
                         }
+                        Some(Hit::Search) => self.activate_action(TASKBAR_SEARCH, qh),
                         Some(Hit::Launcher) => {
                             if self.focused_panel.as_ref() == Some(&event.surface) {
                                 self.focused_target = Some(KeyboardTarget::Launcher);
@@ -31019,6 +31078,58 @@ mod tests {
         assert_eq!(canvas_buffer_size(plan, false, true), (1, 1));
         assert_eq!(canvas_buffer_size(plan, true, true), plan.buffer);
         assert_eq!(canvas_buffer_size(plan, false, false), plan.buffer);
+    }
+
+    #[test]
+    fn win10_search_paints_icon_and_wide_box_with_hover() {
+        let mut style = recipe::load("win10").unwrap();
+        let (width, height) = (1366, style.height);
+        let render = |style: &PanelStyle, hovered| {
+            let mut frame = vec![0; (width * height * 4) as usize];
+            paint_panel_pointer(
+                &mut frame,
+                width,
+                height,
+                style,
+                &[],
+                "12:00",
+                &PowerStatus::NotPresent,
+                &SystemStatus::default(),
+                &tray::State::default(),
+                0,
+                None,
+                None,
+                None,
+                true,
+                PanelPointerVisual {
+                    hovered,
+                    pressed: None,
+                },
+            );
+            frame
+        };
+        let mut prefs = win10_taskbar::Win10Prefs::default();
+        for wide in [false, true] {
+            prefs.search_bar_mode = wide;
+            win10_taskbar::sync_search(&mut style, &prefs);
+            let slot = recipe::layout(&style, width, 0)[1];
+            let (normal, hover) = (render(&style, None), render(&style, Some(Hit::Search)));
+            // The Start button is four tiles only, with no label over them.
+            let label_edge = ((height / 2 * width + 25) * 4) as usize;
+            assert!(normal[label_edge..label_edge + 8 * 4]
+                .chunks_exact(4)
+                .all(|pixel| pixel == 0xff10_1010_u32.to_le_bytes()));
+            assert_ne!(normal, hover, "hover feedback, wide={wide}");
+            // Hover only touches the search control itself.
+            for (index, (a, b)) in normal
+                .chunks_exact(4)
+                .zip(hover.chunks_exact(4))
+                .enumerate()
+            {
+                let x = index as u32 % width;
+                assert!(a == b || (slot.x..slot.x + slot.width).contains(&x));
+            }
+        }
     }
 
     #[test]

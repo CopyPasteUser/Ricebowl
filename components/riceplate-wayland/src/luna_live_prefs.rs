@@ -17,7 +17,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const WATCHED: [&[u8]; 11] = [
+const WATCHED: [&[u8]; 12] = [
     b"touch.json",
     b"luna-panel.json",
     b"luna-taskbar.json",
@@ -29,6 +29,7 @@ const WATCHED: [&[u8]; 11] = [
     b"meridian-hot-corners.json",
     b"ricebowl-removable-drives.json",
     b"wallpaper-tint.json",
+    b"win10_prefs.json",
 ];
 
 /// The same directory the loaders read, or `None` for a relative root.
@@ -168,6 +169,11 @@ mod tests {
         assert!(!watch.drain(), "events are consumed once");
         fs::write(dir.join("luna-taskbar.json"), b"{}").unwrap();
         assert!(watch.drain());
+        // Settings replaces this one through a `.tmp` rename as well.
+        fs::write(dir.join("win10_prefs.tmp"), b"{}").unwrap();
+        assert!(!watch.drain());
+        fs::rename(dir.join("win10_prefs.tmp"), dir.join("win10_prefs.json")).unwrap();
+        assert!(watch.drain(), "Win10 settings must apply live");
         fs::remove_dir_all(&dir).unwrap();
     }
 
