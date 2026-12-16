@@ -270,6 +270,12 @@ def uses_win10_theme(recipe: PanelRecipe | None) -> bool:
     return recipe is not None and recipe.has_feature("window_chrome.win10")
 
 
+def session_shows_win10(env: Mapping[str, str] | None = None) -> bool:
+    source = os.environ if env is None else env
+    token = str(source.get("RICEBOWL_DE_RECIPE", "") or "").strip().lower()
+    return token == "win10"
+
+
 def win10_themerc(*, dark: bool = True) -> str:
     """Return crisp 1px flat Windows 10-style labwc themerc."""
     if dark:

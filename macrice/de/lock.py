@@ -328,6 +328,8 @@ def native_lock_argv(
             recipe_id = "xp-luna"
         elif window_chrome.session_shows_meridian(env):
             recipe_id = "meridian"
+        elif window_chrome.session_shows_win10(env):
+            recipe_id = "win10"
         else:
             recipe_id = "neutral"
     except Exception:

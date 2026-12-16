@@ -18972,7 +18972,7 @@ fn paint_panel_pointer(
 ) {
     // Unrelated recipes and the original xp-luna preview retain byte-identical
     // historical framebuffers: native pointer effects are strictly opt in.
-    let visual = if style.has(Feature::TaskbarXpChrome) {
+    let visual = if style.has(Feature::TaskbarXpChrome) || style.has(Feature::Win10Taskbar) {
         visual
     } else {
         PanelPointerVisual::default()
@@ -19023,7 +19023,35 @@ fn paint_panel_pointer(
         match placed.widget {
             Widget::Launcher => {
                 let luna_start = style.has(Feature::TaskbarXpChrome) && style.launcher.is_some();
-                if luna_start {
+                if style.has(Feature::Win10Taskbar) {
+                    let tile_color: u32 = if visual.button(Hit::Launcher) != Default::default() {
+                        0xff00_78d7
+                    } else {
+                        0xffff_ffff
+                    };
+                    let cx = placed.x + placed.width / 2;
+                    let cy = height / 2;
+                    let s = 6u32;
+                    let g = 2u32;
+                    for (dx, dy) in [
+                        (-(s as i32) - 1, -(s as i32) - 1),
+                        (1, -(s as i32) - 1),
+                        (-(s as i32) - 1, 1),
+                        (1, 1),
+                    ] {
+                        let rx = (cx as i32 + dx).max(0) as u32;
+                        let ry = (cy as i32 + dy).max(0) as u32;
+                        for py in ry..(ry + s).min(height) {
+                            for px in rx..(rx + s).min(width) {
+                                let idx = ((py * width + px) * 4) as usize;
+                                if idx + 3 < canvas.len() {
+                                    canvas[idx..idx + 4].copy_from_slice(&tile_color.to_le_bytes());
+                                }
+                            }
+                        }
+                    }
+                    let _ = g;
+                } else if luna_start {
                     // Anti-aliased XP Luna Start capsule, seal and label.
                     luna_chrome::start_button(
                         canvas,
@@ -21153,7 +21181,18 @@ fn paint_menu_state(
     let luna_columns =
         menu.presentation == recipe::MenuPresentation::Columns && menu.palette.is_some();
     if luna_columns {
-        menu_chrome::header(canvas, menu.palette.unwrap());
+        if style.has(Feature::Win10StartMenu) {
+            for py in 0..44u32.min(height) {
+                for px in 0..width {
+                    let idx = ((py * width + px) * 4) as usize;
+                    if idx + 3 < canvas.len() {
+                        canvas[idx..idx + 4].copy_from_slice(&0xff16_1616_u32.to_le_bytes());
+                    }
+                }
+            }
+        } else {
+            menu_chrome::header(canvas, menu.palette.unwrap());
+        }
         if let Some(av) = load_start_menu_avatar(26) {
             for ay in 0..26u32 {
                 for ax in 0..26u32 {

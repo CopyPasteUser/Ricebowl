@@ -2277,11 +2277,15 @@ pub fn load(name_or_path: &str) -> Result<PanelStyle, Box<dyn Error>> {
             include_str!("../../../examples/wayland/meridian.json").into(),
             Some("meridian"),
         ),
+        "win10" => (
+            include_str!("../../../examples/wayland/win10.json").into(),
+            Some("win10"),
+        ),
         path => {
             let path = Path::new(path);
             if !path.is_absolute() {
                 return Err(
-                    "Choose classic, chrome, xp-luna-columns, meridian or an absolute private JSON path"
+                    "Choose classic, chrome, xp-luna-columns, meridian, win10 or an absolute private JSON path"
                         .into(),
                 );
             }
