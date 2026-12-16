@@ -28596,6 +28596,56 @@ impl RicePlate {
                 };
                 let start_view = self.menu_state.view == native_menu::View::Groups
                     || self.menu_state.flyout().programs;
+                if self.recipe.has(Feature::Win10StartMenu)
+                    && matches!(
+                        event.kind,
+                        PointerEventKind::Press {
+                            button: BTN_LEFT,
+                            ..
+                        }
+                    )
+                {
+                    let px = pointer.0.max(0.0) as u32;
+                    let py = pointer.1.max(0.0) as u32;
+                    let tiles = win10_taskbar::default_win10_tiles();
+                    let grid_x = native_menu::WIDTH / 2 + 8;
+                    let mut col = 0u32;
+                    let mut row = 0u32;
+                    let cell = 72u32;
+                    let gap = 4u32;
+                    let mut hit_app: Option<String> = None;
+                    for tile in &tiles {
+                        let span = if tile.wide { 2 } else { 1 };
+                        if col + span > 2 {
+                            col = 0;
+                            row += 1;
+                        }
+                        let tx = grid_x + col * (cell + gap);
+                        let ty = 52 + row * (cell + gap);
+                        let tw = span * cell + (span - 1) * gap;
+                        if px >= tx && px < tx + tw && py >= ty && py < ty + cell {
+                            hit_app = Some(tile.app_id.clone());
+                            break;
+                        }
+                        col += span;
+                        if col >= 2 {
+                            col = 0;
+                            row += 1;
+                        }
+                    }
+                    if let Some(app_id) = hit_app {
+                        self.set_menu_visible(false, qh);
+                        match app_id.as_str() {
+                            "ricebowl-settings" => self.activate_action("settings", qh),
+                            "ricefield" => self.activate_action("documents", qh),
+                            "foot" => self.activate_action("terminal", qh),
+                            other => {
+                                let _ = std::process::Command::new(other).spawn();
+                            }
+                        }
+                        continue;
+                    }
+                }
                 if native_start && start_view {
                     if self.start_pointer(&event.kind, pointer) {
                         self.redraw_menu(qh);

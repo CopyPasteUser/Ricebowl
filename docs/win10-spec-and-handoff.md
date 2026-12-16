@@ -21,6 +21,7 @@
 | **Sprint E** | Live `win10_prefs.json` wiring in Rust taskbar (`dark_mode`) & `session.py` (`titlebar_accent`) | `DONE` | `components/riceplate-wayland/src/win10_taskbar.rs`, `components/riceplate-wayland/src/main.rs`, `macrice/de/session.py` |
 | **Sprint F** | Win10 Action Center 4×2 quick-action drawer (`Super+A`), icon-only taskbar mode, Bluetooth/Tray in taskbar | `DONE` | `components/riceplate-wayland/src/main.rs`, `examples/wayland/win10.json` |
 | **Phase 1A** | Action Center 8 quick-action click handlers + real Bluetooth/ThemeMode states | `DONE` | `components/riceplate-wayland/src/main.rs` |
+| **Phase 1B** | Clickable Win10 Start Menu tiles (`default_win10_tiles()` hit-testing + app launch) | `DONE` | `components/riceplate-wayland/src/main.rs` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
@@ -29,7 +30,7 @@
 - **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`
 
 ## 4. 100% Roadmap — STOPPED HERE (Next for Claude)
-1. **Phase 1B (Interactive Start Menu & Brightness):** Start Menu tile click hit-testing (`paint_menu_state` / menu pointer press in `main.rs`), left 48px rail (User/Docs/Pics/Settings/Power), tile right-click (pin/unpin/resize), Action Center brightness slider.
+1. **Phase 1B (Rest):** Left 48px rail clicks (User/Docs/Pics/Settings/Power), tile right-click (pin/unpin/resize), Action Center brightness slider.
 2. **Phase 2 (Taskbar Pinning & Tray Flyouts):** Pinned apps from `win10_prefs.json`, taskbar right-click menu, Show Desktop sliver click, `search_bar_mode` live in Rust, Win10 tray flyouts (Calendar, Volume, Wi-Fi, Battery).
 3. **Phase 3 (1:1 Overlays, Desktop & Chrome):** Win10 Search flyout (`Super+S`), flat `Alt+Tab` / Task View (`Super+Tab`), Win10 desktop context menu, thin Win10 `.xbm` window buttons + live chrome reload.
 4. **Phase 4 (Settings Polish & QA):** Live search box + `← Home` sidebar button in `settings.py`, 8 Win10 accent swatches, Lockscreen clock/avatar layout, RAM check (<300 MB PSS).
