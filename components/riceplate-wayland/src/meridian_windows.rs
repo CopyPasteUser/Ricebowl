@@ -60,6 +60,8 @@ pub struct AppSwitcherState {
     pub apps: Vec<SwitcherApp>,
     pub selected: usize,
     pub hovered: Option<usize>,
+    /// Windows 10: cards with window pictures instead of icon tiles.
+    pub(crate) pictures: Option<crate::win10_switcher::Grid>,
 }
 
 impl AppSwitcherState {
@@ -101,6 +103,7 @@ impl AppSwitcherState {
             apps,
             selected,
             hovered: None,
+            pictures: None,
         })
     }
 
@@ -136,12 +139,32 @@ impl AppSwitcherState {
             apps.insert(0, active_win);
         }
         apps.truncate(MAX_SWITCHER_APPS);
-        let selected = if apps.len() > 1 { 1 } else { 0 };
+        // Without an active window the last used one is the first choice.
+        let selected = usize::from(apps.len() > 1 && apps[0].active);
         Some(Self {
             apps,
             selected,
             hovered: None,
+            pictures: None,
         })
+    }
+
+    pub(crate) fn show_pictures(&mut self, grid: crate::win10_switcher::Grid) {
+        self.apps.truncate(grid.cards.len());
+        self.selected = self.selected.min(self.apps.len().saturating_sub(1));
+        self.pictures = Some(grid);
+    }
+
+    /// Up and Down, when the cards stand in several rows.
+    pub fn step_row(&mut self, down: bool) {
+        let next = self
+            .pictures
+            .as_ref()
+            .and_then(|grid| grid.vertical(self.selected, down));
+        if let Some(next) = next {
+            self.selected = next;
+            self.hovered = None;
+        }
     }
 
     pub fn step(&mut self, delta: isize) {
@@ -158,6 +181,9 @@ impl AppSwitcherState {
     }
 
     pub fn size(&self) -> (u32, u32) {
+        if let Some(grid) = &self.pictures {
+            return grid.size;
+        }
         let n = self.apps.len().max(1) as u32;
         let w = SWITCHER_PAD_X * 2 + n * SWITCHER_TILE + n.saturating_sub(1) * SWITCHER_GAP;
         (w.max(160), SWITCHER_HEIGHT)
@@ -168,6 +194,9 @@ impl AppSwitcherState {
     }
 
     pub fn hit(&self, x: f64, y: f64) -> Option<usize> {
+        if let Some(grid) = &self.pictures {
+            return grid.hit(x, y);
+        }
         let (w, h) = self.size();
         if !x.is_finite()
             || !y.is_finite()
@@ -198,21 +227,16 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
         paint_xp_app_switcher(canvas, state, style);
         return;
     }
+    if let Some(grid) = &state.pictures {
+        use crate::win10_switcher::{paint, Look};
+        let selected = state.hovered.or(Some(state.selected));
+        paint(canvas, grid, selected, &Look::switcher(), style);
+        return;
+    }
     let (w, h) = state.size();
     let is_dark = style.active_scheme == ColorScheme::Dark;
-    let (surface, border, ink, accent) = if style.has(crate::recipe::Feature::Win10Taskbar) {
-        let wp = crate::win10_taskbar::Win10Prefs::load_default();
-        let ac = wp.accent_argb();
-        let sf = if wp.dark_mode { 0x1f_1f1f } else { 0xf3_f3f3 };
-        (sf, ac, if wp.dark_mode { 0xff_ffff } else { 0x11_1111 }, ac)
-    } else {
-        theme_colors(style)
-    };
-    let radius = if style.has(crate::recipe::Feature::Win10Taskbar) {
-        0.0
-    } else {
-        18.0
-    };
+    let (surface, border, ink, accent) = theme_colors(style);
+    let radius = 18.0;
     let pill_bg = if is_dark {
         menu_chrome::blend(surface, 0xffff_ffff, 28)
     } else {

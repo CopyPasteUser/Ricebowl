@@ -121,10 +121,12 @@ mod win10_action_center;
 mod win10_lock;
 mod win10_search;
 mod win10_start_menu;
+mod win10_switcher;
 mod win10_taskbar;
 mod win10_tray;
 mod window_close;
 mod window_lifecycle;
+mod window_preview;
 mod xp_menu;
 use control_feedback::ControlFeedback;
 use frame_scheduler::FrameGate;
@@ -988,6 +990,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let shm = Shm::bind(&globals, &qh)?;
     let toplevel_manager: Option<ZwlrForeignToplevelManagerV1> = globals.bind(&qh, 1..=3, ()).ok();
     let text_input_manager: Option<ZwpTextInputManagerV3> = globals.bind(&qh, 1..=2, ()).ok();
+    let previews = window_preview::bind(&globals, &recipe, &qh);
     // LX4/P0-1: the native XP Luna shell (Start, taskbar, desktop, popups,
     // dialogs) renders at the preferred buffer scale; other rices stay 1:1.
     let meridian_hidpi = recipe.has(Feature::MeridianMenubar)
@@ -1563,6 +1566,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         meridian_modal: None,
         meridian_modal_focused: false,
         app_switcher: None,
+        previews,
+        activations: 0,
         app_switcher_focused: false,
         app_switcher_hold_alt: false,
         mission_control: None,
@@ -2238,6 +2243,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.dock_remove_fade.map(|_| anim::FRAME),
             app.super_tap_deadline
                 .map(|at| at.saturating_duration_since(Instant::now())),
+            app.previews
+                .deadline()
+                .map(|at| at.saturating_duration_since(Instant::now())),
             app.clipboard
                 .paste_pending()
                 .then_some(Duration::from_millis(16)),
@@ -2265,6 +2273,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let portal = app.portal_scheme;
             app.apply_meridian_scheme(portal, &qh);
         }
+        app.tick_window_previews(&qh);
         app.dock_slide_tick(&qh);
         app.dock_remove_fade_tick(&qh);
         if app
@@ -2528,6 +2537,11 @@ struct Task {
     active: bool,
     minimized: bool,
     maximized: bool,
+    fullscreen: bool,
+    /// Output the window entered last.
+    output: Option<wl_output::WlOutput>,
+    /// Value of `activations` when it was active last.
+    used: u64,
     ready: bool,
     /// Set by State, consumed by Done; metadata-only Done is not an ACK.
     state_seen: bool,
@@ -2966,6 +2980,8 @@ struct TooltipLayer {
     size: (u32, u32),
     /// Taskbar window preview card (Luna); `None` for a one-line tooltip.
     card: Option<task_preview::Card>,
+    /// Windows 10: pictures of the windows instead of the text card.
+    pictures: Option<win10_switcher::Grid>,
     /// Pointer x and panel mirror the card was placed for (re-placement).
     anchor: (f64, Option<usize>),
 }
@@ -3436,6 +3452,10 @@ struct RicePlate {
     meridian_modal: Option<MeridianModalLayer>,
     meridian_modal_focused: bool,
     app_switcher: Option<MeridianAppSwitcherLayer>,
+    /// Window pictures (Windows 10 rice only).
+    previews: window_preview::Previews,
+    /// Counts window activations; orders the windows in the switcher.
+    activations: u64,
     app_switcher_focused: bool,
     /// Alt+Tab opened the switcher: releasing Alt confirms the selection.
     app_switcher_hold_alt: bool,
@@ -5398,8 +5418,31 @@ impl RicePlate {
         )
     }
 
+    /// Pictures of the windows behind task button `index`, side by side.
+    fn task_pictures(&self, index: usize, width: u32) -> Option<win10_switcher::Grid> {
+        const TALLEST: u32 = 108;
+        const PAD: u32 = 4;
+        let groups = self.grouped_tasks();
+        let group = groups.get(index)?;
+        let cards = group
+            .members
+            .iter()
+            .filter_map(|&member| self.tasks.get(member))
+            .map(|task| win10_switcher::Card {
+                app_id: task.app_id.clone(),
+                title: task_preview::clean_title(&task.title),
+                preview: self.previews.get(&task.handle),
+            })
+            .collect();
+        let limit = (width, win10_switcher::row_height(TALLEST, PAD));
+        Some(win10_switcher::Grid::new(cards, limit, TALLEST, PAD))
+    }
+
     fn tooltip_text(&self, target: panel_tooltip::Target) -> Option<String> {
         let raw = match target {
+            panel_tooltip::Target::Start if self.recipe.has(Feature::Win10Taskbar) => {
+                ui_language::t("Start").to_owned()
+            }
             panel_tooltip::Target::Start | panel_tooltip::Target::Clock => {
                 panel_tooltip::text(target, Local::now().date_naive())
             }
@@ -5462,7 +5505,9 @@ impl RicePlate {
         mirror: Option<usize>,
         qh: &QueueHandle<Self>,
     ) {
-        if !self.recipe.has(Feature::TaskbarXpChrome)
+        let ten = self.recipe.has(Feature::Win10Taskbar);
+        if !(ten || self.recipe.has(Feature::TaskbarXpChrome))
+            || self.spotlight.is_some()
             || self.tooltip_target != Some(target)
             || self.menu_state.visible
             || self.calendar_state.visible
@@ -5495,44 +5540,49 @@ impl RicePlate {
                 None => return,
             },
         };
-        let (width, height, center) =
-            if let (Some(card), panel_tooltip::Target::Task(index)) = (card.as_ref(), target) {
-                let recipe = &self.recipe;
-                let Some((width, height)) = task_preview::size(
-                    card,
-                    task_preview::line_height(recipe.font_scale),
-                    &|text| text_render::rice_text_width(text, recipe),
-                    output_width,
-                ) else {
-                    return;
-                };
-                let panel = match mirror {
-                    Some(slot) => self
-                        .mirrors
-                        .get(slot)
-                        .map(|panel| (panel.width, panel.task_offset)),
-                    None => Some((self.width, self.task_offset)),
-                };
-                let center = panel.and_then(|(panel_width, offset)| {
-                    task_preview::button_center(
-                        recipe,
-                        panel_width,
-                        self.grouped_tasks().len(),
-                        offset,
-                        index,
-                    )
-                });
-                (width, height, center.unwrap_or(pointer_x))
-            } else {
-                (
-                    panel_tooltip::width(
-                        text_render::rice_text_width(&text, &self.recipe),
-                        output_width,
-                    ),
-                    panel_tooltip::HEIGHT,
-                    pointer_x,
-                )
+        let pictures = match target {
+            panel_tooltip::Target::Task(index) if ten => self.task_pictures(index, output_width),
+            _ => None,
+        };
+        let (width, height, center) = if let Some(grid) = &pictures {
+            (grid.size.0, grid.size.1, pointer_x)
+        } else if let (Some(card), panel_tooltip::Target::Task(index)) = (card.as_ref(), target) {
+            let recipe = &self.recipe;
+            let Some((width, height)) = task_preview::size(
+                card,
+                task_preview::line_height(recipe.font_scale),
+                &|text| text_render::rice_text_width(text, recipe),
+                output_width,
+            ) else {
+                return;
             };
+            let panel = match mirror {
+                Some(slot) => self
+                    .mirrors
+                    .get(slot)
+                    .map(|panel| (panel.width, panel.task_offset)),
+                None => Some((self.width, self.task_offset)),
+            };
+            let center = panel.and_then(|(panel_width, offset)| {
+                task_preview::button_center(
+                    recipe,
+                    panel_width,
+                    self.grouped_tasks().len(),
+                    offset,
+                    index,
+                )
+            });
+            (width, height, center.unwrap_or(pointer_x))
+        } else {
+            (
+                panel_tooltip::width(
+                    text_render::rice_text_width(&text, &self.recipe),
+                    output_width,
+                ),
+                panel_tooltip::HEIGHT,
+                pointer_x,
+            )
+        };
         let Some(x) = panel_tooltip::placement_x(center, width, output_width) else {
             return;
         };
@@ -5594,6 +5644,7 @@ impl RicePlate {
             text,
             size: (width, height),
             card,
+            pictures,
             anchor: (pointer_x, mirror),
         });
     }
@@ -5624,6 +5675,17 @@ impl RicePlate {
         };
         canvas.fill(0);
         raster::with_paint_scale(plan.scale120, || {
+            if let Some(grid) = tip.pictures.as_ref() {
+                let prefs = win10_taskbar::Win10Prefs::load_default();
+                let colors = win10_start_menu::Colors::new(prefs.dark_mode);
+                let look = win10_switcher::Look {
+                    back: colors.body,
+                    ink: colors.ink,
+                    outline: colors.ink,
+                };
+                win10_switcher::paint(canvas, grid, None, &look, &self.recipe);
+                return;
+            }
             if let Some(card) = tip.card.as_ref() {
                 task_preview::paint(canvas, w, h, card, &self.recipe);
                 return;
@@ -8101,20 +8163,31 @@ impl RicePlate {
             self.redraw_app_switcher();
             return;
         }
+        if !self.switch_after_picture(false, false, qh) {
+            self.show_app_switcher(qh);
+        }
+    }
+
+    fn show_app_switcher(&mut self, qh: &QueueHandle<Self>) {
         self.close_meridian_menubar_dropdown(qh);
         self.close_mission_control();
-        let wins = self.meridian_window_snapshots();
+        let mut wins = self.meridian_window_snapshots();
+        let ten = self.recipe.has(Feature::Win10Taskbar);
+        if ten || self.recipe.has(Feature::DialogsXpSession) {
+            // Last used first, so that a short Alt+Tab goes back and forth.
+            wins.sort_by_key(|win| std::cmp::Reverse(self.tasks[win.index].used));
+        }
         if self.dock_apps.is_empty() {
             self.dock_apps = installed_apps::discover();
         }
-        let Some(state) = (if self.recipe.has(Feature::DialogsXpSession) {
+        let Some(state) = (if ten || self.recipe.has(Feature::DialogsXpSession) {
             meridian_windows::AppSwitcherState::build_windows(&wins, &self.dock_apps)
         } else {
             meridian_windows::AppSwitcherState::build(&wins, &self.dock_apps)
         }) else {
             return;
         };
-        let (sw, sh) = state.size();
+        let mut state = state;
         let output = self
             .primary_output
             .clone()
@@ -8123,6 +8196,29 @@ impl RicePlate {
             .as_ref()
             .and_then(|o| self.logical_output_size(o))
             .unwrap_or((self.width.max(800), 600));
+        if ten {
+            self.close_panel_flyouts(qh);
+            let cards = state
+                .apps
+                .iter()
+                .map(|window| win10_switcher::Card {
+                    app_id: window.app_id.clone(),
+                    title: window.display_name.clone(),
+                    preview: window
+                        .window_indices
+                        .first()
+                        .and_then(|&index| self.previews.get(&self.tasks[index].handle)),
+                })
+                .collect();
+            let limit = (screen.0 * 9 / 10, screen.1 * 17 / 20);
+            state.show_pictures(win10_switcher::Grid::new(
+                cards,
+                limit,
+                180,
+                win10_switcher::PAD,
+            ));
+        }
+        let (sw, sh) = state.size();
         let x = screen.0.saturating_sub(sw) / 2;
         let y = screen.1.saturating_sub(sh) / 2;
         let surface = self.layer_shell.create_layer_surface(
@@ -8159,7 +8255,13 @@ impl RicePlate {
             self.redraw_app_switcher();
             return;
         }
-        self.open_or_step_app_switcher(qh);
+        if !self.switch_after_picture(true, back, qh) {
+            self.show_app_switcher_held(qh, back);
+        }
+    }
+
+    fn show_app_switcher_held(&mut self, qh: &QueueHandle<Self>, back: bool) {
+        self.show_app_switcher(qh);
         if let Some(layer) = self.app_switcher.as_mut() {
             if back {
                 layer.state.selected = 0;
@@ -11611,6 +11713,20 @@ impl RicePlate {
             })
     }
 
+    fn close_panel_flyouts(&mut self, qh: &QueueHandle<Self>) {
+        if self.menu_state.visible {
+            self.set_menu_visible(false, qh);
+        }
+        if self.calendar_state.visible {
+            self.set_calendar_visible(false, qh);
+        }
+        if self.tray_popup_open() {
+            self.set_tray_popup_visible(false, qh);
+        }
+        self.close_task_menu();
+        self.close_spotlight();
+    }
+
     fn desktop_canvas_pointer(
         &mut self,
         canvas: usize,
@@ -11619,17 +11735,7 @@ impl RicePlate {
     ) {
         if matches!(event.kind, PointerEventKind::Press { .. }) {
             // The empty Desktop takes no keyboard, so nothing else closes them.
-            if self.menu_state.visible {
-                self.set_menu_visible(false, qh);
-            }
-            if self.calendar_state.visible {
-                self.set_calendar_visible(false, qh);
-            }
-            if self.tray_popup_open() {
-                self.set_tray_popup_visible(false, qh);
-            }
-            self.close_task_menu();
-            self.close_spotlight();
+            self.close_panel_flyouts(qh);
         }
         let position = event.position;
         match event.kind {
@@ -27665,6 +27771,12 @@ impl KeyboardHandler for RicePlate {
                     }
                     self.redraw_app_switcher();
                 }
+                Keysym::Up | Keysym::Down => {
+                    if let Some(sw) = self.app_switcher.as_mut() {
+                        sw.state.step_row(event.keysym == Keysym::Down);
+                    }
+                    self.redraw_app_switcher();
+                }
                 Keysym::Return | Keysym::KP_Enter | Keysym::space => {
                     self.activate_app_switcher_selected(ActivationSource::Keyboard);
                 }
@@ -31264,6 +31376,9 @@ impl RicePlate {
                 );
                 match event.kind {
                     PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                        if matches!(event.kind, PointerEventKind::Enter { .. }) {
+                            self.window_may_leave(qh);
+                        }
                         self.hover_tooltip(raw_hit, event.position.0, mirror_index, qh)
                     }
                     PointerEventKind::Leave { .. } | PointerEventKind::Press { .. } => {
@@ -32122,6 +32237,9 @@ impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for RicePlate {
                         active: false,
                         minimized: false,
                         maximized: false,
+                        fullscreen: false,
+                        output: None,
+                        used: 0,
                         ready: false,
                         state_seen: false,
                     });
@@ -32182,6 +32300,9 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                         state.tasks[index].app_id
                     );
                 }
+                state.previews.closed(proxy);
+                // The open switcher holds indices of the old list.
+                state.close_app_switcher();
                 state.tasks.remove(index).handle.destroy();
                 // Group indices shift: a card for a vanished window must go.
                 if matches!(state.tooltip_target, Some(panel_tooltip::Target::Task(_))) {
@@ -32228,7 +32349,11 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
             let task = &mut state.tasks[index];
             let mut refresh = false;
             let mut application_activated = false;
+            let mut settles = false;
             match event {
+                zwlr_foreign_toplevel_handle_v1::Event::OutputEnter { output } => {
+                    task.output = Some(output);
+                }
                 zwlr_foreign_toplevel_handle_v1::Event::Title { title } => {
                     task.title = title.chars().take(256).collect()
                 }
@@ -32237,6 +32362,18 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                 }
                 zwlr_foreign_toplevel_handle_v1::Event::State { state: states } => {
                     let window_state = task_groups::decode_window_state(&states);
+                    let fullscreen = task_groups::is_fullscreen(&states);
+                    if window_state.active
+                        && (!task.active
+                            || task.minimized != window_state.minimized
+                            || task.maximized != window_state.maximized
+                            || task.fullscreen != fullscreen)
+                    {
+                        state.activations += 1;
+                        task.used = state.activations;
+                        settles = true;
+                    }
+                    task.fullscreen = fullscreen;
                     task.active = window_state.active;
                     task.minimized = window_state.minimized;
                     task.maximized = window_state.maximized;
@@ -32262,6 +32399,9 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
             // than leaving a stale keyboard owner until its five-second TTL.
             if application_activated {
                 state.close_desktop_keyboard_focus();
+            }
+            if settles {
+                state.window_settles();
             }
             if refresh {
                 if state.trace_window_events {

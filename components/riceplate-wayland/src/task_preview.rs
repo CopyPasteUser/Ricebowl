@@ -23,6 +23,10 @@
 //! window's title and state. "Needs attention" is deliberately absent: the
 //! protocol has no urgency state, and the card never invents one.
 //!
+//! The Windows 10 rice shows pictures instead (`window_preview.rs`): it cuts the
+//! active window out of its output and keeps that copy, with the application
+//! icon wherever no clean cut is possible.
+//!
 //! Everything here is pure policy plus painting into a caller-owned canvas.
 //! The shell shows one card at a time on a one-shot timer and drops it on leave,
 //! click or focus change; nothing runs while no card is open.

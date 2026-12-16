@@ -26,6 +26,11 @@ pub fn decode_window_state(raw: &[u8]) -> WindowState {
     result
 }
 
+pub fn is_fullscreen(raw: &[u8]) -> bool {
+    raw.chunks_exact(4)
+        .any(|chunk| chunk == 3_u32.to_ne_bytes())
+}
+
 pub struct WindowInfo<'a> {
     pub index: usize,
     pub app_id: &'a str,
