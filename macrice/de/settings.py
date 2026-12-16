@@ -5443,6 +5443,13 @@ class RiceSpiceWindow:
                 )
                 row.pack_end(sw, False, False, 0)
                 self.content.pack_start(row, False, False, 2)
+            self._text("Accent color", css="ricespice-note")
+            acc_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+            for name, hx in ten_settings.WIN10_ACCENTS:
+                b = self.Gtk.Button(label=_(name))
+                b.connect("clicked", lambda _w, c=hx: ten_settings.save_win10_prefs({"accent": c}))
+                acc_row.pack_start(b, False, False, 0)
+            self.content.pack_start(acc_row, False, False, 4)
         self._text("Choose a desktop rice to switch immediately (live) or save for your next login.",
                    css="ricespice-note")
 

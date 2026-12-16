@@ -9110,7 +9110,7 @@ impl RicePlate {
                         _ => {}
                     }
                 }
-                let qy = drawer.state.height.saturating_sub(156);
+                let qy = drawer.state.height.saturating_sub(192);
                 let tiles = win10_action_center::layout_quick_actions(
                     &actions,
                     12,
@@ -9139,6 +9139,22 @@ impl RicePlate {
                         0xffff_ffff,
                         &self.recipe,
                     );
+                }
+                let sy = dh.saturating_sub(28);
+                let bar_w = dw.saturating_sub(32);
+                let fill_w = (bar_w * 75) / 100;
+                for py in sy..(sy + 4).min(dh) {
+                    for px in 16..(16 + bar_w).min(dw) {
+                        let c: u32 = if px < 16 + fill_w {
+                            0xff00_78d7
+                        } else {
+                            0xff44_4444
+                        };
+                        let idx = ((py * dw + px) * 4) as usize;
+                        if idx + 3 < canvas.len() {
+                            canvas[idx..idx + 4].copy_from_slice(&c.to_le_bytes());
+                        }
+                    }
                 }
             }
         });
@@ -27813,7 +27829,7 @@ impl RicePlate {
                                 if let Some(cc) = self.control_center.as_mut() {
                                     cc.state.display_override = Some(level);
                                 }
-                                self.set_brightness_from_card(level);
+                                self.set_brightness_from_card(level.into());
                                 self.redraw_control_center();
                             }
                         } else if drag_vol {
@@ -28032,8 +28048,22 @@ impl RicePlate {
                         if self.recipe.has(Feature::Win10ActionCenter) {
                             let drawer_h =
                                 self.notif_drawer.as_ref().map_or(0, |nd| nd.state.height);
+                            let px = event.position.0.max(0.0) as u32;
+                            let py = event.position.1.max(0.0) as u32;
+                            let dw = meridian_notif_center::DRAWER_WIDTH;
+                            if py >= drawer_h.saturating_sub(44)
+                                && px >= 16
+                                && px <= dw.saturating_sub(16)
+                            {
+                                let level = ((px - 16) * 100 / dw.saturating_sub(32).max(1))
+                                    .clamp(5, 100)
+                                    as u8;
+                                self.set_brightness_from_card(level.into());
+                                self.redraw_notif_drawer();
+                                continue;
+                            }
                             let actions = win10_action_center::default_quick_actions();
-                            let qy = drawer_h.saturating_sub(156);
+                            let qy = drawer_h.saturating_sub(192);
                             let tiles = win10_action_center::layout_quick_actions(
                                 &actions,
                                 12,
