@@ -1,0 +1,25 @@
+# Windows 10 Wayland Rice (`win10`) — Spec & Handoff
+
+## 1. Approved 1:1 Design Decisions
+- **Theme:** Dark Mode default (`#101010` taskbar, `#1f1f1f` windows/start/settings, `#0078d7` accent; Light Mode toggleable).
+- **Taskbar (40px bottom):**
+  - Left: 4-tile RiceBowl Start button, compact search magnifier icon (wide search box toggleable), Task View button.
+  - Center: 48px icon-only app buttons (short bottom accent bar = open/inactive, full-width accent bar + `#2d2d2d` = active; labels toggleable).
+  - Right: System tray icons (Wi-Fi, Volume, Battery, Language, 2-line clock `HH:MM` + `DD.MM.YYYY`), Action Center icon, 6px Show Desktop sliver.
+- **Start Menu (Sprint B):** 3-column Win10 layout (48px left rail with `~/.face` + folders + settings + power; middle All Apps + instant search; right 3-column 1x1/2x1 accent tile grid).
+- **Search & Action Center (Sprint B/C):** Dedicated Win10 Search flyout above taskbar (`Super+S` / magnifier) and 360px right-edge Action Center (`Super+A`, notifications top, 4x2 quick actions + brightness bottom).
+- **Settings (Sprint A):** Authentic Win10 home grid (search box + category tiles) -> detail pages with left Win10 sidebar + `<- Home` + Win10 toggles.
+- **Window Chrome & Desktop (Sprint C):** Dark `#1f1f1f` / Light `#ffffff`, 1px border, 0px radius, red close hover `#e81123`, optional titlebar accent; left-aligned desktop icon grid + flat Win10 context menu.
+
+## 2. Sprint Status
+| Sprint | Scope | Status | Key Files |
+| :--- | :--- | :--- | :--- |
+| **Sprint A** | Handoff doc, 1:1 Win10 taskbar (`main.rs`), 1:1 Win10 Settings (`ten_settings.py`, `settings.py`, `cli.py`) | `DONE` | `components/riceplate-wayland/src/main.rs`, `macrice/de/ten_settings.py`, `macrice/de/settings.py`, `macrice/cli.py` |
+| **Sprint B** | 3-column Start Menu & Search flyout | `TODO` | `components/riceplate-wayland/src/win10_start_menu.rs`, `components/riceplate-wayland/src/main.rs` |
+| **Sprint C** | Action Center, Tray flyouts, Alt+Tab/Task View, Chrome & Desktop polish | `TODO` | `components/riceplate-wayland/src/win10_action_center.rs`, `macrice/de/window_chrome.py` |
+
+## 3. Build, Test & Package Commands
+- **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
+- **Rust release:** `cd components/riceplate-wayland && cargo fmt && cargo test --release && cargo build --release`
+- **CLI check:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY ./target/release/riceplate-native --print-layout win10 1920 1080 2`
+- **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`

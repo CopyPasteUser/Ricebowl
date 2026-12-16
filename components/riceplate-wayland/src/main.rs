@@ -18986,7 +18986,28 @@ fn paint_panel_pointer(
         return;
     }
     let layout = recipe::layout(style, width, groups.len());
-    panel_chrome::background(canvas, width, height, style, &layout);
+    if style.has(Feature::Win10Taskbar) {
+        for py in 0..height {
+            let row_color: u32 = if py == 0 { 0xff2b_2b2b } else { 0xff10_1010 };
+            for px in 0..width {
+                let idx = ((py * width + px) * 4) as usize;
+                if idx + 3 < canvas.len() {
+                    canvas[idx..idx + 4].copy_from_slice(&row_color.to_le_bytes());
+                }
+            }
+        }
+        if width > 6 && height > 12 {
+            let sx = width - 6;
+            for py in 6..height.saturating_sub(6) {
+                let idx = ((py * width + sx) * 4) as usize;
+                if idx + 3 < canvas.len() {
+                    canvas[idx..idx + 4].copy_from_slice(&0xff44_4444_u32.to_le_bytes());
+                }
+            }
+        }
+    } else {
+        panel_chrome::background(canvas, width, height, style, &layout);
+    }
     for placed in layout {
         // Keyboard focus on a status icon or the clock (Tab reaches them and
         // Enter opens their card) needs a visible ring like every other
@@ -19416,39 +19437,94 @@ fn paint_panel_pointer(
                         view.cell_width
                     };
                     let task_visual = visual.button(Hit::Task(view.start + index));
-                    panel_chrome::task_button_visual(
-                        canvas,
-                        width,
-                        height,
-                        x,
-                        cell_width,
-                        group.active,
-                        style,
-                        task_visual,
-                    );
-                    let label = fitted_task_label(group, cell_width, style);
-                    let luna_icon = style.has(Feature::TaskbarXpChrome);
-                    if luna_icon {
+                    if style.has(Feature::Win10Taskbar) {
+                        let bg: u32 = if group.active {
+                            0xff2d_2d2d
+                        } else if task_visual != panel_chrome::ButtonVisual::Normal {
+                            0xff24_2424
+                        } else {
+                            0xff10_1010
+                        };
+                        for py in 1..height {
+                            for px in x..(x + cell_width).min(width) {
+                                let idx = ((py * width + px) * 4) as usize;
+                                if idx + 3 < canvas.len() {
+                                    canvas[idx..idx + 4].copy_from_slice(&bg.to_le_bytes());
+                                }
+                            }
+                        }
+                        let bar_start = if group.active {
+                            x
+                        } else {
+                            x + 8.min(cell_width / 4)
+                        };
+                        let bar_end = if group.active {
+                            x + cell_width
+                        } else {
+                            (x + cell_width).saturating_sub(8.min(cell_width / 4))
+                        };
+                        for py in height.saturating_sub(3)..height {
+                            for px in bar_start..bar_end.min(width) {
+                                let idx = ((py * width + px) * 4) as usize;
+                                if idx + 3 < canvas.len() {
+                                    canvas[idx..idx + 4]
+                                        .copy_from_slice(&0xff00_78d7_u32.to_le_bytes());
+                                }
+                            }
+                        }
                         app_icons::blit(
                             canvas,
                             width,
                             x + 8,
-                            height.saturating_sub(app_icons::SIZE) / 2
-                                + u32::from(task_visual == panel_chrome::ButtonVisual::Pressed),
+                            height.saturating_sub(app_icons::SIZE) / 2,
                             &app_icons::task_icon(&group.app_id),
                         );
+                        let label = fitted_task_label(group, cell_width, style);
+                        draw_rice_text(
+                            canvas,
+                            width,
+                            height,
+                            x + 28,
+                            height.saturating_sub(8 * style.font_scale) / 2,
+                            &label,
+                            panel_chrome::task_label_color(style, group.minimized),
+                            style,
+                        );
+                    } else {
+                        panel_chrome::task_button_visual(
+                            canvas,
+                            width,
+                            height,
+                            x,
+                            cell_width,
+                            group.active,
+                            style,
+                            task_visual,
+                        );
+                        let label = fitted_task_label(group, cell_width, style);
+                        let luna_icon = style.has(Feature::TaskbarXpChrome);
+                        if luna_icon {
+                            app_icons::blit(
+                                canvas,
+                                width,
+                                x + 8,
+                                height.saturating_sub(app_icons::SIZE) / 2
+                                    + u32::from(task_visual == panel_chrome::ButtonVisual::Pressed),
+                                &app_icons::task_icon(&group.app_id),
+                            );
+                        }
+                        draw_rice_text(
+                            canvas,
+                            width,
+                            height,
+                            x + if luna_icon { 28 } else { 10 },
+                            height.saturating_sub(8 * style.font_scale) / 2
+                                + u32::from(task_visual == panel_chrome::ButtonVisual::Pressed),
+                            &label,
+                            panel_chrome::task_label_color(style, group.minimized),
+                            style,
+                        );
                     }
-                    draw_rice_text(
-                        canvas,
-                        width,
-                        height,
-                        x + if luna_icon { 28 } else { 10 },
-                        height.saturating_sub(8 * style.font_scale) / 2
-                            + u32::from(task_visual == panel_chrome::ButtonVisual::Pressed),
-                        &label,
-                        panel_chrome::task_label_color(style, group.minimized),
-                        style,
-                    );
                     if selected == Some(KeyboardTarget::Task(view.start + index)) {
                         paint_focus_border(
                             canvas,

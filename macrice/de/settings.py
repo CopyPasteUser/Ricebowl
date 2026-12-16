@@ -25,7 +25,7 @@ from . import touch_settings
 from . import audio_devices, clip, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ui_catalog, desktop_shortcuts, renderer_prefs, luna_quick_launch
+from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ui_catalog, desktop_shortcuts, renderer_prefs, luna_quick_launch
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -550,15 +550,20 @@ def recipes_default_luna(environ) -> str | None:
 
 class RiceSpiceWindow:
     def __init__(self, Gtk, Gdk, GLib, *, page: str = "network",
-                 luna: bool = False, meridian: bool = False):
-        if luna and meridian:
-            raise backend.SettingsError("Choose either Luna or Meridian settings view")
+                 luna: bool = False, meridian: bool = False, win10: bool = False):
+        if sum((bool(luna), bool(meridian), bool(win10))) > 1:
+            raise backend.SettingsError("Choose either Luna, Meridian, or Windows 10 settings view")
         self.Gtk, self.Gdk, self.GLib = Gtk, Gdk, GLib
         self.luna = luna
         self.meridian = meridian
+        self.win10 = win10
         if meridian:
             self.sections = meridian_settings.MERIDIAN_SECTIONS
             page = meridian_settings.resolve_page(page)
+        elif win10:
+            self.sections = ten_settings.WIN10_SECTIONS
+            if page == "home":
+                page = "appearance"
         else:
             self.sections = LUNA_SECTIONS if luna else SECTIONS
         valid_pages = {section[0] for section in self.sections}
@@ -593,6 +598,8 @@ class RiceSpiceWindow:
             meridian_css = meridian_settings.accent_css(
                 meridian_css, meridian_settings.load_appearance_accent())
             provider.load_from_data(CSS + b"\n" + meridian_css.encode("utf-8"))
+        elif win10:
+            provider.load_from_data(CSS + b"\n" + ten_settings.WIN10_DARK_CSS.encode("utf-8"))
         else:
             provider.load_from_data(cpl.stylesheet(CSS, LUNA_CSS, luna))
         if Gdk.Screen.get_default() is not None:
@@ -611,8 +618,8 @@ class RiceSpiceWindow:
         self.window.get_style_context().add_class("ricespice-window")
         if luna:
             self.window.get_style_context().add_class("ricespice-luna")
-        if meridian:
-            self.window.get_style_context().add_class("ricespice-meridian")
+        if win10:
+            self.window.get_style_context().add_class("ricespice-win10")
         self.window.connect("destroy", self._close)
         if luna:
             self.window.connect("key-press-event", self._luna_key_press)
@@ -5388,10 +5395,11 @@ class RiceSpiceWindow:
                 self.content.pack_start(row, False, False, 0)
 
     def _reopen_settings_for_live_rice(self, target_token: str) -> None:
-        """If live-switching changed between Meridian/Luna/generic, reopen settings in the new UI."""
+        """If live-switching changed between Meridian/Luna/Win10/generic, reopen settings in the new UI."""
         new_meridian = "meridian" in target_token
         new_luna = "xp-luna" in target_token
-        if new_meridian == self.meridian and new_luna == self.luna:
+        new_win10 = "win10" in target_token
+        if new_meridian == self.meridian and new_luna == self.luna and new_win10 == self.win10:
             self.show_page("wallpaper" if self.meridian else "appearance")
             return
         import subprocess
@@ -6853,7 +6861,7 @@ class RiceSpiceWindow:
         self._show_content()
 
 
-def launch(*, page: str = "network", luna: bool = False, meridian: bool = False) -> None:
+def launch(*, page: str = "network", luna: bool = False, meridian: bool = False, win10: bool = False) -> None:
     if luna and meridian:
         raise backend.SettingsError("Choose either Luna or Meridian settings view")
     if meridian:
@@ -6887,7 +6895,7 @@ def launch(*, page: str = "network", luna: bool = False, meridian: bool = False)
             guard.release()
         raise backend.SettingsError("A working graphical display is required for RiceSpice")
     try:
-        window = RiceSpiceWindow(Gtk, Gdk, GLib, page=page, luna=luna, meridian=meridian)
+        window = RiceSpiceWindow(Gtk, Gdk, GLib, page=page, luna=luna, meridian=meridian, win10=win10)
         if guard is not None and guard.server is not None:
             GLib.io_add_watch(guard.server.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN,
                               lambda _fd, _cond: (guard.handle_ready(window.open_page), True)[1])

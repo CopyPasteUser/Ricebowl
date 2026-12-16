@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
 WIN10_DARK_CSS = """
 .ricespice-win10 {
     background-color: #1f1f1f;
@@ -22,6 +21,23 @@ WIN10_DARK_CSS = """
 }
 """
 
+WIN10_SECTIONS = (
+    ("appearance", "Personalization", "Background, colors, taskbar and live rice"),
+    ("displays", "System", "Displays, scaling and arrangement"),
+    ("audio", "Sound", "Audio devices and media playback"),
+    ("notifications", "Notifications", "Alerts and Focus assist"),
+    ("power", "Power & sleep", "Lock and suspend via system services"),
+    ("bluetooth", "Devices", "Bluetooth, mouse and keyboard"),
+    ("network", "Network & Internet", "NetworkManager connectivity and Wi-Fi"),
+    ("defaults", "Default apps", "Browser, mail, file manager and terminal"),
+    ("users", "Accounts", "Your info, picture and fingerprint"),
+    ("region", "Time & Language", "System locale and keyboard layout"),
+    ("input", "Input", "Pointer and keyboard preferences"),
+    ("keybinds", "Shortcuts", "View, customize or disable session keybinds"),
+    ("accessibility", "Ease of Access", "Assistive preferences"),
+    ("updates", "Update & Security", "Pending package updates"),
+)
+
 
 @dataclass(frozen=True)
 class Win10SettingsCategory:
@@ -33,14 +49,14 @@ class Win10SettingsCategory:
 
 
 WIN10_CATEGORIES: tuple[Win10SettingsCategory, ...] = (
-    Win10SettingsCategory("system", "System", "Display, sound, notifications, power", "preferences-system", "display"),
+    Win10SettingsCategory("system", "System", "Display, sound, notifications, power", "preferences-system", "displays"),
     Win10SettingsCategory("devices", "Devices", "Bluetooth, mouse, keyboard", "input-mouse", "bluetooth"),
-    Win10SettingsCategory("network", "Network & Internet", "Wi-Fi, network status", "network-wireless", "wifi"),
+    Win10SettingsCategory("network", "Network & Internet", "Wi-Fi, network status", "network-wireless", "network"),
     Win10SettingsCategory("personalization", "Personalization", "Background, colors, lock screen, taskbar", "preferences-desktop-wallpaper", "appearance"),
-    Win10SettingsCategory("apps", "Apps", "Default apps, optional features", "applications-other", "default_apps"),
+    Win10SettingsCategory("apps", "Apps", "Default apps, optional features", "applications-other", "defaults"),
     Win10SettingsCategory("accounts", "Accounts", "Your info, picture, fingerprint", "system-users", "users"),
-    Win10SettingsCategory("time_language", "Time & Language", "Language, keyboard layout", "preferences-desktop-locale", "language"),
-    Win10SettingsCategory("gaming", "Gaming & Graphics", "GPU renderer, low-RAM mode", "applications-games", "graphics"),
+    Win10SettingsCategory("time_language", "Time & Language", "Language, keyboard layout", "preferences-desktop-locale", "region"),
+    Win10SettingsCategory("updates", "Update & Security", "Updates, recovery, backup", "system-software-update", "updates"),
 )
 
 

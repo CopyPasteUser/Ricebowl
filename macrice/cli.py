@@ -527,6 +527,8 @@ def main(argv: list[str] | None = None) -> int:
                         launch(page="home", meridian=True)
                     elif "xp-luna" in active_rice:
                         launch(page="home", luna=True)
+                    elif "win10" in active_rice:
+                        launch(page="home", win10=True)
                     else:
                         launch()  # Keep the stable generic RiceSpice entrypoint contract.
                 elif args.meridian:
