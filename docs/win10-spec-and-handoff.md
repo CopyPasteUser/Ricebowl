@@ -22,6 +22,7 @@
 | **Sprint F** | Win10 Action Center 4×2 quick-action drawer (`Super+A`), icon-only taskbar mode, Bluetooth/Tray in taskbar | `DONE` | `components/riceplate-wayland/src/main.rs`, `examples/wayland/win10.json` |
 | **Phase 1A** | Action Center 8 quick-action click handlers + real Bluetooth/ThemeMode states | `DONE` | `components/riceplate-wayland/src/main.rs` |
 | **Phase 1B** | Clickable Win10 Start Menu tiles (`default_win10_tiles()` hit-testing + app launch) | `DONE` | `components/riceplate-wayland/src/main.rs` |
+| **Phase 3D** | Lock screen: clock page with large time and date over the wallpaper, then (any key or click) the sign-in page with round picture, name, password box and softened wallpaper. Typing on the clock page already counts, Escape returns. The screen locks first; the wallpaper is decoded afterwards. PAM and fingerprint code unchanged. Smoke without password check or fingerprint reader: `scripts/smoke_win10_lock.sh`. | `DONE` | `components/riceplate-wayland/src/{win10_lock,lock_screen,raster}.rs`, `macrice/de/lock.py` |
 | **Phase 1C** | Win10 Settings `← Home` button, live search box, 8 accent swatches | `DONE` | `macrice/de/settings.py`, `macrice/de/ten_settings.py` |
 | **Phase 1D** | Action Center brightness slider + 8 accent color buttons in Settings | `DONE` | `components/riceplate-wayland/src/main.rs`, `macrice/de/settings.py` |
 | **Phase 2A** | Dynamic Win10 accent color (`win10_prefs.json`) across taskbar, start tiles & Action Center | `DONE` | `components/riceplate-wayland/src/win10_taskbar.rs`, `components/riceplate-wayland/src/main.rs` |
@@ -47,7 +48,6 @@
 - **Packages (`umask 022`):** `bash scripts/build_wayland_core_deb.sh`, `build_riceplate_native_deb.sh`, `build_wayland_session_deb.sh`, `build_wayland_desktop_deb.sh`, `verify_wayland_package_set.sh`, `sudo dpkg -i ...`
 
 ## 4. 100% Roadmap — STOPPED HERE (Next for Claude)
-Checked against the code after Phase 1B. Still open:
+Checked against the code after Phase 3D. Still open:
 
-1. **Lockscreen** clock and avatar layout (never touch PAM or the fingerprint reader).
-2. **RAM check** (<300 MB PSS at idle).
+1. **RAM check** (<300 MB PSS at idle).

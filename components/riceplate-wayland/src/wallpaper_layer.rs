@@ -133,7 +133,7 @@ fn parse_args(args: &[String]) -> Result<(PathBuf, WallpaperMode), String> {
     Ok((path, mode))
 }
 
-fn load_scaled_bgra(
+pub(crate) fn load_scaled_bgra(
     path: &Path,
     mode: WallpaperMode,
     dst_w: u32,

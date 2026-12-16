@@ -113,6 +113,7 @@ mod tray;
 mod ui_language;
 mod wallpaper_layer;
 mod win10_action_center;
+mod win10_lock;
 mod win10_start_menu;
 mod win10_taskbar;
 mod win10_tray;

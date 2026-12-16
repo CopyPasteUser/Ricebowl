@@ -359,7 +359,7 @@ pub fn paint_calendar(canvas: &mut [u8], style: &PanelStyle, state: &CalendarSta
     raster::fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, colors.surface);
 
     // Three times the interface size: the clock heads the flyout.
-    raster::with_paint_scale(raster::paint_scale() * 3, || {
+    raster::with_paint_zoom(3, || {
         draw_rice_text(canvas, w / 3, h / 3, 5, 1, clock, colors.ink, style);
     });
     let today: NaiveDate = state.today;

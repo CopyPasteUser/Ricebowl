@@ -880,6 +880,8 @@ pub const CATALOG: &[(&str, &str)] = &[
         "Brightness cannot be changed here",
         "Helligkeit ist hier nicht einstellbar",
     ),
+            ("Caps Lock is on", "Feststelltaste aktiv"),
+            ("Password", "Passwort"),
     ("Quiet", "Ruhemodus"),
     ("Browser", "Webbrowser"),
     ("Editor", "Texteditor"),

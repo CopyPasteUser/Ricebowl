@@ -125,6 +125,8 @@ struct LockSurface {
     configured: bool,
     bg_cache: Vec<u8>,
     bg_dims: (u32, u32),
+    /// Windows 10: whether the cached background is the sign-in page's.
+    bg_sign_in: bool,
 }
 
 struct LockApp {
@@ -157,9 +159,55 @@ struct LockApp {
     auth_rx: mpsc::Receiver<AuthMsg>,
     wake_write_fd: RawFd,
     style: PanelStyle,
+    /// Windows 10: the clock page was dismissed and the password box is shown.
+    sign_in: bool,
+    /// Windows 10: wallpapers by surface size, decoded after the screen is locked.
+    pictures: HashMap<(u32, u32), Option<Vec<u8>>>,
+    picture_tx: mpsc::Sender<((u32, u32), Option<Vec<u8>>)>,
+    picture_rx: mpsc::Receiver<((u32, u32), Option<Vec<u8>>)>,
 }
 
 impl LockApp {
+    /// Windows 10 shows the password box only after a key or click.
+    fn curtain(&self) -> bool {
+        self.recipe == LockRecipe::Win10 && !self.sign_in
+    }
+
+    /// Locking never waits for the picture: the plain background comes first.
+    fn request_picture(&mut self, size: (u32, u32)) {
+        if self.recipe != LockRecipe::Win10 || self.pictures.contains_key(&size) {
+            return;
+        }
+        let Some(path) = self.wallpaper_path.clone() else {
+            return;
+        };
+        self.pictures.insert(size, None);
+        let (tx, wake_fd) = (self.picture_tx.clone(), self.wake_write_fd);
+        thread::spawn(move || {
+            let mode = crate::wallpaper_layer::WallpaperMode::Fill;
+            let picture =
+                crate::wallpaper_layer::load_scaled_bgra(&path, mode, size.0, size.1).ok();
+            let _ = tx.send((size, picture));
+            wake_pipe(wake_fd);
+        });
+    }
+
+    fn take_pictures(&mut self) {
+        let mut changed = false;
+        while let Ok((size, picture)) = self.picture_rx.try_recv() {
+            changed |= picture.is_some();
+            self.pictures.insert(size, picture);
+            for surface in self.surfaces.values_mut() {
+                if surface.bg_dims == size {
+                    surface.bg_dims = (0, 0);
+                }
+            }
+        }
+        if changed {
+            self.redraw_all();
+        }
+    }
+
     fn notify_ready(&mut self) {
         if self.locked && self.surfaces.values().any(|s| s.configured) {
             if let Some(fd) = self.ready_fd.take() {
@@ -195,7 +243,17 @@ impl LockApp {
     }
 
     fn redraw_all(&mut self) {
-        let clock_text = Local::now().format("%a %-d. %b  %H:%M").to_string();
+        let now = Local::now();
+        let clock_text = now.format("%a %-d. %b  %H:%M").to_string();
+        let sizes: Vec<(u32, u32)> = self
+            .surfaces
+            .values()
+            .filter(|surface| surface.configured && surface.width > 0 && surface.height > 0)
+            .map(|surface| (surface.width, surface.height))
+            .collect();
+        for size in sizes {
+            self.request_picture(size);
+        }
         let ids: Vec<u32> = self.surfaces.keys().copied().collect();
         for id in ids {
             let Some(surf) = self.surfaces.get_mut(&id) else {
@@ -205,10 +263,20 @@ impl LockApp {
                 continue;
             }
             let (w, h) = (surf.width, surf.height);
-            if surf.bg_dims != (w, h) || surf.bg_cache.len() != (w * h * 4) as usize {
-                surf.bg_cache =
-                    render_background(self.recipe, w, h, self.wallpaper_path.as_deref());
+            if surf.bg_dims != (w, h)
+                || surf.bg_cache.len() != (w * h * 4) as usize
+                || surf.bg_sign_in != self.sign_in
+            {
+                let picture = self.pictures.get(&(w, h)).and_then(Option::as_ref);
+                surf.bg_cache = match picture {
+                    Some(picture) => picture.clone(),
+                    None => render_background(self.recipe, w, h, self.wallpaper_path.as_deref()),
+                };
+                if self.sign_in && picture.is_some() {
+                    crate::win10_lock::soften(&mut surf.bg_cache, w, h);
+                }
                 surf.bg_dims = (w, h);
+                surf.bg_sign_in = self.sign_in;
             }
             if surf.pool.is_none() {
                 if let Ok(pool) = SlotPool::new((w * h * 4 * 2) as usize, &self.shm) {
@@ -224,6 +292,27 @@ impl LockApp {
                 continue;
             };
             canvas.copy_from_slice(&surf.bg_cache);
+            if self.recipe == LockRecipe::Win10 {
+                let page = crate::win10_lock::Page {
+                    size: (w, h),
+                    username: &self.username,
+                    typed: self.password.chars().count(),
+                    status: &self.status_msg,
+                    alert: self.status_is_error,
+                    caps_lock: self.caps_lock,
+                    avatar: self.avatar_rgba.as_ref(),
+                };
+                if self.sign_in {
+                    crate::win10_lock::paint_sign_in(canvas, &page, &self.style);
+                } else {
+                    crate::win10_lock::paint_curtain(canvas, &page, now, &self.style);
+                }
+                surf.wl_surface.damage_buffer(0, 0, w as i32, h as i32);
+                if buffer.attach_to(&surf.wl_surface).is_ok() {
+                    surf.wl_surface.commit();
+                }
+                continue;
+            }
             paint_foreground(
                 canvas,
                 w,
@@ -244,6 +333,16 @@ impl LockApp {
             }
         }
     }
+}
+
+/// The Windows 10 recipe with the interface font; without the font the built-in
+/// pixel letters still show everything.
+fn win10_style() -> PanelStyle {
+    let mut style = crate::recipe::load("win10").expect("builtin win10");
+    if let Some(selection) = style.artwork.as_ref() {
+        style.native_art = crate::style_art::load(selection, style.font_scale).ok();
+    }
+    style
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -269,6 +368,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let (wake_read_fd, wake_write_fd) = (pipe_fds[0], pipe_fds[1]);
     let (auth_tx, auth_rx) = mpsc::channel();
+    let (picture_tx, picture_rx) = mpsc::channel();
+    let style = if parsed.recipe == LockRecipe::Win10 {
+        win10_style()
+    } else {
+        crate::recipe::load("classic").expect("builtin classic")
+    };
 
     let username = current_username();
     let avatar_rgba = load_avatar_rgba(parsed.avatar.as_deref(), &username);
@@ -302,7 +407,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
         auth_tx,
         auth_rx,
         wake_write_fd,
-        style: crate::recipe::load("classic").expect("builtin classic"),
+        style,
+        sign_in: false,
+        pictures: HashMap::new(),
+        picture_tx,
+        picture_rx,
     };
 
     let lock = lock_mgr.lock(&qh, ());
@@ -331,6 +440,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 configured: false,
                 bg_cache: Vec::new(),
                 bg_dims: (0, 0),
+                bg_sign_in: false,
             },
         );
     }
@@ -353,6 +463,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 wake_write_fd,
             );
         }
+        state.take_pictures();
         while let Ok(msg) = state.auth_rx.try_recv() {
             match msg {
                 AuthMsg::Info(s) => {
@@ -645,7 +756,7 @@ fn fill_rounded_rect(
     }
 }
 
-fn blit_avatar(
+pub(crate) fn blit_avatar(
     buf: &mut [u8],
     bw: u32,
     bh: u32,
@@ -1228,6 +1339,7 @@ impl OutputHandler for LockApp {
                     configured: false,
                     bg_cache: Vec::new(),
                     bg_dims: (0, 0),
+                    bg_sign_in: false,
                 },
             );
         }
@@ -1308,6 +1420,20 @@ impl KeyboardHandler for LockApp {
         if self.authenticating {
             return;
         }
+        if self.curtain() {
+            // Any key lifts the clock page; a printable one already counts.
+            let typed = event.utf8.filter(|text| {
+                event.keysym != Keysym::space && !text.chars().any(char::is_control)
+            });
+            let modifier =
+                typed.as_deref().unwrap_or_default().is_empty() && event.keysym.is_modifier_key();
+            if !modifier {
+                self.password.push_str(&typed.unwrap_or_default());
+                self.sign_in = true;
+                self.redraw_all();
+            }
+            return;
+        }
         match event.keysym {
             Keysym::Return | Keysym::KP_Enter => {
                 self.start_auth();
@@ -1319,6 +1445,7 @@ impl KeyboardHandler for LockApp {
             Keysym::Escape => {
                 zeroize_string(&mut self.password);
                 self.status_msg.clear();
+                self.sign_in = false;
                 self.redraw_all();
             }
             _ => {
@@ -1383,11 +1510,18 @@ impl PointerHandler for LockApp {
                     self.pointer_pos = ev.position;
                     self.pointer_surface_id = Some(ev.surface.id().protocol_id());
                 }
+                PointerEventKind::Press { button: 272, .. } if self.curtain() => {
+                    self.sign_in = true;
+                    self.redraw_all();
+                }
                 PointerEventKind::Press { button: 272, .. } => {
                     if let Some(id) = self.pointer_surface_id {
                         if let Some(s) = self.surfaces.get(&id) {
                             let (x, y) = (self.pointer_pos.0 as u32, self.pointer_pos.1 as u32);
-                            let in_btn = if self.recipe == LockRecipe::XpLuna {
+                            let in_btn = if self.recipe == LockRecipe::Win10 {
+                                let (x, y) = self.pointer_pos;
+                                crate::win10_lock::submit_hit((s.width, s.height), x, y)
+                            } else if self.recipe == LockRecipe::XpLuna {
                                 let rx = s.width / 2 + 32;
                                 let ay = (s.height / 2).saturating_sub(54);
                                 x >= rx + 218 && x <= rx + 252 && y >= ay + 72 && y <= ay + 106

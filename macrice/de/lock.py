@@ -344,6 +344,15 @@ def native_lock_argv(
                 argv.extend(["--wallpaper", str(wp)])
         except Exception:
             pass
+    elif recipe_id == "win10":
+        try:
+            from . import ten_settings
+            dark = bool(ten_settings.load_win10_prefs(env).get("dark_mode", True))
+            wp, _mode = wallpaper_prefs.resolve(recipes.wallpaper_path(recipes.load("win10")), dark=dark)
+            if wp.is_file():
+                argv.extend(["--wallpaper", str(wp)])
+        except Exception:
+            pass  # the plain Windows 10 background still locks the screen
     if ready_fd is not None:
         argv.extend(["--ready-fd", str(ready_fd)])
     return argv

@@ -52,6 +52,16 @@ pub(crate) fn paint_factor() -> f32 {
     paint_scale() as f32 / UNIT_SCALE as f32
 }
 
+/// Paint `zoom` times larger than the interface, for clocks and headings. Unlike
+/// an output scale the product may exceed four.
+pub(crate) fn with_paint_zoom<R>(zoom: u32, paint: impl FnOnce() -> R) -> R {
+    let outer = paint_scale();
+    with_paint_scale(outer, || {
+        PAINT_SCALE.with(|cell| cell.set(outer * zoom.clamp(1, 12)));
+        paint()
+    })
+}
+
 /// Run `paint` with logical coordinates mapped to a buffer at `scale120`.
 /// The previous scale is restored afterwards, also when `paint` unwinds.
 pub(crate) fn with_paint_scale<R>(scale120: u32, paint: impl FnOnce() -> R) -> R {
