@@ -200,7 +200,19 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
     }
     let (w, h) = state.size();
     let is_dark = style.active_scheme == ColorScheme::Dark;
-    let (surface, border, ink, accent) = theme_colors(style);
+    let (surface, border, ink, accent) = if style.has(crate::recipe::Feature::Win10Taskbar) {
+        let wp = crate::win10_taskbar::Win10Prefs::load_default();
+        let ac = wp.accent_argb();
+        let sf = if wp.dark_mode { 0x1f_1f1f } else { 0xf3_f3f3 };
+        (sf, ac, if wp.dark_mode { 0xff_ffff } else { 0x11_1111 }, ac)
+    } else {
+        theme_colors(style)
+    };
+    let radius = if style.has(crate::recipe::Feature::Win10Taskbar) {
+        0.0
+    } else {
+        18.0
+    };
     let pill_bg = if is_dark {
         menu_chrome::blend(surface, 0xffff_ffff, 28)
     } else {
@@ -214,12 +226,12 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
         let edge = Shape::RRect {
             c,
             half: (w as f32 / 2.0, h as f32 / 2.0),
-            r: 18.0,
+            r: radius,
         };
         let body = Shape::RRect {
             c,
             half: (w as f32 / 2.0 - 1.0, h as f32 / 2.0 - 1.0),
-            r: 17.0,
+            r: (radius - 1.0).max(0.0),
         };
         glyphs::paint(canvas, w, h, &[edge], border | 0xff00_0000, 0.55);
         glyphs::paint(canvas, w, h, &[body], surface | 0xff00_0000, 0.90);

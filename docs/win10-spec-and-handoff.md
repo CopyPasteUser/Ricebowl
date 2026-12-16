@@ -28,6 +28,7 @@
 | **Phase 2B** | Dynamic accent & Dark/Light live reload in Win10 Settings CSS & `window_chrome.py` | `DONE` | `macrice/de/ten_settings.py`, `macrice/de/settings.py`, `macrice/de/window_chrome.py` |
 | **Phase 2C** | Show Desktop sliver click + Start Menu left rail (`Doc`/`Pic`/`Set`/`Pwr`) | `DONE` | `components/riceplate-wayland/src/main.rs` |
 | **Phase 3A** | Win10 desktop context menu (`recipes.py`) + dynamic Lockscreen accent (`lock_screen.rs`) | `DONE` | `macrice/de/recipes.py`, `components/riceplate-wayland/src/lock_screen.rs` |
+| **Phase 3B** | Flat `0px` Win10 `Alt+Tab`, Action Center taskbar icon (`notifications`), German context menu labels | `DONE` | `components/riceplate-wayland/src/meridian_windows.rs`, `examples/wayland/win10.json`, `macrice/de/ui_catalog.py` |
 
 ## 3. Build, Test & Package Commands
 - **Python tests:** `env -u LABWC_PID -u WAYLAND_DISPLAY -u DISPLAY python3 -m pytest -q tests/test_de_ui_catalog.py tests/test_recipe_v13_parity.py tests/test_de_recipes*.py tests/test_wayland_luna_desktop_root.py tests/test_meridian*.py`
