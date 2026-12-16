@@ -19564,33 +19564,73 @@ fn paint_panel_pointer(
                 }
             }
             Widget::Clock => {
-                // Center the shorter/longer Luna time inside its reserved slot.
-                // The previous 24h 5x8 width remains unchanged for other rices.
-                let label_width = if style.has(Feature::ClockLunaFormat) {
-                    rice_text_width(clock, style)
+                if style.has(Feature::Win10Taskbar) {
+                    let time_w = rice_text_width(clock, style);
+                    let time_x = placed.x + placed.width.saturating_sub(time_w) / 2;
+                    draw_rice_text(
+                        canvas,
+                        width,
+                        height,
+                        time_x,
+                        6,
+                        clock,
+                        style.foreground,
+                        style,
+                    );
+                    let date_str = {
+                        let now = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map_or(0, |d| d.as_secs() as libc::time_t);
+                        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+                        unsafe { libc::localtime_r(&now, &mut tm) };
+                        format!(
+                            "{:02}.{:02}.{:04}",
+                            tm.tm_mday,
+                            tm.tm_mon + 1,
+                            tm.tm_year + 1900
+                        )
+                    };
+                    let date_w = rice_text_width(&date_str, style);
+                    let date_x = placed.x + placed.width.saturating_sub(date_w) / 2;
+                    draw_rice_text(
+                        canvas,
+                        width,
+                        height,
+                        date_x,
+                        22,
+                        &date_str,
+                        style.foreground,
+                        style,
+                    );
                 } else {
-                    40 * style.font_scale
-                };
-                // P2-2: XP keeps the time right-aligned with ~11 px of padding.
-                let left = if style.has(Feature::ClockLunaFormat) {
-                    placed.x + placed.width.saturating_sub(label_width + 11)
-                } else {
-                    placed.x + placed.width.saturating_sub(label_width) / 2
-                };
-                draw_rice_text(
-                    canvas,
-                    width,
-                    height,
-                    left,
-                    height.saturating_sub(8 * style.font_scale) / 2,
-                    clock,
-                    style.foreground,
-                    style,
-                );
+                    // Center the shorter/longer Luna time inside its reserved slot.
+                    // The previous 24h 5x8 width remains unchanged for other rices.
+                    let label_width = if style.has(Feature::ClockLunaFormat) {
+                        rice_text_width(clock, style)
+                    } else {
+                        40 * style.font_scale
+                    };
+                    // P2-2: XP keeps the time right-aligned with ~11 px of padding.
+                    let left = if style.has(Feature::ClockLunaFormat) {
+                        placed.x + placed.width.saturating_sub(label_width + 11)
+                    } else {
+                        placed.x + placed.width.saturating_sub(label_width) / 2
+                    };
+                    draw_rice_text(
+                        canvas,
+                        width,
+                        height,
+                        left,
+                        height.saturating_sub(8 * style.font_scale) / 2,
+                        clock,
+                        style.foreground,
+                        style,
+                    );
+                }
             }
             Widget::Battery => {
                 let label = power.label();
-                if style.has(Feature::TrayStatusCards) {
+                if style.has(Feature::TrayStatusCards) || style.has(Feature::Win10Taskbar) {
                     panel_chrome::status_icon(
                         canvas,
                         width,
@@ -19687,7 +19727,7 @@ fn paint_panel_pointer(
                 );
             }
             Widget::Network | Widget::Audio => {
-                if style.has(Feature::TrayStatusCards) {
+                if style.has(Feature::TrayStatusCards) || style.has(Feature::Win10Taskbar) {
                     use system_status::Network;
                     let unavailable = if placed.widget == Widget::Network {
                         matches!(status.network, Network::Offline | Network::Unavailable)
@@ -19777,7 +19817,7 @@ fn paint_panel_pointer(
                 }
                 let overflow = tray_state.overflow_count();
                 if overflow > 0 {
-                    if style.has(Feature::TrayStatusCards) {
+                    if style.has(Feature::TrayStatusCards) || style.has(Feature::Win10Taskbar) {
                         panel_chrome::tray_overflow_chevron(
                             canvas,
                             width,

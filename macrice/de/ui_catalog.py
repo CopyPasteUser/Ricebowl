@@ -42,6 +42,7 @@ GERMAN: dict[str, str] = {
     "Mouse Properties": "Eigenschaften von Maus",
     "Power Options Properties": "Eigenschaften von Energieoptionen",
     "Settings": "Einstellungen",
+    "Windows Settings": "Windows-Einstellungen",
     "Choose either Luna, Meridian, or Windows 10 settings view": "Entweder Luna-, Meridian- oder Windows-10-Einstellungsansicht wählen",
     "Saved layout": "Gespeicherte Anordnung",
     "Volume": "Lautstärke",

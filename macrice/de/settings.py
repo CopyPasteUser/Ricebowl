@@ -562,12 +562,10 @@ class RiceSpiceWindow:
             page = meridian_settings.resolve_page(page)
         elif win10:
             self.sections = ten_settings.WIN10_SECTIONS
-            if page == "home":
-                page = "appearance"
         else:
             self.sections = LUNA_SECTIONS if luna else SECTIONS
         valid_pages = {section[0] for section in self.sections}
-        if luna or meridian:
+        if luna or meridian or win10:
             valid_pages.add("home")
         if page not in valid_pages:
             raise backend.SettingsError("Unknown RiceSpice settings page")
@@ -1838,6 +1836,9 @@ class RiceSpiceWindow:
     def show_home(self):
         if self.meridian:
             self._meridian_home()
+            return
+        if self.win10 and name == "home":
+            self._win10_home()
             return
         if not self.luna:
             return
@@ -5861,6 +5862,36 @@ class RiceSpiceWindow:
         button.get_accessible().set_name(f"{title} settings")
         button.connect("clicked", lambda _b, name=key: self.show_page(name))
         return button
+
+    def _win10_home(self) -> None:
+        title = self.Gtk.Label(label=_("Windows Settings"), xalign=0.5)
+        title.get_style_context().add_class("win10-home-title")
+        self.content.pack_start(title, False, False, 8)
+        flow = self.Gtk.FlowBox()
+        flow.set_max_children_per_line(3)
+        flow.set_min_children_per_line(2)
+        flow.set_selection_mode(self.Gtk.SelectionMode.NONE)
+        flow.set_homogeneous(True)
+        flow.set_column_spacing(12)
+        flow.set_row_spacing(12)
+        for cat in ten_settings.WIN10_CATEGORIES:
+            btn = self.Gtk.Button()
+            btn.get_style_context().add_class("win10-home-tile")
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=10)
+            icon = self.Gtk.Image.new_from_icon_name(cat.icon_name, self.Gtk.IconSize.DND)
+            row.pack_start(icon, False, False, 0)
+            col = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=2)
+            lbl = self.Gtk.Label(label=_(cat.title), xalign=0)
+            sub = self.Gtk.Label(label=_(cat.subtitle), xalign=0)
+            sub.get_style_context().add_class("win10-tile-sub")
+            sub.set_line_wrap(True)
+            col.pack_start(lbl, False, False, 0)
+            col.pack_start(sub, False, False, 0)
+            row.pack_start(col, True, True, 0)
+            btn.add(row)
+            btn.connect("clicked", lambda _b, sec=cat.target_section: self.show_page(sec))
+            flow.add(btn)
+        self.content.pack_start(flow, False, False, 8)
 
     def _meridian_home(self, matches=None) -> None:
         """Show All grid (or the search results when ``matches`` is given)."""

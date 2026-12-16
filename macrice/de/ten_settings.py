@@ -19,6 +19,30 @@ WIN10_DARK_CSS = """
     background-color: #0078d7;
     color: #ffffff;
 }
+.win10-home-title {
+    font-size: 24px;
+    font-weight: 300;
+    margin-bottom: 12px;
+}
+.win10-home-tile {
+    min-width: 210px;
+    min-height: 76px;
+    background-color: #262626;
+    border: 1px solid #333333;
+    padding: 10px;
+}
+.win10-home-tile:hover {
+    border-color: #0078d7;
+    background-color: #2d2d2d;
+}
+.win10-tile-sub {
+    color: #aaaaaa;
+    font-size: 11px;
+}
+.ricespice-win10 row:selected {
+    border-left: 3px solid #0078d7;
+    background-color: #2d2d2d;
+}
 """
 
 WIN10_SECTIONS = (
