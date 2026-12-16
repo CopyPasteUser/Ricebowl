@@ -86,6 +86,7 @@ for i in "${!files[@]}"; do
             1:usr/bin/ricebowl-wayland-session|1:usr/share/wayland-sessions/ricebowl.desktop|\
             1:usr/share/wayland-sessions/ricebowl-native.desktop|\
             1:usr/share/wayland-sessions/ricebowl-meridian.desktop|\
+            1:usr/share/wayland-sessions/ricebowl-win10.desktop|\
             1:usr/share/wayland-sessions/ricebowl-xp-luna.desktop|\
             1:usr/share/wayland-sessions/ricebowl-classic.desktop|\
             1:usr/share/wayland-sessions/ricebowl-chrome.desktop|\

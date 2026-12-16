@@ -43,6 +43,7 @@ use crate::recipe::PanelStyle;
 pub enum LockRecipe {
     Meridian,
     XpLuna,
+    Win10,
     Neutral,
 }
 
@@ -51,6 +52,7 @@ impl LockRecipe {
         match raw.trim().to_ascii_lowercase().as_str() {
             "xp-luna" | "xp-luna-columns" | "luna" => Self::XpLuna,
             "meridian" => Self::Meridian,
+            "win10" | "ten" => Self::Win10,
             _ => Self::Neutral,
         }
     }
@@ -540,6 +542,12 @@ fn render_background(recipe: LockRecipe, w: u32, h: u32, wallpaper: Option<&Path
             }
             if h > 260 {
                 fill_rect(&mut buf, w, h, w / 2, (h - 260) / 2, 1, 260, 0x44ff_ffff);
+            }
+        }
+        LockRecipe::Win10 => {
+            fill_vertical_gradient(&mut buf, w, h, (0x0a, 0x12, 0x22), (0x0d, 0x1b, 0x33));
+            if h > 2 {
+                fill_rect(&mut buf, w, h, 0, h - 2, w, 2, 0xff00_78d7);
             }
         }
         LockRecipe::Neutral => {

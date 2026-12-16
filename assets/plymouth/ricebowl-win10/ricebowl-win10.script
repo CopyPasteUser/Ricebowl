@@ -1,0 +1,8 @@
+Window.SetBackgroundTopColor(0.03, 0.03, 0.04);
+Window.SetBackgroundBottomColor(0.03, 0.03, 0.04);
+
+tick = 0;
+fun refresh_callback() {
+    tick++;
+}
+Plymouth.SetRefreshFunction(refresh_callback);

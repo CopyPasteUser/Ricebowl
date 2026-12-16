@@ -20,8 +20,8 @@ shift || true
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY=1 ;;
-        meridian|xp-luna) THEME_ARG=$arg ;;
-        *) echo "Usage: $0 status|enable [meridian|xp-luna] [--dry-run]|disable [--dry-run]" >&2; exit 2 ;;
+        meridian|xp-luna|win10) THEME_ARG=$arg ;;
+        *) echo "Usage: $0 status|enable [meridian|xp-luna|win10] [--dry-run]|disable [--dry-run]" >&2; exit 2 ;;
     esac
 done
 

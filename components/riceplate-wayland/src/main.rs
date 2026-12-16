@@ -951,7 +951,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let text_input_manager: Option<ZwpTextInputManagerV3> = globals.bind(&qh, 1..=2, ()).ok();
     // LX4/P0-1: the native XP Luna shell (Start, taskbar, desktop, popups,
     // dialogs) renders at the preferred buffer scale; other rices stay 1:1.
-    let meridian_hidpi = recipe.has(Feature::MeridianMenubar) || recipe.has(Feature::MeridianDock);
+    let meridian_hidpi = recipe.has(Feature::MeridianMenubar)
+        || recipe.has(Feature::MeridianDock)
+        || recipe.has(Feature::Win10Taskbar);
     installed_apps::BUILTIN_SETTINGS_ENTRY.store(
         meridian_hidpi || recipe.has(Feature::DialogsXpSession),
         std::sync::atomic::Ordering::Relaxed,
@@ -1034,7 +1036,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     // so a click on empty desktop is a real event (rubber band, desktop menu).
     // It is created BEFORE the icons so they stack above it.
     let mut desktop_canvases = Vec::new();
-    if recipe.has(Feature::DesktopXpIcons) || recipe.has(Feature::MeridianDesktop) {
+    if recipe.has(Feature::DesktopXpIcons)
+        || recipe.has(Feature::MeridianDesktop)
+        || recipe.has(Feature::Win10Taskbar)
+    {
         desktop_canvases.push(new_desktop_canvas(
             &layer_shell,
             &compositor,
@@ -1058,7 +1063,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
     let meridian_icon_prefs = if (recipe.has(Feature::MeridianDesktop)
-        || recipe.has(Feature::DesktopXpIcons))
+        || recipe.has(Feature::DesktopXpIcons)
+        || recipe.has(Feature::Win10Taskbar))
         && full_session
     {
         meridian_desktop_icons::load()
@@ -1593,6 +1599,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     if app.recipe.has(Feature::DialogsXpSession)
         || app.recipe.has(Feature::MeridianDock)
         || app.recipe.has(Feature::MeridianMenubar)
+        || app.recipe.has(Feature::Win10Taskbar)
     {
         let attach_listener = |handle: &LoopHandle<'static, RicePlate>,
                                listener: &luna_desktop_ipc::Listener,
@@ -9483,6 +9490,7 @@ impl RicePlate {
             if self.recipe.has(Feature::MeridianMenubar)
                 || self.recipe.has(Feature::MeridianDock)
                 || self.recipe.has(Feature::DialogsXpSession)
+                || self.recipe.has(Feature::Win10Taskbar)
             {
                 match request {
                     luna_desktop_ipc::Request::AppSwitcher => self.open_or_step_app_switcher(qh),
@@ -9510,7 +9518,10 @@ impl RicePlate {
                 | luna_desktop_ipc::Request::Finder
                 | luna_desktop_ipc::Request::NotifCenter
         ) {
-            if self.recipe.has(Feature::MeridianMenubar) || self.recipe.has(Feature::MeridianDock) {
+            if self.recipe.has(Feature::MeridianMenubar)
+                || self.recipe.has(Feature::MeridianDock)
+                || self.recipe.has(Feature::Win10Taskbar)
+            {
                 use luna_desktop_ipc::Request as Req;
                 match request {
                     Req::AppSwitcher => self.open_or_step_app_switcher(qh),

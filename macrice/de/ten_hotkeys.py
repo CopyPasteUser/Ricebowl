@@ -3,34 +3,37 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-WIN10_KEYBINDS: tuple[tuple[str, str, str], ...] = (
-    ("Super_L", "Execute", "ricebowl de panel-ipc --action start-menu"),
-    ("W-s", "Execute", "ricebowl de panel-ipc --action search"),
-    ("W-e", "Execute", "ricefield"),
-    ("W-i", "Execute", "ricebowl de settings"),
-    ("W-a", "Execute", "ricebowl de panel-ipc --action action-center"),
-    ("W-l", "Execute", "ricebowl de lock"),
-    ("W-d", "ToggleShowDesktop", ""),
-    ("W-Tab", "Execute", "ricebowl de panel-ipc --action task-view"),
-    ("A-Tab", "Execute", "ricebowl de panel-ipc --action app-switcher"),
-    ("A-S-Tab", "Execute", "ricebowl de panel-ipc --action app-switcher-back"),
-    ("W-Left", "SnapToEdge", "left"),
-    ("W-Right", "SnapToEdge", "right"),
-    ("W-Up", "SnapToEdge", "up"),
-    ("W-Down", "SnapToEdge", "down"),
-    ("W-S-s", "Execute", "ricebowl de screenshot --shot-ui"),
-    ("W-v", "Execute", "ricebowl de clip --clip-op gui"),
-    ("W-period", "Execute", "ricebowl de emoji"),
+WIN10_KEYBINDS: tuple[tuple[str, str, str, bool], ...] = (
+    ("Super_L", "Execute", "riceplate-native --desktop-command start-menu", True),
+    ("W-s", "Execute", "riceplate-native --desktop-command spotlight", False),
+    ("W-e", "Execute", "riceplate-native --desktop-command finder", False),
+    ("W-i", "Execute", "ricebowl de settings", False),
+    ("W-a", "Execute", "riceplate-native --desktop-command notif-center", False),
+    ("W-l", "Execute", "ricebowl de lock", False),
+    ("W-d", "Execute", "riceplate-native --desktop-command show-desktop", False),
+    ("W-Tab", "Execute", "riceplate-native --desktop-command mission-control", False),
+    ("A-Tab", "Execute", "riceplate-native --desktop-command app-switcher-alt", False),
+    ("A-S-Tab", "Execute", "riceplate-native --desktop-command app-switcher-alt-back", False),
+    ("W-Left", "SnapToEdge", "left", False),
+    ("W-Right", "SnapToEdge", "right", False),
+    ("W-Up", "SnapToEdge", "up", False),
+    ("W-Down", "SnapToEdge", "down", False),
+    ("W-S-s", "Execute", "ricebowl de screenshot --shot-ui", False),
+    ("W-v", "Execute", "ricebowl de clip --clip-op gui", False),
+    ("W-period", "Execute", "ricebowl de emoji", False),
 )
 
 
 def apply_win10_keybinds(keyboard: ET.Element) -> None:
     """Attach Windows 10 keybinds to a labwc <keyboard> element."""
     existing = {kb.get("key") for kb in keyboard.findall("keybind")}
-    for key, action_name, command in WIN10_KEYBINDS:
+    for key, action_name, command, on_release in WIN10_KEYBINDS:
         if key in existing:
             continue
-        kb = ET.SubElement(keyboard, "keybind", key=key)
+        attrs = {"key": key}
+        if on_release:
+            attrs["onRelease"] = "yes"
+        kb = ET.SubElement(keyboard, "keybind", **attrs)
         action = ET.SubElement(kb, "action", name=action_name)
         if action_name == "Execute":
             ET.SubElement(action, "command").text = command

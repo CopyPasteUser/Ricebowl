@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=RiceBowl Windows 10
+Description=Minimal dark boot splash with 4-tile RiceBowl mark and orbiting dots
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/ricebowl-win10
+ScriptFile=/usr/share/plymouth/themes/ricebowl-win10/ricebowl-win10.script
