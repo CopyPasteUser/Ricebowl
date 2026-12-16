@@ -24,6 +24,8 @@ CONTROL_PANEL_SOURCES = (
     "macrice/de/touch_settings.py",
     "macrice/de/luna_control_panel.py",
     "macrice/de/meridian_settings.py",
+    "macrice/de/ten_settings.py",
+    "macrice/de/ten_settings_view.py",
     # The service layers whose messages and state words the pages show (6 Dec 2026).
     "macrice/de/settings_backend.py",
     "macrice/de/energy_policy.py",

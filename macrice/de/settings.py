@@ -25,7 +25,7 @@ from . import touch_settings
 from . import audio_devices, clip, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ui_catalog, desktop_shortcuts, renderer_prefs, luna_quick_launch
+from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, luna_quick_launch
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -548,7 +548,12 @@ def recipes_default_luna(environ) -> str | None:
     return None
 
 
-class RiceSpiceWindow:
+class RiceSpiceWindow(ten_settings_view.Win10SettingsView):
+    @property
+    def cards(self) -> bool:
+        """Views built from cards and rows (Meridian, Windows 10), not the plain column."""
+        return getattr(self, "meridian", False) or getattr(self, "win10", False)
+
     def __init__(self, Gtk, Gdk, GLib, *, page: str = "network",
                  luna: bool = False, meridian: bool = False, win10: bool = False):
         if sum((bool(luna), bool(meridian), bool(win10))) > 1:
@@ -562,6 +567,7 @@ class RiceSpiceWindow:
             page = meridian_settings.resolve_page(page)
         elif win10:
             self.sections = ten_settings.WIN10_SECTIONS
+            page = ten_settings.resolve_page(page)
         else:
             self.sections = LUNA_SECTIONS if luna else SECTIONS
         valid_pages = {section[0] for section in self.sections}
@@ -607,16 +613,20 @@ class RiceSpiceWindow:
 
         win_title = (
             _("Control Panel") if luna
-            else (_("System Settings") if meridian else "RiceSpice · System settings")
+            else (_("System Settings") if meridian
+                  else (_("Settings") if win10 else "RiceSpice · System settings"))
         )
         GLib.set_prgname("ricebowl-settings")
         self.window = Gtk.Window(title=win_title)
         self.window.set_icon_name("ricebowl-settings")
-        self.window.set_default_size(960 if luna else (920 if meridian else 810), 660 if (luna or meridian) else 580)
+        self.window.set_default_size(960 if luna else (920 if meridian else (1000 if win10 else 810)),
+                                     660 if (luna or meridian or win10) else 580)
         self.window.set_size_request(580 if luna else 570, 450 if luna else 400)
         self.window.get_style_context().add_class("ricespice-window")
         if luna:
             self.window.get_style_context().add_class("ricespice-luna")
+        if meridian:
+            self.window.get_style_context().add_class("ricespice-meridian")
         if win10:
             self.window.get_style_context().add_class("ricespice-win10")
         self.window.connect("destroy", self._close)
@@ -724,10 +734,6 @@ class RiceSpiceWindow:
         elif meridian:
             self.search_entry = Gtk.SearchEntry()
             self.search_entry.set_placeholder_text(_("Search"))
-        elif win10:
-            home_btn = Gtk.Button(label=_("← Home"))
-            home_btn.connect("clicked", lambda _b: self.show_page("home"))
-            navigation.pack_start(home_btn, False, False, 4)
             self.search_entry.get_style_context().add_class("meridian-search")
             self.search_entry.get_accessible().set_name("Search System Settings")
             self.search_entry.connect("changed", self._meridian_search_changed)
@@ -751,6 +757,8 @@ class RiceSpiceWindow:
             p_text.pack_start(p_sub, False, False, 0)
             prof.pack_start(p_text, True, True, 0)
             navigation.pack_start(prof, False, False, 0)
+        elif win10:
+            self._win10_build_nav_header(navigation)
         else:
             brand = Gtk.Label(label="RiceSpice")
             brand.set_xalign(0)
@@ -792,6 +800,8 @@ class RiceSpiceWindow:
                 lbl = Gtk.Label(label=title, xalign=0)
                 row_box.pack_start(lbl, True, True, 0)
                 button.add(row_box)
+            elif win10:
+                button = self._win10_nav_button(key, title)
             else:
                 button = Gtk.ToggleButton(label=title)
                 button.get_child().set_xalign(0)
@@ -847,13 +857,18 @@ class RiceSpiceWindow:
             self._meridian_viewport = viewport
         if luna:
             self.window.connect("size-allocate", self._luna_size_allocate)
-        if page == "home" and (luna or meridian):
+        if win10:
+            self._win10_nav_scroll = nav_scroll
+            viewport.connect("size-allocate", self._win10_fit_content)
+        if page == "home" and (luna or meridian or win10):
             self.show_home()
         else:
             self.show_page(page)
         self.window.show_all()
         if meridian:
             nav_scroll.hide()
+        if win10:
+            self._win10_sync_nav(self.page)
         ui_catalog.translate_widget_tree(self.window, Gtk)
         if luna:
             self._luna_wrap_view_switch()
@@ -866,8 +881,10 @@ class RiceSpiceWindow:
         """
         if getattr(self, "meridian", False):
             name = meridian_settings.resolve_page(name)
+        elif getattr(self, "win10", False):
+            name = ten_settings.resolve_page(name)
         valid = {section[0] for section in self.sections} | (
-            {"home"} if (self.luna or getattr(self, "meridian", False)) else set())
+            {"home"} if (self.luna or self.cards) else set())
         shown = False
         if not self.closed and name in valid:
             if name == "home":
@@ -1012,7 +1029,7 @@ class RiceSpiceWindow:
                 self._luna_sheet_marks[row] = sheet
         else:
             target = parent or self.content
-            if (self.meridian and isinstance(target, self.Gtk.Box)
+            if (self.cards and isinstance(target, self.Gtk.Box)
                     and target.get_orientation() == self.Gtk.Orientation.VERTICAL):
                 button.set_halign(self.Gtk.Align.START)
             target.pack_start(button, False, False, 0)
@@ -1034,7 +1051,7 @@ class RiceSpiceWindow:
         if self.luna:
             for child in self.content.get_children():
                 self._luna_fit_control(child)
-        if self.meridian:
+        if self.cards:
             # A bare action button in a narrow pane keeps its natural width (Big Sur), it is
             # not stretched into a full-width bar.
             self._meridian_regroup()
@@ -1842,7 +1859,7 @@ class RiceSpiceWindow:
         if self.meridian:
             self._meridian_home()
             return
-        if self.win10 and name == "home":
+        if self.win10:
             self._win10_home()
             return
         if not self.luna:
@@ -1918,11 +1935,15 @@ class RiceSpiceWindow:
             self.window.set_title(_(sheet["title"] if sheet else title))
         if self.meridian:
             self._meridian_pane_header(name, title, description)
+        elif self.win10:
+            self._win10_page_header(name, title)
         else:
             self._text(title, css="ricespice-title")
             self._text(description, css="ricespice-desc")
         self._luna_sheet_begin(name)
-        if name in ("network", "wifi"):
+        if self.win10 and name in ten_settings.WIN10_OWN_PAGES:
+            self._win10_own_page(name)
+        elif name in ("network", "wifi"):
             self._network(rescan=rescan)
         elif name in ("audio", "sound"):
             self._audio()
@@ -1930,11 +1951,11 @@ class RiceSpiceWindow:
             self._notifications()
         elif name == "focus":
             self._meridian_focus()
-        elif name == "bluetooth" and self.meridian:
+        elif name == "bluetooth" and self.cards:
             self._meridian_bluetooth()
         elif name == "bluetooth":
             self._bluetooth()
-        elif name == "battery" and self.meridian:
+        elif name == "battery" and self.cards:
             self._meridian_battery()
         elif name in ("power", "battery"):
             self._power()
@@ -1956,20 +1977,20 @@ class RiceSpiceWindow:
             if self.meridian:
                 self._meridian_clock_format()
             self._region()
-        elif name == "fingerprint" and self.meridian:
+        elif name == "fingerprint" and self.cards:
             self._meridian_fingerprint()
-        elif name == "users" and self.meridian:
+        elif name == "users" and self.cards:
             self._meridian_users()
         elif name == "users":
             self._users()
         elif name == "updates":
             self._updates()
-        elif name == "printers" and self.meridian:
+        elif name == "printers" and self.cards:
             self._meridian_printers()
         elif name == "printers":
             self._printers()
         elif name == "defaults":
-            if self.meridian:
+            if self.cards:
                 self._meridian_defaults()
             else:
                 self._defaults()
@@ -2217,7 +2238,7 @@ class RiceSpiceWindow:
     def _network(self, *, rescan: bool = False):
         if self.luna:
             self._text("Wi-Fi radio", css="ricespice-section")
-        if not self.meridian:
+        if not self.cards:
             self._text("Turning Wi-Fi off can disconnect an active network session.",
                        css="ricespice-note")
         self._button("Refresh visible networks", lambda: self.show_page("network", rescan=True),
@@ -2233,7 +2254,7 @@ class RiceSpiceWindow:
             else:
                 enabled = snapshot["enabled"]
                 self._state("Wi-Fi radio: enabled" if enabled else "Wi-Fi radio: disabled")
-                if self.meridian:
+                if self.cards:
                     radio_card = self._meridian_card()
                     radio_switch = self.Gtk.Switch()
                     radio_switch.set_active(enabled)
@@ -2257,7 +2278,7 @@ class RiceSpiceWindow:
                                      lambda _result: self.show_page("network")), primary=True)
                 networks = snapshot["networks"]
             net_card = None
-            if self.meridian:
+            if self.cards:
                 net_card = self._meridian_card("Visible networks")
             else:
                 self._text("Visible networks", css="ricespice-section")
@@ -2348,7 +2369,7 @@ class RiceSpiceWindow:
                     if ctl is not None:
                         password_button.set_label(_("Password…"))
 
-            if self.meridian:
+            if self.cards:
                 enterprise = self._meridian_card("Enterprise Wi-Fi and VPN enrollment")
                 add_button = self._button("Add enterprise Wi-Fi profile…",
                                           self._new_enterprise_wifi, parent=enterprise)
@@ -2546,7 +2567,7 @@ class RiceSpiceWindow:
             self._state("Current audio and media state")
             tabs: dict[str, object] = {}
             page_box = self.content
-            if self.meridian:
+            if self.cards:
                 tabs = self._audio_tabs()
             else:
                 self._text("Playback and recording devices", css="ricespice-section")
@@ -2585,7 +2606,7 @@ class RiceSpiceWindow:
                             lambda: audio_devices.set_default(kind, name, expected_current=before),
                             lambda _result: self.show_page("audio"))
 
-                    if self.meridian:
+                    if self.cards:
                         # Big Sur: choosing a device makes it the default at once.
                         combo.connect("changed", lambda _c, run=apply: run())
                     else:
@@ -2624,7 +2645,7 @@ class RiceSpiceWindow:
                                 kind, not before, expected=before),
                             lambda _result: self.show_page("audio"))
 
-                    if self.meridian:
+                    if self.cards:
                         # Big Sur: the slider applies when it is let go (or a key is released).
                         scale.connect("button-release-event",
                                       lambda *_a, run=apply_level: run() or False)
@@ -2838,7 +2859,7 @@ class RiceSpiceWindow:
                                                               expected=before),
                     lambda _result: self.show_page("audio"))
 
-            if self.meridian:
+            if self.cards:
                 scale.connect("button-release-event", lambda *_a: apply_balance() or False)
                 scale.connect("key-release-event", lambda *_a: apply_balance() or False)
             else:
@@ -2860,7 +2881,7 @@ class RiceSpiceWindow:
                 present_balance(info)
             finally:
                 self.content = previous
-            if self.meridian:
+            if self.cards:
                 self._meridian_rowify(holder)
             holder.show_all()
 
@@ -3179,7 +3200,7 @@ class RiceSpiceWindow:
                 return saved
 
             self._background(save_and_reload,
-                             lambda _saved: self.show_page("battery" if self.meridian else "power"))
+                             lambda _saved: self.show_page("battery" if self.cards else "power"))
 
         commit = self._button("Save & apply power options", apply, primary=True,
                               sheet="footer")
@@ -4586,12 +4607,12 @@ class RiceSpiceWindow:
 
                 self._button("Try settings on " + output.name, try_change, primary=True)
 
-            if self.meridian:
+            if self.cards:
                 self._meridian_night_shift()
             else:
                 self._text("Night Light", css="ricespice-section")
             nl = daily_tools.night_light_status()
-            if self.meridian:
+            if self.cards:
                 pass
             elif not nl["available"]:
                 self._text("Install wlsunset or gammastep to enable Night Light.",
@@ -5420,41 +5441,6 @@ class RiceSpiceWindow:
         )
 
     def _appearance(self):
-        if self.win10:
-            self._text("Windows 10 Personalization", css="ricespice-section")
-            wprefs = ten_settings.load_win10_prefs()
-            for key, label in (
-                ("dark_mode", "Dark mode"),
-                ("search_bar_mode", "Wide search box on taskbar"),
-                ("taskbar_labels", "Show window labels on taskbar"),
-                ("titlebar_accent", "Show accent color on title bars"),
-            ):
-                row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
-                row.pack_start(self.Gtk.Label(label=_(label), xalign=0), True, True, 0)
-                sw = self.Gtk.Switch()
-                sw.set_active(bool(wprefs.get(key, False)))
-                sw.connect(
-                    "notify::active",
-                    lambda w, _p, k=key: (
-                        ten_settings.save_win10_prefs({k: bool(w.get_active())}),
-                        self._reload_win10_css(),
-                    ),
-                )
-                row.pack_end(sw, False, False, 0)
-                self.content.pack_start(row, False, False, 2)
-            self._text("Accent color", css="ricespice-note")
-            acc_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
-            for name, hx in ten_settings.WIN10_ACCENTS:
-                b = self.Gtk.Button(label=_(name))
-                b.connect(
-                    "clicked",
-                    lambda _w, c=hx: (
-                        ten_settings.save_win10_prefs({"accent": c}),
-                        self._reload_win10_css(),
-                    ),
-                )
-                acc_row.pack_start(b, False, False, 0)
-            self.content.pack_start(acc_row, False, False, 4)
         self._text("Choose a desktop rice to switch immediately (live) or save for your next login.",
                    css="ricespice-note")
 
@@ -5903,71 +5889,6 @@ class RiceSpiceWindow:
         button.connect("clicked", lambda _b, name=key: self.show_page(name))
         return button
 
-    def _reload_win10_css(self) -> None:
-        provider = getattr(self, "_win10_provider", None)
-        if provider is not None:
-            provider.load_from_data(CSS + b"\n" + ten_settings.win10_css().encode("utf-8"))
-
-    def _rebuild_win10_home(self, query: str) -> None:
-        for child in list(self.content.get_children()):
-            self.content.remove(child)
-        self._win10_home(query)
-        self.content.show_all()
-
-    def _win10_home(self, query: str = "") -> None:
-        title = self.Gtk.Label(label=_("Windows Settings"), xalign=0.5)
-        title.get_style_context().add_class("win10-home-title")
-        self.content.pack_start(title, False, False, 8)
-        search = self.Gtk.SearchEntry()
-        search.set_placeholder_text(_("Find a setting"))
-        search.set_text(query)
-        search.connect("search-changed", lambda w: self._rebuild_win10_home(w.get_text()))
-        self.content.pack_start(search, False, False, 6)
-        flow = self.Gtk.FlowBox()
-        flow.set_max_children_per_line(3)
-        flow.set_min_children_per_line(2)
-        flow.set_selection_mode(self.Gtk.SelectionMode.NONE)
-        flow.set_homogeneous(True)
-        flow.set_column_spacing(12)
-        flow.set_row_spacing(12)
-        q = query.strip().lower()
-        for cat in ten_settings.WIN10_CATEGORIES:
-            if q and q not in _(cat.title).lower() and q not in _(cat.subtitle).lower():
-                continue
-            btn = self.Gtk.Button()
-            btn.get_style_context().add_class("win10-home-tile")
-            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=10)
-            icon = self.Gtk.Image.new_from_icon_name(cat.icon_name, self.Gtk.IconSize.DND)
-            row.pack_start(icon, False, False, 0)
-            col = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=2)
-            lbl = self.Gtk.Label(label=_(cat.title), xalign=0)
-            sub = self.Gtk.Label(label=_(cat.subtitle), xalign=0)
-            sub.get_style_context().add_class("win10-tile-sub")
-            sub.set_line_wrap(True)
-            col.pack_start(lbl, False, False, 0)
-            col.pack_start(sub, False, False, 0)
-            row.pack_start(col, True, True, 0)
-            btn.add(row)
-            btn.connect("clicked", lambda _b, sec=cat.target_section: self.show_page(sec))
-            flow.add(btn)
-        self.content.pack_start(flow, False, False, 8)
-        live_status = live_rice_status()
-        if live_status is not None:
-            active_live = live_status.get("active")
-            bar = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
-            for tok, lbl in (("meridian", "Meridian"), ("xp-luna-columns", "XP Luna")):
-                if tok != active_live:
-                    b = self.Gtk.Button(label=_(f"Switch live to {lbl}"))
-                    b.connect(
-                        "clicked",
-                        lambda _btn, t=tok, act=active_live: self._background(
-                            lambda: switch_rice_live(t, expected_active=act),
-                            lambda _res, target=t: self._reopen_settings_for_live_rice(target),
-                        ),
-                    )
-                    bar.pack_start(b, False, False, 0)
-            self.content.pack_start(bar, False, False, 8)
-
     def _meridian_home(self, matches=None) -> None:
         """Show All grid (or the search results when ``matches`` is given)."""
         Gtk = self.Gtk
@@ -6383,6 +6304,8 @@ class RiceSpiceWindow:
         self._button("Apply Night Shift", apply_night_shift, parent=card)
 
     def _meridian_defaults(self) -> None:
+        from gi.repository import Pango
+
         card = self._meridian_card("Default applications")
         search = self.Gtk.Entry()
         search.set_placeholder_text("Filter programs...")
@@ -6414,6 +6337,10 @@ class RiceSpiceWindow:
                 combo.get_accessible().set_name(row["label"])
                 populate(combo, row["candidates"], row["current"], search.get_text())
                 role_combos.append((combo, row["candidates"], row["current"]))
+                # Long program names must not push the row out of the page.
+                for cell in combo.get_cells():
+                    cell.set_property("ellipsize", Pango.EllipsizeMode.END)
+                    cell.set_property("width-chars", 24)
                 box.pack_start(combo, False, False, 0)
 
                 def apply(_b, row=row, combo=combo):
@@ -6427,8 +6354,7 @@ class RiceSpiceWindow:
                         lambda name: (self._state(f"{row['label']} set to {name}"),
                                       self.show_page("defaults")))
 
-                btn = self._button("Apply", apply, primary=True)
-                box.pack_start(btn, False, False, 0)
+                self._button("Apply", apply, primary=True, parent=box)
                 self._meridian_row(
                     card, row["label"], box,
                     subtitle="Current: " + (row["current_name"] or "not set"))
@@ -6812,7 +6738,8 @@ class RiceSpiceWindow:
             card,
             "Lock Screen",
             btn_box,
-            subtitle="Meridian uses swaylock (ext-session-lock) with a blurred wallpaper and centred avatar.",
+            subtitle=("Locks with the Windows 10 lock screen of this rice." if self.win10 else
+                      "Meridian uses swaylock (ext-session-lock) with a blurred wallpaper and centred avatar."),
         )
         self._show_content()
 
@@ -6968,11 +6895,14 @@ class RiceSpiceWindow:
 
 
 def launch(*, page: str = "network", luna: bool = False, meridian: bool = False, win10: bool = False) -> None:
-    if luna and meridian:
-        raise backend.SettingsError("Choose either Luna or Meridian settings view")
+    if sum((bool(luna), bool(meridian), bool(win10))) > 1:
+        raise backend.SettingsError("Choose either Luna, Meridian, or Windows 10 settings view")
     if meridian:
         page = meridian_settings.resolve_page(page)
         valid_pages = {section[0] for section in meridian_settings.MERIDIAN_SECTIONS} | {"home"}
+    elif win10:
+        page = ten_settings.resolve_page(page)
+        valid_pages = {section[0] for section in ten_settings.WIN10_SECTIONS} | {"home"}
     else:
         valid_pages = {section[0] for section in (LUNA_SECTIONS if luna else SECTIONS)}
         if luna:

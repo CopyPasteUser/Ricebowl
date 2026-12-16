@@ -225,14 +225,16 @@ pub fn insert_notifications_icon(recipe: &mut crate::recipe::PanelStyle) {
     }
 }
 
-/// Whether a NUL-separated `/proc/<pid>/cmdline` is our Luna settings window
-/// (`... de settings --luna ...`). Zombies and recycled pids have an empty or
+/// Whether a NUL-separated `/proc/<pid>/cmdline` is our settings window in the
+/// layout the shell opens (`... de settings --luna ...`, Meridian, Windows 10). Zombies and recycled pids have an empty or
 /// different command line, so they never block a new window.
 pub fn is_settings_cmdline(raw: &[u8]) -> bool {
     let args: Vec<&[u8]> = raw.split(|&b| b == 0).filter(|a| !a.is_empty()).collect();
     args.windows(2)
         .any(|pair| pair[0] == b"de" && pair[1] == b"settings")
-        && args.contains(&b"--luna".as_slice())
+        && args
+            .iter()
+            .any(|arg| matches!(*arg, b"--luna" | b"--meridian" | b"--win10"))
 }
 
 pub fn pid_is_settings_window(pid: u32) -> bool {
@@ -251,6 +253,7 @@ mod tests {
             b"/usr/bin/python3\0/usr/bin/ricebowl\0de\0settings\0--luna\0--page\0audio\0"
         ));
         assert!(is_settings_cmdline(b"ricebowl\0de\0settings\0--luna\0"));
+        assert!(is_settings_cmdline(b"ricebowl\0de\0settings\0--win10\0"));
         assert!(!is_settings_cmdline(b""));
         assert!(!is_settings_cmdline(b"ricebowl\0de\0settings\0"));
         assert!(!is_settings_cmdline(b"sleep\0--luna\0"));

@@ -18465,6 +18465,8 @@ impl RicePlate {
         let mut command = Command::new(ricebowl_cli_program());
         if self.recipe.has(Feature::MeridianMenubar) || self.recipe.has(Feature::MeridianDock) {
             command.args(["de", "settings", "--meridian"]);
+        } else if self.recipe.has(Feature::Win10Taskbar) {
+            command.args(["de", "settings", "--win10"]);
         } else {
             command.args(["de", "settings", "--luna"]);
         }

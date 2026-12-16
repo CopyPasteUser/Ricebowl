@@ -23,6 +23,36 @@ WIN10_KEYBINDS: tuple[tuple[str, str, str, bool], ...] = (
     ("W-period", "Execute", "ricebowl de emoji", False),
 )
 
+_LABELS = {
+    "start-menu": "Open Start",
+    "spotlight": "Search apps and files",
+    "finder": "Open the file manager",
+    "settings": "Open Settings",
+    "notif-center": "Open the Action Center",
+    "lock": "Lock the screen",
+    "show-desktop": "Show the desktop",
+    "mission-control": "Open Task View",
+    "app-switcher-alt": "Switch windows",
+    "app-switcher-alt-back": "Switch windows backwards",
+    "left": "Snap the window left",
+    "right": "Snap the window right",
+    "up": "Snap the window up",
+    "down": "Snap the window down",
+    "--shot-ui": "Take a screenshot",
+    "gui": "Open clipboard history",
+    "emoji": "Open the emoji picker",
+}
+_KEY_NAMES = {"W": "Win", "A": "Alt", "S": "Shift", "C": "Ctrl", "Super_L": "Win",
+              "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "period": "."}
+
+
+def shortcut_list() -> list[tuple[str, str]]:
+    """(label, readable keys) of every Windows 10 keybind, for the settings page."""
+    return [(_LABELS[command.split()[-1]],
+             " + ".join(_KEY_NAMES.get(part, part.upper() if len(part) == 1 else part)
+                        for part in key.split("-")))
+            for key, _action, command, _release in WIN10_KEYBINDS]
+
 
 def apply_win10_keybinds(keyboard: ET.Element) -> None:
     """Attach Windows 10 keybinds to a labwc <keyboard> element."""

@@ -121,12 +121,15 @@ def parser() -> argparse.ArgumentParser:
                     "displays", "input", "accessibility", "timezone", "power",
                     "appearance", "taskbar", "region", "users", "updates", "printers",
                     "help", "wifi", "sound", "focus", "wallpaper", "battery",
-                    "lockscreen", "fingerprint", "keyboard", "trackpad", "dock", "about", "home"),
+                    "lockscreen", "fingerprint", "keyboard", "trackpad", "dock", "about", "colors",
+                    "defaults", "home"),
                     help="Open one real RiceSpice settings page")
     de.add_argument("--luna", action="store_true",
                     help="Use XP Luna Control Panel chrome (de settings only)")
     de.add_argument("--meridian", action="store_true",
                     help="Use Meridian System Settings sidebar view (de settings only)")
+    de.add_argument("--win10", action="store_true",
+                    help="Use the Windows 10 settings layout (de settings only)")
     de.add_argument("--compare", help="Base recipe ID or owner-private absolute path for read-only de review")
     de.add_argument("--reference", type=Path, help="Reference PNG for de visual-compare")
     de.add_argument("--actual", type=Path, help="Real Wayland PNG capture for de visual-compare")
@@ -257,8 +260,8 @@ def main(argv: list[str] | None = None) -> int:
             from .riceware_cli import run as run_riceware
             return run_riceware(args)
         if args.command == "de":
-            if args.action != "settings" and (args.page is not None or args.luna or args.meridian):
-                raise ValueError("--page, --luna and --meridian only apply to de settings")
+            if args.action != "settings" and (args.page is not None or args.luna or args.meridian or args.win10):
+                raise ValueError("--page, --luna, --meridian and --win10 only apply to de settings")
             if args.action != "drive-eject" and args.drive_path is not None:
                 raise ValueError("--drive-path only applies to de drive-eject")
             if args.action != "support-bundle" and args.out is not None:
@@ -508,11 +511,11 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             if args.action == "settings":
                 if args.json or args.nested or args.recipe or args.panel != "waybar":
-                    raise ValueError("de settings accepts only --page, --luna and --meridian")
-                if args.luna and args.meridian:
-                    raise ValueError("--luna and --meridian cannot be combined")
+                    raise ValueError("de settings accepts only --page, --luna, --meridian and --win10")
+                if sum((args.luna, args.meridian, args.win10)) > 1:
+                    raise ValueError("--luna, --meridian and --win10 cannot be combined")
                 from .de.settings import launch
-                if args.page is None and not args.luna and not args.meridian:
+                if args.page is None and not (args.luna or args.meridian or args.win10):
                     active_rice = ""
                     try:
                         from .de import live
@@ -533,6 +536,8 @@ def main(argv: list[str] | None = None) -> int:
                         launch()  # Keep the stable generic RiceSpice entrypoint contract.
                 elif args.meridian:
                     launch(page=args.page or "home", meridian=True)
+                elif args.win10:
+                    launch(page=args.page or "home", win10=True)
                 else:
                     launch(page=args.page or ("home" if args.luna else "network"), luna=args.luna)
                 return 0

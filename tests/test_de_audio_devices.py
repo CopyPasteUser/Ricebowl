@@ -281,6 +281,7 @@ class AudioDeviceTests(unittest.TestCase):
         panel._show_content = lambda: None
         panel._background = lambda work, done: done(work())
         panel.meridian = False
+        panel.cards = False
         panel.content = object()
         panel.Gtk = SimpleNamespace()
         panel.show_page = lambda _page: None
@@ -326,6 +327,7 @@ class AudioDeviceTests(unittest.TestCase):
         panel._show_content = lambda: None
         panel._background = lambda work, done: done(work())
         panel.meridian = False
+        panel.cards = False
         panel.content = object()
         panel.Gtk = SimpleNamespace(ComboBoxText=Combo)
         panel.content = SimpleNamespace(pack_start=lambda *_args: None)

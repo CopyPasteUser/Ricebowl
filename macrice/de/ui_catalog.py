@@ -23,6 +23,7 @@ import re
 from collections.abc import Mapping
 
 _SAME = frozenset({
+    "Apps", "Magenta", "Gold",
     "Downloads",
     "Bluetooth", "Finder", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
@@ -43,13 +44,178 @@ GERMAN: dict[str, str] = {
     "Power Options Properties": "Eigenschaften von Energieoptionen",
     "Settings": "Einstellungen",
     "Windows Settings": "Windows-Einstellungen",
-    "Windows 10 Personalization": "Windows-10-Personalisierung",
     "Dark mode": "Dunkelmodus",
-    "Wide search box on taskbar": "Breites Suchfeld in der Taskleiste",
-    "Show window labels on taskbar": "Fenstertitel in der Taskleiste anzeigen",
-    "Show accent color on title bars": "Akzentfarbe auf Titelleisten anzeigen",
-    "← Home": "← Startseite",
     "Find a setting": "Einstellung suchen",
+    "GPU mode enables smooth animations, Nvidia & Steam/Wine. Low-RAM saves ~40-60 MB RAM. Applies on next login.":
+        "Der GPU-Modus bietet flüssige Animationen, Nvidia und Steam/Wine. Der RAM-Sparmodus spart etwa "
+        "40-60 MB. Gilt ab der nächsten Anmeldung.",
+    "Could not save the setting: {}": "Einstellung konnte nicht gespeichert werden: {}",
+    "Displays, scaling, night light and arrangement":
+        "Bildschirme, Skalierung, Nachtlicht und Anordnung",
+    "Output, input and volume":
+        "Ausgabe, Eingabe und Lautstärke",
+    "Notifications & actions":
+        "Benachrichtigungen und Aktionen",
+    "Notification service and inbox":
+        "Benachrichtigungsdienst und Posteingang",
+    "Focus assist":
+        "Benachrichtigungsassistent",
+    "Silence notification banners":
+        "Benachrichtigungsbanner stummschalten",
+    "Power & sleep":
+        "Netzbetrieb und Energiesparen",
+    "Battery, screen and sleep timers":
+        "Akku, Bildschirm- und Ruhezeiten",
+    "About":
+        "Info",
+    "Device and system information":
+        "Geräte- und Systeminformationen",
+    "Bluetooth & other devices":
+        "Bluetooth und andere Geräte",
+    "Printers & scanners":
+        "Drucker und Scanner",
+    "Print queues and default printer":
+        "Druckerwarteschlangen und Standarddrucker",
+    "Mouse & touchpad":
+        "Maus und Touchpad",
+    "Layout, repeat and shortcuts":
+        "Layout, Wiederholung und Tastenkürzel",
+    "NetworkManager connections and VPN":
+        "NetworkManager-Verbindungen und VPN",
+    "Background":
+        "Hintergrund",
+    "Desktop picture and desktop icons":
+        "Desktopbild und Desktopsymbole",
+    "Colors":
+        "Farben",
+    "Dark mode and accent color":
+        "Dunkelmodus und Akzentfarbe",
+    "Lockscreen":
+        "Sperrbildschirm",
+    "Lock now and screen timeouts":
+        "Jetzt sperren und Bildschirmzeiten",
+    "Choose the desktop rice":
+        "Desktop-Rice wählen",
+    "Search box and window labels":
+        "Suchfeld und Fenstertitel",
+    "Default apps":
+        "Standard-Apps",
+    "Your info":
+        "Ihre Infos",
+    "Picture, account and startup programs":
+        "Bild, Konto und Autostart-Programme",
+    "Sign-in options":
+        "Anmeldeoptionen",
+    "Clock and time zone":
+        "Uhr und Zeitzone",
+    "Ease of Access":
+        "Erleichterte Bedienung",
+    "System updates":
+        "Systemupdates",
+    "Display, sound, notifications, power":
+        "Anzeige, Sound, Benachrichtigungen, Stromversorgung",
+    "Bluetooth, printers, mouse":
+        "Bluetooth, Drucker, Maus",
+    "Network & Internet":
+        "Netzwerk und Internet",
+    "Wi-Fi, VPN":
+        "WLAN, VPN",
+    "Personalization":
+        "Personalisierung",
+    "Background, lock screen, colors":
+        "Hintergrund, Sperrbildschirm, Farben",
+    "Accounts":
+        "Konten",
+    "Your info, startup, fingerprint":
+        "Ihre Infos, Autostart, Fingerabdruck",
+    "Time & Language":
+        "Zeit und Sprache",
+    "Date, region, keyboard layout":
+        "Datum, Region, Tastaturlayout",
+    "Update & Security":
+        "Update und Sicherheit",
+    "Teal":
+        "Petrol",
+    "Mint":
+        "Minze",
+    "Rust":
+        "Rost",
+    "Rose":
+        "Rosenrot",
+    "Violet":
+        "Veilchen",
+    "Navy":
+        "Marineblau",
+    "Moss":
+        "Moos",
+    "Steel":
+        "Stahl",
+    "Gray":
+        "Grau",
+    "No matching settings.":
+        "Keine passende Einstellung gefunden.",
+    "Choose your color":
+        "Farbe auswählen",
+    "Custom color":
+        "Benutzerdefinierte Farbe",
+    "selected":
+        "ausgewählt",
+    "Show the search box":
+        "Suchfeld anzeigen",
+    "When off, the taskbar shows a search icon.":
+        "Wenn ausgeschaltet, zeigt die Taskleiste ein Suchsymbol.",
+    "Show labels on taskbar buttons":
+        "Beschriftungen auf Taskleistenschaltflächen anzeigen",
+    "When off, open windows are shown as icons only.":
+        "Wenn ausgeschaltet, erscheinen offene Fenster nur als Symbol.",
+    "Right-click a taskbar button to pin an app to the taskbar or unpin it.":
+        "Mit einem Rechtsklick auf eine Taskleistenschaltfläche lässt sich eine App anheften oder lösen.",
+    "Show accent color on the following surfaces":
+        "Akzentfarbe auf den folgenden Oberflächen anzeigen",
+    "Title bars and window borders":
+        "Titelleisten und Fensterrahmen",
+    "Applies at once to the taskbar, Start, flyouts and this window.":
+        "Gilt sofort für Taskleiste, Startmenü, Flyouts und dieses Fenster.",
+    "Shortcuts of this rice":
+        "Tastenkürzel dieses Rice",
+    "These shortcuts belong to the rice and cannot be changed here.":
+        "Diese Kürzel gehören zum Rice und lassen sich hier nicht ändern.",
+    "Layout and key repeat":
+        "Layout und Tastenwiederholung",
+    "Open Start":
+        "Startmenü öffnen",
+    "Search apps and files":
+        "Apps und Dateien suchen",
+    "Open the file manager":
+        "Dateimanager öffnen",
+    "Open Settings":
+        "Einstellungen öffnen",
+    "Open the Action Center":
+        "Info-Center öffnen",
+    "Lock the screen":
+        "Bildschirm sperren",
+    "Show the desktop":
+        "Desktop anzeigen",
+    "Open Task View":
+        "Aktive Anwendungen öffnen",
+    "Switch windows":
+        "Fenster wechseln",
+    "Switch windows backwards":
+        "Fenster rückwärts wechseln",
+    "Snap the window left":
+        "Fenster links andocken",
+    "Snap the window right":
+        "Fenster rechts andocken",
+    "Snap the window up":
+        "Fenster oben andocken",
+    "Snap the window down":
+        "Fenster unten andocken",
+    "Take a screenshot":
+        "Screenshot aufnehmen",
+    "Open the emoji picker":
+        "Emoji-Auswahl öffnen",
+    "Locks with the Windows 10 lock screen of this rice.":
+        "Sperrt mit dem Windows-10-Sperrbildschirm dieses Rice.",
     "Accent color": "Akzentfarbe",
     "Display settings": "Anzeigeeinstellungen",
     "Personalize": "Anpassen",
