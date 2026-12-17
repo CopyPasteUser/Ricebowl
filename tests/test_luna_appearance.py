@@ -20,6 +20,9 @@ FULL = Host(gtk_theme=True, icon_theme=True, tahoma=True, liberation=True,
             cursor="DMZ-White", qt=("qt5", "qt6"), dconf="/usr/bin/dconf")
 NOTHING = Host(gtk_theme=False, icon_theme=False, tahoma=False, liberation=False,
                cursor=None, qt=(), dconf=None)
+# FULL models the free fallback theme; OWN adds the original RiceBowl cursors.
+OWN = dataclasses.replace(FULL, own_cursor=True)
+FALLBACK_MANAGED = set(MANAGED) - {"XCURSOR_PATH"}
 REAL_DCONF = shutil.which("dconf")
 REAL_GSETTINGS = shutil.which("gsettings")
 
@@ -93,7 +96,7 @@ class EnvironmentTests(unittest.TestCase):
 
     def test_luna_sets_every_variable_from_private_files(self):
         values = self.prepare(luna())
-        self.assertEqual(set(values), set(MANAGED))
+        self.assertEqual(set(values), FALLBACK_MANAGED)
         self.assertEqual(values["GTK_THEME"], "RiceHub-Luna")
         self.assertEqual(values["XCURSOR_THEME"], "DMZ-White")
         self.assertEqual(values["XCURSOR_SIZE"], "24")
@@ -127,6 +130,19 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(self.prepare(luna()), values)
         self.assertEqual(tree_digest(self.config), before)
 
+    def test_own_luna_cursors_win_over_the_fallback_theme(self):
+        values = self.prepare(luna(), host=OWN)
+        self.assertEqual(set(values), set(MANAGED))
+        self.assertEqual(values["XCURSOR_THEME"], "RiceBowl-Luna-Cursors")
+        icons = self.config / "share/icons"
+        self.assertTrue(values["XCURSOR_PATH"].startswith(f"{icons}:"))
+        self.assertTrue((icons / "RiceBowl-Luna-Cursors/cursors/left_ptr").is_file())
+        self.assertTrue((icons / "RiceBowl-Luna-Cursors").is_symlink())
+        self.assertIn("cursor-theme='RiceBowl-Luna-Cursors'",
+                      (self.config / "dconf/ricebowl-luna").read_text())
+        rows = {key: detail for key, _status, _label, detail in luna_appearance.checks({}, OWN)}
+        self.assertIn("RiceBowl-Luna-Cursors", rows["luna-cursor"])
+
     def test_absent_tools_set_no_variable_and_report_unstyled(self):
         self.assertEqual(self.prepare(luna(), host=NOTHING), {})
         self.assertFalse((self.config / "fontconfig").exists())
@@ -159,7 +175,7 @@ class EnvironmentTests(unittest.TestCase):
                            "gtk_theme": False}[field]
                 host = dataclasses.replace(FULL, **{field: missing})
                 values = self.prepare(luna(), host=host)
-                self.assertEqual(set(MANAGED) - set(values), dropped)
+                self.assertEqual(FALLBACK_MANAGED - set(values), dropped)
                 if dconf_line:
                     self.assertIn(dconf_line, (self.config / "dconf/ricebowl-luna").read_text())
                 rows = {key: status for key, status, *_ in luna_appearance.checks({}, host)}

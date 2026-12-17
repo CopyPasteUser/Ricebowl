@@ -12,24 +12,25 @@
  },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
-  "total": 1170,
+  "total": 1288,
   "by_category": {
    "boot-splash": 3,
    "component-icon": 4,
-   "cursor-theme": 1,
+   "cursor-theme": 3,
    "dock-theme": 6,
    "documentation-capture": 112,
    "font": 1,
    "font-licence": 1,
    "gtk-theme": 12,
-   "icon": 478,
+   "icon": 575,
    "icon-theme-config": 7,
    "logo-or-mark": 11,
    "preview-image": 6,
-   "recipe-pack": 12,
-   "sound": 10,
+   "recipe-pack": 13,
+   "sound": 11,
    "status-icon": 78,
    "theme-config": 20,
+   "uncategorised": 17,
    "wallpaper": 12,
    "window-chrome": 396
   },
@@ -38,9 +39,9 @@
    "RF10": 118,
    "RF11": 7,
    "RF13": 1,
-   "RF14": 12
+   "RF14": 13
   },
-  "flagged_files": 143
+  "flagged_files": 144
  },
  "flag_catalogue": {
   "RF01": {
@@ -298,9 +299,206 @@
    "first_commit": "e4d7c9fe 2026-11-02"
   },
   {
+   "path": "assets/avatars/avatar-01.png",
+   "sha256": "9e9105f6d93f17d43251c73075f7934db71d6fba092f46ecd413368584cc8a8d",
+   "size": 106022,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-02.png",
+   "sha256": "f261eb669b43b4d0ec5e7678c3d2ae8da639c3dec377bcc8f7389e7ac4983aa4",
+   "size": 88700,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-03.png",
+   "sha256": "b39d7e7bbb193db0f78715b227831cde6a679118d9f46dbc84d2d5d7aa202f9a",
+   "size": 97544,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-04.png",
+   "sha256": "98a72e314107fd9fa3d1e52735a43b526bfd035bc5f0f65afe9e1ef7813f5919",
+   "size": 123996,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-05.png",
+   "sha256": "d04f3237e612302f0d490bb541002f5855d24f062b779b8aa38664925ebc5c60",
+   "size": 104308,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-06.png",
+   "sha256": "57ea8c83dd2155ee02c9f7697f68a0af512bc039dcd817b4687e0d1fac6aafef",
+   "size": 104942,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-07.png",
+   "sha256": "5ab41b842f8538c65f69b78e80ee8965eb84aa9d4bd1ac3faace901638c09e4c",
+   "size": 107239,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-08.png",
+   "sha256": "f93996f8df4faa9fa2abdb080a37a75292c51fe986b7e735e7e19e5dd43265d8",
+   "size": 109376,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-09.png",
+   "sha256": "661ad8ad1616c8fd8de399e978cb161ce49f69ebbdd17d60bbd85baaebd2ad2c",
+   "size": 101340,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-10.png",
+   "sha256": "be1152d6e84bf8f34518f4771ba5125735252a00348bbe3e98e1373dfb1b7a63",
+   "size": 94369,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-11.png",
+   "sha256": "6ec3dfa3efe9af6d1f89d4e4c9fce84208142f7872d04bb703466f8467e0e2b4",
+   "size": 89952,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/avatars/avatar-12.png",
+   "sha256": "a772dd3a45ad9640b370debf2d9ecf88eb176b687bcc6a7a7756f6b779fe8d05",
+   "size": 93888,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ec7f3359 2026-12-15"
+  },
+  {
+   "path": "assets/cursors/RiceBowl-Luna-Cursors/index.theme",
+   "sha256": "8999feb967ca9421e5017369272d1ab12e50381f18c82fc992cb9d6dfd072075",
+   "size": 173,
+   "category": "cursor-theme",
+   "rices": [
+    "xp-luna (Wayland/labwc)"
+   ],
+   "users": [
+    "RICEPACK_SPEC.md",
+    "WINDOWS7.md",
+    "assets/trusted-ricebowl-aero-seven-icons.json",
+    "assets/trusted-ricebowl-chrome-before-fidelity.json",
+    "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
+    "docs/sg4-asset-rights-audit.md",
+    "docs/xp-luna-daily-driver-roadmap.md",
+    "macrice/aero.py",
+    "macrice/asset_upgrade.py",
+    "macrice/de/luna_appearance.py",
+    "macrice/de/meridian_appearance.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_cursors.py (S6, Phase 2T; plain geometry drawn with Pillow, one look per rice; nothing traced from or copied out of any third-party or proprietary cursor set; see PROVENANCE.md next to the theme)",
+   "generated_by": "scripts/gen_rice_cursors.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
    "path": "assets/cursors/RiceBowl-Meridian-Cursors/index.theme",
-   "sha256": "8dc69b089c080d37b6d1c09f9dc5b5460676fd58ef9052b15badb069ebeb3571",
-   "size": 129,
+   "sha256": "4eeca27bec0307614c10fc956e8e00245dab6a95ad6de433b744196777b8f9cc",
+   "size": 173,
    "category": "cursor-theme",
    "rices": [
     "meridian (Wayland/labwc)"
@@ -320,11 +518,40 @@
     "macrice/de/meridian_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
-   "origin": "original, generated in-repo by scripts/gen_meridian_cursors.py (S6; plain geometry drawn with Pillow, white fill/black outline/soft shadow; nothing traced from or copied out of any third-party or proprietary cursor set; see PROVENANCE.md next to the theme)",
-   "generated_by": "scripts/gen_meridian_cursors.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_cursors.py (S6, Phase 2T; plain geometry drawn with Pillow, one look per rice; nothing traced from or copied out of any third-party or proprietary cursor set; see PROVENANCE.md next to the theme)",
+   "generated_by": "scripts/gen_rice_cursors.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
    "first_commit": "2d632e48 2026-12-12"
+  },
+  {
+   "path": "assets/cursors/RiceBowl-Win10-Cursors/index.theme",
+   "sha256": "9b9ffab9a3ca75aed2fac7f89e052507152d82e6d0c2cfc591ecd78d638f2ba9",
+   "size": 169,
+   "category": "cursor-theme",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [
+    "RICEPACK_SPEC.md",
+    "WINDOWS7.md",
+    "assets/trusted-ricebowl-aero-seven-icons.json",
+    "assets/trusted-ricebowl-chrome-before-fidelity.json",
+    "assets/trusted-ricehub-assets.json",
+    "docs/macos-wayland-roadmap.md",
+    "docs/sg4-asset-rights-audit.md",
+    "docs/xp-luna-daily-driver-roadmap.md",
+    "macrice/aero.py",
+    "macrice/asset_upgrade.py",
+    "macrice/de/luna_appearance.py",
+    "macrice/de/meridian_appearance.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_cursors.py (S6, Phase 2T; plain geometry drawn with Pillow, one look per rice; nothing traced from or copied out of any third-party or proprietary cursor set; see PROVENANCE.md next to the theme)",
+   "generated_by": "scripts/gen_rice_cursors.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
   },
   {
    "path": "assets/fonts/LiberationSans-LICENSE.txt",
@@ -490,6 +717,802 @@
    "first_commit": "0588c2e4 2026-11-03"
   },
   {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/app.png",
+   "sha256": "528741c31975ebd551c116378f242d98e937076dd3aa0cf83cc5f882e780b9f3",
+   "size": 4701,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/app.svg",
+   "sha256": "5300e3a753e87cd5b2a0b0cd291d8dd028b54d16b26f49e11acaa829dabf373a",
+   "size": 1544,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/archive.png",
+   "sha256": "bbed46f249fc66bd154bbc88abd986f7f44520310f3786fd40ab798b852e8958",
+   "size": 3594,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/archive.svg",
+   "sha256": "47b9965ff668ebc491a82f2e6a3e6d47e27fb2221321d2880c8013dde9f191ab",
+   "size": 1939,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/audio.png",
+   "sha256": "dc92d7b75ec8856e1fd3838eeab11dde878b3bd52da61757f09feb5724062550",
+   "size": 3803,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/audio.svg",
+   "sha256": "ad7c9ab5152d01738451f5a9a6ea64dcf6935f455bba418bedbb690993c15e53",
+   "size": 1683,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/bin-full.png",
+   "sha256": "e45ee24fc424ebe6c5ca0f63bdf2d1ae235b38c7f08dd1fe3822be75a2f97cc6",
+   "size": 10228,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/bin-full.svg",
+   "sha256": "a97692d354d182a5ce0df35d8840330dab726a8f6dd867aa67d1152cbe3a685f",
+   "size": 2016,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/bin.png",
+   "sha256": "a8a0f685a730e893e76e38da993569a878c7f12eba644ab55342d2472853b33e",
+   "size": 9720,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/bin.svg",
+   "sha256": "02006b30b8dea407c1129b0fad0c5fd25448b3493d29a4626cb1b5871ffb64c3",
+   "size": 1861,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/code.png",
+   "sha256": "800605c6d40ea0b8bb23afd18e8470b58c06354dd5df6191d58488773b2045da",
+   "size": 4243,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/code.svg",
+   "sha256": "8ad52a9f9136c8d9c6e47ef3d1bd527527e487e5af8cd4467b0a83b1da690605",
+   "size": 1590,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/computer.png",
+   "sha256": "237d35806392fdbc555f5caf2d657c52d8ddca3642696017f2a8941377051123",
+   "size": 5345,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/computer.svg",
+   "sha256": "f94b22e7e64e5ae9b756fb790ef99e3ce39e4ddf36893abbeb85ceb73eb7bae5",
+   "size": 1568,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/documents.png",
+   "sha256": "b5269a076d481b10faa9d28322b8b00ad56245ab699bc583cfc02bfe7a611db5",
+   "size": 2675,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/documents.svg",
+   "sha256": "6653c276c0ec93b16c4712c6ff0dafd7ae39891a844c5ee1ce5256ec13a2f4eb",
+   "size": 1519,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/downloads.png",
+   "sha256": "93e513ed1a0ab98e5b4cd1a7d56c3960e59994086b34f0a1818b505f5528ddd1",
+   "size": 3434,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/downloads.svg",
+   "sha256": "77aeee4d148674d5b77216a2bc78b416552ea36a59745179b9e2fbfb88c718ff",
+   "size": 1523,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/drive.png",
+   "sha256": "b9ac3fa6fd45a57ba65f6b6af501ec5988dd21a3b65c8c4855b7e45c96736bad",
+   "size": 2905,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/drive.svg",
+   "sha256": "8c2f5d6dd60dc701101f6a57d1b73117ddd15f79606c8b92131c8801d37b68db",
+   "size": 1422,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/file.png",
+   "sha256": "2b4b2d0f6cdc4d9f3daf2c6d466d8904b7ba59e949179b39c00a9f29c8d999fe",
+   "size": 2497,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/file.svg",
+   "sha256": "37c82b272ebebf71c13aa3eecdfb7f03fa02af855769718f2463340c253d4fa6",
+   "size": 1418,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/folder.png",
+   "sha256": "598f43303e7be2e2a6f3dba5b83e0f4bad9921c10531a984d8819bd1231d7f83",
+   "size": 2395,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [
+    "tests/test_sg6_workflow_policy.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/folder.svg",
+   "sha256": "dd74159abf8fdc305d8c5f93853dcb7dd6d53846eedde225e33d3497afb2972b",
+   "size": 1386,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricebowl-aero-seven-icons.json",
+    "assets/trusted-ricehub-assets.json",
+    "docs/xp-luna-daily-driver-roadmap.md",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py",
+    "tests/test_win7_aero.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/home.png",
+   "sha256": "9d105b49df6e4f26ced0e424dbc984d863d1cd4fb72a84a629cdfa62c497e80c",
+   "size": 3822,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/home.svg",
+   "sha256": "8d67a2265eaed323986b2f425bdbc304154d08b03bab247dcc1ffaa297a56eb8",
+   "size": 1534,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/image.png",
+   "sha256": "4cc16f201899ca6ee802cb9941fb5e37ec6d5c420eb0f482880fbdb9056a3049",
+   "size": 3997,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [
+    "CHANGELOG.md",
+    "macrice/de/creator_contract.py",
+    "tests/test_sg4_pack_preflight.py",
+    "tests/test_wayland_portal_capture.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/image.svg",
+   "sha256": "f7684784a362746ce4d23d90c6a3492df2b3e427712525a245b621177c421859",
+   "size": 1586,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/link.png",
+   "sha256": "b9fc7ea50c4816790c948f3bd9b6e546a3a17e726de44e71b361ea295cb0de8a",
+   "size": 3804,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [
+    "tests/test_creator_reference.py",
+    "tests/test_de_capture.py",
+    "tests/test_de_render.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/link.svg",
+   "sha256": "a52fc897115b4efa2cb977e3ca36c75454f50300f362895519e1d432d3b51a93",
+   "size": 1336,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/music.png",
+   "sha256": "602dd6f2e7aada96fc71ac661c9f0af98e971389c6ff9eb5287cb709d8756b02",
+   "size": 3697,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/music.svg",
+   "sha256": "905dd2420c7dfddc7cf5a54474a174743fdf696ddae022aa6f2dabafd2a49ac0",
+   "size": 1651,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/network.png",
+   "sha256": "48c0e7b6dd0a162056c73099fac394b2fdbd981e895f478a1c362123ade1aa76",
+   "size": 13255,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/network.svg",
+   "sha256": "bcfed2b983b545000fe03255c6f01299f7ca110e3b985c84459d08037fc303f5",
+   "size": 1408,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/pdf.png",
+   "sha256": "20929568462971b8c26ea649b11247b8587b6956e8f0122a1e065021e869379b",
+   "size": 2693,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/pdf.svg",
+   "sha256": "d92d7c283f06d2482148320d506e228b6562fbc2ba4d1a5264d3e7c6bc3fb55e",
+   "size": 1551,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/pictures.png",
+   "sha256": "bb1d774911c11324062e62513bce0ce9037d51e4453edb53839182ba55494794",
+   "size": 3806,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/pictures.svg",
+   "sha256": "fdc4829f8c634b0851300d7dbd2bffdd14ba411ff805500517fbb40717dd353d",
+   "size": 1554,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/sheet.png",
+   "sha256": "36dbe27ebc441974fba038fdb5ab132ddb860d3506584baf750213af8172f90d",
+   "size": 2896,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/sheet.svg",
+   "sha256": "571ff30a028463b691af74aa75aadde86a0104db560390ace113befd8e634d27",
+   "size": 1571,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/slides.png",
+   "sha256": "9427f99f68a2831be239b2e8bf474e714e6586ec5e2404c0db8b31c22bbbbddd",
+   "size": 2716,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/slides.svg",
+   "sha256": "c3d99de25703d7dd51824c14a51247a4b36b4126d5607e95cd22d2092c8bad8c",
+   "size": 1579,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/text.png",
+   "sha256": "ae35e51dc768df0c77206f669524068aa0dafb6d578c03ba9966b06efd1b426a",
+   "size": 3261,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/text.svg",
+   "sha256": "fdc87bda46f7d1901febcf5df028c64a03517cc8c2c0ba340a9958d7d762038c",
+   "size": 1773,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/video.png",
+   "sha256": "13c1c96daa445ab04efed5021763d973eee998abe6fab256c20bc30714e184f7",
+   "size": 3395,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/video.svg",
+   "sha256": "ee545f180b5f3a0049636960fcf01de3df38917b2f159bffe9db183ef31a01b5",
+   "size": 1515,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/writing.png",
+   "sha256": "c4a79c940106a4f958af892de1a567ea9ae2ba000ffabbe2192faea57b444fa1",
+   "size": 2698,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Desktop/writing.svg",
+   "sha256": "32f7553bf33a2eee35e3cb9f231b3de96e27603d286cf2fd8fb60e8baa020766",
+   "size": 1551,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
    "path": "assets/icons/RiceBowl-Meridian-Icons/index.theme",
    "sha256": "ef99987027f4a41974d0d9d3e19d60dd01ea9fe7dda06caa8d76bada594924fc",
    "size": 467,
@@ -646,6 +1669,25 @@
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "3a6597dc 2026-12-09"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg",
+   "sha256": "a7ac943306c20ab51565680e1a82fbae32136df04595538d62cccef3d5300cd6",
+   "size": 1512,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Meridian-Icons"
+   ],
+   "users": [
+    "scripts/build_wayland_core_deb.sh",
+    "scripts/verify_wayland_package_set.sh"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
+   "origin": "original, generated in-repo by scripts/build_meridian_assets.py (O-M3 squircle theme; app icons from APP_ICON_SPEC, the owner-approved drafts of 14 Dec 2026; hand-authored SVG geometry, no photographs, no AI inference, no Apple or other third-party artwork); checked by tests/test_meridian_icons.py",
+   "generated_by": "scripts/build_meridian_assets.py",
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
+   "first_commit": "f263f0a8 2026-12-15"
   },
   {
    "path": "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/system-file-manager.svg",
@@ -821,6 +1863,802 @@
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "3a6597dc 2026-12-09"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/app.png",
+   "sha256": "99b9d2b6d68859ffa6fa4404793bfb70c2bdcc343b3162fa2d2fd7f25c736cb5",
+   "size": 715,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/app.svg",
+   "sha256": "2cb965f8c45825a15991c5ca37be9bff5d474944b0a4cfda6a8c3fe4e91adbc9",
+   "size": 748,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/archive.png",
+   "sha256": "21511889bfa211639d20689e1a711197f98d15ab87fadc15745e6b4a91d9524a",
+   "size": 863,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/archive.svg",
+   "sha256": "62366ed8c8fdd3b0071b387f3fdf21dd7ce85526629f8ec5abbc069a240c2646",
+   "size": 647,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/audio.png",
+   "sha256": "2fefe40fb13aded8ed0071dcb62ffee7d3ac5d869bbda6fb49294f5b4e3f73c5",
+   "size": 1838,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/audio.svg",
+   "sha256": "895d186dab03ca1d63b7343538e1400ce559283a29f49a105901dc187ca8c077",
+   "size": 796,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/bin-full.png",
+   "sha256": "3878a65bf8ad7636118aa875c0d39640267b68f1463ce84d1b7d472c43276e40",
+   "size": 5574,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/bin-full.svg",
+   "sha256": "0abb26d15e411efc1b1ff93a610a7b71bb06b24e7a8d88867f46e75b03195994",
+   "size": 714,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/bin.png",
+   "sha256": "9ddacbb66cd2745ddb42066d839431d82dfad8548587b0bcd9e7c2c07d80d0d8",
+   "size": 4163,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/bin.svg",
+   "sha256": "189ff94f4f772064e7f48ac8c341cd286966de00eed2b777e0a62668aab126de",
+   "size": 553,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/code.png",
+   "sha256": "e40274d1d84c17fc08168b5635096d4d803c5b76559cde807b707ba4dd1be75a",
+   "size": 2081,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/code.svg",
+   "sha256": "83769a4f12f563e0a9d113ca4284b7f94ceb3fd3cfb7f4b07b1e5c57f1fc6d2d",
+   "size": 709,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/computer.png",
+   "sha256": "8f54fb492a11d84c3ef3c2abddc91e7729e35304ca8a33be9ddf244ce3f41749",
+   "size": 3898,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/computer.svg",
+   "sha256": "4692974714507a4c26d40d2b5a0b62affad6ead55e208ccac26fdadf9128f93c",
+   "size": 406,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricehub-assets.json",
+    "scripts/build_aero_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/documents.png",
+   "sha256": "3d86f11447b2104217f2a08b1db8f16d3d3b050c49ab883fa44ce3381df47774",
+   "size": 988,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/documents.svg",
+   "sha256": "5d5e6917cf4fd14c3bdcaa22263262785e74d9b5319ac1581a34b462a0fcafca",
+   "size": 580,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/downloads.png",
+   "sha256": "8f9e0213ba791c08a9aad94e2fa5cb9300ec25e42c38853f00a25b7ee2e2eda2",
+   "size": 1311,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/downloads.svg",
+   "sha256": "650709ff8aee7db984d27993e862e52f15ef7d8032b620a748dbb568207bf9c4",
+   "size": 584,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/drive.png",
+   "sha256": "b0528a3ea5cc531b6822264c758ad02dc113862c8caaef70aab4932f676ebe7c",
+   "size": 876,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/drive.svg",
+   "sha256": "80b606c01d74a7e422b87fb52a34d79da9ae7c6536f4aa729ee89c3c89834b10",
+   "size": 439,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/file.png",
+   "sha256": "254d087d691633c660a2f33aa4fee2441144619c74a5afd4c5404a9cf19fc763",
+   "size": 810,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/file.svg",
+   "sha256": "24bce7f8f894fbf06ccd127a0934ac4e53b48c445e8213b8442c3b7230d13999",
+   "size": 363,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/folder.png",
+   "sha256": "666835143ebc9999317decb0ffd722f40dbcad573ec4b2b8cd6ed6644fe2257b",
+   "size": 758,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [
+    "tests/test_sg6_workflow_policy.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/folder.svg",
+   "sha256": "3d2cef171b04ca3ec75438190fbe3f7f7000c8b946bfcb7764438f00beeda70c",
+   "size": 447,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [
+    "WINDOWS7.md",
+    "assets/trusted-ricebowl-aero-seven-icons.json",
+    "assets/trusted-ricehub-assets.json",
+    "docs/xp-luna-daily-driver-roadmap.md",
+    "scripts/build_aero_assets.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/build_ten_assets.py",
+    "scripts/ricebowl_artwork.py",
+    "tests/test_meridian_m10.py",
+    "tests/test_win7_aero.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/home.png",
+   "sha256": "9e79b90f517bdc832ee0ed612a9f03b29921d1461f6fd5d91b385653ba504594",
+   "size": 2164,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/home.svg",
+   "sha256": "ec66ceec16f9e5260781e291fa46c82b3c963edee66c5ed05108c157133e661a",
+   "size": 595,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/image.png",
+   "sha256": "2e63f0d65ea26dca2ef3051b66a59c5ad071d6aa429f333dfa8c364a3b648c53",
+   "size": 1987,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [
+    "CHANGELOG.md",
+    "macrice/de/creator_contract.py",
+    "tests/test_sg4_pack_preflight.py",
+    "tests/test_wayland_portal_capture.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/image.svg",
+   "sha256": "78eca9c76cf525b7a9ccefc2d23b8e8cfd3bc71f15499c3022a73000e2925595",
+   "size": 702,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/link.png",
+   "sha256": "804984ac442a07df021d2ceaf99d9949c1dcd47fdacc1311ab02cb6ee162c868",
+   "size": 1397,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [
+    "tests/test_creator_reference.py",
+    "tests/test_de_capture.py",
+    "tests/test_de_render.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/link.svg",
+   "sha256": "f696276768dfbed1c3dcdc5b4622e99730137984bc51603f540944f3a4168a39",
+   "size": 398,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/music.png",
+   "sha256": "e15dc15211196011a9215620b3a47a87c178f1cc176efd98a18763f1483e9c1a",
+   "size": 1930,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/music.svg",
+   "sha256": "2f94d1b8ccff99a7b3432a6d620de3d76fd179c5314c40a0e20d10bf9bcff926",
+   "size": 712,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/network.png",
+   "sha256": "2c46ab38ad4dcf391f359d83a929e9261f06481836ebc674e3a45d78ac34392a",
+   "size": 6529,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/network.svg",
+   "sha256": "aec536562f7f70e487178e28fcaa2b7dcd4452274bef2ca728ceb5edaeef2be5",
+   "size": 598,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/pdf.png",
+   "sha256": "f5dbf43905f2d3245bc03a9c7f2c16111eb052aaa56b86d3f7e95ad9a84b27c8",
+   "size": 1017,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/pdf.svg",
+   "sha256": "9a6e2e85da0670d781dc25dd980607868fcd8f6c003aa751a01813cd354a9722",
+   "size": 670,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/pictures.png",
+   "sha256": "e413c7ad5c5b75617a305ab1d18e7d4515a4dfaacda9249021cc859fb2f33635",
+   "size": 1883,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/pictures.svg",
+   "sha256": "7d3b5bb31b2e1b611058577090021f22225473ae2354ef1dcc3063e9ed416b66",
+   "size": 615,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/sheet.png",
+   "sha256": "5eaf3773a70a3ac939f8acf6f29b03b8bc6dbf5e7b3cd139b40a22dd249baaaa",
+   "size": 1060,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/sheet.svg",
+   "sha256": "9010d115cbb65d637e6c65cd58ae0da214ae7ebf5f1c7714f1274e2f908c0d9d",
+   "size": 690,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/slides.png",
+   "sha256": "9eec1a9299f55c2783610fa942120caa81aa37def0e527da088cf0d78b339053",
+   "size": 977,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/slides.svg",
+   "sha256": "7147e42a0df322f48da578c5c6b017263fa2e14a23568a515b148513d1007c1b",
+   "size": 698,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/text.png",
+   "sha256": "f5ce8e01d4ba529d972ca47d6a1a44d7d3b429366e70407056af244959895e9b",
+   "size": 926,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/text.svg",
+   "sha256": "c26d5246779b1b5bbb95d3c508be7d768fe3a0ea58a7a2280c57e3f0e8b936e3",
+   "size": 698,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/video.png",
+   "sha256": "60824b8e6458066477a7512f6986ab6ace8277babe4a32197f05d4123ad40217",
+   "size": 1530,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/video.svg",
+   "sha256": "d279a052cd621cead99d4efe9715cf026298c6113027841e4bb06d3de84bfd8f",
+   "size": 634,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/writing.png",
+   "sha256": "c86237e0ca6229824331eb9250dbdcd6b77d6350294fd62cd44e570e71190eb2",
+   "size": 1021,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
+  },
+  {
+   "path": "assets/icons/RiceBowl-Ten-Desktop/writing.svg",
+   "sha256": "0d47d1e8b961d9d05c69aa2fab8c81f3d1bec131c5b2041c10046aa888065902",
+   "size": 670,
+   "category": "icon",
+   "rices": [
+    "RiceBowl-Ten-Desktop"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "ac5e4969 2026-12-16"
   },
   {
    "path": "assets/icons/RiceHub-Aero/index.theme",
@@ -8953,6 +10791,7 @@
    "users": [
     "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
     "scripts/gen_meridian_boot_assets.py",
+    "scripts/gen_xp_luna_plymouth.py",
     "tests/test_meridian_boot_splash.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_meridian_sounds.py",
@@ -8973,6 +10812,7 @@
    "users": [
     "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
     "scripts/gen_meridian_boot_assets.py",
+    "scripts/gen_xp_luna_plymouth.py",
     "tests/test_meridian_boot_splash.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_meridian_sounds.py",
@@ -8981,6 +10821,92 @@
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "bd3fd2ec 2026-12-12"
+  },
+  {
+   "path": "assets/plymouth/ricebowl-xp-luna/blocks.png",
+   "sha256": "ed88cde63bbf0613a2539c584ec275e1912cdd4708f0be5c77f2fba7b6743e5f",
+   "size": 200,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [
+    "scripts/gen_xp_luna_plymouth.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "cd4414c7 2026-12-15"
+  },
+  {
+   "path": "assets/plymouth/ricebowl-xp-luna/logo.png",
+   "sha256": "d7e2aed17010516386f9a888698cdbd09b352972295519737bdb7c3cc4d1f88c",
+   "size": 2806,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [
+    "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
+    "scripts/gen_meridian_boot_assets.py",
+    "scripts/gen_xp_luna_plymouth.py",
+    "tests/test_meridian_boot_splash.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "cd4414c7 2026-12-15"
+  },
+  {
+   "path": "assets/plymouth/ricebowl-xp-luna/mask_left.png",
+   "sha256": "cad6a016e87375f3d2e2443fc24be968e266faf11659910a4fcae24fedf5ea37",
+   "size": 110,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [
+    "scripts/gen_xp_luna_plymouth.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "cd4414c7 2026-12-15"
+  },
+  {
+   "path": "assets/plymouth/ricebowl-xp-luna/mask_right.png",
+   "sha256": "cad6a016e87375f3d2e2443fc24be968e266faf11659910a4fcae24fedf5ea37",
+   "size": 110,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [
+    "scripts/gen_xp_luna_plymouth.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "cd4414c7 2026-12-15"
+  },
+  {
+   "path": "assets/plymouth/ricebowl-xp-luna/track.png",
+   "sha256": "a4eb72a5f995518b5edb9f29f489f52e25da3b729764d013a96a7012e62e7491",
+   "size": 230,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [
+    "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
+    "scripts/gen_meridian_boot_assets.py",
+    "scripts/gen_xp_luna_plymouth.py",
+    "tests/test_meridian_boot_splash.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "cd4414c7 2026-12-15"
   },
   {
    "path": "assets/ricebowl-chrome-start.svg",
@@ -9187,6 +11113,22 @@
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "6b9f3017 2026-12-12"
+  },
+  {
+   "path": "assets/sounds/RiceBowl-Meridian-Sounds/notification.wav",
+   "sha256": "1a686ecca9c22ccc9372843e45a291e62a221632fb22711c481ff42e0045bd43",
+   "size": 47672,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_meridian_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_meridian_sounds.py (S9.9; deterministic, offline standard-library synthesis of sine partials and filtered noise; no samples, no recordings, no third-party or proprietary sounds; see PROVENANCE.md next to the files)",
+   "generated_by": "scripts/gen_meridian_sounds.py",
+   "generator_reproduces_tracked_bytes": true,
+   "flags": [],
+   "first_commit": "c3098365 2026-12-15"
   },
   {
    "path": "assets/sounds/RiceBowl-Meridian-Sounds/screenshot.wav",
@@ -10719,7 +12661,9 @@
    "rices": [
     "xp-luna-columns (Wayland/labwc)"
    ],
-   "users": [],
+   "users": [
+    "macrice/de/ten_chrome.py"
+   ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_luna_labwc_theme.py",
    "origin": "original, generated in-repo by scripts/build_luna_labwc_theme.py (LX1; deterministic, offline Pillow drawing from fixed geometry/colours; no input images, no AI inference, no Microsoft artwork); decoded pixels and themerc text are checked against the generator by tests/test_luna_labwc_theme.py",
    "generated_by": "scripts/build_luna_labwc_theme.py",
@@ -10735,7 +12679,9 @@
    "rices": [
     "xp-luna-columns (Wayland/labwc)"
    ],
-   "users": [],
+   "users": [
+    "macrice/de/ten_chrome.py"
+   ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_luna_labwc_theme.py",
    "origin": "original, generated in-repo by scripts/build_luna_labwc_theme.py (LX1; deterministic, offline Pillow drawing from fixed geometry/colours; no input images, no AI inference, no Microsoft artwork); decoded pixels and themerc text are checked against the generator by tests/test_luna_labwc_theme.py",
    "generated_by": "scripts/build_luna_labwc_theme.py",
@@ -11033,8 +12979,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian-Dark/gtk-3.0/gtk.css",
-   "sha256": "b968134cfa93fc054e27cd6588c8da68300a2718a3fb1f86cee12f284664693b",
-   "size": 5769,
+   "sha256": "4021e06ceed3e481f5ac8eed113cac5de377b54b774bfc4da2b4d1b5850e565b",
+   "size": 6840,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, dark)"
@@ -11154,7 +13100,9 @@
    "rices": [
     "meridian (Wayland/labwc, dark)"
    ],
-   "users": [],
+   "users": [
+    "macrice/de/ten_chrome.py"
+   ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
    "generated_by": "scripts/build_meridian_assets.py",
@@ -11170,7 +13118,9 @@
    "rices": [
     "meridian (Wayland/labwc, dark)"
    ],
-   "users": [],
+   "users": [
+    "macrice/de/ten_chrome.py"
+   ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
    "generated_by": "scripts/build_meridian_assets.py",
@@ -11468,8 +13418,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Meridian/gtk-3.0/gtk.css",
-   "sha256": "17748336193bbd105270741bf0ab6e1a348bf5a529bfa54b62bf834585aee3b0",
-   "size": 5756,
+   "sha256": "5715d2ec20b2d72770c4693768ed8c466662caa030e5bb77f54bd04811747482",
+   "size": 6827,
    "category": "gtk-theme",
    "rices": [
     "meridian (Wayland/labwc, light)"
@@ -11589,7 +13539,9 @@
    "rices": [
     "meridian (Wayland/labwc, light)"
    ],
-   "users": [],
+   "users": [
+    "macrice/de/ten_chrome.py"
+   ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
    "generated_by": "scripts/build_meridian_assets.py",
@@ -11605,7 +13557,9 @@
    "rices": [
     "meridian (Wayland/labwc, light)"
    ],
-   "users": [],
+   "users": [
+    "macrice/de/ten_chrome.py"
+   ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
    "generated_by": "scripts/build_meridian_assets.py",
@@ -20756,7 +22710,8 @@
     "macrice/heritage.py",
     "scripts/build_heritage_assets.py",
     "tests/test_classic_98.py",
-    "tests/test_sg4_original_artwork.py"
+    "tests/test_sg4_original_artwork.py",
+    "tests/test_wallpaper_per_rice.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "generated in-repo (Pillow; flat/gradient)",
@@ -20823,8 +22778,8 @@
   },
   {
    "path": "assets/wallpapers/meridian-day.jpg",
-   "sha256": "6671fc75d22c8322a99496d4366e5edf3500afdf261107dde0b066a203399572",
-   "size": 67835,
+   "sha256": "2ceafb21d8f4cf7a182de2556c393797a74cc15c2952bff45c338912f1945e1a",
+   "size": 87409,
    "category": "wallpaper",
    "rices": [
     "meridian"
@@ -20834,14 +22789,14 @@
     "docs/macos-wayland-roadmap.md",
     "docs/meridian-file-manager.md",
     "docs/meridian-lock.md",
+    "docs/meridian-owner-checklist.md",
     "macrice/de/lock_scene.py",
     "macrice/de/recipes.py",
     "macrice/de/resources/meridian_lock_scene.json",
     "macrice/de/taskotto.py",
     "macrice/de/wallpaper_prefs.py",
     "scripts/build_meridian_assets.py",
-    "scripts/capture_meridian_m2.sh",
-    "scripts/smoke_meridian_control_center.sh"
+    "scripts/capture_meridian_m2.sh"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
@@ -20852,8 +22807,8 @@
   },
   {
    "path": "assets/wallpapers/meridian-night.jpg",
-   "sha256": "60c9b8c6c5a4f4b6a48f5933a6f0ae5441223cff9398e8a3284f3f8942bffb0f",
-   "size": 50632,
+   "sha256": "6f2b5075b95db411c96ab8504e88b1488bbe59adf7da863869344211cfda8b64",
+   "size": 63584,
    "category": "wallpaper",
    "rices": [
     "meridian"
@@ -20863,14 +22818,14 @@
     "docs/macos-wayland-roadmap.md",
     "docs/meridian-file-manager.md",
     "docs/meridian-lock.md",
+    "docs/meridian-owner-checklist.md",
     "macrice/de/lock_scene.py",
     "macrice/de/night_shift.py",
     "macrice/de/recipes.py",
     "macrice/de/resources/meridian_lock_scene.json",
     "macrice/de/taskotto.py",
     "macrice/de/wallpaper_prefs.py",
-    "scripts/build_meridian_assets.py",
-    "scripts/capture_meridian_m2.sh"
+    "scripts/build_meridian_assets.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
@@ -20898,7 +22853,8 @@
     "macrice/ten_shell.py",
     "scripts/build_original_artwork.py",
     "scripts/build_ten_assets.py",
-    "tests/test_windows10_fidelity.py"
+    "tests/test_wallpaper_per_rice.py",
+    "tests/test_win10_window_chrome.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
    "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
@@ -20924,6 +22880,8 @@
     "macrice/rice.py",
     "scripts/build_original_artwork.py",
     "scripts/build_ten_assets.py",
+    "scripts/smoke_win10_lock.sh",
+    "tests/test_wallpaper_per_rice.py",
     "tests/test_windows10_fidelity.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
@@ -21167,6 +23125,7 @@
     "meridian (Wayland/labwc)"
    ],
    "users": [
+    "assets/icons/RiceBowl-Meridian-Icons/PROVENANCE.md",
     "docs/meridian-owner-checklist.md",
     "scripts/build_meridian_assets.py",
     "scripts/gen_meridian_icon_drafts.py"
@@ -21891,6 +23850,24 @@
     "RF14"
    ],
    "first_commit": "743fe4ec 2026-11-07"
+  },
+  {
+   "path": "examples/wayland/win10.json",
+   "sha256": "49243c8958ab6b9893b2402825b25ceab9e67cd95569f35e54ec28204eae6450",
+   "size": 5890,
+   "category": "recipe-pack",
+   "rices": [
+    "windows10"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project-authored recipe JSON",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [
+    "RF14"
+   ],
+   "first_commit": "4b815c3b 2026-12-16"
   },
   {
    "path": "examples/wayland/xp-luna-columns.json",

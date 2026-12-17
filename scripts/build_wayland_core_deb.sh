@@ -42,7 +42,7 @@ git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/ricebowl-fingerprint-pam packaging/wayland/ricebowl-plymouth \
     packaging/wayland/ricebowl-settings.desktop \
     launcher.py macrice assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
-    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/plymouth \
+    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/plymouth \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
     assets/themes/RiceBowl-Meridian-Dark assets/themes/RiceHub-Luna/gtk-3.0 \
@@ -82,7 +82,7 @@ install -D -m 0644 "$snapshot/assets/icons/RiceBowl-Meridian-Icons/scalable/apps
 manifest="$work/tracked-files"
 git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
     launcher.py macrice assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
-    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/plymouth \
+    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/plymouth \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
     assets/themes/RiceBowl-Meridian-Dark assets/themes/RiceHub-Luna/gtk-3.0 \

@@ -84,11 +84,15 @@ MERIDIAN_ASSETS_ORIGIN = (
     "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline "
     "Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); "
     "checked against the generator by tests/test_meridian_assets.py")
-MERIDIAN_CURSORS_PREFIX = "assets/cursors/RiceBowl-Meridian-Cursors/"
-MERIDIAN_CURSORS_GENERATOR = "scripts/gen_meridian_cursors.py"
+RICE_CURSORS_PREFIXES = {
+    "assets/cursors/RiceBowl-Meridian-Cursors/": "meridian (Wayland/labwc)",
+    "assets/cursors/RiceBowl-Win10-Cursors/": "win10 (Wayland/labwc)",
+    "assets/cursors/RiceBowl-Luna-Cursors/": "xp-luna (Wayland/labwc)",
+}
+MERIDIAN_CURSORS_GENERATOR = "scripts/gen_rice_cursors.py"
 MERIDIAN_CURSORS_ORIGIN = (
-    "original, generated in-repo by scripts/gen_meridian_cursors.py (S6; plain geometry drawn with Pillow, "
-    "white fill/black outline/soft shadow; nothing traced from or copied out of any third-party or "
+    "original, generated in-repo by scripts/gen_rice_cursors.py (S6, Phase 2T; plain geometry drawn with "
+    "Pillow, one look per rice; nothing traced from or copied out of any third-party or "
     "proprietary cursor set; see PROVENANCE.md next to the theme)")
 MERIDIAN_DRAFTS_PREFIX = "docs/meridian-icon-drafts/"
 MERIDIAN_DRAFTS_GENERATOR = "scripts/gen_meridian_icon_drafts.py"
@@ -502,8 +506,9 @@ def classify(rel: str, root: Path, repro: dict[str, dict]) -> dict:
         info["declared_licence"] = LUNA_LABWC_THEME_LICENCE
         # PNG bytes vary across Pillow/zlib builds; reproduction is checked on pixels.
         generated_by, reproduces = LUNA_LABWC_THEME_GENERATOR, None
-    if rel.startswith(MERIDIAN_CURSORS_PREFIX):
-        info.update(category="cursor-theme", rices=["meridian (Wayland/labwc)"],
+    cursor_rice = next((rice for prefix, rice in RICE_CURSORS_PREFIXES.items() if rel.startswith(prefix)), None)
+    if cursor_rice:
+        info.update(category="cursor-theme", rices=[cursor_rice],
                     origin=MERIDIAN_CURSORS_ORIGIN, declared_licence=MERIDIAN_ASSETS_LICENCE)
         generated_by, reproduces = MERIDIAN_CURSORS_GENERATOR, None
     if rel.startswith(MERIDIAN_ICONS_PREFIX):

@@ -235,7 +235,8 @@ def prepare(config: Path, env: Mapping[str, str], *,
     prefs = ten_settings.load_win10_prefs(base)
     dark = bool(prefs.get("dark_mode", True))
     font = meridian_appearance.prefers_inter_app_font(base)
-    values: dict[str, str] = {}
+    values: dict[str, str] = meridian_appearance.cursor_values(config, "win10", base)
+    cursor = values.get("XCURSOR_THEME")
     theme: str | None = None
     if base.get("GTK_THEME") not in luna_appearance.HIGH_CONTRAST_THEMES:
         try:
@@ -245,7 +246,8 @@ def prepare(config: Path, env: Mapping[str, str], *,
             meridian_appearance._warn(f"private Windows 10 GTK theme unavailable: {error}")
     try:
         root = meridian_appearance._private_dir(config / "ten-gtk")
-        ini = meridian_appearance.gtk_settings_ini(dark=dark, theme_name=theme, inter_font=font)
+        ini = meridian_appearance.gtk_settings_ini(dark=dark, theme_name=theme, inter_font=font,
+                                                   cursor_theme=cursor)
         for name in ("gtk-3.0", "gtk-4.0"):
             meridian_appearance._write(
                 meridian_appearance._private_dir(root / name) / "settings.ini", ini)
@@ -259,7 +261,7 @@ def prepare(config: Path, env: Mapping[str, str], *,
         try:
             profile = meridian_appearance._write_dconf(
                 config, dark=dark, theme_name=theme, icon_theme_name=None, inter_font=font,
-                env=base, dconf=host.dconf, run=run)
+                env=base, dconf=host.dconf, run=run, cursor_theme=cursor)
         except (OSError, subprocess.SubprocessError) as error:
             meridian_appearance._warn(f"session dconf profile unavailable: {error}")
             profile = None

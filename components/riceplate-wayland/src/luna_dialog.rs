@@ -82,6 +82,12 @@ pub struct State {
     pub history_pos: Option<usize>,
     /// P2-3 Run: whether a real file chooser can back "Browse...".
     pub browse: Browse,
+    /// Windows 10 "Shut Down" dialog: the choice shown in its list box.
+    pub pick: usize,
+    /// Windows 10: the list box is open.
+    pub list_open: bool,
+    /// Windows 10 keyboard focus: 0 list box, 1 OK, 2 Cancel.
+    pub ten_focus: u8,
 }
 
 /// State of Run's "Browse..." button; never enabled without a chooser.
@@ -167,6 +173,12 @@ impl State {
             history: Vec::new(),
             history_pos: None,
             browse: Browse::Unavailable,
+            pick: match kind {
+                Kind::TurnOff => 1,
+                _ => 0,
+            },
+            list_open: false,
+            ten_focus: 0,
         }
     }
 

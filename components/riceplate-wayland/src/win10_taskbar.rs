@@ -406,7 +406,9 @@ pub fn paint_menu(
 }
 
 /// Desktop ids of system monitors, best match first.
-const TASK_MANAGERS: [&str; 6] = [
+const TASK_MANAGERS: [&str; 7] = [
+    // Taskotto first: it draws Task Manager for the active rice.
+    "io.github.copypasteuser.taskotto",
     "gnome-system-monitor",
     "org.gnome.SystemMonitor",
     "xfce4-taskmanager",

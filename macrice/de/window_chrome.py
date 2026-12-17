@@ -561,6 +561,12 @@ def _meridian_execute_keybinds(env: Mapping[str, str] | None = None, *,
         ("C-W-space", f"{cli} de emoji"),
         ("W-space", "riceplate-native --desktop-command spotlight"),
     ]
+    from . import luna_hotkeys
+
+    # Ctrl+Shift+Esc opens the task manager in every rice; Taskotto when present.
+    manager = luna_hotkeys.task_manager()
+    if manager:
+        binds.append(("C-S-Escape", manager))
     configurable = (
         ("finder", "riceplate-native --desktop-command finder"),
         ("ricebowl_menu", "riceplate-native --desktop-command focus-menubar"),

@@ -5436,8 +5436,12 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self.show_page("wallpaper" if self.meridian else "appearance")
             return
         # launch() starts the new window only after this one has given up the
-        # single-instance socket, so the two never race for it.
+        # single-instance socket, so the two never race for it. It opens on
+        # the rice choice again, in the look of the new rice.
         self.reopen_requested = True
+        self.reopen_look = ("meridian" if new_meridian else "luna" if new_luna
+                            else "win10" if new_win10 else "")
+        self.reopen_page = RICE_CHOICE_PAGE
         self.window.destroy()
 
     def _appearance(self):
@@ -6849,7 +6853,27 @@ def launch(*, page: str = "network", luna: bool = False, meridian: bool = False,
         if guard is not None:
             guard.release()
     if window is not None and getattr(window, "reopen_requested", False):
-        _reopen_in_new_rice()
+        _reopen_in_new_rice(getattr(window, "reopen_look", None),
+                            getattr(window, "reopen_page", None))
+
+
+# The page that holds the rice choice ("Themes"); Meridian shows it on its
+# Wallpaper page.
+RICE_CHOICE_PAGE = "appearance"
+
+
+def reopen_arguments(look: str | None, page: str | None) -> list[str]:
+    """CLI arguments of `de settings` for the window after a rice switch.
+
+    Without a known look the CLI picks the rice on screen and its home page.
+    """
+    if look not in ("meridian", "luna", "win10"):
+        return ["de", "settings"]
+    if page == RICE_CHOICE_PAGE:
+        target = meridian_settings.resolve_page(page) if look == "meridian" else page
+    else:
+        target = "home"
+    return ["de", "settings", f"--{look}", "--page", target]
 
 
 def session_flavour(env) -> str:
@@ -6900,8 +6924,14 @@ def _follow_rice_switches(window, GLib, env) -> None:
 
     def check():
         pending.clear()
-        if not window.closed and rice_left_window(look, session_flavour(env)):
+        screen = session_flavour(env)
+        if not window.closed and rice_left_window(look, screen):
             window.reopen_requested = True
+            window.reopen_look = screen
+            # Stay on the rice choice when the switch was made there.
+            here = getattr(window, "page", None)
+            on_choice = here == RICE_CHOICE_PAGE or (look == "meridian" and here == "wallpaper")
+            window.reopen_page = RICE_CHOICE_PAGE if on_choice else "home"
             window.window.destroy()
         return False
 
@@ -6913,11 +6943,12 @@ def _follow_rice_switches(window, GLib, env) -> None:
     window._rice_monitor = monitor  # keep it alive as long as the window
 
 
-def _reopen_in_new_rice() -> None:
+def _reopen_in_new_rice(look: str | None = None, page: str | None = None) -> None:
     """Replace this process with settings in the rice now on screen."""
     cli = Path(__file__).resolve().parents[2] / "launcher.py"
     try:
-        os.execv(sys.executable, [sys.executable, "-B", str(cli), "de", "settings"])
+        os.execv(sys.executable, [sys.executable, "-B", str(cli),
+                                  *reopen_arguments(look, page)])
     except OSError:
         pass
 

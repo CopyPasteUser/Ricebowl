@@ -68,6 +68,22 @@ class FollowRiceTests(unittest.TestCase):
         self.assertFalse(settings.rice_left_window("", "meridian"))
         self.assertFalse(settings.rice_left_window("luna", ""))
 
+    def test_the_new_window_opens_on_the_rice_choice(self):
+        self.assertEqual(settings.reopen_arguments("meridian", "appearance"),
+                         ["de", "settings", "--meridian", "--page", "wallpaper"])
+        self.assertEqual(settings.reopen_arguments("win10", "appearance"),
+                         ["de", "settings", "--win10", "--page", "appearance"])
+        self.assertEqual(settings.reopen_arguments("luna", "network"),
+                         ["de", "settings", "--luna", "--page", "home"])
+        self.assertEqual(settings.reopen_arguments(None, "appearance"), ["de", "settings"])
+
+    def test_every_look_accepts_its_rice_choice_page(self):
+        from macrice.de import meridian_settings, ten_settings
+        self.assertIn("appearance", {s[0] for s in settings.LUNA_SECTIONS})
+        self.assertIn("appearance", {s[0] for s in ten_settings.WIN10_SECTIONS})
+        self.assertIn(meridian_settings.resolve_page("appearance"),
+                      {s[0] for s in meridian_settings.MERIDIAN_SECTIONS})
+
     def run_loop(self, GLib, until, seconds=3.0):
         context = GLib.MainContext.default()
         end = time.monotonic() + seconds
@@ -81,6 +97,7 @@ class FollowRiceTests(unittest.TestCase):
         except (ImportError, ValueError):
             self.skipTest("GLib introspection missing")
         window = FakeWindow(luna=True)
+        window.page = "appearance"
         settings._follow_rice_switches(window, GLib, self.env)
         self.write(window_chrome.LUNA_THEME_NAME, atomic)  # same rice: stays
         self.run_loop(GLib, lambda: window.destroyed, 0.8)
@@ -89,6 +106,8 @@ class FollowRiceTests(unittest.TestCase):
         self.run_loop(GLib, lambda: window.destroyed)
         self.assertEqual(window.destroyed, 1)
         self.assertTrue(window.reopen_requested)
+        self.assertEqual(window.reopen_look, "meridian")
+        self.assertEqual(window.reopen_page, "appearance")
 
     def test_a_rewritten_rc_restyles_the_window(self):
         self.follow(atomic=False)

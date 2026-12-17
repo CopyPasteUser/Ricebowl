@@ -183,7 +183,7 @@ def _reload_wallpaper(active: str, env: Mapping[str, str]) -> int:
 
 def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
     from . import (
-        live_recovery, luna_appearance, luna_hotkeys, meridian_appearance,
+        live_recovery, luna_appearance, luna_hotkeys, meridian_appearance, rice_cursors,
         recipes, riceprofile, session, staging, wallpaper_prefs, window_chrome,
     )
     action = req.get("action")
@@ -330,6 +330,8 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
                 "old_chrome": old_chrome,
                 "new_rc": new_rc,
                 "old_rc": old_rc,
+                "cursor": {key: spawn_env[key] for key in ("XCURSOR_THEME", "XCURSOR_PATH")
+                           if key in spawn_env and rice_cursors.look_of(spawn_env)},
                 "pending_recovery": pending_recovery,
             },
         )
@@ -347,6 +349,15 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
         return _err("profile_unavailable", str(exc))
     except (recipes.RecipeError, OSError, ValueError) as exc:
         return _err("invalid_recipe", f"Recipe is invalid or an asset is unavailable: {exc}")
+
+
+def _switch_cursor(cfg_dir: Path, cursor: Mapping[str, str]) -> None:
+    """Give labwc the pointer of the new rice on the coming reconfigure."""
+    from . import rice_cursors
+    try:
+        rice_cursors.write_environment(cfg_dir, cursor)
+    except OSError as exc:
+        print(f"RiceBowl: pointer not switched: {exc}", file=sys.stderr)
 
 
 def _reconfigure(env: Mapping[str, str]) -> None:
@@ -397,6 +408,8 @@ def _live_commit(tx_file: str, env: Mapping[str, str]) -> int:
             chrome_path.unlink(missing_ok=True)
         if tx["new_rc"] is not None and tx["new_rc"] != tx["old_rc"]:
             session._atomic_labwc_text(cfg_dir / "rc.xml", tx["new_rc"])
+        if not tx["nested"]:
+            _switch_cursor(cfg_dir, tx.get("cursor") or {})
         _reconfigure(env)
         _restyle_notifications(recipes.load(tx["token"]), env)
         dbus_upd = shutil.which("dbus-update-activation-environment")

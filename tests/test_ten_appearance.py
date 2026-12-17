@@ -37,7 +37,11 @@ class TenAppearance(unittest.TestCase):
         applied = meridian_appearance.environment(self.env, values)
         self.assertEqual(meridian_appearance.environment(applied, {}), self.env)
         for path in self.config.rglob("*"):
+            if path.is_symlink():   # the read-only shipped cursor theme
+                self.assertEqual(path.name, "RiceBowl-Win10-Cursors")
+                continue
             self.assertFalse(stat.S_IMODE(path.lstat().st_mode) & 0o077, path)
+        self.assertEqual(values["XCURSOR_THEME"], "RiceBowl-Win10-Cursors")
         self.assertFalse((self.home / "config" / "gtk-3.0").exists())
 
     def test_the_theme_follows_mode_and_accent_without_a_new_session(self):

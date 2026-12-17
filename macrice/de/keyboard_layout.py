@@ -284,7 +284,10 @@ def switch(code: str, *, env: Mapping[str, str] | None = None, reconfigure=None,
         from . import preferences
         reconfigure = preferences._reconfigure
     try:
-        _write(target, environment_text(new, env))
+        from .rice_cursors import cursor_lines
+        # The live rice switch keeps its cursor theme in the same file.
+        _write(target, "".join(f"{line}\n" for line in
+                               [*environment_text(new, env).splitlines(), *cursor_lines(old_env)]))
         _save_state(directory, new)
         reconfigure(env)
     except (OSError, ValueError) as exc:

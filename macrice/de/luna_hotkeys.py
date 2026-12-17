@@ -104,7 +104,8 @@ SCREENSHOT_WINDOW = "ricebowl de screenshot --window"
 LAYOUT_KEY = "C-A-k"
 LAYOUT_CYCLE = "ricebowl de keyboard --cycle"
 # Installed task managers, in order of preference (fixed executable names).
-TASK_MANAGERS = ("gnome-system-monitor", "xfce4-taskmanager", "mate-system-monitor", "lxtask")
+# Taskotto first: it follows the active rice (Task Manager / Activity Monitor).
+TASK_MANAGERS = ("taskotto", "gnome-system-monitor", "xfce4-taskmanager", "mate-system-monitor", "lxtask")
 
 # User-configurable session hotkeys: (id, label, default_key, kind, target)
 # kind is "ipc" (RicePlate --desktop-command), "exec" (command string),

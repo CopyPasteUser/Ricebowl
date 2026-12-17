@@ -11,7 +11,7 @@ fontconfig file; all of it must be byte-identical at the end.
               labwc argv/env then runs. labwc's own environment must carry the
               cursor theme; a real GTK3 Wayland client started with the
               session environment must report RiceHub-Luna, RiceHub-Luna-Icons,
-              "Tahoma 9" and DMZ-White, and ``fc-match Tahoma`` must find
+              "Tahoma 9" and RiceBowl-Luna-Cursors, and ``fc-match Tahoma`` must find
               Wine's tahoma.ttf inside the session but not outside it.
 * ``classic`` the same launcher with a classic selection: no appearance
               variable at all, and the client sees the user's own settings.
@@ -45,7 +45,7 @@ from macrice.de import luna_appearance  # noqa: E402
 PROBE = ROOT / "scripts/luna_appearance_probe.py"
 LUNA = {"gtk-theme-name": "RiceHub-Luna", "gtk-icon-theme-name": "RiceHub-Luna-Icons",
         "gtk-font-name": f"Tahoma {luna_appearance.FONT_SIZE}",
-        "gtk-cursor-theme-name": "DMZ-White"}
+        "gtk-cursor-theme-name": "RiceBowl-Luna-Cursors"}
 USER = {"gtk-icon-theme-name": "Humanity", "gtk-font-name": "Inter 11"}
 
 
@@ -57,7 +57,7 @@ def require_host() -> None:
     host = luna_appearance.detect()
     missing = [name for name, ok in (
         ("fonts-wine", host.tahoma), ("dconf-cli", host.dconf),
-        ("dmz-cursor-theme", host.cursor == "DMZ-White"),
+        ("RiceBowl-Luna-Cursors", host.own_cursor),
         ("RiceHub-Luna assets", host.gtk_theme and host.icon_theme)) if not ok]
     if missing:
         raise SystemExit("Missing test dependency: " + ", ".join(missing))
@@ -184,7 +184,7 @@ def login_phase(base: Path, home: Path, config: Path, recipe: str) -> dict:
             assert_user(seen, "classic login client")
             assert "wine" not in inside, inside
         else:
-            assert compositor_env.get("XCURSOR_THEME") == "DMZ-White", compositor_env
+            assert compositor_env.get("XCURSOR_THEME") == "RiceBowl-Luna-Cursors", compositor_env
             for key in ("FONTCONFIG_FILE", "DCONF_PROFILE"):
                 assert Path(compositor_env[key]).is_relative_to(session_dir), compositor_env[key]
             assert_luna(seen, "Luna login client")
@@ -249,7 +249,7 @@ def live_phase(base: Path, home: Path, config: Path) -> dict:
         assert applied.returncode == 0, applied.stdout + applied.stderr
         luna_pid = panel_pid(runtime, {first})
         luna_env = environ(luna_pid)
-        assert luna_env.get("XCURSOR_THEME") == "DMZ-White", luna_env
+        assert luna_env.get("XCURSOR_THEME") == "RiceBowl-Luna-Cursors", luna_env
         seen = gtk({**luna_env, "WAYLAND_DISPLAY": "wayland-0"})
         assert_luna(seen, "app launched from the Luna RicePlate")
         results["luna"] = seen

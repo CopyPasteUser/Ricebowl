@@ -73,6 +73,15 @@ class SessionLayoutTests(unittest.TestCase):
                          "XKB_DEFAULT_LAYOUT=de\nXKB_DEFAULT_VARIANT=nodeadkeys\n"
                          "XKB_DEFAULT_OPTIONS=caps:escape\n")
 
+    def test_a_switch_keeps_the_cursor_of_the_live_rice(self):
+        kl.init_state(self.dir, self.env)
+        (self.dir / "environment").write_text(
+            "XKB_DEFAULT_LAYOUT=de\nXCURSOR_THEME=RiceBowl-Win10-Cursors\nXCURSOR_PATH=/p\n")
+        kl.switch("us", env=self.env, reconfigure=self.reload)
+        self.assertEqual(self.reloads[-1],
+                         "XKB_DEFAULT_LAYOUT=us\nXKB_DEFAULT_VARIANT=,\nXKB_DEFAULT_OPTIONS=caps:escape\n"
+                         "XCURSOR_THEME=RiceBowl-Win10-Cursors\nXCURSOR_PATH=/p\n")
+
     def test_nothing_outside_the_private_directory_is_written(self):
         kl.init_state(self.dir, self.env)
         kl.switch("fr", env=self.env, reconfigure=self.reload)

@@ -43,8 +43,10 @@ _LABELS = {
     "--shot-ui": "Take a screenshot",
     "gui": "Open clipboard history",
     "emoji": "Open the emoji picker",
+    **{name: "Open Task Manager" for name in (
+        "taskotto", "gnome-system-monitor", "xfce4-taskmanager", "mate-system-monitor", "lxtask")},
 }
-_KEY_NAMES = {"W": "Win", "A": "Alt", "S": "Shift", "C": "Ctrl", "Super_L": "Win",
+_KEY_NAMES = {"W": "Win", "A": "Alt", "S": "Shift", "C": "Ctrl", "Super_L": "Win", "Escape": "Esc",
               "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "period": "."}
 
 
@@ -53,13 +55,23 @@ def shortcut_list() -> list[tuple[str, str]]:
     return [(_LABELS[command.split()[-1]],
              " + ".join(_KEY_NAMES.get(part, part.upper() if len(part) == 1 else part)
                         for part in key.split("-")))
-            for key, _action, command, _release in WIN10_KEYBINDS]
+            for key, _action, command, _release in _keybinds()]
+
+
+def _keybinds() -> tuple[tuple[str, str, str, bool], ...]:
+    """WIN10_KEYBINDS plus Ctrl+Shift+Esc when a task manager is installed."""
+    from . import luna_hotkeys
+
+    manager = luna_hotkeys.task_manager()
+    if not manager:
+        return WIN10_KEYBINDS
+    return WIN10_KEYBINDS + (("C-S-Escape", "Execute", manager, False),)
 
 
 def apply_win10_keybinds(keyboard: ET.Element) -> None:
     """Attach Windows 10 keybinds to a labwc <keyboard> element."""
     existing = {kb.get("key") for kb in keyboard.findall("keybind")}
-    for key, action_name, command, on_release in WIN10_KEYBINDS:
+    for key, action_name, command, on_release in _keybinds():
         if key in existing:
             continue
         attrs = {"key": key}

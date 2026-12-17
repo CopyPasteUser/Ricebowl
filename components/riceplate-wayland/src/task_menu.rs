@@ -255,6 +255,17 @@ pub fn win10_taskbar_rows(search_box: bool, labels: bool, task_manager: bool) ->
     rows
 }
 
+/// Menu of the empty XP taskbar: Task Manager (when installed) and the
+/// taskbar page of the rice's settings, like the classic shell menu.
+pub fn xp_taskbar_rows(task_manager: bool) -> Vec<Row> {
+    let mut rows = vec![row(Item::ShowDesktop, true)];
+    if task_manager {
+        rows.push(divided(Item::TaskManager, true));
+    }
+    rows.push(divided(Item::TaskbarSettings, true));
+    rows
+}
+
 /// Menu of one Quick Launch button.
 pub fn quick_launch_rows(can_left: bool, can_right: bool) -> Vec<Row> {
     vec![
@@ -648,5 +659,18 @@ mod tests {
         assert_eq!(button_action(BTN_RIGHT), Some(ButtonAction::OpenMenu));
         assert_eq!(button_action(BTN_MIDDLE), Some(ButtonAction::Close));
         assert_eq!(button_action(0x113), None);
+    }
+
+    #[test]
+    fn xp_taskbar_menu_offers_the_task_manager_only_when_installed() {
+        let items = |rows: Vec<Row>| rows.into_iter().map(|row| row.item).collect::<Vec<_>>();
+        assert_eq!(
+            items(xp_taskbar_rows(true)),
+            [Item::ShowDesktop, Item::TaskManager, Item::TaskbarSettings]
+        );
+        assert_eq!(
+            items(xp_taskbar_rows(false)),
+            [Item::ShowDesktop, Item::TaskbarSettings]
+        );
     }
 }

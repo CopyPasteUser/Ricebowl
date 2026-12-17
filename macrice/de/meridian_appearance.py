@@ -143,7 +143,7 @@ def prefers_inter_app_font(env: Mapping[str, str] | None = None) -> bool:
 
 
 def prefers_meridian_cursor(env: Mapping[str, str] | None = None) -> bool:
-    """Original white Meridian cursors unless opted out (``"cursor_theme": false``)."""
+    """Original black Meridian cursors unless opted out (``"cursor_theme": false``)."""
     data = _read_appearance_json(env)
     return not (data is not None and data.get("cursor_theme") is False)
 
@@ -200,7 +200,7 @@ def environment(env: Mapping[str, str], values: Mapping[str, str]) -> dict[str, 
 
 def gtk_settings_ini(*, dark: bool = False, theme_name: str | None = None,
                      icon_theme_name: str | None = None,
-                     inter_font: bool = True) -> str:
+                     inter_font: bool = True, cursor_theme: str | None = None) -> str:
     lines = [
         "# RiceBowl Meridian: session-only GTK appearance; never writes ~/.config/gtk-*.",
         "[Settings]",
@@ -213,6 +213,8 @@ def gtk_settings_ini(*, dark: bool = False, theme_name: str | None = None,
         lines.append(f"gtk-icon-theme-name={icon_theme_name}")
     if inter_font:
         lines.append("gtk-font-name=Inter 10")
+    if cursor_theme:
+        lines.append(f"gtk-cursor-theme-name={cursor_theme}")
     return "\n".join(lines) + "\n"
 
 
@@ -270,23 +272,20 @@ def _install_private_icon_theme(config: Path, *, dark: bool) -> str | None:
     return MERIDIAN_ICON_THEME_NAME
 
 
-def _install_private_cursor_theme(config: Path) -> Path | None:
-    """Copy the original Meridian XCursor theme into ``<config>/share/icons``; return icons dir."""
-    source = ASSETS_CURSORS / MERIDIAN_CURSOR_THEME_NAME
-    if not (source / "cursors" / "left_ptr").is_file():
-        return None
-    share = _private_dir(window_chrome.private_data_dir(config))
-    icons = _private_dir(share / "icons")
-    root = icons / MERIDIAN_CURSOR_THEME_NAME
-    if root.exists():
-        shutil.rmtree(root)
-    shutil.copytree(source, root, symlinks=True)
-    return icons
+def cursor_values(config: Path, look: str, base: Mapping[str, str]) -> dict[str, str]:
+    """The session cursor variables of ``look``; ``{}`` when its theme is unavailable."""
+    from . import rice_cursors
+    try:
+        return rice_cursors.values(config, look, base)
+    except OSError as error:
+        _warn(f"private {look} cursor theme unavailable: {error}")
+        return {}
 
 
 def _write_dconf(config: Path, *, dark: bool, theme_name: str | None,
                  icon_theme_name: str | None, inter_font: bool,
                  env: Mapping[str, str], dconf: str,
+                 cursor_theme: str | None = None,
                  run: Callable[..., subprocess.CompletedProcess]) -> Path | None:
     share = window_chrome.private_data_dir(config)
     lines = luna_appearance.base_profile(env, share)
@@ -311,6 +310,9 @@ def _write_dconf(config: Path, *, dark: bool, theme_name: str | None,
     if inter_font:
         iface_lines.append("font-name='Inter 10'")
         lock_lines.append(f"/{INTERFACE}/font-name")
+    if cursor_theme:
+        iface_lines.append(f"cursor-theme='{cursor_theme}'")
+        lock_lines.append(f"/{INTERFACE}/cursor-theme")
     _write(
         source / "00-ricebowl-meridian",
         f"[{WM_PREFS}]\n"
@@ -373,11 +375,16 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
         except OSError as error:
             _warn(f"private Meridian icon theme unavailable: {error}")
 
+    cursor = cursor_values(config, "meridian", base) if prefers_meridian_cursor(base) else {}
+    values.update(cursor)
+    cursor_theme = cursor.get("XCURSOR_THEME")
+
     try:
         gtk_root = _private_dir(config / "meridian-gtk")
         ini = gtk_settings_ini(
             dark=use_dark, theme_name=theme_name,
             icon_theme_name=icon_theme_name, inter_font=inter_font,
+            cursor_theme=cursor_theme,
         )
         for subdir in ("gtk-3.0", "gtk-4.0"):
             target = _private_dir(gtk_root / subdir)
@@ -386,16 +393,6 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
         values["XDG_CONFIG_DIRS"] = f"{gtk_root}:{rest}"
     except OSError as error:
         _warn(f"private GTK settings unavailable: {error}")
-
-    if prefers_meridian_cursor(base):
-        try:
-            icons_dir = _install_private_cursor_theme(config)
-        except OSError as error:
-            _warn(f"private Meridian cursor theme unavailable: {error}")
-            icons_dir = None
-        if icons_dir is not None:
-            values["XCURSOR_THEME"] = MERIDIAN_CURSOR_THEME_NAME
-            values["XCURSOR_PATH"] = f"{icons_dir}:{base.get('XCURSOR_PATH') or _DEFAULT_CURSOR_PATH}"
 
     host = luna_appearance.detect(which)
     if host.qt:
@@ -407,7 +404,7 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             profile = _write_dconf(
                 config, dark=use_dark, theme_name=theme_name,
                 icon_theme_name=icon_theme_name, inter_font=inter_font,
-                env=base, dconf=host.dconf, run=run,
+                env=base, dconf=host.dconf, run=run, cursor_theme=cursor_theme,
             )
         except (OSError, subprocess.SubprocessError) as error:
             _warn(f"session dconf profile unavailable: {error}")

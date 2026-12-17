@@ -122,6 +122,7 @@ mod ui_language;
 mod wallpaper_layer;
 mod win10_action_center;
 mod win10_lock;
+mod win10_power;
 mod win10_search;
 mod win10_start_menu;
 mod win10_switcher;
@@ -5838,6 +5839,18 @@ impl RicePlate {
         self.open_context_menu(rows, None, manager, pointer_x, 0, mirror, None, qh);
     }
 
+    fn open_xp_taskbar_menu(
+        &mut self,
+        pointer_x: f64,
+        mirror: Option<usize>,
+        qh: &QueueHandle<Self>,
+    ) {
+        let manager =
+            win10_taskbar::task_manager(&self.menu_state.apps).map(|app| app.action.clone());
+        let rows = task_menu::xp_taskbar_rows(manager.is_some());
+        self.open_context_menu(rows, None, manager, pointer_x, 0, mirror, None, qh);
+    }
+
     /// Save a Win10 setting and apply it; a failed save is shown, not hidden.
     fn edit_win10_prefs(&mut self, change: impl FnOnce(&mut win10_taskbar::Win10Prefs)) {
         match win10_taskbar::Win10Prefs::edit(change) {
@@ -11169,7 +11182,9 @@ impl RicePlate {
         self.close_desktop_context();
         self.close_file_context();
         self.close_luna_dialog();
-        if luna_dim::wanted(kind) {
+        // The Windows 10 Shut Down dialog leaves the screen as it is.
+        let ten_dialog = self.recipe.has(Feature::Win10Taskbar) && win10_power::handles(kind);
+        if luna_dim::wanted(kind) && !ten_dialog {
             // Created first, so the dialog maps above it on the same layer.
             self.open_luna_dim(&output, qh);
         }
@@ -24006,7 +24021,9 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
         return;
     }
     if state.is_session() {
-        if style.has(Feature::MeridianMenubar) {
+        if style.has(Feature::Win10Taskbar) && win10_power::handles(state.kind) {
+            win10_power::paint(canvas, style, state);
+        } else if style.has(Feature::MeridianMenubar) {
             meridian_cards::paint_session_dialog(canvas, style, state);
         } else {
             paint_session_dialog(canvas, style, state);
@@ -27317,13 +27334,27 @@ impl KeyboardHandler for RicePlate {
                 }
                 _ => None,
             };
-            if let Some(key) = key {
-                let outcome = self
+            let ten = self.recipe.has(Feature::Win10Taskbar)
+                && self
                     .luna_dialog
-                    .as_mut()
-                    .map_or(luna_dialog::Outcome::Ignored, |dialog| {
-                        dialog.state.session_key(key, shift)
-                    });
+                    .as_ref()
+                    .is_some_and(|dialog| win10_power::handles(dialog.state.kind));
+            let vertical = match event.keysym {
+                Keysym::Up => Some(false),
+                Keysym::Down => Some(true),
+                _ => None,
+            };
+            if let Some(key) = key {
+                let outcome =
+                    self.luna_dialog
+                        .as_mut()
+                        .map_or(luna_dialog::Outcome::Ignored, |dialog| {
+                            if ten {
+                                win10_power::key(&mut dialog.state, key, vertical, shift)
+                            } else {
+                                dialog.state.session_key(key, shift)
+                            }
+                        });
                 if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
                     if let Some(dialog) = self.luna_dialog.as_ref() {
                         eprintln!(
@@ -28915,9 +28946,17 @@ impl RicePlate {
             {
                 let mut activate = None;
                 let mut repaint = false;
+                let ten = self.recipe.has(Feature::Win10Taskbar)
+                    && self
+                        .luna_dialog
+                        .as_ref()
+                        .is_some_and(|dialog| win10_power::handles(dialog.state.kind));
                 if let Some(dialog) = self.luna_dialog.as_mut() {
-                    let hit =
-                        luna_dialog::hit(event.position.0, event.position.1, dialog.state.kind);
+                    let hit = if ten {
+                        win10_power::hit(&dialog.state, event.position.0, event.position.1)
+                    } else {
+                        luna_dialog::hit(event.position.0, event.position.1, dialog.state.kind)
+                    };
                     match event.kind {
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                             if dialog.state.hover != hit {
@@ -28954,6 +28993,16 @@ impl RicePlate {
                     }
                 }
                 match activate {
+                    Some(hit) if ten => {
+                        let shift = self.selection_modifiers.shift;
+                        let outcome = self
+                            .luna_dialog
+                            .as_mut()
+                            .map_or(luna_dialog::Outcome::Ignored, |dialog| {
+                                win10_power::click(&mut dialog.state, hit, shift)
+                            });
+                        self.apply_session_outcome(outcome);
+                    }
                     Some(luna_dialog::Hit::Choice(index)) => {
                         let shift = self.selection_modifiers.shift;
                         let outcome = self
@@ -31644,10 +31693,10 @@ impl RicePlate {
                         }
                         _ if button == BTN_RIGHT => {
                             if self.recipe.has(Feature::TaskbarXpChrome) {
-                                // Right-clicking empty taskbar opens
-                                // the existing genuine RiceSpice taskbar page.
-                                // Provider-owned tray and clock menus win above.
-                                self.launch_luna_settings("taskbar");
+                                // Right-clicking the empty taskbar offers Show
+                                // desktop, Task Manager and the taskbar settings
+                                // page. Provider-owned tray and clock menus win above.
+                                self.open_xp_taskbar_menu(event.position.0, mirror_index, qh);
                             } else if self.recipe.has(Feature::Win10Taskbar) {
                                 self.open_win10_taskbar_menu(event.position.0, mirror_index, qh);
                             }

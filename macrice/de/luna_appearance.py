@@ -24,8 +24,10 @@ through environment variables of the RiceBowl session's own processes:
   (``fonts-wine``, decision D5; never embedded), prefers Tahoma for
   ``sans-serif`` and aliases Tahoma to Liberation Sans. Its font cache is
   private too, so ``~/.cache/fontconfig`` is not written.
-* ``XCURSOR_THEME``/``XCURSOR_SIZE`` for labwc itself and Qt clients, only for
-  an installed free theme (DMZ-White). There is no original Luna cursor art.
+* ``XCURSOR_THEME``/``XCURSOR_PATH``/``XCURSOR_SIZE`` for labwc itself and Qt
+  clients: the original ``RiceBowl-Luna-Cursors`` (``scripts/gen_rice_cursors.py``),
+  linked into the private ``share/icons``; else an installed free theme
+  (DMZ-White).
 * ``QT_QPA_PLATFORMTHEME=gtk3`` only if a Qt gtk3 platform-theme plugin is
   installed.
 
@@ -53,7 +55,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from . import window_chrome
+from . import rice_cursors, window_chrome
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 GTK_THEME = "RiceHub-Luna"
@@ -81,7 +83,7 @@ QT_PLUGIN_GLOBS = {
 }
 HIGH_CONTRAST_THEMES = ("HighContrast", "HighContrastInverse")
 
-MANAGED = ("GTK_THEME", "XCURSOR_THEME", "XCURSOR_SIZE", "FONTCONFIG_FILE",
+MANAGED = ("GTK_THEME", "XCURSOR_THEME", "XCURSOR_SIZE", "XCURSOR_PATH", "FONTCONFIG_FILE",
            "DCONF_PROFILE", "QT_QPA_PLATFORMTHEME")
 BASE_KEY = "RICEBOWL_DE_APPEARANCE_BASE"
 INTERFACE = "org/gnome/desktop/interface"
@@ -100,6 +102,7 @@ class Host:
     cursor: str | None
     qt: tuple[str, ...]
     dconf: str | None
+    own_cursor: bool = False    # the original RiceBowl-Luna-Cursors are installed
 
 
 def detect(which: Callable[[str], str | None] = shutil.which) -> Host:
@@ -114,7 +117,8 @@ def detect(which: Callable[[str], str | None] = shutil.which) -> Host:
         icon_theme=(ICON_THEME_SOURCE / "index.theme").is_file(),
         tahoma=all((TAHOMA_DIR / name).is_file() for name in TAHOMA_FILES),
         liberation=any(path.is_file() for path in LIBERATION_FILES),
-        cursor=cursor, qt=qt, dconf=which("dconf"))
+        cursor=cursor, qt=qt, dconf=which("dconf"),
+        own_cursor=rice_cursors.available("luna"))
 
 
 def base_environment(env: Mapping[str, str]) -> dict[str, str]:
@@ -346,6 +350,16 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
         values.pop("GTK_THEME", None)
         host = replace(host, gtk_theme=False, icon_theme=False)
     cursor_size = _cursor_size(base)
+    own: dict[str, str] = {}
+    if host.own_cursor:
+        try:
+            own = rice_cursors.values(config, "luna", base)
+        except OSError as error:
+            _warn(f"RiceBowl Luna cursors unavailable: {error}")
+    if own:
+        # The original RiceBowl Luna set wins over the free fallback theme.
+        host = replace(host, cursor=own["XCURSOR_THEME"])
+        values["XCURSOR_PATH"] = own["XCURSOR_PATH"]
     if host.cursor:
         values["XCURSOR_THEME"] = host.cursor
         values["XCURSOR_SIZE"] = str(cursor_size)
@@ -413,7 +427,10 @@ def checks(env: Mapping[str, str], host: Host) -> list[tuple[str, str, str, str]
         rows.append(("luna-font", "unstyled", "Luna Tahoma font",
                      "fonts-wine is not installed; Luna uses Liberation Sans instead"
                      + ("." if host.liberation else ", which is also missing.")))
-    if host.cursor:
+    if host.own_cursor:
+        rows.append(("luna-cursor", "ok", "Luna cursor theme",
+                     "Original RiceBowl-Luna-Cursors; used by labwc and apps in Luna only."))
+    elif host.cursor:
         rows.append(("luna-cursor", "ok", "Luna cursor theme",
                      f"{host.cursor} (free, installed); used by labwc and apps in Luna only."))
     else:
