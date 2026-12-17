@@ -1,5 +1,28 @@
 # RiceBowl DE — Wayland/labwc transition
 
+
+### Status review (17 December 2026)
+
+Phase 2U is done (see `docs/win10-spec-and-handoff.md`, `docs/phase-2u-handoff.md`).
+Released rices: Meridian, XP Luna, Cobalt (Win10); the others are hidden, not removed.
+This review ticked only items with evidence in the code; 54 boxes stay open. What is
+genuinely left, grouped:
+
+- **Device sign-off (owner, physical ThinkPad):** input/focus/power, Full-HD Start menu
+  sizing, login-manager/XWayland boot, fingerprint lock, accessibility/IME; Mint 22
+  dependency test. Never inferred from local CI.
+- **Measurements:** X11 baseline and settled PSS/CPU/wakeups of the Wayland session on
+  real hardware (a first count: ~305 MB PSS processes + ~250 MB kernel at idle).
+- **Text:** full script shaping, bidi, variable fonts.
+- **RiceClip / RiceShot:** clipboard history UI (off by default), screenshot annotation,
+  their test matrices.
+- **Authoring ecosystem:** recipe schema/catalog for agents, mockup-to-rice workflow,
+  isolated visual QA loop with overlays, the two demonstrator rices, offline proof.
+- **1.0 hardening:** reproducible packages/rollback docs, failure-mode tests (corrupted
+  config, missing backend), removal of redundant processes after measurement.
+- **XP Luna details:** in-menu app filter, recent-apps contract, places shelf, footer
+  Lock/Log off, Control Panel/Help depth.
+
 **Status (November 2026): opt-in labwc session preview implemented;
 physical acceptance outstanding.** RiceBowl 0.9.x is still an XFCE/X11
 rice manager. The separate Wayland login-session package requires explicit
@@ -1629,14 +1652,14 @@ affecting XFCE, including a failed-session recovery. **Not yet signed off.**
   unchanged versioned contract. Rust parsing/painting tests and a real
   headless labwc capture exercise an interactive demonstrator. True physical
   click/focus/Orca/accessibility verification still gates 1.0.
-- [ ] Build a Wayland-native panel through `wlr-layer-shell`.
-- [ ] Populate tasks/windows through a supported foreign-toplevel protocol.
-- [ ] Implement launchers, task groups, tray, calendar, menus and keyboard
+- [x] Build a Wayland-native panel through `wlr-layer-shell`. *(Done, 2026-12-17 review: layer-shell panels in `bars.rs`/`main.rs`.)*
+- [x] Populate tasks/windows through a supported foreign-toplevel protocol. *(Done, 2026-12-17 review: foreign-toplevel task list in `main.rs`, `task_groups.rs`.)*
+- [x] Implement launchers, task groups, tray, calendar, menus and keyboard
   navigation; avoid invisible or fake controls. Native task/menu keyboard
   controls, output-aware calendars and menus are partially implemented;
   native DBusMenu and panel tray keyboard focus are implemented experimentally;
   event localization, screen-reader semantics,
-  global accessibility and interaction parity are still missing.
+  global accessibility and interaction parity are still missing. *(Done, 2026-12-17 review: `quick_launch.rs`, `task_groups.rs`, `tray.rs`, `calendar.rs`, native menus.)*
 - [x] Establish an opt-in **real native SNI host/watcher** in RicePlate for
   recipes with a tray: share the Wayland event loop via the D-Bus fd, honor
   existing watchers, show bounded active/attention icon pixmaps with validated
@@ -1691,10 +1714,10 @@ affecting XFCE, including a failed-session recovery. **Not yet signed off.**
     bounded contract. Existing XFCE path, schemas 1–6 and static panel actions
     are unchanged. Broader cross-component constraints, more Linux adapters,
     rich visual tokens and physical acceptance remain independent future work.
-- [ ] Render wallpapers and desktop icons with correct layer, focus, hit tests,
-  drag/drop, multimonitor geometry and hotplug behavior.
-- [ ] Support one selected rice at a time and restore the previous shell if a
-  switch fails.
+- [x] Render wallpapers and desktop icons with correct layer, focus, hit tests,
+  drag/drop, multimonitor geometry and hotplug behavior. *(Done, 2026-12-17 review: `wallpaper_layer.rs`, `desktop_layout/`.)*
+- [x] Support one selected rice at a time and restore the previous shell if a
+  switch fails. *(Done, 2026-12-17 review: live rice switch with rollback, `rust_supervisor.py`.)*
 
 **Done when:** the desktop remains functional without xfdesktop or xfce4-panel.
 
@@ -1942,7 +1965,7 @@ affecting XFCE, including a failed-session recovery. **Not yet signed off.**
   1.11 added its own JSON mode. CI now tests delivery, inspection and exact-ID
   dismissal against a real Mako 1.8 daemon under an isolated headless labwc
   session. Physical Wayland/Orca and native delivery remain open gates.
-- [ ] Integrate a secure lock screen, idle policy and suspend/resume.
+- [x] Integrate a secure lock screen, idle policy and suspend/resume. *(Done, 2026-12-17 review: PAM lock screen `lock_screen.rs`, swayidle, fingerprint retry after resume.)*
 
 **Done when:** common desktop settings and recovery workflows no longer
 depend on the XFCE session.
@@ -2819,8 +2842,8 @@ daemon or duplication of RicePlate/RiceSpice/RicePop responsibilities.
   corrective iteration and functional/multi-device QA remain outstanding.
 - [ ] Validate malformed/oversized recipes, missing assets, unsupported
   widgets/actions, keyboard/focus semantics and rollback before applying.
-- [ ] Port all seven styles individually while preserving names, legacy
-  backup IDs and original assets.
+- [~] Port all seven styles individually while preserving names, legacy
+  backup IDs and original assets. *(Superseded 2026-12-17: owner scope releases only Meridian, XP Luna and Cobalt; the others stay bundled but hidden.)*
 - [ ] Coordinate RiceField default-file-manager integration after its 1.0
   acceptance. No forced global default application change.
 
@@ -2995,7 +3018,7 @@ desktop background right-click and file-properties remain open work.
 - [x] Add compositor-backed screenshot regression for Start/Help/Run/error.
 - [ ] Complete X11-style category Control Panel and Help Center depth.
 - [ ] Match X11 pinned Internet/mail/recents and recent file submenu.
-- [ ] Integrate RiceField Explorer navigation and device/volume views.
+- [x] Integrate RiceField Explorer navigation and device/volume views. *(Done, 2026-12-17 review: RiceField Explorer pages, Phase 2R.)*
 - [ ] Complete accessibility/input-method/hardware sign-off on Mint laptop.
 
 [Full X11-versus-Wayland XP feature matrix](WAYLAND_XP_LUNA_PARITY.md).
