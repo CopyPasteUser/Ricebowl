@@ -24,7 +24,7 @@ smoke passes. Owner decisions are in the "Decided" list; do not ask again.
 | 2 | Bluetooth cannot be switched on in Win10 | **Fixed** in the tray (`bluetooth.rs`) and in Settings (`settings_backend.set_bluetooth_power`, test `test_settings_bluetooth_unblock.py`): a soft rfkill block shows as Off and is lifted with `rfkill unblock bluetooth` before powering on. |
 | 3 | Win10 tray popups look bare, not like Win10 | network, volume, battery flyouts |
 | 4 | Win10 charging icon: battery fill shifted left | **Fixed** in `win10_tray.rs::battery()`: body moves right and the plug no longer overlaps it. Not yet checked in a live screenshot. |
-| 5 | Own profile-picture folders like the wallpaper galleries | reuse `wallpaper_galleries.py` model |
+| 5 | Own profile-picture folders like the wallpaper galleries | **Done**: `profile_galleries.py` (folders in `profile-picture-galleries.json`, scanned on a worker, 48 pictures per folder) and "Your picture folders" with Add/Remove on the account page of every Settings look. Test `test_profile_galleries.py`, smoke `smoke_win10_settings.sh users`. |
 | 6 | Win10 idle RAM 880 MB (goal < 300 MB PSS session + services) | **Measured, no regression**: `smoke_win10_session.sh` gives 78 MB PSS for the Win10 session; the live Meridian session is 194 MB with portals and PipeWire; root services 126 MB. Taskotto's "in use" is MemTotal − MemAvailable, which also counts the kernel (slab, page tables, about 400 MB) and every app. Possible later saving: the Python launcher (20-28 MB). |
 | 7 | Claude desktop asks to log in every time | likely the keyring is not unlocked at fingerprint login |
 | 8 | RiceField network tabs do not match the originals | |

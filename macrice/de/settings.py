@@ -1073,6 +1073,84 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         if self._focus_return is not None:
             self._restore_focus()
 
+    def _profile_galleries_widget(self, env) -> object:
+        """The user's own profile-picture folders: add or forget a folder and
+        pick any picture in it. Folders are scanned on a worker thread."""
+        from . import profile_galleries, profile_picture
+        from gi.repository import GdkPixbuf
+
+        box = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=6)
+        title = self.Gtk.Label(label=_("Your picture folders"))
+        title.set_xalign(0)
+        box.pack_start(title, False, False, 0)
+        folders = profile_galleries.folders()
+        grids = {}
+        for folder in folders:
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+            name = self.Gtk.Label(label=os.path.basename(folder.rstrip("/")) or folder)
+            name.set_tooltip_text(folder)
+            name.set_xalign(0)
+            forget = self.Gtk.Button(label=_("Remove gallery"))
+            forget.set_tooltip_text(_("The pictures stay in their folder."))
+            forget.connect("clicked", lambda _b, f=folder: (profile_galleries.remove(f),
+                                                            self.show_page("users")))
+            row.pack_start(name, True, True, 0)
+            row.pack_start(forget, False, False, 0)
+            box.pack_start(row, False, False, 0)
+            grid = self.Gtk.FlowBox()
+            grid.set_selection_mode(self.Gtk.SelectionMode.NONE)
+            grid.set_max_children_per_line(8)
+            box.pack_start(grid, False, False, 0)
+            grids[folder] = grid
+
+        def filled(galleries):
+            for gallery in galleries:
+                grid = grids.get(gallery.folder)
+                if grid is None:
+                    continue
+                if not gallery.reachable:
+                    grid.add(self.Gtk.Label(label=_("Folder not reachable")))
+                for path in gallery.pictures:
+                    thumb = self.Gtk.Image()
+                    try:
+                        thumb.set_from_pixbuf(
+                            GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 48, 48, True))
+                    except Exception:  # noqa: BLE001 - an unreadable picture shows an icon
+                        thumb.set_from_icon_name("image-x-generic", self.Gtk.IconSize.DND)
+                    button = self.Gtk.Button()
+                    button.set_image(thumb)
+                    button.set_tooltip_text(os.path.basename(path))
+                    button.get_accessible().set_name(os.path.basename(path))
+                    button.connect("clicked", lambda _b, chosen=path: self._background(
+                        lambda: profile_picture.set_picture(env, chosen),
+                        lambda _t: self.show_page("users")))
+                    grid.add(button)
+                grid.show_all()
+
+        if folders:
+            self._background(lambda: [profile_galleries.scan(f) for f in folders], filled)
+
+        def add_folder(_b):
+            dialog = self.Gtk.FileChooserDialog(
+                title=_("Choose a folder with pictures"), transient_for=self.window,
+                action=self.Gtk.FileChooserAction.SELECT_FOLDER)
+            dialog.add_buttons(_("Cancel"), self.Gtk.ResponseType.CANCEL,
+                               _("Add"), self.Gtk.ResponseType.OK)
+            chosen = dialog.get_filename() if dialog.run() == self.Gtk.ResponseType.OK else None
+            dialog.destroy()
+            if chosen:
+                try:
+                    profile_galleries.add(chosen)
+                except ValueError as error:
+                    self._state(_(str(error)))
+                    return
+                self.show_page("users")
+
+        add = self.Gtk.Button(label=_("Add picture folder…"))
+        add.connect("clicked", add_folder)
+        box.pack_start(add, False, False, 0)
+        return box
+
     def _background(self, work: Callable[[], object], done: Callable[[object], None]):
         if self.closed:
             return
@@ -3601,6 +3679,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                             lambda _t: self.show_page("users")))
                         pgrid.attach(pbtn, idx % 4, idx // 4, 1, 1)
                     self.content.pack_start(pgrid, False, False, 0)
+                self.content.pack_start(self._profile_galleries_widget(env), False, False, 0)
 
                 self._text("Password", css="ricespice-section")
             if info["password_tool"] is None:
@@ -3826,6 +3905,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                     preset_grid.attach(pbtn, idx % 4, idx // 4, 1, 1)
                 preset_box.pack_start(preset_grid, False, False, 0)
                 profile.pack_start(preset_box, False, False, 4)
+            profile.pack_start(self._profile_galleries_widget(env), False, False, 4)
 
             def pick(_b):
                 dialog = self.Gtk.FileChooserDialog(

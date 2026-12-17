@@ -28,10 +28,10 @@ class Gallery(NamedTuple):
     more: bool  # the folder holds more than MAX_PICTURES
 
 
-def folders() -> list[str]:
+def folders(file: str = _FILE) -> list[str]:
     """Remembered folders in the order they were added; a broken file means none."""
     try:
-        raw = preferences._checked_file(preferences._directory() / _FILE)
+        raw = preferences._checked_file(preferences._directory() / file)
         data = json.loads(raw, object_pairs_hook=preferences._unique_json_object) if raw else None
     except (OSError, ValueError, UnicodeError, RecursionError, preferences.PreferenceError):
         return []
@@ -41,38 +41,38 @@ def folders() -> list[str]:
     return list(dict.fromkeys(found))[:MAX_FOLDERS]
 
 
-def _write(items: list[str]) -> None:
+def _write(items: list[str], file: str = _FILE) -> None:
     directory = preferences._directory()
     directory.mkdir(parents=True, mode=0o700, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=".wallpaper-galleries-", dir=directory)
+    fd, temporary = tempfile.mkstemp(prefix=f".{file}-", dir=directory)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump({"version": 1, "folders": items}, handle, ensure_ascii=False)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, directory / _FILE)
+        os.replace(temporary, directory / file)
     finally:
         Path(temporary).unlink(missing_ok=True)
 
 
-def add(folder: str | Path) -> list[str]:
+def add(folder: str | Path, file: str = _FILE) -> list[str]:
     """Remember ``folder``; adding one twice changes nothing."""
     path = Path(folder)
     if not path.is_absolute() or not path.is_dir():
         raise ValueError("The gallery must be an existing folder")
-    current = folders()
+    current = folders(file)
     if str(path) in current:
         return current
     if len(current) >= MAX_FOLDERS:
         raise ValueError("No more galleries can be added")
-    _write([*current, str(path)])
+    _write([*current, str(path)], file)
     return [*current, str(path)]
 
 
-def remove(folder: str) -> list[str]:
+def remove(folder: str, file: str = _FILE) -> list[str]:
     """Forget ``folder``. The pictures in it stay untouched."""
-    left = [item for item in folders() if item != folder]
-    _write(left)
+    left = [item for item in folders(file) if item != folder]
+    _write(left, file)
     return left
 
 

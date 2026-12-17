@@ -1522,6 +1522,7 @@ GERMAN: dict[str, str] = {
     "The pictures stay in their folder.": "Die Bilder bleiben in ihrem Ordner.",
     "Show more": "Mehr anzeigen",
     "Folder not reachable": "Ordner nicht erreichbar",
+    "Your picture folders": "Deine Bilderordner",
     "No pictures": "Keine Bilder",
     "1 picture": "1 Bild",
     "{} pictures": "{} Bilder",
