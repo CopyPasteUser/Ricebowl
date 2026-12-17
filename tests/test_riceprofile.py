@@ -113,6 +113,13 @@ class RiceProfileTests(unittest.TestCase):
             session.preflight(recipes.load("chrome"))
         self.assertEqual(field.read_text(), "external owner edit")
 
+    def test_refresh_accepts_a_rewrite_by_the_live_supervisor(self):
+        session = self.prepare()
+        field = self.root / "ricefield.riceprofile.toml"
+        field.write_bytes(riceprofile.render_ricefield(recipes.load("chrome")))
+        session.refresh()
+        session.commit(session.preflight(recipes.load("classic")))
+
     def test_symlink_swap_is_rejected_without_following_its_target(self):
         session = self.prepare()
         field = self.root / "ricefield.riceprofile.toml"

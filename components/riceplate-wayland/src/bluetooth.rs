@@ -149,8 +149,68 @@ pub fn read() -> State {
         Some((false, _)) => State::Unavailable(
             crate::ui_language::t("Bluetooth service (bluetoothd) not running").into(),
         ),
-        Some((true, json)) => parse_managed_objects(&json),
+        Some((true, json)) => with_soft_block(parse_managed_objects(&json), soft_blocked()),
     }
+}
+
+/// Path shown for a radio that rfkill switched off: BlueZ then has no adapter
+/// object at all, but the user may still turn it on.
+pub const BLOCKED_PATH: &str = "/org/bluez/rfkill";
+
+/// An adapterless BlueZ with a soft-blocked radio is "off", not "unavailable".
+fn with_soft_block(state: State, soft_blocked: bool) -> State {
+    match state {
+        State::Unavailable(_) if soft_blocked => State::Ready(Adapter {
+            path: BLOCKED_PATH.into(),
+            powered: false,
+            devices: Vec::new(),
+            more: 0,
+        }),
+        other => other,
+    }
+}
+
+/// True when a Bluetooth radio is soft-blocked and none is hard-blocked
+/// (a hardware switch cannot be undone from here).
+fn soft_blocked() -> bool {
+    let Ok(entries) = std::fs::read_dir("/sys/class/rfkill") else {
+        return false;
+    };
+    let mut soft = false;
+    for entry in entries.flatten().take(64) {
+        let dir = entry.path();
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap_or_default();
+        if read("type").trim() != "bluetooth" {
+            continue;
+        }
+        if read("hard").trim() == "1" {
+            return false;
+        }
+        soft |= read("soft").trim() == "1";
+    }
+    soft
+}
+
+/// Lift the soft block (the seat user owns /dev/rfkill) and wait briefly for
+/// BlueZ to publish the adapter again.
+fn unblock() -> Result<String, String> {
+    match spawn_bounded_with("rfkill", &["unblock", "bluetooth"], false, 256, TIMEOUT_MS) {
+        Some((true, _)) => {}
+        Some((false, _)) => {
+            return Err(crate::ui_language::t("Bluetooth radio could not be unblocked").into())
+        }
+        None => return Err(crate::ui_language::t("rfkill is not installed").into()),
+    }
+    // A ThinkPad USB radio re-enumerates in about 2 s after the unblock.
+    for _ in 0..40 {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        if let State::Ready(adapter) = read() {
+            if adapter.path != BLOCKED_PATH {
+                return Ok(adapter.path);
+            }
+        }
+    }
+    Err(crate::ui_language::t("Bluetooth adapter did not appear after unblocking").into())
 }
 
 fn adapter_path_ok(path: &str) -> bool {
@@ -206,7 +266,11 @@ pub fn toggle() -> (State, Option<String>) {
         return (before, None);
     };
     let want = !adapter.powered;
-    let result = set_powered(&adapter.path, want);
+    let result = if adapter.path == BLOCKED_PATH {
+        unblock().and_then(|path| set_powered(&path, true))
+    } else {
+        set_powered(&adapter.path, want)
+    };
     let after = read();
     let error = match (&result, after.powered()) {
         (Err(reason), _) => Some(reason.clone()),
@@ -324,5 +388,19 @@ mod tests {
             assert_eq!(state.powered(), None);
             assert!(!state.present());
         }
+    }
+
+    #[test]
+    fn a_soft_blocked_radio_is_off_and_switchable() {
+        let gone = State::Unavailable("No Bluetooth adapter found".into());
+        let State::Ready(adapter) = with_soft_block(gone.clone(), true) else {
+            panic!("blocked radio must be offered");
+        };
+        assert_eq!(
+            (adapter.path.as_str(), adapter.powered),
+            (BLOCKED_PATH, false)
+        );
+        assert_eq!(with_soft_block(gone.clone(), false), gone);
+        assert!(set_powered_args(BLOCKED_PATH, true).is_none()); // unblock comes first
     }
 }

@@ -59,6 +59,10 @@ fn bubble(cx: f32, cy: f32) -> Vec<Shape> {
 }
 
 pub(crate) fn battery(cx: f32, cy: f32, power: &PowerStatus) -> Layers {
+    // While charging, the plug sits left of the body with a clear gap, so the
+    // whole glyph moves right to stay centred and never touches the outline.
+    let charging = matches!(power, PowerStatus::Battery { charging: true, .. });
+    let cx = if charging { cx + 2.5 } else { cx };
     let (x, y) = (cx - 9.0, cy - 4.5);
     let mut layers = Layers {
         ink: vec![
@@ -89,11 +93,11 @@ pub(crate) fn battery(cx: f32, cy: f32, power: &PowerStatus) -> Layers {
             if *charging {
                 // Plug beside the battery, so it stays visible at 100 %.
                 layers.ink.push(Shape::RRect {
-                    c: (x - 2.2, y + 6.4),
+                    c: (x - 3.4, y + 6.4),
                     half: (1.6, 2.0),
                     r: 0.4,
                 });
-                for dx in [-3.0, -1.4] {
+                for dx in [-4.2, -2.6] {
                     layers.ink.push(Shape::Seg {
                         a: (x + dx, y + 2.4),
                         b: (x + dx, y + 4.4),

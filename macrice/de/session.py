@@ -1298,6 +1298,10 @@ class _LiveSwitch:
                 from . import ten_chrome
                 ten_chrome.install_or_warn(self.menu.parent)
             old_digest = self.active_digest
+            if self.profile:
+                # The live supervisor also rewrites these files on a rice switch;
+                # compare against the files as they are now, not at login.
+                self.profile.refresh()
             prepared_profiles = self.profile.preflight(recipe) if self.profile else {}
             selection_before = recipes._selection_snapshot() if not self.nested else None
             if not self.nested and recipes.current_selection()[0] != self.expected_selection:

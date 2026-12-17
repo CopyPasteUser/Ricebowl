@@ -194,6 +194,15 @@ class ProfileSession:
                 raise ProfileError("RiceProfile path escapes its managed session")
         return cls(root, discovered, run=run)
 
+    def refresh(self) -> None:
+        """Take the files as they are now as the baseline.
+
+        The live supervisor rewrites them on every rice switch, so a snapshot
+        from login would refuse every later switch made through the session.
+        """
+        self.clients = {client: (binary, _private_file(self.root / client.filename))
+                        for client, (binary, _previous) in self.clients.items()}
+
     def status(self) -> dict[str, str]:
         return {client.binary: "managed" if client in self.clients else "not_managed"
                 for client in CLIENTS}
