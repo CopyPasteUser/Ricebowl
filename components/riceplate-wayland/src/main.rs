@@ -21957,6 +21957,19 @@ fn luna_status_rows(
 }
 
 fn paint_tray_menu(canvas: &mut [u8], style: &PanelStyle, popup: &tray::MenuPopup) {
+    if style.has(Feature::Win10Taskbar) {
+        let dark = win10_taskbar::Win10Prefs::load_default().dark_mode;
+        let offset = popup.compact_offset() as usize;
+        let mut menu = vec![0; canvas.len()];
+        paint_ten_tray_menu(&mut menu, style, popup, dark);
+        // A short menu sits at the bottom, next to the taskbar, like Win10;
+        // the area above it stays transparent.
+        let stride = tray::POPUP_WIDTH as usize * 4;
+        let content = tray::POPUP_HEIGHT as usize - offset;
+        canvas.fill(0);
+        canvas[offset * stride..].copy_from_slice(&menu[..content * stride]);
+        return;
+    }
     let (width, height) = (tray::POPUP_WIDTH, tray::POPUP_HEIGHT);
     let luna = style.has(Feature::TrayStatusCards);
     let bg = if luna { 0xfff8_f6ee } else { style.background };
@@ -22140,6 +22153,180 @@ fn paint_tray_menu(canvas: &mut [u8], style: &PanelStyle, popup: &tray::MenuPopu
         fg,
         style,
     );
+}
+
+/// An app's tray menu in the flat Windows 10 context-menu style: the same
+/// geometry and hit areas as the generic popup (title line with back and
+/// close, five rows, page line), drawn without a coloured header bar, with
+/// real check and radio marks, and the page line only when it pages.
+fn paint_ten_tray_menu(canvas: &mut [u8], style: &PanelStyle, popup: &tray::MenuPopup, dark: bool) {
+    let (width, height) = (tray::POPUP_WIDTH, tray::POPUP_HEIGHT);
+    let (body, border, highlight, ink, muted): (u32, u32, u32, u32, u32) = if dark {
+        (
+            0xff2b_2b2b,
+            0xff4a_4a4a,
+            0xff41_4141,
+            0xffff_ffff,
+            0xff7a_7a7a,
+        )
+    } else {
+        (
+            0xfff2_f2f2,
+            0xffc8_c8c8,
+            0xffda_dada,
+            0xff11_1111,
+            0xff9a_9a9a,
+        )
+    };
+    // The frame ends below the last row of a short menu (see `compact_offset`).
+    let height_used = height - popup.compact_offset();
+    fill_rect(canvas, width, height, 0, 0, width, height_used, border);
+    fill_rect(
+        canvas,
+        width,
+        height,
+        1,
+        1,
+        width - 2,
+        height_used - 2,
+        body,
+    );
+    let nested = popup.parent_id() != popup.root_id;
+    if nested {
+        paint_popup_label(canvas, width, height, 12, 13, "<", ink, style);
+    }
+    let title: String = popup
+        .title
+        .chars()
+        .take(if nested { 20 } else { 24 })
+        .collect();
+    paint_popup_label(
+        canvas,
+        width,
+        height,
+        if nested { 32 } else { 12 },
+        13,
+        &title,
+        muted,
+        style,
+    );
+    paint_ten_cross(canvas, width, height, width - 22, 14, muted);
+    fill_rect(canvas, width, height, 1, 36, width - 2, 1, border);
+    for (index, row) in popup
+        .rows()
+        .iter()
+        .enumerate()
+        .skip(popup.first)
+        .take(tray::POPUP_ROWS)
+    {
+        let top = tray::POPUP_ROW_TOP + (index - popup.first) as u32 * tray::POPUP_ROW_HEIGHT;
+        if matches!(&row.kind, tray::MenuKind::Separator) {
+            fill_rect(canvas, width, height, 12, top + 14, width - 24, 1, border);
+            continue;
+        }
+        if index == popup.selected && row.selectable() {
+            fill_rect(
+                canvas,
+                width,
+                height,
+                1,
+                top,
+                width - 2,
+                tray::POPUP_ROW_HEIGHT,
+                highlight,
+            );
+        }
+        let color = if row.enabled { ink } else { muted };
+        match &row.kind {
+            tray::MenuKind::Action {
+                checked: true,
+                radio: true,
+            } => {
+                fill_rounded_rect(canvas, width, height, 13, top + 12, 6, 6, 3, color);
+            }
+            tray::MenuKind::Action { checked: true, .. } => {
+                paint_ten_check(canvas, width, height, 11, top + 10, color);
+            }
+            _ => {}
+        }
+        let label: String = fit_cells(&row.label, 25, style);
+        paint_popup_label_in(
+            canvas,
+            width,
+            height,
+            (32, width.saturating_sub(28)),
+            top + 11,
+            &label,
+            &row.label,
+            color,
+            style,
+        );
+        if matches!(&row.kind, tray::MenuKind::Submenu(_)) {
+            paint_popup_label(
+                canvas,
+                width,
+                height,
+                width - 20,
+                top + 11,
+                ">",
+                color,
+                style,
+            );
+        }
+    }
+    if popup.rows().len() > tray::POPUP_ROWS {
+        fill_rect(canvas, width, height, 1, 201, width - 2, 1, border);
+        let previous = popup.first > 0;
+        let next = popup.first + tray::POPUP_ROWS < popup.rows().len();
+        paint_popup_label(
+            canvas,
+            width,
+            height,
+            12,
+            216,
+            ui_language::t("Previous"),
+            if previous { ink } else { muted },
+            style,
+        );
+        let more = ui_language::t("Next");
+        paint_popup_label(
+            canvas,
+            width,
+            height,
+            169,
+            216,
+            more,
+            if next { ink } else { muted },
+            style,
+        );
+    }
+}
+
+/// A 10 x 8 px check mark: a short and a long stroke, two pixels thick.
+fn paint_ten_check(canvas: &mut [u8], width: u32, height: u32, x: u32, y: u32, color: u32) {
+    for step in 0..4u32 {
+        fill_rect(canvas, width, height, x + step, y + 4 + step, 2, 2, color);
+    }
+    for step in 0..7u32 {
+        fill_rect(
+            canvas,
+            width,
+            height,
+            x + 3 + step,
+            y + 7 - step,
+            2,
+            2,
+            color,
+        );
+    }
+}
+
+/// The thin close cross of Windows 10 flyouts, 9 x 9 px.
+fn paint_ten_cross(canvas: &mut [u8], width: u32, height: u32, x: u32, y: u32, color: u32) {
+    for step in 0..9u32 {
+        fill_rect(canvas, width, height, x + step, y + step, 1, 1, color);
+        fill_rect(canvas, width, height, x + 8 - step, y + step, 1, 1, color);
+    }
 }
 
 fn paint_focus_border(
@@ -30096,7 +30283,16 @@ impl RicePlate {
                         PointerEventKind::Press { button, .. }
                             if tray::menu_activation_button(button) =>
                         {
-                            match self.tray_menu_state.hit(event.position.0, event.position.1) {
+                            let ten = self.recipe.has(Feature::Win10Taskbar);
+                            let (x, y) = event.position;
+                            let hit = if ten {
+                                self.tray_menu_state.hit_compact(x, y)
+                            } else {
+                                self.tray_menu_state.hit(x, y)
+                            };
+                            match hit {
+                                // The empty area above a short Win10 menu is outside it.
+                                None if ten => self.set_tray_popup_visible(false, qh),
                                 Some(TrayMenuHit::Row(index)) => {
                                     self.choose_tray_menu_row(index, qh)
                                 }
@@ -30114,9 +30310,13 @@ impl RicePlate {
                             }
                         }
                         PointerEventKind::Motion { .. } => {
-                            if let Some(TrayMenuHit::Row(index)) =
-                                self.tray_menu_state.hit(event.position.0, event.position.1)
-                            {
+                            let (x, y) = event.position;
+                            let hit = if self.recipe.has(Feature::Win10Taskbar) {
+                                self.tray_menu_state.hit_compact(x, y)
+                            } else {
+                                self.tray_menu_state.hit(x, y)
+                            };
+                            if let Some(TrayMenuHit::Row(index)) = hit {
                                 if self
                                     .tray_menu_state
                                     .rows()
@@ -33252,6 +33452,63 @@ mod tests {
             Some(TrayHit::Item(8))
         );
         assert_eq!(&second[..4], &style.active.to_le_bytes());
+    }
+
+    #[test]
+    fn win10_tray_menu_is_flat_with_a_real_check_and_no_page_line() {
+        use status_notifier::{MenuNode, ToggleState, ToggleType};
+        let style = recipe::load("classic").unwrap();
+        let mut popup = tray::MenuPopup::default();
+        let item = |id, label: &str, state| MenuNode::Item {
+            id,
+            label: label.into(),
+            enabled: true,
+            visible: true,
+            icon_name: String::new(),
+            icon_data: status_notifier::IconData(Vec::new()),
+            toggle_type: ToggleType::Checkmark,
+            toggle_state: state,
+        };
+        let model = MenuNode::Menu {
+            id: 0,
+            label: "root".into(),
+            enabled: true,
+            visible: true,
+            children: vec![
+                item(1, "Show", ToggleState::On),
+                item(2, "Quit", ToggleState::Off),
+            ],
+        };
+        assert!(popup.open("org.test.menu", "Claude", &model));
+        let pixel = |canvas: &[u8], x: u32, y: u32| {
+            let at = ((y * tray::POPUP_WIDTH + x) * 4) as usize;
+            u32::from_le_bytes(canvas[at..at + 4].try_into().unwrap())
+        };
+        for (dark, body, border) in [
+            (true, 0xff2b_2b2b, 0xff4a_4a4a),
+            (false, 0xfff2_f2f2, 0xffc8_c8c8),
+        ] {
+            let mut canvas = vec![0; (tray::POPUP_WIDTH * tray::POPUP_HEIGHT * 4) as usize];
+            paint_ten_tray_menu(&mut canvas, &style, &popup, dark);
+            assert_eq!(pixel(&canvas, 0, 0), border, "1 px frame");
+            assert_eq!(pixel(&canvas, 150, 4), body, "no coloured header bar");
+            assert_eq!(
+                pixel(&canvas, 150, 220),
+                0,
+                "a short menu ends below its last row"
+            );
+            let top = tray::POPUP_ROW_TOP;
+            let check = (top + 10..top + 20)
+                .flat_map(|y| (11..23).map(move |x| (x, y)))
+                .filter(|&(x, y)| pixel(&canvas, x, y) != body)
+                .count();
+            assert!(check > 10, "the checked row draws a check mark");
+            let unchecked = (top + 40..top + 50)
+                .flat_map(|y| (11..23).map(move |x| (x, y)))
+                .filter(|&(x, y)| pixel(&canvas, x, y) != body)
+                .count();
+            assert_eq!(unchecked, 0, "an unchecked row draws no mark");
+        }
     }
 
     #[test]

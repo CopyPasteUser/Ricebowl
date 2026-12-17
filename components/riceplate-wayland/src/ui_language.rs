@@ -1693,6 +1693,8 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("No printers found", "Keine Drucker gefunden"),
     ("No printer settings tool installed", "Kein Programm für Druckereinstellungen installiert"),
     ("Tray icons ({})", "Infobereichsymbole ({})"),
+    ("Previous", "Zurück"),
+    ("Next", "Weiter"),
     ("Next >", "Weiter >"),
     ("First page", "Erste Seite"),
     ("Last page", "Letzte Seite"),

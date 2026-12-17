@@ -637,6 +637,26 @@ impl MenuPopup {
         removed
     }
 
+    /// Rows above a short menu that the compact (Win10) look leaves empty:
+    /// it draws the menu at the bottom of the popup, next to the taskbar.
+    pub fn compact_offset(&self) -> u32 {
+        let rows = self.rows().len();
+        if rows > POPUP_ROWS {
+            return 0;
+        }
+        POPUP_HEIGHT.saturating_sub(POPUP_ROW_TOP + rows as u32 * POPUP_ROW_HEIGHT + 6)
+    }
+
+    /// `hit` for a menu drawn `compact_offset` pixels lower; the empty area
+    /// above it is outside the menu.
+    pub fn hit_compact(&self, x: f64, y: f64) -> Option<MenuHit> {
+        let offset = f64::from(self.compact_offset());
+        if y < offset {
+            return None;
+        }
+        self.hit(x, y - offset)
+    }
+
     pub fn hit(&self, x: f64, y: f64) -> Option<MenuHit> {
         if !x.is_finite()
             || !y.is_finite()
@@ -663,6 +683,53 @@ impl MenuPopup {
         } else {
             MenuHit::Next
         })
+    }
+}
+
+#[cfg(test)]
+mod compact_tests {
+    use super::*;
+
+    #[test]
+    fn a_short_compact_menu_sits_at_the_bottom_and_maps_hits() {
+        let mut popup = MenuPopup::default();
+        assert!(popup.open_local(
+            "App",
+            vec![
+                MenuRow {
+                    id: 1,
+                    label: "Show".into(),
+                    enabled: true,
+                    kind: MenuKind::Action {
+                        checked: false,
+                        radio: false
+                    },
+                },
+                MenuRow {
+                    id: 2,
+                    label: "Quit".into(),
+                    enabled: true,
+                    kind: MenuKind::Action {
+                        checked: false,
+                        radio: false
+                    },
+                },
+            ]
+        ));
+        let offset = popup.compact_offset();
+        assert_eq!(
+            offset,
+            POPUP_HEIGHT - (POPUP_ROW_TOP + 2 * POPUP_ROW_HEIGHT + 6)
+        );
+        assert_eq!(popup.hit_compact(20.0, 5.0), None);
+        assert_eq!(
+            popup.hit_compact(20.0, f64::from(offset + POPUP_ROW_TOP + 5)),
+            Some(MenuHit::Row(0))
+        );
+        assert_eq!(
+            popup.hit_compact(f64::from(POPUP_WIDTH - 10), f64::from(offset + 10)),
+            Some(MenuHit::Close)
+        );
     }
 }
 
