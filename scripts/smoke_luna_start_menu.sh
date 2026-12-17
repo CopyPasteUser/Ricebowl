@@ -45,7 +45,7 @@ mkdir -m 0700 "$runtime/config" "$runtime/data" "$runtime/data/applications" \
     "$runtime/labwc" "$runtime/mock-bin" "$runtime/home"
 export XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config" HOME="$runtime/home"
 # Only the fixture programs: the category list is exactly known.
-export XDG_DATA_HOME="$runtime/data" XDG_DATA_DIRS="$runtime/data"
+export XDG_DATA_HOME="$runtime/data" XDG_DATA_DIRS="$runtime/data" RICEBOWL_APPS_HERMETIC=1
 export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
 export RICEBOWL_DE_TRACE_MENU=1 USER=xpuser
 # Fixture programs with real Categories=, a default browser and a mail app.
@@ -103,6 +103,10 @@ while [ "$count" -lt 40 ] && [ ! -S "$runtime/wayland-0" ]; do
 done
 test -S "$runtime/wayland-0" || { echo 'No labwc socket' >&2; exit 1; }
 export WAYLAND_DISPLAY=wayland-0
+# SMOKE_WALLPAPER=FILE puts the rice wallpaper behind the shell (README pictures).
+if [ -n "${SMOKE_WALLPAPER:-}" ]; then
+    XDG_DATA_DIRS=/usr/local/share:/usr/share swaybg -o '*' -m fill -i "$SMOKE_WALLPAPER" >/dev/null 2>&1 &
+fi
 output=$(wlr-randr | sed -n '1s/[[:space:]].*//p')
 version=$("$labwc_bin" --version | sed -n 1p)
 tag=$(printf '%s' "$version" | sed 's/[^0-9.]//g')

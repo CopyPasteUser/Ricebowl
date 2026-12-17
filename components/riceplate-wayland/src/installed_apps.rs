@@ -147,7 +147,10 @@ pub fn discover() -> Vec<App> {
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
     roots.extend(env::split_paths(&dirs));
-    if let Some(home) = env::var_os("HOME").filter(|value| !value.is_empty()) {
+    // Hermetic smokes and README pictures list only their own XDG dirs, not
+    // the apps installed on the machine that runs them.
+    let hermetic = env::var_os("RICEBOWL_APPS_HERMETIC").is_some_and(|value| value == "1");
+    if let Some(home) = env::var_os("HOME").filter(|value| !value.is_empty() && !hermetic) {
         let user_flatpak = PathBuf::from(home).join(".local/share/flatpak/exports/share");
         if !roots.contains(&user_flatpak) {
             roots.push(user_flatpak);
@@ -155,7 +158,7 @@ pub fn discover() -> Vec<App> {
     }
     for extra in ["/var/lib/flatpak/exports/share", "/var/lib/snapd/desktop"] {
         let path = PathBuf::from(extra);
-        if !roots.contains(&path) {
+        if !hermetic && !roots.contains(&path) {
             roots.push(path);
         }
     }

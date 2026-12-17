@@ -26,6 +26,15 @@ class SessionPackageTests(unittest.TestCase):
         self.assertEqual(portal["preferred"]["org.freedesktop.impl.portal.GlobalShortcuts"], "none")
         self.assertEqual(portal["preferred"]["org.freedesktop.impl.portal.InputCapture"], "none")
         self.assertEqual(portal["preferred"]["default"], "gtk")
+        self.assertEqual(portal["preferred"]["org.freedesktop.impl.portal.FileChooser"],
+                         "ricefield;gtk")
+
+    def test_file_chooser_follows_the_rice(self):
+        # The session config and the autostart import both feed RiceField's chooser.
+        session_py = (project_root() / "macrice/de/session.py").read_text(encoding="utf-8")
+        self.assertIn("org.freedesktop.impl.portal.FileChooser=ricefield;gtk", session_py)
+        autostart = (project_root() / "macrice/de/resources/labwc/autostart").read_text(encoding="utf-8")
+        self.assertIn("RICEBOWL_RICEFIELD_THEME_FILE", autostart)
 
     @unittest.skipIf(os.access("/usr/bin/ricebowl-wayland-app", os.X_OK),
                      "ricebowl-wayland-core is installed on this host: the login script "

@@ -542,6 +542,8 @@ def start(
             portal_dir.mkdir(parents=True, exist_ok=True)
             (portal_dir / "RiceBowl-portals.conf").write_text(
                 "[preferred]\ndefault=gtk\n"
+                # RiceField's chooser follows the rice; GTK when it is absent.
+                "org.freedesktop.impl.portal.FileChooser=ricefield;gtk\n"
                 "org.freedesktop.impl.portal.ScreenCast=wlr\n"
                 "org.freedesktop.impl.portal.Screenshot=wlr\n",
                 encoding="utf-8",
