@@ -21964,10 +21964,16 @@ fn paint_tray_menu(canvas: &mut [u8], style: &PanelStyle, popup: &tray::MenuPopu
         paint_ten_tray_menu(&mut menu, style, popup, dark);
         // A short menu sits at the bottom, next to the taskbar, like Win10;
         // the area above it stays transparent.
-        let stride = tray::POPUP_WIDTH as usize * 4;
-        let content = tray::POPUP_HEIGHT as usize - offset;
+        // The canvas is in physical pixels (HiDPI scale), so shift by the
+        // scaled offset and never index past the buffer.
+        let (_, phys_offset, phys_width, _) =
+            raster::scaled_rect(0, offset as u32, tray::POPUP_WIDTH, 0);
+        let shift = (phys_offset as usize)
+            .saturating_mul(phys_width as usize * 4)
+            .min(canvas.len());
+        let content = canvas.len() - shift;
         canvas.fill(0);
-        canvas[offset * stride..].copy_from_slice(&menu[..content * stride]);
+        canvas[shift..].copy_from_slice(&menu[..content]);
         return;
     }
     let (width, height) = (tray::POPUP_WIDTH, tray::POPUP_HEIGHT);
@@ -33480,6 +33486,17 @@ mod tests {
             ],
         };
         assert!(popup.open("org.test.menu", "Claude", &model));
+        // HiDPI: the canvas is physical (2x) and painting must not panic.
+        let mut hidpi = vec![0u8; (tray::POPUP_WIDTH * tray::POPUP_HEIGHT * 16) as usize];
+        let ten = recipe::load("win10").unwrap();
+        raster::with_paint_scale(240, || paint_tray_menu(&mut hidpi, &ten, &popup));
+        assert!(hidpi.iter().any(|&b| b != 0), "the 2x menu is drawn");
+        assert!(
+            hidpi[..(tray::POPUP_WIDTH * 2 * 4 * 2) as usize]
+                .iter()
+                .all(|&b| b == 0),
+            "the area above a short 2x menu stays transparent"
+        );
         let pixel = |canvas: &[u8], x: u32, y: u32| {
             let at = ((y * tray::POPUP_WIDTH + x) * 4) as usize;
             u32::from_le_bytes(canvas[at..at + 4].try_into().unwrap())
