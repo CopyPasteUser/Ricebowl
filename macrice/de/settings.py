@@ -443,6 +443,11 @@ LUNA_CSS = b"""
 
 RICE_NAMES = {"classic": "Classic", "chrome": "Chrome", "xp-luna-columns": "XP Luna", "win10": "Cobalt"}
 RICE_NAMES["meridian"] = "Meridian"
+# Released rices, in menu order, by their shown names (Phase 2U scope).
+_RELEASED_NAMES = ("Meridian", "XP Luna", "Cobalt")
+RELEASED_RICES = tuple(
+    token for name in _RELEASED_NAMES for token, label in RICE_NAMES.items() if label == name
+)
 
 
 def _rice_label(token: str) -> str:
@@ -471,11 +476,16 @@ def appearance_model(environ=None) -> dict:
         running = Path(running).stem if running.startswith("/") else running
     default = (recipes_default_luna(environ) if saved is None else None)
     next_login = saved or default or "classic"
-    tokens = list(recipes.BUILTINS) + list(recipes.SHIPPED_PRESETS)
+    # Only the released rices are offered (owner decision, Phase 2U); the
+    # others stay installed and working but hidden. Imported rices and the
+    # rice that is running or saved are always listed.
+    shipped = list(recipes.BUILTINS) + list(recipes.SHIPPED_PRESETS)
+    tokens = [token for token in RELEASED_RICES if token in shipped]
     tokens += [recipe.recipe_id for recipe, _path in recipes.imported_recipes()]
+    for token in (running, next_login):
+        if token and token not in tokens:
+            tokens.append(token)
     tokens = list(dict.fromkeys(tokens))
-    if next_login not in tokens:
-        tokens.append(next_login)
     return {
         "running": running,
         "running_text": (f"{_rice_label(running)} {_('(running)')}" if running

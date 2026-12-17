@@ -299,7 +299,8 @@ class AppearanceModelTests(_Home):
         self.assertIsNone(model["saved"])
         self.assertIn("default", model["next_login_text"])
         self.assertIn(("xp-luna-columns", "XP Luna"), model["choices"])
-        self.assertIn(("classic", "Classic"), model["choices"])
+        self.assertNotIn(("classic", "Classic"), model["choices"], "unreleased rices are hidden")
+        self.assertEqual([token for token, _ in model["choices"]][:3], ["meridian", "xp-luna-columns", "win10"])
 
     def test_saved_choice_is_separate_from_running_rice(self):
         settings.save_next_login("classic", None)
