@@ -8,6 +8,8 @@ optional and does not need to be installed to create the file.
 from __future__ import annotations
 
 import json
+import os
+from collections.abc import Mapping
 from pathlib import Path
 
 from .recipes import PanelRecipe, _write_private_new, load
@@ -33,7 +35,28 @@ WALLPAPER_THEME = {
 }
 
 
-def render(recipe: PanelRecipe) -> bytes:
+def color_mode(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> str:
+    """"dark" or "light" as the rice's own setting says; "auto" when unknown.
+
+    Win10 follows its Settings dark mode switch (dark by default), Meridian its
+    appearance preference. XP Luna and every other rice stay light.
+    """
+    env = os.environ if env is None else env
+    try:
+        if recipe.recipe_id == "win10":
+            from . import ten_settings
+
+            return "dark" if ten_settings.load_win10_prefs(env).get("dark_mode", True) else "light"
+        if WALLPAPER_THEME.get(recipe.wallpaper) == "macos":
+            from . import meridian_appearance
+
+            return "dark" if meridian_appearance.prefers_dark(recipe, env) else "light"
+    except Exception:  # noqa: BLE001 - a broken preference file must not block the handoff
+        return "auto"
+    return "light"
+
+
+def render(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> bytes:
     """Return a deterministic Taskotto v1 TOML handoff; never embed commands."""
     base = WALLPAPER_THEME.get(recipe.wallpaper, "chromeos" if recipe.recipe_id == "chrome" else "system")
     name = f"RiceBowl: {recipe.name}"
@@ -51,6 +74,7 @@ def render(recipe: PanelRecipe) -> bytes:
         f"surface = {json.dumps(background)}",
         f"text = {json.dumps(foreground)}",
         "navigation = \"auto\"",
+        f"mode = {json.dumps(color_mode(recipe, env))}",
         "",
     ]
     return "\n".join(lines).encode("utf-8")

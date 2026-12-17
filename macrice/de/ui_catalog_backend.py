@@ -242,6 +242,11 @@ GERMAN_BACKEND: dict[str, str] = {
     "Bluetooth power must be boolean": "Der Bluetooth-Zustand muss ein oder aus sein",
     "Bluetooth radio is hardware-blocked (check the laptop switch)":
         "Der Bluetooth-Funk ist per Hardware gesperrt (Schalter am Laptop prüfen)",
+    "rfkill is not installed; Bluetooth was not turned on":
+        "rfkill ist nicht installiert; Bluetooth wurde nicht eingeschaltet",
+    "Bluetooth radio could not be unblocked": "Der Bluetooth-Funk konnte nicht entsperrt werden",
+    "Bluetooth adapter did not appear after unblocking":
+        "Der Bluetooth-Adapter ist nach dem Entsperren nicht erschienen",
     "Bluetooth radio is blocked by rfkill; unblock it in system settings":
         "Der Bluetooth-Funk ist durch rfkill gesperrt; in den Systemeinstellungen entsperren",
     "Bluetooth radio is blocked by rfkill; unblock it in system settings; "

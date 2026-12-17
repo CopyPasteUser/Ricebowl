@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generate the Meridian boot splash images (S9.10): a white RiceBowl mark and a progress bar.
+"""Generate the Meridian boot splash images (S9.10): the RiceBowl mark and a progress bar.
 
-Plain geometry drawn with Pillow and supersampled; nothing is traced from or copied out
-of any third-party or proprietary artwork. Deterministic: ``--check`` fails if the
+The mark is scaled from the owner-supplied source in assets/plymouth/source; the bars are
+plain geometry drawn with Pillow and supersampled. Deterministic: ``--check`` fails if the
 committed PNGs differ from a fresh render.
 
     python3 scripts/gen_meridian_boot_assets.py [--check]
@@ -19,33 +19,13 @@ OUT = Path(__file__).resolve().parents[1] / "assets" / "plymouth" / "ricebowl-me
 SCALE = 4
 
 
+SOURCE = Path(__file__).resolve().parents[1] / "assets" / "plymouth" / "source" / "ricebowl-logo.png"
+
+
 def _logo() -> Image.Image:
-    size = 192
-    big = size * SCALE
-    image = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    unit = big / 128.0
-    white = (255, 255, 255, 255)
-    soft = (255, 255, 255, 150)
-
-    def p(x, y):
-        return (x * unit, y * unit)
-
-    # steam
-    for x0 in (49, 70):
-        points = [p(x0, 14), p(x0 - 7, 22), p(x0 + 5, 30), p(x0, 40)]
-        draw.line(points, fill=soft, width=int(5 * unit), joint="curve")
-        for point in (points[0], points[-1]):
-            draw.ellipse((point[0] - 2.5 * unit, point[1] - 2.5 * unit,
-                          point[0] + 2.5 * unit, point[1] + 2.5 * unit), fill=soft)
-    # rice mound
-    draw.pieslice((24 * unit, 30 * unit, 104 * unit, 94 * unit), 180, 360, fill=white)
-    # bowl
-    draw.pieslice((20 * unit, 22 * unit, 108 * unit, 116 * unit), 0, 180, fill=white)
-    draw.rectangle((20 * unit, 61 * unit, 108 * unit, 63 * unit), fill=(0, 0, 0, 0))
-    # foot
-    draw.rounded_rectangle((46 * unit, 112 * unit, 82 * unit, 118 * unit), radius=3 * unit, fill=white)
-    return image.resize((size, size), Image.LANCZOS)
+    """The owner's RiceBowl mark (assets/plymouth/source), white on transparent, 192 px."""
+    with Image.open(SOURCE) as source:
+        return source.convert("RGBA").resize((192, 192), Image.LANCZOS)
 
 
 def _bar(alpha: int) -> Image.Image:

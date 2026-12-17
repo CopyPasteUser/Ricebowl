@@ -522,6 +522,10 @@ def bluetooth_snapshot() -> dict[str, Any]:
     try:
         powered, path, devices = bluetooth_dbus.snapshot()
     except Exception as exc:
+        # A soft rfkill block removes the adapter object; show it as Off so
+        # the switch can unblock it (riceplate's tray does the same).
+        if bluetooth_soft_blocked():
+            return {"powered": False, "adapter": BLOCKED_ADAPTER, "devices": []}
         raise SettingsError("BlueZ Bluetooth service is unavailable") from exc
     try:
         levels = bluetooth_dbus.battery_levels()
@@ -534,6 +538,52 @@ def bluetooth_snapshot() -> dict[str, Any]:
                         for address, name, paired, connected in devices]}
 
 
+BLOCKED_ADAPTER = "/org/bluez/rfkill"
+RFKILL_ROOT = "/sys/class/rfkill"
+
+
+def bluetooth_soft_blocked(root: str = RFKILL_ROOT) -> bool:
+    """True when a Bluetooth radio is soft-blocked and none is hard-blocked."""
+    soft = False
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return False
+    for name in names:
+        try:
+            with open(os.path.join(root, name, "type"), encoding="ascii") as handle:
+                if handle.read().strip() != "bluetooth":
+                    continue
+            with open(os.path.join(root, name, "hard"), encoding="ascii") as handle:
+                if handle.read().strip() == "1":
+                    return False
+            with open(os.path.join(root, name, "soft"), encoding="ascii") as handle:
+                soft = soft or handle.read().strip() == "1"
+        except OSError:
+            continue
+    return soft
+
+
+def _unblock_bluetooth() -> dict[str, Any]:
+    """Lift the soft rfkill block and wait for BlueZ to publish the adapter."""
+    import time
+
+    try:
+        subprocess.run(["rfkill", "unblock", "bluetooth"], check=True, timeout=5,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.PIPE)
+    except FileNotFoundError as exc:
+        raise SettingsError("rfkill is not installed; Bluetooth was not turned on") from exc
+    except (subprocess.SubprocessError, OSError) as exc:
+        raise SettingsError("Bluetooth radio could not be unblocked") from exc
+    for _ in range(40):
+        time.sleep(0.15)
+        snapshot = bluetooth_snapshot()
+        if snapshot["adapter"] != BLOCKED_ADAPTER:
+            return snapshot
+    raise SettingsError("Bluetooth adapter did not appear after unblocking")
+
+
 def set_bluetooth_power(enabled: bool, *, expected: bool,
                         expected_adapter: str | None = None) -> dict[str, Any]:
     if (type(enabled) is not bool or type(expected) is not bool
@@ -544,6 +594,11 @@ def set_bluetooth_power(enabled: bool, *, expected: bool,
         raise SettingsError("Bluetooth adapter changed; refresh before applying")
     if before["powered"] != expected:
         raise SettingsError("Bluetooth adapter changed; refresh before applying")
+    if enabled and before["adapter"] == BLOCKED_ADAPTER:
+        before = _unblock_bluetooth()
+        expected = before["powered"]
+        if before["powered"]:
+            return before
     if enabled != expected:
         from macrice import bluetooth_dbus
 

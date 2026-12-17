@@ -22,6 +22,23 @@ class TaskottoBridgeTests(unittest.TestCase):
         self.assertIn(b'surface = "#203c59"\n', content)
         self.assertIn(b'text = "#f3f7fa"\n', content)
 
+    def test_color_mode_follows_each_rices_own_setting(self):
+        generic = recipes.load("classic")
+        win10 = dataclasses.replace(generic, recipe_id="win10")
+        with mock.patch("macrice.de.ten_settings.load_win10_prefs",
+                        return_value={"dark_mode": True}):
+            self.assertIn(b'mode = "dark"\n', taskotto.render(win10, {}))
+        with mock.patch("macrice.de.ten_settings.load_win10_prefs",
+                        return_value={"dark_mode": False}):
+            self.assertEqual(taskotto.color_mode(win10, {}), "light")
+        meridian = dataclasses.replace(generic, wallpaper="meridian-night")
+        with mock.patch("macrice.de.meridian_appearance.prefers_dark", return_value=True):
+            self.assertEqual(taskotto.color_mode(meridian, {}), "dark")
+        with mock.patch("macrice.de.meridian_appearance.prefers_dark", side_effect=OSError):
+            self.assertEqual(taskotto.color_mode(meridian, {}), "auto")
+        luna = dataclasses.replace(generic, wallpaper="luna-hills")
+        self.assertEqual(taskotto.color_mode(luna, {}), "light")
+
     def test_only_known_wallpapers_select_historical_rice(self):
         generic = recipes.load("classic")
         for wallpaper, theme in taskotto.WALLPAPER_THEME.items():

@@ -1,7 +1,7 @@
 {
   "schema_version": 14,
   "id": "win10",
-  "name": "Windows 10 (RiceBowl Wayland)",
+  "name": "Cobalt (RiceBowl Wayland)",
   "shell": {
     "profile": "win10",
     "features": [

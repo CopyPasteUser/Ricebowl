@@ -12,7 +12,7 @@
  },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
-  "total": 1292,
+  "total": 1293,
   "by_category": {
    "boot-splash": 3,
    "component-icon": 4,
@@ -30,7 +30,7 @@
    "sound": 11,
    "status-icon": 78,
    "theme-config": 20,
-   "uncategorised": 17,
+   "uncategorised": 18,
    "wallpaper": 12,
    "window-chrome": 396
   },
@@ -10782,8 +10782,8 @@
   },
   {
    "path": "assets/plymouth/ricebowl-meridian/logo.png",
-   "sha256": "5ee0718adf6e1bf6f53ffc8a9761e00b12e3628830ab075c49f50bcb5ff4511e",
-   "size": 4359,
+   "sha256": "1b5e4f4f7a85df1966e715c6b1b1aaa3ba2c4bbc5a1becb1114bad4b7fd0d4c4",
+   "size": 8157,
    "category": "boot-splash",
    "rices": [
     "meridian (Wayland/labwc)"
@@ -10907,6 +10907,23 @@
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
    "first_commit": "cd4414c7 2026-12-15"
+  },
+  {
+   "path": "assets/plymouth/source/ricebowl-logo.png",
+   "sha256": "1a7c1d2efe4640fc991ec84304eeed1abfdf5fca057833bbba2e560327b814c0",
+   "size": 13302,
+   "category": "uncategorised",
+   "rices": [],
+   "users": [
+    "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
+    "scripts/gen_meridian_boot_assets.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
   },
   {
    "path": "assets/ricebowl-chrome-start.svg",
@@ -24782,7 +24799,7 @@
    "flags": [
     "RF10"
    ],
-   "first_commit": null
+   "first_commit": "f96ca345 2026-12-17"
   },
   {
    "path": "screenshots/readme/meridian-mission-control-20261217.webp",
@@ -24801,7 +24818,7 @@
    "flags": [
     "RF10"
    ],
-   "first_commit": null
+   "first_commit": "f96ca345 2026-12-17"
   },
   {
    "path": "screenshots/readme/win10-shut-down-dialog-20261217.webp",
@@ -24820,7 +24837,7 @@
    "flags": [
     "RF10"
    ],
-   "first_commit": null
+   "first_commit": "f96ca345 2026-12-17"
   },
   {
    "path": "screenshots/readme/win10-start-20261217.webp",
@@ -24839,7 +24856,7 @@
    "flags": [
     "RF10"
    ],
-   "first_commit": null
+   "first_commit": "f96ca345 2026-12-17"
   },
   {
    "path": "screenshots/wayland/chrome-failure-notice-20261128.webp",
