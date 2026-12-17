@@ -6,12 +6,12 @@ session directory under XDG_RUNTIME_DIR and is exposed only through environment
 variables of the RiceBowl session:
 
 * Private ``<config>/meridian-gtk/gtk-{3,4}.0/settings.ini`` with
-  ``gtk-decoration-layout=close,minimize,maximize:`` (and dark preference when
+  ``gtk-decoration-layout=:minimize,maximize,close`` (and dark preference when
   active), prepended to ``XDG_CONFIG_DIRS``.
 * Session-only ``DCONF_PROFILE`` locking
-  ``org/gnome/desktop/wm/preferences button-layout='close,minimize,maximize:'``
+  ``org/gnome/desktop/wm/preferences button-layout=':minimize,maximize,close'``
   and ``org/gnome/desktop/interface color-scheme`` so GTK3/GTK4/libadwaita apps
-  on Wayland place CSD window controls on the left without touching ~/.config.
+  on Wayland place CSD window controls on the right without touching ~/.config.
 * ``QT_QPA_PLATFORMTHEME=gtk3`` only when a Qt gtk3 platform plugin is installed.
 
 Every variable modified here is recorded in ``RICEBOWL_DE_MERIDIAN_APPEARANCE_BASE``
@@ -449,7 +449,7 @@ def checks(env: Mapping[str, str] | None = None,
          if (light_ok and dark_ok) else "Meridian GTK3/GTK4 CSS overlays are missing."),
         ("meridian_dconf", "ok" if host.dconf else "optional",
          "Meridian session dconf color-scheme & CSD layout",
-         "dconf available for session-private color-scheme and left CSD button-layout."
+         "dconf available for session-private color-scheme and right-side CSD button-layout."
          if host.dconf else "dconf-cli missing; GTK falls back to session settings.ini."),
         ("meridian_qt", "ok" if (host.qt or which("qt6ct")) else "optional",
          "Meridian Qt palette integration", qt_note),

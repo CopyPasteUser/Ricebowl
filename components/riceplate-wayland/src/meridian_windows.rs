@@ -62,6 +62,8 @@ pub struct AppSwitcherState {
     pub hovered: Option<usize>,
     /// Windows 10: cards with window pictures instead of icon tiles.
     pub(crate) pictures: Option<crate::win10_switcher::Grid>,
+    /// XP Luna: the classic dialog with rows of icons.
+    pub(crate) classic: Option<crate::luna_switcher::Grid>,
 }
 
 impl AppSwitcherState {
@@ -104,13 +106,15 @@ impl AppSwitcherState {
             selected,
             hovered: None,
             pictures: None,
+            classic: None,
         })
     }
 
-    /// Classic per-window Alt+Tab list (used by XP Luna), placing the active window first.
+    /// One entry per window (Windows 10 and XP Luna), the active window first.
     pub fn build_windows(
         windows: &[WindowSnapshot],
         installed: &[installed_apps::App],
+        most: usize,
     ) -> Option<Self> {
         let mut apps: Vec<SwitcherApp> = windows
             .iter()
@@ -138,7 +142,7 @@ impl AppSwitcherState {
             let active_win = apps.remove(pos);
             apps.insert(0, active_win);
         }
-        apps.truncate(MAX_SWITCHER_APPS);
+        apps.truncate(most);
         // Without an active window the last used one is the first choice.
         let selected = usize::from(apps.len() > 1 && apps[0].active);
         Some(Self {
@@ -146,6 +150,7 @@ impl AppSwitcherState {
             selected,
             hovered: None,
             pictures: None,
+            classic: None,
         })
     }
 
@@ -155,12 +160,20 @@ impl AppSwitcherState {
         self.pictures = Some(grid);
     }
 
-    /// Up and Down, when the cards stand in several rows.
+    pub(crate) fn show_classic(&mut self, screen_width: u32) {
+        self.classic = Some(crate::luna_switcher::Grid::new(
+            self.apps.len(),
+            screen_width,
+        ));
+    }
+
+    /// Up and Down, when the windows stand in several rows.
     pub fn step_row(&mut self, down: bool) {
-        let next = self
-            .pictures
-            .as_ref()
-            .and_then(|grid| grid.vertical(self.selected, down));
+        let next = match (&self.pictures, self.classic) {
+            (Some(grid), _) => grid.vertical(self.selected, down),
+            (None, Some(grid)) => grid.vertical(self.selected, down),
+            (None, None) => None,
+        };
         if let Some(next) = next {
             self.selected = next;
             self.hovered = None;
@@ -184,6 +197,9 @@ impl AppSwitcherState {
         if let Some(grid) = &self.pictures {
             return grid.size;
         }
+        if let Some(grid) = self.classic {
+            return grid.size();
+        }
         let n = self.apps.len().max(1) as u32;
         let w = SWITCHER_PAD_X * 2 + n * SWITCHER_TILE + n.saturating_sub(1) * SWITCHER_GAP;
         (w.max(160), SWITCHER_HEIGHT)
@@ -195,6 +211,9 @@ impl AppSwitcherState {
 
     pub fn hit(&self, x: f64, y: f64) -> Option<usize> {
         if let Some(grid) = &self.pictures {
+            return grid.hit(x, y);
+        }
+        if let Some(grid) = self.classic {
             return grid.hit(x, y);
         }
         let (w, h) = self.size();
@@ -223,8 +242,8 @@ impl AppSwitcherState {
 }
 
 pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &PanelStyle) {
-    if style.has(crate::recipe::Feature::DialogsXpSession) {
-        paint_xp_app_switcher(canvas, state, style);
+    if let Some(grid) = state.classic {
+        crate::luna_switcher::paint(canvas, grid, state, style);
         return;
     }
     if let Some(grid) = &state.pictures {
@@ -316,104 +335,6 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
             SWITCHER_PAD_TOP + SWITCHER_TILE + 10,
             &label,
             ink,
-            style,
-        );
-    }
-}
-
-fn paint_xp_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &PanelStyle) {
-    let (w, h) = state.size();
-    // Classic Windows XP Alt+Tab dialog: Luna beige (#ECE9D8) with 3D bevel,
-    // #316AC5 blue selection frame, and sunken title box below.
-    raster::fill_rect(canvas, w, h, 0, 0, w, h, 0xffec_e9d8);
-    raster::fill_rect(canvas, w, h, 0, 0, w, 1, 0xff71_6f64);
-    raster::fill_rect(canvas, w, h, 0, h - 1, w, 1, 0xff71_6f64);
-    raster::fill_rect(canvas, w, h, 0, 0, 1, h, 0xff71_6f64);
-    raster::fill_rect(canvas, w, h, w - 1, 0, 1, h, 0xff71_6f64);
-    raster::fill_rect(canvas, w, h, 1, 1, w - 2, 1, 0xffff_ffff);
-    raster::fill_rect(canvas, w, h, 1, 1, 1, h - 2, 0xffff_ffff);
-    raster::fill_rect(canvas, w, h, 1, h - 2, w - 2, 1, 0xffac_a899);
-    raster::fill_rect(canvas, w, h, w - 2, 1, 1, h - 2, 0xffac_a899);
-
-    let active_idx = state.hovered.unwrap_or(state.selected);
-    for (i, app) in state.apps.iter().enumerate() {
-        let tx = state.tile_x(i);
-        let ty = SWITCHER_PAD_TOP;
-        if i == active_idx {
-            raster::fill_rect(
-                canvas,
-                w,
-                h,
-                tx,
-                ty,
-                SWITCHER_TILE,
-                SWITCHER_TILE,
-                0xff31_6ac5,
-            );
-            raster::fill_rect(
-                canvas,
-                w,
-                h,
-                tx + 2,
-                ty + 2,
-                SWITCHER_TILE - 4,
-                SWITCHER_TILE - 4,
-                0xfff5_f4ee,
-            );
-        }
-        let ix = tx + (SWITCHER_TILE - SWITCHER_ICON) / 2;
-        let iy = ty + (SWITCHER_TILE - SWITCHER_ICON) / 2;
-        draw_app_icon_or_monogram(
-            canvas,
-            w,
-            h,
-            ix,
-            iy,
-            SWITCHER_ICON,
-            &app.app_id,
-            &app.display_name,
-            0xff31_6ac5,
-            style,
-        );
-    }
-
-    let box_x = SWITCHER_PAD_X;
-    let box_y = SWITCHER_PAD_TOP + SWITCHER_TILE + 6;
-    let box_w = w.saturating_sub(SWITCHER_PAD_X * 2);
-    let box_h = 22;
-    raster::fill_rect(canvas, w, h, box_x, box_y, box_w, box_h, 0xfff5_f4ee);
-    raster::fill_rect(canvas, w, h, box_x, box_y, box_w, 1, 0xffac_a899);
-    raster::fill_rect(canvas, w, h, box_x, box_y, 1, box_h, 0xffac_a899);
-    raster::fill_rect(
-        canvas,
-        w,
-        h,
-        box_x,
-        box_y + box_h - 1,
-        box_w,
-        1,
-        0xffff_ffff,
-    );
-    raster::fill_rect(
-        canvas,
-        w,
-        h,
-        box_x + box_w - 1,
-        box_y,
-        1,
-        box_h,
-        0xffff_ffff,
-    );
-    if let Some(app) = state.apps.get(active_idx) {
-        let label = fit_text(&app.display_name, box_w.saturating_sub(12), style);
-        draw_rice_text(
-            canvas,
-            w,
-            h,
-            box_x + 6,
-            box_y + 4,
-            &label,
-            0xff00_0000,
             style,
         );
     }
@@ -978,7 +899,7 @@ pub fn save_hot_corners_to(path: &Path, prefs: &HotCornersPrefs) -> io::Result<(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_app_icon_or_monogram(
+pub(crate) fn draw_app_icon_or_monogram(
     canvas: &mut [u8],
     w: u32,
     h: u32,

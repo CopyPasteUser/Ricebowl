@@ -8,11 +8,11 @@ use crate::ui_language::{self, t};
 use crate::{draw_rice_text, rice_text_width};
 use chrono::{DateTime, Local};
 
-const WHITE: u32 = 0xffff_ffff;
+pub(crate) const WHITE: u32 = 0xffff_ffff;
 const FIELD_WIDTH: u32 = 296;
 const FIELD_HEIGHT: u32 = 34;
 /// Height of one text line of the interface font before enlarging.
-const LINE: u32 = 20;
+pub(crate) const LINE: u32 = 20;
 
 pub struct Page<'a> {
     pub size: (u32, u32),
@@ -26,7 +26,7 @@ pub struct Page<'a> {
 
 /// Text `zoom` times the interface size. It is painted on a copy of its own
 /// part of the page, because the page width need not divide by `zoom`.
-fn large_text(
+pub(crate) fn large_text(
     buf: &mut [u8],
     (w, h): (u32, u32),
     (x, y): (u32, u32),
@@ -98,7 +98,7 @@ pub fn submit_hit(size: (u32, u32), x: f64, y: f64) -> bool {
     x >= f64::from(left) && x < f64::from(fx + fw) && y >= f64::from(fy) && y < f64::from(fy + fh)
 }
 
-fn note<'a>(page: &Page<'a>) -> &'a str {
+pub(crate) fn note<'a>(page: &Page<'a>) -> &'a str {
     if !page.status.is_empty() {
         page.status
     } else if page.caps_lock {
@@ -167,7 +167,7 @@ pub fn paint_sign_in(buf: &mut [u8], page: &Page, style: &PanelStyle) {
 }
 
 /// Cover an antialiased shape: `inside` gives the coverage of one pixel.
-fn shape(
+pub(crate) fn shape(
     buf: &mut [u8],
     (w, h): (u32, u32),
     (x, y): (u32, u32),
@@ -188,7 +188,7 @@ fn shape(
     }
 }
 
-fn round(cx: f32, cy: f32, radius: f32) -> impl Fn(f32, f32) -> f32 {
+pub(crate) fn round(cx: f32, cy: f32, radius: f32) -> impl Fn(f32, f32) -> f32 {
     move |x, y| radius + 0.5 - ((x - cx).powi(2) + (y - cy).powi(2)).sqrt()
 }
 
@@ -197,7 +197,7 @@ fn disc(buf: &mut [u8], size: (u32, u32), at: (u32, u32), edge: u32) {
     shape(buf, size, at, (edge, edge), 0x40ff_ffff, round(r, r, r));
 }
 
-fn small_disc(buf: &mut [u8], size: (u32, u32), at: (u32, u32)) {
+pub(crate) fn small_disc(buf: &mut [u8], size: (u32, u32), at: (u32, u32)) {
     shape(buf, size, at, (7, 7), 0xff1a_1a1a, round(3.5, 3.5, 3.0));
 }
 

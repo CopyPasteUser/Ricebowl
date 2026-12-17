@@ -5,12 +5,11 @@ opt-in full native XP Luna session enables these fixed bindings. A Waybar
 fallback and every other rice retain labwc's standard bindings. labwc 0.7.x
 has no show-desktop action of its own, so C-A-d is unbound there.
 
-Owner decision A (XP behaviour): a bare Super tap opens Start (``Super_L``;
-labwc 0.7.1 has no release-only binds, so it fires on press) and the former
-Super+letter shortcuts moved to Ctrl+Alt so no Super+letter combo is bound
-and the press bind swallows nothing: C-A-e Explorer, C-A-r Run, C-A-l lock,
-C-A-f Find. Every other Super combo conflicts with the press-fired Start bind
-for the same reason and moves too: Super+D/M/Shift+M/Pause become
+Owner decision A (XP behaviour): a bare Super tap opens Start (``Super_L``
+with ``onRelease``: labwc 0.7.2 and newer wait for the release and drop it when
+another bind used Super meanwhile; older ones fire on press). The former
+Super+letter shortcuts live on Ctrl+Alt: C-A-e Explorer, C-A-r Run, C-A-l lock,
+C-A-f Find, and Super+D/M/Shift+M/Pause are
 C-A-d/m/S-m/Pause, and the base rc's Super+L/Return/Space (lock, foot, fuzzel)
 are re-keyed to C-A-l/Return/space for Luna (restored on disable).
 
@@ -34,19 +33,17 @@ LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
   read-back state; a missing playerctl/microphone/adapter is shown as such.
   XF86Tools opens the Control Panel. Volume and brightness keys keep the base
   rc bindings (their OSD comes from the sink and backlight events).
-* Keyboard window snapping: labwc ``SnapToEdge`` on Ctrl+Alt+Left/Right/Up/Down
-  (half the output, labwc 0.7.1 action ``direction`` left/right/up/down). It
-  replaces the masked Super+arrows (the press-fired bare Super would otherwise
-  open Start first) and clashes with no labwc default or other Luna bind. No
+* Keyboard window snapping: labwc ``SnapToEdge`` on Super+Left/Right/Up/Down
+  (half the output, labwc 0.7.1 action ``direction`` left/right/up/down), like
+  the other rices (owner decision, 2026-12-17: Ctrl+Alt+arrows are free). No
   ``<snapping>`` rc section is written: its options only tune drag-to-edge
   snapping, which stays at labwc's default (range 1 px, i.e. effectively only
   a drag to the very output edge).
 * A-F3: labwc's default ``bemenu-run`` is masked with ``None`` (dead without
   bemenu; XP has no Alt+F3 binding).
 * P0-3: labwc defaults that steal application keys (Alt+Arrows is browser
-  Back/Forward and an editor/terminal word key) or collide with the press-fired
-  Super (W-a maximize toggle, W-Arrows snap) are masked with ``None`` for Luna
-  only; ``without_shortcuts`` removes the masks, restoring labwc's defaults.
+  Back/Forward and an editor/terminal word key) or have no XP meaning (W-a
+  maximize toggle) are masked with ``None`` for Luna only; ``without_shortcuts`` removes the masks, restoring labwc's defaults.
 """
 from __future__ import annotations
 
@@ -71,8 +68,7 @@ _SHORTCUTS = (
     ("C-A-e", "explorer"),
     ("C-A-r", "run"),
     ("C-Escape", "start-menu"),
-    # Bare Super fires on press (labwc 0.7.1); safe because no W-<letter> bind
-    # remains in this session (a held Super + other key still reaches clients).
+    # Bare Super, on release: Super+arrows snap without opening Start.
     ("Super_L", "start-menu"),
     ("C-A-f", "search"),
     ("A-Tab", "app-switcher-alt"),
@@ -89,8 +85,7 @@ _SHORTCUTS = (
     ("XF86RFKill", "wifi-toggle"),
 )
 # labwc 0.7.1 built-in default binds masked (``None``) for Luna only.
-MASKED_DEFAULTS = ("A-F3", "A-Left", "A-Right", "A-Up", "A-Down", "W-a",
-                   "W-Left", "W-Right", "W-Up", "W-Down")
+MASKED_DEFAULTS = ("A-F3", "A-Left", "A-Right", "A-Up", "A-Down", "W-a")
 LOCK_COMMAND = "ricebowl de lock"
 # Base-rc Super binds re-keyed for Luna: {base key: (Luna key, command)}.
 # The terminal and launcher commands come from ``helpers`` (data-first table):
@@ -133,13 +128,14 @@ CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
     ("screenshot-window", "Screenshot (Window)", "A-Print", "exec", SCREENSHOT_WINDOW),
     ("layout-cycle", "Switch Keyboard Layout", LAYOUT_KEY, "exec", LAYOUT_CYCLE),
     ("task-manager", "Task Manager", "C-S-Escape", "task-manager", ""),
-    ("snap-left", "Snap Window to Left Half", "C-A-Left", "snap", "left"),
-    ("snap-right", "Snap Window to Right Half", "C-A-Right", "snap", "right"),
-    ("snap-up", "Snap Window to Top Half", "C-A-Up", "snap", "up"),
-    ("snap-down", "Snap Window to Bottom Half", "C-A-Down", "snap", "down"),
+    ("snap-left", "Snap Window to Left Half", "W-Left", "snap", "left"),
+    ("snap-right", "Snap Window to Right Half", "W-Right", "snap", "right"),
+    ("snap-up", "Snap Window to Top Half", "W-Up", "snap", "up"),
+    ("snap-down", "Snap Window to Bottom Half", "W-Down", "snap", "down"),
 )
 # labwc 0.7.1 SnapToEdge directions we bind (never an arbitrary string).
 SNAP_DIRECTIONS = ("left", "right", "up", "down")
+_SNAP_KEYS = tuple(entry[2] for entry in CONFIGURABLE_HOTKEYS if entry[3] == "snap")
 _HOTKEY_IDS = {entry[0] for entry in CONFIGURABLE_HOTKEYS}
 _DEFAULT_BY_KEY = {
     ("ipc", req): hid for hid, _lbl, _def, kind, req in CONFIGURABLE_HOTKEYS if kind == "ipc"
@@ -301,6 +297,8 @@ def apply_overrides(overrides: Mapping[str, str],
 
 def _execute(key: str, command: str) -> ET.Element:
     binding = ET.Element("keybind", key=key)
+    if key in ("Super_L", "Super_R"):
+        binding.set("onRelease", "yes")
     ET.SubElement(binding, "action", name="Execute", command=command)
     return binding
 
@@ -368,7 +366,9 @@ def bindings(which: Callable[[str], str | None] = shutil.which,
             if manager is not None:
                 result.append(_execute(effective, manager))
     result += [_execute("XF86Tools", CONTROL_PANEL), _execute("XF86Display", DISPLAY_SETTINGS)]
-    result += [_none(key) for key in MASKED_DEFAULTS]
+    used = {element.get("key") for element in result}
+    # A snap key the owner moved or switched off must not fall back to labwc's own.
+    result += [_none(key) for key in (*MASKED_DEFAULTS, *_SNAP_KEYS) if key not in used]
     return result + power_key(power_button)
 
 
@@ -406,6 +406,7 @@ def _owned() -> set[bytes]:
     owned = bindings(lambda _name: None, overrides={})
     owned += bindings(lambda _name: None)
     owned += [_execute("C-S-Escape", name) for name in TASK_MANAGERS]
+    owned += [_none(key) for key in _SNAP_KEYS]
     overrides = load_overrides()
     for hid, _label, default_key, kind, target in CONFIGURABLE_HOTKEYS:
         if kind == "helper":  # whichever program the table chose on any past host
@@ -504,7 +505,7 @@ def render(source: str, enabled: bool,
     for old, (_new, command) in _MOVED.items():
         for binding in list(keyboard.findall("keybind")):
             if _normal(binding) == _normal(_execute(old, command)):
-                keyboard.remove(binding)  # would fire together with the Super press
+                keyboard.remove(binding)  # re-keyed to Ctrl+Alt
     for binding in list(keyboard.findall("keybind")):
         if _is_moved_base(binding):
             keyboard.remove(binding)

@@ -38,6 +38,7 @@ use wayland_protocols::ext::session_lock::v1::client::{
 };
 
 use crate::recipe::PanelStyle;
+use crate::ui_language::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LockRecipe {
@@ -111,6 +112,8 @@ pub fn parse_args(args: &[String]) -> Result<LockArgs, String> {
 #[derive(Debug)]
 enum AuthMsg {
     Info(String),
+    /// The fingerprint reader waits for a finger, or stopped doing so.
+    Reader(bool),
     Error(String),
     Success,
     Failed(String),
@@ -144,6 +147,7 @@ struct LockApp {
     username: String,
     password: String,
     caps_lock: bool,
+    reader: bool,
     authenticating: bool,
     status_msg: String,
     status_is_error: bool,
@@ -225,7 +229,7 @@ impl LockApp {
         }
         self.authenticating = true;
         self.status_is_error = false;
-        self.status_msg = String::from("Prüfe…");
+        self.status_msg = t("Checking…").to_string();
         let pw = std::mem::take(&mut self.password);
         let user = self.username.clone();
         let tx = self.auth_tx.clone();
@@ -292,7 +296,7 @@ impl LockApp {
                 continue;
             };
             canvas.copy_from_slice(&surf.bg_cache);
-            if self.recipe == LockRecipe::Win10 {
+            if matches!(self.recipe, LockRecipe::Win10 | LockRecipe::XpLuna) {
                 let page = crate::win10_lock::Page {
                     size: (w, h),
                     username: &self.username,
@@ -302,7 +306,9 @@ impl LockApp {
                     caps_lock: self.caps_lock,
                     avatar: self.avatar_rgba.as_ref(),
                 };
-                if self.sign_in {
+                if self.recipe == LockRecipe::XpLuna {
+                    crate::luna_lock::paint(canvas, &page, self.reader, now, &self.style);
+                } else if self.sign_in {
                     crate::win10_lock::paint_sign_in(canvas, &page, &self.style);
                 } else {
                     crate::win10_lock::paint_curtain(canvas, &page, now, &self.style);
@@ -317,7 +323,6 @@ impl LockApp {
                 canvas,
                 w,
                 h,
-                self.recipe,
                 &self.username,
                 self.password.chars().count(),
                 &clock_text,
@@ -335,10 +340,10 @@ impl LockApp {
     }
 }
 
-/// The Windows 10 recipe with the interface font; without the font the built-in
+/// A recipe with its interface font; without the font the built-in
 /// pixel letters still show everything.
-fn win10_style() -> PanelStyle {
-    let mut style = crate::recipe::load("win10").expect("builtin win10");
+fn rice_style(recipe: &str) -> PanelStyle {
+    let mut style = crate::recipe::load(recipe).expect("builtin recipe");
     if let Some(selection) = style.artwork.as_ref() {
         style.native_art = crate::style_art::load(selection, style.font_scale).ok();
     }
@@ -369,10 +374,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let (wake_read_fd, wake_write_fd) = (pipe_fds[0], pipe_fds[1]);
     let (auth_tx, auth_rx) = mpsc::channel();
     let (picture_tx, picture_rx) = mpsc::channel();
-    let style = if parsed.recipe == LockRecipe::Win10 {
-        win10_style()
-    } else {
-        crate::recipe::load("classic").expect("builtin classic")
+    let style = match parsed.recipe {
+        LockRecipe::Win10 => rice_style("win10"),
+        LockRecipe::XpLuna => rice_style("xp-luna-columns"),
+        _ => crate::recipe::load("classic").expect("builtin classic"),
     };
 
     let username = current_username();
@@ -393,6 +398,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         username,
         password: String::new(),
         caps_lock: false,
+        reader: false,
         authenticating: false,
         status_msg: String::new(),
         status_is_error: false,
@@ -471,6 +477,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     state.status_msg = s;
                     state.redraw_all();
                 }
+                AuthMsg::Reader(ready) => {
+                    if state.reader != ready {
+                        state.reader = ready;
+                        state.redraw_all();
+                    }
+                }
                 AuthMsg::Error(s) => {
                     state.status_is_error = true;
                     state.status_msg = s;
@@ -488,7 +500,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     state.authenticating = false;
                     state.status_is_error = true;
                     state.status_msg = if err.is_empty() {
-                        String::from("Anmeldung fehlgeschlagen – bitte erneut versuchen")
+                        t("That did not work. Try again.").to_string()
                     } else {
                         err
                     };
@@ -643,18 +655,7 @@ fn render_background(recipe: LockRecipe, w: u32, h: u32, wallpaper: Option<&Path
             }
             fill_vertical_gradient(&mut buf, w, h, (0x14, 0x1c, 0x2a), (0x0c, 0x10, 0x18));
         }
-        LockRecipe::XpLuna => {
-            fill_vertical_gradient(&mut buf, w, h, (0x5a, 0x7e, 0xdc), (0x3c, 0x64, 0xc8));
-            fill_rect(&mut buf, w, h, 0, 0, w, 74, 0xff00_309c);
-            fill_rect(&mut buf, w, h, 0, 72, w, 2, 0xff7c_a4f8);
-            if h > 68 {
-                fill_rect(&mut buf, w, h, 0, h - 68, w, 68, 0xff00_309c);
-                fill_rect(&mut buf, w, h, 0, h - 68, w, 2, 0xfff7_941d);
-            }
-            if h > 260 {
-                fill_rect(&mut buf, w, h, w / 2, (h - 260) / 2, 1, 260, 0x44ff_ffff);
-            }
-        }
+        LockRecipe::XpLuna => return crate::luna_lock::background(w, h),
         LockRecipe::Win10 => {
             fill_vertical_gradient(&mut buf, w, h, (0x0a, 0x12, 0x22), (0x0d, 0x1b, 0x33));
             let accent = crate::win10_taskbar::Win10Prefs::load_default().accent_argb();
@@ -807,7 +808,6 @@ fn paint_foreground(
     buf: &mut [u8],
     w: u32,
     h: u32,
-    recipe: LockRecipe,
     username: &str,
     pw_len: usize,
     clock_text: &str,
@@ -820,121 +820,9 @@ fn paint_foreground(
     // Top-right clock pill
     let cw = crate::rice_text_width(clock_text, style) + 24;
     let cx = w.saturating_sub(cw + 18);
-    let pill_color = if recipe == LockRecipe::XpLuna {
-        0x3300_1b5c
-    } else {
-        0x5516_1b24
-    };
-    fill_rounded_rect(
-        buf,
-        w,
-        h,
-        cx,
-        18,
-        cw,
-        28,
-        if recipe == LockRecipe::XpLuna { 6 } else { 14 },
-        pill_color,
-    );
+    let pill_color = 0x5516_1b24;
+    fill_rounded_rect(buf, w, h, cx, 18, cw, 28, 14, pill_color);
     crate::draw_rice_text(buf, w, h, cx + 12, 24, clock_text, 0xffee_f2f7, style);
-
-    if recipe == LockRecipe::XpLuna {
-        let mid_x = w / 2;
-        let mid_y = h / 2;
-        let lx = mid_x.saturating_sub(260);
-        // 4-tile geometric mark
-        fill_rounded_rect(
-            buf,
-            w,
-            h,
-            lx + 160,
-            mid_y.saturating_sub(62),
-            18,
-            18,
-            3,
-            0xffd9_483b,
-        );
-        fill_rounded_rect(
-            buf,
-            w,
-            h,
-            lx + 182,
-            mid_y.saturating_sub(62),
-            18,
-            18,
-            3,
-            0xff49_a845,
-        );
-        fill_rounded_rect(
-            buf,
-            w,
-            h,
-            lx + 160,
-            mid_y.saturating_sub(40),
-            18,
-            18,
-            3,
-            0xff2f_7ae5,
-        );
-        fill_rounded_rect(
-            buf,
-            w,
-            h,
-            lx + 182,
-            mid_y.saturating_sub(40),
-            18,
-            18,
-            3,
-            0xfff0_b429,
-        );
-        crate::draw_rice_text(
-            buf,
-            w,
-            h,
-            lx + 20,
-            mid_y.saturating_sub(10),
-            "RiceBowl XP Luna",
-            0xffff_ffff,
-            style,
-        );
-
-        let rx = mid_x + 32;
-        let ay = mid_y.saturating_sub(54);
-        fill_rounded_rect(buf, w, h, rx, ay, 60, 60, 8, 0xff29_52b8);
-        if let Some(av) = avatar {
-            blit_avatar(buf, w, h, rx + 2, ay + 2, 56, false, av);
-        } else {
-            let init = username
-                .chars()
-                .next()
-                .unwrap_or('S')
-                .to_uppercase()
-                .to_string();
-            crate::draw_rice_text(buf, w, h, rx + 24, ay + 20, &init, 0xffff_ffff, style);
-        }
-        crate::draw_rice_text(buf, w, h, rx + 74, ay + 20, username, 0xffff_ffff, style);
-        fill_rounded_rect(buf, w, h, rx, ay + 72, 210, 34, 5, 0xffff_ffff);
-        let dots = "•".repeat(pw_len.min(24));
-        if !dots.is_empty() {
-            crate::draw_rice_text(buf, w, h, rx + 10, ay + 81, &dots, 0xff11_1111, style);
-        }
-        fill_rounded_rect(buf, w, h, rx + 218, ay + 72, 34, 34, 5, 0xff3a_b532);
-        crate::draw_rice_text(buf, w, h, rx + 229, ay + 81, "→", 0xffff_ffff, style);
-        let hint = if !status_msg.is_empty() {
-            status_msg
-        } else if caps_lock {
-            "Feststelltaste aktiv"
-        } else {
-            "Passwort eingeben oder Finger auflegen"
-        };
-        let hint_color = if status_is_error || caps_lock {
-            0xffff_e082
-        } else {
-            0xffd8_e6ff
-        };
-        crate::draw_rice_text(buf, w, h, rx, ay + 116, hint, hint_color, style);
-        return;
-    }
 
     // Meridian / Neutral centered card
     let cx_mid = w / 2;
@@ -984,7 +872,7 @@ fn paint_foreground(
             h,
             px + 16,
             py + 12,
-            "Passwort eingeben",
+            t("Type your password"),
             0x88ee_f2f7,
             style,
         );
@@ -998,9 +886,9 @@ fn paint_foreground(
     let hint = if !status_msg.is_empty() {
         status_msg
     } else if caps_lock {
-        "Feststelltaste aktiv"
+        t("Caps Lock is on")
     } else {
-        "Passwort eingeben oder Finger auflegen"
+        t("Type your password or use your finger")
     };
     let hint_color = if status_is_error || caps_lock {
         0xffff_d166
@@ -1051,62 +939,67 @@ fn spawn_fprint_worker(
         return;
     }
     thread::spawn(move || {
-        let mut transient_failures = 0u32;
+        let mut failures = 0u32;
+        let ready = |ready: bool| {
+            let _ = tx.send(AuthMsg::Reader(ready));
+            wake_pipe(wake_fd);
+        };
         while !stop.load(Ordering::Relaxed) {
-            let child = match Command::new("/usr/bin/fprintd-verify")
+            let child = Command::new("/usr/bin/fprintd-verify")
                 .arg(&username)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
-                .spawn()
-            {
-                Ok(c) => c,
-                Err(_) => {
-                    transient_failures += 1;
-                    if transient_failures >= 15 {
+                .spawn();
+            let output = child.and_then(|mut child| {
+                child_pid.store(child.id() as i32, Ordering::SeqCst);
+                // It ends at once without a working reader; one that is still
+                // there after a moment is waiting for a finger.
+                let mut waiting = true;
+                for _ in 0..9 {
+                    sleep_interruptible(&stop, 100);
+                    waiting = matches!(child.try_wait(), Ok(None));
+                    if !waiting {
                         break;
                     }
-                    sleep_interruptible(&stop, 2000);
-                    continue;
                 }
-            };
-            child_pid.store(child.id() as i32, Ordering::SeqCst);
-            let output = child.wait_with_output();
+                if waiting {
+                    ready(true);
+                }
+                child.wait_with_output()
+            });
             child_pid.store(0, Ordering::SeqCst);
             if stop.load(Ordering::Relaxed) {
                 break;
             }
-            let Ok(output) = output else {
-                transient_failures += 1;
-                if transient_failures >= 15 {
+            if let Ok(output) = output {
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                if output.status.success() && stdout.contains("verify-match") {
+                    stop.store(true, Ordering::Relaxed);
+                    let _ = tx.send(AuthMsg::Success);
+                    wake_pipe(wake_fd);
                     break;
                 }
-                sleep_interruptible(&stop, 2000);
-                continue;
-            };
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let combined = format!("{stdout}\n{stderr}");
-            if output.status.success() && stdout.contains("verify-match") {
-                stop.store(true, Ordering::Relaxed);
-                let _ = tx.send(AuthMsg::Success);
-                wake_pipe(wake_fd);
-                break;
+                if stdout.contains("verify-no-match") {
+                    failures = 0;
+                    let message = t("Fingerprint not recognized").to_string();
+                    let _ = tx.send(AuthMsg::Error(message));
+                    wake_pipe(wake_fd);
+                    sleep_interruptible(&stop, 400);
+                    continue;
+                }
+                if stdout.contains("no fingers enrolled") || stderr.contains("no fingers enrolled")
+                {
+                    ready(false);
+                    break;
+                }
             }
-            if combined.contains("verify-no-match") {
-                let _ = tx.send(AuthMsg::Error(String::from("Fingerabdruck nicht erkannt")));
-                wake_pipe(wake_fd);
-                sleep_interruptible(&stop, 400);
-                continue;
-            }
-            if combined.contains("No devices available") || combined.contains("no fingerprints") {
-                break;
-            }
-            transient_failures += 1;
-            if transient_failures >= 15 {
-                break;
-            }
-            sleep_interruptible(&stop, 2000);
+            // After standby the reader needs a moment to come back, and its
+            // service may come back much later: keep asking, but rarely.
+            ready(false);
+            failures += 1;
+            sleep_interruptible(&stop, if failures < 15 { 2000 } else { 10_000 });
         }
     });
 }
@@ -1253,7 +1146,7 @@ fn pam_authenticate_user(
     let rc = unsafe { pam_start(service.as_ptr(), c_user.as_ptr(), &conv, &mut pamh) };
     if rc != 0 || pamh.is_null() {
         unsafe { libc::dlclose(handle) };
-        return Err(String::from("PAM start fehlgeschlagen"));
+        return Err(t("That did not work. Try again.").to_string());
     }
     let auth_rc = unsafe { pam_authenticate(pamh, 0) };
     unsafe {
@@ -1263,7 +1156,7 @@ fn pam_authenticate_user(
     if auth_rc == 0 {
         Ok(())
     } else {
-        Err(String::from("Anmeldung fehlgeschlagen"))
+        Err(t("That did not work. Try again.").to_string())
     }
 }
 
@@ -1522,9 +1415,8 @@ impl PointerHandler for LockApp {
                                 let (x, y) = self.pointer_pos;
                                 crate::win10_lock::submit_hit((s.width, s.height), x, y)
                             } else if self.recipe == LockRecipe::XpLuna {
-                                let rx = s.width / 2 + 32;
-                                let ay = (s.height / 2).saturating_sub(54);
-                                x >= rx + 218 && x <= rx + 252 && y >= ay + 72 && y <= ay + 106
+                                let (x, y) = self.pointer_pos;
+                                crate::luna_lock::submit_hit((s.width, s.height), x, y)
                             } else {
                                 let px = (s.width / 2).saturating_sub(134);
                                 let py = (s.height / 2).saturating_sub(118) + 140;
@@ -1642,7 +1534,6 @@ mod tests {
             &mut fg,
             320,
             200,
-            LockRecipe::Meridian,
             "simon",
             3,
             "Mo 15. Dez  18:00",

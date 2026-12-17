@@ -1439,11 +1439,14 @@ guess. Items marked *owner* need a repository-owner decision.
     input-method-v2, so apps depend on these variables and the daemon's
     D-Bus frontend); no physical check; IME in apps is not claimed to work.
 12. **Keyboard window snapping (S-M), fixed in software 6 December.**
-    Ctrl+Alt+Left/Right/Up/Down are labwc `SnapToEdge` binds (half the output;
+    Super+Left/Right/Up/Down are labwc `SnapToEdge` binds (half the output;
     labwc 0.7.1 supports left/right/up/down/center, only the first four are
     bound) in `luna_hotkeys.py`, listed and rebindable on the Keyboard
-    shortcuts page, removed again when Luna is disabled. Super+arrows stay
-    masked (bare Super opens Start on press). No `<snapping>` section is
+    shortcuts page, removed again when Luna is disabled. Owner decision
+    2026-12-17: snapping moved from Ctrl+Alt+arrows to Super+arrows, and
+    Ctrl+Alt+arrows are free for apps again. Bare Super now opens Start on
+    release (`onRelease`, labwc 0.7.2 and later), so Super can be held as a
+    modifier; on older labwc it still fires on press. No `<snapping>` section is
     written: labwc 0.7.1 has one, but its options (`range`, `topMaximize`,
     `notifyClient`) only tune drag-to-edge snapping, so the default stays.
     Tests: `tests/test_luna_hotkeys.py` (rc content, no key clash, rollback,
@@ -1452,8 +1455,7 @@ guess. Items marked *owner* need a repository-owner decision.
     where its pixels land (labwc 0.7.1 and the pinned 0.7.2). The local-CI
     step `luna-hotkeys` passed in the clean container on `1b0c0347`
     (subset run, so not a `complete` receipt; none committed). Not done: a
-    "center" bind, a physical keyboard check, and apps that use Ctrl+Alt+arrows
-    themselves (rebind). Note from the 0.7.2 run: an open Start menu keeps
+    "center" bind and a physical keyboard check. Note from the 0.7.2 run: an open Start menu keeps
     keyboard focus there, so no window is the active view and a snap chord does
     nothing until Start is closed.
 13. **No notification history (M), corrected and partly fixed 6 December.** The

@@ -167,7 +167,7 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     grim "$out/xp-luna-pointer-rubber-band-$tag.png"; cp "$out/xp-luna-pointer-rubber-band-$tag.png" "$runtime/band.png"
     check band "$runtime/band.png" 60 100 300 250
     wait "$held"; held=
-    wait_log "desktop rubber band committed selected=\[1, 2\]" 1 "rubber band did not select exactly icons 1,2"
+    wait_log "desktop rubber band committed selected=\[2, 3\]" 1 "rubber band did not select exactly the two icons under it"
     shot band-released
     check same "$runtime/idle.png" "$runtime/band-released.png" 150 98 100 4
 
@@ -182,7 +182,7 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     absent_log "desktop rubber band committed" 0.5 "a cancelled rubber band still committed"
 
     # ---- Drag an icon: it follows the pointer, then snaps to the grid on drop.
-    # Recycle Bin (icon 3) sits on grid cell (8,296); grab at (60,340), release at (400,200).
+    # Recycle Bin (fourth icon) sits on grid cell (8,296); grab at (60,340), release at (400,200).
     shot before-drag
     WAYLAND_CLICK_DRAG_HOLD_MS=1500 "$clicker" --drag-to 400 200 60 340 1024 768 >"$runtime/drag3.log" 2>&1 &
     held=$!
@@ -191,7 +191,7 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     check changed "$runtime/before-drag.png" "$runtime/dragging.png" 348 156 104 88
     check changed "$runtime/before-drag.png" "$runtime/dragging.png" 8 296 104 88
     wait "$held"; held=
-    wait_log "desktop icon 3 dropped at (348, 156) snapped to (344, 200)" 1 "icon drop did not snap to the Luna grid"
+    wait_log "desktop icon [0-9] dropped at (348, 156) snapped to (344, 200)" 1 "icon drop did not snap to the Luna grid"
     shot icon-dropped
     check changed "$runtime/before-drag.png" "$runtime/icon-dropped.png" 344 236 104 52
 
@@ -208,10 +208,16 @@ timeout -k 5s 200s dbus-run-session -- sh -eu -c '
     python3 - "$XDG_CONFIG_HOME/ricebowl/native-icon-positions/xp-luna-columns.json" <<PY
 import json, sys
 data = json.load(open(sys.argv[1]))
-icon = data["icons"][3]
-named = [v[3] for v in data.get("outputs", {}).values()]
+# Index 4 is the Recycle Bin. A hidden shortcut keeps its recipe default
+# (off the grid) and is not drawn, so it is left out of the grid checks.
+def drawn(out):
+    return [(v["x"], v["y"]) for i, v in enumerate(out)
+            if not (i < len(data["icons"]) and (v["x"], v["y"]) == (data["icons"][i]["x"], data["icons"][i]["y"])
+                    and ((v["x"] - 8) % 112 or (v["y"] - 8) % 96))]
+icon = data["icons"][4]
+named = [v[4] for v in data.get("outputs", {}).values()]
 assert (icon["x"], icon["y"]) == (344, 200) or any((v["x"], v["y"]) == (344, 200) for v in named), data
-cells = [(v["x"], v["y"]) for out in data.get("outputs", {}).values() for v in out]
+cells = [c for out in data.get("outputs", {}).values() for c in drawn(out)]
 assert cells and all((x - 8) % 112 == 0 and (y - 8) % 96 == 0 for x, y in cells), cells
 assert len(set(cells)) == len(cells), cells
 print("persisted", icon, named)
@@ -220,8 +226,12 @@ PY
         python3 - "$XDG_CONFIG_HOME/ricebowl/native-icon-positions/xp-luna-columns.json" "$@" <<"PY" || fail "layout check failed: $1"
 import json, sys
 data = json.load(open(sys.argv[1]))
+def drawn(out):
+    return [(v["x"], v["y"]) for i, v in enumerate(out)
+            if not (i < len(data["icons"]) and (v["x"], v["y"]) == (data["icons"][i]["x"], data["icons"][i]["y"])
+                    and ((v["x"] - 8) % 112 or (v["y"] - 8) % 96))]
 for out in data.get("outputs", {}).values():
-    cells = [(v["x"], v["y"]) for v in out]
+    cells = drawn(out)
     assert all((x - 8) % 112 == 0 and (y - 8) % 96 == 0 for x, y in cells), cells
     assert len(set(cells)) == len(cells), ("duplicate cell", cells)
     if len(sys.argv) > 4:
@@ -229,7 +239,7 @@ for out in data.get("outputs", {}).values():
         assert got == (int(sys.argv[4]), int(sys.argv[5])), got
 PY
     }
-    # ---- Drag icon 1 (8,104) away and back to its own cell: it returns exactly.
+    # ---- Drag icon 2 (8,104) away and back to its own cell: it returns exactly.
     WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 600 400 60 152 1024 768 >"$runtime/drag5.log" 2>&1 &
     held=$!; wait "$held"; held=
     sleep 0.6
@@ -237,8 +247,8 @@ PY
     WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 62 150 500 340 1024 768 >"$runtime/drag6.log" 2>&1 &
     held=$!; wait "$held"; held=
     sleep 0.6
-    layout_check "away-and-back" 1 8 104
-    # ---- Drop icon 1 right onto icon 0 and icon 2 onto icon 1: never overlap or lose one.
+    layout_check "away-and-back" 2 8 104
+    # ---- Drop icon 2 right onto icon 1 and icon 3 onto icon 2: never overlap or lose one.
     WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 70 60 60 152 1024 768 >"$runtime/drag7.log" 2>&1 &
     held=$!; wait "$held"; held=
     sleep 0.6
@@ -247,11 +257,11 @@ PY
     held=$!; wait "$held"; held=
     sleep 0.6
     layout_check "next-to-icon"
-    # ---- Lower-index icon 0 dropped onto the cell of icon 1: icon 1 must keep its cell.
+    # ---- Lower-index icon 1 dropped onto the cell of icon 2: icon 2 must keep its cell.
     WAYLAND_CLICK_DRAG_HOLD_MS=1200 "$clicker" --drag-to 62 150 60 52 1024 768 >"$runtime/drag9.log" 2>&1 &
     held=$!; wait "$held"; held=
     sleep 0.6
-    layout_check "low-onto-high" 1 8 104
+    layout_check "low-onto-high" 2 8 104
     # ---- One model: desktop files share the grid with the shortcuts. After
     # EVERY step the drawn layout (real RicePlate trace) must have each item on
     # exactly one grid cell, the saved file must equal what is drawn, and no
@@ -267,31 +277,31 @@ PY
     }
     # Freeze the starting layout (settled by the drops above).
     lay check "$log" "$saved" --save "$runtime/snap0.json" >/dev/null
-    home0=$(lay center "$log" 0)
-    # 1. Drag icon 0 away to an empty cell.
-    drag $(lay center "$log" 0) $(lay free "$log")
-    lay check "$log" "$saved" --prev "$runtime/snap0.json" --moved 0 --save "$runtime/snap1.json" >/dev/null
-    [ "$(lay center "$log" 0)" != "$home0" ] || fail "icon 0 did not leave its cell"
-    # 2. Drag icon 3 onto the occupied cell of icon 1: nearest free cell, icon 1 stays.
-    drag $(lay center "$log" 3) $(lay center "$log" 1)
-    lay check "$log" "$saved" --prev "$runtime/snap1.json" --moved 3 --save "$runtime/snap2.json" >/dev/null
-    # 3. Drag icon 0 back to its original cell. Icon 3 may have taken it (the
-    # nearest free cell): then icon 0 takes the nearest free cell instead; no
+    home1=$(lay center "$log" 1)
+    # 1. Drag icon 1 away to an empty cell.
+    drag $(lay center "$log" 1) $(lay free "$log")
+    lay check "$log" "$saved" --prev "$runtime/snap0.json" --moved 1 --save "$runtime/snap1.json" >/dev/null
+    [ "$(lay center "$log" 1)" != "$home1" ] || fail "icon 1 did not leave its cell"
+    # 2. Drag icon 4 onto the occupied cell of icon 2: nearest free cell, icon 2 stays.
+    drag $(lay center "$log" 4) $(lay center "$log" 2)
+    lay check "$log" "$saved" --prev "$runtime/snap1.json" --moved 4 --save "$runtime/snap2.json" >/dev/null
+    # 3. Drag icon 1 back to its original cell. Icon 3 may have taken it (the
+    # nearest free cell): then icon 1 takes the nearest free cell instead; no
     # cell is reserved, nobody else moves. Then away-and-back to a FREE cell
     # must return to exactly that cell.
-    drag $(lay center "$log" 0) $home0
-    lay check "$log" "$saved" --prev "$runtime/snap2.json" --moved 0 --save "$runtime/snap2b.json" >/dev/null
-    cell0=$(lay center "$log" 0)
-    drag $cell0 $(lay free "$log")
-    lay check "$log" "$saved" --prev "$runtime/snap2b.json" --moved 0 --save "$runtime/snap2c.json" >/dev/null
-    drag $(lay center "$log" 0) $cell0
+    drag $(lay center "$log" 1) $home1
+    lay check "$log" "$saved" --prev "$runtime/snap2.json" --moved 1 --save "$runtime/snap2b.json" >/dev/null
+    cell1=$(lay center "$log" 1)
+    drag $cell1 $(lay free "$log")
+    lay check "$log" "$saved" --prev "$runtime/snap2b.json" --moved 1 --save "$runtime/snap2c.json" >/dev/null
+    drag $(lay center "$log" 1) $cell1
     lay check "$log" "$saved" --prev "$runtime/snap2b.json" --moved "" --save "$runtime/snap3.json" >/dev/null
-    [ "$(lay center "$log" 0)" = "$cell0" ] || fail "icon 0 did not return to its own free cell"
+    [ "$(lay center "$log" 1)" = "$cell1" ] || fail "icon 1 did not return to its own free cell"
     # 4. A file dropped on the cell of a shortcut, and a shortcut dropped on the cell of a file.
-    drag $(lay fileat "$log" 0) $(lay center "$log" 2)
+    drag $(lay fileat "$log" 0) $(lay center "$log" 3)
     lay check "$log" "$saved" --prev "$runtime/snap3.json" --moved f0 --save "$runtime/snap4.json" >/dev/null
-    drag $(lay center "$log" 2) $(lay fileat "$log" 1)
-    lay check "$log" "$saved" --prev "$runtime/snap4.json" --moved 2 --save "$runtime/snap5.json" >/dev/null
+    drag $(lay center "$log" 3) $(lay fileat "$log" 1)
+    lay check "$log" "$saved" --prev "$runtime/snap4.json" --moved 3 --save "$runtime/snap5.json" >/dev/null
     # 5. A new file arriving (refresh) and a restart-equivalent reflow move nobody.
     : > "$XDG_DESKTOP_DIR/zz-last.txt"
     sleep 2

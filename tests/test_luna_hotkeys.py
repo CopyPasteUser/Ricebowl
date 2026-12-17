@@ -32,8 +32,11 @@ class LunaHotkeyTests(unittest.TestCase):
             self.assertEqual(commands[key], f"riceplate-native --desktop-command {name}")
         self.assertEqual(commands["C-A-l"], "ricebowl de lock")
         actions = luna_hotkeys.actions(source)
-        # Only masks (None) may use Super: no live Super+key bind beside press-fired Super.
-        self.assertFalse([k for k in keys if k.startswith("W-") and actions[k] != ["None"]], keys)
+        # Beside the bare Super only the snap keys use Super; the letters stay on Ctrl+Alt.
+        self.assertEqual({k for k in keys if k.startswith("W-") and actions[k] != ["None"]},
+                         {"W-Left", "W-Right", "W-Up", "W-Down"})
+        bare = root.find("keyboard/keybind[@key='Super_L']")
+        self.assertEqual(bare.get("onRelease"), "yes")  # snapping must not open Start
 
     def test_stray_second_keyboard_section_is_folded_in(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
@@ -163,8 +166,7 @@ class LunaHotkeyTests(unittest.TestCase):
         defaults = lambda name: f"/usr/bin/{name}" if name in ("foot", "fuzzel") else None
         compiled = luna_hotkeys.render(raw, True, which=defaults)
         actions = luna_hotkeys.actions(compiled)
-        for key in ("A-Left", "A-Right", "A-Up", "A-Down", "W-a",
-                    "W-Left", "W-Right", "W-Up", "W-Down", "A-F3"):
+        for key in ("A-Left", "A-Right", "A-Up", "A-Down", "W-a", "A-F3"):
             self.assertEqual(actions[key], ["None"], key)
         self.assertNotIn("W-Return", actions)  # re-keyed to C-A-Return
         self.assertEqual(luna_hotkeys.commands(compiled)["C-A-Return"], "foot")
@@ -189,27 +191,26 @@ class LunaHotkeyTests(unittest.TestCase):
             for action in node.findall("action"):
                 if action.get("name") == "SnapToEdge":
                     got[node.get("key")] = action.get("direction")
-        self.assertEqual(got, {"C-A-Left": "left", "C-A-Right": "right",
-                               "C-A-Up": "up", "C-A-Down": "down"})
+        self.assertEqual(got, {"W-Left": "left", "W-Right": "right",
+                               "W-Up": "up", "W-Down": "down"})
         # No clash: unique keys, none shared with a baseline or other Luna bind.
         keys = [n.get("key") for n in root.find("keyboard").findall("keybind")]
         self.assertEqual(len(keys), len(set(keys)))
-        # The masked Super+arrows stay masked (press-fired Super) and the
-        # session writes no <snapping> section (drag snapping stays default).
-        for key in ("W-Left", "W-Right", "W-Up", "W-Down"):
-            self.assertEqual(luna_hotkeys.actions(compiled)[key], ["None"])
+        # Ctrl+Alt+arrows are free for programs, and the session writes no
+        # <snapping> section (drag snapping stays default).
+        self.assertNotIn("C-A-Left", luna_hotkeys.actions(compiled))
         self.assertIsNone(root.find("snapping"))
         # Idempotent, and rollback removes exactly the snap binds.
         self.assertEqual(luna_hotkeys.render(compiled, True, which=self.NO_TOOLS), compiled)
         restored = luna_hotkeys.without_shortcuts(compiled)
         self.assertEqual(luna_hotkeys.actions(restored), luna_hotkeys.actions(raw))
-        self.assertNotIn("C-A-Left", luna_hotkeys.actions(restored))
+        self.assertNotIn("W-Left", luna_hotkeys.actions(restored))
 
     def test_keyboard_snapping_listed_in_shortcuts_page_data(self):
         with tempfile.TemporaryDirectory() as td:
             rows = {r["id"]: r for r in luna_hotkeys.snapshot({"XDG_CONFIG_HOME": td})}
-        for hid, key in (("snap-left", "C-A-Left"), ("snap-right", "C-A-Right"),
-                         ("snap-up", "C-A-Up"), ("snap-down", "C-A-Down")):
+        for hid, key in (("snap-left", "W-Left"), ("snap-right", "W-Right"),
+                         ("snap-up", "W-Up"), ("snap-down", "W-Down")):
             self.assertEqual(rows[hid]["key"], key)
             self.assertEqual(rows[hid]["default"], key)
             self.assertTrue(rows[hid]["available"])
@@ -221,15 +222,18 @@ class LunaHotkeyTests(unittest.TestCase):
                                  overrides={"snap-left": "C-A-h", "snap-up": ""})
         actions = luna_hotkeys.actions(rc)
         self.assertEqual(actions["C-A-h"], ["SnapToEdge"])
-        self.assertNotIn("C-A-Left", actions)
-        self.assertNotIn("C-A-Up", actions)
-        self.assertEqual(actions["C-A-Right"], ["SnapToEdge"])
+        # A moved or disabled key is masked, or labwc's own default would snap.
+        self.assertEqual(actions["W-Left"], ["None"])
+        self.assertEqual(actions["W-Up"], ["None"])
+        self.assertEqual(actions["W-Right"], ["SnapToEdge"])
+        restored = luna_hotkeys.without_shortcuts(rc)
+        self.assertNotIn("W-Up", luna_hotkeys.actions(restored))
         with tempfile.TemporaryDirectory() as td:
             env = {"XDG_CONFIG_HOME": td}
-            with self.assertRaises(ValueError):  # C-A-Right is Snap Right's key
-                luna_hotkeys.save_overrides({"snap-left": "C-A-Right"}, env=env)
+            with self.assertRaises(ValueError):  # W-Right is Snap Right's key
+                luna_hotkeys.save_overrides({"snap-left": "W-Right"}, env=env)
             with self.assertRaises(ValueError):
-                luna_hotkeys.save_overrides({"snap-left": "C-A-Left Right"}, env=env)
+                luna_hotkeys.save_overrides({"snap-left": "W-Left Right"}, env=env)
 
     def test_keyboard_snapping_malformed_inputs_fail_closed(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
@@ -300,8 +304,7 @@ class LunaHotkeyTests(unittest.TestCase):
 
 
     def test_bare_super_starts_and_no_super_letter_bind_remains(self):
-        # labwc 0.7.1 fires binds on press, so Super_L is only safe when no
-        # Super+letter combo is bound; W-l lock moved to C-A-l and returns on disable.
+        # Super+letter combos live on Ctrl+Alt; the W-l lock returns on disable.
         raw = (session.resources() / "labwc/rc.xml").read_text()
         rc = luna_hotkeys.render(raw, True)
         self.assertEqual(luna_hotkeys.actions(rc)["Super_L"], ["Execute"])

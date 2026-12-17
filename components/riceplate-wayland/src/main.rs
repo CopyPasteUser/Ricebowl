@@ -35,6 +35,7 @@ mod control_feedback;
 mod desktop_art;
 mod desktop_context;
 mod desktop_file_menu;
+mod desktop_glide;
 mod desktop_layout;
 mod desktop_pointer;
 mod desktop_selection;
@@ -58,10 +59,12 @@ mod luna_dialog;
 mod luna_dim;
 mod luna_keyboard;
 mod luna_live_prefs;
+mod luna_lock;
 mod luna_notifications;
 mod luna_places;
 mod luna_popups;
 mod luna_start;
+mod luna_switcher;
 mod luna_taskbar;
 mod media_keys;
 mod menu_chrome;
@@ -1505,6 +1508,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         hovered_panel: None,
         pressed_panel: None,
         icon_drag: None,
+        glide: None,
         desktop_canvases,
         rubber_band: None,
         icon_position_dirty: false,
@@ -2675,6 +2679,9 @@ struct FileIconDrag {
     source_output: wl_output::WlOutput,
     anchor: (f64, f64),
     started: (u32, u32),
+    /// Where a moved file is drawn while held. Like a shortcut it floats; a
+    /// grid cell is only picked at the drop.
+    hover: (u32, u32),
     /// The compositor's serial of the press that began this drag: the only
     /// thing that authorises a drag out to another application. 0 for a
     /// synthesized (touch) press, which never starts one.
@@ -3378,6 +3385,7 @@ struct RicePlate {
     hovered_panel: Option<(wl_surface::WlSurface, Hit)>,
     pressed_panel: Option<(wl_surface::WlSurface, Hit)>,
     icon_drag: Option<IconDrag>,
+    glide: Option<desktop_glide::Glide>,
     desktop_canvases: Vec<DesktopCanvasLayer>,
     rubber_band: Option<RubberBand>,
     icon_position_dirty: bool,
@@ -5010,6 +5018,14 @@ impl RicePlate {
                 .iter()
                 .position(|e| e.key == layer.entry.key)
                 .and_then(|i| placements.get(i).copied().flatten());
+            // A held file floats; its cell stays reserved until the drop.
+            let held = self
+                .file_drag
+                .as_ref()
+                .filter(|drag| drag.moved && self.desktop_uses_grid())
+                .filter(|drag| drag.key == layer.entry.key)
+                .map(|drag| drag.hover);
+            let placement = placement.map(|cell| held.unwrap_or(cell));
             let placement = placement.filter(|_| self.win10_desktop.shown);
             let right_aligned = self.recipe.has(Feature::MeridianDesktop);
             let layer = &mut self.file_layers[index];
@@ -8181,7 +8197,12 @@ impl RicePlate {
             self.dock_apps = installed_apps::discover();
         }
         let Some(state) = (if ten || self.recipe.has(Feature::DialogsXpSession) {
-            meridian_windows::AppSwitcherState::build_windows(&wins, &self.dock_apps)
+            let most = if ten {
+                meridian_windows::MAX_SWITCHER_APPS
+            } else {
+                luna_switcher::MAX_WINDOWS
+            };
+            meridian_windows::AppSwitcherState::build_windows(&wins, &self.dock_apps, most)
         } else {
             meridian_windows::AppSwitcherState::build(&wins, &self.dock_apps)
         }) else {
@@ -8217,6 +8238,8 @@ impl RicePlate {
                 180,
                 win10_switcher::PAD,
             ));
+        } else if self.recipe.has(Feature::DialogsXpSession) {
+            state.show_classic(screen.0);
         }
         let (sw, sh) = state.size();
         let x = screen.0.saturating_sub(sw) / 2;
@@ -12197,6 +12220,30 @@ impl RicePlate {
 
     /// A dropped file is saved on the cell it resolved to, never as the raw
     /// pixel it was released at.
+    /// A held file was let go at `at`: it takes the nearest free cell.
+    fn drop_file_at(&mut self, key: &desktop_layout::inventory::Key, at: (u32, u32)) {
+        if !self.desktop_uses_grid() {
+            return; // there it was moved for real all along
+        }
+        let name = self
+            .file_layers
+            .iter()
+            .find(|layer| &layer.entry.key == key)
+            .and_then(|layer| {
+                layer
+                    .bound_output
+                    .as_ref()
+                    .or(layer.output.as_ref())
+                    .or(self.primary_output.as_ref())
+            })
+            .and_then(|output| self.outputs.info(output))
+            .and_then(|info| info.name);
+        let coords = icon_positions::Coordinates { x: at.0, y: at.1 };
+        if name.is_some_and(|name| self.file_positions.set(key, &name, coords).is_ok()) {
+            self.reflow_file_layers();
+        }
+    }
+
     fn settle_file_on_cell(&mut self, key: &desktop_layout::inventory::Key) {
         if !self.desktop_uses_grid() {
             return;
@@ -30447,6 +30494,7 @@ impl RicePlate {
                         serial: press_serial,
                         ..
                     } => {
+                        self.finish_glide();
                         if self.file_drag.is_some() {
                             self.restore_file_drag(qh);
                         }
@@ -30506,6 +30554,7 @@ impl RicePlate {
                                     source_output: output,
                                     anchor: event.position,
                                     started,
+                                    hover: started,
                                     press_serial,
                                     moved: false,
                                     frame_pending: false,
@@ -30575,7 +30624,26 @@ impl RicePlate {
                             // nothing slides into the cell this one leaves.
                             self.freeze_file_cells();
                         }
-                        if moved && desired != current {
+                        if moved && self.desktop_uses_grid() {
+                            let size = self.file_layers[index]
+                                .bound_output
+                                .as_ref()
+                                .or(self.primary_output.as_ref())
+                                .or(self.file_layers[index].output.as_ref())
+                                .and_then(|output| self.logical_output_size(output));
+                            let hover =
+                                size.map_or(current, |size| desktop_glide::hover(desired, size));
+                            if hover != current {
+                                if let Some(drag) = self.file_drag.as_mut() {
+                                    drag.hover = hover;
+                                    drag.frame_pending = true;
+                                }
+                                self.reflow_file_layers();
+                                let surface = &self.file_layers[index].surface;
+                                surface.wl_surface().frame(qh, DesktopDragFrame);
+                                surface.commit();
+                            }
+                        } else if moved && desired != current {
                             let output = self.file_layers[index]
                                 .bound_output
                                 .as_ref()
@@ -30659,7 +30727,18 @@ impl RicePlate {
                                     continue;
                                 }
                                 if !self.transfer_file_drag(&drag, event.position, qh) {
+                                    self.drop_file_at(&drag.key, drag.hover);
                                     self.settle_file_on_cell(&drag.key);
+                                    let surface = self
+                                        .file_layers
+                                        .iter()
+                                        .find(|layer| layer.entry.key == drag.key)
+                                        .map(|layer| layer.surface.wl_surface().clone());
+                                    if let Some(surface) =
+                                        surface.filter(|_| self.desktop_uses_grid())
+                                    {
+                                        self.begin_glide(surface, drag.hover, qh);
+                                    }
                                 }
                                 self.persist_file_drag(&drag.original_positions, qh);
                                 if std::env::var("RICEBOWL_DE_TRACE_FILES").as_deref() == Ok("1") {
@@ -30719,6 +30798,7 @@ impl RicePlate {
                     PointerEventKind::Press {
                         button: BTN_LEFT, ..
                     } => {
+                        self.finish_glide();
                         self.close_desktop_context();
                         let mode = if self.desktop_uses_grid() {
                             if self.selection_modifiers.ctrl {
@@ -30897,6 +30977,13 @@ impl RicePlate {
                                         }
                                     } else {
                                         self.snap_icon_to_grid(index, drag.hover);
+                                        if self.desktop_uses_grid() {
+                                            let surface = self.icon_layers[index]
+                                                .surface
+                                                .wl_surface()
+                                                .clone();
+                                            self.begin_glide(surface, drag.hover, qh);
+                                        }
                                     }
                                     self.save_icon_positions();
                                 }
@@ -32444,7 +32531,7 @@ impl Dispatch<wl_callback::WlCallback, DesktopDragFrame> for RicePlate {
         event: wl_callback::Event,
         _: &DesktopDragFrame,
         _: &Connection,
-        _: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
     ) {
         if matches!(event, wl_callback::Event::Done { .. }) {
             if let Some(drag) = state.icon_drag.as_mut() {
@@ -32453,6 +32540,7 @@ impl Dispatch<wl_callback::WlCallback, DesktopDragFrame> for RicePlate {
             if let Some(drag) = state.file_drag.as_mut() {
                 drag.frame_pending = false;
             }
+            state.step_glide(qh);
         }
     }
 }

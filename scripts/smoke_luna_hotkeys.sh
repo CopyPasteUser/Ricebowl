@@ -179,8 +179,8 @@ dbus-run-session -- sh -eu -c '
     WAYLAND_DISPLAY=wayland-0 wtype -M alt -k F3 -m alt
     sleep 0.8
     test ! -e "$runtime/bemenu-run-args" || { echo "Alt+F3 still runs bemenu-run" >&2; exit 1; }
-    # Keyboard snapping (roadmap audit item 12): Ctrl+Alt+arrows are labwc
-    # SnapToEdge on a real magenta foot window; the Python half below checks
+    # Keyboard snapping (roadmap audit item 12): Super+arrows are labwc
+    # SnapToEdge binds, tried on a real magenta foot window; the Python half below checks
     # where its pixels ended up. Runs while Start is closed (an open Start
     # menu holds exclusive keyboard focus on labwc 0.7.2, so no window is
     # the active view then). No tool is mocked: labwc itself resizes it.
@@ -189,7 +189,7 @@ dbus-run-session -- sh -eu -c '
     snapwin=$!
     sleep 1.5
     for dir in Left Right Up Down; do
-        WAYLAND_DISPLAY=wayland-0 wtype -M ctrl -M alt -k "$dir" -m alt -m ctrl
+        WAYLAND_DISPLAY=wayland-0 wtype -M logo -k "$dir" -m logo
         sleep 1.2
         WAYLAND_DISPLAY=wayland-0 grim - > "$artifact/xp-luna-hotkeys-snap-$dir.png"
     done
@@ -253,10 +253,8 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageChops
 runtime, artifact = map(Path, sys.argv[1:])
-# RicePlate uses GVfs' drive view when that backend is installed (P1-6), else RiceField at /.
-expected = (["open", "computer:///"]
-            if Path("/usr/share/gvfs/mounts/computer.mount").is_file()
-            else ["--theme", "xp-luna", "--separate-window", "/"])
+# RiceField (on PATH here) opens its own page of drives (Phase 2R).
+expected = ["--theme", "xp-luna", "--separate-window", "computer:///"]
 assert (runtime / "explorer-args").read_text().splitlines() == expected, \
     "Ctrl+Alt+E must navigate only to the fixed Computer location"
 before = Image.open(artifact / "xp-luna-hotkeys-before.png").convert("RGB")

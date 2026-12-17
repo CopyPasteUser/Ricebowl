@@ -581,6 +581,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self.generation = 0
         self.busy = False
         self.closed = False
+        self.reopen_requested = False
         # (widget class name, ordinal among that class) of the page control that held keyboard
         # focus when the same page was re-rendered; restored once the new page has settled.
         self._focus_return = None
@@ -5434,16 +5435,10 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         if new_meridian == self.meridian and new_luna == self.luna and new_win10 == self.win10:
             self.show_page("wallpaper" if self.meridian else "appearance")
             return
-        import subprocess
-        cli = Path(__file__).resolve().parents[2] / "launcher.py"
-        self._close()
-        subprocess.Popen(
-            [sys.executable, "-B", str(cli), "de", "settings"],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
+        # launch() starts the new window only after this one has given up the
+        # single-instance socket, so the two never race for it.
+        self.reopen_requested = True
+        self.window.destroy()
 
     def _appearance(self):
         def present():
@@ -6842,15 +6837,89 @@ def launch(*, page: str = "network", luna: bool = False, meridian: bool = False,
         if guard is not None:
             guard.release()
         raise backend.SettingsError("A working graphical display is required for RiceSpice")
+    window = None
     try:
         window = RiceSpiceWindow(Gtk, Gdk, GLib, page=page, luna=luna, meridian=meridian, win10=win10)
         if guard is not None and guard.server is not None:
             GLib.io_add_watch(guard.server.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN,
                               lambda _fd, _cond: (guard.handle_ready(window.open_page), True)[1])
+        _follow_rice_switches(window, GLib, os.environ)
         Gtk.main()
     finally:
         if guard is not None:
             guard.release()
+    if window is not None and getattr(window, "reopen_requested", False):
+        _reopen_in_new_rice()
+
+
+def session_flavour(env) -> str:
+    """The settings look that matches the rice on screen: meridian, luna, win10 or ''."""
+    from . import window_chrome
+    if window_chrome.session_shows_meridian(env):
+        return "meridian"
+    if window_chrome.session_shows_luna(env):
+        return "luna"
+    if window_chrome.session_shows_win10(env):
+        return "win10"
+    return ""
+
+
+def window_flavour(*, luna: bool, meridian: bool, win10: bool) -> str:
+    return "meridian" if meridian else "luna" if luna else "win10" if win10 else ""
+
+
+def rice_left_window(window_look: str, screen_look: str) -> bool:
+    """True when a rice switch left the open window in the look of the old rice.
+
+    A generic window (opened with --page and no look) is never restyled; an
+    unknown screen look ('') is never a reason to restyle either.
+    """
+    return bool(window_look) and bool(screen_look) and window_look != screen_look
+
+
+def _follow_rice_switches(window, GLib, env) -> None:
+    """Restyle the open window when the rice changes, from anywhere.
+
+    The live switch rewrites the session's private labwc rc.xml for every rice.
+    One inotify watch (no polling) notices it; the window then closes and
+    launch() opens the same settings again in the look of the new rice.
+    """
+    config = env.get("RICEBOWL_DE_SESSION_CONFIG")
+    if not config:
+        return
+    look = window_flavour(luna=window.luna, meridian=window.meridian, win10=window.win10)
+    if not look:
+        return
+    try:
+        from gi.repository import Gio
+        monitor = Gio.File.new_for_path(str(Path(config) / "rc.xml")).monitor_file(
+            Gio.FileMonitorFlags.WATCH_MOVES, None)
+    except Exception:
+        return
+    pending = []
+
+    def check():
+        pending.clear()
+        if not window.closed and rice_left_window(look, session_flavour(env)):
+            window.reopen_requested = True
+            window.window.destroy()
+        return False
+
+    def changed(*_args):
+        if not pending:  # one check after a burst of writes
+            pending.append(GLib.timeout_add(300, check))
+
+    monitor.connect("changed", changed)
+    window._rice_monitor = monitor  # keep it alive as long as the window
+
+
+def _reopen_in_new_rice() -> None:
+    """Replace this process with settings in the rice now on screen."""
+    cli = Path(__file__).resolve().parents[2] / "launcher.py"
+    try:
+        os.execv(sys.executable, [sys.executable, "-B", str(cli), "de", "settings"])
+    except OSError:
+        pass
 
 
 def launch_display_confirmation(token: str) -> None:
