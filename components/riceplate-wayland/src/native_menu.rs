@@ -3047,6 +3047,34 @@ mod tests {
     }
 
     #[test]
+    fn luna_typing_filters_inside_the_menu_and_escape_clears_before_leaving() {
+        let style = crate::recipe::parse(
+            include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
+            Some("xp-luna-columns"),
+        )
+        .unwrap();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState::default();
+        state.open();
+        assert_eq!(state.view, View::Groups);
+        assert!(state.keyboard_text("h", false, false));
+        assert_eq!(state.view, View::Search);
+        assert!(
+            state.keyboard_text("/", false, false),
+            "slash is query text"
+        );
+        assert_eq!(state.search, "h/");
+        assert!(!state.keyboard_text("x", true, false), "Ctrl is a command");
+        assert!(state.backspace());
+        assert_eq!(state.search, "h");
+        let _ = state.actions(menu);
+        assert!(state.back(), "first Escape leaves the filter");
+        assert_eq!(state.view, View::Groups);
+        assert!(state.search.is_empty());
+        assert!(!state.back(), "second Escape is the caller's close");
+    }
+
+    #[test]
     fn luna_program_column_is_ordered_and_hit_tested_like_xp() {
         let style = crate::recipe::parse(
             include_str!("../../../tests/fixtures/recipe-v12/xp-luna-columns-v12.json"),
