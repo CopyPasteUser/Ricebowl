@@ -18,7 +18,7 @@ from . import capture, preferences
 PREFS_FILE = "meridian-screenshot.json"
 MODES = ("full", "region", "window")
 TIMERS = (0, 5, 10)
-DEFAULTS = {"mode": "full", "timer": 0, "place": "screenshots", "copy": True, "thumbnail": True}
+DEFAULTS = {"mode": "region", "timer": 0, "place": "screenshots", "copy": True, "thumbnail": True}
 _KEYS = {"version", *DEFAULTS}
 
 

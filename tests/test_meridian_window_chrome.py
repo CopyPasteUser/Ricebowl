@@ -133,6 +133,7 @@ class MeridianWindowChromeTests(unittest.TestCase):
             self.assertNotIn("Control_L", keys)
             self.assertIn("W-space", keys)
             self.assertIn("Print", keys)
+            self.assertTrue(keys["Print"].endswith("de screenshot --shot-ui"))  # area choice
             self.assertIn("S-Print", keys)
             self.assertIn("A-Print", keys)
             keyboard = ET.fromstring("<keyboard><default/></keyboard>")
