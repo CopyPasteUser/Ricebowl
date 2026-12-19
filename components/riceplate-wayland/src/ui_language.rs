@@ -870,6 +870,8 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Recent", "Zuletzt verwendet"),
     ("Type here to search", "Zur Suche Text hier eingeben"),
     ("Open file location", "Dateispeicherort öffnen"),
+    ("Most used", "Meistverwendet"),
+    ("{}, most used", "{}, meistverwendet"),
     ("Notifications & actions", "Benachrichtigungen und Aktionen"),
     ("Power & sleep", "Netzbetrieb und Energiesparen"),
     ("Bluetooth & other devices", "Bluetooth- und andere Geräte"),

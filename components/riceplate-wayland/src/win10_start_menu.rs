@@ -53,8 +53,23 @@ pub fn usable(size: (u32, u32)) -> bool {
 pub enum Focus {
     Rail(usize),
     App(usize),
+    /// An entry of the "Most used" section; the index is the application's
+    /// index in the full list, like `App`.
+    Recent(usize),
     Tile(usize),
 }
+
+/// What `visible_column_lines` reports for assistive technology.
+pub struct VisibleRecents {
+    pub recents: Vec<usize>,
+}
+
+/// Applications shown in the "Most used" section.
+pub const RECENT_LIMIT: usize = 4;
+/// Letter grid: cells per row, cell edge and step.
+const GRID_COLUMNS: usize = 6;
+const GRID_CELL: u32 = 40;
+const GRID_STEP: u32 = 42;
 
 /// A configured tile whose application is installed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +94,9 @@ pub struct TileRect {
 /// One line of the application column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Line {
+    /// "Most used" title above the recent entries.
+    RecentHeading,
+    Recent(usize),
     Letter(char),
     App(usize),
 }
@@ -105,6 +123,12 @@ pub struct State {
     app_scroll: usize,
     tile_scroll: u32,
     wheel: f64,
+    /// Launch actions of the most used applications, best first. Shown at the
+    /// top of the unfiltered list; the caller keeps it in step with the
+    /// saved launch history.
+    pub recents: Vec<String>,
+    /// Selected cell of the open letter grid; `None` while it is closed.
+    pub letter_grid: Option<usize>,
 }
 
 impl Default for State {
@@ -115,6 +139,8 @@ impl Default for State {
             app_scroll: 0,
             tile_scroll: 0,
             wheel: 0.0,
+            recents: Vec::new(),
+            letter_grid: None,
         }
     }
 }
@@ -145,25 +171,22 @@ pub fn resolve_tiles(prefs: &Win10Prefs, apps: &[App]) -> Vec<Tile> {
     tiles
 }
 
-/// Applications for the query; names that start with it come first.
+/// Applications for the query, best match first (the shared matcher, so a
+/// typo such as "frfx" still finds Firefox, below every exact hit).
 pub fn filter_apps<'a>(apps: &'a [App], query: &str) -> Vec<&'a App> {
-    let query = query.trim().to_lowercase();
-    let mut found: Vec<&App> = apps
-        .iter()
-        .filter(|app| {
-            query.is_empty()
-                || app.name.to_lowercase().contains(&query)
-                || app.search_text.to_lowercase().contains(&query)
-        })
-        .collect();
-    if !query.is_empty() {
-        found.sort_by_key(|app| !app.name.to_lowercase().starts_with(&query));
+    if query.trim().is_empty() {
+        return apps.iter().collect();
     }
-    found
+    let mut found: Vec<(u8, &App)> = apps
+        .iter()
+        .filter_map(|app| app.match_score(query).map(|score| (score, app)))
+        .collect();
+    found.sort_by_key(|(score, _)| *score);
+    found.into_iter().map(|(_, app)| app).collect()
 }
 
 /// Letter headings group the full list; search results have none.
-fn lines(apps: &[&App], searching: bool) -> Vec<Line> {
+fn alphabetic_lines(apps: &[&App], searching: bool) -> Vec<Line> {
     let mut lines = Vec::with_capacity(apps.len());
     let mut last = None;
     for (index, app) in apps.iter().enumerate() {
@@ -179,6 +202,16 @@ fn lines(apps: &[&App], searching: bool) -> Vec<Line> {
         lines.push(Line::App(index));
     }
     lines
+}
+
+fn letter_of(app: &App) -> char {
+    app.name
+        .trim()
+        .chars()
+        .next()
+        .filter(|c| c.is_alphabetic())
+        .and_then(|c| c.to_uppercase().next())
+        .unwrap_or('#')
 }
 
 fn visible_lines(size: (u32, u32)) -> usize {
@@ -229,6 +262,162 @@ impl State {
         self.app_scroll = 0;
         self.tile_scroll = 0;
         self.wheel = 0.0;
+        self.letter_grid = None;
+    }
+
+    /// Indexes of the most used applications that are installed. Search
+    /// results and an empty history have no such section.
+    fn recent_indexes(&self, apps: &[&App], searching: bool) -> Vec<usize> {
+        if searching {
+            return Vec::new();
+        }
+        let mut found: Vec<usize> = Vec::new();
+        for action in &self.recents {
+            if let Some(index) = apps.iter().position(|app| app.action == *action) {
+                if !found.contains(&index) {
+                    found.push(index);
+                }
+            }
+            if found.len() == RECENT_LIMIT {
+                break;
+            }
+        }
+        found
+    }
+
+    /// The application column from top to bottom.
+    fn lines(&self, apps: &[&App], searching: bool) -> Vec<Line> {
+        let recent = self.recent_indexes(apps, searching);
+        let mut lines = Vec::with_capacity(apps.len() + recent.len() + 1);
+        if !recent.is_empty() {
+            lines.push(Line::RecentHeading);
+            lines.extend(recent.into_iter().map(Line::Recent));
+        }
+        lines.extend(alphabetic_lines(apps, searching));
+        lines
+    }
+
+    /// Entries of the application column in keyboard order.
+    fn column(&self, apps: &[&App], searching: bool) -> Vec<Focus> {
+        self.lines(apps, searching)
+            .into_iter()
+            .filter_map(|line| match line {
+                Line::Recent(index) => Some(Focus::Recent(index)),
+                Line::App(index) => Some(Focus::App(index)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Headings that can be jumped to, in list order. Empty while searching.
+    pub fn letters(&self, apps: &[&App], searching: bool) -> Vec<char> {
+        alphabetic_lines(apps, searching)
+            .into_iter()
+            .filter_map(|line| match line {
+                Line::Letter(letter) => Some(letter),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The letter heading under the pointer, if any.
+    pub fn letter_at(
+        &self,
+        apps: &[&App],
+        searching: bool,
+        size: (u32, u32),
+        (x, y): (f64, f64),
+    ) -> Option<char> {
+        if !(f64::from(RAIL_WIDTH)..f64::from(RAIL_WIDTH + APPS_COLUMN_WIDTH)).contains(&x) {
+            return None;
+        }
+        let y = y as u32;
+        self.visible_column(apps, searching, size)
+            .into_iter()
+            .find_map(|(line, top)| match line {
+                Line::Letter(letter) if (top..top + APP_ROW).contains(&y) => Some(letter),
+                _ => None,
+            })
+    }
+
+    /// Open the letter grid (selecting the heading of the focused entry), or
+    /// refuse while searching or without applications.
+    pub fn open_letter_grid(&mut self, apps: &[&App], searching: bool) -> bool {
+        let letters = self.letters(apps, searching);
+        if letters.is_empty() {
+            return false;
+        }
+        let current = match self.focus {
+            Focus::App(index) | Focus::Recent(index) => apps.get(index).map(|app| letter_of(app)),
+            _ => None,
+        };
+        let cell = current
+            .and_then(|current| letters.iter().position(|letter| *letter == current))
+            .unwrap_or(0);
+        self.letter_grid = Some(cell);
+        true
+    }
+
+    /// Top-left of grid cell `index` in surface coordinates.
+    fn grid_cell_origin(index: usize) -> (u32, u32) {
+        (
+            RAIL_WIDTH + 12 + (index % GRID_COLUMNS) as u32 * GRID_STEP,
+            APPS_TOP + (index / GRID_COLUMNS) as u32 * GRID_STEP,
+        )
+    }
+
+    /// The grid cell under the pointer.
+    pub fn grid_cell_at(&self, apps: &[&App], (x, y): (f64, f64)) -> Option<usize> {
+        let count = self.letters(apps, false).len();
+        (0..count).find(|&index| {
+            let (left, top) = Self::grid_cell_origin(index);
+            (f64::from(left)..f64::from(left + GRID_CELL)).contains(&x)
+                && (f64::from(top)..f64::from(top + GRID_CELL)).contains(&y)
+        })
+    }
+
+    /// Move the grid selection by whole cells, staying inside the grid.
+    pub fn grid_step(&mut self, columns: i32, rows: i32, apps: &[&App]) {
+        let count = self.letters(apps, false).len() as i32;
+        let Some(cell) = self.letter_grid else { return };
+        let (col, row) = ((cell % GRID_COLUMNS) as i32, (cell / GRID_COLUMNS) as i32);
+        let mut next = cell as i32;
+        if columns != 0 {
+            next = (cell as i32 + columns).clamp(0, count - 1);
+        } else if rows != 0 {
+            let moved = (row + rows) * GRID_COLUMNS as i32 + col;
+            if (0..count).contains(&moved) {
+                next = moved;
+            } else if rows > 0 && (row + 1) * (GRID_COLUMNS as i32) < count {
+                // The row below is shorter: land on its last cell.
+                next = count - 1;
+            }
+        }
+        self.letter_grid = Some(next.max(0) as usize);
+    }
+
+    /// Close the grid and scroll the list to `letter`'s heading, focusing its
+    /// first application. Returns false for a letter that has no heading.
+    pub fn jump_to_letter(&mut self, letter: char, apps: &[&App], size: (u32, u32)) -> bool {
+        let lines = self.lines(apps, false);
+        let Some(at) = lines.iter().position(|line| *line == Line::Letter(letter)) else {
+            return false;
+        };
+        let end = lines.len().saturating_sub(visible_lines(size));
+        self.app_scroll = at.min(end);
+        if let Some(Line::App(index)) = lines.get(at + 1) {
+            self.focus = Focus::App(*index);
+        }
+        self.letter_grid = None;
+        true
+    }
+
+    /// Jump to the heading of the selected grid cell.
+    pub fn jump_to_selected_letter(&mut self, apps: &[&App], size: (u32, u32)) -> bool {
+        let letter = self
+            .letter_grid
+            .and_then(|cell| self.letters(apps, false).get(cell).copied());
+        letter.is_some_and(|letter| self.jump_to_letter(letter, apps, size))
     }
 
     /// The tiles on screen, in surface coordinates.
@@ -256,13 +445,31 @@ impl State {
             .into_iter()
             .filter_map(|(line, y)| match line {
                 Line::App(index) => Some((index, y)),
-                Line::Letter(_) => None,
+                _ => None,
             })
             .collect()
     }
 
+    /// Indexes of the "Most used" entries on screen.
+    pub fn visible_column_lines(
+        &self,
+        apps: &[&App],
+        searching: bool,
+        size: (u32, u32),
+    ) -> VisibleRecents {
+        let recents = self
+            .visible_column(apps, searching, size)
+            .into_iter()
+            .filter_map(|(line, _)| match line {
+                Line::Recent(index) => Some(index),
+                _ => None,
+            })
+            .collect();
+        VisibleRecents { recents }
+    }
+
     fn visible_column(&self, apps: &[&App], searching: bool, size: (u32, u32)) -> Vec<(Line, u32)> {
-        lines(apps, searching)
+        self.lines(apps, searching)
             .into_iter()
             .skip(self.app_scroll)
             .take(visible_lines(size))
@@ -287,11 +494,23 @@ impl State {
             return Some(Focus::Rail(row as usize)).filter(|_| (row as usize) < RAIL.len());
         }
         if x < RAIL_WIDTH + APPS_COLUMN_WIDTH {
+            // The open letter grid covers the list.
+            if self.letter_grid.is_some() {
+                return None;
+            }
             return self
-                .visible_apps(apps, searching, size)
+                .visible_column(apps, searching, size)
                 .into_iter()
-                .find(|(_, top)| (*top..top + APP_ROW).contains(&y))
-                .map(|(index, _)| Focus::App(index));
+                .find_map(|(line, top)| {
+                    if !(top..top + APP_ROW).contains(&y) {
+                        return None;
+                    }
+                    match line {
+                        Line::App(index) => Some(Focus::App(index)),
+                        Line::Recent(index) => Some(Focus::Recent(index)),
+                        _ => None,
+                    }
+                });
         }
         self.visible_tiles(size)
             .into_iter()
@@ -303,7 +522,9 @@ impl State {
     pub fn action(&self, focus: Focus, apps: &[&App]) -> Option<String> {
         match focus {
             Focus::Rail(index) => RAIL.get(index).map(|(action, _)| (*action).to_owned()),
-            Focus::App(index) => apps.get(index).map(|app| app.action.clone()),
+            Focus::App(index) | Focus::Recent(index) => {
+                apps.get(index).map(|app| app.action.clone())
+            }
             Focus::Tile(index) => self.tiles.get(index).map(|tile| tile.action.clone()),
         }
     }
@@ -312,11 +533,16 @@ impl State {
     pub fn anchor(&self, apps: &[&App], searching: bool, size: (u32, u32)) -> (f64, f64) {
         let (x, y) = match self.focus {
             Focus::Rail(index) => (RAIL_WIDTH, rail_top(size) + index as u32 * RAIL_ROW),
-            Focus::App(index) => (
+            Focus::App(index) | Focus::Recent(index) => (
                 RAIL_WIDTH + 40,
-                self.visible_apps(apps, searching, size)
+                self.visible_column(apps, searching, size)
                     .into_iter()
-                    .find(|(app, _)| *app == index)
+                    .find(|(line, _)| match (line, self.focus) {
+                        (Line::App(at), Focus::App(_)) | (Line::Recent(at), Focus::Recent(_)) => {
+                            *at == index
+                        }
+                        _ => false,
+                    })
                     .map_or(APPS_TOP, |(_, y)| y + APP_ROW / 2),
             ),
             Focus::Tile(index) => self
@@ -345,7 +571,8 @@ impl State {
             let next = i64::from(self.tile_scroll) + rows as i64;
             self.tile_scroll = next.clamp(0, i64::from(self.tile_scroll_end(size))) as u32;
         } else {
-            let end = lines(apps, searching)
+            let end = self
+                .lines(apps, searching)
                 .len()
                 .saturating_sub(visible_lines(size));
             let next = self.app_scroll as i64 + rows as i64 * 3;
@@ -365,27 +592,39 @@ impl State {
     pub fn clamp(&mut self, apps: &[&App], searching: bool, size: (u32, u32)) {
         self.focus = match self.focus {
             Focus::App(index) => Focus::App(index.min(apps.len().saturating_sub(1))),
+            Focus::Recent(index) if self.recent_indexes(apps, searching).contains(&index) => {
+                Focus::Recent(index)
+            }
+            Focus::Recent(_) => Focus::App(0),
             Focus::Tile(_) if self.tiles.is_empty() => Focus::App(0),
             Focus::Tile(index) => Focus::Tile(index.min(self.tiles.len() - 1)),
             rail => rail,
         };
-        let end = lines(apps, searching)
+        let end = self
+            .lines(apps, searching)
             .len()
             .saturating_sub(visible_lines(size));
         self.app_scroll = self.app_scroll.min(end);
+        if self.letter_grid.is_some() && self.letters(apps, searching).is_empty() {
+            self.letter_grid = None;
+        }
         self.tile_scroll = self.tile_scroll.min(self.tile_scroll_end(size));
     }
 
     pub fn reveal(&mut self, apps: &[&App], searching: bool, size: (u32, u32)) {
         match self.focus {
             Focus::Rail(_) => {}
-            Focus::App(index) => {
-                let lines = lines(apps, searching);
-                let at = lines.iter().position(|line| *line == Line::App(index));
+            Focus::App(index) | Focus::Recent(index) => {
+                let lines = self.lines(apps, searching);
+                let wanted = match self.focus {
+                    Focus::Recent(_) => Line::Recent(index),
+                    _ => Line::App(index),
+                };
+                let at = lines.iter().position(|line| *line == wanted);
                 let Some(at) = at else { return };
-                // Show the letter heading together with its first entry.
+                // Show the heading together with its first entry.
                 let top = match at.checked_sub(1).map(|above| lines[above]) {
-                    Some(Line::Letter(_)) => at - 1,
+                    Some(Line::Letter(_) | Line::RecentHeading) => at - 1,
                     _ => at,
                 };
                 self.app_scroll = self
@@ -406,14 +645,14 @@ impl State {
 
     pub fn step(&mut self, step: Move, apps: &[&App], searching: bool, size: (u32, u32)) {
         self.clamp(apps, searching, size);
-        self.focus = self.next_focus(step, apps, size);
+        self.focus = self.next_focus(step, apps, searching, size);
         self.reveal(apps, searching, size);
     }
 
-    fn next_focus(&self, step: Move, apps: &[&App], size: (u32, u32)) -> Focus {
+    fn next_focus(&self, step: Move, apps: &[&App], searching: bool, size: (u32, u32)) -> Focus {
         let column = match self.focus {
             Focus::Rail(_) => 0,
-            Focus::App(_) => 1,
+            Focus::App(_) | Focus::Recent(_) => 1,
             Focus::Tile(_) => 2,
         };
         // Enter another column at its first entry on screen; skip empty ones.
@@ -429,7 +668,13 @@ impl State {
                 }
                 match to {
                     0 => return Focus::Rail(0),
-                    1 if !apps.is_empty() => return Focus::App(0),
+                    1 if !apps.is_empty() => {
+                        return self
+                            .column(apps, searching)
+                            .first()
+                            .copied()
+                            .unwrap_or(Focus::App(0))
+                    }
                     2 if !self.tiles.is_empty() => {
                         let first = self.visible_tiles(size).first().map_or(0, |r| r.index);
                         return Focus::Tile(first);
@@ -474,9 +719,13 @@ impl State {
             Move::Right => return enter(1, false),
             _ => {}
         }
+        let order = self.column(apps, searching);
         let (index, count) = match self.focus {
             Focus::Rail(index) => (index, RAIL.len()),
-            Focus::App(index) => (index, apps.len()),
+            Focus::App(_) | Focus::Recent(_) => (
+                order.iter().position(|f| *f == self.focus).unwrap_or(0),
+                order.len(),
+            ),
             Focus::Tile(_) => return self.focus,
         };
         let last = count.saturating_sub(1);
@@ -491,7 +740,7 @@ impl State {
         };
         match self.focus {
             Focus::Rail(_) => Focus::Rail(next),
-            _ => Focus::App(next),
+            _ => order.get(next).copied().unwrap_or(self.focus),
         }
     }
 }
@@ -583,15 +832,24 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
     for (entry, y) in state.visible_column(inputs.apps, inputs.searching, size) {
         let text_y = y + APP_ROW.saturating_sub(line) / 2;
         match entry {
+            Line::RecentHeading => {
+                let x = RAIL_WIDTH + 12;
+                draw_rice_text(canvas, w, h, x, text_y, t("Most used"), colors.muted, style);
+            }
             Line::Letter(letter) => {
                 let x = RAIL_WIDTH + 12;
                 let letter = letter.to_string();
                 draw_rice_text(canvas, w, h, x, text_y, &letter, colors.muted, style);
             }
-            Line::App(index) => {
+            Line::App(index) | Line::Recent(index) => {
                 let app = inputs.apps[index];
                 let (x, width) = (RAIL_WIDTH + 4, APPS_COLUMN_WIDTH - 8);
-                if state.focus == Focus::App(index) {
+                let own = if matches!(entry, Line::Recent(_)) {
+                    Focus::Recent(index)
+                } else {
+                    Focus::App(index)
+                };
+                if state.focus == own {
                     raster::fill_rect(canvas, w, h, x, y, width, APP_ROW, colors.hover);
                 }
                 raster::fill_rect(canvas, w, h, x + 8, y + 4, 28, 28, accent);
@@ -599,6 +857,32 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
                 let name = fit_rice_text(&app.name, width - 56, style);
                 draw_rice_text(canvas, w, h, x + 46, text_y, &name, colors.ink, style);
             }
+        }
+    }
+
+    if let Some(selected) = state.letter_grid {
+        let letters = state.letters(inputs.apps, false);
+        raster::fill_rect(
+            canvas,
+            w,
+            h,
+            RAIL_WIDTH,
+            APPS_TOP,
+            APPS_COLUMN_WIDTH,
+            h.saturating_sub(APPS_TOP),
+            colors.body,
+        );
+        for (cell, letter) in letters.iter().enumerate() {
+            let (x, y) = State::grid_cell_origin(cell);
+            let face = if cell == selected {
+                accent
+            } else {
+                colors.hover
+            };
+            raster::fill_rect(canvas, w, h, x, y, GRID_CELL, GRID_CELL, face);
+            let text = letter.to_string();
+            let ty = y + GRID_CELL.saturating_sub(line) / 2;
+            draw_rice_text(canvas, w, h, x + 14, ty, &text, colors.ink, style);
         }
     }
 
@@ -800,6 +1084,9 @@ mod tests {
         assert_eq!(names("FOX"), ["Foxit", "Waterfox"]);
         assert_eq!(names(" "), ["File Roller", "Waterfox", "Foxit"]);
         assert!(names("zzz").is_empty());
+        // A typo still finds the app, after the real hits.
+        assert_eq!(names("fxt"), ["Foxit"]);
+        assert_eq!(names("wtrfx"), ["Waterfox"]);
     }
 
     #[test]
@@ -974,6 +1261,151 @@ mod tests {
             assert_eq!(pixel(RAIL_WIDTH + 2, 2), colors.body);
             assert_eq!(pixel(tiles[0].x, tiles[0].y), colors.ink, "focus frame");
             assert_eq!(pixel(tiles[1].x, tiles[1].y), 0xff00_78d7);
+            assert!(canvas.chunks_exact(4).all(|pixel| pixel[3] == 255));
+        }
+    }
+
+    fn lettered(names: &[&str]) -> Vec<App> {
+        names
+            .iter()
+            .enumerate()
+            .map(|(n, name)| app(&format!("l{n}"), name))
+            .collect()
+    }
+
+    #[test]
+    fn most_used_section_tops_the_list_and_joins_keyboard_order() {
+        let apps = many(10);
+        let list: Vec<_> = apps.iter().collect();
+        let mut state = State::default();
+        state.recents = vec![
+            "desktop:a3.desktop".into(),
+            "desktop:gone.desktop".into(),
+            "desktop:a3.desktop".into(),
+            "desktop:a7.desktop".into(),
+        ];
+        // Heading, two entries (unknown and repeated ids skipped), then the list.
+        assert_eq!(state.recent_indexes(&list, false), [3, 7]);
+        let lines = state.lines(&list, false);
+        assert_eq!(
+            &lines[..4],
+            &[
+                Line::RecentHeading,
+                Line::Recent(3),
+                Line::Recent(7),
+                Line::Letter('A')
+            ]
+        );
+        let first = f64::from(APPS_TOP + APP_ROW) + 5.0;
+        assert_eq!(
+            state.hit(&list, false, SIZE, (100.0, first)),
+            Some(Focus::Recent(3))
+        );
+        assert_eq!(
+            state.action(Focus::Recent(3), &list).unwrap(),
+            "desktop:a3.desktop"
+        );
+        let go = |state: &mut State, step| {
+            state.step(step, &list, false, SIZE);
+            state.focus
+        };
+        assert_eq!(go(&mut state, Move::Home), Focus::Recent(3));
+        assert_eq!(state.app_scroll, 0);
+        assert_eq!(go(&mut state, Move::Down), Focus::Recent(7));
+        assert_eq!(go(&mut state, Move::Down), Focus::App(0));
+        assert_eq!(go(&mut state, Move::Up), Focus::Recent(7));
+        assert_eq!(go(&mut state, Move::End), Focus::App(9));
+        // Searching and an empty history show no section.
+        assert!(state.recent_indexes(&list, true).is_empty());
+        state.recents.clear();
+        assert_eq!(state.lines(&list, false)[0], Line::Letter('A'));
+        state.focus = Focus::Recent(3);
+        state.clamp(&list, false, SIZE);
+        assert_eq!(state.focus, Focus::App(0));
+    }
+
+    #[test]
+    fn letter_grid_jumps_to_headings_by_pointer_and_keyboard() {
+        let names: Vec<String> = ('A'..='H')
+            .flat_map(|c| (0..4).map(move |n| format!("{c}pp {n}")))
+            .collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let apps = lettered(&names);
+        let list: Vec<_> = apps.iter().collect();
+        let mut state = State::default();
+        // Headings sit in the list and can be hit.
+        let heading = (100.0, f64::from(APPS_TOP) + 5.0);
+        assert_eq!(state.letter_at(&list, false, SIZE, heading), Some('A'));
+        assert_eq!(state.letter_at(&list, true, SIZE, heading), None);
+        assert_eq!(state.letter_at(&list, false, SIZE, (10.0, heading.1)), None);
+        assert_eq!(state.letters(&list, false).len(), 8);
+        assert!(state.open_letter_grid(&list, false));
+        assert!(
+            !State::default().open_letter_grid(&list, true),
+            "no headings while searching"
+        );
+        assert_eq!(state.letter_grid, Some(0));
+        // The open grid covers the list for the pointer.
+        assert_eq!(state.hit(&list, false, SIZE, (100.0, 100.0)), None);
+        // Cell 7 is H; the keyboard reaches it and the list scrolls there.
+        for _ in 0..7 {
+            state.grid_step(1, 0, &list);
+        }
+        assert_eq!(state.letter_grid, Some(7));
+        state.grid_step(-1, 0, &list);
+        state.grid_step(0, 1, &list);
+        assert_eq!(state.letter_grid, Some(6), "row below is shorter: stay put");
+        state.grid_step(0, -1, &list);
+        assert_eq!(state.letter_grid, Some(0));
+        state.grid_step(1, 0, &list);
+        assert_eq!(state.letter_grid, Some(1));
+        assert!(state.jump_to_selected_letter(&list, SIZE));
+        assert_eq!(state.letter_grid, None);
+        assert_eq!(state.focus, Focus::App(4));
+        assert!(state.app_scroll > 0);
+        assert!(state
+            .visible_apps(&list, false, SIZE)
+            .iter()
+            .any(|(index, _)| *index == 4));
+        // Pointer: the cell under the click is the one that jumps.
+        state.open_letter_grid(&list, false);
+        let (x, y) = State::grid_cell_origin(3);
+        let cell = state.grid_cell_at(&list, (f64::from(x) + 4.0, f64::from(y) + 4.0));
+        assert_eq!(cell, Some(3));
+        assert_eq!(state.grid_cell_at(&list, (f64::from(x) + 4.0, 500.0)), None);
+        state.letter_grid = cell;
+        assert!(state.jump_to_selected_letter(&list, SIZE));
+        assert_eq!(state.focus, Focus::App(12));
+        // Unknown letters do not move anything.
+        assert!(!state.jump_to_letter('Z', &list, SIZE));
+        // Typing letters still searches: the grid is closed again.
+        assert_eq!(state.letter_grid, None);
+    }
+
+    #[test]
+    fn grid_and_most_used_paint_without_overflow() {
+        let style = crate::recipe::load("win10").unwrap();
+        let apps = many(12);
+        let list: Vec<_> = apps.iter().collect();
+        let mut state = State::default();
+        state.recents = vec!["desktop:a2.desktop".into()];
+        let prefs = Win10Prefs::default();
+        for grid in [None, Some(0)] {
+            state.letter_grid = grid;
+            let mut canvas = vec![0; (WIDTH * HEIGHT * 4) as usize];
+            paint(
+                &mut canvas,
+                SIZE,
+                &Inputs {
+                    style: &style,
+                    prefs: &prefs,
+                    state: &state,
+                    apps: &list,
+                    searching: false,
+                    heading: true,
+                    avatar: None,
+                },
+            );
             assert!(canvas.chunks_exact(4).all(|pixel| pixel[3] == 255));
         }
     }
