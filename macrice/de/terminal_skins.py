@@ -194,18 +194,32 @@ GREETERS = ("neofetch", "fastfetch", "screenfetch", "pokemon-colorscripts")
 _MUTE = "".join(f"{name}() {{ :; }}\n" for name in GREETERS)
 _UNMUTE = "unset -f " + " ".join(GREETERS) + " 2>/dev/null\n"
 
+_KERNEL = "$(uname -r | cut -d- -f1)"
 BANNERS = {
-    "win10": ('RiceBowl Cobalt [Version 10.0 · Linux $(uname -r | cut -d- -f1)]',
-              '(c) RiceBowl. Alle Rechte vorbehalten.', ''),
-    "luna": ('RiceBowl Luna [Version 5.1 · Linux $(uname -r | cut -d- -f1)]',
-             '(C) Copyright RiceBowl.', ''),
-    "meridian": ('Letzte Anmeldung: $(LC_TIME=de_DE.UTF-8 date "+%a %e. %b %H:%M:%S") '
-                 'auf $(basename "$(tty)")',),
+    "en": {
+        "win10": (f"RiceBowl Cobalt [Version 10.0 · Linux {_KERNEL}]",
+                  "(c) RiceBowl. All rights reserved.", ""),
+        "luna": (f"RiceBowl Luna [Version 5.1 · Linux {_KERNEL}]",
+                 "(C) Copyright RiceBowl.", ""),
+        "meridian": ('Last login: $(LC_TIME=C date "+%a %b %e %H:%M:%S") on $(basename "$(tty)")',),
+    },
+    "de": {
+        "win10": (f"RiceBowl Cobalt [Version 10.0 · Linux {_KERNEL}]",
+                  "(c) RiceBowl. Alle Rechte vorbehalten.", ""),
+        "luna": (f"RiceBowl Luna [Version 5.1 · Linux {_KERNEL}]",
+                 "(C) Copyright RiceBowl.", ""),
+        "meridian": ('Letzte Anmeldung: $(LC_TIME=de_DE.UTF-8 date "+%a %e. %b %H:%M:%S") '
+                     'auf $(basename "$(tty)")',),
+    },
 }
 
 
-def banner_snippet(look: str) -> str:
-    lines = BANNERS.get(look, ())
+def banner_snippet(look: str, lang: str | None = None) -> str:
+    """The rice's greeting in the desktop language (English unless German)."""
+    if lang is None:
+        from . import ui_catalog
+        lang = ui_catalog.language()
+    lines = BANNERS.get(lang, BANNERS["en"]).get(look, ())
     return "".join(f'printf "%s\\n" "{line}"\n' for line in lines)
 
 
