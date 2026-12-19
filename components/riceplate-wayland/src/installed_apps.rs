@@ -130,10 +130,30 @@ impl App {
             Some(4)
         } else if all_contained(&self.search_text) {
             Some(5)
+        } else if is_subsequence(&query, &name) {
+            // Typo tolerance: the typed letters appear in order in the name
+            // ("frfx" -> "Firefox"). Always ranked below every real hit.
+            Some(6)
         } else {
             None
         }
     }
+}
+
+/// Whether the letters of `needle` (whitespace ignored, at least three of
+/// them so one or two keys never match half the list) occur in `haystack`
+/// in order.
+fn is_subsequence(needle: &str, haystack: &str) -> bool {
+    let mut letters = needle.chars().filter(|ch| !ch.is_whitespace()).peekable();
+    if letters.clone().count() < 3 {
+        return false;
+    }
+    for ch in haystack.chars() {
+        if letters.peek() == Some(&ch) {
+            letters.next();
+        }
+    }
+    letters.peek().is_none()
 }
 
 pub fn discover() -> Vec<App> {
@@ -1176,6 +1196,31 @@ mod tests {
         assert_eq!(app.match_score("VERWALT büro"), Some(2));
         assert_eq!(app.match_score("Office dokumente"), Some(4));
         assert_eq!(app.match_score("office irrelevant"), None);
+    }
+
+    #[test]
+    fn typo_tolerance_is_a_subsequence_match_ranked_below_real_hits() {
+        let mut app = App {
+            action: "desktop:firefox.desktop".into(),
+            name: "Firefox".into(),
+            search_text: "web browser".into(),
+            path: "/usr/share/applications/firefox.desktop".into(),
+            category: Category::Internet,
+        };
+        assert_eq!(app.match_score("firefox"), Some(0));
+        assert_eq!(app.match_score("fire"), Some(1));
+        assert_eq!(app.match_score("fox"), Some(3));
+        assert_eq!(app.match_score("frfx"), Some(6));
+        assert_eq!(app.match_score("ffx"), Some(6));
+        assert!(app.matches("frfox"));
+        // Too short, out of order, or not in the name: no match.
+        assert_eq!(app.match_score("fx"), None);
+        assert_eq!(app.match_score("xof"), None);
+        assert_eq!(app.match_score("fzx"), None);
+        // Keywords are never fuzzy matched.
+        assert_eq!(app.match_score("wbr"), None);
+        app.name = "Files".into();
+        assert_eq!(app.match_score("fls"), Some(6));
     }
 
     #[test]
