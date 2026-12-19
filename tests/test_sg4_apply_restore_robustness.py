@@ -170,6 +170,14 @@ class DisposableSession(unittest.TestCase):
         patch = mock.patch.dict(os.environ, self.env)
         patch.start()
         self.addCleanup(patch.stop)
+        # Run from inside a live RiceBowl session, the child supervisor would inherit that
+        # session's RiceProfile file paths and reject them as foreign to the temp session.
+        from macrice.de import riceprofile
+        inherited = mock.patch.dict(os.environ)
+        inherited.start()
+        self.addCleanup(inherited.stop)
+        for client in riceprofile.CLIENTS:
+            os.environ.pop(client.env_key, None)
         self.xfce_before = self.xfce_state()
 
     def xfce_state(self):
