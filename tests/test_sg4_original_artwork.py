@@ -86,8 +86,16 @@ class OriginalArtworkTests(unittest.TestCase):
         for path in sorted((ROOT / "assets/icons").glob("*/scalable/apps/applications-other.svg")):
             with self.subTest(path=path.parent.parent.parent.name):
                 rects = re.findall(r"<rect", path.read_text(encoding="utf-8"))
-                if "Classic" not in path.as_posix():
+                if "Classic" not in path.as_posix() and "Luna" not in path.as_posix():
                     self.assertEqual(len(rects), 9)
+                # Luna was redrawn on purpose (17a78246) as two overlapping program windows
+                # with a circle/square/triangle; whatever the icon, it must never be four
+                # equal squares, which reads as a proprietary OS logo.
+                sizes = re.findall(r'<rect[^>]*width="([\d.]+)"[^>]*height="([\d.]+)"',
+                                   path.read_text(encoding="utf-8"))
+                if len(rects) != 9:
+                    for size in set(sizes):
+                        self.assertLess(sizes.count(size), 4, size)
 
     def test_chrome_browser_icon_is_not_a_tricolour_browser_logo(self):
         text = (ROOT / "assets/icons/RiceHub-Chrome-Icons/scalable/apps/web-browser.svg").read_text().lower()
