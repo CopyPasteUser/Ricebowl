@@ -535,7 +535,9 @@ pub fn trash_paths_confirmed(paths: &[PathBuf]) -> Result<Child, ActionError> {
 
 /// Delete everything in the Trash. Only after the user confirmed the dialog.
 pub fn empty_trash_confirmed() -> Result<Child, ActionError> {
-    Ok(Command::new("gio").args(["trash", "--empty"]).spawn()?)
+    let child = Command::new("gio").args(["trash", "--empty"]).spawn()?;
+    crate::play_system_sound("empty-trash");
+    Ok(child)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

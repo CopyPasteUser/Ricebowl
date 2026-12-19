@@ -591,6 +591,32 @@ fn wants_power_service(recipe: &PanelStyle) -> bool {
         || recipe.has(Feature::Win10Taskbar)
 }
 
+/// Fire-and-forget rice system sound (`ricebowl de sound`): it is silent when the
+/// running rice has sounds off, no player is installed or the file is missing.
+/// The short-lived child is reaped on a detached thread and never delays the caller.
+#[cfg(not(test))]
+pub(crate) fn play_system_sound(event: &'static str) {
+    if std::env::var("RICEBOWL_DE_NESTED").as_deref() == Ok("1") {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("riceplate-sound".into())
+        .spawn(move || {
+            if let Ok(mut child) = Command::new(ricebowl_cli_program())
+                .args(["de", "sound", "--event", event])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+            {
+                let _ = child.wait();
+            }
+        });
+}
+
+#[cfg(test)]
+pub(crate) fn play_system_sound(_event: &'static str) {}
+
 fn ricebowl_cli_program() -> &'static str {
     for candidate in [
         "/usr/bin/ricebowl-wayland-app",
@@ -5233,6 +5259,7 @@ impl RicePlate {
     /// input-transparent overlay as the volume OSD) and in the accessibility
     /// tree. No-op without that surface (nested design previews).
     fn show_failure(&mut self, failure: osd::Failure) {
+        play_system_sound("error");
         self.osd_state.show_failure(failure, Instant::now());
         self.redraw_osd();
     }
@@ -16428,7 +16455,11 @@ impl RicePlate {
             // Strict, fixed argv: opens only the GTK browser, no watcher.
             "clip-history" => ("ricebowl", vec!["de", "clip", "--clip-op", "gui"]),
             "lock" => ("ricebowl", vec!["de", "lock"]),
-            "logout" => ("labwc", vec!["--exit"]),
+            "logout" => {
+                // The sound child is detached; labwc ends the session right after.
+                play_system_sound("logout");
+                ("labwc", vec!["--exit"])
+            }
             _ => return, // Validated recipe contract disallows other IDs.
         };
         let failure = if action == "settings" {

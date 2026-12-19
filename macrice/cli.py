@@ -84,8 +84,13 @@ def parser() -> argparse.ArgumentParser:
         "audio-devices", "audio-default",
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
-        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "computer", "keyboard", "helper", "supervisor-helper"))
+        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
+    de.add_argument("--event", metavar="NAME",
+                    help="de sound: play this system sound (login, logout, error, notification, "
+                         "empty-trash, device-in, device-out) if the running rice has sounds on")
+    de.add_argument("--look", choices=("meridian", "luna", "win10"),
+                    help="de sound: the rice whose sound set to use (default: the running rice)")
     de.add_argument("--item", metavar="PATH",
                     help="de desktop-icon: absolute path of the Desktop item whose icon to change")
     de.add_argument("--drive-path", metavar="OBJECT_PATH",
@@ -1061,6 +1066,13 @@ def main(argv: list[str] | None = None) -> int:
                 player = luna_sounds.player() or "none (install pipewire-bin or pulseaudio-utils)"
                 print(f"Luna sounds: {state} (next Luna login); player: {player}")
                 return 0
+            if args.action == "sound":
+                if args.nested or args.recipe or args.panel != "waybar" or args.json or not args.event:
+                    raise ValueError("de sound takes only --event NAME and optionally --look")
+                from .de import rice_sounds
+                # Fire and forget: no sound player, a disabled rice or a missing file is silent.
+                rice_sounds.play(args.event, args.look)
+                return 0
             if args.power_action is not None or args.query:
                 if args.action != "power":
                     raise ValueError("--query/--action only apply to de power")
@@ -1145,6 +1157,28 @@ def main(argv: list[str] | None = None) -> int:
                 ok, message = udisks_watch.eject_by_path(args.drive_path)
                 print(message, file=sys.stdout if ok else sys.stderr)
                 return 0 if ok else 2
+            if args.action in ("ricecooker-check", "ricecooker-install", "ricecooker-login"):
+                from .de import ricecooker
+                if args.action == "ricecooker-login":
+                    return ricecooker.login_check()
+                try:
+                    updates = ricecooker.check()
+                    if args.action == "ricecooker-install" and updates:
+                        result = ricecooker.install([u.package_id for u in updates])
+                        print(json.dumps(result) if args.json else
+                              f"Installed {result['installed']} updates"
+                              + ("; restart required" if result["reboot"] else ""))
+                        return 0
+                except ricecooker.RiceCookerError as exc:
+                    print(f"RiceCooker: {exc}", file=sys.stderr)
+                    return 2
+                if args.json:
+                    print(json.dumps({"ricecooker_version": 1, "updates": ricecooker.as_json(updates)}))
+                else:
+                    for update in updates:
+                        print(f"{update.kind:<11} {update.name} {update.version} ({update.repo})")
+                    print(f"{len(updates)} update(s) pending")
+                return 0
             if args.action == "desktop-icon":
                 if not args.item or not Path(args.item).is_absolute():
                     raise ValueError("de desktop-icon requires one absolute --item PATH")

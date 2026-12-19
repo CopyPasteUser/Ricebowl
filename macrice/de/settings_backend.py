@@ -920,8 +920,8 @@ def log_off(*, nested: bool = False, which: Any = shutil.which, play: Any = None
         raise SettingsError("labwc is not installed")
     _close_open_apps(force, close_apps)
     if play is None:
-        from .luna_sounds import play
-    play("logoff", which=which)
+        from .rice_sounds import play
+    play("logout", which=which)
     try:
         result = subprocess.run([labwc, "--exit"], stdin=subprocess.DEVNULL,
                                 capture_output=True, timeout=8, check=False)

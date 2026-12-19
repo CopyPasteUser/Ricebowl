@@ -180,7 +180,7 @@ class PowerBackendTests(unittest.TestCase):
         with mock.patch.object(backend.subprocess, "run", side_effect=run), \
              mock.patch.dict(backend.os.environ, {"RICEBOWL_DE_NESTED": "0", "LABWC_PID": "4242"}):
             backend.log_off(which=lambda name: "/usr/bin/" + name, play=play)
-        self.assertEqual(order, ["chime logoff", "/usr/bin/labwc --exit"])
+        self.assertEqual(order, ["chime logout", "/usr/bin/labwc --exit"])
         for pid in ("", "1", "abc"):
             with mock.patch.object(backend.subprocess, "run") as never, \
                  mock.patch.dict(backend.os.environ, {"RICEBOWL_DE_NESTED": "0",

@@ -22,7 +22,7 @@ from macrice.riceware import media
 
 from . import settings_instance
 from . import touch_settings
-from . import audio_devices, clip, night_shift, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
+from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view
@@ -2892,6 +2892,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                                          expected=entry["mute"],
                                          expected_client=entry["client"]),
                                      lambda _result: self.show_page("audio")))
+            if getattr(self, "luna", False):
+                self._rice_sound_controls()
             self._text("Now playing", css="ricespice-section")
             if isinstance(players, Exception):
                 self._text("Media session unavailable: " + str(players), css="ricespice-note")
@@ -2945,9 +2947,68 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self._audio_notebook = notebook
         return boxes
 
+    def _rice_look(self):
+        return "luna" if self.luna else "meridian" if self.meridian else "win10" if self.win10 else None
+
+    def _rice_sound_controls(self):
+        """On/off, volume and a sample for this rice's own system sounds (rice_sounds)."""
+        Gtk = self.Gtk
+        look = self._rice_look()
+        if look is None:
+            return
+        try:
+            current = rice_sounds.load(look)
+        except Exception as exc:  # noqa: BLE001 - shown as an honest state
+            self._text(f"System sounds unavailable: {exc}", css="ricespice-note")
+            return
+        # The Luna property sheet files this section under its Sounds tab by title.
+        self._text("Sound effects" if self.luna else "System sounds", css="ricespice-section")
+        self._text("Login, logout, error, notification, emptying the Trash and "
+                   "plugging or removing a drive each have their own sound in this rice.",
+                   css="ricespice-note")
+        if rice_sounds.player() is None:
+            self._text("No sound player found (install pipewire-bin or pulseaudio-utils). "
+                       "Settings are saved but nothing can be played.", css="ricespice-note")
+        check = Gtk.CheckButton.new_with_label(_("Play system sounds"))
+        check.set_active(bool(current["enabled"]))
+        check.get_accessible().set_name("Play system sounds")
+        check.connect("toggled", lambda widget: self._background(
+            lambda: rice_sounds.save(look, enabled=widget.get_active()),
+            lambda result: self._state(str(result) if isinstance(result, Exception)
+                                       else "System sounds saved")))
+        self.content.pack_start(check, False, False, 0)
+        self._text("System sound volume", css="ricespice-section")
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
+        scale.set_value(current["volume"])
+        scale.get_accessible().set_name("System sound volume")
+        self.content.pack_start(scale, False, False, 0)
+
+        def save_volume(widget=scale):
+            value = int(widget.get_value())
+            self._background(lambda: rice_sounds.save(look, volume=value),
+                             lambda result: self._state(
+                                 f"{_('System sound volume')}: {result['volume']}%"
+                                 if not isinstance(result, Exception) else str(result)))
+
+        scale.connect("button-release-event", lambda *_a: save_volume() or False)
+        scale.connect("key-release-event", lambda *_a: save_volume() or False)
+
+        def play_sample(_widget=None):
+            value = int(scale.get_value())
+            ok = rice_sounds.play("login", look, force=True,
+                                  settings=lambda _look: {"enabled": True, "volume": value})
+            self._state("Playing the sample sound" if ok else
+                        ("System sound volume is 0" if value == 0 else
+                         "No sound player or sound file found"))
+
+        self._button("Play sample", play_sample)
+
     def _sound_effects(self):
         """Sound Effects tab: alert volume, play test, switches for the sounds that are wired."""
         Gtk = self.Gtk
+        self._rice_sound_controls()
+        if self.win10:
+            return
         try:
             current = system_sounds.load()
         except Exception as exc:  # noqa: BLE001 - shown as an honest state
@@ -4155,30 +4216,112 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self._background(read, present)
 
     def _updates(self):
-        self._button("Check again", lambda: self.show_page("updates"), sheet="above")
-        self._text("Pending updates come from the package lists already on this computer; "
-                   "nothing is downloaded or installed here.", css="ricespice-note")
-
-        def present(info):
-            self._text(f"{info['count']} update(s) pending" if info["count"]
-                       else "No pending updates in the current package lists",
-                       css="ricespice-section")
-            for package in info["packages"][:50]:
-                self._text(f"{package['name']}  {package['old']} → {package['new']}",
-                           css="ricespice-note")
-            if info["count"] > 50:
-                self._text(f"…and {info['count'] - 50} more", css="ricespice-note")
-            if self.luna:
-                self._text("Install updates", css="ricespice-section")
-            if info["tool"] is None:
-                self._text("No update tool is installed; run apt in a terminal to install "
-                           "updates.", css="ricespice-note")
-            else:
-                self._launch_action("Open " + info["tool"], daily_settings.open_update_tool,
-                                    "{} launch requested")
+        """RiceCooker: refresh, list and install apt updates through PackageKit."""
+        from . import ricecooker
+        Gtk, GLib = self.Gtk, self.GLib
+        reason = ricecooker.available()
+        if reason is not None:
+            self._text("RiceCooker is unavailable: " + _(reason), css="ricespice-note")
             self._show_content()
+            return
+        self._text("RiceCooker", css="ricespice-section")
+        self._text("Updates come from this computer's apt software sources through "
+                   "PackageKit. Installing asks for the administrator password.",
+                   css="ricespice-note")
+        state = ricecooker.load_state()
+        status = Gtk.Label(xalign=0)
+        status.set_line_wrap(True)
+        if state["checked"]:
+            import time as _time
+            status.set_text(_("Last checked: {}").format(
+                _time.strftime("%Y-%m-%d %H:%M", _time.localtime(state["checked"]))))
+        else:
+            status.set_text(_("Not checked yet"))
+        self.content.pack_start(status, False, False, 0)
+        listing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 
-        self._background(daily_settings.updates_snapshot, present)
+        def progress(percent, phase):
+            text = _("Working…") if percent < 0 else _("Working… {}%").format(percent)
+            GLib.idle_add(status.set_text, f"{text}  {phase}".strip())
+
+        def show(updates):
+            for child in listing.get_children():
+                listing.remove(child)
+            for child in actions.get_children():
+                actions.remove(child)
+            if isinstance(updates, Exception):
+                status.set_text(_("Check failed: {}").format(_(str(updates))))
+                updates = []
+            else:
+                status.set_text(_("{} update(s) ready to install").format(len(updates))
+                                if updates else _("Your software is up to date"))
+            for update in updates[:100]:
+                tag = _("Security") + " · " if update.kind == "security" else ""
+                row = Gtk.Label(xalign=0, label=f"{tag}{update.name} {update.version}"
+                                + (f" — {update.summary}" if update.summary else ""))
+                row.set_ellipsize(3)
+                listing.pack_start(row, False, False, 0)
+            if len(updates) > 100:
+                listing.pack_start(Gtk.Label(xalign=0, label=_("…and {} more").format(
+                    len(updates) - 100)), False, False, 0)
+            check = Gtk.Button(label=_("Check for updates"))
+            check.connect("clicked", lambda _b: self._background(
+                lambda: _safe(lambda: ricecooker.check(progress=progress)), show))
+            actions.pack_start(check, False, False, 0)
+            if updates:
+                ids = [u.package_id for u in updates]
+                install = Gtk.Button(label=_("Install all updates"))
+                install.get_style_context().add_class("suggested-action")
+                install.connect("clicked", lambda _b: self._background(
+                    lambda: _safe(lambda: ricecooker.install(ids, progress=progress)), installed))
+                actions.pack_start(install, False, False, 0)
+            listing.show_all()
+            actions.show_all()
+
+        def installed(result):
+            if isinstance(result, Exception):
+                status.set_text(_("Installation failed: {}").format(_(str(result))))
+                return
+            message = _("{} updates installed.").format(result["installed"])
+            if result["reboot"]:
+                message += " " + _("Restart the computer to finish.")
+            self._background(lambda: _safe(lambda: ricecooker.check(refresh=False)),
+                             lambda updates: (show(updates), status.set_text(message)))
+
+        def _safe(work):
+            try:
+                return work()
+            except ricecooker.RiceCookerError as exc:
+                return exc
+
+        self.content.pack_start(listing, False, False, 4)
+        self.content.pack_start(actions, False, False, 4)
+        self._text("Automatic checks", css="ricespice-section")
+        prefs = ricecooker.load_prefs()
+        interval = Gtk.ComboBoxText()
+        interval.get_accessible().set_name("Check for updates automatically")
+        for key, label in (("daily", "Daily"), ("weekly", "Weekly"), ("never", "Never")):
+            interval.append(key, _(label))
+        interval.set_active_id(prefs["check"])
+        interval.connect("changed", lambda w: self._background(
+            lambda: ricecooker.save_prefs({"check": w.get_active_id()}),
+            lambda _p: self._state("Update preference saved")))
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row.pack_start(Gtk.Label(label=_("Check automatically")), False, False, 0)
+        row.pack_start(interval, False, False, 0)
+        self.content.pack_start(row, False, False, 0)
+        notify = Gtk.CheckButton(label=_("Notify me when updates are ready"))
+        notify.set_active(prefs["notify"])
+        notify.connect("toggled", lambda w: self._background(
+            lambda: ricecooker.save_prefs({"notify": bool(w.get_active())}),
+            lambda _p: self._state("Update preference saved")))
+        self.content.pack_start(notify, False, False, 0)
+        self._text("Flatpak and other package managers are planned; today RiceCooker "
+                   "handles apt packages only.", css="ricespice-note")
+        self._show_content()
+        # The cached list needs no network; "Check for updates" refreshes it.
+        self._background(lambda: _safe(lambda: ricecooker.check(refresh=False)), show)
 
     def _help(self):
         """Honest, local help: what the Luna desktop does and where to change it."""

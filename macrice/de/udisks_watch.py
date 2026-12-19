@@ -275,7 +275,8 @@ def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
           opener: Callable[[str], object], *,
           spawn: Callable[[Callable[[], None]], object] | None = None,
           say: Callable[[str, str], object] | None = None,
-          on_mounted_change: Callable[[list[Volume]], object] | None = None) -> None:
+          on_mounted_change: Callable[[list[Volume]], object] | None = None,
+          on_sound: Callable[[str], object] | None = None) -> None:
     """Balloon once per plugged removable volume until the signal stream ends.
 
     ``notify(title, body, actions)`` blocks until the balloon closes and
@@ -292,6 +293,14 @@ def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
             notify(title, body, [])
 
     mounted: dict[str, Volume] = {}
+
+    def sound(event: str) -> None:
+        # A sound must never interrupt the watcher.
+        if on_sound is not None:
+            try:
+                on_sound(event)
+            except Exception:  # noqa: BLE001
+                pass
 
     def publish() -> None:
         if on_mounted_change is not None:
@@ -321,9 +330,13 @@ def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
     seen: set[str] = set()
     for kind, path, interfaces in bus.signals():
         if kind == "removed":
+            was_seen = path in seen
             seen.discard(path)
             if mounted.pop(path, None) is not None:
                 publish()
+                sound("device-out")
+            elif was_seen:
+                sound("device-out")
         elif kind == "changed":
             volume = describe(bus, path)
             if volume is not None and volume.mountpoints:
@@ -339,6 +352,7 @@ def watch(bus: Bus, notify: Callable[[str, str, list[str]], str | None],
                 if volume.mountpoints:
                     mounted[path] = volume
                     publish()
+                sound("device-in")
                 spawn(lambda volume=volume: balloon(volume))
 
 
@@ -373,8 +387,10 @@ def run(which: Callable[[str], str | None] = shutil.which,
             raise OSError(session_text.tr("Neither gio nor xdg-open is installed")) from exc
         subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True)
 
+    from . import rice_sounds
     watch(GdbusBus(gdbus, busctl, popen), notify, opener,
-          on_mounted_change=write_mounted_drives_state)
+          on_mounted_change=write_mounted_drives_state,
+          on_sound=lambda event: rice_sounds.play(event))
     print("RiceBowl: udisks2 monitor ended (udisks2 not running or unreachable); "
           "removable-drive balloons stopped", file=sys.stderr)
     return 1

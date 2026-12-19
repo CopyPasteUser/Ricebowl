@@ -179,7 +179,7 @@ WIN10_TOAST_DARK = (
 def for_recipe(recipe: PanelRecipe, env: Mapping[str, str],
                which: Callable[[str], str | None]) -> str:
     """Complete Mako config of ``recipe`` for this session, the plain style included."""
-    from . import luna_sounds, meridian_appearance, session, ten_settings, window_chrome
+    from . import meridian_appearance, rice_sounds, session, ten_settings, window_chrome
     luna = window_chrome.uses_luna_theme(recipe)
     meridian = window_chrome.uses_meridian_theme(recipe)
     full = env.get("RICEBOWL_DE_NESTED") == "0"
@@ -194,7 +194,10 @@ def for_recipe(recipe: PanelRecipe, env: Mapping[str, str],
         meridian_dark=meridian and meridian_appearance.prefers_dark(recipe, env),
         win10_dark=(bool(ten_settings.load_win10_prefs(env).get("dark_mode", True))
                     if window_chrome.uses_win10_theme(recipe) else None),
-        on_notify=luna_sounds.mako_on_notify(which) if luna and full else None)
+        on_notify=(rice_sounds.mako_on_notify(
+            "luna" if luna else "meridian" if meridian
+            else "win10" if window_chrome.uses_win10_theme(recipe) else None, which)
+            if full else None))
     return rendered or (session.resources() / "mako.conf").read_text(encoding="utf-8")
 
 
@@ -205,6 +208,18 @@ def render(values: Mapping) -> str:
             f"font={value['font_family']} {value['font_size']}\n"
             f"default-timeout={value['default_timeout']}\n"
             f"max-visible={value['max_visible']}\n" + _DND)
+
+
+_ON_NOTIFY_OK = (
+    re.compile(r"exec /[A-Za-z0-9._/+-]+ /[A-Za-z0-9._/+-]+\.wav"),
+    re.compile(r"exec /[A-Za-z0-9._/+-]+ de sound --event notification --look (?:luna|meridian|win10)"),
+)
+
+
+def _on_notify_line(on_notify: str) -> str:
+    if not any(pattern.fullmatch(on_notify) for pattern in _ON_NOTIFY_OK):
+        raise ValueError("Unsafe notification sound command")
+    return f"on-notify={on_notify}\n"
 
 
 def render_session(values: Mapping | None, *, luna: bool,
@@ -243,16 +258,16 @@ def render_session(values: Mapping | None, *, luna: bool,
                       f"max-visible={value['max_visible']}\n"]
         lines.append(MERIDIAN_CRITICAL)
         lines.append(_DND)
+        if on_notify is not None:
+            lines.insert(2, _on_notify_line(on_notify))
         return "".join(lines)
     lines = [_HEADER, "# XP Luna balloon style (session-only)\n"]
     # A saved RicePop timeout replaces Luna's 10 s (one value per key).
     lines += [f"{key}={value}\n" for key, value in LUNA_BALLOON
               if not (values is not None and key == "default-timeout")]
     if on_notify is not None:
-        # LX9 optional chime: a fixed player + asset argv (luna_sounds).
-        if not re.fullmatch(r"exec /[A-Za-z0-9._/+-]+ /[A-Za-z0-9._/+-]+\.wav", on_notify):
-            raise ValueError("Unsafe Luna notification sound command")
-        lines.append(f"on-notify={on_notify}\n")
+        # Optional chime: a fixed player + asset argv, or `ricebowl de sound`.
+        lines.append(_on_notify_line(on_notify))
     if values is None:
         lines.append(f"font={LUNA_FONT}\n")
     else:
