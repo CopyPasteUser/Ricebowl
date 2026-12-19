@@ -5988,8 +5988,10 @@ impl RicePlate {
             if !action.starts_with("desktop:") {
                 return false;
             }
-            let rows =
-                task_menu::finder_rows(self.can_add_to_desktop(action), self.is_recent_app(action));
+            let rows = task_menu::with_uninstall(
+                task_menu::finder_rows(self.can_add_to_desktop(action), self.is_recent_app(action)),
+                self.menu_state.app_path(action).is_some(),
+            );
             return self.open_menu_over_start(rows, action.to_owned(), position, qh);
         }
         let app = match action {
@@ -6017,6 +6019,7 @@ impl RicePlate {
                 row.enabled = addable;
             }
         }
+        let rows = task_menu::with_uninstall(rows, self.menu_state.app_path(&app).is_some());
         self.open_menu_over_start(rows, app, position, qh)
     }
 
@@ -6060,6 +6063,27 @@ impl RicePlate {
             Ok(child) => self.file_launches.push(child),
             Err(error) => {
                 eprintln!("RicePlate: cannot open the application location: {error}");
+                self.show_failure(osd::Failure::Command);
+            }
+        }
+    }
+
+    /// Uninstall: the confirm dialog, polkit and PackageKit all live in
+    /// `ricebowl de app-uninstall`; the shell only hands over the .desktop path.
+    fn spawn_uninstall(&mut self, path: Option<std::path::PathBuf>) {
+        let Some(path) = path.filter(|p| p.is_absolute()) else {
+            self.show_failure(osd::Failure::DropFiles);
+            return;
+        };
+        match Command::new(ricebowl_cli_program())
+            .args(["de", "app-uninstall", "--desktop-file"])
+            .arg(path)
+            .stdin(std::process::Stdio::null())
+            .spawn()
+        {
+            Ok(child) => self.file_launches.push(child),
+            Err(error) => {
+                eprintln!("RicePlate: cannot start the uninstaller: {error}");
                 self.show_failure(osd::Failure::Command);
             }
         }
@@ -6224,6 +6248,7 @@ impl RicePlate {
             self.can_add_to_desktop(&app),
             self.is_recent_app(&app),
         );
+        let rows = task_menu::with_uninstall(rows, self.menu_state.app_path(&app).is_some());
         self.open_menu_over_start(rows, app, position, qh);
     }
 
@@ -6551,6 +6576,13 @@ impl RicePlate {
             Item::AddDesktop => self.add_to_desktop(target, qh),
             Item::Location => self.reveal_app_location(target),
             Item::RemoveRecent => self.remove_recent_app(target, qh),
+            Item::Uninstall => {
+                let path = self
+                    .menu_state
+                    .app_path(target)
+                    .map(std::path::Path::to_path_buf);
+                self.spawn_uninstall(path);
+            }
             _ => {}
         }
         self.redraw_spotlight();
@@ -6618,7 +6650,8 @@ impl RicePlate {
             | Item::UnpinTaskbar
             | Item::AddDesktop
             | Item::Location
-            | Item::RemoveRecent => self.act_on_app(item, &target, qh),
+            | Item::RemoveRecent
+            | Item::Uninstall => self.act_on_app(item, &target, qh),
             Item::CloseAll => {
                 let groups = self.grouped_tasks();
                 let group = groups.iter().find(|group| {
@@ -7713,6 +7746,11 @@ impl RicePlate {
                         self.file_launches.push(child);
                     }
                 }
+            }
+            MenuAction::Uninstall(path) => {
+                self.close_spotlight();
+                self.close_launchpad();
+                self.spawn_uninstall(Some(path));
             }
             MenuAction::OpenApp(action) => {
                 self.close_spotlight();

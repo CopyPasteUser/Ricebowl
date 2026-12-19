@@ -85,7 +85,7 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
     de.add_argument("--event", metavar="NAME",
                     help="de sound: play this system sound (login, logout, error, notification, "
                          "empty-trash, device-in, device-out) if the running rice has sounds on")
@@ -93,6 +93,8 @@ def parser() -> argparse.ArgumentParser:
                     help="de sound: the rice whose sound set to use (default: the running rice)")
     de.add_argument("--item", metavar="PATH",
                     help="de desktop-icon: absolute path of the Desktop item whose icon to change")
+    de.add_argument("--desktop-file", metavar="PATH",
+                    help="de app-uninstall: absolute path of the application's .desktop file")
     de.add_argument("--drive-path", metavar="OBJECT_PATH",
                     help="de drive-eject: udisks2 block device object path to unmount and eject")
     de.add_argument("--helper-id", metavar="ID",
@@ -1184,6 +1186,13 @@ def main(argv: list[str] | None = None) -> int:
                     raise ValueError("de desktop-icon requires one absolute --item PATH")
                 from .de import desktop_icons
                 return desktop_icons.launch(Path(args.item))
+            if args.action == "app-uninstall":
+                if not args.desktop_file or not Path(args.desktop_file).is_absolute():
+                    raise ValueError("de app-uninstall requires one absolute --desktop-file PATH")
+                from .de import app_uninstall
+                return app_uninstall.launch(Path(args.desktop_file))
+            if args.desktop_file is not None:
+                raise ValueError("--desktop-file only applies to de app-uninstall")
             if args.action != "desktop-icon" and args.item is not None:
                 raise ValueError("--item only applies to de desktop-icon")
             if args.action == "screenshot-preview":
