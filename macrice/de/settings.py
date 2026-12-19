@@ -6536,7 +6536,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
     def _meridian_night_shift(self) -> None:
         """Night Shift card: mode, schedule, warmth. Real gamma control or an honest error."""
         Gtk = self.Gtk
-        card = self._meridian_card("Night Shift")
+        card = self._meridian_card("Night Light" if self.win10 else "Night Shift")
         status = daily_tools.night_light_status()
         try:
             saved = night_shift.load()
