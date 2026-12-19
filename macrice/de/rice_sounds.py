@@ -34,7 +34,7 @@ ALIASES = {"startup": "login", "logoff": "logout", "log-off": "logout", "notify"
 # look id -> sound set directory under assets/sounds
 LOOKS = {"meridian": "meridian", "luna": "luna", "win10": "cobalt"}
 PLAYERS = ("pw-play", "paplay")
-DEFAULT_VOLUME = 70
+DEFAULT_VOLUME = 50
 _FILE = "rice-sounds.json"
 _MAX_BYTES = 2048
 _SAFE_PATH = re.compile(r"/[A-Za-z0-9._/+-]+")
@@ -70,6 +70,14 @@ def sound_path(look: str, event: str) -> Path:
 
 
 def _legacy_enabled(look: str) -> bool:
+    """An older per-look switch wins; without one, sounds start on (quiet)."""
+    from . import preferences
+    legacy = {"luna": "luna-sounds.json", "meridian": "meridian-sound-effects.json"}.get(look)
+    try:
+        if legacy is None or preferences._checked_file(preferences._directory() / legacy) is None:
+            return True
+    except (OSError, preferences.PreferenceError):
+        return True
     try:
         if look == "luna":
             from . import luna_sounds

@@ -13,6 +13,16 @@ working. Evidence rules (local CI receipts, no GitHub Actions) are in
 physical 1.0 checklist is [RELEASE_1_0_GATES.md](RELEASE_1_0_GATES.md).
 Nothing below is inferred from CI when it needs a real device.
 
+## 0. Owner priorities (question round, 19 Dec 2026)
+
+1. **Polish the three rices:** finish incomplete settings pages, then the start
+   menu/launcher (search, categories, right-click menus). Order doesn't matter.
+2. **Desktop widgets:** drag to move and show/hide/reset are done; next, choose
+   individual widgets in Settings, then music control (MPRIS) and weather
+   (Open-Meteo, no account; honest offline state).
+3. Rice sounds start **on, at 50%** unless an older per-look switch says otherwise.
+4. Then RiceView, RiceCalc and terminal skins.
+
 ## 1. Device sign-off (owner, physical ThinkPad)
 
 - [ ] Input, focus and power on hardware; Full-HD Start-menu sizing.
@@ -101,7 +111,7 @@ the terminal skins (19 Dec); other names are proposals:
 - **Image viewer — RiceView (chosen):** open, zoom, rotate, slideshow, set as wallpaper.
 - **Media player** (RiceReel / RiceTune): video and music on top of GStreamer
   or mpv, MPRIS so the panels' media controls work.
-- **Calculator** (name open; RiceAbacus rejected): standard and scientific, per-rice skins.
+- **RiceCalc** (calculator; name chosen 2026-12-19): standard and scientific, per-rice skins.
 - **Archive manager** (RiceBale): open/extract/create zip, tar, 7z.
 - **Document viewer**: PDF viewing and printing.
 - **Paint** (RiceSketch): a simple bitmap editor for the Paint/Preview niche.

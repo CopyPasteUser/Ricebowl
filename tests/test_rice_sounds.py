@@ -64,7 +64,7 @@ class SoundFilesTests(unittest.TestCase):
 class SettingsTests(_Config):
     def test_defaults_without_file(self):
         with mock.patch.object(rs, "_legacy_enabled", return_value=False):
-            self.assertEqual(rs.load("win10"), {"enabled": False, "volume": 70})
+            self.assertEqual(rs.load("win10"), {"enabled": False, "volume": 50})
 
     def test_round_trip_is_private_and_atomic(self):
         saved = rs.save("luna", enabled=True, volume=35)
@@ -95,13 +95,13 @@ class SettingsTests(_Config):
                 with self.subTest(text=text[:30]):
                     self.file.write_text(text)
                     self.file.chmod(0o600)
-                    self.assertEqual(rs.load("luna"), {"enabled": False, "volume": 70})
+                    self.assertEqual(rs.load("luna"), {"enabled": False, "volume": 50})
 
     def test_world_readable_file_is_ignored(self):
         rs.save("luna", enabled=True, volume=20)
         self.file.chmod(0o644)
         with mock.patch.object(rs, "_legacy_enabled", return_value=False):
-            self.assertEqual(rs.load("luna"), {"enabled": False, "volume": 70})
+            self.assertEqual(rs.load("luna"), {"enabled": False, "volume": 50})
 
     def test_legacy_luna_switch_is_migrated(self):
         with mock.patch("macrice.de.luna_sounds.enabled", return_value=True):
