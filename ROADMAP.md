@@ -51,10 +51,10 @@ Nothing below is inferred from CI when it needs a real device.
 - [ ] **Luna:** in-menu app filter (typing/Backspace stay in the menu), recent
   apps from real launches, places shelf, separate Lock / Log off in the Start
   footer, Control Panel and Help depth, pinned Internet/mail and recent files.
-- [ ] **Widgets:** user switch to show/hide them, drag to move, a widget
-  gallery in settings; widgets for Luna/Cobalt (engine supports any rice).
+- [ ] **Widgets** (drag, show/hide, per-widget choice, media and weather done
+  19 Dec): live check on device; widgets for Luna/Cobalt.
 - [ ] **System sounds** (per-rice OGG sets done 19 Dec): hook Python error
-  dialogs; add the new sounds to the SG4 asset inventory; listen on device.
+  dialogs; listen on device (inventory done 19 Dec).
 - [ ] **Desktop icons:** icon-theme choice applies to riceplate surfaces;
   extend to GTK apps where the toolkit allows it.
 - [ ] Luna icons (redrawn 19 Dec): protect the four new app icons from
