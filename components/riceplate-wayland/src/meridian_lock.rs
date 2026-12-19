@@ -5,7 +5,6 @@
 //! and authentication.
 
 use crate::lock_screen::blit_avatar;
-use crate::raster::fill_rounded_rect;
 use crate::recipe::PanelStyle;
 use crate::ui_language::{self, t};
 use crate::win10_lock::{large_text, note, Page, LINE};
@@ -14,6 +13,27 @@ use chrono::{DateTime, Local};
 
 const PILL_W: u32 = 220;
 const PILL_H: u32 = 30;
+
+/// Blend white over the page in a rounded rectangle (the lock surface is
+/// opaque, so translucency is mixed here, not left to the compositor).
+fn veil(buf: &mut [u8], (w, h): (u32, u32), (x, y, rw, rh): (u32, u32, u32, u32), alpha: u32) {
+    let r = (rh / 2).min(rw / 2) as f32;
+    for py in y..(y + rh).min(h) {
+        for px in x..(x + rw).min(w) {
+            let (dx, dy) = ((px - x) as f32 + 0.5, (py - y) as f32 + 0.5);
+            let cx = dx.clamp(r, rw as f32 - r);
+            let cy = dy.clamp(r, rh as f32 - r);
+            if (dx - cx).powi(2) + (dy - cy).powi(2) > r * r {
+                continue;
+            }
+            let at = ((py * w + px) * 4) as usize;
+            for channel in &mut buf[at..at + 3] {
+                *channel = ((u32::from(*channel) * (255 - alpha) + 255 * alpha) / 255) as u8;
+            }
+            buf[at + 3] = 255;
+        }
+    }
+}
 
 /// Avatar size and its top edge: the picture sits in the lower third.
 fn column((_, h): (u32, u32)) -> (u32, u32) {
@@ -61,17 +81,7 @@ pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, st
     // Picture and name.
     let (avatar, av_y) = column(page.size);
     let av_x = w.saturating_sub(avatar) / 2;
-    fill_rounded_rect(
-        buf,
-        w,
-        h,
-        av_x,
-        av_y,
-        avatar,
-        avatar,
-        avatar / 2,
-        0x80c8_ccd4,
-    );
+    veil(buf, (w, h), (av_x, av_y, avatar, avatar), 110);
     if let Some(picture) = page.avatar {
         blit_avatar(buf, w, h, av_x, av_y, avatar, true, picture);
     } else {
@@ -109,7 +119,7 @@ pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, st
 
     // Password pill with the arrow at its end once something is typed.
     let (px, py, pw, ph) = field(page.size);
-    fill_rounded_rect(buf, w, h, px, py, pw, ph, ph / 2, 0x55ff_ffff);
+    veil(buf, (w, h), (px, py, pw, ph), 70);
     if page.typed == 0 {
         let hint = t("Enter Password");
         let hw = rice_text_width(hint, style);
@@ -120,23 +130,13 @@ pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, st
             px + pw.saturating_sub(hw) / 2,
             py + 8,
             hint,
-            0xccff_ffff,
+            0xffe8_ecf2,
             style,
         );
     } else {
         let dots = "•".repeat(page.typed.min(18));
         draw_rice_text(buf, w, h, px + 14, py + 8, &dots, 0xffff_ffff, style);
-        fill_rounded_rect(
-            buf,
-            w,
-            h,
-            px + pw - ph + 4,
-            py + 4,
-            ph - 8,
-            ph - 8,
-            (ph - 8) / 2,
-            0x66ff_ffff,
-        );
+        veil(buf, (w, h), (px + pw - ph + 4, py + 4, ph - 8, ph - 8), 80);
         draw_rice_text(buf, w, h, px + pw - ph + 9, py + 7, "→", 0xffff_ffff, style);
     }
 
