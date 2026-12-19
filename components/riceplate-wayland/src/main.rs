@@ -891,14 +891,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             Vec::new()
         })
     });
-    let saved_menu_recents = if recipe.has(Feature::StartMenuColumns) {
-        menu_recents::restore(&recipe.id).unwrap_or_else(|error| {
-            eprintln!("RicePlate: ignored invalid XP Luna recent applications: {error}");
+    let saved_menu_recents =
+        if recipe.has(Feature::StartMenuColumns) || recipe.has(Feature::Win10StartMenu) {
+            menu_recents::restore(&recipe.id).unwrap_or_else(|error| {
+                eprintln!("RicePlate: ignored invalid XP Luna recent applications: {error}");
+                menu_recents::Frequency::default()
+            })
+        } else {
             menu_recents::Frequency::default()
-        })
-    } else {
-        menu_recents::Frequency::default()
-    };
+        };
     if (preview_menu
         || preview_notifications
         || preview_notification_detail
@@ -5264,10 +5265,8 @@ impl RicePlate {
         if any_hard_failure {
             self.show_failure(osd::Failure::AppStart);
         }
-        if changed && self.recipe.has(Feature::StartMenuColumns) {
-            if let Err(error) = menu_recents::save(&self.recipe.id, self.menu_state.frequency()) {
-                eprintln!("RicePlate: cannot save XP Luna recents: {error}");
-            }
+        if changed {
+            self.save_menu_recents();
         }
         if changed && self.menu_state.visible {
             self.redraw_menu(qh);
@@ -5989,7 +5988,8 @@ impl RicePlate {
             if !action.starts_with("desktop:") {
                 return false;
             }
-            let rows = task_menu::finder_rows(self.can_add_to_desktop(action));
+            let rows =
+                task_menu::finder_rows(self.can_add_to_desktop(action), self.is_recent_app(action));
             return self.open_menu_over_start(rows, action.to_owned(), position, qh);
         }
         let app = match action {
@@ -6006,6 +6006,7 @@ impl RicePlate {
             self.menu_state.pins.contains(&app),
             self.quick_launch_items.contains(&app),
             self.can_add_to_desktop(&app),
+            self.is_recent_app(&app),
         );
         let addable = self.luna_options.quick_launch
             && (self.quick_launch_items.contains(&app)
@@ -6017,6 +6018,54 @@ impl RicePlate {
             }
         }
         self.open_menu_over_start(rows, app, position, qh)
+    }
+
+    /// Whether launch history is kept for this rice (XP Luna, Win10 Start).
+    fn recents_tracked(&self) -> bool {
+        self.recipe.has(Feature::StartMenuColumns) || self.recipe.has(Feature::Win10StartMenu)
+    }
+
+    /// Whether `action` is in the saved recent list, so "Remove from list"
+    /// has something real to remove.
+    fn is_recent_app(&self, action: &str) -> bool {
+        self.recents_tracked() && self.menu_state.recent_apps().iter().any(|id| id == action)
+    }
+
+    fn save_menu_recents(&self) {
+        if !self.recents_tracked() {
+            return;
+        }
+        if let Err(error) = menu_recents::save(&self.recipe.id, self.menu_state.frequency()) {
+            eprintln!("RicePlate: cannot save recent applications: {error}");
+        }
+    }
+
+    /// Show the folder of an application's launcher file in the file manager.
+    fn reveal_app_location(&mut self, action: &str) {
+        let Some(parent) = self
+            .menu_state
+            .app_path(action)
+            .and_then(std::path::Path::parent)
+            .map(std::path::Path::to_path_buf)
+        else {
+            self.show_failure(osd::Failure::DropFiles);
+            return;
+        };
+        match Command::new("gio").arg("open").arg(parent).spawn() {
+            Ok(child) => self.file_launches.push(child),
+            Err(error) => {
+                eprintln!("RicePlate: cannot open the application location: {error}");
+                self.show_failure(osd::Failure::Command);
+            }
+        }
+    }
+
+    /// Drop one application from the recent list and save the history.
+    fn remove_recent_app(&mut self, action: &str, qh: &QueueHandle<Self>) {
+        if self.menu_state.forget_app_launch(action) {
+            self.save_menu_recents();
+            self.redraw_menu(qh);
+        }
     }
 
     /// Whether the application finders may offer "Add to Desktop" for `action`.
@@ -6167,6 +6216,7 @@ impl RicePlate {
             tile.map(|tile| tile.wide),
             on_taskbar,
             self.can_add_to_desktop(&app),
+            self.is_recent_app(&app),
         );
         self.open_menu_over_start(rows, app, position, qh);
     }
@@ -6427,6 +6477,8 @@ impl RicePlate {
                 self.edit_win10_prefs(|prefs| prefs.unpin(&apps, target));
             }
             Item::AddDesktop => self.add_to_desktop(target, qh),
+            Item::Location => self.reveal_app_location(target),
+            Item::RemoveRecent => self.remove_recent_app(target, qh),
             _ => {}
         }
         self.redraw_spotlight();
@@ -6492,7 +6544,9 @@ impl RicePlate {
             | Item::TileMedium
             | Item::PinTaskbar
             | Item::UnpinTaskbar
-            | Item::AddDesktop => self.act_on_app(item, &target, qh),
+            | Item::AddDesktop
+            | Item::Location
+            | Item::RemoveRecent => self.act_on_app(item, &target, qh),
             Item::CloseAll => {
                 let groups = self.grouped_tasks();
                 let group = groups.iter().find(|group| {
@@ -16196,14 +16250,8 @@ impl RicePlate {
                     // RicePlate itself exits. Reuse the existing bounded
                     // desktop opener reaper instead of adding a new thread.
                     self.app_launches.push((action.to_owned(), child));
-                    if self.menu_state.record_app_launch(action)
-                        && self.recipe.has(Feature::StartMenuColumns)
-                    {
-                        if let Err(error) =
-                            menu_recents::save(&self.recipe.id, self.menu_state.frequency())
-                        {
-                            eprintln!("RicePlate: cannot save XP Luna recents: {error}");
-                        }
+                    if self.menu_state.record_app_launch(action) {
+                        self.save_menu_recents();
                     }
                 }
                 Err(error) => {

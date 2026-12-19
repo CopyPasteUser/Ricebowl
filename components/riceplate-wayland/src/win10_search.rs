@@ -549,6 +549,7 @@ impl RicePlate {
                 .map(|tile| tile.wide),
             pins.iter().any(|pin| pin.action == action),
             self.can_add_to_desktop(&action),
+            false,
         );
         let above = f64::from(height) - at.1;
         let menu = f64::from(task_menu::metrics(&self.recipe).height(&rows));

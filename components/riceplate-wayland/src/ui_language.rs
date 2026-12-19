@@ -1324,6 +1324,8 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Make tile &medium", "Mittlere &Kachel"),
     ("Pin to &taskbar", "An &Taskleiste anheften"),
     ("Add to &Desktop", "Auf den &Desktop hinzufügen"),
+    ("Open file &location", "Dateispeicher&ort öffnen"),
+    ("&Remove from list", "Aus Liste &entfernen"),
     ("Unpin from &taskbar", "Von &Taskleiste lösen"),
     ("Close &all windows", "&Alle Fenster schließen"),
     ("Show &search box", "&Suchfeld anzeigen"),
