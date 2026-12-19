@@ -23,7 +23,7 @@ Nothing below is inferred from CI when it needs a real device.
 3. Rice sounds start **on, at 50%** unless an older per-look switch says otherwise.
 4. Start menu right-click **Uninstall** for real (apt via PackageKit, polkit
    password dialog; system packages protected).
-5. Then **terminal skins**, then RiceView and RiceCalc.
+5. Terminal skins: done (Cascadia Mono for Cobalt). **RiceView and RiceCalc stay plans** (owner, 19 Dec: depth before breadth); next: stabilize — green test suite, live checks of widgets and start menus.
 6. Cobalt taskbar options (auto-hide, small buttons, position): **not wanted**.
 
 ## 1. Device sign-off (owner, physical ThinkPad)
