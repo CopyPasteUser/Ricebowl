@@ -168,9 +168,11 @@ class LunaSoundSessionTests(_Config):
     def test_enabled_luna_login_plays_startup_and_configures_balloon_chime(self):
         luna_sounds.save(True)
         mako, played = self._shell("xp-luna-columns")
-        self.assertEqual(played, [["/usr/bin/pw-play", str(luna_sounds.SOUNDS / "startup.wav")]])
-        self.assertIn(f"on-notify=exec /usr/bin/pw-play {luna_sounds.SOUNDS / 'notify.wav'}\n",
-                      mako[0])
+        # Luna's own set (rice_sounds), at the default volume.
+        from macrice.de import rice_sounds
+        self.assertEqual(played, [["/usr/bin/pw-play", "--volume=0.70",
+                                   str(rice_sounds.sound_path("luna", "login"))]])
+        # The notification hook needs the installed `ricebowl` CLI (see test_rice_sounds).
 
     def test_other_rices_and_nested_previews_stay_silent(self):
         luna_sounds.save(True)

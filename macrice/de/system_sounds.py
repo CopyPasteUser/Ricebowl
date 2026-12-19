@@ -130,6 +130,12 @@ def play(event: str, *, force: bool = False, which: Callable[[str], str | None] 
     ``force`` is for the explicit "Play" button; otherwise the event's own
     switch decides (the alert has none: it is only played on request).
     """
+    if settings is None:
+        # Luna and Cobalt have their own sets: the rice's switch and volume apply.
+        from . import rice_sounds
+        look = rice_sounds.current_look()
+        if look is not None and look != "meridian":
+            return rice_sounds.play(event, look, force=force, which=which, spawn=spawn)
     chosen = (settings or load)()
     switch_key = _EVENT_TO_SWITCH.get(event)
     if not force and (switch_key is None or not chosen.get(switch_key, False)):

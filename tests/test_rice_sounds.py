@@ -172,7 +172,8 @@ class NotifyHookTests(_Config):
         for look in rs.LOOKS:
             hook = rs.mako_on_notify(look, which, on)
             self.assertEqual(hook, f"exec /usr/bin/ricebowl de sound --event notification --look {look}")
-            self.assertIsNone(rs.mako_on_notify(look, which, off))
+            # Off at login still installs the hook; `de sound` checks the switch.
+            self.assertEqual(rs.mako_on_notify(look, which, off), hook)
         self.assertIsNone(rs.mako_on_notify(None, which, on))
         self.assertIsNone(rs.mako_on_notify("luna", _which({"ricebowl"}), on))
         self.assertIsNone(rs.mako_on_notify("luna", _which({"pw-play"}), on))

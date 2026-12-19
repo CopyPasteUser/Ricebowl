@@ -27,7 +27,8 @@ from pathlib import Path
 from . import preferences
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets" / "sounds"
-EVENTS = ("login", "logout", "error", "notification", "empty-trash", "device-in", "device-out")
+EVENTS = ("login", "logout", "error", "notification", "empty-trash", "device-in", "device-out",
+          "screenshot", "volume", "alert")
 ALIASES = {"startup": "login", "logoff": "logout", "log-off": "logout", "notify": "notification",
            "trash": "empty-trash", "recycle": "empty-trash"}
 # look id -> sound set directory under assets/sounds
@@ -215,7 +216,9 @@ def mako_on_notify(look: str | None, which: Callable[[str], str | None] = shutil
     """
     if look not in LOOKS:
         return None
-    if not (settings or load)(look)["enabled"] or player(which) is None:
+    # No switch check here: `de sound` checks it on every notification, so
+    # turning sounds on later works without restarting mako.
+    if player(which) is None:
         return None
     if not sound_path(look, "notification").is_file():
         return None

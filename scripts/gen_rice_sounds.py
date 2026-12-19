@@ -28,7 +28,8 @@ from pathlib import Path
 
 RATE = 44_100
 PEAK = 10 ** (-3 / 20)  # -3 dBFS
-EVENTS = ("login", "logout", "error", "notification", "empty-trash", "device-in", "device-out")
+EVENTS = ("login", "logout", "error", "notification", "empty-trash", "device-in", "device-out",
+          "screenshot", "volume", "alert")
 ROOT = Path(__file__).resolve().parents[1] / "assets" / "sounds"
 
 # note frequencies (equal temperament, A4 = 440)
@@ -137,6 +138,12 @@ def meridian() -> dict[str, list[float]]:
     out["empty-trash"] = echo(buf, ((0.08, 0.2),))
     out["device-in"] = seq(1.0, [(0, "E5", 0.8), (0.11, "B5", 0.9)], decay=5.0)
     out["device-out"] = seq(1.0, [(0, "B5", 0.8), (0.11, "E5", 0.9)], decay=5.0)
+    buf = blank(0.45)
+    noise(buf, 0.0, 0.05, 60.0, 0.5, 0.7, 5)
+    noise(buf, 0.12, 0.06, 50.0, 0.45, 0.6, 6)
+    out["screenshot"] = echo(buf, ((0.05, 0.15),))
+    out["volume"] = seq(0.25, [(0, "E6", 0.6)], decay=18.0, reverb=((0.03, 0.08),))
+    out["alert"] = seq(0.9, [(0, "B4", 0.9), (0.09, "E5", 0.7)], decay=6.0)
     return out
 
 
@@ -163,6 +170,12 @@ def luna() -> dict[str, list[float]]:
     out["empty-trash"] = echo(buf, ((0.09, 0.15),))
     out["device-in"] = seq(1.0, [(0, "C5", 0.8), (0.1, "G5", 0.9), (0.2, "C6", 0.8)], decay=5.0)
     out["device-out"] = seq(1.0, [(0, "C6", 0.8), (0.1, "G5", 0.9), (0.2, "C5", 0.8)], decay=5.0)
+    buf = blank(0.5)
+    noise(buf, 0.0, 0.08, 35.0, 0.45, 0.5, 31)
+    note(buf, 0.06, hz("G6"), 0.4, 9.0, 0.25, CHIME, 0.002)
+    out["screenshot"] = echo(buf, ((0.06, 0.12),))
+    out["volume"] = seq(0.3, [(0, "C6", 0.6)], decay=14.0)
+    out["alert"] = seq(1.0, [(0, "E5", 0.9), (0, "G#5", 0.6)], decay=5.5)
     return out
 
 
@@ -189,6 +202,12 @@ def cobalt() -> dict[str, list[float]]:
     out["empty-trash"] = buf
     out["device-in"] = seq(0.7, [(0, "A4", 0.8), (0.09, "E5", 1.0)], decay=8.0)
     out["device-out"] = seq(0.7, [(0, "E5", 0.8), (0.09, "A4", 1.0)], decay=8.0)
+    buf = blank(0.35)
+    noise(buf, 0.0, 0.04, 80.0, 0.55, 0.6, 51)
+    note(buf, 0.02, hz("A5"), 0.3, 14.0, 0.25, MARIMBA, 0.002)
+    out["screenshot"] = buf
+    out["volume"] = seq(0.2, [(0, "A5", 0.6)], decay=22.0)
+    out["alert"] = seq(0.6, [(0, "C5", 0.9), (0.08, "A4", 0.8)], decay=9.0)
     return out
 
 
