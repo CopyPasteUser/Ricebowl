@@ -98,6 +98,60 @@ class HeritageArtworkRegressionTests(unittest.TestCase):
             self.assertIn("scalable/devices", css)
             self.assertIn("[scalable/devices]", css)
 
+class PerThemeHeritageProtectionTests(unittest.TestCase):
+    LUNA_REDRAWN_FROM_17A78246 = {
+        "apps/accessories-calculator.svg", "apps/accessories-text-editor.svg",
+        "apps/applications-other.svg", "apps/help-browser.svg",
+        "apps/system-file-manager.svg", "apps/utilities-terminal.svg",
+        "apps/web-browser.svg", "devices/computer.svg", "devices/drive-harddisk.svg",
+        "places/computer.svg", "places/folder.svg", "places/folder-documents.svg",
+        "places/folder-download.svg", "places/folder-music.svg",
+        "places/folder-pictures.svg", "places/folder-videos.svg",
+        "places/network-workgroup.svg", "places/user-desktop.svg",
+        "places/user-home.svg", "places/user-trash.svg",
+    }
+    OTHER_THEMES = ("Classic", "Chrome", "Frutiger")
+
+    # Luna redraws that are neither in the shared heritage set nor the flat CURATED_ICONS.
+    LUNA_ONLY = {
+        "apps/accessories-calculator.svg", "apps/accessories-text-editor.svg",
+        "apps/applications-other.svg", "apps/help-browser.svg", "places/computer.svg",
+    }
+
+    def test_luna_selection_excludes_hand_redrawn_icons(self):
+        from scripts.ricebowl_artwork import protected_heritage_icons
+        self.assertTrue(self.LUNA_REDRAWN_FROM_17A78246 <= protected_heritage_icons("Luna"))
+        with tempfile.TemporaryDirectory() as tmp:
+            for relative in sorted(self.LUNA_REDRAWN_FROM_17A78246):
+                with self.subTest(relative=relative):
+                    target = Path(tmp) / "Luna" / relative
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text("<svg>hand-redrawn</svg>")
+                    self.assertFalse(write_generated_icon(
+                        target, relative, "<svg>generic</svg>", heritage=True, theme="Luna"))
+                    self.assertEqual(target.read_text(), "<svg>hand-redrawn</svg>")
+
+    def test_other_themes_still_regenerate_luna_only_icons(self):
+        from scripts.ricebowl_artwork import protected_heritage_icons
+        with tempfile.TemporaryDirectory() as tmp:
+            for theme in self.OTHER_THEMES:
+                self.assertFalse(self.LUNA_ONLY & protected_heritage_icons(theme))
+                for relative in sorted(self.LUNA_ONLY):
+                    with self.subTest(theme=theme, relative=relative):
+                        target = Path(tmp) / theme / relative
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_text("<svg>old</svg>")
+                        self.assertTrue(write_generated_icon(
+                            target, relative, "<svg>generic</svg>", heritage=True, theme=theme))
+                        self.assertEqual(target.read_text(), "<svg>generic</svg>")
+
+    def test_shared_heritage_set_unchanged_for_every_theme(self):
+        from scripts.ricebowl_artwork import CURATED_HERITAGE_ICONS, protected_heritage_icons
+        for theme in ("Luna",) + self.OTHER_THEMES:
+            with self.subTest(theme=theme):
+                self.assertTrue(CURATED_HERITAGE_ICONS <= protected_heritage_icons(theme))
+        self.assertEqual(protected_heritage_icons("Classic"), CURATED_HERITAGE_ICONS)
+
 
 if __name__ == "__main__":
     unittest.main()
