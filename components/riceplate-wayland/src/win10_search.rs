@@ -551,6 +551,7 @@ impl RicePlate {
             self.can_add_to_desktop(&action),
             false,
         );
+        let rows = task_menu::with_uninstall(rows, self.menu_state.app_path(&action).is_some());
         let above = f64::from(height) - at.1;
         let menu = f64::from(task_menu::metrics(&self.recipe).height(&rows));
         let lift = if above >= menu { above - menu } else { above };

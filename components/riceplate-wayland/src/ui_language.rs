@@ -1328,6 +1328,8 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Add to &Desktop", "Auf den &Desktop hinzufügen"),
     ("Open file &location", "Dateispeicher&ort öffnen"),
     ("&Remove from list", "Aus Liste &entfernen"),
+    ("&Uninstall", "Dei&nstallieren"),
+    ("Uninstall", "Deinstallieren"),
     ("Unpin from &taskbar", "Von &Taskleiste lösen"),
     ("Close &all windows", "&Alle Fenster schließen"),
     ("Show &search box", "&Suchfeld anzeigen"),

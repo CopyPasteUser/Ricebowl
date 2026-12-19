@@ -1111,6 +1111,8 @@ pub enum MenuAction {
     KeepInDock(String),
     RemoveFromDock(String),
     ShowInFileManager(PathBuf),
+    /// Remove the package owning this .desktop file (confirmed in a dialog).
+    Uninstall(PathBuf),
     OpenApp(String),
     AddToDesktop(String),
     QuitApp(Vec<usize>),
@@ -1230,6 +1232,11 @@ pub fn finder_menu_rows(action: &str, path: &Path, pinned: bool, on_desktop: boo
     rows.push(row(
         "Show in File Manager",
         MenuAction::ShowInFileManager(path.to_owned()),
+        true,
+    ));
+    rows.push(row(
+        "Uninstall",
+        MenuAction::Uninstall(path.to_owned()),
         true,
     ));
     rows
@@ -1827,6 +1834,15 @@ pub fn paint_dock(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn finder_menu_ends_with_uninstall_carrying_the_desktop_path() {
+        let path = Path::new("/usr/share/applications/gimp.desktop");
+        let rows = finder_menu_rows("desktop:gimp.desktop", path, false, false);
+        let last = rows.last().unwrap();
+        assert_eq!(last.label, "Uninstall");
+        assert!(last.separator_before);
+        assert!(matches!(&last.action, MenuAction::Uninstall(p) if p == path));
+    }
 
     #[test]
     fn magnification_animation_has_no_step_changes() {

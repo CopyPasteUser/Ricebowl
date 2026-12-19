@@ -61,6 +61,8 @@ pub enum Item {
     Location,
     /// Drop the application from the recent list (history only).
     RemoveRecent,
+    /// Remove the application's package (`ricebowl de app-uninstall`).
+    Uninstall,
     CloseAll,
     SearchBox,
     WindowLabels,
@@ -93,6 +95,7 @@ impl Item {
             Self::AddDesktop => t("Add to &Desktop"),
             Self::Location => t("Open file &location"),
             Self::RemoveRecent => t("&Remove from list"),
+            Self::Uninstall => t("&Uninstall"),
             Self::CloseAll => t("Close &all windows"),
             Self::SearchBox => t("Show &search box"),
             Self::WindowLabels => t("Show window &labels"),
@@ -178,6 +181,15 @@ pub fn task_rows(state: WindowState, pinned: Option<bool>) -> Vec<Row> {
         // XP puts a separator above Close, the default command.
         divided(Item::Close, true),
     ]);
+    rows
+}
+
+/// Append "Uninstall" at the bottom of an application menu; only entries that
+/// have a .desktop file (`has_path`) can be uninstalled.
+pub fn with_uninstall(mut rows: Vec<Row>, has_path: bool) -> Vec<Row> {
+    if has_path {
+        rows.push(divided(Item::Uninstall, true));
+    }
     rows
 }
 
@@ -453,6 +465,39 @@ mod tests {
         );
         assert_eq!(first_enabled(&window(NORMAL)), 1);
         assert_eq!(first_enabled(&window(MIN)), 0);
+    }
+
+    #[test]
+    fn uninstall_is_the_last_row_and_only_with_a_desktop_file() {
+        for rows in [
+            start_rows(true, false, true, true),
+            win10_start_rows(None, false, true, true),
+            finder_rows(true, true),
+        ] {
+            assert!(with_uninstall(rows.clone(), false)
+                .iter()
+                .all(|r| r.item != Item::Uninstall));
+            let with = with_uninstall(rows.clone(), true);
+            assert_eq!(with.len(), rows.len() + 1);
+            let last = with.last().unwrap();
+            assert!(last.item == Item::Uninstall && last.enabled && last.separator);
+            for german in [false, true] {
+                let keys: std::collections::HashSet<_> = with
+                    .iter()
+                    .map(|r| {
+                        let l = r.item.marked_label();
+                        let l = if german {
+                            crate::ui_language::Language::German.tr(l)
+                        } else {
+                            l
+                        };
+                        xp_menu::mnemonic_key(l)
+                    })
+                    .collect();
+                assert_eq!(keys.len(), with.len(), "{with:?}");
+            }
+        }
+        assert_eq!(Item::Uninstall.label(), "Uninstall");
     }
 
     #[test]
