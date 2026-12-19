@@ -6031,6 +6031,11 @@ impl RicePlate {
         self.recents_tracked() && self.menu_state.recent_apps().iter().any(|id| id == action)
     }
 
+    /// Keep the Win10 "Most used" section in step with the launch history.
+    fn sync_win10_recents(&mut self) {
+        self.win10_start.recents = self.menu_state.recent_apps().to_vec();
+    }
+
     fn save_menu_recents(&self) {
         if !self.recents_tracked() {
             return;
@@ -6064,6 +6069,7 @@ impl RicePlate {
     fn remove_recent_app(&mut self, action: &str, qh: &QueueHandle<Self>) {
         if self.menu_state.forget_app_launch(action) {
             self.save_menu_recents();
+            self.sync_win10_recents();
             self.redraw_menu(qh);
         }
     }
@@ -6260,6 +6266,35 @@ impl RicePlate {
     ) {
         let hit = self
             .with_win10_start(|start, apps, searching| start.hit(apps, searching, size, position));
+        if let PointerEventKind::Press { button, .. } = kind {
+            if self.win10_start.letter_grid.is_some() {
+                // The grid is modal: a letter jumps, anything else closes it.
+                let cell =
+                    self.with_win10_start(|start, apps, _| start.grid_cell_at(apps, position));
+                if *button == BTN_LEFT {
+                    if let Some(cell) = cell {
+                        self.win10_start.letter_grid = Some(cell);
+                        self.with_win10_start(|start, apps, _| {
+                            start.jump_to_selected_letter(apps, size)
+                        });
+                    } else {
+                        self.win10_start.letter_grid = None;
+                    }
+                    self.redraw_menu(qh);
+                }
+                return;
+            }
+            if *button == BTN_LEFT {
+                let letter = self.with_win10_start(|start, apps, searching| {
+                    start
+                        .letter_at(apps, searching, size, position)
+                        .filter(|_| start.open_letter_grid(apps, searching))
+                });
+                if letter.is_some() {
+                    return self.redraw_menu(qh);
+                }
+            }
+        }
         match kind {
             PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                 if let Some(hit) = hit.filter(|hit| *hit != self.win10_start.focus) {
@@ -6313,7 +6348,44 @@ impl RicePlate {
     ) {
         use win10_start_menu::{Focus, Move};
         let searching = !self.menu_state.search.trim().is_empty();
+        if self.win10_start.letter_grid.is_some() {
+            let jumped = match key {
+                Keysym::Left => Some((-1, 0)),
+                Keysym::Right => Some((1, 0)),
+                Keysym::Up => Some((0, -1)),
+                Keysym::Down => Some((0, 1)),
+                _ => None,
+            };
+            if let Some((columns, rows)) = jumped {
+                self.with_win10_start(|start, apps, _| start.grid_step(columns, rows, apps));
+            } else if matches!(key, Keysym::Return | Keysym::KP_Enter | Keysym::space) {
+                self.with_win10_start(|start, apps, _| start.jump_to_selected_letter(apps, size));
+            } else if key != Keysym::Escape {
+                // A typed letter jumps straight to its heading.
+                let letter = text.and_then(|text| text.chars().next());
+                let letter = letter.and_then(|ch| ch.to_uppercase().next());
+                let found = letter.is_some_and(|letter| {
+                    self.with_win10_start(|start, apps, _| start.jump_to_letter(letter, apps, size))
+                });
+                if !found {
+                    return;
+                }
+            }
+            if key == Keysym::Escape {
+                self.win10_start.letter_grid = None;
+            }
+            return self.redraw_menu(qh);
+        }
         let step = match key {
+            Keysym::l | Keysym::L if self.selection_modifiers.ctrl && !searching => {
+                let opened = self.with_win10_start(|start, apps, searching| {
+                    start.open_letter_grid(apps, searching)
+                });
+                if opened {
+                    self.redraw_menu(qh);
+                }
+                return;
+            }
             Keysym::Up => Move::Up,
             Keysym::Down => Move::Down,
             Keysym::Left => Move::Left,
@@ -13089,6 +13161,11 @@ impl RicePlate {
             let id = 23_000 + index as u64;
             entries.push((id, Focus::App(index), apps[index].name.clone()));
         }
+        let shown = start.visible_column_lines(&apps, !query.is_empty(), size);
+        for index in shown.recents {
+            let label = ui_language::tf("{}, most used", &[&apps[index].name]);
+            entries.push((24_000 + index as u64, Focus::Recent(index), label));
+        }
         for rect in start.visible_tiles(size) {
             let label = ui_language::tf("{}, tile", &[&start.tiles[rect.index].label]);
             let id = 22_100 + rect.index as u64;
@@ -16110,6 +16187,7 @@ impl RicePlate {
         if self.recipe.has(Feature::Win10StartMenu) {
             let prefs = win10_taskbar::Win10Prefs::load_default();
             self.win10_start.open();
+            self.sync_win10_recents();
             self.win10_start.tiles = win10_start_menu::resolve_tiles(&prefs, &self.menu_state.apps);
             self.win10_start_requested = None;
         }
@@ -28246,6 +28324,12 @@ impl KeyboardHandler for RicePlate {
                     }
                     self.redraw_spotlight();
                 }
+                Keysym::Home | Keysym::End => {
+                    if let Some(sp) = self.spotlight.as_mut() {
+                        sp.state.select_edge(event.keysym == Keysym::End);
+                    }
+                    self.redraw_spotlight();
+                }
                 Keysym::Return | Keysym::KP_Enter => {
                     let reveal = self.selection_modifiers.logo;
                     self.activate_spotlight_selected(reveal, qh);
@@ -28316,6 +28400,12 @@ impl KeyboardHandler for RicePlate {
                     if let Some(lp) = self.launchpad.as_mut() {
                         let cols = lp.state.grid_dims().0 as isize;
                         lp.state.step(cols);
+                    }
+                    self.redraw_launchpad();
+                }
+                Keysym::Home | Keysym::End => {
+                    if let Some(lp) = self.launchpad.as_mut() {
+                        lp.state.select_edge(event.keysym == Keysym::End);
                     }
                     self.redraw_launchpad();
                 }
@@ -29200,6 +29290,10 @@ impl KeyboardHandler for RicePlate {
                 Keysym::Return | Keysym::KP_Enter => Some(native_menu::StartKey::Activate),
                 Keysym::Escape => Some(native_menu::StartKey::Escape),
                 Keysym::Tab | Keysym::ISO_Left_Tab => Some(native_menu::StartKey::Tab),
+                Keysym::Home => Some(native_menu::StartKey::Home),
+                Keysym::End => Some(native_menu::StartKey::End),
+                Keysym::Prior => Some(native_menu::StartKey::PageUp),
+                Keysym::Next => Some(native_menu::StartKey::PageDown),
                 _ => None,
             };
             if let Some(outcome) = key.and_then(|key| self.menu_state.start_key(menu, key)) {

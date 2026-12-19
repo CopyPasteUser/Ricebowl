@@ -2045,6 +2045,28 @@ pub enum StartKey {
     Escape,
     /// Tab and Shift+Tab: between the Start menu's columns.
     Tab,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+}
+
+impl StartKey {
+    fn is_jump(self) -> bool {
+        matches!(self, Self::Home | Self::End | Self::PageUp | Self::PageDown)
+    }
+
+    /// Target row of a jump in a column of `count` rows from `row`.
+    fn jump(self, row: usize, count: usize) -> usize {
+        let last = count.saturating_sub(1);
+        match self {
+            Self::Home => 0,
+            Self::End => last,
+            Self::PageUp => row.saturating_sub(FLYOUT_MAX_ROWS),
+            Self::PageDown => (row + FLYOUT_MAX_ROWS).min(last),
+            _ => row,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2706,7 +2728,9 @@ impl MenuState {
                     self.start.category_active = true;
                     return Some(StartOutcome::Redraw);
                 }
-                if matches!(key, StartKey::Right | StartKey::Activate | StartKey::Tab) {
+                if key.is_jump()
+                    || matches!(key, StartKey::Right | StartKey::Activate | StartKey::Tab)
+                {
                     self.start.category_active = true;
                 }
             }
@@ -2737,6 +2761,11 @@ impl MenuState {
                     self.selected = 0;
                     Some(StartOutcome::Redraw)
                 }
+                key if key.is_jump() && categories > 0 => {
+                    self.start.category_row = key.jump(self.start.category_row, categories);
+                    self.selected = 0;
+                    Some(StartOutcome::Redraw)
+                }
                 StartKey::Right | StartKey::Activate if categories > 0 => {
                     self.start.apps_focused = true;
                     self.selected = 0;
@@ -2758,6 +2787,10 @@ impl MenuState {
                 StartKey::Up | StartKey::Down if count > 0 => {
                     let step = if key == StartKey::Up { count - 1 } else { 1 };
                     self.start.recent_row = (self.start.recent_row + step) % count;
+                    Some(StartOutcome::Redraw)
+                }
+                key if key.is_jump() && count > 0 => {
+                    self.start.recent_row = key.jump(self.start.recent_row, count);
                     Some(StartOutcome::Redraw)
                 }
                 StartKey::Activate => match &self.recent {
@@ -4669,6 +4702,37 @@ mod tests {
         state.set_start_backends([None, None], Printers::Available);
         assert!(state.action_available("printers", true));
         assert_eq!(state.unavailable_reason("printers"), None);
+    }
+
+    #[test]
+    fn luna_start_home_end_and_paging_move_the_cascade_columns() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = lx4_state();
+        state.show_programs_cascade();
+        let categories = state.program_categories().len();
+        assert_eq!(categories, 3);
+        assert_eq!(
+            state.start_key(menu, StartKey::End),
+            Some(StartOutcome::Redraw)
+        );
+        assert_eq!(state.start.category_row, categories - 1);
+        assert!(state.start.category_active);
+        state.start_key(menu, StartKey::Home);
+        assert_eq!(state.start.category_row, 0);
+        state.start_key(menu, StartKey::PageDown);
+        assert_eq!(state.start.category_row, categories - 1, "clamped, no wrap");
+        state.start_key(menu, StartKey::PageUp);
+        assert_eq!(state.start.category_row, 0);
+        // Inside the program column the generic list navigation takes over.
+        state.start_key(menu, StartKey::Tab);
+        assert!(state.start.apps_focused);
+        assert_eq!(state.start_key(menu, StartKey::End), None);
+        // The Recent Documents cascade has the same jumps.
+        assert_eq!(StartKey::PageDown.jump(0, 40), FLYOUT_MAX_ROWS);
+        assert_eq!(StartKey::PageDown.jump(30, 40), 39);
+        assert_eq!(StartKey::PageUp.jump(3, 40), 0);
+        assert_eq!(StartKey::End.jump(0, 0), 0);
     }
 
     #[test]
