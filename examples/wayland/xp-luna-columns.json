@@ -279,14 +279,19 @@
     }
   },
   "composition": {
-    "widgets": [],
+    "widget_style": "luna",
+    "widgets": [
+      {"id": "gadget-clock", "kind": "analog-clock", "x": 1716, "y": 24},
+      {"id": "gadget-calendar", "kind": "calendar", "x": 1696, "y": 192},
+      {"id": "gadget-vitals", "kind": "vitals", "x": 1696, "y": 384}
+    ],
     "window_region": {
-      "x": 22,
+      "x": 12,
       "y": 8,
-      "width": 76,
+      "width": 68,
       "height": 84
     },
-    "compact_hide_widgets": []
+    "compact_hide_widgets": ["gadget-vitals"]
   },
   "artwork": {
     "font": "builtin-luna-ui",

@@ -197,8 +197,16 @@ class ShippedLunaTests(unittest.TestCase):
         }
         self.assertEqual(data_v12["desktop"], frozen_desktop)
         for key in ("components", "colors", "tokens", "appearance",
-                    "responsive", "composition", "artwork"):
+                    "responsive", "artwork"):
             self.assertEqual(data_v12[key], frozen[key], key)
+        # Luna later gained its own desktop gadgets (clock, calendar, vitals in
+        # the Luna widget style); the reserved region narrowed to leave room.
+        composition = data_v12["composition"]
+        self.assertEqual(composition["widget_style"], "luna")
+        self.assertEqual([w["kind"] for w in composition["widgets"]],
+                         ["analog-clock", "calendar", "vitals"])
+        self.assertEqual(composition["compact_hide_widgets"], ["gadget-vitals"])
+        self.assertEqual(frozen["composition"]["widgets"], [])
         self.assertEqual({**data_v12["panel"], "height": 40}, frozen["panel"])
         self.assertEqual(data["menu"]["colors"], frozen["menu"]["colors"])
 

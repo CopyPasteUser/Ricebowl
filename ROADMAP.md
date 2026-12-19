@@ -51,7 +51,8 @@ Nothing below is inferred from CI when it needs a real device.
 - [ ] **Luna:** Control Panel and Help depth (start menu filter, footer,
   places, recent documents verified 19 Dec).
 - [ ] **Widgets** (drag, show/hide, per-widget choice, media and weather done
-  19 Dec): live check on device; widgets for Luna/Cobalt.
+  19 Dec): live check on device. Luna (glossy gadgets) and Cobalt (flat live tiles) widget
+  styles are in via `composition.widget_style`; their on-device check is open.
 - [ ] **System sounds** (per-rice OGG sets done 19 Dec): hook Python error
   dialogs; listen on device (inventory done 19 Dec).
 - [ ] **Desktop icons:** icon-theme choice applies to riceplate surfaces;

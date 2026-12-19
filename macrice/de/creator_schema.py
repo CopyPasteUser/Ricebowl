@@ -178,6 +178,9 @@ def _properties(schema_version: int) -> dict[str, dict[str, Any]]:
             "x": _integer(0, 99), "y": _integer(0, 99),
             "width": _integer(1, 100), "height": _integer(1, 100),
         })
+        if schema_version >= 9:
+            properties["/composition/widget_style"] = {
+                "enum": list(recipes.DESKTOP_WIDGET_STYLES)}
         properties["/composition/compact_hide_widgets"] = _array(
             _identifier(),
             0, recipes.MAX_DESKTOP_WIDGETS, unique=True)

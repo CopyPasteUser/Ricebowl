@@ -523,8 +523,32 @@ pub struct WindowRegion {
     pub height: u32,
 }
 
+/// Look of the rich desktop widgets, chosen by the rice (recipe data).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WidgetStyle {
+    /// Frosted rounded cards (macOS-like). Default when the recipe is silent.
+    #[default]
+    Meridian,
+    /// Glossy gadget panels with chrome bezels (Windows XP/Vista era).
+    Luna,
+    /// Flat accent-coloured live tiles (Windows 10 era).
+    Cobalt,
+}
+
+impl WidgetStyle {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "meridian" => Some(Self::Meridian),
+            "luna" => Some(Self::Luna),
+            "cobalt" => Some(Self::Cobalt),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DesktopComposition {
+    pub widget_style: WidgetStyle,
     pub widgets: Vec<DesktopWidget>,
     pub window_region: WindowRegion,
     pub compact_hide_widgets: Vec<String>,
@@ -987,6 +1011,8 @@ struct ComponentInput {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Composition {
+    #[serde(default)]
+    widget_style: Option<String>,
     widgets: Vec<DesktopWidgetInput>,
     window_region: WindowRegionInput,
     compact_hide_widgets: Vec<String>,
@@ -1246,6 +1272,13 @@ fn validate_composition(
     if input.widgets.len() > MAX_DESKTOP_WIDGETS {
         return Err("Desktop composition exceeds four widgets".into());
     }
+    let widget_style = match input.widget_style.as_deref() {
+        None => WidgetStyle::Meridian,
+        Some(name) if version >= 9 => {
+            WidgetStyle::parse(name).ok_or("Unknown desktop widget style")?
+        }
+        Some(_) => return Err("Desktop widget style requires schema v9 or newer".into()),
+    };
     let region = input.window_region;
     if region.x > 99
         || region.y > 99
@@ -1323,6 +1356,7 @@ fn validate_composition(
         }
     }
     Ok(DesktopComposition {
+        widget_style,
         widgets,
         window_region: WindowRegion {
             x: region.x,
@@ -3153,6 +3187,52 @@ mod tests {
         );
         data["components"][3]["binding"] = serde_json::json!("bluetoothctl power on");
         assert!(parse(&data.to_string(), None).is_err());
+    }
+
+    #[test]
+    fn widget_style_is_optional_validated_and_set_by_the_shipped_rices() {
+        let composition = |name: &str| load(name).unwrap().composition.unwrap();
+        assert_eq!(composition("meridian").widget_style, WidgetStyle::Meridian);
+        let win10 = composition("win10");
+        assert_eq!(win10.widget_style, WidgetStyle::Cobalt);
+        let kinds: Vec<_> = win10.widgets.iter().map(|w| w.kind.clone()).collect();
+        assert_eq!(
+            kinds,
+            [
+                DesktopWidgetKind::DigitalClock,
+                DesktopWidgetKind::Calendar,
+                DesktopWidgetKind::Vitals,
+                DesktopWidgetKind::Media
+            ]
+        );
+        let luna = composition("xp-luna-columns");
+        assert_eq!(luna.widget_style, WidgetStyle::Luna);
+        assert_eq!(luna.widgets.len(), 3);
+        // Absent means Meridian; unknown names and old schemas are rejected.
+        let mut data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../examples/wayland/win10.json")).unwrap();
+        data["composition"]
+            .as_object_mut()
+            .unwrap()
+            .remove("widget_style");
+        let plain = parse(&data.to_string(), Some("win10")).unwrap();
+        assert_eq!(
+            plain.composition.unwrap().widget_style,
+            WidgetStyle::Meridian
+        );
+        for bad in [
+            serde_json::json!("neon"),
+            serde_json::json!("Luna"),
+            serde_json::json!(""),
+            serde_json::json!(3),
+        ] {
+            data["composition"]["widget_style"] = bad;
+            assert!(parse(&data.to_string(), Some("win10")).is_err());
+        }
+        data["composition"]["widget_style"] = serde_json::json!("luna");
+        assert!(parse(&data.to_string(), Some("win10")).is_ok());
+        data["schema_version"] = serde_json::json!(8);
+        assert!(parse(&data.to_string(), Some("win10")).is_err());
     }
 
     #[test]

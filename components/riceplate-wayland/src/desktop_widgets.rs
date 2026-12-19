@@ -15,6 +15,39 @@ use crate::widget_data::{self, Glyph, MediaState, WeatherView};
 use crate::{draw_rice_text, rice_text_width};
 use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike};
 
+mod cobalt;
+mod luna;
+
+pub use crate::recipe::WidgetStyle;
+
+/// The look the rice chose for its widgets (Meridian when it is silent).
+fn widget_style(style: &PanelStyle) -> WidgetStyle {
+    style
+        .composition
+        .as_ref()
+        .map_or(WidgetStyle::Meridian, |composition| {
+            composition.widget_style
+        })
+}
+
+/// Linear blend of two ARGB colours, `t` = 0 gives `a`, 1 gives `b`.
+fn mix(a: u32, b: u32, t: f32) -> u32 {
+    let t = t.clamp(0.0, 1.0);
+    let channel = |shift: u32| {
+        let (x, y) = (((a >> shift) & 0xff) as f32, ((b >> shift) & 0xff) as f32);
+        ((x + (y - x) * t).round() as u32) << shift
+    };
+    channel(24) | channel(16) | channel(8) | channel(0)
+}
+
+/// Signed distance to a rounded rectangle (negative inside).
+fn rr_sdf(px: f32, py: f32, (x, y, w, h): (f32, f32, f32, f32), r: f32) -> f32 {
+    let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
+    let qx = (px - (x + w / 2.0)).abs() - (w / 2.0 - r);
+    let qy = (py - (y + h / 2.0)).abs() - (h / 2.0 - r);
+    (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - r
+}
+
 /// What the widgets show; sampled by the shell before each repaint.
 #[derive(Debug, Clone, Copy)]
 pub struct Sample {
@@ -152,6 +185,31 @@ impl Pix<'_> {
         }
     }
 
+    /// Like `fill`, with a per-pixel colour (logical coordinates).
+    fn fill_shaded(
+        &mut self,
+        bounds: (f32, f32, f32, f32),
+        sdf: impl Fn(f32, f32) -> f32,
+        shade: impl Fn(f32, f32) -> u32,
+    ) {
+        let k = self.k;
+        let (x0, y0) = (
+            (bounds.0 * k).floor().max(0.0) as usize,
+            (bounds.1 * k).floor().max(0.0) as usize,
+        );
+        let x1 = ((bounds.2 * k).ceil() as usize).min(self.w);
+        let y1 = ((bounds.3 * k).ceil() as usize).min(self.h);
+        for py in y0..y1 {
+            for px in x0..x1 {
+                let (lx, ly) = ((px as f32 + 0.5) / k, (py as f32 + 0.5) / k);
+                let d = sdf(lx, ly) * k;
+                if d < 0.5 {
+                    self.blend(px, py, shade(lx, ly), 0.5 - d);
+                }
+            }
+        }
+    }
+
     fn disc(&mut self, cx: f32, cy: f32, r: f32, color: u32) {
         self.fill(
             (cx - r - 1.0, cy - r - 1.0, cx + r + 1.0, cy + r + 1.0),
@@ -277,6 +335,11 @@ fn pix(canvas: &mut [u8], size: (u32, u32)) -> Pix<'_> {
 }
 
 pub fn paint_analog(canvas: &mut [u8], size: (u32, u32), sample: &Sample, style: &PanelStyle) {
+    match widget_style(style) {
+        WidgetStyle::Luna => return luna::analog(canvas, size, sample, style),
+        WidgetStyle::Cobalt => return cobalt::analog(canvas, size, sample, style),
+        WidgetStyle::Meridian => {}
+    }
     let colors = palette(style);
     card(canvas, size, &colors);
     let (cx, cy) = (size.0 as f32 / 2.0, size.1 as f32 / 2.0);
@@ -383,6 +446,11 @@ pub fn paint_digital(
     clock: &str,
     style: &PanelStyle,
 ) {
+    match widget_style(style) {
+        WidgetStyle::Luna => return luna::digital(canvas, size, sample, clock, style),
+        WidgetStyle::Cobalt => return cobalt::digital(canvas, size, sample, clock, style),
+        WidgetStyle::Meridian => {}
+    }
     let colors = palette(style);
     card(canvas, size, &colors);
     let zoom = 3;
@@ -404,7 +472,7 @@ pub fn paint_digital(
         canvas,
         size,
         size.0 / 2,
-        size.1 - 28,
+        size.1.saturating_sub(28),
         date,
         colors.dim,
         style,
@@ -443,6 +511,11 @@ pub fn month_grid(today: NaiveDate) -> Vec<[Option<u32>; 7]> {
 }
 
 pub fn paint_calendar(canvas: &mut [u8], size: (u32, u32), sample: &Sample, style: &PanelStyle) {
+    match widget_style(style) {
+        WidgetStyle::Luna => return luna::calendar(canvas, size, sample, style),
+        WidgetStyle::Cobalt => return cobalt::calendar(canvas, size, sample, style),
+        WidgetStyle::Meridian => {}
+    }
     let colors = palette(style);
     card(canvas, size, &colors);
     let today = sample.now.date_naive();
@@ -478,6 +551,11 @@ pub fn paint_calendar(canvas: &mut [u8], size: (u32, u32), sample: &Sample, styl
 }
 
 pub fn paint_vitals(canvas: &mut [u8], size: (u32, u32), sample: &Sample, style: &PanelStyle) {
+    match widget_style(style) {
+        WidgetStyle::Luna => return luna::vitals(canvas, size, sample, style),
+        WidgetStyle::Cobalt => return cobalt::vitals(canvas, size, sample, style),
+        WidgetStyle::Meridian => {}
+    }
     let colors = palette(style);
     card(canvas, size, &colors);
     let battery = match sample.power {
@@ -607,6 +685,11 @@ pub fn media_button_at(x: f64, y: f64) -> Option<MediaButton> {
 }
 
 pub fn paint_media(canvas: &mut [u8], size: (u32, u32), state: &MediaState, style: &PanelStyle) {
+    match widget_style(style) {
+        WidgetStyle::Luna => return luna::media(canvas, size, state, style),
+        WidgetStyle::Cobalt => return cobalt::media(canvas, size, state, style),
+        WidgetStyle::Meridian => {}
+    }
     let colors = palette(style);
     card(canvas, size, &colors);
     let inner = size.0.saturating_sub(32);
@@ -681,14 +764,24 @@ fn cloud(p: &mut Pix, (cx, cy): (f32, f32), scale: f32, color: u32) {
 }
 
 /// Simple original weather symbols centred on `(cx, cy)`, about 44 px wide.
-fn paint_glyph(p: &mut Pix, glyph: Glyph, (cx, cy): (f32, f32), colors: &Palette) {
-    const SUN: u32 = 0xffff_b300;
-    let rain = 0xff4a_90e2;
-    let cloud_color = if colors.text == 0xffff_ffff {
+fn paint_glyph(p: &mut Pix, glyph: Glyph, at: (f32, f32), colors: &Palette) {
+    let cloud = if colors.text == 0xffff_ffff {
         0xffc7_c7cc
     } else {
         0xff8e_9aab
     };
+    paint_glyph_ink(p, glyph, at, (0xffff_b300, cloud, 0xff4a_90e2, 0xffff_ffff));
+}
+
+/// The glyph drawn in the given (sun, cloud, rain, snow) inks.
+fn paint_glyph_ink(
+    p: &mut Pix,
+    glyph: Glyph,
+    (cx, cy): (f32, f32),
+    (sun, cloud_color, rain, snow): (u32, u32, u32, u32),
+) {
+    #[allow(non_snake_case)]
+    let SUN = sun;
     match glyph {
         Glyph::Sun => {
             p.disc(cx, cy, 10.0, SUN);
@@ -734,7 +827,7 @@ fn paint_glyph(p: &mut Pix, glyph: Glyph, (cx, cy): (f32, f32), colors: &Palette
         Glyph::Snow => {
             cloud(p, (cx, cy - 6.0), 1.0, cloud_color);
             for (i, dy) in [11.0f32, 15.0, 11.0].into_iter().enumerate() {
-                p.disc(cx - 9.0 + i as f32 * 9.0, cy + dy, 2.1, 0xffff_ffff);
+                p.disc(cx - 9.0 + i as f32 * 9.0, cy + dy, 2.1, snow);
             }
         }
         Glyph::Thunder => {
@@ -768,6 +861,11 @@ pub fn temperature_text(temp: f32, fahrenheit: bool) -> String {
 }
 
 pub fn paint_weather(canvas: &mut [u8], size: (u32, u32), view: &WeatherView, style: &PanelStyle) {
+    match widget_style(style) {
+        WidgetStyle::Luna => return luna::weather(canvas, size, view, style),
+        WidgetStyle::Cobalt => return cobalt::weather(canvas, size, view, style),
+        WidgetStyle::Meridian => {}
+    }
     let colors = palette(style);
     card(canvas, size, &colors);
     let message = |canvas: &mut [u8], value: &str, dim: bool| {
@@ -982,6 +1080,304 @@ mod tests {
             assert!(canvas.chunks(4).any(|px| px[3] > 0), "{glyph:?} paints");
             assert!(!seen.contains(&canvas), "{glyph:?} is distinct");
             seen.push(canvas);
+        }
+    }
+
+    fn styled(look: WidgetStyle) -> PanelStyle {
+        let mut style = crate::recipe::load("win10").expect("win10 recipe");
+        let mut composition = style.composition.take().expect("composition");
+        composition.widget_style = look;
+        style.composition = Some(composition);
+        style
+    }
+
+    fn sample(load: Option<u8>, memory: Option<u8>, power: PowerStatus) -> Sample {
+        Sample {
+            now: Local::now(),
+            power,
+            load,
+            memory,
+        }
+    }
+
+    /// Paint every widget kind of one style at its own size into canvases.
+    fn paint_all(style: &PanelStyle, scale120: u32) -> Vec<((u32, u32), Vec<u8>)> {
+        use crate::media_keys::{NowPlaying, Playback};
+        use crate::widget_data::{Reading, WeatherView};
+        let battery = PowerStatus::Battery {
+            percent: 64,
+            charging: false,
+        };
+        let s = sample(Some(37), Some(82), battery);
+        let media = MediaState::Active(NowPlaying {
+            status: Playback::Playing,
+            title: "A rather long track title that needs shortening".into(),
+            artist: "Some Artist".into(),
+        });
+        let weather = WeatherView::Fresh(Reading {
+            name: "Berlin".into(),
+            temp: 21.4,
+            fahrenheit: false,
+            code: 2,
+            fetched: 0,
+        });
+        let dims = |k: crate::recipe::DesktopWidgetKind| k.size();
+        use crate::recipe::DesktopWidgetKind as K;
+        let mut out = Vec::new();
+        crate::raster::with_paint_scale(scale120, || {
+            let make = |size: (u32, u32)| {
+                let k = paint_factor();
+                vec![0u8; ((size.0 as f32 * k).ceil() * (size.1 as f32 * k).ceil() * 4.0) as usize]
+            };
+            let size = dims(K::AnalogClock);
+            let mut c = make(size);
+            paint_analog(&mut c, size, &s, style);
+            out.push((size, c));
+            let size = dims(K::DigitalClock);
+            let mut c = make(size);
+            paint_digital(&mut c, size, &s, "14:05", style);
+            out.push((size, c));
+            let size = dims(K::Calendar);
+            let mut c = make(size);
+            paint_calendar(&mut c, size, &s, style);
+            out.push((size, c));
+            let size = dims(K::Vitals);
+            let mut c = make(size);
+            paint_vitals(&mut c, size, &s, style);
+            out.push((size, c));
+            let size = dims(K::Media);
+            let mut c = make(size);
+            paint_media(&mut c, size, &media, style);
+            out.push((size, c));
+            let size = dims(K::Weather);
+            let mut c = make(size);
+            paint_weather(&mut c, size, &weather, style);
+            out.push((size, c));
+        });
+        out
+    }
+
+    #[test]
+    fn every_widget_style_paints_every_kind_and_the_styles_differ() {
+        let looks = [
+            WidgetStyle::Meridian,
+            WidgetStyle::Luna,
+            WidgetStyle::Cobalt,
+        ];
+        let sheets: Vec<_> = looks
+            .iter()
+            .map(|look| paint_all(&styled(*look), 120))
+            .collect();
+        for sheet in &sheets {
+            for (size, canvas) in sheet {
+                let k = size.0 as usize * 4;
+                let covered = canvas.chunks(4).filter(|px| px[3] > 0).count();
+                assert!(covered > canvas.len() / 4 / 4, "{size:?} is mostly painted");
+                assert_eq!(canvas.len() % k, 0);
+            }
+        }
+        for kind in 0..sheets[0].len() {
+            assert_ne!(
+                sheets[0][kind].1, sheets[1][kind].1,
+                "luna differs from meridian"
+            );
+            assert_ne!(
+                sheets[0][kind].1, sheets[2][kind].1,
+                "cobalt differs from meridian"
+            );
+            assert_ne!(
+                sheets[1][kind].1, sheets[2][kind].1,
+                "luna differs from cobalt"
+            );
+        }
+        // Cobalt is flat and square: even the corner pixel is opaque. Luna
+        // keeps a transparent margin for its drop shadow. Meridian rounds.
+        for (size, canvas) in &sheets[2] {
+            assert_eq!(canvas[3], 255, "{size:?} cobalt tile is square");
+        }
+        for (size, canvas) in &sheets[1] {
+            assert_eq!(canvas[3], 0, "{size:?} luna corner is transparent");
+        }
+    }
+
+    #[test]
+    fn luna_and_cobalt_paint_all_states_at_all_scales_without_panicking() {
+        use crate::media_keys::{NowPlaying, Playback};
+        use crate::widget_data::{Reading, WeatherView};
+        let reading = |code| Reading {
+            name: "A very long place name indeed".into(),
+            temp: -12.6,
+            fahrenheit: true,
+            code,
+            fetched: 0,
+        };
+        for look in [WidgetStyle::Luna, WidgetStyle::Cobalt] {
+            let style = styled(look);
+            for scale in [120, 150, 180, 240] {
+                crate::raster::with_paint_scale(scale, || {
+                    let k = paint_factor();
+                    for size in [
+                        (200u32, 96u32),
+                        (260, 96),
+                        (160, 160),
+                        (200, 184),
+                        (40, 20),
+                        (1, 1),
+                    ] {
+                        let len = ((size.0 as f32 * k).ceil() * (size.1 as f32 * k).ceil() * 4.0)
+                            as usize;
+                        let mut c = vec![0u8; len];
+                        for s in [
+                            sample(None, None, PowerStatus::Unknown),
+                            sample(Some(100), Some(0), PowerStatus::NotPresent),
+                            sample(
+                                Some(95),
+                                Some(95),
+                                PowerStatus::Battery {
+                                    percent: 5,
+                                    charging: true,
+                                },
+                            ),
+                        ] {
+                            paint_analog(&mut c, size, &s, &style);
+                            paint_digital(&mut c, size, &s, "23:59", &style);
+                            paint_calendar(&mut c, size, &s, &style);
+                            paint_vitals(&mut c, size, &s, &style);
+                        }
+                        for state in [
+                            MediaState::Unknown,
+                            MediaState::Missing,
+                            MediaState::Idle,
+                            MediaState::Active(NowPlaying {
+                                status: Playback::Paused,
+                                title: "T".repeat(200),
+                                artist: String::new(),
+                            }),
+                        ] {
+                            paint_media(&mut c, size, &state, &style);
+                        }
+                        for view in [
+                            WeatherView::Unconfigured,
+                            WeatherView::Loading,
+                            WeatherView::Unavailable,
+                            WeatherView::Fresh(reading(0)),
+                            WeatherView::Offline {
+                                reading: reading(95),
+                                age_secs: 99_999,
+                            },
+                        ] {
+                            paint_weather(&mut c, size, &view, &style);
+                        }
+                    }
+                });
+            }
+        }
+    }
+
+    #[test]
+    fn gauges_and_bars_follow_the_real_values() {
+        let (low, high) = (
+            sample(Some(10), Some(10), PowerStatus::NotPresent),
+            sample(Some(90), Some(90), PowerStatus::NotPresent),
+        );
+        let size = (200, 96);
+        for look in [WidgetStyle::Luna, WidgetStyle::Cobalt] {
+            let style = styled(look);
+            let mut a = vec![0u8; 200 * 96 * 4];
+            let mut b = a.clone();
+            let mut none = a.clone();
+            paint_vitals(&mut a, size, &low, &style);
+            paint_vitals(&mut b, size, &high, &style);
+            paint_vitals(
+                &mut none,
+                size,
+                &sample(None, None, PowerStatus::NotPresent),
+                &style,
+            );
+            assert_ne!(a, b, "{look:?} shows the value");
+            assert_ne!(a, none, "{look:?} shows unavailable differently");
+        }
+    }
+
+    /// Visual review helper: `cargo test --release -- --ignored write_widget_style_sheets`.
+    #[test]
+    #[ignore]
+    fn write_widget_style_sheets() {
+        let dir = std::env::var("WIDGET_PNG_DIR")
+            .unwrap_or_else(|_| "/tmp/claude-1000/s/417577942794/scratchpad".into());
+        for (look, name, backdrop) in [
+            (
+                WidgetStyle::Luna,
+                "luna",
+                [(0x4f, 0x8e, 0xd8), (0xa9, 0xd0, 0x7a)],
+            ),
+            (
+                WidgetStyle::Cobalt,
+                "cobalt",
+                [(0x14, 0x1d, 0x33), (0x0b, 0x4a, 0x6e)],
+            ),
+            (
+                WidgetStyle::Meridian,
+                "meridian",
+                [(0x39, 0x2b, 0x5e), (0xb4, 0x6a, 0x8a)],
+            ),
+        ] {
+            for (scale, suffix) in [(120u32, "1x"), (240, "2x")] {
+                let tiles = paint_all(&styled(look), scale);
+                let k = scale as f32 / 120.0;
+                let gap = (16.0 * k) as usize;
+                let (w, h) = (
+                    (440.0 * k) as usize + 3 * gap,
+                    (3.0 * 190.0 * k) as usize + 4 * gap,
+                );
+                let mut rgb = vec![0u8; w * h * 3];
+                for y in 0..h {
+                    let t = y as f32 / h as f32;
+                    for x in 0..w {
+                        let from = backdrop[0];
+                        let to = backdrop[1];
+                        let m =
+                            |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t) as u8;
+                        let at = (y * w + x) * 3;
+                        rgb[at] = m(from.0, to.0);
+                        rgb[at + 1] = m(from.1, to.1);
+                        rgb[at + 2] = m(from.2, to.2);
+                    }
+                }
+                // Two columns: the widgets in recipe order.
+                let mut col = [gap, gap];
+                for (i, (size, canvas)) in tiles.iter().enumerate() {
+                    let c = if i % 2 == 0 { 0 } else { 1 };
+                    let (tw, th) = (
+                        (size.0 as f32 * k).ceil() as usize,
+                        (size.1 as f32 * k).ceil() as usize,
+                    );
+                    let x0 = gap + c * ((220.0 * k) as usize + gap);
+                    for y in 0..th {
+                        for x in 0..tw {
+                            let src = (y * tw + x) * 4;
+                            let (px, py) = (x0 + x, col[c] + y);
+                            if px >= w || py >= h {
+                                continue;
+                            }
+                            let a = f32::from(canvas[src + 3]) / 255.0;
+                            let dst = (py * w + px) * 3;
+                            for (ch, s) in [(0, 2), (1, 1), (2, 0)] {
+                                let v = f32::from(canvas[src + s])
+                                    + f32::from(rgb[dst + ch]) * (1.0 - a);
+                                rgb[dst + ch] = v.min(255.0) as u8;
+                            }
+                        }
+                    }
+                    col[c] += th + gap;
+                }
+                let file =
+                    std::fs::File::create(format!("{dir}/widgets-{name}-{suffix}.png")).unwrap();
+                let mut enc = png::Encoder::new(file, w as u32, h as u32);
+                enc.set_color(png::ColorType::Rgb);
+                enc.set_depth(png::BitDepth::Eight);
+                enc.write_header().unwrap().write_image_data(&rgb).unwrap();
+            }
         }
     }
 

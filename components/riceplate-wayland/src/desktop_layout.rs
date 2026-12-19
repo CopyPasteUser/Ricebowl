@@ -441,6 +441,7 @@ mod tests {
 
     fn composition() -> DesktopComposition {
         DesktopComposition {
+            widget_style: Default::default(),
             widgets: vec![
                 DesktopWidget {
                     id: "desk-clock".into(),
