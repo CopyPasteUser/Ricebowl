@@ -1781,6 +1781,15 @@ def shell(
                             env=env, spawn=spawn, background=background)
                 elif drive_notice:
                     notices.append(drive_notice)
+                # RiceCooker: one delayed update check when the owner's interval
+                # has passed; the child exits after it (no resident updater).
+                from . import ricecooker
+                if ricecooker.check_due(ricecooker.load_prefs(env), ricecooker.load_state(env)):
+                    _spawn_optional_process(
+                        "update check",
+                        [sys.executable, str(project_root() / "launcher.py"),
+                         "de", "ricecooker-login"],
+                        env=env, spawn=spawn, background=background)
                 if mako and spawn is subprocess.Popen and (busctl := which("busctl")):
                     for _ in range(25):
                         probe = subprocess.run(

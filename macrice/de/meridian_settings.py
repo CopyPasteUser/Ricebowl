@@ -41,6 +41,7 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("dock", "Dock & Menu Bar", "Dock size, edge, magnification, auto-hide, and Hot Corners"),
     ("defaults", "Default Apps", "Web browser, mail, file manager, and terminal"),
     ("about", "General · About", "Hardware, operating system, and RiceBowl version"),
+    ("updates", "Software Update", "Check for and install software updates"),
 )
 
 # Optional-hardware panes: reachable from their parent pane and from search, but
@@ -52,7 +53,7 @@ SUBPAGE_PARENT: dict[str, str] = {"fingerprint": "lockscreen"}
 MERIDIAN_HOME_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen", "region")),
     ("Hardware", ("displays", "sound", "battery", "keyboard", "trackpad", "printers", "bluetooth")),
-    ("Internet & System", ("wifi", "network", "users", "defaults", "timezone", "about")),
+    ("Internet & System", ("wifi", "network", "users", "defaults", "timezone", "about", "updates")),
 )
 
 HOME_PAGE = "home"
@@ -65,7 +66,6 @@ PAGE_ALIASES: dict[str, str] = {
     "taskbar": "dock",
     "keybinds": "keyboard",
     "accessibility": "displays",
-    "updates": "about",
     "help": "about",
 }
 
@@ -90,6 +90,7 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
     "fingerprint": ("touch", "unlock", "fprintd", "finger", "reader", "fingerabdruck"),
     "region": ("language", "locale", "format", "sprache", "region", "24-hour", "first day of week"),
     "defaults": ("default", "browser", "mail", "email", "files", "terminal", "standardprogramme", "mimeapps"),
+    "updates": ("update", "upgrade", "apt", "ricecooker", "software", "aktualisierung"),
     "about": ("general", "system", "hardware", "cpu", "ram", "memory", "kernel", "os", "über"),
 }
 
@@ -118,6 +119,7 @@ MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
     "dock": ("view-grid-symbolic", "meridian-badge-indigo", True),
     "defaults": ("applications-system-symbolic", "meridian-badge-blue", False),
     "about": ("emblem-system-symbolic", "meridian-badge-slate", False),
+    "updates": ("software-update-available-symbolic", "meridian-badge-slate", False),
 }
 
 _MERIDIAN_BADGE_CSS = """

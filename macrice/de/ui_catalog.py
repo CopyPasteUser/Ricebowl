@@ -159,6 +159,8 @@ GERMAN: dict[str, str] = {
     "Another package manager is running; try again when it has finished": "Eine andere Paketverwaltung läuft; versuchen Sie es erneut, wenn sie fertig ist",
     "The package servers could not be reached": "Die Paketserver sind nicht erreichbar",
     "Icon theme": "Symbolthema",
+    "Software Update": "Softwareupdate",
+    "Check for and install software updates": "Softwareupdates suchen und installieren",
     "Icons": "Symbole",
     "Rice default": "Standard des Rice",
     "Icon theme saved": "Symbolthema gespeichert",
