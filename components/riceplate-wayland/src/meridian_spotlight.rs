@@ -349,6 +349,16 @@ impl SpotlightState {
         self.hovered = None;
     }
 
+    /// Home / End: first or last result.
+    pub fn select_edge(&mut self, last: bool) {
+        self.selected = if last {
+            self.results.len().saturating_sub(1)
+        } else {
+            0
+        };
+        self.hovered = None;
+    }
+
     pub fn rebuild(
         &mut self,
         apps: &[installed_apps::App],
@@ -845,6 +855,18 @@ impl LaunchpadState {
         }
     }
 
+    /// Home / End: first or last application on the filtered list.
+    pub fn select_edge(&mut self, last: bool) {
+        let target = if last {
+            self.filtered.len().saturating_sub(1)
+        } else {
+            0
+        };
+        self.selected = target;
+        self.page = self.selected / self.per_page();
+        self.hovered = None;
+    }
+
     pub fn step(&mut self, delta: isize) {
         if self.filtered.is_empty() {
             return;
@@ -1288,6 +1310,27 @@ mod tests {
         assert_eq!(evaluate_math("rm -rf /"), None);
         assert_eq!(evaluate_math(&"(".repeat(30)), None);
         assert_eq!(evaluate_math(&"1+".repeat(40)), None);
+    }
+
+    #[test]
+    fn home_and_end_jump_to_the_first_and_last_entry() {
+        let apps = demo_apps();
+        let mut lp = LaunchpadState::new(1024, 768, &apps);
+        lp.select_edge(true);
+        assert_eq!(lp.selected, 29);
+        assert_eq!(lp.page, 29 / lp.per_page());
+        lp.select_edge(false);
+        assert_eq!((lp.selected, lp.page), (0, 0));
+        let mut empty = LaunchpadState::new(1024, 768, &[]);
+        empty.select_edge(true);
+        assert_eq!(empty.selected, 0);
+        let mut sp = SpotlightState::new(&apps, &[]);
+        sp.push_char('a', &apps, &[]);
+        assert!(sp.results.len() > 1);
+        sp.select_edge(true);
+        assert_eq!(sp.selected, sp.results.len() - 1);
+        sp.select_edge(false);
+        assert_eq!(sp.selected, 0);
     }
 
     #[test]

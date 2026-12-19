@@ -891,14 +891,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             Vec::new()
         })
     });
-    let saved_menu_recents = if recipe.has(Feature::StartMenuColumns) {
-        menu_recents::restore(&recipe.id).unwrap_or_else(|error| {
-            eprintln!("RicePlate: ignored invalid XP Luna recent applications: {error}");
+    let saved_menu_recents =
+        if recipe.has(Feature::StartMenuColumns) || recipe.has(Feature::Win10StartMenu) {
+            menu_recents::restore(&recipe.id).unwrap_or_else(|error| {
+                eprintln!("RicePlate: ignored invalid XP Luna recent applications: {error}");
+                menu_recents::Frequency::default()
+            })
+        } else {
             menu_recents::Frequency::default()
-        })
-    } else {
-        menu_recents::Frequency::default()
-    };
+        };
     if (preview_menu
         || preview_notifications
         || preview_notification_detail
@@ -5264,10 +5265,8 @@ impl RicePlate {
         if any_hard_failure {
             self.show_failure(osd::Failure::AppStart);
         }
-        if changed && self.recipe.has(Feature::StartMenuColumns) {
-            if let Err(error) = menu_recents::save(&self.recipe.id, self.menu_state.frequency()) {
-                eprintln!("RicePlate: cannot save XP Luna recents: {error}");
-            }
+        if changed {
+            self.save_menu_recents();
         }
         if changed && self.menu_state.visible {
             self.redraw_menu(qh);
@@ -5989,7 +5988,8 @@ impl RicePlate {
             if !action.starts_with("desktop:") {
                 return false;
             }
-            let rows = task_menu::finder_rows(self.can_add_to_desktop(action));
+            let rows =
+                task_menu::finder_rows(self.can_add_to_desktop(action), self.is_recent_app(action));
             return self.open_menu_over_start(rows, action.to_owned(), position, qh);
         }
         let app = match action {
@@ -6006,6 +6006,7 @@ impl RicePlate {
             self.menu_state.pins.contains(&app),
             self.quick_launch_items.contains(&app),
             self.can_add_to_desktop(&app),
+            self.is_recent_app(&app),
         );
         let addable = self.luna_options.quick_launch
             && (self.quick_launch_items.contains(&app)
@@ -6017,6 +6018,60 @@ impl RicePlate {
             }
         }
         self.open_menu_over_start(rows, app, position, qh)
+    }
+
+    /// Whether launch history is kept for this rice (XP Luna, Win10 Start).
+    fn recents_tracked(&self) -> bool {
+        self.recipe.has(Feature::StartMenuColumns) || self.recipe.has(Feature::Win10StartMenu)
+    }
+
+    /// Whether `action` is in the saved recent list, so "Remove from list"
+    /// has something real to remove.
+    fn is_recent_app(&self, action: &str) -> bool {
+        self.recents_tracked() && self.menu_state.recent_apps().iter().any(|id| id == action)
+    }
+
+    /// Keep the Win10 "Most used" section in step with the launch history.
+    fn sync_win10_recents(&mut self) {
+        self.win10_start.recents = self.menu_state.recent_apps().to_vec();
+    }
+
+    fn save_menu_recents(&self) {
+        if !self.recents_tracked() {
+            return;
+        }
+        if let Err(error) = menu_recents::save(&self.recipe.id, self.menu_state.frequency()) {
+            eprintln!("RicePlate: cannot save recent applications: {error}");
+        }
+    }
+
+    /// Show the folder of an application's launcher file in the file manager.
+    fn reveal_app_location(&mut self, action: &str) {
+        let Some(parent) = self
+            .menu_state
+            .app_path(action)
+            .and_then(std::path::Path::parent)
+            .map(std::path::Path::to_path_buf)
+        else {
+            self.show_failure(osd::Failure::DropFiles);
+            return;
+        };
+        match Command::new("gio").arg("open").arg(parent).spawn() {
+            Ok(child) => self.file_launches.push(child),
+            Err(error) => {
+                eprintln!("RicePlate: cannot open the application location: {error}");
+                self.show_failure(osd::Failure::Command);
+            }
+        }
+    }
+
+    /// Drop one application from the recent list and save the history.
+    fn remove_recent_app(&mut self, action: &str, qh: &QueueHandle<Self>) {
+        if self.menu_state.forget_app_launch(action) {
+            self.save_menu_recents();
+            self.sync_win10_recents();
+            self.redraw_menu(qh);
+        }
     }
 
     /// Whether the application finders may offer "Add to Desktop" for `action`.
@@ -6167,6 +6222,7 @@ impl RicePlate {
             tile.map(|tile| tile.wide),
             on_taskbar,
             self.can_add_to_desktop(&app),
+            self.is_recent_app(&app),
         );
         self.open_menu_over_start(rows, app, position, qh);
     }
@@ -6210,6 +6266,35 @@ impl RicePlate {
     ) {
         let hit = self
             .with_win10_start(|start, apps, searching| start.hit(apps, searching, size, position));
+        if let PointerEventKind::Press { button, .. } = kind {
+            if self.win10_start.letter_grid.is_some() {
+                // The grid is modal: a letter jumps, anything else closes it.
+                let cell =
+                    self.with_win10_start(|start, apps, _| start.grid_cell_at(apps, position));
+                if *button == BTN_LEFT {
+                    if let Some(cell) = cell {
+                        self.win10_start.letter_grid = Some(cell);
+                        self.with_win10_start(|start, apps, _| {
+                            start.jump_to_selected_letter(apps, size)
+                        });
+                    } else {
+                        self.win10_start.letter_grid = None;
+                    }
+                    self.redraw_menu(qh);
+                }
+                return;
+            }
+            if *button == BTN_LEFT {
+                let letter = self.with_win10_start(|start, apps, searching| {
+                    start
+                        .letter_at(apps, searching, size, position)
+                        .filter(|_| start.open_letter_grid(apps, searching))
+                });
+                if letter.is_some() {
+                    return self.redraw_menu(qh);
+                }
+            }
+        }
         match kind {
             PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                 if let Some(hit) = hit.filter(|hit| *hit != self.win10_start.focus) {
@@ -6263,7 +6348,44 @@ impl RicePlate {
     ) {
         use win10_start_menu::{Focus, Move};
         let searching = !self.menu_state.search.trim().is_empty();
+        if self.win10_start.letter_grid.is_some() {
+            let jumped = match key {
+                Keysym::Left => Some((-1, 0)),
+                Keysym::Right => Some((1, 0)),
+                Keysym::Up => Some((0, -1)),
+                Keysym::Down => Some((0, 1)),
+                _ => None,
+            };
+            if let Some((columns, rows)) = jumped {
+                self.with_win10_start(|start, apps, _| start.grid_step(columns, rows, apps));
+            } else if matches!(key, Keysym::Return | Keysym::KP_Enter | Keysym::space) {
+                self.with_win10_start(|start, apps, _| start.jump_to_selected_letter(apps, size));
+            } else if key != Keysym::Escape {
+                // A typed letter jumps straight to its heading.
+                let letter = text.and_then(|text| text.chars().next());
+                let letter = letter.and_then(|ch| ch.to_uppercase().next());
+                let found = letter.is_some_and(|letter| {
+                    self.with_win10_start(|start, apps, _| start.jump_to_letter(letter, apps, size))
+                });
+                if !found {
+                    return;
+                }
+            }
+            if key == Keysym::Escape {
+                self.win10_start.letter_grid = None;
+            }
+            return self.redraw_menu(qh);
+        }
         let step = match key {
+            Keysym::l | Keysym::L if self.selection_modifiers.ctrl && !searching => {
+                let opened = self.with_win10_start(|start, apps, searching| {
+                    start.open_letter_grid(apps, searching)
+                });
+                if opened {
+                    self.redraw_menu(qh);
+                }
+                return;
+            }
             Keysym::Up => Move::Up,
             Keysym::Down => Move::Down,
             Keysym::Left => Move::Left,
@@ -6427,6 +6549,8 @@ impl RicePlate {
                 self.edit_win10_prefs(|prefs| prefs.unpin(&apps, target));
             }
             Item::AddDesktop => self.add_to_desktop(target, qh),
+            Item::Location => self.reveal_app_location(target),
+            Item::RemoveRecent => self.remove_recent_app(target, qh),
             _ => {}
         }
         self.redraw_spotlight();
@@ -6492,7 +6616,9 @@ impl RicePlate {
             | Item::TileMedium
             | Item::PinTaskbar
             | Item::UnpinTaskbar
-            | Item::AddDesktop => self.act_on_app(item, &target, qh),
+            | Item::AddDesktop
+            | Item::Location
+            | Item::RemoveRecent => self.act_on_app(item, &target, qh),
             Item::CloseAll => {
                 let groups = self.grouped_tasks();
                 let group = groups.iter().find(|group| {
@@ -13035,6 +13161,11 @@ impl RicePlate {
             let id = 23_000 + index as u64;
             entries.push((id, Focus::App(index), apps[index].name.clone()));
         }
+        let shown = start.visible_column_lines(&apps, !query.is_empty(), size);
+        for index in shown.recents {
+            let label = ui_language::tf("{}, most used", &[&apps[index].name]);
+            entries.push((24_000 + index as u64, Focus::Recent(index), label));
+        }
         for rect in start.visible_tiles(size) {
             let label = ui_language::tf("{}, tile", &[&start.tiles[rect.index].label]);
             let id = 22_100 + rect.index as u64;
@@ -16056,6 +16187,7 @@ impl RicePlate {
         if self.recipe.has(Feature::Win10StartMenu) {
             let prefs = win10_taskbar::Win10Prefs::load_default();
             self.win10_start.open();
+            self.sync_win10_recents();
             self.win10_start.tiles = win10_start_menu::resolve_tiles(&prefs, &self.menu_state.apps);
             self.win10_start_requested = None;
         }
@@ -16196,14 +16328,8 @@ impl RicePlate {
                     // RicePlate itself exits. Reuse the existing bounded
                     // desktop opener reaper instead of adding a new thread.
                     self.app_launches.push((action.to_owned(), child));
-                    if self.menu_state.record_app_launch(action)
-                        && self.recipe.has(Feature::StartMenuColumns)
-                    {
-                        if let Err(error) =
-                            menu_recents::save(&self.recipe.id, self.menu_state.frequency())
-                        {
-                            eprintln!("RicePlate: cannot save XP Luna recents: {error}");
-                        }
+                    if self.menu_state.record_app_launch(action) {
+                        self.save_menu_recents();
                     }
                 }
                 Err(error) => {
@@ -28198,6 +28324,12 @@ impl KeyboardHandler for RicePlate {
                     }
                     self.redraw_spotlight();
                 }
+                Keysym::Home | Keysym::End => {
+                    if let Some(sp) = self.spotlight.as_mut() {
+                        sp.state.select_edge(event.keysym == Keysym::End);
+                    }
+                    self.redraw_spotlight();
+                }
                 Keysym::Return | Keysym::KP_Enter => {
                     let reveal = self.selection_modifiers.logo;
                     self.activate_spotlight_selected(reveal, qh);
@@ -28268,6 +28400,12 @@ impl KeyboardHandler for RicePlate {
                     if let Some(lp) = self.launchpad.as_mut() {
                         let cols = lp.state.grid_dims().0 as isize;
                         lp.state.step(cols);
+                    }
+                    self.redraw_launchpad();
+                }
+                Keysym::Home | Keysym::End => {
+                    if let Some(lp) = self.launchpad.as_mut() {
+                        lp.state.select_edge(event.keysym == Keysym::End);
                     }
                     self.redraw_launchpad();
                 }
@@ -29152,6 +29290,10 @@ impl KeyboardHandler for RicePlate {
                 Keysym::Return | Keysym::KP_Enter => Some(native_menu::StartKey::Activate),
                 Keysym::Escape => Some(native_menu::StartKey::Escape),
                 Keysym::Tab | Keysym::ISO_Left_Tab => Some(native_menu::StartKey::Tab),
+                Keysym::Home => Some(native_menu::StartKey::Home),
+                Keysym::End => Some(native_menu::StartKey::End),
+                Keysym::Prior => Some(native_menu::StartKey::PageUp),
+                Keysym::Next => Some(native_menu::StartKey::PageDown),
                 _ => None,
             };
             if let Some(outcome) = key.and_then(|key| self.menu_state.start_key(menu, key)) {
