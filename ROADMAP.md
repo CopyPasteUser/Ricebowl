@@ -21,7 +21,10 @@ Nothing below is inferred from CI when it needs a real device.
    individual widgets in Settings, then music control (MPRIS) and weather
    (Open-Meteo, no account; honest offline state).
 3. Rice sounds start **on, at 50%** unless an older per-look switch says otherwise.
-4. Then RiceView, RiceCalc and terminal skins.
+4. Start menu right-click **Uninstall** for real (apt via PackageKit, polkit
+   password dialog; system packages protected).
+5. Then **terminal skins**, then RiceView and RiceCalc.
+6. Cobalt taskbar options (auto-hide, small buttons, position): **not wanted**.
 
 ## 1. Device sign-off (owner, physical ThinkPad)
 
