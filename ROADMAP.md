@@ -95,16 +95,17 @@ Companion apps, each riced per look:
 | RiceCooker (updates) | in RiceBowl | apt via PackageKit done; **Flatpak next, then other package managers**; update history |
 | RiceSack (disk usage) | planned | "how heavy is your rice sack": treemap/sunburst of folder sizes, per rice |
 
-Suggested basic apps still missing (none started; names are proposals):
+Suggested basic apps still missing (none started). Owner picked RiceView and
+the terminal skins (19 Dec); other names are proposals:
 
-- **Image viewer** (RiceView): open, zoom, rotate, slideshow, set as wallpaper.
+- **Image viewer — RiceView (chosen):** open, zoom, rotate, slideshow, set as wallpaper.
 - **Media player** (RiceReel / RiceTune): video and music on top of GStreamer
   or mpv, MPRIS so the panels' media controls work.
-- **Calculator** (RiceAbacus): standard and scientific, per-rice skins.
+- **Calculator** (name open; RiceAbacus rejected): standard and scientific, per-rice skins.
 - **Archive manager** (RiceBale): open/extract/create zip, tar, 7z.
 - **Document viewer**: PDF viewing and printing.
 - **Paint** (RiceSketch): a simple bitmap editor for the Paint/Preview niche.
-- **Terminal** skin: riced foot config per look rather than a new terminal.
+- **Terminal skins (chosen):** riced foot config per look rather than a new terminal.
 - **Calendar/clock app**: alarms and timers behind the widgets and the panel
   clock.
 
