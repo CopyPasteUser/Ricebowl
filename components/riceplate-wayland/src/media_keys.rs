@@ -108,16 +108,30 @@ pub fn parse_now_playing(status_out: &str, metadata_out: &str) -> Option<NowPlay
     })
 }
 
-/// Blocking; worker threads only. Returns `None` if `playerctl` is missing,
-/// no player is active, or playback is stopped.
-pub fn read_now_playing() -> Option<NowPlaying> {
-    let (ok, status_out) = spawn_bounded_with("playerctl", &["status"], true, 64, 2000)?;
+/// What a one-shot `playerctl` read found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Probe {
+    /// `playerctl` is not installed.
+    ToolMissing,
+    /// No MPRIS player, or playback is stopped.
+    Idle,
+    Active(NowPlaying),
+}
+
+/// Blocking; worker threads only.
+pub fn probe_now_playing() -> Probe {
+    let Some((ok, status_out)) = spawn_bounded_with("playerctl", &["status"], true, 64, 2000)
+    else {
+        return Probe::ToolMissing;
+    };
     if !ok {
-        return None;
+        return Probe::Idle;
     }
-    let status = parse_playback(&status_out)?;
+    let Some(status) = parse_playback(&status_out) else {
+        return Probe::Idle;
+    };
     if status == Playback::Stopped {
-        return None;
+        return Probe::Idle;
     }
     let metadata_out = spawn_bounded_with(
         "playerctl",
@@ -129,13 +143,22 @@ pub fn read_now_playing() -> Option<NowPlaying> {
     .filter(|(ok, _)| *ok)
     .map(|(_, text)| text)
     .unwrap_or_default();
-    parse_now_playing(&status_out, &metadata_out).or_else(|| {
-        Some(NowPlaying {
+    Probe::Active(
+        parse_now_playing(&status_out, &metadata_out).unwrap_or_else(|| NowPlaying {
             status,
             title: crate::ui_language::t("Media").to_owned(),
             artist: String::new(),
-        })
-    })
+        }),
+    )
+}
+
+/// Blocking; worker threads only. Returns `None` if `playerctl` is missing,
+/// no player is active, or playback is stopped.
+pub fn read_now_playing() -> Option<NowPlaying> {
+    match probe_now_playing() {
+        Probe::Active(now) => Some(now),
+        _ => None,
+    }
 }
 
 /// Blocking; worker threads only.
