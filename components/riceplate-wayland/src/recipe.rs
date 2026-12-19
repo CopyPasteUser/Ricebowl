@@ -481,6 +481,21 @@ pub enum DesktopWidgetKind {
     Bluetooth,
     Text(String),
     Action(String),
+    AnalogClock,
+    DigitalClock,
+    Calendar,
+    Vitals,
+}
+
+impl DesktopWidgetKind {
+    /// Logical surface size; the classic text cards keep the shared size.
+    pub fn size(&self) -> (u32, u32) {
+        match self {
+            Self::AnalogClock => (160, 160),
+            Self::Calendar => (200, 184),
+            _ => (DESKTOP_WIDGET_WIDTH, DESKTOP_WIDGET_HEIGHT),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -1247,6 +1262,10 @@ fn validate_composition(
             ("clock", None, None) => DesktopWidgetKind::Clock,
             ("date", None, None) => DesktopWidgetKind::Date,
             ("system", None, None) => DesktopWidgetKind::System,
+            ("analog-clock", None, None) if version >= 9 => DesktopWidgetKind::AnalogClock,
+            ("digital-clock", None, None) if version >= 9 => DesktopWidgetKind::DigitalClock,
+            ("calendar", None, None) if version >= 9 => DesktopWidgetKind::Calendar,
+            ("vitals", None, None) if version >= 9 => DesktopWidgetKind::Vitals,
             ("text", None, Some(value)) if version >= 9 && safe_label(&value, 22) => {
                 DesktopWidgetKind::Text(value)
             }

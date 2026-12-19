@@ -1857,6 +1857,8 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Change Desktop Background...", "Schreibtischhintergrund ändern..."),
     ("Move to Trash", "In den Papierkorb legen"),
     ("Duplicate", "Duplizieren"),
+    ("Load", "Auslastung"),
+    ("No battery", "Kein Akku"),
     ("Copy", "Kopieren"),
     ("&Copy", "&Kopieren"),
     ("Change Icon...", "Symbol ändern …"),
@@ -2221,6 +2223,8 @@ mod tests {
         // values, XDG directory names, internal errors and the fixed sample
         // notifications of the developer preview.
         const NOT_UI: &[&str] = &[
+            "MemTotal:",
+            "MemAvailable:",
             "Active",
             "NeedsAttention",
             "Documents",

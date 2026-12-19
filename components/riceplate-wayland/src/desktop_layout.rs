@@ -401,21 +401,24 @@ pub fn compose_visible(
         .filter(|(_, widget)| {
             width > compact_max_width || !composition.compact_hide_widgets.contains(&widget.id)
         })
-        .map(|(index, widget)| (index, (widget.x, widget.y)))
+        .map(|(index, widget)| (index, (widget.x, widget.y), widget.kind.size()))
         .collect();
-    let requests: Vec<_> = active.iter().map(|(_, position)| *position).collect();
-    let placed = place_rects(
-        &requests,
-        DESKTOP_WIDGET_WIDTH,
-        DESKTOP_WIDGET_HEIGHT,
-        width,
-        height,
-        panel_top,
-        panel_height,
-        &reserved,
-    );
+    // One at a time, each at its own size; a placed widget reserves its rect.
     let mut widgets = vec![None; composition.widgets.len()];
-    for ((index, _), position) in active.into_iter().zip(placed) {
+    for (index, request, (w, h)) in active {
+        let position = place_rects(
+            &[request],
+            w,
+            h,
+            width,
+            height,
+            panel_top,
+            panel_height,
+            &reserved,
+        )[0];
+        if let Some((x, y)) = position {
+            reserved.push(Rect { x, y, w, h });
+        }
         widgets[index] = position;
     }
     (icon_positions, widgets)

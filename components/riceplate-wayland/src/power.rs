@@ -4,7 +4,7 @@
 
 use std::{fs, path::Path};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PowerStatus {
     NotPresent,
     Unknown,

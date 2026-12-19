@@ -189,7 +189,8 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
 
     def test_show_all_grid_lists_every_section_exactly_once(self):
         grid = [key for _title, keys in meridian_settings.MERIDIAN_HOME_GROUPS for key in keys]
-        sections = [key for key, _t, _d in meridian_settings.MERIDIAN_SECTIONS]
+        sections = [key for key, _t, _d in meridian_settings.MERIDIAN_SECTIONS
+                    if key not in meridian_settings.SUBPAGES]  # reached from a parent page
         self.assertEqual(sorted(grid), sorted(sections))
         self.assertEqual(len(grid), len(set(grid)))
         self.assertEqual(meridian_settings.resolve_page("home"), "home")

@@ -41,6 +41,7 @@ mod desktop_layout;
 mod desktop_pointer;
 mod desktop_selection;
 mod desktop_shortcut;
+mod desktop_widgets;
 mod dnd;
 mod dnd_wayland;
 mod external_launcher;
@@ -556,8 +557,8 @@ fn layout_report(
                 "id": widget.id,
                 "x": place.map(|(x, _)| x),
                 "y": place.map(|(_, y)| y),
-                "width": recipe::DESKTOP_WIDGET_WIDTH,
-                "height": recipe::DESKTOP_WIDGET_HEIGHT,
+                "width": widget.kind.size().0,
+                "height": widget.kind.size().1,
             })
         })
         .collect();
@@ -1201,7 +1202,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 None,
             );
             surface.set_anchor(Anchor::TOP | Anchor::LEFT);
-            surface.set_size(recipe::DESKTOP_WIDGET_WIDTH, recipe::DESKTOP_WIDGET_HEIGHT);
+            surface.set_size(widget.kind.size().0, widget.kind.size().1);
             surface.set_margin(widget.y as i32, 0, 0, widget.x as i32);
             surface.set_exclusive_zone(-1);
             if matches!(&widget.kind, recipe::DesktopWidgetKind::Action(_)) {
@@ -13438,6 +13439,17 @@ impl RicePlate {
                             &[&self.system_status.bluetooth.label()],
                         ),
                         recipe::DesktopWidgetKind::Text(value) => value.clone(),
+                        recipe::DesktopWidgetKind::AnalogClock
+                        | recipe::DesktopWidgetKind::DigitalClock => {
+                            ui_language::tf("Time: {}", &[&self.clock])
+                        }
+                        recipe::DesktopWidgetKind::Calendar => ui_language::tf(
+                            "Date: {}",
+                            &[&ui_language::session().long_date(Local::now().date_naive())],
+                        ),
+                        recipe::DesktopWidgetKind::Vitals => {
+                            ui_language::tf("Battery: {}", &[&self.power.label()])
+                        }
                         recipe::DesktopWidgetKind::Action(action) => {
                             format!(
                                 "{}, {}",
@@ -15403,7 +15415,7 @@ impl RicePlate {
                         Some(output),
                     );
                     surface.set_anchor(Anchor::TOP | Anchor::LEFT);
-                    surface.set_size(recipe::DESKTOP_WIDGET_WIDTH, recipe::DESKTOP_WIDGET_HEIGHT);
+                    surface.set_size(widget.kind.size().0, widget.kind.size().1);
                     surface.set_margin(widget.y as i32, 0, 0, widget.x as i32);
                     surface.set_exclusive_zone(-1);
                     if matches!(&widget.kind, recipe::DesktopWidgetKind::Action(_)) {
@@ -17433,7 +17445,34 @@ impl RicePlate {
                     self.desktop_action_state(action).to_string(),
                 ],
             ),
+            recipe::DesktopWidgetKind::AnalogClock
+            | recipe::DesktopWidgetKind::DigitalClock
+            | recipe::DesktopWidgetKind::Calendar
+            | recipe::DesktopWidgetKind::Vitals => ("", Vec::new()),
         };
+        let kind = widget.kind.clone();
+        let sample = matches!(
+            kind,
+            recipe::DesktopWidgetKind::AnalogClock
+                | recipe::DesktopWidgetKind::DigitalClock
+                | recipe::DesktopWidgetKind::Calendar
+                | recipe::DesktopWidgetKind::Vitals
+        )
+        .then(|| {
+            let power = self.power;
+            let now = Local::now();
+            if matches!(kind, recipe::DesktopWidgetKind::Vitals) {
+                desktop_widgets::Sample::read(now, power)
+            } else {
+                desktop_widgets::Sample {
+                    now,
+                    power,
+                    load: None,
+                    memory: None,
+                }
+            }
+        });
+        let clock = self.clock.clone();
         let interactive = matches!(&widget.kind, recipe::DesktopWidgetKind::Action(_));
         let disabled = matches!(&widget.kind, recipe::DesktopWidgetKind::Action(action)
             if !self.desktop_action_enabled(action));
@@ -17445,8 +17484,7 @@ impl RicePlate {
         if !layer.configured || layer.placed.is_none() {
             return;
         }
-        let width = recipe::DESKTOP_WIDGET_WIDTH;
-        let height = recipe::DESKTOP_WIDGET_HEIGHT;
+        let (width, height) = widget.kind.size();
         let Some(pool) = layer.pool.as_mut() else {
             return;
         };
@@ -17465,8 +17503,20 @@ impl RicePlate {
                 return;
             }
         };
-        raster::with_paint_scale(plan.scale120, || {
-            paint_desktop_widget(
+        raster::with_paint_scale(plan.scale120, || match (&kind, sample.as_ref()) {
+            (recipe::DesktopWidgetKind::AnalogClock, Some(s)) => {
+                desktop_widgets::paint_analog(canvas, (width, height), s, &self.recipe)
+            }
+            (recipe::DesktopWidgetKind::DigitalClock, Some(s)) => {
+                desktop_widgets::paint_digital(canvas, (width, height), s, &clock, &self.recipe)
+            }
+            (recipe::DesktopWidgetKind::Calendar, Some(s)) => {
+                desktop_widgets::paint_calendar(canvas, (width, height), s, &self.recipe)
+            }
+            (recipe::DesktopWidgetKind::Vitals, Some(s)) => {
+                desktop_widgets::paint_vitals(canvas, (width, height), s, &self.recipe)
+            }
+            _ => paint_desktop_widget(
                 canvas,
                 title,
                 &lines,
@@ -17475,7 +17525,7 @@ impl RicePlate {
                 focused,
                 hovered,
                 disabled,
-            )
+            ),
         });
         let surface = layer.surface.wl_surface();
         self.surface_scales.apply(surface, (width, height), plan);
@@ -18049,12 +18099,9 @@ impl RicePlate {
                 if let Some((x, y)) = placement {
                     layer.surface.set_margin(y as i32, 0, 0, x as i32);
                 } else {
-                    layer.surface.set_margin(
-                        height as i32 + recipe::DESKTOP_WIDGET_HEIGHT as i32,
-                        0,
-                        0,
-                        width as i32 + recipe::DESKTOP_WIDGET_WIDTH as i32,
-                    );
+                    layer
+                        .surface
+                        .set_margin(height as i32 + 400, 0, 0, width as i32 + 400);
                 }
                 layer.surface.commit();
                 restored && layer.configured
@@ -26817,16 +26864,22 @@ impl LayerShellHandler for RicePlate {
             .iter()
             .position(|widget| widget.surface.wl_surface() == layer.wl_surface())
         {
-            if config.new_size != (recipe::DESKTOP_WIDGET_WIDTH, recipe::DESKTOP_WIDGET_HEIGHT) {
+            let expected = self
+                .recipe
+                .composition
+                .as_ref()
+                .and_then(|c| c.widgets.get(self.widget_layers[index].recipe_index))
+                .map_or(
+                    (recipe::DESKTOP_WIDGET_WIDTH, recipe::DESKTOP_WIDGET_HEIGHT),
+                    |w| w.kind.size(),
+                );
+            if config.new_size != expected {
                 eprintln!("RicePlate: compositor proposed unexpected desktop widget size");
                 return;
             }
             let widget = &mut self.widget_layers[index];
             if widget.pool.is_none() {
-                let bytes = recipe::DESKTOP_WIDGET_WIDTH as usize
-                    * recipe::DESKTOP_WIDGET_HEIGHT as usize
-                    * 4
-                    * 2;
+                let bytes = expected.0 as usize * expected.1 as usize * 4 * 2;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => widget.pool = Some(pool),
                     Err(error) => {
