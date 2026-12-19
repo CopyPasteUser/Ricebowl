@@ -129,7 +129,11 @@ class MimeappsTests(Env):
             window.show_page("defaults")
             children = window.content.get_children()
             combos = [c for c in children if isinstance(c, Gtk.ComboBoxText)]
-            self.assertEqual(len(combos), 4)
+            # one combo per role (browser, mail, files, terminal, then editor, PDF, image,
+            # audio, video, archive and calendar roles) because every installed app is a candidate
+            self.assertEqual(len(combos), len(default_apps.ROLES))
+            self.assertEqual([c.get_accessible().get_name() for c in combos[:4]],
+                             ["Web browser", "E-mail", "File manager", "Terminal"])
             # Browser combo: recommended Firefox appears before non-MIME Foot
             combos[0].set_active_id("foot.desktop")
             self.assertEqual(combos[0].get_active_id(), "foot.desktop")
