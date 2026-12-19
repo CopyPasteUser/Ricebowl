@@ -201,7 +201,7 @@ BANNERS = {
                   "(c) RiceBowl. All rights reserved.", ""),
         "luna": (f"RiceBowl Luna [Version 5.1 · Linux {_KERNEL}]",
                  "(C) Copyright RiceBowl.", ""),
-        "meridian": ('Last login: $(LC_TIME=C date "+%a %b %e %H:%M:%S") on $(basename "$(tty)")',),
+        "meridian": ('Last login: $(LC_TIME=C date "+%a %b %e %H:%M:%S") on ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
     },
     "de": {
         "win10": (f"RiceBowl Cobalt [Version 10.0 · Linux {_KERNEL}]",
@@ -209,7 +209,7 @@ BANNERS = {
         "luna": (f"RiceBowl Luna [Version 5.1 · Linux {_KERNEL}]",
                  "(C) Copyright RiceBowl.", ""),
         "meridian": ('Letzte Anmeldung: $(LC_TIME=de_DE.UTF-8 date "+%a %e. %b %H:%M:%S") '
-                     'auf $(basename "$(tty)")',),
+                     'auf ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
     },
 }
 
@@ -274,11 +274,22 @@ def current_look(env: Mapping[str, str] | None = None) -> str | None:
     return None
 
 
+TITLES = {"en": {"win10": "Command Prompt", "luna": "Command Prompt", "meridian": "Terminal"},
+          "de": {"win10": "Eingabeaufforderung", "luna": "Eingabeaufforderung", "meridian": "Terminal"}}
+
+
+def window_title(look: str, lang: str | None = None) -> str:
+    if lang is None:
+        from . import ui_catalog
+        lang = ui_catalog.language()
+    return TITLES.get(lang, TITLES["en"]).get(look, "Terminal")
+
+
 def skinned_argv(look: str, cwd: str | None, env: Mapping[str, str],
                  shell: str | None = None) -> tuple[list[str], dict[str, str]]:
     """(foot argv, extra environment) for a skinned terminal."""
     directory = skin_dir(env)
-    argv = ["foot", "--config", str(directory / f"{look}.ini")]
+    argv = ["foot", "--config", str(directory / f"{look}.ini"), "--title", window_title(look)]
     if cwd:
         argv += ["--working-directory", cwd]
     extra = {"RICEBOWL_TERMINAL_LOOK": look}

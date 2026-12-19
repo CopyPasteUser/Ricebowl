@@ -136,7 +136,8 @@ def test_plan_skinned_and_off(tmp_path):
     argv, extra = ts.plan("/tmp", "win10", env, which, set())
     d = tmp_path / "cfg/ricebowl/terminal"
     assert argv[:3] == ["foot", "--config", str(d / "win10.ini")]
-    assert ["--working-directory", "/tmp"] == argv[3:5]
+    assert ["--working-directory", "/tmp"] == argv[5:7]
+    assert argv[3:5] == ["--title", ts.window_title("win10")]
     assert argv[-3:] == ["--rcfile", str(d / "bashrc-win10"), "-i"]
     assert extra == {"RICEBOWL_TERMINAL_LOOK": "win10"}
     ts.set_enabled(False, env)
@@ -155,7 +156,8 @@ def test_plan_zsh_uses_zdotdir(tmp_path):
 def test_plan_other_shell_gets_colors_only(tmp_path):
     env = env_for(tmp_path, SHELL="/usr/bin/fish")
     argv, extra = ts.skinned_argv("luna", None, env)
-    assert argv == ["foot", "--config", str(tmp_path / "cfg/ricebowl/terminal/luna.ini")]
+    assert argv == ["foot", "--config", str(tmp_path / "cfg/ricebowl/terminal/luna.ini"),
+                    "--title", ts.window_title("luna")]
 
 
 def test_no_look_means_plain_foot(tmp_path):
