@@ -19,7 +19,7 @@ This release implements the actual code for the four user-selected mockup direct
 - ChromeOS uses a centered launcher; Frutiger Aero uses a distinct organic dashboard; Aero 7, Ten, Luna and Classic retain their own taskbar, menus and control surfaces.
 - Battery, Wi-Fi/Ethernet and audio indicators are driven by real Linux status; missing or unknown values are never presented as successful actions.
 - Official previous themes are migrated with full backups; customized themes remain protected. Select **Repair local theme assets…** or run `macrice rice repair-assets ten-dark` for a deliberate, backed-up replacement.
-- Implementation details and acceptance checks: [0.8.0 engineering roadmap](RELEASE_0_8_0_ROADMAP.md). Physical Mint acceptance remains pending.
+- Implementation details and acceptance checks: [0.8.0 engineering roadmap](ROADMAP.md). Physical Mint acceptance remains pending.
 
 ## Installation and upgrade
 

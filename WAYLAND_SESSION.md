@@ -2190,4 +2190,4 @@ checks pass; never run destructive crash/lock/suspend tests on unsaved work.
 These are genuine device acceptance gates; CI cannot replace them. If they
 fail, the XFCE session stays the supported default.
 
-[Main DE roadmap](RICEBOWL_DE_ROADMAP.md) · [Current XFCE boundaries](XFCE_RESOURCE_BOUNDARIES.md)
+[Main DE roadmap](ROADMAP.md) · [Current XFCE boundaries](XFCE_RESOURCE_BOUNDARIES.md)

@@ -4,7 +4,7 @@
 
 > This page is a snapshot of 10 November 2026 and is not maintained feature by
 > feature. Later native XP Luna work is summarised in `CHANGELOG.md`; its
-> current state and open items are in `docs/xp-luna-daily-driver-roadmap.md`.
+> current state and open items are in `ROADMAP.md`.
 
 RiceBowl's target is a lightweight **floating Wayland desktop based on upstream
 labwc**, with a reusable recipe engine capable of distinct OS-inspired designs
@@ -201,5 +201,5 @@ The next substantial release gates, in recommended order:
    representative Wayland setups; measure idle PSS/RSS/CPU and launch time.
 
 Detailed tasks and gate conditions live in
-[the canonical Wayland DE roadmap](RICEBOWL_DE_ROADMAP.md). Do not call the
+[the canonical Wayland DE roadmap](ROADMAP.md). Do not call the
 desktop 1.0 until those functional and physical gates are met.

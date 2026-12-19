@@ -55,7 +55,7 @@ For each rice, record pass/fail for:
   Alt-Tab to another app, return via taskbar, resize and close it. Nothing
   should auto-hide on focus change, obscure other apps as always-on-top, or
   reset its position on ordinary reopening. Do not claim generic file drops
-  work yet; follow the [cross-rice DnD contract](RICE_WINDOWS_ROADMAP.md).
+  work yet; follow the [cross-rice DnD contract](ROADMAP.md).
 - Switching back to stock XFCE restores its panel, original shortcuts and
   editable personal settings; user-owned Plank autostart is intact.
 

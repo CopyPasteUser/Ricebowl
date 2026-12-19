@@ -276,11 +276,11 @@ Total rows: **155** across 27 files (one row per literal match so total literal 
 
 | File | Line | Role | Context |
 | --- | ---: | --- | --- |
-| `docs/macos-wayland-roadmap.md` | 111 | `docs` | `\| XP-only behaviour \| about **200 places** compare the recipe id with '"xp-luna-columns"':` |
-| `docs/macos-wayland-roadmap.md` | 112 | `docs` | `\| Session \| 'macrice/de/session.py', 'session_services.py', 'supervisor_wait.py' \| Starts ` |
-| `docs/macos-wayland-roadmap.md` | 169 | `docs` | `'"xp-luna-columns"' comparison (Rust and Python), grouped into named behaviours, for` |
-| `docs/macos-wayland-roadmap.md` | 190 | `docs` | `**M1-2 Replace the id checks.** Replace every 'recipe.id == "xp-luna-columns"' with` |
-| `docs/macos-wayland-roadmap.md` | 193 | `docs` | `'"xp-luna-columns"' appears outside the profile mapping, fixtures and docs. *Done when*` |
+| `../ROADMAP.md` | 111 | `docs` | `\| XP-only behaviour \| about **200 places** compare the recipe id with '"xp-luna-columns"':` |
+| `../ROADMAP.md` | 112 | `docs` | `\| Session \| 'macrice/de/session.py', 'session_services.py', 'supervisor_wait.py' \| Starts ` |
+| `../ROADMAP.md` | 169 | `docs` | `'"xp-luna-columns"' comparison (Rust and Python), grouped into named behaviours, for` |
+| `../ROADMAP.md` | 190 | `docs` | `**M1-2 Replace the id checks.** Replace every 'recipe.id == "xp-luna-columns"' with` |
+| `../ROADMAP.md` | 193 | `docs` | `'"xp-luna-columns"' appears outside the profile mapping, fixtures and docs. *Done when*` |
 | `examples/wayland/xp-luna-columns.json` | 3 | `recipe.asset` | `"id": "xp-luna-columns",` |
 | `screenshots/wayland/gallery-20261128-provenance.json` | 20 | `evidence.provenance` | `"rice": "xp-luna-columns",` |
 | `screenshots/wayland/gallery-20261128-provenance.json` | 44 | `evidence.provenance` | `"rice": "xp-luna-columns",` |

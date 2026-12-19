@@ -13,7 +13,7 @@ Read completely, in this order, before you do anything else:
 1. AGENTS.md
 2. docs/meridian-sprint2-spec.md   <- binding spec: rules, packages S1..S10, non-goals,
                                       workflow, final Big Sur comparison
-3. docs/macos-wayland-roadmap.md   <- platform limits (§4), testing (§7), status log (§8)
+3. ../ROADMAP.md   <- platform limits (§4), testing (§7), status log (§8)
 4. docs/de-integration-governance.md
 
 The spec is binding. The most important rules, repeated:

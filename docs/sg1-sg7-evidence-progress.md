@@ -29,8 +29,8 @@ The native menu IME landed in [#600](https://github.com/CopyPasteUser/Ricebowl/p
 - [ ] Full disposable D-Bus, real headless compositor and rollback/recovery acceptance matrix complete at one final `main` SHA.
 
 ### SG3 — RicePop notifications: 2 / 4
-- [x] A single owned Mako notification host, real daemon delivery and owner restart paths exercised ([roadmap](../RICEBOWL_DE_ROADMAP.md)).
-- [x] Native stale notification ID/action and owner-bound guarded mutation path has regression tests ([roadmap](../RICEBOWL_DE_ROADMAP.md)).
+- [x] A single owned Mako notification host, real daemon delivery and owner restart paths exercised ([roadmap](../ROADMAP.md)).
+- [x] Native stale notification ID/action and owner-bound guarded mutation path has regression tests ([roadmap](../ROADMAP.md)).
 - [ ] Inbox/OSD, live updates, keyboard and AT-SPI action semantics accepted across structurally distinct rices.
 - [ ] Privacy, restart, persistence, localization and rendered text accepted as a complete real-Mako/labwc matrix.
 
@@ -56,7 +56,7 @@ The native menu IME landed in [#600](https://github.com/CopyPasteUser/Ricebowl/p
 
 ### SG6 — Installer, packages and recovery: 4 / 4 (software gate closed)
 - [x] Source-locked Core/Meta/native/session package install, upgrade, downgrade and purge tested in disposable Ubuntu ([release gates](../RELEASE_1_0_GATES.md)).
-- [x] Corrupt Debian package rejection and simulated interrupted dpkg recovery tested ([roadmap](../RICEBOWL_DE_ROADMAP.md)).
+- [x] Corrupt Debian package rejection and simulated interrupted dpkg recovery tested ([roadmap](../ROADMAP.md)).
 - [x] XFCE and synthetic user state preserved across install/recovery/uninstall tests ([Native #43678051154](https://github.com/CopyPasteUser/Ricebowl/actions/runs/43678051154)).
 - [x] Exact-main source provenance and reproducible four-package archives from separate hosted build jobs, signed comparison report and four package subjects, and successful installed Ubuntu/Mint recovery at [main@344d5557](https://github.com/CopyPasteUser/Ricebowl/commit/344d5557a749213dfdd83be2db4a5ba21e8b2624) ([Tests #44881618535](https://github.com/CopyPasteUser/Ricebowl/actions/runs/44881618535), [Native/Mint #44881618473](https://github.com/CopyPasteUser/Ricebowl/actions/runs/44881618473), [SG6 cross-runner #44881618480](https://github.com/CopyPasteUser/Ricebowl/actions/runs/44881618480), [report attestation #70471969](https://github.com/CopyPasteUser/Ricebowl/attestations/70471969), [four-deb attestation #70471973](https://github.com/CopyPasteUser/Ricebowl/attestations/70471973), [#417](https://github.com/CopyPasteUser/Ricebowl/issues/417)). Hosted-runner repeatability is **not** third-party machine/toolchain or physical Mint/ThinkPad certification.
 

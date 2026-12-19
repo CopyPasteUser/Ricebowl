@@ -124,7 +124,7 @@ windows. Keep visual comparisons rooted in real captures of a running session.
 Platform differences you cannot remove (labwc owns window management; GTK4 and
 browser client-side decorations keep their own look; Alt+Tab, titlebar gradients
 and re-fitting after a scale change are labwc 0.7 limits) are listed in
-`docs/xp-luna-daily-driver-roadmap.md` section 4.
+`../ROADMAP.md` section 4.
 
 ## 5. Apply and restore
 

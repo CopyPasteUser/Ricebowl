@@ -82,4 +82,4 @@ for the resource report.
 
 An opt-in ricePlate desktop **preview window** now exists within RiceBowl; it
 does not replace XFDesktop or reduce its idle memory yet. The separately gated
-takeover milestones are in [RICEPLATE_DESKTOP_ROADMAP.md](RICEPLATE_DESKTOP_ROADMAP.md).
+takeover milestones are in [ROADMAP.md](ROADMAP.md).

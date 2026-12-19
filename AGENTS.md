@@ -91,7 +91,7 @@ For concurrent work on the native DE, follow the [DE 1.0 integration contract](d
   interactions, keyboard navigation, responsiveness and recovery whenever
   affected. Keep visual comparisons rooted in real captures, not a mockup
   labeled as a running desktop.
-- Maintain the [Wayland DE roadmap](RICEBOWL_DE_ROADMAP.md) when completing or
+- Maintain the [roadmap](ROADMAP.md) when completing or
   changing these contracts. Keep README status truthful and concise.
 - A milestone is complete only when its stated tests and gates pass. Record
   physical-device checks that remain open; do not infer hardware success from CI.

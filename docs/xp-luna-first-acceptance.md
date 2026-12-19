@@ -144,7 +144,7 @@ results; every other row stays NOT RUN):
   them. Still open for P3-4: low-battery warning and locker relaunch.
 
 Stop criteria are the ones in §2. A FAIL becomes a small, focused package in
-[the roadmap](xp-luna-daily-driver-roadmap.md) with the commit that fixes it.
+[the roadmap](../ROADMAP.md) with the commit that fixes it.
 
 ## 3. What actually counts as acceptance
 

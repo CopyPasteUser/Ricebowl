@@ -24,7 +24,7 @@ have no exact-main receipt. They include the desktop pointer/grid work and
 > no recipe has been selected (`FIRST_LOGIN_RECIPE`, `default_luna_applies` in
 > `macrice/de/session.py`; a saved choice, even "classic", wins), so the
 > findings below that say Luna is unreachable on first run no longer apply.
-> The current plan and open list are in `docs/xp-luna-daily-driver-roadmap.md`.
+> The current plan and open list are in `../ROADMAP.md`.
 
 Cost scale: **S** ≤ 1 day, **M** 2–5 days, **L** > 1 week. Each estimate
 includes unit tests and a headless labwc smoke where the governance contract
@@ -34,7 +34,7 @@ needs one.
 
 The visible XP shell is far along. Start menu, taskbar, tray menus, desktop
 icons, Run, Turn Off/Log Off dialogs, balloons, lock colours and XP hotkeys
-all exist (LX0–LX10, `docs/xp-luna-feature-complete-plan.md`). The parts that
+all exist (LX0–LX10, `../ROADMAP.md`). The parts that
 make a laptop usable every day are mostly missing, or are left to tools the
 session neither starts nor depends on:
 

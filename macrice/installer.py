@@ -97,11 +97,7 @@ def _check_layout(source: Path) -> None:
         "RICEPACK_SPEC.md",
         "RICEWARE_FOUNDATIONS.md",
         "RICEWARE_MIGRATION_GUIDE.md",
-        "RICEPLATE_DESKTOP_ROADMAP.md",
-        "RICE_ECOSYSTEM_ROADMAP.md",
-        "RICEBOWL_DE_ROADMAP.md",
         "WAYLAND_SESSION.md",
-        "RICE_WINDOWS_ROADMAP.md",
         "macrice/preview.py",
         "macrice/thunar.py",
         "macrice/performance.py",
@@ -196,14 +192,12 @@ def _copy_bundle(source: Path, stage: Path) -> None:
     for folder in ("macrice", "components", "assets", "examples"):
         shutil.copytree(source / folder, stage / folder, ignore=ignore)
     for file in ("launcher.py", "README.md", "LICENSE", "ROADMAP.md", "RICE.md",
-                 "RICEHUB.md", "RICEBOWL.md", "RICE_ECOSYSTEM_ROADMAP.md",
-                 "RICEBOWL_DE_ROADMAP.md",
+                 "RICEHUB.md", "RICEBOWL.md",
                  "WAYLAND_SESSION.md",
-                 "RICE_WINDOWS_ROADMAP.md", "RICEWARE_FOUNDATIONS.md",
+                 "RICEWARE_FOUNDATIONS.md",
                  "RICEPACK_SPEC.md",
                  "RICEWARE_MIGRATION_GUIDE.md",
         "XFCE_RESOURCE_BOUNDARIES.md",
-        "RICEPLATE_DESKTOP_ROADMAP.md",
                  "CONTRIBUTORS.md"):
         shutil.copy2(source / file, stage / file)
     (stage / MANAGED_MARKER).write_text("Managed by MacRice XFCE\n", encoding="ascii")

@@ -15,7 +15,7 @@ Sprint 2**: turn all of them into finished, tested work, then run a full Big Sur
 
 ## 0. Read first, then obey
 1. AGENTS.md
-2. docs/macos-wayland-roadmap.md (rules §2, labwc limits §4, status log §8). The roadmap is
+2. ../ROADMAP.md (rules §2, labwc limits §4, status log §8). The roadmap is
    binding. Add a "Sprint 2" section with work packages S1..S10 below and a dated line in
    §8 per finished package.
 3. docs/de-integration-governance.md

@@ -189,8 +189,8 @@ It asserts actual dialog-region pixel differences and closes both surfaces by
 their real hit targets. Headless tests cannot certify physical keyboard
 handling, IME, DPI, file-manager integration or a final visual match to XP.
 
-See [Wayland progress](WAYLAND_PROGRESS.md),
-[the X11 Luna benchmark](XP_LUNA_ROADMAP.md) and
+See [Wayland progress](ROADMAP.md),
+[the X11 Luna benchmark](ROADMAP.md) and
 [the native CI workflow](.github/workflows/riceplate-native.yml).
 
 ## Refreshed Wayland screenshot evidence (13 November 2026, re-captured 28 November 2026)

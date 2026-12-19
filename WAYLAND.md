@@ -21,7 +21,7 @@ These features have **automated coverage**, including headless labwc and
 XWayland interaction tests. They have not all been signed off on a real laptop.
 
 [**View genuine Wayland screenshots**](screenshots/wayland/README.md) ·
-[Development progress](WAYLAND_PROGRESS.md) ·
+[Development progress](ROADMAP.md) ·
 [Engineering status](DESKTOP_ENVIRONMENT_STATUS.md)
 
 ## Inspect before switching
@@ -265,7 +265,7 @@ visible notification count. These apply only to RiceBowl's own Mako instance
 in a full Wayland login, without touching your XFCE notification preferences.
 
 - [Full hardware acceptance checklist](WAYLAND_SESSION.md#physical-acceptance-checklist-not-yet-signed-off)
-- [Release gates](RELEASE_1_0_GATES.md) · [Development roadmap](RICEBOWL_DE_ROADMAP.md)
+- [Release gates](RELEASE_1_0_GATES.md) · [Development roadmap](ROADMAP.md)
 
 **Real hardware or network settings can change state when you deliberately use
 controls inside a preview.** Only the inspection commands above are read-only.

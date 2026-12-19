@@ -3,7 +3,7 @@
 # pointer/keyboard gate. The card is an honest information card (full window
 # title, application icon, real state, window count for a group), NOT a live
 # thumbnail: the first block proves, on the labwc in use, that no per-window
-# capture protocol exists to build one on (see docs/xp-luna-daily-driver-roadmap.md).
+# capture protocol exists to build one on (see ROADMAP.md).
 #  * the labwc globals: wlr-foreign-toplevel-management yes; ext-foreign-toplevel-
 #    list, ext-image-copy-capture, ext-foreign-toplevel image capture source no;
 #  * hover (500 ms one-shot): full title (longer than the 18 character button

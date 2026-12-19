@@ -252,5 +252,5 @@ its separately verified safe handoff is accepted.
 
 **Release rule:** API contract 1.0 may be used for incremental implementation;
 app-wide RiceBowl 1.0, full Wine compatibility and all-rice migration remain
-separate, unverified release gates. See [the ecosystem roadmap](RICE_ECOSYSTEM_ROADMAP.md)
+separate, unverified release gates. See [the ecosystem roadmap](ROADMAP.md)
 and [backend reference](RICEWARE_FOUNDATIONS.md).

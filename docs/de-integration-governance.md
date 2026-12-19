@@ -9,7 +9,7 @@
 - `main` is the sole stable integration base; never merge directly from a
   stale checkout or override concurrent commits.
 - [AGENTS.md](../AGENTS.md) defines architectural/safety constraints;
-  [RICEBOWL_DE_ROADMAP.md](../RICEBOWL_DE_ROADMAP.md) defines functional targets;
+  [../ROADMAP.md](../ROADMAP.md) defines functional targets;
   [RELEASE_1_0_GATES.md](../RELEASE_1_0_GATES.md) defines release sign-off.
 - Each lane works on its own branch and submits a **draft PR**. GitHub PR
   descriptions/comments are asynchronous hand-offs, not proof of behavior.

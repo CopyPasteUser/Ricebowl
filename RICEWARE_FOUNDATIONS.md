@@ -105,10 +105,10 @@ API examples and per-rice acceptance gates.
 Before rerouting any existing UI: test adapters on the owner's Mint XFCE/X11
 hardware (audio, Wi-Fi, Bluetooth, brightness, power, real notifyd, XFDesktop,
 optional Wine), then migrate one renderer at a time with fallbacks. See
-[S0–S6 roadmap](RICE_ECOSYSTEM_ROADMAP.md). No new repository is required for
+[S0–S6 roadmap](ROADMAP.md). No new repository is required for
 these initial foundations.
 
-The [ricePlate desktop plan](RICEPLATE_DESKTOP_ROADMAP.md) tracks its preview
+The [ricePlate desktop plan](ROADMAP.md) tracks its preview
 canvas and the separately gated real-desktop owner transition. Preview layout
 preferences live in the user's XDG configuration, never inside the source
 checkout, and do not alter any XFCE system setting.

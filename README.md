@@ -10,7 +10,7 @@ One shell on top of [labwc](https://github.com/labwc/labwc). Each *rice* brings 
 taskbar or dock, Start menu, dialogs, cursors, wallpapers and settings.
 
 [Wayland guide](WAYLAND.md) · [XFCE/X11 guide](X11.md) ·
-[Roadmap](RICEBOWL_DE_ROADMAP.md) · [Releases](https://github.com/CopyPasteUser/Ricebowl/releases)
+[Roadmap](ROADMAP.md) · [Releases](https://github.com/CopyPasteUser/Ricebowl/releases)
 
 </div>
 
@@ -67,7 +67,6 @@ The [XFCE/X11 guide](X11.md) covers the older XFCE rices, which still work.
 ## More
 
 [Wayland screenshots](screenshots/wayland/README.md) ·
-[Win10 spec and handoff](docs/win10-spec-and-handoff.md) ·
 [Engineering status](DESKTOP_ENVIRONMENT_STATUS.md) ·
 [1.0 release gates](RELEASE_1_0_GATES.md) ·
 [Contributing](CONTRIBUTING.md) · [License](LICENSE)
