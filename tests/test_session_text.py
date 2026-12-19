@@ -52,6 +52,11 @@ NOT_UI = {
     "Region selection requires slurp in a Wayland session",
     "Region selection was cancelled or failed", "Wayland clipboard copy requires wl-copy",
     "Could not copy the screenshot to the Wayland clipboard",
+    # `ricebowl de drive-eject` stdout/stderr (the Meridian drive menu spawns it fire-and-forget and shows no text),
+    # the udisks ObjectManager method name, and the English fallback folder names that are
+    # only used as a path when XDG user-dirs does not name the folder.
+    "Invalid udisks2 block device path", "Removable drive is no longer available",
+    "GetManagedObjects", "Desktop", "Documents",
 }
 
 
