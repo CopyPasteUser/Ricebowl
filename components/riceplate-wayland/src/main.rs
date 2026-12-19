@@ -1239,7 +1239,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             );
             surface.set_anchor(Anchor::TOP | Anchor::LEFT);
             surface.set_size(widget.kind.size().0, widget.kind.size().1);
-            if widgets_hidden {
+            let parked = widgets_hidden || composition.disabled_widgets.contains(&widget.id);
+            if parked {
                 surface.set_margin(-10_000, 0, 0, -10_000);
             } else {
                 surface.set_margin(widget.y as i32, 0, 0, widget.x as i32);
@@ -1261,7 +1262,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 configured: false,
                 output: None,
                 bound_output: None,
-                placed: (!widgets_hidden).then_some((widget.x, widget.y)),
+                placed: (!parked).then_some((widget.x, widget.y)),
             });
         }
     }

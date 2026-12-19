@@ -166,7 +166,8 @@ def _properties(schema_version: int) -> dict[str, dict[str, Any]]:
         if schema_version >= 9:
             nodes.extend((
                 _object({**fields, "kind": {"enum": ["analog-clock", "digital-clock",
-                                                     "calendar", "vitals"]}}),
+                                                     "calendar", "vitals", "media",
+                                                     "weather"]}}),
                 _object({**fields, "kind": {"const": "text"}, "text": _label(22)}),
                 _object({**fields, "kind": {"const": "component"},
                          "ref": _identifier()}),

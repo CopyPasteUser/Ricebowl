@@ -5755,8 +5755,12 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             lambda: prefs.reset_positions(None, look),
             lambda _r: self._state("Widget positions reset")))
         note = "Drag a widget on the desktop to move it."
+        declared = prefs.recipe_widgets(look)
+        boxes = self._desktop_widget_choices(prefs, look, declared)
         if meridian_card is not None:
             self._meridian_row(meridian_card, "Show desktop widgets", switch, subtitle=note)
+            for caption, box in boxes:
+                self._meridian_row(meridian_card, caption, box)
             self._meridian_row(meridian_card, "Reset widget positions", reset)
         else:
             row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -5767,7 +5771,113 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self._text("Desktop widgets", css="ricespice-section")
             self.content.pack_start(row, False, False, 0)
             self._text(note, css="ricespice-note")
+            for _caption, box in boxes:
+                self.content.pack_start(box, False, False, 0)
             self.content.pack_start(reset, False, False, 0)
+        if any(kind == "weather" for _id, kind in declared):
+            self._weather_place_section(meridian_card)
+
+    WIDGET_KIND_NAMES = {
+        "analog-clock": "Analog clock", "digital-clock": "Digital clock",
+        "calendar": "Calendar", "vitals": "System vitals", "media": "Music",
+        "weather": "Weather", "clock": "Clock", "date": "Date", "system": "System",
+        "text": "Text", "network": "Network", "audio": "Audio", "battery": "Battery",
+        "bluetooth": "Bluetooth",
+    }
+
+    def _desktop_widget_choices(self, prefs, look, declared):
+        """One checkbox per widget of this look's recipe; unticked = switched off."""
+        if not declared:
+            return []
+        disabled = set(prefs.load_disabled(None, look))
+        kinds = [kind for _i, kind in declared]
+        boxes = []
+        checks = {}
+
+        def toggled(_check):
+            chosen = {i for i, c in checks.items() if not c.get_active()}
+            self._background(lambda: prefs.set_disabled(None, look, chosen),
+                             lambda _r: self._state("Desktop widgets saved"))
+
+        for widget_id, kind in declared:
+            name = self.WIDGET_KIND_NAMES.get(kind, kind.replace("-", " ").capitalize())
+            caption = _(name) + (f" ({widget_id})" if kinds.count(kind) > 1 else "")
+            check = self.Gtk.CheckButton(label=caption)
+            check.get_accessible().set_name(caption)
+            check.set_active(widget_id not in disabled)
+            checks[widget_id] = check
+            boxes.append((caption, check))
+        for check in checks.values():
+            check.connect("toggled", toggled)
+        return boxes
+
+    def _weather_place_section(self, meridian_card=None) -> None:
+        """Pick the weather widget's place (city search only when Search is pressed)."""
+        from . import weather
+        current = weather.load_config()
+        entry = self.Gtk.Entry()
+        entry.set_placeholder_text(_("City"))
+        entry.get_accessible().set_name(_("Weather place"))
+        search = self.Gtk.Button(label=_("Search"))
+        results = self.Gtk.ComboBoxText()
+        results.get_accessible().set_name(_("Search results"))
+        found: list[dict] = []
+        shown = _("Weather place") + ": " + (current["name"] if current else _("not set"))
+        place_label = self.Gtk.Label(label=shown, xalign=0.0)
+
+        def populated(items):
+            found[:] = items or []
+            results.remove_all()
+            for item in found:
+                results.append_text(item["label"])
+            if found:
+                results.set_active(0)
+                self._state("Pick a place and press Use this place")
+            else:
+                self._state("No places found (or search unavailable offline)")
+
+        def run_search(_widget):
+            query = entry.get_text()
+
+            def work():
+                try:
+                    return weather.search(query)
+                except (OSError, ValueError):
+                    return []
+
+            self._background(work, populated)
+
+        use = self.Gtk.Button(label=_("Use this place"))
+
+        def choose(_widget):
+            index = results.get_active()
+            if not 0 <= index < len(found):
+                return
+            item = found[index]
+
+            def saved(_r):
+                place_label.set_text(_("Weather place") + ": " + item["name"])
+                self._state("Weather place saved")
+
+            self._background(
+                lambda: weather.save_config(None, item["name"], item["lat"], item["lon"]), saved)
+
+        search.connect("clicked", run_search)
+        entry.connect("activate", run_search)
+        use.connect("clicked", choose)
+        box = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=6)
+        line = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        line.pack_start(entry, True, True, 0)
+        line.pack_start(search, False, False, 0)
+        for child in (place_label, line, results, use):
+            box.pack_start(child, False, False, 0)
+        if meridian_card is not None:
+            self._meridian_row(meridian_card, "Weather place", box,
+                               subtitle="Searching sends the city name to Open-Meteo.")
+        else:
+            self._text("Weather place", css="ricespice-section")
+            self._text("Searching sends the city name to Open-Meteo.", css="ricespice-note")
+            self.content.pack_start(box, False, False, 0)
 
     def _icon_theme_section(self, meridian_card=None) -> None:
         """Icon theme of this look's shell (menus, taskbar/dock, launchers)."""

@@ -398,6 +398,7 @@ pub fn compose_visible(
         .widgets
         .iter()
         .enumerate()
+        .filter(|(_, widget)| !composition.disabled_widgets.contains(&widget.id))
         .filter(|(_, widget)| {
             width > compact_max_width || !composition.compact_hide_widgets.contains(&widget.id)
         })
@@ -463,6 +464,7 @@ mod tests {
                 height: 84,
             },
             compact_hide_widgets: vec!["desk-system".into()],
+            disabled_widgets: Vec::new(),
         }
     }
 
