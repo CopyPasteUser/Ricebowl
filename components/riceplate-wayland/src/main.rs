@@ -574,6 +574,19 @@ fn layout_report(
 
 /// Resolve the installed RiceBowl CLI binary without depending on `/usr/lib/ricebowl-wayland/bin`
 /// being on `PATH` (in `.deb` installs `/usr/bin/ricebowl-wayland-app` is always on `PATH`).
+/// Rices whose shell offers Shut down / Restart need the power channel: the XP
+/// start menu, the Meridian menu bar and the Windows 10 start menu (which has
+/// no `menu.start` block, so it must be named here).
+fn wants_power_service(recipe: &PanelStyle) -> bool {
+    recipe
+        .menu
+        .as_ref()
+        .is_some_and(|menu| menu.start.is_some())
+        || recipe.has(Feature::MeridianMenubar)
+        || recipe.has(Feature::Win10StartMenu)
+        || recipe.has(Feature::Win10Taskbar)
+}
+
 fn ricebowl_cli_program() -> &'static str {
     for candidate in [
         "/usr/bin/ricebowl-wayland-app",
@@ -2152,13 +2165,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         });
     }
-    if app
-        .recipe
-        .menu
-        .as_ref()
-        .is_some_and(|menu| menu.start.is_some())
-        || app.recipe.has(Feature::MeridianMenubar)
-    {
+    if wants_power_service(&app.recipe) {
         let (sender, receiver) = channel::channel::<PowerEvent>();
         app.power_sender = Some(sender);
         event_loop
@@ -33458,6 +33465,16 @@ mod tests {
             Some(TrayHit::Item(8))
         );
         assert_eq!(&second[..4], &style.active.to_le_bytes());
+    }
+
+    #[test]
+    fn every_released_rice_gets_the_power_channel() {
+        // Regression: the Windows 10 recipe has no `menu.start`, so its Shut
+        // down / Restart always reported "Power service unavailable".
+        for name in ["win10", "meridian"] {
+            let style = recipe::load(name).unwrap();
+            assert!(wants_power_service(&style), "{name}");
+        }
     }
 
     #[test]
