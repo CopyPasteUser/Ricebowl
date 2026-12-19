@@ -58,3 +58,36 @@ def test_reset_keeps_hidden_and_validates_look(tmp_path):
     assert prefs.load(e, "luna") == {"hidden": True, "positions": {}}
     with pytest.raises(ValueError):
         prefs.set_hidden(e, "bogus", True)
+
+
+def test_disabled_widgets_round_trip_and_survive_other_edits(tmp_path, no_notify):
+    e = env(tmp_path)
+    assert prefs.load_disabled(e, "meridian") == []
+    prefs.set_disabled(e, "meridian", ["vitals", "calendar", "vitals", 7, "x"])
+    assert prefs.load_disabled(e, "meridian") == ["calendar", "vitals"]
+    prefs.set_hidden(e, "meridian", True)
+    prefs.reset_positions(e, "meridian")
+    assert prefs.load_disabled(e, "meridian") == ["calendar", "vitals"]
+    assert prefs.load_disabled(e, "win10") == []
+    prefs.set_disabled(e, "meridian", [])
+    assert "disabled" not in json.loads(prefs.config_path(e).read_text())["meridian"]
+    with pytest.raises(ValueError):
+        prefs.set_disabled(e, "bogus", ["clock"])
+
+
+def test_disabled_junk_is_ignored(tmp_path):
+    e = env(tmp_path)
+    path = prefs.config_path(e)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"version": 1, "luna": {"disabled": "vitals"},
+                                "win10": {"disabled": ["ok-id", 3, None]}}))
+    assert prefs.load_disabled(e, "luna") == []
+    assert prefs.load_disabled(e, "win10") == ["ok-id"]
+
+
+def test_recipe_widgets_lists_meridian_media_widget():
+    from macrice.de import recipes
+    with mock.patch.object(recipes, "selected_recipe", return_value="meridian"):
+        widgets = dict(prefs.recipe_widgets("meridian"))
+    assert widgets.get("music") == "media"
+    assert widgets.get("clock") == "analog-clock"

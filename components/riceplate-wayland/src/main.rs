@@ -123,6 +123,7 @@ mod touch_input;
 mod tray;
 mod ui_language;
 mod wallpaper_layer;
+mod widget_data;
 mod widget_prefs;
 mod win10_action_center;
 mod win10_lock;
@@ -205,6 +206,10 @@ enum StatusEvent {
     NightShift(night_shift::NightShift),
     /// M6 Control Center: active MPRIS metadata read (None = hide Now Playing).
     NowPlaying(Option<media_keys::NowPlaying>),
+    /// Desktop media widget: a `playerctl` read finished.
+    WidgetMedia(widget_data::MediaState),
+    /// Desktop weather widget: `ricebowl de weather-refresh` finished (true = ok).
+    WeatherFetched(bool),
     /// M6 Control Center: keyboard backlight slider write finished.
     KbdBacklightWritten(bool),
     /// M7 Notification Center drawer: real active + history notices from Mako/RicePop.
@@ -1239,7 +1244,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             );
             surface.set_anchor(Anchor::TOP | Anchor::LEFT);
             surface.set_size(widget.kind.size().0, widget.kind.size().1);
-            if widgets_hidden {
+            let parked = widgets_hidden || composition.disabled_widgets.contains(&widget.id);
+            if parked {
                 surface.set_margin(-10_000, 0, 0, -10_000);
             } else {
                 surface.set_margin(widget.y as i32, 0, 0, widget.x as i32);
@@ -1261,7 +1267,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 configured: false,
                 output: None,
                 bound_output: None,
-                placed: (!widgets_hidden).then_some((widget.x, widget.y)),
+                placed: (!parked).then_some((widget.x, widget.y)),
             });
         }
     }
@@ -1565,6 +1571,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         pressed_widget: None,
         widgets_hidden,
         widget_drag: None,
+        pressed_media: None,
+        live: widget_data::Live::default(),
         widget_origins,
         hovered_widget: None,
         focused_panel: None,
@@ -2035,6 +2043,17 @@ fn main() -> Result<(), Box<dyn Error>> {
                             app.apply_control_center_now_playing(np);
                             return;
                         }
+                        StatusEvent::WidgetMedia(state) => {
+                            app.live.media_arrived(state, Instant::now());
+                            app.redraw_widgets();
+                            return;
+                        }
+                        StatusEvent::WeatherFetched(ok) => {
+                            app.live.weather_busy = false;
+                            app.live.weather_failed = !ok;
+                            app.reload_weather();
+                            return;
+                        }
                         StatusEvent::KbdBacklightWritten(ok) => {
                             app.kbd_backlight_written(ok);
                             return;
@@ -2317,6 +2336,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .map(|(at, _)| at.saturating_duration_since(Instant::now())),
             app.auto_scheme_deadline
                 .map(|at| at.saturating_duration_since(Instant::now())),
+            app.live
+                .media_deadline(
+                    app.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Media)),
+                )
+                .map(|at| at.saturating_duration_since(Instant::now())),
         ]
         .into_iter()
         .flatten()
@@ -2336,6 +2360,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let portal = app.portal_scheme;
             app.apply_meridian_scheme(portal, &qh);
         }
+        app.tick_widget_data();
         app.tick_window_previews(&qh);
         app.dock_slide_tick(&qh);
         app.dock_remove_fade_tick(&qh);
@@ -2576,7 +2601,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
             app.recipe.hide_battery = hide;
             app.request_redraw(&qh);
-            app.redraw_widgets();
+            app.reload_weather();
+            app.live.media_next = None; // also re-read the player on the minute
         }
         let today = Local::now().date_naive();
         if app.calendar_state.today != today {
@@ -3438,6 +3464,9 @@ struct RicePlate {
     pressed_widget: Option<usize>,
     widgets_hidden: bool,
     widget_drag: Option<WidgetDrag>,
+    /// Media widget button held since the press (cleared when it becomes a drag).
+    pressed_media: Option<(usize, desktop_widgets::MediaButton)>,
+    live: widget_data::Live,
     widget_origins: Vec<(u32, u32)>,
     hovered_widget: Option<usize>,
     focused_panel: Option<wl_surface::WlSurface>,
@@ -10935,6 +10964,9 @@ impl RicePlate {
                 }
                 self.reflow_icons();
             }
+            // The weather cache may have just been written; media re-reads.
+            self.live.media_next = None;
+            self.reload_weather();
             for index in 0..self.file_layers.len() {
                 self.redraw_file_icon(index);
             }
@@ -13687,6 +13719,25 @@ impl RicePlate {
                         recipe::DesktopWidgetKind::Vitals => {
                             ui_language::tf("Battery: {}", &[&self.power.label()])
                         }
+                        recipe::DesktopWidgetKind::Media => match &self.live.media {
+                            widget_data::MediaState::Active(now) => {
+                                format!("{} {}", now.title, now.artist).trim().to_owned()
+                            }
+                            _ => ui_language::t("Nothing playing").to_owned(),
+                        },
+                        recipe::DesktopWidgetKind::Weather => match &self.live.weather {
+                            widget_data::WeatherView::Fresh(r)
+                            | widget_data::WeatherView::Offline { reading: r, .. } => format!(
+                                "{} {}",
+                                r.name,
+                                desktop_widgets::temperature_text(r.temp, r.fahrenheit)
+                            ),
+                            widget_data::WeatherView::Unconfigured => {
+                                ui_language::t("Weather off \u{2014} set a place in Settings")
+                                    .to_owned()
+                            }
+                            _ => ui_language::t("Weather unavailable \u{2014} offline").to_owned(),
+                        },
                         recipe::DesktopWidgetKind::Action(action) => {
                             format!(
                                 "{}, {}",
@@ -17585,6 +17636,20 @@ impl RicePlate {
         layer.surface.commit();
     }
 
+    fn widget_is_media(&self, index: usize) -> bool {
+        self.widget_layers
+            .get(index)
+            .filter(|layer| layer.placed.is_some())
+            .and_then(|layer| {
+                self.recipe
+                    .composition
+                    .as_ref()?
+                    .widgets
+                    .get(layer.recipe_index)
+            })
+            .is_some_and(|widget| matches!(widget.kind, recipe::DesktopWidgetKind::Media))
+    }
+
     fn widget_action(&self, index: usize) -> Option<&str> {
         let layer = self.widget_layers.get(index)?;
         layer.placed?;
@@ -17684,7 +17749,9 @@ impl RicePlate {
             recipe::DesktopWidgetKind::AnalogClock
             | recipe::DesktopWidgetKind::DigitalClock
             | recipe::DesktopWidgetKind::Calendar
-            | recipe::DesktopWidgetKind::Vitals => ("", Vec::new()),
+            | recipe::DesktopWidgetKind::Vitals
+            | recipe::DesktopWidgetKind::Media
+            | recipe::DesktopWidgetKind::Weather => ("", Vec::new()),
         };
         let kind = widget.kind.clone();
         let sample = matches!(
@@ -17752,6 +17819,18 @@ impl RicePlate {
             (recipe::DesktopWidgetKind::Vitals, Some(s)) => {
                 desktop_widgets::paint_vitals(canvas, (width, height), s, &self.recipe)
             }
+            (recipe::DesktopWidgetKind::Media, _) => desktop_widgets::paint_media(
+                canvas,
+                (width, height),
+                &self.live.media,
+                &self.recipe,
+            ),
+            (recipe::DesktopWidgetKind::Weather, _) => desktop_widgets::paint_weather(
+                canvas,
+                (width, height),
+                &self.live.weather,
+                &self.recipe,
+            ),
             _ => paint_desktop_widget(
                 canvas,
                 title,
@@ -17830,6 +17909,105 @@ impl RicePlate {
         for index in 0..self.widget_layers.len() {
             self.redraw_widget(index);
         }
+    }
+
+    /// Whether a shown (not hidden, not switched off) widget matches `pick`.
+    fn widget_visible(&self, pick: impl Fn(&recipe::DesktopWidgetKind) -> bool) -> bool {
+        let Some(composition) = self.recipe.composition.as_ref() else {
+            return false;
+        };
+        self.widget_layers.iter().any(|layer| {
+            layer.placed.is_some()
+                && composition
+                    .widgets
+                    .get(layer.recipe_index)
+                    .is_some_and(|widget| pick(&widget.kind))
+        })
+    }
+
+    /// Re-read the weather cache, ask for a fetch when it is due, repaint.
+    fn reload_weather(&mut self) {
+        let wanted = self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Weather));
+        if wanted {
+            self.live.weather = widget_data::load_weather(self.live.weather_failed);
+            self.spawn_weather_fetch_if_due();
+        }
+        self.redraw_widgets();
+    }
+
+    fn spawn_weather_fetch_if_due(&mut self) {
+        let wanted = self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Weather));
+        let now = Instant::now();
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        if !self.live.weather_spawn_due(wanted, now) {
+            return;
+        }
+        self.live.weather_busy = true;
+        self.live.weather_spawned = Some(now);
+        std::thread::spawn(move || {
+            // The Python side owns the network; it pings `refresh` when done.
+            let ok = Command::new(ricebowl_cli_program())
+                .args(["de", "weather-refresh"])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success());
+            let _ = sender.send(StatusEvent::WeatherFetched(ok));
+        });
+    }
+
+    /// One worker read of the media player; never while no media widget shows.
+    fn read_media_widget(&mut self) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        self.live.media_busy = true;
+        std::thread::spawn(move || {
+            let _ = sender.send(StatusEvent::WidgetMedia(widget_data::MediaState::from(
+                media_keys::probe_now_playing(),
+            )));
+        });
+    }
+
+    fn tick_widget_data(&mut self) {
+        let media = self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Media));
+        if self.live.media_due(media, Instant::now()) {
+            self.read_media_widget();
+        }
+        // A weather widget that just became visible (start-up, re-enabled,
+        // another output) loads its cache once; the minute tick keeps it fresh.
+        let weather = self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Weather));
+        if weather && !self.live.weather_loaded {
+            self.live.weather_loaded = true;
+            self.reload_weather();
+        } else if !weather {
+            self.live.weather_loaded = false;
+        }
+    }
+
+    /// A transport button of the media widget was clicked: run it, then read back.
+    fn media_widget_button(&mut self, button: desktop_widgets::MediaButton) {
+        if !self.live.media.actionable() {
+            return;
+        }
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        let key = match button {
+            desktop_widgets::MediaButton::Previous => media_keys::Key::Previous,
+            desktop_widgets::MediaButton::PlayPause => media_keys::Key::PlayPause,
+            desktop_widgets::MediaButton::Next => media_keys::Key::Next,
+        };
+        self.live.media_busy = true;
+        std::thread::spawn(move || {
+            let _ = media_keys::run(key);
+            let _ = sender.send(StatusEvent::WidgetMedia(widget_data::MediaState::from(
+                media_keys::probe_now_playing(),
+            )));
+        });
     }
 
     /// Allocate the buffer pool for a native menu at its settled size,
@@ -31837,6 +32015,13 @@ impl RicePlate {
                             .widget_action(index)
                             .filter(|action| inside && self.desktop_action_enabled(action))
                             .map(|_| index);
+                        self.pressed_media = self
+                            .widget_is_media(index)
+                            .then(|| {
+                                desktop_widgets::media_button_at(event.position.0, event.position.1)
+                            })
+                            .flatten()
+                            .map(|button| (index, button));
                     }
                     PointerEventKind::Release {
                         button: BTN_LEFT, ..
@@ -31844,9 +32029,24 @@ impl RicePlate {
                         if let Some(drag) = self.widget_drag.take() {
                             if drag.moved {
                                 self.pressed_widget = None;
+                                self.pressed_media = None;
                                 self.drop_widget(drag.index);
                                 continue;
                             }
+                        }
+                        // A click, not a drag: the same button must be under the
+                        // pointer as at the press.
+                        if let Some((pressed, button)) = self.pressed_media.take() {
+                            if pressed == index
+                                && inside
+                                && desktop_widgets::media_button_at(
+                                    event.position.0,
+                                    event.position.1,
+                                ) == Some(button)
+                            {
+                                self.media_widget_button(button);
+                            }
+                            continue;
                         }
                         if self.pressed_widget.take() == Some(index) && inside {
                             if let Some(action) = self.widget_action(index).map(str::to_owned) {

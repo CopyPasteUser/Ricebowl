@@ -291,7 +291,8 @@
     "widgets": [
       {"id": "clock", "kind": "analog-clock", "x": 24, "y": 44},
       {"id": "calendar", "kind": "calendar", "x": 200, "y": 44},
-      {"id": "vitals", "kind": "vitals", "x": 24, "y": 244}
+      {"id": "vitals", "kind": "vitals", "x": 24, "y": 244},
+      {"id": "music", "kind": "media", "x": 24, "y": 352}
     ],
     "window_region": {
       "x": 34,

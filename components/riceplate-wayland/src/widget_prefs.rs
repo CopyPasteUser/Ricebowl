@@ -16,6 +16,8 @@ const MAX_POSITION: u32 = 16_384;
 pub struct Prefs {
     pub hidden: bool,
     pub positions: HashMap<String, (u32, u32)>,
+    /// Widget ids the owner switched off (not shown, no space reserved).
+    pub disabled: Vec<String>,
 }
 
 pub fn path() -> Option<PathBuf> {
@@ -59,7 +61,23 @@ pub fn load_from(path: &Path, look: &str) -> Prefs {
                 .collect()
         })
         .unwrap_or_default();
-    Prefs { hidden, positions }
+    let disabled = entry
+        .get("disabled")
+        .and_then(serde_json::Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(serde_json::Value::as_str)
+                .filter(|id| (2..=24).contains(&id.len()))
+                .take(16)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    Prefs {
+        hidden,
+        positions,
+        disabled,
+    }
 }
 
 pub fn load(look: &str) -> Prefs {
@@ -120,6 +138,7 @@ pub fn apply(recipe: &mut PanelStyle, prefs: &Prefs) -> bool {
                 (widget.x, widget.y) = (x, y);
             }
         }
+        composition.disabled_widgets.clone_from(&prefs.disabled);
     }
     prefs.hidden
 }
@@ -145,6 +164,28 @@ mod tests {
         assert!(prefs.positions.is_empty());
         std::fs::write(&file, "nope").unwrap();
         assert_eq!(load_from(&file, "meridian"), Prefs::default());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn disabled_list_is_parsed_bounded_and_ignores_junk() {
+        let dir = std::env::temp_dir().join(format!("rp-widgets-dis-{}", std::process::id()));
+        let file = dir.join("desktop-widgets.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            &file,
+            r#"{"version":1,"meridian":{"disabled":["vitals",7,"x","calendar"]},"win10":{"disabled":"vitals"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            load_from(&file, "meridian").disabled,
+            vec!["vitals".to_owned(), "calendar".to_owned()]
+        );
+        assert!(load_from(&file, "win10").disabled.is_empty());
+        // Saving a position keeps the disabled list.
+        save_position_to(&file, "meridian", "clock", (1, 2)).unwrap();
+        assert_eq!(load_from(&file, "meridian").disabled.len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

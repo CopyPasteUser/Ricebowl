@@ -1,9 +1,9 @@
 """Per-look desktop widget preferences (shown/hidden, saved positions).
 
 File: ``$XDG_CONFIG_HOME/ricebowl/desktop-widgets.json`` (fallback
-``~/.config``), ``{"version":1,"<look>":{"hidden":bool,"positions":{id:[x,y]}}}``.
-The native shell owns positions; Settings only toggles ``hidden`` and resets
-``positions``. Malformed files are ignored.
+``~/.config``), ``{"version":1,"<look>":{"hidden":bool,"disabled":[id,...],"positions":{id:[x,y]}}}``.
+The native shell owns positions; Settings toggles ``hidden``, switches single
+widgets off (``disabled``) and resets ``positions``. Malformed files are ignored.
 """
 
 from __future__ import annotations
@@ -80,3 +80,45 @@ def reset_positions(env: dict | None, look: str, notify: bool = True) -> None:
         _write(env, looks)
     if notify:
         notify_shell()
+
+
+MAX_DISABLED = 16
+
+
+def load_disabled(env: dict | None, look: str) -> list[str]:
+    """Widget ids the owner switched off for ``look`` (junk entries dropped)."""
+    raw = _read(env).get(look, {}).get("disabled")
+    if not isinstance(raw, list):
+        return []
+    return [i for i in raw if isinstance(i, str) and 2 <= len(i) <= 24][:MAX_DISABLED]
+
+
+def set_disabled(env: dict | None, look: str, ids, notify: bool = True) -> None:
+    """Replace the list of switched-off widgets of ``look``."""
+    _check(look)
+    clean = sorted({i for i in ids if isinstance(i, str) and 2 <= len(i) <= 24})[:MAX_DISABLED]
+    looks = _read(env)
+    entry = looks.setdefault(look, {})
+    if clean:
+        entry["disabled"] = clean
+    else:
+        entry.pop("disabled", None)
+    _write(env, looks)
+    if notify:
+        notify_shell()
+
+
+def recipe_widgets(look: str) -> list[tuple[str, str]]:
+    """``(id, kind)`` of the widgets the look's recipe declares (may be empty)."""
+    from . import recipes
+    try:
+        token = recipes.selected_recipe()
+        if token is None and look in recipes.SHIPPED_PRESETS:
+            token = look
+        recipe = recipes.load(token) if token else None
+    except Exception:  # noqa: BLE001 - settings must open even with a broken recipe
+        return []
+    composition = getattr(recipe, "composition", None)
+    if composition is None:
+        return []
+    return [(w.widget_id, w.kind) for w in composition.widgets]

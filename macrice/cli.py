@@ -85,7 +85,7 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
     de.add_argument("--event", metavar="NAME",
                     help="de sound: play this system sound (login, logout, error, notification, "
                          "empty-trash, device-in, device-out) if the running rice has sounds on")
@@ -1193,6 +1193,9 @@ def main(argv: list[str] | None = None) -> int:
                 return app_uninstall.launch(Path(args.desktop_file))
             if args.desktop_file is not None:
                 raise ValueError("--desktop-file only applies to de app-uninstall")
+            if args.action == "weather-refresh":
+                from .de import weather
+                return weather.refresh()
             if args.action != "desktop-icon" and args.item is not None:
                 raise ValueError("--item only applies to de desktop-icon")
             if args.action == "screenshot-preview":

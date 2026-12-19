@@ -485,6 +485,10 @@ pub enum DesktopWidgetKind {
     DigitalClock,
     Calendar,
     Vitals,
+    /// MPRIS title/artist with previous / play-pause / next.
+    Media,
+    /// Open-Meteo current conditions, fetched by `ricebowl de weather-refresh`.
+    Weather,
 }
 
 impl DesktopWidgetKind {
@@ -493,6 +497,8 @@ impl DesktopWidgetKind {
         match self {
             Self::AnalogClock => (160, 160),
             Self::Calendar => (200, 184),
+            Self::Media => (260, 96),
+            Self::Weather => (200, 96),
             _ => (DESKTOP_WIDGET_WIDTH, DESKTOP_WIDGET_HEIGHT),
         }
     }
@@ -522,6 +528,8 @@ pub struct DesktopComposition {
     pub widgets: Vec<DesktopWidget>,
     pub window_region: WindowRegion,
     pub compact_hide_widgets: Vec<String>,
+    /// Widgets the owner switched off in Settings (never from the recipe).
+    pub disabled_widgets: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -1266,6 +1274,8 @@ fn validate_composition(
             ("digital-clock", None, None) if version >= 9 => DesktopWidgetKind::DigitalClock,
             ("calendar", None, None) if version >= 9 => DesktopWidgetKind::Calendar,
             ("vitals", None, None) if version >= 9 => DesktopWidgetKind::Vitals,
+            ("media", None, None) if version >= 9 => DesktopWidgetKind::Media,
+            ("weather", None, None) if version >= 9 => DesktopWidgetKind::Weather,
             ("text", None, Some(value)) if version >= 9 && safe_label(&value, 22) => {
                 DesktopWidgetKind::Text(value)
             }
@@ -1321,6 +1331,7 @@ fn validate_composition(
             height: region.height,
         },
         compact_hide_widgets: input.compact_hide_widgets,
+        disabled_widgets: Vec::new(),
     })
 }
 

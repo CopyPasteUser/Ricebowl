@@ -41,7 +41,8 @@ MAX_DESKTOP_WIDGETS = 4
 MAX_COMPONENT_DEFINITIONS = 8
 COMPONENT_STATUS_BINDINGS = frozenset(("clock", "network", "audio", "battery", "bluetooth"))
 DESKTOP_WIDGET_KINDS = frozenset(("clock", "date", "system", "text",
-                                  "analog-clock", "digital-clock", "calendar", "vitals"))
+                                  "analog-clock", "digital-clock", "calendar", "vitals",
+                                  "media", "weather"))
 DESKTOP_WIDGET_WIDTH = 200
 DESKTOP_WIDGET_HEIGHT = 96
 ICON_WIDTH = 104

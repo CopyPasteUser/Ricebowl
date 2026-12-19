@@ -11,6 +11,7 @@ use crate::power::PowerStatus;
 use crate::raster::paint_factor;
 use crate::recipe::PanelStyle;
 use crate::ui_language::{self, t};
+use crate::widget_data::{self, Glyph, MediaState, WeatherView};
 use crate::{draw_rice_text, rice_text_width};
 use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike};
 
@@ -171,6 +172,50 @@ impl Pix<'_> {
         );
     }
 
+    /// A filled convex polygon (any winding), anti-aliased.
+    fn polygon(&mut self, points: &[(f32, f32)], color: u32) {
+        let n = points.len();
+        if n < 3 {
+            return;
+        }
+        let area: f32 = (0..n)
+            .map(|i| {
+                let (a, b) = (points[i], points[(i + 1) % n]);
+                a.0 * b.1 - b.0 * a.1
+            })
+            .sum();
+        let sign = if area >= 0.0 { 1.0 } else { -1.0 };
+        let edges: Vec<((f32, f32), (f32, f32))> = (0..n)
+            .map(|i| {
+                let (a, b) = (points[i], points[(i + 1) % n]);
+                let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+                let len = (dx * dx + dy * dy).sqrt().max(1e-6);
+                // Outward normal for the polygon's winding.
+                (a, (sign * dy / len, -sign * dx / len))
+            })
+            .collect();
+        let bounds = points
+            .iter()
+            .fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, p| {
+                (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1))
+            });
+        self.fill(
+            (
+                bounds.0 - 1.0,
+                bounds.1 - 1.0,
+                bounds.2 + 1.0,
+                bounds.3 + 1.0,
+            ),
+            color,
+            |x, y| {
+                edges
+                    .iter()
+                    .map(|(a, nrm)| (x - a.0) * nrm.0 + (y - a.1) * nrm.1)
+                    .fold(f32::MIN, f32::max)
+            },
+        );
+    }
+
     /// A line with round caps from (ax, ay) to (bx, by).
     fn stroke(&mut self, (ax, ay): (f32, f32), (bx, by): (f32, f32), width: f32, color: u32) {
         let r = width / 2.0;
@@ -289,20 +334,21 @@ pub fn paint_analog(canvas: &mut [u8], size: (u32, u32), sample: &Sample, style:
     p.disc(cx, cy, 1.6, colors.face);
 }
 
-pub fn paint_digital(
+/// Text drawn `zoom` times larger (the card's own colours, unlike the lock
+/// screen's white large text): painted into a scratch strip, then blended in.
+#[allow(clippy::too_many_arguments)]
+fn zoomed(
     canvas: &mut [u8],
     size: (u32, u32),
-    sample: &Sample,
-    clock: &str,
+    x_left: u32,
+    y_top: u32,
+    value: &str,
+    color: u32,
     style: &PanelStyle,
+    zoom: u32,
 ) {
-    let colors = palette(style);
-    card(canvas, size, &colors);
-    let zoom = 3;
     let line = crate::win10_lock::LINE;
-    let (tw, th) = ((rice_text_width(clock, style) + 4) * zoom, line * zoom);
-    // Paint the time zoomed into a scratch strip, then copy it in (the
-    // card's own colours, unlike the lock screen's white large text).
+    let (tw, th) = ((rice_text_width(value, style) + 4) * zoom, line * zoom);
     let k = paint_factor();
     let (pw, ph) = (
         (tw as f32 * k).ceil() as usize,
@@ -310,11 +356,11 @@ pub fn paint_digital(
     );
     let mut part = vec![0u8; pw * ph * 4];
     crate::raster::with_paint_zoom(zoom, || {
-        draw_rice_text(&mut part, tw / zoom, line, 0, 2, clock, colors.text, style);
+        draw_rice_text(&mut part, tw / zoom, line, 0, 2, value, color, style);
     });
     let mut p = pix(canvas, size);
-    let x0 = ((size.0.saturating_sub(tw) / 2) as f32 * k) as usize;
-    let y0 = (10.0 * k) as usize;
+    let x0 = (x_left as f32 * k) as usize;
+    let y0 = (y_top as f32 * k) as usize;
     for y in 0..ph {
         for x in 0..pw {
             let at = (y * pw + x) * 4;
@@ -328,6 +374,29 @@ pub fn paint_digital(
             }
         }
     }
+}
+
+pub fn paint_digital(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    sample: &Sample,
+    clock: &str,
+    style: &PanelStyle,
+) {
+    let colors = palette(style);
+    card(canvas, size, &colors);
+    let zoom = 3;
+    let tw = (rice_text_width(clock, style) + 4) * zoom;
+    zoomed(
+        canvas,
+        size,
+        size.0.saturating_sub(tw) / 2,
+        10,
+        clock,
+        colors.text,
+        style,
+        zoom,
+    );
     let date = ui_language::session().long_date(sample.now.date_naive());
     let year = sample.now.format("%Y").to_string();
     let date = date.trim_end_matches(&year).trim_end_matches([' ', ',']);
@@ -468,6 +537,304 @@ pub fn paint_vitals(canvas: &mut [u8], size: (u32, u32), sample: &Sample, style:
     }
 }
 
+/// Shorten `value` with "..." so it fits `max_width`.
+fn fit(value: &str, max_width: u32, style: &PanelStyle) -> String {
+    if rice_text_width(value, style) <= max_width {
+        return value.to_owned();
+    }
+    let mut out = String::new();
+    for ch in value.chars() {
+        let candidate = format!("{out}{ch}...");
+        if rice_text_width(&candidate, style) > max_width {
+            break;
+        }
+        out.push(ch);
+    }
+    format!("{}...", out.trim_end())
+}
+
+/// Greedy word wrap into at most `max_lines` lines of `max_width`.
+fn wrap(value: &str, max_width: u32, max_lines: usize, style: &PanelStyle) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut current = String::new();
+    for word in value.split_whitespace() {
+        let joined = if current.is_empty() {
+            word.to_owned()
+        } else {
+            format!("{current} {word}")
+        };
+        if current.is_empty() || rice_text_width(&joined, style) <= max_width {
+            current = joined;
+        } else {
+            lines.push(std::mem::replace(&mut current, word.to_owned()));
+        }
+    }
+    if !current.is_empty() {
+        lines.push(current);
+    }
+    if lines.len() > max_lines {
+        lines.truncate(max_lines);
+        let last = lines.pop().unwrap_or_default();
+        lines.push(fit(&format!("{last} ..."), max_width, style));
+    }
+    lines
+        .into_iter()
+        .map(|l| fit(&l, max_width, style))
+        .collect()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaButton {
+    Previous,
+    PlayPause,
+    Next,
+}
+
+/// Button centres inside the 260x96 media card; each hits a 40x32 box.
+const MEDIA_BUTTONS: [(MediaButton, f32); 3] = [
+    (MediaButton::Previous, 86.0),
+    (MediaButton::PlayPause, 130.0),
+    (MediaButton::Next, 174.0),
+];
+const MEDIA_BUTTON_Y: f32 = 71.0;
+
+/// The transport button under a point in the widget's own logical pixels.
+pub fn media_button_at(x: f64, y: f64) -> Option<MediaButton> {
+    MEDIA_BUTTONS.iter().find_map(|&(button, cx)| {
+        ((x - f64::from(cx)).abs() <= 20.0 && (y - f64::from(MEDIA_BUTTON_Y)).abs() <= 16.0)
+            .then_some(button)
+    })
+}
+
+pub fn paint_media(canvas: &mut [u8], size: (u32, u32), state: &MediaState, style: &PanelStyle) {
+    let colors = palette(style);
+    card(canvas, size, &colors);
+    let inner = size.0.saturating_sub(32);
+    let (title, subtitle) = match state {
+        MediaState::Active(now) => (
+            fit(&now.title, inner, style),
+            fit(&now.artist, inner, style),
+        ),
+        MediaState::Unknown => (t("Loading...").to_owned(), String::new()),
+        MediaState::Idle => (t("Nothing playing").to_owned(), String::new()),
+        MediaState::Missing => (
+            t("Nothing playing").to_owned(),
+            fit(t("playerctl not installed"), inner, style),
+        ),
+    };
+    text(canvas, size, 16, 12, &title, colors.text, style);
+    text(canvas, size, 16, 32, &subtitle, colors.dim, style);
+    let on = state.actionable();
+    let playing = matches!(
+        state,
+        MediaState::Active(now) if now.status == crate::media_keys::Playback::Playing
+    );
+    let ink = if on { colors.text } else { colors.track };
+    let mut p = pix(canvas, size);
+    for (button, cx) in MEDIA_BUTTONS {
+        let cy = MEDIA_BUTTON_Y;
+        match button {
+            MediaButton::Previous => {
+                p.round_rect((cx - 9.0, cy - 7.0, 2.5, 14.0), 1.0, ink);
+                p.polygon(
+                    &[(cx + 8.0, cy - 7.0), (cx + 8.0, cy + 7.0), (cx - 5.0, cy)],
+                    ink,
+                );
+            }
+            MediaButton::Next => {
+                p.round_rect((cx + 6.5, cy - 7.0, 2.5, 14.0), 1.0, ink);
+                p.polygon(
+                    &[(cx - 8.0, cy - 7.0), (cx - 8.0, cy + 7.0), (cx + 5.0, cy)],
+                    ink,
+                );
+            }
+            MediaButton::PlayPause => {
+                p.disc(cx, cy, 15.0, if on { colors.accent } else { colors.track });
+                let glyph = if on { 0xffff_ffff } else { colors.dim };
+                if playing {
+                    p.round_rect((cx - 6.0, cy - 7.0, 4.0, 14.0), 1.0, glyph);
+                    p.round_rect((cx + 2.0, cy - 7.0, 4.0, 14.0), 1.0, glyph);
+                } else {
+                    p.polygon(
+                        &[(cx - 4.5, cy - 8.0), (cx - 4.5, cy + 8.0), (cx + 8.0, cy)],
+                        glyph,
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn cloud(p: &mut Pix, (cx, cy): (f32, f32), scale: f32, color: u32) {
+    p.round_rect(
+        (
+            cx - 17.0 * scale,
+            cy - 2.0 * scale,
+            34.0 * scale,
+            13.0 * scale,
+        ),
+        6.5 * scale,
+        color,
+    );
+    p.disc(cx - 5.0 * scale, cy - 3.0 * scale, 9.0 * scale, color);
+    p.disc(cx + 6.0 * scale, cy - 1.0 * scale, 7.0 * scale, color);
+}
+
+/// Simple original weather symbols centred on `(cx, cy)`, about 44 px wide.
+fn paint_glyph(p: &mut Pix, glyph: Glyph, (cx, cy): (f32, f32), colors: &Palette) {
+    const SUN: u32 = 0xffff_b300;
+    let rain = 0xff4a_90e2;
+    let cloud_color = if colors.text == 0xffff_ffff {
+        0xffc7_c7cc
+    } else {
+        0xff8e_9aab
+    };
+    match glyph {
+        Glyph::Sun => {
+            p.disc(cx, cy, 10.0, SUN);
+            for ray in 0..8 {
+                let a = ray as f32 * std::f32::consts::TAU / 8.0;
+                let (s, c) = a.sin_cos();
+                p.stroke(
+                    (cx + s * 14.0, cy - c * 14.0),
+                    (cx + s * 19.0, cy - c * 19.0),
+                    2.5,
+                    SUN,
+                );
+            }
+        }
+        Glyph::PartlyCloudy => {
+            p.disc(cx - 8.0, cy - 8.0, 8.0, SUN);
+            for ray in 0..5 {
+                let a = -0.4 * std::f32::consts::PI + ray as f32 * std::f32::consts::PI * 0.3;
+                let (s, c) = a.sin_cos();
+                p.stroke(
+                    (cx - 8.0 + s * 11.0, cy - 8.0 - c * 11.0),
+                    (cx - 8.0 + s * 15.0, cy - 8.0 - c * 15.0),
+                    2.2,
+                    SUN,
+                );
+            }
+            cloud(p, (cx + 3.0, cy + 4.0), 0.9, cloud_color);
+        }
+        Glyph::Cloud => cloud(p, (cx, cy), 1.15, cloud_color),
+        Glyph::Fog => {
+            for (i, half) in [16.0f32, 12.0, 16.0].into_iter().enumerate() {
+                let y = cy - 8.0 + i as f32 * 8.0;
+                p.stroke((cx - half, y), (cx + half, y), 3.0, cloud_color);
+            }
+        }
+        Glyph::Rain => {
+            cloud(p, (cx, cy - 6.0), 1.0, cloud_color);
+            for i in 0..3 {
+                let x = cx - 9.0 + i as f32 * 9.0;
+                p.stroke((x + 2.0, cy + 8.0), (x - 1.0, cy + 15.0), 2.2, rain);
+            }
+        }
+        Glyph::Snow => {
+            cloud(p, (cx, cy - 6.0), 1.0, cloud_color);
+            for (i, dy) in [11.0f32, 15.0, 11.0].into_iter().enumerate() {
+                p.disc(cx - 9.0 + i as f32 * 9.0, cy + dy, 2.1, 0xffff_ffff);
+            }
+        }
+        Glyph::Thunder => {
+            cloud(p, (cx, cy - 6.0), 1.0, cloud_color);
+            p.polygon(
+                &[
+                    (cx + 2.0, cy + 3.0),
+                    (cx - 6.0, cy + 14.0),
+                    (cx - 1.0, cy + 14.0),
+                ],
+                SUN,
+            );
+            p.polygon(
+                &[
+                    (cx - 3.0, cy + 10.0),
+                    (cx + 6.0, cy + 10.0),
+                    (cx - 4.0, cy + 21.0),
+                ],
+                SUN,
+            );
+        }
+    }
+}
+
+pub fn temperature_text(temp: f32, fahrenheit: bool) -> String {
+    format!(
+        "{}\u{b0}{}",
+        temp.round() as i32,
+        if fahrenheit { "F" } else { "C" }
+    )
+}
+
+pub fn paint_weather(canvas: &mut [u8], size: (u32, u32), view: &WeatherView, style: &PanelStyle) {
+    let colors = palette(style);
+    card(canvas, size, &colors);
+    let message = |canvas: &mut [u8], value: &str, dim: bool| {
+        for (i, line) in wrap(value, size.0.saturating_sub(32), 3, style)
+            .iter()
+            .enumerate()
+        {
+            let color = if dim { colors.dim } else { colors.text };
+            text(canvas, size, 16, 14 + i as u32 * 22, line, color, style);
+        }
+    };
+    let reading = match view {
+        WeatherView::Unconfigured => {
+            return message(
+                canvas,
+                t("Weather off \u{2014} set a place in Settings"),
+                false,
+            );
+        }
+        WeatherView::Loading => return message(canvas, t("Loading..."), true),
+        WeatherView::Unavailable => {
+            return message(canvas, t("Weather unavailable \u{2014} offline"), true);
+        }
+        WeatherView::Fresh(reading) => reading,
+        WeatherView::Offline { reading, .. } => reading,
+    };
+    let glyph = widget_data::glyph_for_code(reading.code);
+    paint_glyph(&mut pix(canvas, size), glyph, (40.0, 40.0), &colors);
+    let stale = matches!(view, WeatherView::Offline { .. });
+    let temp = temperature_text(reading.temp, reading.fahrenheit);
+    zoomed(
+        canvas,
+        size,
+        80,
+        8,
+        &temp,
+        if stale { colors.dim } else { colors.text },
+        style,
+        2,
+    );
+    text(
+        canvas,
+        size,
+        80,
+        42,
+        &fit(&reading.name, size.0.saturating_sub(92), style),
+        colors.text,
+        style,
+    );
+    let status = match view {
+        WeatherView::Offline { age_secs, .. } => {
+            let (template, n) = widget_data::age_parts(*age_secs);
+            ui_language::tf("offline, {}", &[&ui_language::tf(template, &[&n])])
+        }
+        _ => t(glyph.name()).to_owned(),
+    };
+    text(
+        canvas,
+        size,
+        80,
+        64,
+        &fit(&status, size.0.saturating_sub(92), style),
+        colors.dim,
+        style,
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -527,5 +894,111 @@ mod tests {
             let mid = ((size.1 / 2 * size.0 + size.0 / 2) * 4 + 3) as usize;
             assert!(canvas[mid] > 0);
         }
+    }
+
+    #[test]
+    fn media_buttons_hit_test_inside_their_boxes_only() {
+        assert_eq!(media_button_at(86.0, 71.0), Some(MediaButton::Previous));
+        assert_eq!(media_button_at(130.0, 60.0), Some(MediaButton::PlayPause));
+        assert_eq!(media_button_at(194.0, 71.0), Some(MediaButton::Next));
+        // Between buttons, on the text rows and outside the card: drag area.
+        assert_eq!(media_button_at(108.0, 71.0), None);
+        assert_eq!(media_button_at(130.0, 20.0), None);
+        assert_eq!(media_button_at(86.0, 40.0), None);
+        assert_eq!(media_button_at(-1.0, -1.0), None);
+        assert_eq!(media_button_at(300.0, 71.0), None);
+    }
+
+    #[test]
+    fn media_and_weather_cards_paint_every_state() {
+        use crate::media_keys::{NowPlaying, Playback};
+        use crate::widget_data::{Reading, WeatherView};
+        let style = crate::recipe::load("meridian").expect("meridian recipe");
+        let playing = |status| {
+            MediaState::Active(NowPlaying {
+                status,
+                title: "A very long track title that must be shortened to fit".into(),
+                artist: "Someone".into(),
+            })
+        };
+        for state in [
+            MediaState::Unknown,
+            MediaState::Missing,
+            MediaState::Idle,
+            playing(Playback::Playing),
+            playing(Playback::Paused),
+        ] {
+            let mut canvas = vec![0u8; 260 * 96 * 4];
+            paint_media(&mut canvas, (260, 96), &state, &style);
+            assert_eq!(canvas[3], 0, "rounded corner stays transparent");
+            assert!(canvas[((48 * 260 + 130) * 4 + 3) as usize] > 0);
+        }
+        let reading = |code| Reading {
+            name: "Berlin".into(),
+            temp: -3.6,
+            fahrenheit: false,
+            code,
+            fetched: 0,
+        };
+        let mut views = vec![
+            WeatherView::Unconfigured,
+            WeatherView::Loading,
+            WeatherView::Unavailable,
+            WeatherView::Offline {
+                reading: reading(3),
+                age_secs: 3 * 3600,
+            },
+        ];
+        views.extend([0, 2, 3, 45, 61, 73, 95].map(|code| WeatherView::Fresh(reading(code))));
+        for view in views {
+            let mut canvas = vec![0u8; 200 * 96 * 4];
+            paint_weather(&mut canvas, (200, 96), &view, &style);
+            assert_eq!(canvas[3], 0);
+            assert!(canvas[((48 * 200 + 100) * 4 + 3) as usize] > 0);
+        }
+    }
+
+    #[test]
+    fn weather_glyphs_differ_per_condition() {
+        let style = crate::recipe::load("meridian").expect("meridian recipe");
+        let colors = palette(&style);
+        let mut seen = Vec::new();
+        for glyph in [
+            Glyph::Sun,
+            Glyph::PartlyCloudy,
+            Glyph::Cloud,
+            Glyph::Fog,
+            Glyph::Rain,
+            Glyph::Snow,
+            Glyph::Thunder,
+        ] {
+            let mut canvas = vec![0u8; 80 * 80 * 4];
+            paint_glyph(
+                &mut pix(&mut canvas, (80, 80)),
+                glyph,
+                (40.0, 40.0),
+                &colors,
+            );
+            assert!(canvas.chunks(4).any(|px| px[3] > 0), "{glyph:?} paints");
+            assert!(!seen.contains(&canvas), "{glyph:?} is distinct");
+            seen.push(canvas);
+        }
+    }
+
+    #[test]
+    fn temperature_and_wrapping_are_bounded() {
+        assert_eq!(temperature_text(-3.6, false), "-4\u{b0}C");
+        assert_eq!(temperature_text(71.4, true), "71\u{b0}F");
+        let style = crate::recipe::load("meridian").expect("meridian recipe");
+        let lines = wrap(
+            "Weather off \u{2014} set a place in Settings",
+            168,
+            3,
+            &style,
+        );
+        assert!(!lines.is_empty() && lines.len() <= 3);
+        assert!(lines.iter().all(|l| rice_text_width(l, &style) <= 168));
+        let one = wrap("word ".repeat(80).trim(), 100, 2, &style);
+        assert_eq!(one.len(), 2);
     }
 }
