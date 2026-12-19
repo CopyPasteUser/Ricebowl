@@ -292,6 +292,19 @@ pub fn paint_file(
     style: &PanelStyle,
     launcher: impl FnOnce(&mut [u8]) -> bool,
 ) -> bool {
+    paint_file_custom(canvas, entry, look, style, false, launcher)
+}
+
+/// [`paint_file`]; with `custom` the closure paints the owner's own picture
+/// for any kind of item (falls back to the rice glyph if it cannot).
+pub fn paint_file_custom(
+    canvas: &mut [u8],
+    entry: &Entry,
+    look: Look,
+    style: &PanelStyle,
+    custom: bool,
+    launcher: impl FnOnce(&mut [u8]) -> bool,
+) -> bool {
     let Some(set) = set(style) else {
         return false;
     };
@@ -303,7 +316,7 @@ pub fn paint_file(
         Kind::DesktopFile => "app",
         Kind::File | Kind::Symlink => file_name(&entry.key.name.to_string_lossy()),
     };
-    if entry.kind != Kind::DesktopFile || !launcher(canvas) {
+    if !((custom || entry.kind == Kind::DesktopFile) && launcher(canvas)) {
         paint_icon(canvas, size, set, name, (left, TOP, SIDE));
     }
     if entry.kind == Kind::Symlink || (entry.kind == Kind::DesktopFile && set == Set::Ten) {

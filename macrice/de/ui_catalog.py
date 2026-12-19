@@ -126,6 +126,21 @@ GERMAN: dict[str, str] = {
         "Hintergrund, Sperrbildschirm, Farben",
     "Accounts":
         "Konten",
+    "Change Icon": "Symbol ändern",
+    "Icon theme": "Symbolthema",
+    "Icons": "Symbole",
+    "Rice default": "Standard des Rice",
+    "Icon theme saved": "Symbolthema gespeichert",
+    "Used by the menus, the taskbar or Dock and app shortcuts of this rice.":
+        "Gilt für Menüs, Taskleiste bzw. Dock und App-Verknüpfungen dieses Rice.",
+    "Choose a picture": "Bild auswählen",
+    "Pictures (PNG, SVG)": "Bilder (PNG, SVG)",
+    "Choose Picture…": "Bild auswählen …",
+    "Restore Default": "Standard wiederherstellen",
+    "The rice's own icon is used.": "Es wird das Symbol des Rice verwendet.",
+    "The picture cannot be read.": "Das Bild kann nicht gelesen werden.",
+    "Choose a PNG or SVG picture": "Wählen Sie ein PNG- oder SVG-Bild",
+    "The picture does not exist": "Das Bild existiert nicht",
     "Fingerprint Options…":
         "Fingerabdruck-Optionen …",
     "Only if your computer has a supported fingerprint reader.":

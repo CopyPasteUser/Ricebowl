@@ -8,45 +8,53 @@ pub const WIDTH: u32 = BODY_WIDTH + crate::xp_menu::SHADOW;
 pub const ROW_HEIGHT: u32 = crate::xp_menu::ROW;
 pub const SEP_HEIGHT: u32 = crate::xp_menu::SEPARATOR;
 pub const PAD: u32 = crate::xp_menu::PAD;
-/// Separator sits above Properties (index 4).
-pub const SEPARATOR_BEFORE: usize = 4;
-pub const BODY_HEIGHT: u32 = PAD * 2 + ROW_HEIGHT * 5 + SEP_HEIGHT;
+/// Separator sits above Properties (index 6).
+pub const SEPARATOR_BEFORE: usize = 6;
+pub const BODY_HEIGHT: u32 = PAD * 2 + ROW_HEIGHT * 7 + SEP_HEIGHT;
 pub const MENU_HEIGHT: u32 = BODY_HEIGHT + crate::xp_menu::SHADOW;
 /// Full surface height accommodates both the XP context menu and the compact
 /// Properties detail view without resizing the layer surface.
-pub const HEIGHT: u32 = 186;
+pub const HEIGHT: u32 = 206;
 pub const BACK_ROW: u32 = 152;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
     Open,
     Explorer,
+    Copy,
     Rename,
     Trash,
+    ChangeIcon,
     Properties,
 }
 
 impl Item {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::Open,
         Self::Explorer,
+        Self::Copy,
         Self::Rename,
         Self::Trash,
+        Self::ChangeIcon,
         Self::Properties,
     ];
     pub fn index(self) -> usize {
         match self {
             Self::Open => 0,
             Self::Explorer => 1,
-            Self::Rename => 2,
-            Self::Trash => 3,
-            Self::Properties => 4,
+            Self::Copy => 2,
+            Self::Rename => 3,
+            Self::Trash => 4,
+            Self::ChangeIcon => 5,
+            Self::Properties => 6,
         }
     }
     pub fn label(self) -> &'static str {
         match self {
             Self::Open => crate::ui_language::t("Open"),
             Self::Explorer => crate::ui_language::t("Open in RiceField"),
+            Self::Copy => crate::ui_language::t("Copy"),
+            Self::ChangeIcon => crate::ui_language::t("Change Icon..."),
             Self::Rename => crate::ui_language::t("Rename  (F2)"),
             Self::Trash => crate::ui_language::t("Move to Trash  (Del)"),
             Self::Properties => crate::ui_language::t("Properties"),
@@ -57,13 +65,25 @@ impl Item {
         match self {
             Self::Open => crate::ui_language::t("&Open"),
             Self::Explorer => crate::ui_language::t("Open in Rice&Field"),
+            Self::Copy => crate::ui_language::t("&Copy"),
+            Self::ChangeIcon => crate::ui_language::t("Change &Icon..."),
             Self::Rename => crate::ui_language::t("Re&name  (F2)"),
             Self::Trash => crate::ui_language::t("Move to &Trash  (Del)"),
             Self::Properties => crate::ui_language::t("P&roperties"),
         }
     }
     pub fn permission(self, kind: Kind) -> FilePermission {
+        // Copy and Change Icon only touch the clipboard and the picture map,
+        // but stay off for launchers and inert symlinks like Open does.
+        if matches!(self, Self::Copy | Self::ChangeIcon) {
+            return if matches!(kind, Kind::File | Kind::Directory) {
+                FilePermission::Ready
+            } else {
+                FilePermission::Disabled
+            };
+        }
         let action = match self {
+            Self::Copy | Self::ChangeIcon => unreachable!(),
             Self::Open => FileAction::Open,
             Self::Explorer => FileAction::OpenInExplorer,
             Self::Rename => FileAction::Rename,

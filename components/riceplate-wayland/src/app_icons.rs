@@ -98,6 +98,46 @@ pub fn set_meridian_themes(dark: bool) {
     }
 }
 
+thread_local! {
+    /// The owner's icon theme for this rice (settings), searched first.
+    static USER_THEME: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Set (or clear) the owner's icon theme. Names are plain directory names;
+/// anything else is ignored. Caches are dropped when it changes.
+pub fn set_user_theme(name: Option<String>) {
+    let name = name.filter(|n| {
+        !n.is_empty()
+            && n.len() <= 64
+            && n.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._+- ".contains(c))
+            && !n.starts_with('.')
+    });
+    let changed = USER_THEME.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let changed = *slot != name;
+        *slot = name;
+        changed
+    });
+    if changed {
+        CACHE.with(|cache| cache.borrow_mut().clear());
+        SIZED_CACHE.with(|cache| cache.borrow_mut().clear());
+        START_CACHE.with(|cache| cache.borrow_mut().clear());
+    }
+}
+
+fn user_theme() -> Option<String> {
+    USER_THEME.with(|slot| slot.borrow().clone())
+}
+
+/// Search order: the owner's theme, then the rice's own themes.
+fn theme_order() -> Vec<String> {
+    user_theme()
+        .into_iter()
+        .chain(active_profile().themes().iter().map(|t| (*t).to_owned()))
+        .collect()
+}
+
 fn active_profile() -> ThemeProfile {
     THEME_PROFILE.with(|slot| *slot.borrow())
 }
@@ -384,6 +424,34 @@ pub fn start_icon(desktop_file: &Path, size: u32) -> Option<Rc<Bitmap>> {
     found
 }
 
+/// A user-chosen picture (absolute `.png`/`.svg`) at `size`, cached like
+/// start icons. Used for custom desktop icons.
+pub fn image_icon(path: &Path, size: u32) -> Option<Rc<Bitmap>> {
+    if !(START_MIN..=START_MAX).contains(&size)
+        || !path.is_absolute()
+        || !path.extension().is_some_and(|e| e == "png" || e == "svg")
+    {
+        return None;
+    }
+    let key = (path.to_path_buf(), size);
+    if let Some(hit) = START_CACHE.with(|cache| cache.borrow().get(&key).cloned()) {
+        return hit;
+    }
+    let found = path
+        .is_file()
+        .then(|| decode_icon(path, size))
+        .flatten()
+        .map(|(rgba, n)| Rc::new(finish_bitmap(path, rgba, n, size, false)));
+    START_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= START_CACHE_LIMIT {
+            cache.clear();
+        }
+        cache.insert(key, found.clone());
+    });
+    found
+}
+
 /// Pure variant of [`start_icon`] over explicit roots (unit-testable).
 pub fn start_icon_in(
     desktop_file: &Path,
@@ -435,7 +503,7 @@ fn theme_png_for(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<PathBuf
 fn theme_png_sized(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<(PathBuf, u32)> {
     let mut order: Vec<u32> = SIZES.iter().copied().filter(|s| *s >= size).collect();
     order.extend(SIZES.iter().rev().copied().filter(|s| *s < size));
-    for theme in active_profile().themes() {
+    for theme in &theme_order() {
         for edge in &order {
             for root in icon_dirs {
                 let path = root
@@ -456,8 +524,8 @@ fn theme_png_sized(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<(Path
 fn theme_svg(name: &str, icon_dirs: &[PathBuf]) -> Option<PathBuf> {
     let profile = active_profile();
     let subdirs: &[(&str, &str)] = match profile {
-        ThemeProfile::Luna => &[("scalable", "apps")],
-        ThemeProfile::MeridianLight | ThemeProfile::MeridianDark => &[
+        ThemeProfile::Luna if user_theme().is_none() => &[("scalable", "apps")],
+        _ => &[
             ("scalable", "apps"),
             ("scalable", "places"),
             ("scalable", "devices"),
@@ -469,7 +537,7 @@ fn theme_svg(name: &str, icon_dirs: &[PathBuf]) -> Option<PathBuf> {
             ("48x48", "devices"),
         ],
     };
-    for theme in profile.themes() {
+    for theme in &theme_order() {
         for &(size_dir, category) in subdirs {
             for root in icon_dirs {
                 let path = root

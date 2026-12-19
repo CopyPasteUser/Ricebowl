@@ -36,6 +36,7 @@ mod desktop_art;
 mod desktop_context;
 mod desktop_file_menu;
 mod desktop_glide;
+mod desktop_icons;
 mod desktop_layout;
 mod desktop_pointer;
 mod desktop_selection;
@@ -1406,6 +1407,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         file_layers,
         desktop_apps,
         file_desktop,
+        desktop_icon_overrides: {
+            app_icons::set_user_theme(desktop_icons::icon_theme_for(icon_look(&recipe)));
+            desktop_icons::load()
+        },
         file_snapshot,
         file_positions,
         file_selection: desktop_layout::file_state::FileSelection::default(),
@@ -3262,6 +3267,8 @@ struct RicePlate {
     /// Which rices show which application shortcut of the Desktop.
     desktop_apps: desktop_shortcut::Owners,
     file_desktop: Option<std::path::PathBuf>,
+    /// Owner-chosen pictures for Desktop items (`desktop_icons` file).
+    desktop_icon_overrides: std::collections::HashMap<std::path::PathBuf, std::path::PathBuf>,
     file_snapshot: Option<desktop_layout::inventory::Snapshot>,
     file_positions: desktop_layout::file_state::FilePositions,
     file_selection: desktop_layout::file_state::FileSelection,
@@ -5122,10 +5129,32 @@ impl RicePlate {
                 selected,
                 hovered: self.desktop_hover.as_ref() == Some(layer.surface.wl_surface()),
             };
-            if !desktop_art::paint_file(canvas, &layer.entry, look, &self.recipe, |canvas| {
-                paint_launcher_icon(canvas, width, &layer.entry)
-            }) {
-                paint_file_icon(canvas, &layer.entry, &self.recipe, selected);
+            let custom = self
+                .file_desktop
+                .as_ref()
+                .and_then(|root| {
+                    self.desktop_icon_overrides
+                        .get(&root.join(&layer.entry.key.name))
+                })
+                .cloned();
+            if !desktop_art::paint_file_custom(
+                canvas,
+                &layer.entry,
+                look,
+                &self.recipe,
+                custom.is_some(),
+                |canvas| match custom.as_deref() {
+                    Some(picture) => paint_picture_icon(canvas, width, picture),
+                    None => paint_launcher_icon(canvas, width, &layer.entry),
+                },
+            ) {
+                paint_file_icon(
+                    canvas,
+                    &layer.entry,
+                    &self.recipe,
+                    selected,
+                    custom.as_deref(),
+                );
             }
         });
         let surface = layer.surface.wl_surface();
@@ -6740,7 +6769,52 @@ impl RicePlate {
             desktop_file_menu::Item::Trash => {
                 self.open_file_modal(&key, luna_dialog::Kind::FileTrash, qh)
             }
+            desktop_file_menu::Item::Copy => {
+                self.desktop_item_action(&key, DesktopItemAction::Copy)
+            }
+            desktop_file_menu::Item::ChangeIcon => {
+                self.desktop_item_action(&key, DesktopItemAction::ChangeIcon)
+            }
             desktop_file_menu::Item::Properties => unreachable!(),
+        }
+    }
+
+    /// Copy / Duplicate / Change Icon on one Desktop item. Symlinks and
+    /// launchers stay inert; failures are reported, never silent.
+    fn desktop_item_action(
+        &mut self,
+        key: &desktop_layout::inventory::Key,
+        action: DesktopItemAction,
+    ) {
+        let Some(entry) = self
+            .file_snapshot
+            .as_ref()
+            .and_then(|snapshot| snapshot.entries.iter().find(|e| &e.key == key))
+        else {
+            return;
+        };
+        if !matches!(
+            entry.kind,
+            desktop_layout::inventory::Kind::File | desktop_layout::inventory::Kind::Directory
+        ) {
+            return;
+        }
+        let Some(path) = self.file_desktop.as_ref().map(|root| root.join(&key.name)) else {
+            return;
+        };
+        let result = match action {
+            DesktopItemAction::Copy => desktop_icons::copy_to_clipboard(&path),
+            DesktopItemAction::Duplicate => desktop_icons::duplicate(&path),
+            DesktopItemAction::ChangeIcon => {
+                desktop_icons::change_icon(ricebowl_cli_program(), &path)
+            }
+        };
+        match result {
+            Ok(child) => self.file_launches.push(child),
+            Err(error) => {
+                eprintln!("RicePlate: desktop item {action:?} refused: {error}");
+                self.show_failure(osd::Failure::AppStart);
+            }
         }
     }
 
@@ -10012,6 +10086,19 @@ impl RicePlate {
                     self.open_file_modal(&key, luna_dialog::Kind::FileTrash, qh);
                 }
             }
+            (
+                MenuTarget::File(idx),
+                item @ (MenuItem::Duplicate | MenuItem::CopyItem | MenuItem::ChangeIcon),
+            ) => {
+                if let Some(key) = self.file_layers.get(idx).map(|f| f.entry.key.clone()) {
+                    let action = match item {
+                        MenuItem::Duplicate => DesktopItemAction::Duplicate,
+                        MenuItem::CopyItem => DesktopItemAction::Copy,
+                        _ => DesktopItemAction::ChangeIcon,
+                    };
+                    self.desktop_item_action(&key, action);
+                }
+            }
             (MenuTarget::Drive(idx), MenuItem::Open) => {
                 if let Some(mp) = self
                     .meridian_drive_layers
@@ -10611,6 +10698,18 @@ impl RicePlate {
         request: luna_desktop_ipc::Request,
         qh: &QueueHandle<Self>,
     ) {
+        if request == luna_desktop_ipc::Request::Refresh {
+            // Also sent by `ricebowl de desktop-icon` after the owner picked a picture.
+            self.desktop_icon_overrides = desktop_icons::load();
+            app_icons::set_user_theme(desktop_icons::icon_theme_for(icon_look(&self.recipe)));
+            for index in 0..self.file_layers.len() {
+                self.redraw_file_icon(index);
+            }
+            for index in 0..self.icon_layers.len() {
+                self.redraw_icon(index);
+            }
+            self.request_redraw(qh);
+        }
         match request {
             luna_desktop_ipc::Request::SuperTap => {
                 self.super_tap_deadline = Some(Instant::now() + SUPER_TAP_SETTLE);
@@ -25249,19 +25348,61 @@ fn paint_launcher_icon(
     true
 }
 
+/// Key of the owner's icon theme choice: one per look, as the settings
+/// pages name it.
+fn icon_look(recipe: &PanelStyle) -> &'static str {
+    if recipe.has(Feature::MeridianDesktop) || recipe.has(Feature::MeridianMenubar) {
+        "meridian"
+    } else if recipe.has(Feature::Win10Taskbar) {
+        "win10"
+    } else if recipe.has(Feature::DesktopXpIcons) {
+        "luna"
+    } else {
+        "classic"
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DesktopItemAction {
+    Copy,
+    Duplicate,
+    ChangeIcon,
+}
+
+/// The owner's own picture for a Desktop item, where launcher icons go.
+fn paint_picture_icon(canvas: &mut [u8], w: u32, picture: &std::path::Path) -> bool {
+    let rect = raster::scaled_rect(28, 4, 48, 48);
+    let Some(bitmap) = app_icons::image_icon(picture, rect.2) else {
+        return false;
+    };
+    let side = bitmap.size;
+    let rgba = &bitmap.rgba;
+    let width = raster::scale_len(w, raster::paint_scale());
+    let rows = (canvas.len() / 4 / width.max(1) as usize) as u32;
+    raster::blit_rgba_px(canvas, (width, rows), rect, (side, side), |x, y| {
+        let at = ((y * side + x) * 4) as usize;
+        rgba.get(at..at + 4)
+            .map_or([0; 4], |p| [p[0], p[1], p[2], p[3]])
+    });
+    true
+}
+
 fn paint_file_icon(
     canvas: &mut [u8],
     entry: &desktop_layout::inventory::Entry,
     style: &PanelStyle,
     selected: bool,
+    custom: Option<&std::path::Path>,
 ) {
     let (w, h) = (recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
     canvas.fill(0);
     if style.has(Feature::DesktopXpIcons) {
+        let custom_painted = custom.is_some_and(|picture| paint_picture_icon(canvas, w, picture));
         // Native file-backed Desktop icons now share the visual language of
         // Luna shortcut artwork: dimensional 48px symbols, no words painted
         // over the icon and no permanent translucent label pill.
         match entry.kind {
+            _ if custom_painted => {}
             desktop_layout::inventory::Kind::Directory => {
                 // Recessed tab, ivory lip and layered golden folder front.
                 fill_rounded_rect(canvas, w, h, 27, 14, 52, 37, 4, 0xff4b_5c72);

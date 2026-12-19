@@ -165,7 +165,16 @@ impl Menu {
                 rows.push(Row::new("Properties", MenuItem::GetInfo).below_line());
                 rows
             }
-            MenuTarget::File(_) | MenuTarget::Drive(_) => vec![
+            // Explorer order: Open | Copy | Delete, Rename | Change icon | Properties.
+            MenuTarget::File(_) => vec![
+                Row::new("Open", MenuItem::Open),
+                Row::new("Copy", MenuItem::CopyItem).below_line(),
+                Row::new("Delete", MenuItem::MoveToTrash).below_line(),
+                Row::new("Rename", MenuItem::Rename),
+                Row::new("Change icon...", MenuItem::ChangeIcon).below_line(),
+                Row::new("Properties", MenuItem::GetInfo).below_line(),
+            ],
+            MenuTarget::Drive(_) => vec![
                 Row::new("Open", MenuItem::Open),
                 Row::new("Delete", MenuItem::MoveToTrash).below_line(),
                 Row::new("Rename", MenuItem::Rename),

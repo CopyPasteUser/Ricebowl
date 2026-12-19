@@ -85,7 +85,9 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "computer", "keyboard", "helper", "supervisor-helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "computer", "keyboard", "helper", "supervisor-helper"))
+    de.add_argument("--item", metavar="PATH",
+                    help="de desktop-icon: absolute path of the Desktop item whose icon to change")
     de.add_argument("--drive-path", metavar="OBJECT_PATH",
                     help="de drive-eject: udisks2 block device object path to unmount and eject")
     de.add_argument("--helper-id", metavar="ID",
@@ -1143,6 +1145,13 @@ def main(argv: list[str] | None = None) -> int:
                 ok, message = udisks_watch.eject_by_path(args.drive_path)
                 print(message, file=sys.stdout if ok else sys.stderr)
                 return 0 if ok else 2
+            if args.action == "desktop-icon":
+                if not args.item or not Path(args.item).is_absolute():
+                    raise ValueError("de desktop-icon requires one absolute --item PATH")
+                from .de import desktop_icons
+                return desktop_icons.launch(Path(args.item))
+            if args.action != "desktop-icon" and args.item is not None:
+                raise ValueError("--item only applies to de desktop-icon")
             if args.action == "screenshot-preview":
                 if len(args.share_path) != 1 or not Path(args.share_path[0]).is_absolute():
                     raise ValueError("de screenshot-preview requires one absolute --share-path FILE")

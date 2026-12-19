@@ -5590,6 +5590,37 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 row.pack_start(lbl, True, True, 0)
                 row.pack_start(rm_btn, False, False, 0)
                 self.content.pack_start(row, False, False, 0)
+        self._icon_theme_section(
+            None if meridian_card is None else self._meridian_card("Icons"))
+
+    def _icon_theme_section(self, meridian_card=None) -> None:
+        """Icon theme of this look's shell (menus, taskbar/dock, launchers)."""
+        from . import desktop_icons
+        look = ("meridian" if self.meridian else "win10" if self.win10
+                else "luna" if self.luna else "classic")
+        combo = self.Gtk.ComboBoxText()
+        combo.get_accessible().set_name("Icon theme")
+        combo.append("", _("Rice default"))
+        for directory, name in desktop_icons.installed_icon_themes():
+            combo.append(directory, name)
+        current = desktop_icons.load_theme(look) or ""
+        if not combo.set_active_id(current):
+            combo.set_active_id("")
+
+        def changed(widget):
+            chosen = widget.get_active_id() or None
+            self._background(
+                lambda: (desktop_icons.save_theme(look, chosen), desktop_icons.notify_shell()),
+                lambda _r: self._state("Icon theme saved"))
+
+        combo.connect("changed", changed)
+        note = "Used by the menus, the taskbar or Dock and app shortcuts of this rice."
+        if meridian_card is not None:
+            self._meridian_row(meridian_card, "Icon theme", combo, subtitle=note)
+        else:
+            self._text("Icon theme", css="ricespice-section")
+            self._text(note, css="ricespice-note")
+            self.content.pack_start(combo, False, False, 0)
 
     def _reopen_settings_for_live_rice(self, target_token: str) -> None:
         """If live-switching changed between Meridian/Luna/Win10/generic, reopen settings in the new UI."""

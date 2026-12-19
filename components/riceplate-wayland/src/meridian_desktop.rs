@@ -195,6 +195,10 @@ pub enum MenuItem {
     NewTextDocument,
     DisplaySettings,
     EmptyTrash,
+    // Desktop item actions shared by the Meridian and Windows 10 menus.
+    Duplicate,
+    CopyItem,
+    ChangeIcon,
 }
 
 impl MenuItem {
@@ -221,6 +225,9 @@ impl MenuItem {
             Self::NewTextDocument => t("Text Document"),
             Self::DisplaySettings => t("Display settings"),
             Self::EmptyTrash => t("Empty Recycle Bin"),
+            Self::Duplicate => t("Duplicate"),
+            Self::CopyItem => t("Copy"),
+            Self::ChangeIcon => t("Change Icon..."),
         }
     }
 }
@@ -255,11 +262,16 @@ impl MeridianDesktopMenuState {
                 (MenuItem::ShowViewOptions, false),
             ],
             MenuTarget::Shortcut(_) => vec![(MenuItem::Open, true), (MenuItem::GetInfo, true)],
+            // Finder order: Open | Move to Trash | Get Info, Rename, Duplicate |
+            // Copy | Change Icon (tags and Quick Look have no backend here).
             MenuTarget::File(_) => vec![
                 (MenuItem::Open, true),
-                (MenuItem::Rename, true),
-                (MenuItem::GetInfo, true),
                 (MenuItem::MoveToTrash, true),
+                (MenuItem::GetInfo, true),
+                (MenuItem::Rename, true),
+                (MenuItem::Duplicate, true),
+                (MenuItem::CopyItem, true),
+                (MenuItem::ChangeIcon, true),
             ],
             MenuTarget::Drive(_) => vec![
                 (MenuItem::Open, true),
@@ -293,7 +305,15 @@ impl MeridianDesktopMenuState {
                 MenuTarget::EmptyDesktop,
                 Some(MenuItem::GetInfo | MenuItem::UseStacks | MenuItem::ShowViewOptions),
             ) => true,
-            (MenuTarget::File(_), Some(MenuItem::Rename | MenuItem::MoveToTrash)) => true,
+            (
+                MenuTarget::File(_),
+                Some(
+                    MenuItem::MoveToTrash
+                    | MenuItem::GetInfo
+                    | MenuItem::CopyItem
+                    | MenuItem::ChangeIcon,
+                ),
+            ) => true,
             (MenuTarget::Drive(_), Some(MenuItem::Eject)) => true,
             _ => false,
         }

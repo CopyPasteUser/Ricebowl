@@ -235,9 +235,15 @@ def test_network_sheet_keeps_real_wifi_and_profile_state(monkeypatch, tmp_path):
         assert "Disable Wi-Fi" in texts("wifi")  # the radio really is on
         assert "HomeNet · 80% signal · WPA2 · Connected" in texts("wifi")
         assert "Cafe · 40% signal · Open (no password)" in texts("wifi")
-        assert "Connect to Cafe" in texts("wifi") and "Connect to HomeNet" not in texts("wifi")
+        # XP list rows: short command labels, the full action as the accessible name.
+        names = [w.get_accessible().get_name() for w in _walk(tabs["wifi"], Gtk)
+                 if isinstance(w, Gtk.Button)]
+        assert "Connect to Cafe" in names and "Connect to HomeNet" not in names
+        assert "Connect" in texts("wifi")
         # English keeps the service's own type id; German says it in words (below).
-        assert "Home VPN · wireguard · Disconnected" in texts("profiles")
+        # VPN has a tab of its own.
+        assert "Home VPN · wireguard · Disconnected" in texts("vpn")
+        assert "Home VPN · wireguard · Disconnected" not in texts("profiles")
         assert "Office · 802-11-wireless · Connected" in texts("profiles")
         assert "Enterprise Wi-Fi and VPN enrollment" in texts("advanced")
         # The toggle is the real service call, expected state included.
@@ -258,7 +264,7 @@ def test_network_sheet_says_everything_in_german(monkeypatch, tmp_path):
     try:
         tabs = window._luna_sheet["tabs"]
         texts = [w.get_label() if isinstance(w, Gtk.Button) else w.get_text()
-                 for key in ("wifi", "profiles") for w in _walk(tabs[key], Gtk)
+                 for key in ("wifi", "profiles", "vpn") for w in _walk(tabs[key], Gtk)
                  if isinstance(w, (Gtk.Label, Gtk.Button))]
         assert "HomeNet · 80% Signal · WPA2 · Verbunden" in texts
         assert "Cafe · 40% Signal · Offen (ohne Passwort)" in texts
