@@ -59,6 +59,8 @@ _BARE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}")
 _ID = re.compile(r"[a-z][a-z0-9-]{0,31}")
 _SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]{1,31}:")
 STUB_COMMAND = "ricebowl de helper --helper-id {}"
+# The foot terminal starts through the per-rice terminal skin (plain foot when the skin is off).
+TERMINAL_SKIN_COMMAND = "ricebowl de terminal"
 
 
 class HelperError(ValueError):
@@ -427,6 +429,8 @@ def helper_command(helper: str, *, which: Callable[[str], str | None] | None = N
     install after login works) and says why nothing started, never a silent no-op.
     """
     result = resolve(helper, env=env, which=which)
+    if result.ok and helper == "terminal" and result.candidate == "foot":
+        return TERMINAL_SKIN_COMMAND
     return command_string(result.argv) if result.ok else STUB_COMMAND.format(helper)
 
 
@@ -434,6 +438,8 @@ def known_commands(helper: str, *, env: Mapping[str, str] | None = None) -> set[
     """Every command string this module may have written for ``helper`` on any host."""
     spec = table().helpers[helper]
     commands = {STUB_COMMAND.format(helper)}
+    if helper == "terminal":
+        commands.add(TERMINAL_SKIN_COMMAND)
     commands.update(command_string(c.argv) for c in spec.candidates
                     if not any("{" in word for word in c.argv))
     overrides, _error = load_config(env)
@@ -519,11 +525,13 @@ def labwc_xml_commands(text: str, *, which: Callable[[str], str | None] | None =
     Byte-identical when the defaults are installed (the command text is unchanged).
     """
     from xml.sax.saxutils import quoteattr
-    for attr, helper in (("foot", "terminal"), ("fuzzel", "launcher")):
-        old = f'command="{attr}"'
-        if old in text:
-            quoted = quoteattr(helper_command(helper, which=which, env=env))
-            text = text.replace(old, f"command={quoted}")
+    for attrs, helper in ((("ricebowl de terminal", "foot"), "terminal"),
+                          (("fuzzel",), "launcher")):
+        for attr in attrs:
+            old = f'command="{attr}"'
+            if old in text:
+                quoted = quoteattr(helper_command(helper, which=which, env=env))
+                text = text.replace(old, f"command={quoted}")
     return text
 
 

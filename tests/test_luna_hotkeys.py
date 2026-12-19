@@ -58,7 +58,7 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertEqual(commands["C-A-l"], "ricebowl de lock")
         self.assertEqual(commands["Super_L"], "riceplate-native --desktop-command start-menu")
         self.assertNotIn("W-l", commands)
-        self.assertEqual(commands["C-A-Return"], "foot")
+        self.assertEqual(commands["C-A-Return"], "ricebowl de terminal")
         self.assertNotIn("W-Return", commands)
         # P1-9: Fn-row keys reach RicePlate's allowlisted requests (visible OSD).
         for key, request in (("XF86AudioMicMute", "mic-mute"), ("XF86AudioPlay", "media-play-pause"),
@@ -169,7 +169,7 @@ class LunaHotkeyTests(unittest.TestCase):
         for key in ("A-Left", "A-Right", "A-Up", "A-Down", "W-a", "A-F3"):
             self.assertEqual(actions[key], ["None"], key)
         self.assertNotIn("W-Return", actions)  # re-keyed to C-A-Return
-        self.assertEqual(luna_hotkeys.commands(compiled)["C-A-Return"], "foot")
+        self.assertEqual(luna_hotkeys.commands(compiled)["C-A-Return"], "ricebowl de terminal")
         self.assertEqual(len(ET.fromstring(compiled).find("keyboard").findall("keybind")),
                          len(actions))  # no duplicate keys
         # Disabling restores labwc's built-in defaults (no mask left behind),

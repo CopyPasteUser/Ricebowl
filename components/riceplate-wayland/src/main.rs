@@ -16694,6 +16694,11 @@ impl RicePlate {
         let terminal_argv;
         let (program, args): (&str, Vec<&str>) = match action {
             "terminal" => match helpers::resolve("terminal") {
+                // foot starts through the per-rice terminal skin (`ricebowl de
+                // terminal`), which falls back to plain foot when the skin is off.
+                Ok(found) if found.candidate == "foot" => {
+                    (ricebowl_cli_program(), vec!["de", "terminal"])
+                }
                 Ok(found) => {
                     terminal_argv = found.argv;
                     (

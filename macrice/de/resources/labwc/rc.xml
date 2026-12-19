@@ -4,7 +4,7 @@
   <keyboard>
     <default />
     <keybind key="W-Return">
-      <action name="Execute" command="foot" />
+      <action name="Execute" command="ricebowl de terminal" />
     </keybind>
     <keybind key="W-space">
       <action name="Execute" command="fuzzel" />

@@ -1039,7 +1039,7 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(config.getroot().tag, "labwc_config")
         commands = [item.get("command") for item in config.findall(".//action")]
         self.assertIn("ricebowl de lock", commands)
-        self.assertIn("foot", commands)
+        self.assertIn("ricebowl de terminal", commands)
         keybindings = {
             key.get("key"): key.find("action").get("command")
             for key in config.findall(".//keyboard/keybind")
@@ -1064,7 +1064,7 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(menu.tag, "openbox_menu")
         self.assertEqual(menu.find(".//menu").get("id"), "root-menu")
         self.assertIsNotNone(menu.find(".//action[@name='Exit']"))
-        self.assertIsNotNone(menu.find(".//action[@command='foot']"))
+        self.assertIsNotNone(menu.find(".//action[@command='ricebowl de terminal']"))
 
 
 class LogoutThenLoginTests(unittest.TestCase):

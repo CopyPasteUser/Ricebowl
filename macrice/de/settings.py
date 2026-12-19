@@ -5735,8 +5735,33 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 self.content.pack_start(row, False, False, 0)
         self._icon_theme_section(
             None if meridian_card is None else self._meridian_card("Icons"))
+        self._terminal_style_section(
+            None if meridian_card is None else self._meridian_card("Terminal"))
         self._desktop_widgets_section(
             None if meridian_card is None else self._meridian_card("Desktop widgets"))
+
+    def _terminal_style_section(self, meridian_card=None) -> None:
+        """Switch for the per-rice terminal skin (colors, font, prompt); off = plain foot."""
+        from . import terminal_skins
+        switch = self.Gtk.Switch()
+        switch.set_valign(self.Gtk.Align.CENTER)
+        switch.set_active(terminal_skins.enabled())
+        switch.get_accessible().set_name(_("Use rice terminal style"))
+        switch.connect("notify::active", lambda sw, _p: self._background(
+            lambda: terminal_skins.set_enabled(sw.get_active()),
+            lambda _r: self._state("Terminal style saved")))
+        note = "Colors, font and prompt of new terminals follow this rice. Your own shell files stay unchanged."
+        if meridian_card is not None:
+            self._meridian_row(meridian_card, "Use rice terminal style", switch, subtitle=note)
+        else:
+            self._text("Terminal", css="ricespice-section")
+            self._text(note, css="ricespice-note")
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            label = self.Gtk.Label(label=_("Use rice terminal style"))
+            label.set_xalign(0)
+            row.pack_start(label, True, True, 0)
+            row.pack_start(switch, False, False, 0)
+            self.content.pack_start(row, False, False, 0)
 
     def _desktop_widgets_section(self, meridian_card=None) -> None:
         """Show/hide the shell's desktop widgets and forget their saved positions."""

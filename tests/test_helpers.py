@@ -198,7 +198,7 @@ def test_missing_user_file_is_not_an_error(tmp_path):
 def test_default_chain_is_unchanged_when_foot_and_fuzzel_exist(tmp_path):
     env = {"XDG_CONFIG_HOME": str(tmp_path), "HOME": str(tmp_path)}
     which = finder("foot", "fuzzel", "kitty", "gio")
-    assert helpers.helper_command("terminal", which=which, env=env) == "foot"
+    assert helpers.helper_command("terminal", which=which, env=env) == "ricebowl de terminal"
     assert helpers.helper_command("launcher", which=which, env=env) == "fuzzel"
 
 
@@ -318,7 +318,7 @@ def test_hotkeys_use_the_table_and_the_stub_when_unavailable(tmp_path):
     with mock.patch.dict(os.environ, env):
         keys = {b.get("key"): b.find("action").get("command")
                 for b in luna_hotkeys.bindings(finder("foot", "fuzzel"), overrides={})}
-        assert keys["C-A-Return"] == "foot" and keys["C-A-space"] == "fuzzel"
+        assert keys["C-A-Return"] == "ricebowl de terminal" and keys["C-A-space"] == "fuzzel"
         keys = {b.get("key"): b.find("action").get("command")
                 for b in luna_hotkeys.bindings(finder("kitty", "wofi"), overrides={})}
         assert keys["C-A-Return"] == "kitty" and keys["C-A-space"] == "wofi --show drun"
@@ -381,7 +381,7 @@ def test_waybar_and_labwc_menu_say_when_a_helper_is_missing(tmp_path):
     with mock.patch.dict(os.environ, env), \
             mock.patch.object(helpers.shutil, "which", finder("foot", "fuzzel")):
         menu = recipes.labwc_menu(recipe)
-        assert 'command="foot"' in menu and "(unavailable)" not in menu
+        assert 'command="ricebowl de terminal"' in menu and "(unavailable)" not in menu
 
 
 def test_password_terminal_uses_the_table_and_the_override(tmp_path):
@@ -429,7 +429,7 @@ def test_removable_drive_opener_uses_the_table(tmp_path):
 HARD_WIRED = re.compile(r"""["'](foot|fuzzel)["']""")
 ALLOWED = {
     # data and tests of the table itself, and the free-text catalogue
-    "macrice/de/helpers.py", "macrice/de/session_text.py",
+    "macrice/de/helpers.py", "macrice/de/session_text.py", "macrice/de/terminal_skins.py",
     # a process-name list used to recognise (not start) programs
     "macrice/de/app_close.py", "macrice/performance.py",
 }

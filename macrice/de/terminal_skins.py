@@ -1,0 +1,286 @@
+"""Per-rice terminal skins: colors, font and shell prompt for foot, as plain generated files.
+
+Everything lives under ``$XDG_CONFIG_HOME/ricebowl/terminal/``; the user's own
+``~/.bashrc``, ``~/.zshrc`` and foot config are never edited. A skinned terminal is
+``foot --config <look>.ini`` running the user's shell through a small wrapper that
+first sources the user's own rc file and then a prompt snippet that only acts when
+``RICEBOWL_TERMINAL_LOOK`` is set. Switching the skin off (``terminal.json``) or
+deleting the directory is the rollback: plain foot, unchanged shell.
+
+Looks: ``win10`` (classic cmd, Campbell palette), ``luna`` (XP cmd, VGA palette),
+``meridian`` (light terminal profile with a zsh-style prompt).
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+LOOKS = ("win10", "luna", "meridian")
+SETTINGS_VERSION = 1
+MAX_BYTES = 4096
+
+_CAMPBELL = ("0C0C0C", "C50F1F", "13A10E", "C19C00", "0037DA", "881798", "3A96DD", "CCCCCC",
+             "767676", "E74856", "16C60C", "F9F1A5", "3B78FF", "B4009E", "61D6D6", "F2F2F2")
+_VGA = ("000000", "800000", "008000", "808000", "000080", "800080", "008080", "C0C0C0",
+        "808080", "FF0000", "00FF00", "FFFF00", "0000FF", "FF00FF", "00FFFF", "FFFFFF")
+_LIGHT = ("000000", "C0392B", "1E8A3C", "9A7B00", "2B5FD9", "A63BB8", "17808F", "B8B8B8",
+          "666666", "E5493A", "2FB350", "B89B16", "4A7DF0", "C45BD6", "2AA0B3", "E0E0E0")
+
+SKINS: dict[str, dict] = {
+    "win10": {"bg": "0C0C0C", "fg": "CCCCCC", "palette": _CAMPBELL, "cursor": "block",
+              "blink": True, "fonts": ("Cascadia Mono", "DejaVu Sans Mono"), "size": (11, 11),
+              "home": "C:\\Users\\{user}"},
+    "luna": {"bg": "000000", "fg": "C0C0C0", "palette": _VGA, "cursor": "underline",
+             "blink": True, "fonts": ("Lucida Console", "DejaVu Sans Mono"), "size": (10, 10),
+             "home": "C:\\Documents and Settings\\{user}"},
+    "meridian": {"bg": "FFFFFF", "fg": "000000", "palette": _LIGHT, "cursor": "block",
+                 "blink": False, "fonts": ("SF Mono", "DejaVu Sans Mono"), "size": (12, 12),
+                 "home": None},
+}
+
+
+def config_root(env: Mapping[str, str] | None = None) -> Path:
+    env = os.environ if env is None else env
+    base = env.get("XDG_CONFIG_HOME") or ""
+    root = Path(base) if base.startswith("/") else Path(env.get("HOME", "~")).expanduser() / ".config"
+    return root / "ricebowl"
+
+
+def skin_dir(env: Mapping[str, str] | None = None) -> Path:
+    return config_root(env) / "terminal"
+
+
+# ---- the on/off switch -----------------------------------------------------------------
+
+def enabled(env: Mapping[str, str] | None = None) -> bool:
+    """On unless ``terminal.json`` says ``"rice_style": false``."""
+    path = config_root(env) / "terminal.json"
+    try:
+        if path.is_symlink() or path.stat().st_size > MAX_BYTES:
+            return True
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    return not (isinstance(data, dict) and data.get("rice_style") is False)
+
+
+def set_enabled(value: bool, env: Mapping[str, str] | None = None) -> None:
+    path = config_root(env) / "terminal.json"
+    _atomic_write(path, json.dumps({"version": SETTINGS_VERSION, "rice_style": bool(value)},
+                                   indent=1) + "\n")
+
+
+def _atomic_write(path: Path, text: str, mode: int = 0o600) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        if path.read_text(encoding="utf-8") == text:
+            return
+    except OSError:
+        pass
+    fd, temporary = tempfile.mkstemp(prefix=".term-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+# ---- fonts -----------------------------------------------------------------------------
+
+def installed_families(run: Callable[..., object] = subprocess.run) -> set[str]:
+    """Lower-cased font family names from ``fc-list`` (empty when fontconfig is missing)."""
+    try:
+        done = run(["fc-list", "-f", "%{family}\\n"], capture_output=True, text=True,
+                   timeout=10, check=False)
+        text = done.stdout or ""
+    except (OSError, subprocess.SubprocessError, AttributeError):
+        return set()
+    names = set()
+    for line in text.splitlines():
+        for part in line.split(","):
+            if part.strip():
+                names.add(part.strip().lower())
+    return names
+
+
+def pick_font(look: str, families: set[str] | None = None) -> str:
+    """foot ``font=`` value: the look's first choice if installed, else the monospace fallback."""
+    skin = SKINS[look]
+    families = installed_families() if families is None else families
+    first, fallback = skin["fonts"]
+    size = skin["size"][0] if first.lower() in families else skin["size"][1]
+    name = first if first.lower() in families else fallback
+    return f"{name}:size={size}"
+
+
+# ---- generated files -------------------------------------------------------------------
+
+def foot_ini(look: str, families: set[str] | None = None) -> str:
+    skin = SKINS[look]
+    lines = ["# Generated by RiceBowl (ricebowl de terminal). Edits are overwritten.",
+             "[main]", f"font={pick_font(look, families)}", "pad=6x4", "",
+             "[cursor]", f"style={skin['cursor']}", f"blink={'yes' if skin['blink'] else 'no'}", "",
+             "[colors]", f"background={skin['bg']}", f"foreground={skin['fg']}"]
+    for index, value in enumerate(skin["palette"][:8]):
+        lines.append(f"regular{index}={value}")
+    for index, value in enumerate(skin["palette"][8:]):
+        lines.append(f"bright{index}={value}")
+    return "\n".join(lines) + "\n"
+
+
+def map_path(look: str, path: str, home: str, user: str) -> str:
+    """The prompt's directory text for ``path`` (mirrors the shell function below)."""
+    skin = SKINS[look]
+    home = home.rstrip("/") or "/"
+    if skin["home"] is None:
+        if path == home:
+            return "~"
+        return path.rsplit("/", 1)[-1] or "/"
+    base = skin["home"].format(user=user)
+    if path == home:
+        return base
+    if path.startswith(home + "/"):
+        return base + "\\" + path[len(home) + 1:].replace("/", "\\")
+    return "C:" + (path.replace("/", "\\") if path != "/" else "\\")
+
+
+_PROMPT_DOS = r'''# Generated by RiceBowl. Only acts inside a RiceBowl-skinned terminal.
+if [ "$RICEBOWL_TERMINAL_LOOK" = "@LOOK@" ]; then
+  __ricebowl_cwd() {
+    local p=$PWD h=$HOME b='@HOME@' u=${USER:-${LOGNAME:-user}}
+    b=${b//@USER@/$u}
+    if [ "$p" = "$h" ]; then printf '%s' "$b"
+    elif [ "$p" = "/" ]; then printf '%s' 'C:\'
+    elif [ -n "$h" ] && [ "${p#"$h"/}" != "$p" ]; then
+      p=${p#"$h"/}; printf '%s' "$b"'\'"${p//\//\\}"
+    else printf '%s' 'C:'"${p//\//\\}"; fi
+  }
+  if [ -n "$ZSH_VERSION" ]; then setopt prompt_subst; PROMPT='$(__ricebowl_cwd)>'
+  else PS1='$(__ricebowl_cwd)>'; fi
+fi
+'''
+
+_PROMPT_MAC = r'''# Generated by RiceBowl. Only acts inside a RiceBowl-skinned terminal.
+if [ "$RICEBOWL_TERMINAL_LOOK" = "meridian" ]; then
+  __ricebowl_cwd() {
+    local p=$PWD
+    if [ "$p" = "$HOME" ]; then printf '%s' '~'
+    elif [ "$p" = "/" ]; then printf '%s' '/'
+    else printf '%s' "${p##*/}"; fi
+  }
+  if [ -n "$ZSH_VERSION" ]; then setopt prompt_subst; PROMPT='%n@%m $(__ricebowl_cwd) %# '
+  else PS1='\u@\h $(__ricebowl_cwd) % '; fi
+fi
+'''
+
+
+def prompt_snippet(look: str) -> str:
+    if SKINS[look]["home"] is None:
+        return _PROMPT_MAC
+    home = SKINS[look]["home"].replace("{user}", "@USER@")
+    return _PROMPT_DOS.replace("@LOOK@", look).replace("@HOME@", home)
+
+
+def _bash_wrapper(look: str, directory: Path) -> str:
+    return ('# Generated by RiceBowl: your own ~/.bashrc first, then the rice prompt.\n'
+            '[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"\n'
+            f'. "{directory}/prompt-{look}.sh"\n')
+
+
+def _zsh_files(look: str, directory: Path) -> dict[str, str]:
+    head = ('# Generated by RiceBowl: the user\'s own file first.\n'
+            '__rb_z=${RICEBOWL_USER_ZDOTDIR:-$HOME}\n')
+    return {
+        ".zshenv": head + '[ -f "$__rb_z/.zshenv" ] && . "$__rb_z/.zshenv"\n',
+        ".zshrc": head + 'ZDOTDIR=$RICEBOWL_USER_ZDOTDIR\n'
+                  '[ -z "$ZDOTDIR" ] && unset ZDOTDIR\n'
+                  '[ -f "$__rb_z/.zshrc" ] && . "$__rb_z/.zshrc"\n'
+                  'unset __rb_z\n'
+                  f'. "{directory}/prompt-{look}.sh"\n',
+    }
+
+
+def ensure_files(look: str, env: Mapping[str, str] | None = None,
+                 families: set[str] | None = None) -> Path:
+    """(Re)write the generated files of ``look`` when their content changed; returns the dir."""
+    directory = skin_dir(env)
+    _atomic_write(directory / f"{look}.ini", foot_ini(look, families))
+    _atomic_write(directory / f"prompt-{look}.sh", prompt_snippet(look))
+    _atomic_write(directory / f"bashrc-{look}", _bash_wrapper(look, directory))
+    for name, text in _zsh_files(look, directory).items():
+        _atomic_write(directory / f"zsh-{look}" / name, text)
+    return directory
+
+
+# ---- launching -------------------------------------------------------------------------
+
+def current_look(env: Mapping[str, str] | None = None) -> str | None:
+    from . import rice_sounds
+    look = rice_sounds.current_look(env)
+    if look:
+        return look
+    if env is None:
+        try:
+            from . import wallpaper_prefs
+            return rice_sounds.look_from_token(wallpaper_prefs.running_rice())
+        except Exception:  # noqa: BLE001 - no live rice known: plain terminal
+            return None
+    return None
+
+
+def skinned_argv(look: str, cwd: str | None, env: Mapping[str, str],
+                 shell: str | None = None) -> tuple[list[str], dict[str, str]]:
+    """(foot argv, extra environment) for a skinned terminal."""
+    directory = skin_dir(env)
+    argv = ["foot", "--config", str(directory / f"{look}.ini")]
+    if cwd:
+        argv += ["--working-directory", cwd]
+    extra = {"RICEBOWL_TERMINAL_LOOK": look}
+    shell = shell or env.get("SHELL", "")
+    name = os.path.basename(shell)
+    if name == "bash":
+        argv += ["--", shell, "--rcfile", str(directory / f"bashrc-{look}"), "-i"]
+    elif name == "zsh":
+        argv += ["--", shell]
+        extra["RICEBOWL_USER_ZDOTDIR"] = env.get("ZDOTDIR", "")
+        extra["ZDOTDIR"] = str(directory / f"zsh-{look}")
+    return argv, extra
+
+
+def plain_argv(cwd: str | None) -> list[str]:
+    return ["foot"] + (["--working-directory", cwd] if cwd else [])
+
+
+def plan(cwd: str | None = None, look: str | None = None, env: Mapping[str, str] | None = None,
+         which: Callable[[str], str | None] = shutil.which,
+         families: set[str] | None = None) -> tuple[list[str], dict[str, str]]:
+    """What ``ricebowl de terminal`` runs: skinned foot, plain foot, or the helper table's terminal."""
+    env = os.environ if env is None else env
+    if which("foot") is None:
+        from . import helpers
+        result = helpers.resolve("terminal", env=env, which=which)
+        if not result.ok:
+            raise helpers.HelperError(result.reason)
+        return list(result.argv), {}
+    chosen = look if look in LOOKS else (current_look(None if env is os.environ else env))
+    if chosen not in LOOKS or not enabled(env):
+        return plain_argv(cwd), {}
+    ensure_files(chosen, env, families)
+    return skinned_argv(chosen, cwd, env)
+
+
+def launch(cwd: str | None = None, look: str | None = None) -> int:
+    if cwd is not None and not (cwd.startswith("/") and os.path.isdir(cwd)):
+        cwd = None
+    argv, extra = plan(cwd, look)
+    env = dict(os.environ)
+    env.update(extra)
+    os.execvpe(argv[0], argv, env)
+    return 1  # pragma: no cover

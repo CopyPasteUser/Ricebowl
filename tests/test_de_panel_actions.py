@@ -22,7 +22,7 @@ class PanelActionTests(unittest.TestCase):
         wide = json.loads(normal)
         buttons = [value for key, value in wide.items() if key.startswith("custom/rice-action-")]
         self.assertEqual({item["on-click"] for item in buttons},
-                         {"foot", "ricebowl de settings"})
+                         {"ricebowl de terminal", "ricebowl de settings"})
         self.assertTrue(all("exec" not in item for item in buttons))
         self.assertIn("border-radius: 6px", normal_css)
         compact, _ = recipes.waybar_config(parsed, screen_width=600)

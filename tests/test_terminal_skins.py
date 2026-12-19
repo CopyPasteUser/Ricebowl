@@ -1,0 +1,168 @@
+"""Per-rice terminal skins: generated foot ini, prompt mapping, wrappers, switch, launch plan."""
+import json
+import shutil
+import subprocess
+from types import SimpleNamespace
+
+import pytest
+
+from macrice.de import terminal_skins as ts
+
+
+def env_for(tmp_path, **extra):
+    return {"HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "cfg"), "SHELL": "/bin/bash", **extra}
+
+
+@pytest.mark.parametrize("look", ts.LOOKS)
+def test_ini_has_full_palette(look):
+    text = ts.foot_ini(look, {"dejavu sans mono"})
+    assert text.count("regular") == 8 and text.count("bright") == 8
+    skin = ts.SKINS[look]
+    assert f"background={skin['bg']}" in text and f"foreground={skin['fg']}" in text
+    assert f"style={skin['cursor']}" in text
+
+
+def test_look_specifics():
+    assert "background=0C0C0C" in ts.foot_ini("win10", set())
+    assert "regular1=C50F1F" in ts.foot_ini("win10", set())
+    assert "blink=yes" in ts.foot_ini("luna", set()) and "style=underline" in ts.foot_ini("luna", set())
+    assert "foreground=C0C0C0" in ts.foot_ini("luna", set())
+    assert "background=FFFFFF" in ts.foot_ini("meridian", set()) and "blink=no" in ts.foot_ini("meridian", set())
+
+
+def test_font_fallback_with_mocked_fc_list():
+    def run(argv, **_kw):
+        return SimpleNamespace(stdout="Cascadia Mono,Cascadia Mono Light\nDejaVu Sans Mono\n")
+    fams = ts.installed_families(run)
+    assert ts.pick_font("win10", fams) == "Cascadia Mono:size=11"
+    assert ts.pick_font("luna", fams) == "DejaVu Sans Mono:size=10"
+    assert ts.pick_font("meridian", fams) == "DejaVu Sans Mono:size=12"
+    assert ts.pick_font("meridian", {"sf mono"}) == "SF Mono:size=12"
+    assert ts.pick_font("luna", {"lucida console"}) == "Lucida Console:size=10"
+
+    def boom(*_a, **_k):
+        raise OSError
+    assert ts.installed_families(boom) == set()
+
+
+def test_path_mapping():
+    m = ts.map_path
+    assert m("win10", "/home/x", "/home/x", "x") == "C:\\Users\\x"
+    assert m("win10", "/home/x/a/b", "/home/x", "x") == "C:\\Users\\x\\a\\b"
+    assert m("luna", "/home/x/a", "/home/x", "x") == "C:\\Documents and Settings\\x\\a"
+    assert m("win10", "/usr/bin", "/home/x", "x") == "C:\\usr\\bin"
+    assert m("win10", "/", "/home/x", "x") == "C:\\"
+    assert m("meridian", "/home/x", "/home/x", "x") == "~"
+    assert m("meridian", "/home/x/proj", "/home/x", "x") == "proj"
+
+
+def _prompt(shell, snippet, look, cwd, home, user="alex"):
+    script = f'. "{snippet}"; cd "{cwd}"; '
+    script += ('printf "%s" "$(eval "echo \\"$PS1\\"")"' if shell == "bash"
+               else 'print -nP -- "$PROMPT"')
+    out = subprocess.run([shell, "-c", script], capture_output=True, text=True,
+                         env={"PATH": "/usr/bin:/bin", "RICEBOWL_TERMINAL_LOOK": look,
+                              "HOME": str(home), "USER": user})
+    return out.stdout
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash")
+def test_bash_prompts_and_guard(tmp_path):
+    env = env_for(tmp_path)
+    d = ts.ensure_files("win10", env, set())
+    ts.ensure_files("luna", env, set())
+    ts.ensure_files("meridian", env, set())
+    home = tmp_path / "h"
+    (home / "docs").mkdir(parents=True)
+    assert _prompt("bash", d / "prompt-win10.sh", "win10", home, home) == "C:\\Users\\alex>"
+    assert _prompt("bash", d / "prompt-win10.sh", "win10", home / "docs", home) == "C:\\Users\\alex\\docs>"
+    assert _prompt("bash", d / "prompt-luna.sh", "luna", home / "docs", home) == \
+        "C:\\Documents and Settings\\alex\\docs>"
+    assert _prompt("bash", d / "prompt-win10.sh", "win10", "/usr", home) == "C:\\usr>"
+    assert _prompt("bash", d / "prompt-meridian.sh", "meridian", home / "docs", home).endswith("docs % ")
+    assert _prompt("bash", d / "prompt-meridian.sh", "meridian", home, home).endswith(" ~ % ")
+    # guard: another or no look leaves PS1 untouched
+    out = subprocess.run(["bash", "-c", f'PS1=orig; . "{d}/prompt-win10.sh"; echo "$PS1"'],
+                         capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+    assert out.stdout.strip() == "orig"
+
+
+@pytest.mark.skipif(shutil.which("zsh") is None, reason="zsh")
+def test_zsh_prompts(tmp_path):
+    env = env_for(tmp_path)
+    d = ts.ensure_files("win10", env, set())
+    home = tmp_path / "h"
+    (home / "docs").mkdir(parents=True)
+    assert _prompt("zsh", d / "prompt-win10.sh", "win10", home / "docs", home) == "C:\\Users\\alex\\docs>"
+
+
+def test_wrappers_source_user_rc_first(tmp_path):
+    d = ts.ensure_files("win10", env_for(tmp_path), set())
+    bash = (d / "bashrc-win10").read_text()
+    assert bash.index(".bashrc") < bash.index("prompt-win10.sh")
+    zshrc = (d / "zsh-win10" / ".zshrc").read_text()
+    assert zshrc.index('.zshrc"') < zshrc.index("prompt-win10.sh")
+    assert (d / "zsh-win10" / ".zshenv").exists()
+    # the user's own files are never created or touched
+    assert not (tmp_path / ".bashrc").exists() and not (tmp_path / ".zshrc").exists()
+
+
+def test_ensure_files_is_idempotent_and_updates(tmp_path):
+    env = env_for(tmp_path)
+    d = ts.ensure_files("luna", env, set())
+    ini = d / "luna.ini"
+    stamp = ini.stat().st_mtime_ns
+    ts.ensure_files("luna", env, set())
+    assert ini.stat().st_mtime_ns == stamp
+    ini.write_text("stale")
+    ts.ensure_files("luna", env, set())
+    assert "[colors]" in ini.read_text()
+
+
+def test_switch_default_and_persistence(tmp_path):
+    env = env_for(tmp_path)
+    assert ts.enabled(env) is True
+    ts.set_enabled(False, env)
+    assert json.loads((tmp_path / "cfg/ricebowl/terminal.json").read_text())["rice_style"] is False
+    assert ts.enabled(env) is False
+    (tmp_path / "cfg/ricebowl/terminal.json").write_text("garbage")
+    assert ts.enabled(env) is True
+
+
+def test_plan_skinned_and_off(tmp_path):
+    env = env_for(tmp_path)
+    which = lambda name: "/usr/bin/foot" if name == "foot" else None
+    argv, extra = ts.plan("/tmp", "win10", env, which, set())
+    d = tmp_path / "cfg/ricebowl/terminal"
+    assert argv[:3] == ["foot", "--config", str(d / "win10.ini")]
+    assert ["--working-directory", "/tmp"] == argv[3:5]
+    assert argv[-3:] == ["--rcfile", str(d / "bashrc-win10"), "-i"]
+    assert extra == {"RICEBOWL_TERMINAL_LOOK": "win10"}
+    ts.set_enabled(False, env)
+    assert ts.plan("/tmp", "win10", env, which, set()) == (["foot", "--working-directory", "/tmp"], {})
+    assert ts.plan(None, "win10", env, which, set()) == (["foot"], {})
+
+
+def test_plan_zsh_uses_zdotdir(tmp_path):
+    env = env_for(tmp_path, SHELL="/usr/bin/zsh", ZDOTDIR="/home/u/zd")
+    argv, extra = ts.skinned_argv("meridian", None, env)
+    assert argv[-1] == "/usr/bin/zsh"
+    assert extra["RICEBOWL_USER_ZDOTDIR"] == "/home/u/zd"
+    assert extra["ZDOTDIR"].endswith("zsh-meridian")
+
+
+def test_plan_other_shell_gets_colors_only(tmp_path):
+    env = env_for(tmp_path, SHELL="/usr/bin/fish")
+    argv, extra = ts.skinned_argv("luna", None, env)
+    assert argv == ["foot", "--config", str(tmp_path / "cfg/ricebowl/terminal/luna.ini")]
+
+
+def test_no_look_means_plain_foot(tmp_path):
+    which = lambda name: "/usr/bin/foot"
+    assert ts.plan(None, None, env_for(tmp_path), which, set()) == (["foot"], {})
+
+
+def test_missing_foot_falls_back_to_helper_table(tmp_path):
+    which = lambda name: "/usr/bin/xterm" if name == "xterm" else None
+    argv, extra = ts.plan(None, "win10", env_for(tmp_path), which, set())
+    assert argv == ["xterm"] and extra == {}

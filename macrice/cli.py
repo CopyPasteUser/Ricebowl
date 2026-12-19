@@ -85,12 +85,14 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
     de.add_argument("--event", metavar="NAME",
                     help="de sound: play this system sound (login, logout, error, notification, "
                          "empty-trash, device-in, device-out) if the running rice has sounds on")
     de.add_argument("--look", choices=("meridian", "luna", "win10"),
                     help="de sound: the rice whose sound set to use (default: the running rice)")
+    de.add_argument("--cwd", metavar="DIR",
+                    help="de terminal: start in this directory")
     de.add_argument("--item", metavar="PATH",
                     help="de desktop-icon: absolute path of the Desktop item whose icon to change")
     de.add_argument("--desktop-file", metavar="PATH",
@@ -1193,6 +1195,13 @@ def main(argv: list[str] | None = None) -> int:
                 return app_uninstall.launch(Path(args.desktop_file))
             if args.desktop_file is not None:
                 raise ValueError("--desktop-file only applies to de app-uninstall")
+            if args.action == "terminal":
+                from .de import helpers as de_helpers, terminal_skins
+                try:
+                    return terminal_skins.launch(args.cwd, args.look)
+                except de_helpers.HelperError as exc:
+                    print(f"RiceBowl: {exc}", file=sys.stderr)
+                    return 1
             if args.action == "weather-refresh":
                 from .de import weather
                 return weather.refresh()

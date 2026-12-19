@@ -175,7 +175,7 @@ class ShellV4Tests(unittest.TestCase):
                    for item in group.findall("item")]
         self.assertEqual(actions, [
             {"name": "Execute", "command": "fuzzel"},
-            {"name": "Execute", "command": "foot"},
+            {"name": "Execute", "command": "ricebowl de terminal"},
             {"name": "Execute", "command": "ricebowl de lock"},
             {"name": "Exit"},
         ])

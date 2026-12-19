@@ -2,7 +2,7 @@
 <!-- Emergency fallback menu available even if Waybar fails to start. -->
 <openbox_menu>
   <menu id="root-menu" label="RiceBowl">
-    <item label="Terminal"><action name="Execute" command="foot" /></item>
+    <item label="Terminal"><action name="Execute" command="ricebowl de terminal" /></item>
     <item label="Applications"><action name="Execute" command="fuzzel" /></item>
     <separator />
     <item label="Reconfigure"><action name="Reconfigure" /></item>
