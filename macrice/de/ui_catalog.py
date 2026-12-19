@@ -416,6 +416,7 @@ GERMAN: dict[str, str] = {
     "Pointer and keyboard preferences": "Zeiger- und Tastatureinstellungen",
     "Accessibility": "Eingabehilfen",
     "Assistive preferences": "Einstellungen für Eingabehilfen",
+    "Cursor size, text scale, high contrast and screen reader": "Zeigergröße, Textskalierung, hoher Kontrast und Screenreader",
     "Date & time": "Datum und Uhrzeit",
     "System clock and timezone preferences": "Systemuhr und Zeitzone",
     "Power & security": "Energie und Sicherheit",

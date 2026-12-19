@@ -34,6 +34,7 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("users", "Users & Groups", "Account details, groups and password"),
     ("fingerprint", "Fingerprint", "Fingerprints for unlocking, if your computer has a reader"),
     ("keyboard", "Keyboard", "Key repeat, layouts, and Meridian shortcuts"),
+    ("accessibility", "Accessibility", "Cursor size, text scale, high contrast and screen reader"),
     ("printers", "Printers", "Print queues and the default printer"),
     ("trackpad", "Trackpad", "Pointer speed, tap-to-click, and natural scrolling"),
     ("region", "Language & Region", "Display language, formats, time format and first weekday"),
@@ -51,7 +52,8 @@ SUBPAGE_PARENT: dict[str, str] = {"fingerprint": "lockscreen"}
 
 # Big Sur "Show All" grid: rows of panes, in order. Every key is a section above.
 MERIDIAN_HOME_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen", "region")),
+    ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen", "region",
+                  "accessibility")),
     ("Hardware", ("displays", "sound", "battery", "keyboard", "trackpad", "printers", "bluetooth")),
     ("Internet & System", ("wifi", "network", "users", "defaults", "timezone", "about", "updates")),
 )
@@ -65,7 +67,6 @@ PAGE_ALIASES: dict[str, str] = {
     "appearance": "wallpaper",
     "taskbar": "dock",
     "keybinds": "keyboard",
-    "accessibility": "displays",
     "help": "about",
 }
 
@@ -82,6 +83,8 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
     "battery": ("power", "suspend", "sleep", "energy", "akku"),
     "lockscreen": ("lock", "password", "swaylock", "timeout", "sperrbildschirm"),
     "keyboard": ("shortcuts", "layout", "repeat", "typing", "tastatur"),
+    "accessibility": ("cursor", "text size", "contrast", "orca", "screen reader", "zoom",
+                      "bedienungshilfen", "barrierefreiheit"),
     "trackpad": ("touchpad", "mouse", "pointer", "scroll", "tap"),
     "printers": ("print", "printer", "cups", "queue", "scanner", "drucker"),
     "timezone": ("clock", "time", "date", "ntp", "uhrzeit"),
@@ -111,6 +114,7 @@ MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
     "lockscreen": ("system-lock-screen-symbolic", "meridian-badge-slate", True),
     "keyboard": ("input-keyboard-symbolic", "meridian-badge-slate", False),
     "trackpad": ("input-touchpad-symbolic", "meridian-badge-slate", False),
+    "accessibility": ("preferences-desktop-accessibility-symbolic", "meridian-badge-blue", False),
     "printers": ("printer-symbolic", "meridian-badge-slate", False),
     "users": ("system-users-symbolic", "meridian-badge-blue", False),
     "fingerprint": ("auth-fingerprint-symbolic", "meridian-badge-red", False),

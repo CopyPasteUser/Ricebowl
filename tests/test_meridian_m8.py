@@ -177,16 +177,28 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
             [
                 "wifi", "bluetooth", "network", "notifications", "sound", "focus",
                 "displays", "wallpaper", "battery", "lockscreen", "users", "fingerprint", "keyboard",
-                "printers", "trackpad", "region", "timezone", "dock", "defaults", "about",
+                "accessibility", "printers", "trackpad", "region", "timezone", "dock", "defaults", "about",
                 "updates",
             ],
         )
         self.assertIn("focus", meridian_settings.meridian_search_matches("nicht stören", lang="de"))
         self.assertIn("dock", meridian_settings.meridian_search_matches("hot corners", lang="en"))
         self.assertIn("about", meridian_settings.meridian_search_matches("kernel", lang="en"))
+        self.assertIn("accessibility", meridian_settings.meridian_search_matches("screen reader", lang="en"))
+        self.assertEqual(meridian_settings.resolve_page("accessibility"), "accessibility")
         self.assertEqual(meridian_settings.resolve_page("audio"), "sound")
         self.assertEqual(meridian_settings.resolve_page("appearance"), "wallpaper")
         self.assertEqual(meridian_settings.resolve_page("taskbar"), "dock")
+
+    def test_accessibility_pane_is_real_and_translated(self):
+        from macrice.de import ui_catalog
+        sections = {k: (t, d) for k, t, d in meridian_settings.MERIDIAN_SECTIONS}
+        self.assertIn("accessibility", sections)
+        self.assertNotIn("accessibility", meridian_settings.PAGE_ALIASES)
+        for text in sections["accessibility"]:
+            self.assertNotEqual(ui_catalog.translate(text, "de"), text)
+        grid = [k for _t, keys in meridian_settings.MERIDIAN_HOME_GROUPS for k in keys]
+        self.assertIn("accessibility", grid)
 
     def test_show_all_grid_lists_every_section_exactly_once(self):
         grid = [key for _title, keys in meridian_settings.MERIDIAN_HOME_GROUPS for key in keys]
