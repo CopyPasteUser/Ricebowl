@@ -1171,6 +1171,32 @@ def _unshadowed_shipped_preset(token: str) -> Path | None:
     return None if os.path.lexists(custom) else source
 
 
+def _trusted_installed_shipped_preset(token: str) -> bool:
+    """Whether a shipped preset is protected by the system package tree.
+
+    A package update may legitimately revise a shipped preset while preserving
+    its ID. Keep the user's selected preset across that update. Imported
+    recipes and developer-editable checkout presets still require their exact
+    Creator-reviewed fingerprint.
+    """
+    source = _unshadowed_shipped_preset(token)
+    if source is None:
+        return False
+    try:
+        resolved = source.resolve(strict=True)
+        if not resolved.is_relative_to(Path("/usr")):
+            return False
+        for path in (resolved, *resolved.parents):
+            if not path.is_relative_to(Path("/usr")):
+                break
+            info = path.stat()
+            if info.st_uid != 0 or info.st_mode & 0o022:
+                return False
+        return stat.S_ISREG(resolved.stat().st_mode)
+    except OSError:
+        return False
+
+
 def load(token: str) -> PanelRecipe:
     """Read a bundled recipe or an explicit owner-private absolute JSON file."""
     if token in BUILTINS:
@@ -1467,7 +1493,8 @@ def selected_recipe() -> str | None:
     state = _read_selection(directory)
     if state is None:
         return None
-    if state["schema_version"] == 2 and state["active_sha256"] is not None:
+    if (state["schema_version"] == 2 and state["active_sha256"] is not None
+            and not _trusted_installed_shipped_preset(state["active"])):
         from . import review
         actual = review._semantic_hash(review._manifest(load(state["active"])))
         if actual != state["active_sha256"]:
@@ -1534,7 +1561,8 @@ def change_selection(token: str | None = None, *, restore: bool = False,
         expected_target_hash = expected_semantic_sha256
         if restore and state and state["schema_version"] == 2:
             expected_target_hash = state["previous_sha256"]
-        if expected_target_hash is not None:
+        if (expected_target_hash is not None
+                and not _trusted_installed_shipped_preset(target)):
             # Check under the same selection lock as the write. This prevents
             # racing Creator stages from silently using a stale review.
             from . import review

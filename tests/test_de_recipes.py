@@ -446,6 +446,20 @@ class StalePinReselectionTests(unittest.TestCase):
         recipes.change_selection("chrome")
         self.assertEqual(self.state.read_bytes(), before)
 
+    def test_trusted_shipped_preset_update_keeps_selection_and_undo(self):
+        self.state.parent.mkdir(parents=True, mode=0o700)
+        self.state.parent.parent.chmod(0o700)
+        self.state.write_text(json.dumps({
+            "schema_version": 2, "active": "meridian", "previous": "win10",
+            "active_sha256": "a" * 64, "previous_sha256": "b" * 64,
+        }), encoding="utf-8")
+        self.state.chmod(0o600)
+        with mock.patch.object(recipes, "_trusted_installed_shipped_preset",
+                               side_effect=lambda token: token in {"meridian", "win10"}):
+            self.assertEqual(recipes.selected_recipe(), "meridian")
+            self.assertEqual(recipes.change_selection(restore=True), ("win10", "meridian"))
+            self.assertEqual(recipes.selected_recipe(), "win10")
+
 
 class WaybarCssTests(unittest.TestCase):
     """The Waybar rescue panel must parse the CSS of every shipped recipe."""
