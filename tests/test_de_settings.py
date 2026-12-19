@@ -1,6 +1,7 @@
 """RiceSpice settings action boundaries and truthful native menu integration."""
 
 import json
+import os
 import unittest
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -653,7 +654,9 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         original["menu"]["groups"][0]["actions"][-1] = "settings; curl malicious"
         with self.assertRaises(recipes.RecipeError):
             recipes.parse(json.dumps(original).encode())
-        with mock.patch("macrice.de.settings.launch") as launch:
+        # A live host session exports its rice; the default launch must not follow it.
+        with mock.patch.dict(os.environ), mock.patch("macrice.de.settings.launch") as launch:
+            os.environ.pop("RICEBOWL_DE_RECIPE", None)
             self.assertEqual(main(["de", "settings"]), 0)
             launch.assert_called_once_with()
         with mock.patch("sys.stderr"):

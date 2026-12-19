@@ -188,7 +188,12 @@ class PowerPageTests(_GuiCase):
             "No supported power-profile service" in text for text in self.texts())),
             self.texts())
         self.assertIsNone(self.button("Apply energy profile"))
-        self.assertIsNone(self.combo())
+        # The power page also carries the energy-policy timeout choosers, so
+        # only the Energy profile selector must be absent.
+        self.assertIsNone(next((w for w in self.widgets()
+                                if isinstance(w, self.Gtk.ComboBoxText)
+                                and w.get_accessible().get_name() == "Energy profile"),
+                               None))
 
     def test_p1_provider_error_is_the_status_not_a_default_profile(self):
         self.snapshot_error = backend.SettingsError(
@@ -254,6 +259,7 @@ class DisplayTrialTests(_GuiCase):
         self.guard = [("pending", "Confirm within 18 seconds")]
         self.guard_error = None
         self.keep_error = None
+        self.saved_presets = []
 
         def begin(label):
             def run(*args, **kwargs):
@@ -276,7 +282,11 @@ class DisplayTrialTests(_GuiCase):
                 (settings.wayland_displays, "begin_change", begin("begin_change")),
                 (settings.display_restore, "begin", begin("restore")),
                 (settings.display_guard, "read_status", read_status),
-                (settings.display_guard, "keep_change", keep_change)):
+                (settings.display_guard, "keep_change", keep_change),
+                # A kept trial now also persists the layout for later logins;
+                # never write the developer's real presets from a test (load stays real).
+                (settings.display_presets, "save",
+                 lambda *a, **k: self.saved_presets.append(a))):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -299,8 +309,16 @@ class DisplayTrialTests(_GuiCase):
                 self.click(keep)
                 self.assertEqual(self.kept, [self.change])
                 self.assertTrue(self.pump(lambda: self.status() ==
-                                          "Display trial: kept. Settings kept"),
+                                          "Display trial: kept. Settings kept"
+                                          or self.status() == "Monitor settings kept "
+                                          "and saved for future logins"),
                                 self.status())
+                # Once the guard reports "kept" the layout is persisted for the
+                # next login and the status line says so.
+                self.assertTrue(self.pump(lambda: self.status() ==
+                                          "Monitor settings kept and saved for "
+                                          "future logins"), self.status())
+                self.assertTrue(self.saved_presets)
                 self.assertFalse(self.button(keep).get_sensitive(),
                                  "no second confirmation after the guard is done")
 

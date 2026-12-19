@@ -693,7 +693,9 @@ class WaylandSessionTests(unittest.TestCase):
             return _FakeProcess()
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                "WAYLAND_DISPLAY": "wayland-0"}
+        # The default policy is asserted, so never read the host's saved energy.json.
         with mock.patch("macrice.de.session.signal.signal"), \
+             mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.runtime.name}), \
              mock.patch("macrice.de.energy_policy.on_battery", return_value=False):
             self.assertEqual(session.shell(environment=env, which=self.which,
                                            spawn=spawn), 0)

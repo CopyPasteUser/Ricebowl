@@ -44,9 +44,14 @@ def test_malformed_accent_falls_back_to_the_default():
     assert "#0078d7" in ten_settings.win10_css({"accent": "red; }"})
 
 
-def test_shortcut_list_names_every_keybind_in_german():
-    rows = ten_hotkeys.shortcut_list()
-    assert len(rows) == len(ten_hotkeys.WIN10_KEYBINDS)
+@pytest.mark.parametrize("manager", [None, "taskotto"])
+def test_shortcut_list_names_every_keybind_in_german(manager):
+    # Ctrl+Shift+Esc is listed only when a task manager is installed, so pin
+    # that to keep the count independent of the machine running the test.
+    with mock.patch("macrice.de.luna_hotkeys.task_manager", return_value=manager):
+        rows = ten_hotkeys.shortcut_list()
+    assert len(rows) == len(ten_hotkeys.WIN10_KEYBINDS) + (1 if manager else 0)
+    assert (("Open Task Manager", "Ctrl + Shift + Esc") in rows) == bool(manager)
     assert ("W-r", "Execute", "riceplate-native --desktop-command run", False) \
         in ten_hotkeys.WIN10_KEYBINDS
     assert ("Open Settings", "Win + I") in rows

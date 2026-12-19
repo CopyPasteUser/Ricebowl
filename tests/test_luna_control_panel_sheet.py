@@ -142,7 +142,7 @@ def test_commit_stays_disabled_until_a_control_changes_then_ok_commits_and_close
         _pump(GLib)
         buttons = _sheet_buttons(window, Gtk)
         assert [b.get_label().replace("_", "") for b in buttons] == [
-            "OK", "Cancel", "Save power options for next login"]
+            "OK", "Cancel", "Save & apply power options"]
         ok, _cancel, commit = buttons
         assert not commit.get_sensitive() and commit.get_tooltip_text()
         _combo(window, Gtk, "Lock the computer after").set_active_id("300")
@@ -309,7 +309,7 @@ def test_long_german_commit_label_wraps_instead_of_widening_the_window(monkeypat
     try:
         _pump(GLib, 300)
         commit = _sheet_buttons(window, Gtk)[2]
-        assert commit.get_label().replace("_", "") == "Energieoptionen für die nächste Anmeldung speichern"
+        assert commit.get_label().replace("_", "") == "Energieoptionen speichern & anwenden"
         assert commit.get_child().get_line_wrap()
         # The window may not need more than 700 px even with this label.
         assert window.window.get_preferred_width()[0] <= 700

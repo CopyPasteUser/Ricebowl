@@ -1,5 +1,6 @@
 """Luna Wayland Control Panel routing tests (no GTK or physical hardware required)."""
 
+import os
 import unittest
 from unittest import mock
 
@@ -126,7 +127,9 @@ class WaylandLunaSettingsTests(unittest.TestCase):
             launch.assert_called_once_with(page="audio", luna=True)
 
     def test_default_settings_keep_existing_presentation(self):
-        with mock.patch("macrice.de.settings.launch") as launch:
+        # A live host session exports its rice; the default launch must not follow it.
+        with mock.patch.dict(os.environ), mock.patch("macrice.de.settings.launch") as launch:
+            os.environ.pop("RICEBOWL_DE_RECIPE", None)
             self.assertEqual(main(["de", "settings"]), 0)
             launch.assert_called_once_with()
 
@@ -240,7 +243,10 @@ class WaylandLunaSettingsTests(unittest.TestCase):
 
             # The Taskbar page is a property sheet now: its controls sit in group
             # boxes on the tabs, not directly in the page.
-            choices = combos(window.content)
+            # The page also carries the Quick Launch "add" chooser, so pick the
+            # clock-format combo by its accessible name.
+            choices = [c for c in combos(window.content)
+                       if c.get_accessible().get_name() == "Luna clock format"]
             self.assertEqual(len(choices), 1)
             combo = choices[0]
 

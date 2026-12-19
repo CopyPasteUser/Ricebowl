@@ -17,6 +17,7 @@ ROOT = Path(os.environ.get("LANES_ROOT") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(ROOT))
 
 from macrice.de import daily_settings as ds, settings  # noqa: E402
+from macrice.de import ricecooker  # noqa: E402
 from macrice.de import settings_backend as backend  # noqa: E402
 from tests.test_de_settings_gui_controls import FakeAdapters  # noqa: E402
 
@@ -34,8 +35,9 @@ EXPECT = {
                ["Unavailable or denied: provider is not running"]),
     "users": (["Tester (tester)", "Change my password…"],
               ["Unavailable or denied: provider is not running"]),
-    "updates": (["2 update(s) pending", "libfoo  1.0 → 1.1", "Open mintupdate"],
-                ["Unavailable or denied: provider is not running"]),
+    # RiceCooker (PackageKit) replaced the old mintupdate hand-off.
+    "updates": (["2 update(s) ready to install", "libfoo 1.1", "Install all updates"],
+                ["RiceCooker is unavailable: provider is not running"]),
     "printers": (["Office · idle · default", "Set as default printer",
                   "Add or change printers…"],
                  ["Unavailable or denied: provider is not running"]),
@@ -81,10 +83,13 @@ def install_fakes():
         mock.patch.object(ds, "users_snapshot", provider({
             "user": "tester", "uid": 1000, "name": "Tester", "home": "/home/tester",
             "shell": "/bin/bash", "groups": ["users"], "password_tool": "foot"})),
-        mock.patch.object(ds, "updates_snapshot", provider({
-            "count": 2, "tool": "mintupdate", "packages": [
-                {"name": "libfoo", "old": "1.0", "new": "1.1"},
-                {"name": "bar", "old": "", "new": "2.0"}]})),
+        mock.patch.object(ricecooker, "available",
+                          lambda: "provider is not running" if UNAVAILABLE else None),
+        mock.patch.object(ricecooker, "check", lambda **_k: [
+            ricecooker.Update("libfoo;1.1;amd64;main", "libfoo", "1.1", "amd64", "main",
+                              "normal", ""),
+            ricecooker.Update("bar;2.0;amd64;main", "bar", "2.0", "amd64", "main",
+                              "normal", "")]),
         mock.patch.object(ds, "printers_snapshot", provider({
             "printers": [{"name": "Office", "status": "idle"}], "default": "Office",
             "tool": "system-config-printer"})),

@@ -293,6 +293,10 @@ class PrepareTests(unittest.TestCase):
         self.config.mkdir(mode=0o700)
         self.env = {"HOME": str(self.home), "LANG": "en_US.UTF-8",
                     "RICEBOWL_DE_SESSION_CONFIG": str(self.config)}
+        # Never pick up the host's real AccountsService icon for the current user.
+        patcher = mock.patch.object(lock_scene, "ACCOUNTS_ICONS", root / "no-accounts-icons")
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _prepare(self, outputs=(output(),), **kw):
         return lock_scene.prepare(self.env, outputs=lambda _env: tuple(outputs), **kw)

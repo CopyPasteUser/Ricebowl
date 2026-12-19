@@ -125,6 +125,9 @@ def _wait_until(GLib, condition, seconds=10.0):
 def test_gtk_power_page_is_a_property_sheet_with_ac_and_battery_columns(monkeypatch, tmp_path):
     Gtk, Gdk, GLib = _gtk()
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    # A host LC_ALL/LANGUAGE would otherwise outrank LANG and keep this English.
+    for name in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("LANG", "de_DE.UTF-8")
     monkeypatch.setattr(settings.backend, "power_snapshot", lambda: {
         "battery": None, "current": "balanced", "supported": ("power-saver", "balanced")})
@@ -216,9 +219,16 @@ def test_gtk_task_pane_scrolls_and_never_clips_at_768_height(monkeypatch, tmp_pa
                            and scroller.get_allocated_height() > 0
                            and adjustment.get_upper() > 0)
         assert scroller.get_allocated_height() <= 738
-        # Content is taller than the pane, so it scrolls instead of being cut.
-        assert adjustment.get_upper() > adjustment.get_page_size()
+        # The task list (about 576 px) now fits a 768 px screen; the pane still
+        # scrolls automatically instead of clipping, which the shorter window
+        # below proves with real overflow.
+        assert adjustment.get_upper() >= adjustment.get_page_size()
         assert scroller.get_policy()[1] == Gtk.PolicyType.AUTOMATIC
+        # A shorter window (small laptop, large fonts) must make the pane scroll.
+        window.window.resize(960, 520)
+        assert _wait_until(GLib, lambda: adjustment.get_upper() > adjustment.get_page_size()), (
+            adjustment.get_upper(), adjustment.get_page_size())
+        assert scroller.get_allocated_height() <= window.window.get_allocated_height()
 
         def in_view(button):
             coords = button.translate_coordinates(scroller, 0, 0)
