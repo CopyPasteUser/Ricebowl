@@ -60,6 +60,15 @@ def look_from_token(token: object) -> str | None:
 
 
 def current_look(env: Mapping[str, str] | None = None) -> str | None:
+    """The live rice; RICEBOWL_DE_RECIPE is only the login-time one (stale after a switch)."""
+    if env is None:
+        try:
+            from . import wallpaper_prefs
+            live = look_from_token(wallpaper_prefs.running_rice())
+        except Exception:  # noqa: BLE001 - fall back to the session variable
+            live = None
+        if live:
+            return live
     return look_from_token((os.environ if env is None else env).get("RICEBOWL_DE_RECIPE"))
 
 
