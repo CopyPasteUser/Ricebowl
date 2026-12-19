@@ -123,6 +123,7 @@ mod touch_input;
 mod tray;
 mod ui_language;
 mod wallpaper_layer;
+mod widget_prefs;
 mod win10_action_center;
 mod win10_lock;
 mod win10_power;
@@ -719,6 +720,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     };
     let mut recipe = recipe::load(recipe_name)?;
+    // The owner may have moved or hidden this look's widgets.
+    let widget_origins: Vec<(u32, u32)> = recipe
+        .composition
+        .iter()
+        .flat_map(|c| c.widgets.iter().map(|w| (w.x, w.y)))
+        .collect();
+    let widget_look_prefs = widget_prefs::load(icon_look(&recipe));
+    let widgets_hidden = widget_prefs::apply(&mut recipe, &widget_look_prefs);
     // An inherited write-only pipe is the sole native shell readiness
     // channel. A compositor frame callback (not a timer or process poll)
     // authorizes the parent supervisor to commit the entire new rice.
@@ -1229,15 +1238,19 @@ fn main() -> Result<(), Box<dyn Error>> {
             );
             surface.set_anchor(Anchor::TOP | Anchor::LEFT);
             surface.set_size(widget.kind.size().0, widget.kind.size().1);
-            surface.set_margin(widget.y as i32, 0, 0, widget.x as i32);
+            if widgets_hidden {
+                surface.set_margin(-10_000, 0, 0, -10_000);
+            } else {
+                surface.set_margin(widget.y as i32, 0, 0, widget.x as i32);
+            }
             surface.set_exclusive_zone(-1);
+            // Every widget takes the pointer so it can be dragged; only
+            // action widgets take keyboard focus.
+            let _ = &empty_input;
             if matches!(&widget.kind, recipe::DesktopWidgetKind::Action(_)) {
                 surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
             } else {
                 surface.set_keyboard_interactivity(KeyboardInteractivity::None);
-                surface
-                    .wl_surface()
-                    .set_input_region(Some(empty_input.wl_region()));
             }
             surface.commit();
             widget_layers.push(DesktopWidgetLayer {
@@ -1247,7 +1260,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 configured: false,
                 output: None,
                 bound_output: None,
-                placed: Some((widget.x, widget.y)),
+                placed: (!widgets_hidden).then_some((widget.x, widget.y)),
             });
         }
     }
@@ -1549,6 +1562,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         focused_widget: None,
         keyboard_widget_surface: None,
         pressed_widget: None,
+        widgets_hidden,
+        widget_drag: None,
+        widget_origins,
         hovered_widget: None,
         focused_panel: None,
         focused_target: None,
@@ -3419,6 +3435,9 @@ struct RicePlate {
     focused_widget: Option<usize>,
     keyboard_widget_surface: Option<wl_surface::WlSurface>,
     pressed_widget: Option<usize>,
+    widgets_hidden: bool,
+    widget_drag: Option<WidgetDrag>,
+    widget_origins: Vec<(u32, u32)>,
     hovered_widget: Option<usize>,
     focused_panel: Option<wl_surface::WlSurface>,
     focused_target: Option<KeyboardTarget>,
@@ -10730,6 +10749,28 @@ impl RicePlate {
             // Also sent by `ricebowl de desktop-icon` after the owner picked a picture.
             self.desktop_icon_overrides = desktop_icons::load();
             app_icons::set_user_theme(desktop_icons::icon_theme_for(icon_look(&self.recipe)));
+            let prefs = widget_prefs::load(icon_look(&self.recipe));
+            self.widgets_hidden = widget_prefs::apply(&mut self.recipe, &prefs);
+            // A reset drops saved places: start again from the recipe.
+            if let Some(now) = self.recipe.composition.as_mut() {
+                for (widget, origin) in now.widgets.iter_mut().zip(&self.widget_origins) {
+                    if !prefs.positions.contains_key(&widget.id) {
+                        (widget.x, widget.y) = *origin;
+                    }
+                }
+            }
+            if self.widgets_hidden {
+                for layer in &mut self.widget_layers {
+                    layer.placed = None;
+                    layer.surface.set_margin(-10_000, 0, 0, -10_000);
+                    layer.surface.commit();
+                }
+            } else {
+                for layer in &mut self.widget_layers {
+                    layer.placed = None;
+                }
+                self.reflow_icons();
+            }
             for index in 0..self.file_layers.len() {
                 self.redraw_file_icon(index);
             }
@@ -17568,6 +17609,59 @@ impl RicePlate {
         layer.surface.commit();
     }
 
+    /// Follow the pointer while a widget is held; true when it moved.
+    fn drag_widget(&mut self, index: usize, at: (f64, f64), size: (u32, u32)) -> bool {
+        let Some(mut drag) = self.widget_drag.filter(|d| d.index == index) else {
+            return false;
+        };
+        let (dx, dy) = (at.0 - drag.grab.0, at.1 - drag.grab.1);
+        if !drag.moved && dx * dx + dy * dy < 16.0 {
+            return false;
+        }
+        drag.moved = true;
+        self.widget_drag = Some(drag);
+        let bounds = self.widget_layers[index]
+            .output
+            .as_ref()
+            .or(self.primary_output.as_ref())
+            .and_then(|output| self.logical_output_size(output));
+        let layer = &mut self.widget_layers[index];
+        let Some((x, y)) = layer.placed else {
+            return true;
+        };
+        let (max_x, max_y) = bounds.map_or((16_384, 16_384), |(w, h)| {
+            (w.saturating_sub(size.0), h.saturating_sub(size.1))
+        });
+        let next = (
+            (f64::from(x) + dx).round().clamp(0.0, f64::from(max_x)) as u32,
+            (f64::from(y) + dy).round().clamp(0.0, f64::from(max_y)) as u32,
+        );
+        if next != (x, y) {
+            layer.placed = Some(next);
+            layer.surface.set_margin(next.1 as i32, 0, 0, next.0 as i32);
+            layer.surface.commit();
+        }
+        true
+    }
+
+    /// Keep a dropped widget where it is, for this look, across logins.
+    fn drop_widget(&mut self, index: usize) {
+        let Some(at) = self.widget_layers.get(index).and_then(|l| l.placed) else {
+            return;
+        };
+        let look = icon_look(&self.recipe);
+        let recipe_index = self.widget_layers[index].recipe_index;
+        if let Some(widget) = self
+            .recipe
+            .composition
+            .as_mut()
+            .and_then(|c| c.widgets.get_mut(recipe_index))
+        {
+            (widget.x, widget.y) = at;
+            widget_prefs::save_position(look, &widget.id, at);
+        }
+    }
+
     fn redraw_widgets(&mut self) {
         for index in 0..self.widget_layers.len() {
             self.redraw_widget(index);
@@ -18119,7 +18213,8 @@ impl RicePlate {
                     .as_ref()
                     .map_or(720, |(threshold, _)| *threshold),
             )
-            .1[layer.recipe_index];
+            .1[layer.recipe_index]
+                .filter(|_| !self.widgets_hidden);
             let restored = {
                 let layer = &mut self.widget_layers[index];
                 if layer.placed == placement {
@@ -25440,6 +25535,14 @@ fn icon_look(recipe: &PanelStyle) -> &'static str {
     }
 }
 
+/// A desktop widget held by the pointer: the grab point inside the widget.
+#[derive(Debug, Clone, Copy)]
+struct WidgetDrag {
+    index: usize,
+    grab: (f64, f64),
+    moved: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DesktopItemAction {
     Copy,
@@ -31505,12 +31608,25 @@ impl RicePlate {
                 .iter()
                 .position(|layer| &event.surface == layer.surface.wl_surface())
             {
-                // Read-only widget input regions are empty. Only declared
-                // actions reach this branch from the compositor.
+                // Every widget can be dragged; action widgets also click.
+                let size = self
+                    .recipe
+                    .composition
+                    .as_ref()
+                    .and_then(|c| c.widgets.get(self.widget_layers[index].recipe_index))
+                    .map_or(
+                        (recipe::DESKTOP_WIDGET_WIDTH, recipe::DESKTOP_WIDGET_HEIGHT),
+                        |w| w.kind.size(),
+                    );
                 let inside = event.position.0 >= 0.0
                     && event.position.1 >= 0.0
-                    && event.position.0 < f64::from(recipe::DESKTOP_WIDGET_WIDTH)
-                    && event.position.1 < f64::from(recipe::DESKTOP_WIDGET_HEIGHT);
+                    && event.position.0 < f64::from(size.0)
+                    && event.position.1 < f64::from(size.1);
+                if let PointerEventKind::Motion { .. } = event.kind {
+                    if self.drag_widget(index, event.position, size) {
+                        continue;
+                    }
+                }
                 match event.kind {
                     PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                         let next = inside.then_some(index);
@@ -31532,6 +31648,11 @@ impl RicePlate {
                     PointerEventKind::Press {
                         button: BTN_LEFT, ..
                     } => {
+                        self.widget_drag = inside.then_some(WidgetDrag {
+                            index,
+                            grab: event.position,
+                            moved: false,
+                        });
                         self.pressed_widget = self
                             .widget_action(index)
                             .filter(|action| inside && self.desktop_action_enabled(action))
@@ -31540,6 +31661,13 @@ impl RicePlate {
                     PointerEventKind::Release {
                         button: BTN_LEFT, ..
                     } => {
+                        if let Some(drag) = self.widget_drag.take() {
+                            if drag.moved {
+                                self.pressed_widget = None;
+                                self.drop_widget(drag.index);
+                                continue;
+                            }
+                        }
                         if self.pressed_widget.take() == Some(index) && inside {
                             if let Some(action) = self.widget_action(index).map(str::to_owned) {
                                 if self.desktop_action_enabled(&action) {
