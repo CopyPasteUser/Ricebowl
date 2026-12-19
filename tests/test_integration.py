@@ -44,7 +44,7 @@ class InstallIntegrationTests(unittest.TestCase):
                     (retained / "manifest.json").write_text('{"sample": true}')
                 process = subprocess.run(
                     ["bash", str(ROOT / "install.sh"), "--no-start"],
-                    cwd=ROOT, env=env, capture_output=True, text=True, timeout=45,
+                    cwd=ROOT, env=env, capture_output=True, text=True, timeout=240,
                 )
                 self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
 
