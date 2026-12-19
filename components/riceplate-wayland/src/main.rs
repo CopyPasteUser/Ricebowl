@@ -620,7 +620,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if matches!(arguments.as_slice(), [arg] if arg == "--clear-luna-recents") {
         menu_recents::clear()?;
-        println!("XP Luna recent applications cleared");
+        println!("Luna recent applications cleared");
         return Ok(());
     }
     if let [flag, action] = arguments.as_slice() {

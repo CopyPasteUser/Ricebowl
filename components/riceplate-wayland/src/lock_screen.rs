@@ -51,7 +51,7 @@ pub enum LockRecipe {
 impl LockRecipe {
     pub fn parse(raw: &str) -> Self {
         match raw.trim().to_ascii_lowercase().as_str() {
-            "xp-luna" | "xp-luna-columns" | "luna" => Self::XpLuna,
+            "xp-luna" | crate::recipe::LEGACY_LUNA_RECIPE_ID | "luna" => Self::XpLuna,
             "meridian" => Self::Meridian,
             "win10" | "ten" => Self::Win10,
             _ => Self::Neutral,
@@ -376,7 +376,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let (picture_tx, picture_rx) = mpsc::channel();
     let style = match parsed.recipe {
         LockRecipe::Win10 => rice_style("win10"),
-        LockRecipe::XpLuna => rice_style("xp-luna-columns"),
+        LockRecipe::XpLuna => rice_style(crate::recipe::LEGACY_LUNA_RECIPE_ID),
         _ => crate::recipe::load("classic").expect("builtin classic"),
     };
 

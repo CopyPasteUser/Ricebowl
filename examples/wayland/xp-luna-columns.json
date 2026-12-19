@@ -1,7 +1,7 @@
 {
   "schema_version": 13,
   "id": "xp-luna-columns",
-  "name": "XP Luna Columns (RiceBowl Wayland)",
+  "name": "Luna Columns (RiceBowl Wayland)",
   "components": [
     {
       "id": "bluetooth-indicator",

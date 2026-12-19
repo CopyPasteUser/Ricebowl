@@ -1057,7 +1057,7 @@ def main(argv: list[str] | None = None) -> int:
                     luna_sounds.save(args.action == "luna-sounds-on")
                 state = "on" if luna_sounds.enabled() else "off"
                 player = luna_sounds.player() or "none (install pipewire-bin or pulseaudio-utils)"
-                print(f"XP Luna sounds: {state} (next Luna login); player: {player}")
+                print(f"Luna sounds: {state} (next Luna login); player: {player}")
                 return 0
             if args.power_action is not None or args.query:
                 if args.action != "power":

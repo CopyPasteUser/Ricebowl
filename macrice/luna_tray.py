@@ -93,7 +93,7 @@ class LunaTray:
         # a separate decorated-free window is required for visible flyouts.
         popup = self.shell._class(Gtk.Window(type=Gtk.WindowType.TOPLEVEL),
                                   "luna-tray-popup")
-        popup.set_title("XP Luna " + name.title())
+        popup.set_title("Luna " + name.title())
         popup.set_decorated(False)
         popup.set_resizable(False)
         popup.set_skip_taskbar_hint(True)

@@ -33,7 +33,7 @@ PYTHON_RUNTIME_ALLOWLIST: dict[str, tuple[str, ...]] = {
         'FIRST_LOGIN_RECIPE = "xp-luna-columns"',
     ),
     "macrice/de/settings.py": (
-        'RICE_NAMES = {"classic": "Classic", "chrome": "Chrome", "xp-luna-columns": "XP Luna", "win10": "Cobalt"}',
+        'RICE_NAMES = {"classic": "Classic", "chrome": "Chrome", "xp-luna-columns": "Luna", "win10": "Cobalt"}',
         'recipes.change_selection("xp-luna-columns", expected_active="classic")',
         'recipes.change_selection("classic", expected_active="xp-luna-columns")',
         'return "xp-luna-columns"',

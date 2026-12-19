@@ -1,7 +1,7 @@
 {
   "schema_version": 12,
   "id": "xp-luna",
-  "name": "XP Luna (RiceBowl Wayland)",
+  "name": "Luna (RiceBowl Wayland)",
   "components": [
     {"id": "network-indicator", "role": "status", "binding": "network", "label": "Network"},
     {"id": "volume-indicator", "role": "status", "binding": "audio", "label": "Volume"}

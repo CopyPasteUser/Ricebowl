@@ -401,11 +401,11 @@ def checks(env: Mapping[str, str], host: Host) -> list[tuple[str, str, str, str]
     base = base_environment(env)
     rows = []
     if host.gtk_theme and host.icon_theme:
-        rows.append(("luna-gtk-theme", "ok", "XP Luna GTK3 theme and icons",
+        rows.append(("luna-gtk-theme", "ok", "Luna GTK3 theme and icons",
                      "Installed; applied only inside the Luna session (GTK_THEME, private "
                      "XDG_DATA_DIRS)."))
     else:
-        rows.append(("luna-gtk-theme", "unstyled", "XP Luna GTK3 theme and icons",
+        rows.append(("luna-gtk-theme", "unstyled", "Luna GTK3 theme and icons",
                      "RiceHub-Luna assets missing from this installation; GTK apps keep "
                      "their default look in Luna."))
     if host.dconf and "DCONF_PROFILE" not in base:

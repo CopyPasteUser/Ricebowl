@@ -294,11 +294,11 @@ class AppearanceModelTests(_Home):
 
     def test_first_login_luna_is_running_and_next_login_default(self):
         model = settings.appearance_model(self.LUNA_ENV)
-        self.assertEqual(model["running_text"], "XP Luna (running)")
+        self.assertEqual(model["running_text"], "Luna (running)")
         self.assertEqual(model["next_login"], "xp-luna-columns")
         self.assertIsNone(model["saved"])
         self.assertIn("default", model["next_login_text"])
-        self.assertIn(("xp-luna-columns", "XP Luna"), model["choices"])
+        self.assertIn(("xp-luna-columns", "Luna"), model["choices"])
         self.assertNotIn(("classic", "Classic"), model["choices"], "unreleased rices are hidden")
         self.assertEqual([token for token, _ in model["choices"]][:3], ["meridian", "xp-luna-columns", "win10"])
 
