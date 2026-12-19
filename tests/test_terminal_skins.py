@@ -1,4 +1,5 @@
 """Per-rice terminal skins: generated foot ini, prompt mapping, wrappers, switch, launch plan."""
+import unittest
 import json
 import shutil
 import subprocess
@@ -166,3 +167,17 @@ def test_missing_foot_falls_back_to_helper_table(tmp_path):
     which = lambda name: "/usr/bin/xterm" if name == "xterm" else None
     argv, extra = ts.plan(None, "win10", env_for(tmp_path), which, set())
     assert argv == ["xterm"] and extra == {}
+
+
+class BannerTests(unittest.TestCase):
+    def test_greeters_muted_only_while_rc_loads_then_banner(self):
+        from pathlib import Path
+        from macrice.de import terminal_skins as t
+        text = t._bash_wrapper("win10", Path("/x"))
+        mute, rc, unmute = (text.index("neofetch() { :; }"), text.index('. "$HOME/.bashrc"'),
+                            text.index("unset -f neofetch"))
+        self.assertLess(mute, rc)
+        self.assertLess(rc, unmute)
+        self.assertLess(unmute, text.index("RiceBowl Cobalt"))
+        self.assertIn("Luna", t._bash_wrapper("luna", Path("/x")))
+        self.assertIn("Letzte Anmeldung", t._zsh_files("meridian", Path("/x"))[".zshrc"])
