@@ -57,9 +57,6 @@ Nothing below is inferred from CI when it needs a real device.
   dialogs; listen on device (inventory done 19 Dec).
 - [ ] **Desktop icons:** icon-theme choice applies to riceplate surfaces;
   extend to GTK apps where the toolkit allows it.
-- [ ] Luna icons (redrawn 19 Dec): protect the four new app icons from
-  `scripts/build_heritage_assets.py` per theme (its curated list is shared
-  across themes today).
 - [ ] Responsive layouts on every surface; extreme sizes below 168×144.
 - [ ] Native settings depth for screens, input, network, audio; privileged
   actions only through polkit/system services.
