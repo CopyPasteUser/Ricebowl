@@ -30,6 +30,8 @@ _SAME = frozenset({
     "Input", "Audio", "Display", "Desktop", "Position", "Name", "Orange", "Night Shift", "Mission Control", "Launchpad", "Balance", "Internet & System", "Updates", "E-Mail", "Sound", "Pause", "IBus",
     "Ethernet", "VPN", "WireGuard", "Hardware", "Dock", "System", "Trackpad", "Kernel", "Linux",
     "Launchpad", "Mission Control", "Windows 10",
+    # Product and rice names, and a widget kind spelled the same in German.
+    "Luna", "Cobalt", "RiceCooker", "Text",
 })
 
 GERMAN: dict[str, str] = {
@@ -193,6 +195,7 @@ GERMAN: dict[str, str] = {
     "Digital clock": "Digitaluhr",
     "System vitals": "Systemwerte",
     "Weather": "Wetter",
+    "Date": "Datum",
     "City": "Ort",
     "Weather place": "Wetterort",
     "not set": "nicht festgelegt",

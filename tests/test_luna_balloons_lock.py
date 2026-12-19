@@ -134,7 +134,10 @@ class LunaMakoBalloonTests(unittest.TestCase):
             config = private / "mako.conf"
             config.write_text(notification_prefs.render_session(self.PREFS, luna=True))
             config.chmod(0o600)
-            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": runtime}):
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": runtime}), \
+                    mock.patch.dict(os.environ):
+                # A live host session exports the config path of its own Mako.
+                os.environ.pop("RICEBOWL_DE_MAKO_CONFIG", None)
                 self.assertEqual(notifications._expected_mako_config(os.fsencode(config)),
                                  os.fsencode(config))
 

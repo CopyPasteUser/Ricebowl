@@ -82,13 +82,13 @@ def main() -> int:
         def appearance_first():
             texts, _combos, _buttons = inspect(Gtk, window)
             blob = "\n".join(texts)
-            check("appearance running separate", "Running now: XP Luna (running)" in blob, blob)
+            check("appearance running separate", "Running now: Luna (running)" in blob, blob)
             check("appearance next login default",
-                  "Next login: XP Luna (default, nothing saved yet)" in blob, blob)
+                  "Next login: Luna (default, nothing saved yet)" in blob, blob)
             choices = rice_choices(Gtk, window)
             check("appearance offers xp-luna-columns",
-                  "XP Luna (Next login)" in choices and "Classic" in choices, str(sorted(choices)))
-            choices["Classic"].clicked()
+                  "Luna (Next login)" in choices and "Cobalt" in choices, str(sorted(choices)))
+            choices["Cobalt"].clicked()
             GLib.timeout_add(1500, appearance_second)
             return False
 
@@ -96,9 +96,9 @@ def main() -> int:
             texts, _combos, _buttons = inspect(Gtk, window)
             blob = "\n".join(texts)
             check("appearance round trip",
-                  "Next login: Classic" in blob and "Running now: XP Luna (running)" in blob,
+                  "Next login: Cobalt" in blob and "Running now: Luna (running)" in blob,
                   blob)
-            check("appearance saved on disk", recipes.current_selection()[0] == "classic")
+            check("appearance saved on disk", recipes.current_selection()[0] == "win10")
             window.show_page("power")
             GLib.timeout_add(1200, power_checks)
             return False
@@ -126,7 +126,7 @@ def main() -> int:
                   combos["On battery: Stand by after"].get_active_id() == "900")
             lock.set_active_id("300")
             _t, _c, buttons = inspect(Gtk, window)
-            buttons["Save power options for next login"].clicked()
+            buttons["Save & apply power options"].clicked()
             GLib.timeout_add(1500, power_saved)
             return False
 

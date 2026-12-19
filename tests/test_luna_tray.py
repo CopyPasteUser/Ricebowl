@@ -193,10 +193,13 @@ class ExtraDeviceTests(unittest.TestCase):
         self.assertFalse(new.paired)
         self.assertFalse(new.connected)
 
+    # The failed-verification path falls back to a real system D-Bus readback, so
+    # isolate it: otherwise the result depends on the host's actual adapter.
+    @patch("macrice.hardware_status._bluetooth_via_dbus", return_value=None)
     @patch("macrice.hardware_status.read_bluetooth")
     @patch("macrice.hardware_status.subprocess.run")
     @patch("macrice.hardware_status.shutil.which", return_value="/usr/bin/bluetoothctl")
-    def test_bluetooth_write_verified(self, _which, run, read):
+    def test_bluetooth_write_verified(self, _which, run, read, _dbus):
         from macrice.hardware_status import BluetoothState
 
         run.return_value.returncode = 0

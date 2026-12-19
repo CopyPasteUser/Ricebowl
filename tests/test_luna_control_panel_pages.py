@@ -22,6 +22,7 @@ from macrice.de import (daily_settings, daily_tools, default_apps, luna_hotkeys,
 from macrice.de import luna_control_panel as cpl
 from macrice.de import settings_backend as backend
 from tests.test_de_settings_gui_controls import FakeAdapters
+from macrice.de import ricecooker
 
 ROOT = Path(__file__).resolve().parents[1]
 NEW_PAGES = ("network", "bluetooth", "notifications", "users", "updates", "printers",
@@ -606,12 +607,14 @@ def test_updates_overflow_line_and_the_network_editor_hint_are_german(monkeypatc
         "connection editor.", "de").startswith("Für EAP-TLS/Clientzertifikate")
     Gtk, _Gdk, GLib, window, _fake = _open(monkeypatch, tmp_path, "updates", "de_DE.UTF-8")
     try:
-        monkeypatch.setattr(daily_settings, "updates_snapshot", lambda: {
-            "count": 53, "tool": None,
-            "packages": [{"name": f"pkg{i}", "old": "1", "new": "2"} for i in range(53)]})
+        # The Updates page is RiceCooker (PackageKit) now and lists up to 100.
+        monkeypatch.setattr(ricecooker, "available", lambda: None)
+        monkeypatch.setattr(ricecooker, "check", lambda **_k: [
+            ricecooker.Update(f"pkg{i};2;amd64;main", f"pkg{i}", "2", "amd64", "main",
+                              "normal", "") for i in range(103)])
         window.show_page("updates")
         _pump(GLib)
         texts = [w.get_text() for w in _walk(window.content, Gtk) if isinstance(w, Gtk.Label)]
-        assert "…und 3 weitere" in texts and "53 Update(s) ausstehend" in texts
+        assert "…und 3 weitere" in texts and "103 Update(s) bereit zur Installation" in texts
     finally:
         window.window.destroy()
