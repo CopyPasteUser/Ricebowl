@@ -179,7 +179,9 @@ impl LockApp {
 
     /// Locking never waits for the picture: the plain background comes first.
     fn request_picture(&mut self, size: (u32, u32)) {
-        if self.recipe != LockRecipe::Win10 || self.pictures.contains_key(&size) {
+        if !matches!(self.recipe, LockRecipe::Win10 | LockRecipe::Meridian)
+            || self.pictures.contains_key(&size)
+        {
             return;
         }
         let Some(path) = self.wallpaper_path.clone() else {
@@ -276,7 +278,8 @@ impl LockApp {
                     Some(picture) => picture.clone(),
                     None => render_background(self.recipe, w, h, self.wallpaper_path.as_deref()),
                 };
-                if self.sign_in && picture.is_some() {
+                if picture.is_some() && (self.sign_in || self.recipe == LockRecipe::Meridian) {
+                    // Meridian always shows the wallpaper blurred, like macOS.
                     crate::win10_lock::soften(&mut surf.bg_cache, w, h);
                 }
                 surf.bg_dims = (w, h);
@@ -296,7 +299,10 @@ impl LockApp {
                 continue;
             };
             canvas.copy_from_slice(&surf.bg_cache);
-            if matches!(self.recipe, LockRecipe::Win10 | LockRecipe::XpLuna) {
+            if matches!(
+                self.recipe,
+                LockRecipe::Win10 | LockRecipe::XpLuna | LockRecipe::Meridian
+            ) {
                 let page = crate::win10_lock::Page {
                     size: (w, h),
                     username: &self.username,
@@ -308,6 +314,8 @@ impl LockApp {
                 };
                 if self.recipe == LockRecipe::XpLuna {
                     crate::luna_lock::paint(canvas, &page, self.reader, now, &self.style);
+                } else if self.recipe == LockRecipe::Meridian {
+                    crate::meridian_lock::paint(canvas, &page, self.reader, now, &self.style);
                 } else if self.sign_in {
                     crate::win10_lock::paint_sign_in(canvas, &page, &self.style);
                 } else {
@@ -377,6 +385,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let style = match parsed.recipe {
         LockRecipe::Win10 => rice_style("win10"),
         LockRecipe::XpLuna => rice_style(crate::recipe::LEGACY_LUNA_RECIPE_ID),
+        LockRecipe::Meridian => rice_style("meridian"),
         _ => crate::recipe::load("classic").expect("builtin classic"),
     };
 
@@ -1417,6 +1426,10 @@ impl PointerHandler for LockApp {
                             } else if self.recipe == LockRecipe::XpLuna {
                                 let (x, y) = self.pointer_pos;
                                 crate::luna_lock::submit_hit((s.width, s.height), x, y)
+                            } else if self.recipe == LockRecipe::Meridian {
+                                let (fx, fy, fw, fh) =
+                                    crate::meridian_lock::field((s.width, s.height));
+                                x >= fx + fw - fh && x < fx + fw && y >= fy && y < fy + fh
                             } else {
                                 let px = (s.width / 2).saturating_sub(134);
                                 let py = (s.height / 2).saturating_sub(118) + 140;

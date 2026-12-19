@@ -916,6 +916,11 @@ pub const CATALOG: &[(&str, &str)] = &[
             ("Closes all apps, turns off the PC and turns it on again.", "Schließt alle Apps, schaltet den PC aus und wieder ein."),
             ("Closes your apps and signs you out.", "Schließt deine Apps und meldet dich ab."),
     ("Type your password", "Passwort eingeben"),
+    ("Enter Password", "Passwort eingeben"),
+    (
+        "Touch the fingerprint reader or enter your password",
+        "Fingerabdrucksensor berühren oder Passwort eingeben",
+    ),
     ("Type your password or use your finger", "Passwort eingeben oder Finger auflegen"),
     ("To continue, type your password", "Zum Fortfahren Passwort eingeben"),
     ("or put your finger on the reader", "oder Finger auf den Sensor legen"),

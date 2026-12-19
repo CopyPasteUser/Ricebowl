@@ -362,7 +362,7 @@ WIN10_CATEGORIES: tuple[Win10SettingsCategory, ...] = (
                           "preferences-desktop-wallpaper-symbolic",
                           ("wallpaper", "colors", "desktopicons", "lockscreen", "appearance", "taskbar")),
     Win10SettingsCategory("apps", "Apps", "Default apps", "view-list-symbolic", ("defaults",)),
-    Win10SettingsCategory("accounts", "Accounts", "Your info, startup, fingerprint",
+    Win10SettingsCategory("accounts", "Accounts", "Your info, sign-in options",
                           "avatar-default-symbolic", ("users", "fingerprint")),
     Win10SettingsCategory("time_language", "Time & Language", "Date, region, keyboard layout",
                           "preferences-desktop-locale-symbolic", ("timezone", "region")),

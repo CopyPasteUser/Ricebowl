@@ -1,0 +1,206 @@
+//! Meridian lock screen: the blurred wallpaper, the date and a large clock at
+//! the top centre, and at the bottom the round picture, the name and a slim
+//! translucent password pill with a hint under it (the macOS layout, drawn
+//! with original artwork). Painting only; `lock_screen` owns the session lock
+//! and authentication.
+
+use crate::lock_screen::blit_avatar;
+use crate::raster::fill_rounded_rect;
+use crate::recipe::PanelStyle;
+use crate::ui_language::{self, t};
+use crate::win10_lock::{large_text, note, Page, LINE};
+use crate::{draw_rice_text, rice_text_width};
+use chrono::{DateTime, Local};
+
+const PILL_W: u32 = 220;
+const PILL_H: u32 = 30;
+
+/// Avatar size and its top edge: the picture sits in the lower third.
+fn column((_, h): (u32, u32)) -> (u32, u32) {
+    let avatar = if h < 700 { 64 } else { 84 };
+    let below = avatar + 12 + LINE + 14 + PILL_H + 16 + LINE;
+    (avatar, h.saturating_sub(below + h / 9))
+}
+
+/// The password pill: x, y, width, height (the arrow is its right end).
+pub fn field(size: (u32, u32)) -> (u32, u32, u32, u32) {
+    let (avatar, top) = column(size);
+    let x = size.0.saturating_sub(PILL_W) / 2;
+    (x, top + avatar + 12 + LINE + 14, PILL_W, PILL_H)
+}
+
+pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, style: &PanelStyle) {
+    let (w, h) = page.size;
+    // Date over the time, both centred at the top.
+    let date_zoom = if h < 700 { 1 } else { 2 };
+    let date = ui_language::session().long_date(now.date_naive());
+    let year = now.format("%Y").to_string();
+    let date = date.trim_end_matches(&year).trim_end_matches([' ', ',']);
+    let date_w = (rice_text_width(date, style) + 4) * date_zoom;
+    let top = h / 14;
+    large_text(
+        buf,
+        (w, h),
+        (w.saturating_sub(date_w) / 2, top),
+        date_zoom,
+        date,
+        style,
+    );
+    let zoom = (h / 110).clamp(4, 10);
+    let clock = now.format("%H:%M").to_string();
+    let clock_w = (rice_text_width(&clock, style) + 4) * zoom;
+    large_text(
+        buf,
+        (w, h),
+        (w.saturating_sub(clock_w) / 2, top + date_zoom * LINE),
+        zoom,
+        &clock,
+        style,
+    );
+
+    // Picture and name.
+    let (avatar, av_y) = column(page.size);
+    let av_x = w.saturating_sub(avatar) / 2;
+    fill_rounded_rect(
+        buf,
+        w,
+        h,
+        av_x,
+        av_y,
+        avatar,
+        avatar,
+        avatar / 2,
+        0x80c8_ccd4,
+    );
+    if let Some(picture) = page.avatar {
+        blit_avatar(buf, w, h, av_x, av_y, avatar, true, picture);
+    } else {
+        let initial = page
+            .username
+            .chars()
+            .next()
+            .unwrap_or('?')
+            .to_uppercase()
+            .to_string();
+        let iw = rice_text_width(&initial, style) * 2;
+        large_text(
+            buf,
+            (w, h),
+            (
+                av_x + avatar.saturating_sub(iw) / 2,
+                av_y + avatar.saturating_sub(2 * LINE) / 2,
+            ),
+            2,
+            &initial,
+            style,
+        );
+    }
+    let name_w = rice_text_width(page.username, style);
+    draw_rice_text(
+        buf,
+        w,
+        h,
+        w.saturating_sub(name_w) / 2,
+        av_y + avatar + 12,
+        page.username,
+        0xffff_ffff,
+        style,
+    );
+
+    // Password pill with the arrow at its end once something is typed.
+    let (px, py, pw, ph) = field(page.size);
+    fill_rounded_rect(buf, w, h, px, py, pw, ph, ph / 2, 0x55ff_ffff);
+    if page.typed == 0 {
+        let hint = t("Enter Password");
+        let hw = rice_text_width(hint, style);
+        draw_rice_text(
+            buf,
+            w,
+            h,
+            px + pw.saturating_sub(hw) / 2,
+            py + 8,
+            hint,
+            0xccff_ffff,
+            style,
+        );
+    } else {
+        let dots = "•".repeat(page.typed.min(18));
+        draw_rice_text(buf, w, h, px + 14, py + 8, &dots, 0xffff_ffff, style);
+        fill_rounded_rect(
+            buf,
+            w,
+            h,
+            px + pw - ph + 4,
+            py + 4,
+            ph - 8,
+            ph - 8,
+            (ph - 8) / 2,
+            0x66ff_ffff,
+        );
+        draw_rice_text(buf, w, h, px + pw - ph + 9, py + 7, "→", 0xffff_ffff, style);
+    }
+
+    // One line under the pill: an error or Caps Lock first, else the hint.
+    let message = note(page);
+    let (line, ink) = if !message.is_empty() {
+        (message, 0xffff_d166)
+    } else if reader {
+        (
+            t("Touch the fingerprint reader or enter your password"),
+            0xddff_ffff,
+        )
+    } else {
+        ("", 0)
+    };
+    if !line.is_empty() {
+        let lw = rice_text_width(line, style);
+        draw_rice_text(
+            buf,
+            w,
+            h,
+            w.saturating_sub(lw) / 2,
+            py + ph + 16,
+            line,
+            ink,
+            style,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pill_is_centred_in_the_lower_part_and_on_screen() {
+        for size in [(1024_u32, 768_u32), (1366, 768), (1920, 1080), (800, 480)] {
+            let (x, y, w, h) = field(size);
+            assert!(size.0 - (x * 2 + w) <= 1);
+            assert!(y > size.1 / 2, "{size:?}");
+            assert!(y + h + 2 * LINE < size.1, "{size:?}");
+        }
+    }
+
+    #[test]
+    fn paints_clock_picture_and_pill() {
+        let style = crate::recipe::load("meridian").unwrap();
+        let (w, h) = (1280_u32, 800_u32);
+        let blank = vec![0x20_u8; (w * h * 4) as usize];
+        let mut canvas = blank.clone();
+        let page = Page {
+            size: (w, h),
+            username: "simon",
+            typed: 3,
+            status: "",
+            alert: false,
+            caps_lock: false,
+            avatar: None,
+        };
+        paint(&mut canvas, &page, true, Local::now(), &style);
+        let row = |y: u32| &canvas[(y * w * 4) as usize..((y + 1) * w * 4) as usize];
+        let blank_row = &blank[..(w * 4) as usize];
+        assert_ne!(row(h / 14 + 3 * LINE), blank_row, "clock missing");
+        let (_, py, _, ph) = field((w, h));
+        assert_ne!(row(py + ph / 2), blank_row, "pill missing");
+    }
+}

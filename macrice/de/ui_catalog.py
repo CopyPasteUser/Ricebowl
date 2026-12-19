@@ -126,8 +126,12 @@ GERMAN: dict[str, str] = {
         "Hintergrund, Sperrbildschirm, Farben",
     "Accounts":
         "Konten",
-    "Your info, startup, fingerprint":
-        "Ihre Infos, Autostart, Fingerabdruck",
+    "Fingerprint Options…":
+        "Fingerabdruck-Optionen …",
+    "Only if your computer has a supported fingerprint reader.":
+        "Nur wenn Ihr Computer einen unterstützten Fingerabdruckleser hat.",
+    "Your info, sign-in options":
+        "Ihre Infos, Anmeldeoptionen",
     "Time & Language":
         "Zeit und Sprache",
     "Date, region, keyboard layout":
@@ -501,6 +505,10 @@ GERMAN: dict[str, str] = {
     "Enterprise Wi-Fi and VPN enrollment": "Unternehmens-WLAN und VPN einrichten",
     "Add enterprise Wi-Fi profile…": "Unternehmens-WLAN-Profil hinzufügen…",
     "Saved Ethernet, Wi-Fi and VPN profiles": "Gespeicherte Ethernet-, WLAN- und VPN-Profile",
+    "Saved Ethernet and Wi-Fi profiles": "Gespeicherte Ethernet- und WLAN-Profile",
+    "No VPN connection is set up. Import an OpenVPN (.ovpn) or WireGuard (.conf) file to add one.":
+        "Es ist keine VPN-Verbindung eingerichtet. Importieren Sie eine OpenVPN-Datei (.ovpn) "
+        "oder WireGuard-Datei (.conf), um eine hinzuzufügen.",
     "Connecting may interrupt an active network or tunnel. An imported profile is not activated automatically.":
         "Das Verbinden kann ein aktives Netzwerk oder einen Tunnel unterbrechen. Ein importiertes Profil wird nicht automatisch aktiviert.",
     "Network profiles unavailable: {}": "Netzwerkprofile nicht verfügbar: {}",

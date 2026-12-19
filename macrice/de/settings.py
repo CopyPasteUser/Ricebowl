@@ -409,6 +409,21 @@ LUNA_CSS = b"""
   box-shadow: inset 1px 1px #fff; padding: 7px 11px;
 }
 .ricespice-luna .ricespice-action:hover { background: #bdd5f9; }
+/* Every command button on a Luna page is an XP push button (white to beige,
+   dark-blue rounded edge), never the host theme's dark default button. */
+.ricespice-luna .luna-button-row button, .ricespice-luna .luna-button-flow button,
+.ricespice-luna notebook button {
+  background-image: linear-gradient(to bottom, #ffffff, #f3f1ea 60%, #e3dfd1);
+  border: 1px solid #003c74; border-radius: 3px; box-shadow: none;
+  color: #000000; padding: 3px 12px; min-height: 21px; text-shadow: none;
+}
+.ricespice-luna .luna-button-row button:hover, .ricespice-luna .luna-button-flow button:hover,
+.ricespice-luna notebook button:hover {
+  box-shadow: inset 0 -2px #f8b33a, inset 0 2px #ffd38a;
+}
+.ricespice-luna .luna-button-row button:disabled, .ricespice-luna notebook button:disabled {
+  color: #aca899; border-color: #c9c7ba; background-image: none; background-color: #f5f4ea;
+}
 /* Standalone Luna dialogs are siblings of RiceSpice, not descendants of
    its main content box. Reuse the era widgets without drawing a titlebar. */
 .luna-owned-dialog {
@@ -680,6 +695,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             subtitle.set_line_wrap(True)  # the German sentence is longer; never clipped
             subtitle.get_style_context().add_class("luna-header-subtitle")
             header.pack_start(subtitle, False, False, 0)
+            # XP shows no banner above the toolbar: "Pick a category" is the heading.
+            header.set_no_show_all(True)
             root.pack_start(header, False, False, 0)
 
             toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -838,6 +855,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                     add_nav(key, title, taskbox)
         else:
             for key, title, _description in self.sections:
+                if self.meridian and key in meridian_settings.SUBPAGES:
+                    continue
                 add_nav(key, title)
 
         # The status line (busy / denied / unavailable / verified readback) lives in
@@ -884,6 +903,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         ui_catalog.translate_widget_tree(self.window, Gtk)
         if luna:
             self._luna_wrap_view_switch()
+            self._luna_filter_sidebar("")  # show_all() revealed every task box
 
     def open_page(self, name: str) -> bool:
         """Re-point the open window at ``name`` (single-instance request).
@@ -1331,6 +1351,16 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self._luna_filter_sidebar("")
 
     def _luna_filter_sidebar(self, query: str):
+        if not query:
+            # XP's task pane is short: without a search it shows the group of the
+            # open page (none on the category view) and "See Also", not every page.
+            focus = getattr(self, "_luna_focus_page", None)
+            see_also = LUNA_GROUPS[-1][1]
+            for button in self.nav_buttons.values():
+                button.set_visible(True)
+            for heading, keys in self.nav_groups:
+                heading.set_visible(keys == see_also or focus in keys)
+            return
         visible = set(luna_search_matches(query))
         for key, button in self.nav_buttons.items():
             button.set_visible(key in visible)
@@ -1955,6 +1985,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         if not self.luna:
             return
         self._luna_clear_search()
+        self._luna_focus_page = None
+        self._luna_filter_sidebar("")
         self._luna_record_route("home", self.luna_view)
         self.window.set_title(_("Control Panel"))
         self._begin_view("home")
@@ -2014,6 +2046,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             return
         if self.luna:
             self._luna_clear_search()
+            self._luna_focus_page = name
+            self._luna_filter_sidebar("")
             self._luna_record_route(name)
         self._begin_view(name)
         if self.meridian:
@@ -2393,6 +2427,15 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                     if network["connected"]:
                         detail += " · " + _("Connected")
                     self._meridian_row(net_card, ssid, ctl, subtitle=detail)
+                elif self.luna:
+                    # XP list row: the network on the left, short commands on the right.
+                    row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+                    label = self.Gtk.Label(label=description, xalign=0)
+                    label.set_line_wrap(True)
+                    row.pack_start(label, True, True, 0)
+                    ctl = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+                    row.pack_end(ctl, False, False, 0)
+                    self.content.pack_start(row, False, False, 0)
                 else:
                     self._text(description)
                 if network["connected"]:
@@ -2477,40 +2520,71 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                            "verify the server. Passwords are not saved by RiceSpice.",
                            css="ricespice-note")
                 self._button("Add enterprise Wi-Fi profile…", self._new_enterprise_wifi)
+            def profile_row(profile):
+                summary = (f"{profile['name']} · {_profile_kind(profile['kind'])} · "
+                           + _("Connected" if profile["active"] else "Disconnected"))
+                ctl = None
+                if self.luna:
+                    row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+                    label = self.Gtk.Label(label=summary, xalign=0)
+                    label.set_line_wrap(True)
+                    row.pack_start(label, True, True, 0)
+                    ctl = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+                    row.pack_end(ctl, False, False, 0)
+                    self.content.pack_start(row, False, False, 0)
+                else:
+                    self._text(summary)
+
+                def confirm_profile(item=profile):
+                    verb = "Disconnect" if item["active"] else "Connect"
+                    dialog = self.Gtk.MessageDialog(
+                        transient_for=self.window, modal=True,
+                        message_type=self.Gtk.MessageType.QUESTION,
+                        buttons=self.Gtk.ButtonsType.YES_NO,
+                        text=f"{verb} saved profile {item['name']}? "
+                             "This can interrupt your current network or VPN connection.")
+                    approved = dialog.run() == self.Gtk.ResponseType.YES
+                    dialog.destroy()
+                    if approved:
+                        self._background(lambda: backend.set_connection_profile(
+                            item["uuid"], not item["active"], expected=item["active"]),
+                            lambda _result: self.show_page("network"))
+
+                toggle = self._button(("Disconnect " if profile["active"] else "Connect ")
+                                      + profile["name"], confirm_profile, parent=ctl)
+                if ctl is not None:
+                    toggle.set_label(_("Disconnect" if profile["active"] else "Connect"))
+                if profile["kind"] in ("802-11-wireless", "wifi") and not profile["active"]:
+                    secure = self._button("Connect with 802.1X password: " + profile["name"],
+                                          lambda item=profile: self._enterprise_password(item),
+                                          parent=ctl)
+                    if ctl is not None:
+                        secure.set_label(_("802.1X…"))
+
+            # VPN gets a section of its own (owner, 19.12.): NetworkManager VPN and
+            # WireGuard profiles, their real state, connect/disconnect and import.
+            vpns = [] if isinstance(profiles, Exception) else [
+                item for item in profiles if item["kind"] in VPN_PROFILE_KINDS]
+            if not isinstance(profiles, Exception):
+                profiles = [item for item in profiles if item["kind"] not in VPN_PROFILE_KINDS]
+            self._text("VPN", css="ricespice-section")
+            for profile in vpns:
+                profile_row(profile)
+            if not vpns:
+                self._text("No VPN connection is set up. Import an OpenVPN (.ovpn) or "
+                           "WireGuard (.conf) file to add one.", css="ricespice-note")
             self._button("Import OpenVPN / WireGuard profile…", self._import_vpn)
-            self._text("Saved Ethernet, Wi-Fi and VPN profiles", css="ricespice-section")
+            self._text("Saved Ethernet and Wi-Fi profiles", css="ricespice-section")
             self._text("Connecting may interrupt an active network or tunnel. "
                        "An imported profile is not activated automatically.",
                        css="ricespice-note")
             if isinstance(profiles, Exception):
                 self._text(f"Network profiles unavailable: {profiles}", css="ricespice-note")
-            elif not profiles:
+            elif not profiles and not vpns:
                 self._text("No supported saved profiles were reported.", css="ricespice-note")
             else:
                 for profile in profiles:
-                    self._text(f"{profile['name']} · {_profile_kind(profile['kind'])} · "
-                               + _("Connected" if profile["active"] else "Disconnected"))
-
-                    def confirm_profile(item=profile):
-                        verb = "Disconnect" if item["active"] else "Connect"
-                        dialog = self.Gtk.MessageDialog(
-                            transient_for=self.window, modal=True,
-                            message_type=self.Gtk.MessageType.QUESTION,
-                            buttons=self.Gtk.ButtonsType.YES_NO,
-                            text=f"{verb} saved profile {item['name']}? "
-                                 "This can interrupt your current network or VPN connection.")
-                        approved = dialog.run() == self.Gtk.ResponseType.YES
-                        dialog.destroy()
-                        if approved:
-                            self._background(lambda: backend.set_connection_profile(
-                                item["uuid"], not item["active"], expected=item["active"]),
-                                lambda _result: self.show_page("network"))
-
-                    self._button(("Disconnect " if profile["active"] else "Connect ")
-                                 + profile["name"], confirm_profile)
-                    if profile["kind"] in ("802-11-wireless", "wifi") and not profile["active"]:
-                        self._button("Connect with 802.1X password: " + profile["name"],
-                                     lambda item=profile: self._enterprise_password(item))
+                    profile_row(profile)
             if self.luna:
                 self._text("Advanced network tools", css="ricespice-section")
             if backend.external_tool("connections") is not None:
@@ -6742,6 +6816,12 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             subtitle=("Locks with the Windows 10 lock screen of this rice." if self.win10 else
                       "Meridian uses swaylock (ext-session-lock) with a blurred wallpaper and centred avatar."),
         )
+        if self.meridian:
+            # Optional hardware: one quiet row here instead of a sidebar pane of its own.
+            finger_btn = self.Gtk.Button(label=_("Fingerprint Options…"))
+            finger_btn.connect("clicked", lambda _b: self.show_page("fingerprint"))
+            self._meridian_row(card, "Fingerprint", finger_btn,
+                               subtitle="Only if your computer has a supported fingerprint reader.")
         self._show_content()
 
     def _meridian_dock_menubar(self) -> None:
@@ -6893,6 +6973,9 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             val.get_style_context().add_class("meridian-row-value")
             self._meridian_row(card, label, val)
         self._show_content()
+
+
+VPN_PROFILE_KINDS = frozenset(("vpn", "wireguard"))
 
 
 def launch(*, page: str = "network", luna: bool = False, meridian: bool = False, win10: bool = False) -> None:

@@ -43,9 +43,14 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("about", "General · About", "Hardware, operating system, and RiceBowl version"),
 )
 
+# Optional-hardware panes: reachable from their parent pane and from search, but
+# without a sidebar row or Show All tile of their own (a reader is not on every PC).
+SUBPAGES: frozenset[str] = frozenset({"fingerprint"})
+SUBPAGE_PARENT: dict[str, str] = {"fingerprint": "lockscreen"}
+
 # Big Sur "Show All" grid: rows of panes, in order. Every key is a section above.
 MERIDIAN_HOME_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen", "fingerprint", "region")),
+    ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen", "region")),
     ("Hardware", ("displays", "sound", "battery", "keyboard", "trackpad", "printers", "bluetooth")),
     ("Internet & System", ("wifi", "network", "users", "defaults", "timezone", "about")),
 )

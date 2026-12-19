@@ -76,6 +76,7 @@ mod meridian_desktop;
 mod meridian_desktop_icons;
 mod meridian_dock;
 mod meridian_glyphs;
+mod meridian_lock;
 mod meridian_menubar;
 mod meridian_notif_center;
 mod meridian_spotlight;

@@ -101,11 +101,13 @@ PROPERTY_SHEETS: dict[str, dict] = {
     # their Apply, like the first seven.
     "network": {
         "title": "Network Connections",
-        "tabs": (("wifi", "Wireless"), ("profiles", "Connections"), ("advanced", "Advanced")),
+        "tabs": (("wifi", "Wireless"), ("profiles", "Connections"), ("vpn", "VPN"),
+                 ("advanced", "Advanced")),
         "sections": {
             "Wi-Fi radio": "wifi",
             "Visible networks": "wifi",
-            "Saved Ethernet, Wi-Fi and VPN profiles": "profiles",
+            "VPN": "vpn",
+            "Saved Ethernet and Wi-Fi profiles": "profiles",
             "Enterprise Wi-Fi and VPN enrollment": "advanced",
             "Advanced network tools": "advanced",
         },
@@ -127,11 +129,13 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "users": {
         "title": "User Account Properties",
-        "tabs": (("account", "Account"), ("picture", "Picture"), ("password", "Password"), ("fingerprint", "Fingerprint")),
+        # A fingerprint reader is optional hardware: its section sits under Password
+        # instead of having a tab of its own (owner, 19.12.).
+        "tabs": (("account", "Account"), ("picture", "Picture"), ("password", "Password")),
         "sections": {
             "Account picture": "picture",
             "Password": "password",
-            "Fingerprint": "fingerprint",
+            "Fingerprint": "password",
         },
     },
     "updates": {
