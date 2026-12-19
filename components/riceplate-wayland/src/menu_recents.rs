@@ -1,4 +1,4 @@
-//! Private, bounded XDG application recents for opt-in native XP Luna only.
+//! Private, bounded XDG application recents for the Luna and Win10 start menus.
 //! No Exec fields or user-controlled commands are stored or evaluated.
 
 use serde::{Deserialize, Serialize};
