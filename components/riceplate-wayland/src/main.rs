@@ -17858,10 +17858,19 @@ impl RicePlate {
     }
 
     /// Follow the pointer while a widget is held; true when it moved.
-    fn drag_widget(&mut self, index: usize, at: (f64, f64), size: (u32, u32)) -> bool {
+    fn drag_widget(
+        &mut self,
+        index: usize,
+        at: (f64, f64),
+        size: (u32, u32),
+        qh: &QueueHandle<Self>,
+    ) -> bool {
         let Some(mut drag) = self.widget_drag.filter(|d| d.index == index) else {
             return false;
         };
+        if drag.frame_pending {
+            return true;
+        }
         let (dx, dy) = (at.0 - drag.grab.0, at.1 - drag.grab.1);
         if !drag.moved && dx * dx + dy * dy < 16.0 {
             return false;
@@ -17887,7 +17896,11 @@ impl RicePlate {
         if next != (x, y) {
             layer.placed = Some(next);
             layer.surface.set_margin(next.1 as i32, 0, 0, next.0 as i32);
+            layer.surface.wl_surface().frame(qh, DesktopDragFrame);
             layer.surface.commit();
+            if let Some(drag) = self.widget_drag.as_mut() {
+                drag.frame_pending = true;
+            }
         }
         true
     }
@@ -25888,6 +25901,9 @@ struct WidgetDrag {
     index: usize,
     grab: (f64, f64),
     moved: bool,
+    /// A move was committed; ignore motion until the compositor shows it,
+    /// or surface-local positions mix old and new places and the widget jitters.
+    frame_pending: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31986,7 +32002,7 @@ impl RicePlate {
                     && event.position.0 < f64::from(size.0)
                     && event.position.1 < f64::from(size.1);
                 if let PointerEventKind::Motion { .. } = event.kind {
-                    if self.drag_widget(index, event.position, size) {
+                    if self.drag_widget(index, event.position, size, qh) {
                         continue;
                     }
                 }
@@ -32015,6 +32031,7 @@ impl RicePlate {
                             index,
                             grab: event.position,
                             moved: false,
+                            frame_pending: false,
                         });
                         self.pressed_widget = self
                             .widget_action(index)
@@ -33556,6 +33573,9 @@ impl Dispatch<wl_callback::WlCallback, DesktopDragFrame> for RicePlate {
                 drag.frame_pending = false;
             }
             if let Some(drag) = state.file_drag.as_mut() {
+                drag.frame_pending = false;
+            }
+            if let Some(drag) = state.widget_drag.as_mut() {
                 drag.frame_pending = false;
             }
             state.step_glide(qh);

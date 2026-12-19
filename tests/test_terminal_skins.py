@@ -28,7 +28,7 @@ def test_look_specifics():
     assert "regular1=C50F1F" in ts.foot_ini("win10", set())
     assert "blink=yes" in ts.foot_ini("luna", set()) and "style=underline" in ts.foot_ini("luna", set())
     assert "foreground=C0C0C0" in ts.foot_ini("luna", set())
-    assert "background=FFFFFF" in ts.foot_ini("meridian", set()) and "blink=no" in ts.foot_ini("meridian", set())
+    assert "background=1E1E1E" in ts.foot_ini("meridian", set()) and "alpha=0.94" in ts.foot_ini("meridian", set()) and "blink=no" in ts.foot_ini("meridian", set())
 
 
 def test_font_fallback_with_mocked_fc_list():
