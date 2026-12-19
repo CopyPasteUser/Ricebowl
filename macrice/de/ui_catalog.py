@@ -164,6 +164,12 @@ GERMAN: dict[str, str] = {
     "Icons": "Symbole",
     "Rice default": "Standard des Rice",
     "Icon theme saved": "Symbolthema gespeichert",
+    "Desktop widgets": "Desktop-Widgets",
+    "Show desktop widgets": "Desktop-Widgets anzeigen",
+    "Reset widget positions": "Widget-Positionen zurücksetzen",
+    "Drag a widget on the desktop to move it.": "Ziehe ein Widget auf dem Desktop, um es zu verschieben.",
+    "Desktop widgets saved": "Desktop-Widgets gespeichert",
+    "Widget positions reset": "Widget-Positionen zurückgesetzt",
     "Used by the menus, the taskbar or Dock and app shortcuts of this rice.":
         "Gilt für Menüs, Taskleiste bzw. Dock und App-Verknüpfungen dieses Rice.",
     "Choose a picture": "Bild auswählen",

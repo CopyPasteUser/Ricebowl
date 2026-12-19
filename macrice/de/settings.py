@@ -5735,6 +5735,39 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 self.content.pack_start(row, False, False, 0)
         self._icon_theme_section(
             None if meridian_card is None else self._meridian_card("Icons"))
+        self._desktop_widgets_section(
+            None if meridian_card is None else self._meridian_card("Desktop widgets"))
+
+    def _desktop_widgets_section(self, meridian_card=None) -> None:
+        """Show/hide the shell's desktop widgets and forget their saved positions."""
+        from . import desktop_widgets_prefs as prefs
+        look = ("meridian" if self.meridian else "win10" if self.win10
+                else "luna" if self.luna else "classic")
+        switch = self.Gtk.Switch()
+        switch.set_valign(self.Gtk.Align.CENTER)
+        switch.get_accessible().set_name(_("Show desktop widgets"))
+        switch.set_active(not prefs.load(None, look)["hidden"])
+        switch.connect("notify::active", lambda sw, _p: self._background(
+            lambda: prefs.set_hidden(None, look, not sw.get_active()),
+            lambda _r: self._state("Desktop widgets saved")))
+        reset = self.Gtk.Button(label=_("Reset widget positions"))
+        reset.connect("clicked", lambda _b: self._background(
+            lambda: prefs.reset_positions(None, look),
+            lambda _r: self._state("Widget positions reset")))
+        note = "Drag a widget on the desktop to move it."
+        if meridian_card is not None:
+            self._meridian_row(meridian_card, "Show desktop widgets", switch, subtitle=note)
+            self._meridian_row(meridian_card, "Reset widget positions", reset)
+        else:
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            lbl = self.Gtk.Label(label=_("Show desktop widgets"))
+            lbl.set_xalign(0)
+            row.pack_start(lbl, True, True, 0)
+            row.pack_start(switch, False, False, 0)
+            self._text("Desktop widgets", css="ricespice-section")
+            self.content.pack_start(row, False, False, 0)
+            self._text(note, css="ricespice-note")
+            self.content.pack_start(reset, False, False, 0)
 
     def _icon_theme_section(self, meridian_card=None) -> None:
         """Icon theme of this look's shell (menus, taskbar/dock, launchers)."""
