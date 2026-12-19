@@ -40,8 +40,8 @@ Nothing below is inferred from CI when it needs a real device.
   footer, Control Panel and Help depth, pinned Internet/mail and recent files.
 - [ ] **Widgets:** user switch to show/hide them, drag to move, a widget
   gallery in settings; widgets for Luna/Cobalt (engine supports any rice).
-- [ ] **System sounds:** per-rice sets for login, logout, error, notification,
-  empty trash, device in/out with on/off and volume (in progress).
+- [ ] **System sounds** (per-rice OGG sets done 19 Dec): hook Python error
+  dialogs; add the new sounds to the SG4 asset inventory; listen on device.
 - [ ] **Desktop icons:** icon-theme choice applies to riceplate surfaces;
   extend to GTK apps where the toolkit allows it.
 - [ ] Luna icons (redrawn 19 Dec): protect the four new app icons from
