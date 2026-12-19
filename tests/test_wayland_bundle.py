@@ -25,6 +25,12 @@ def run(*argv: str, env: dict[str, str] | None = None) -> subprocess.CompletedPr
 @unittest.skipUnless(shutil.which("git") and shutil.which("dpkg-deb"),
                      "Needs a tracked Git checkout and dpkg-deb")
 class WaylandBundleTests(unittest.TestCase):
+    def setUp(self):
+        # Package payload directories must not be group-writable; do not depend on the
+        # runner's umask (Debian/Ubuntu users default to 002).
+        previous = os.umask(0o022)
+        self.addCleanup(os.umask, previous)
+
     def test_core_package_is_reproducible_and_standalone(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -164,6 +170,8 @@ class WaylandBundleTests(unittest.TestCase):
             shutil.copy2(ROOT / "packaging/wayland/native-copyright", doc / "copyright")
             shutil.copy2(ROOT / "assets/fonts/LiberationSans-LICENSE.txt",
                          doc / "LiberationSans-LICENSE.txt")
+            for copied in (doc / "copyright", doc / "LiberationSans-LICENSE.txt"):
+                copied.chmod(0o644)  # copy2 keeps the checkout's umask-dependent mode
             native_digest = hashlib.sha256(
                 (fixture / "usr/bin/riceplate-native").read_bytes()).hexdigest()
             (fixture / "DEBIAN/control").write_text(

@@ -822,7 +822,7 @@ def step_env(ctx: Context, shim: Path) -> dict[str, str]:
     pinned = Path(env["RUSTUP_HOME"]) / "toolchains" / f"{PINNED_RUST}-x86_64-unknown-linux-gnu"
     if "RUSTUP_TOOLCHAIN" in os.environ:
         env["RUSTUP_TOOLCHAIN"] = os.environ["RUSTUP_TOOLCHAIN"]
-    elif pinned.is_dir():
+    elif _is_dir(pinned):
         env["RUSTUP_TOOLCHAIN"] = PINNED_RUST
     ca = Path("/usr/local/share/rb-proxy-ca.crt")
     if ca.is_file():
@@ -830,6 +830,14 @@ def step_env(ctx: Context, shim: Path) -> dict[str, str]:
                     "REQUESTS_CA_BUNDLE"):
             env[key] = str(ca)
     return env
+
+
+def _is_dir(path: Path) -> bool:
+    """`is_dir` that treats an unreadable location (e.g. /root as a normal user) as absent."""
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
 
 
 def install_proxy_ca() -> None:

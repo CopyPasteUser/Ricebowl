@@ -432,6 +432,8 @@ ALLOWED = {
     "macrice/de/helpers.py", "macrice/de/session_text.py", "macrice/de/terminal_skins.py",
     # a process-name list used to recognise (not start) programs
     "macrice/de/app_close.py", "macrice/performance.py",
+    # emoji picker search data: the word "foot" names the foot emoji, not the terminal
+    "macrice/de/emoji_data.py",
 }
 
 

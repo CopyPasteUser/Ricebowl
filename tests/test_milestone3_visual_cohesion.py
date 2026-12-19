@@ -44,6 +44,7 @@ class Milestone3VisualCohesionTests(unittest.TestCase):
             self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"))
             (config / "rc.xml").write_text(
                 window_chrome.labwc_rc(base, recipes.load("xp-luna-columns")), encoding="utf-8")
+            (config / "rc.xml").chmod(0o600)  # the lock reads only private rc files, whatever the umask
             argv = lock.swaylock_argv("/usr/bin/swaylock", {"RICEBOWL_DE_SESSION_CONFIG": str(config)})
             self.assertIn("--image", argv)
             self.assertIn(str(backdrop), argv)

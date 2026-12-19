@@ -12,9 +12,10 @@
  },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
-  "total": 1293,
+  "total": 1323,
   "by_category": {
-   "boot-splash": 3,
+   "avatar": 12,
+   "boot-splash": 8,
    "component-icon": 4,
    "cursor-theme": 3,
    "dock-theme": 6,
@@ -24,24 +25,24 @@
    "gtk-theme": 12,
    "icon": 575,
    "icon-theme-config": 7,
-   "logo-or-mark": 11,
+   "logo-or-mark": 12,
    "preview-image": 6,
    "recipe-pack": 13,
-   "sound": 11,
+   "sound": 41,
    "status-icon": 78,
    "theme-config": 20,
-   "uncategorised": 18,
    "wallpaper": 12,
    "window-chrome": 396
   },
   "by_flag": {
+   "RF04": 13,
    "RF09": 6,
    "RF10": 122,
    "RF11": 7,
    "RF13": 1,
    "RF14": 13
   },
-  "flagged_files": 148
+  "flagged_files": 161
  },
  "flag_catalogue": {
   "RF01": {
@@ -302,168 +303,216 @@
    "path": "assets/avatars/avatar-01.png",
    "sha256": "9e9105f6d93f17d43251c73075f7934db71d6fba092f46ecd413368584cc8a8d",
    "size": 106022,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-02.png",
    "sha256": "f261eb669b43b4d0ec5e7678c3d2ae8da639c3dec377bcc8f7389e7ac4983aa4",
    "size": 88700,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-03.png",
    "sha256": "b39d7e7bbb193db0f78715b227831cde6a679118d9f46dbc84d2d5d7aa202f9a",
    "size": 97544,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-04.png",
    "sha256": "98a72e314107fd9fa3d1e52735a43b526bfd035bc5f0f65afe9e1ef7813f5919",
    "size": 123996,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-05.png",
    "sha256": "d04f3237e612302f0d490bb541002f5855d24f062b779b8aa38664925ebc5c60",
    "size": 104308,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-06.png",
    "sha256": "57ea8c83dd2155ee02c9f7697f68a0af512bc039dcd817b4687e0d1fac6aafef",
    "size": 104942,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-07.png",
    "sha256": "5ab41b842f8538c65f69b78e80ee8965eb84aa9d4bd1ac3faace901638c09e4c",
    "size": 107239,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-08.png",
    "sha256": "f93996f8df4faa9fa2abdb080a37a75292c51fe986b7e735e7e19e5dd43265d8",
    "size": 109376,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-09.png",
    "sha256": "661ad8ad1616c8fd8de399e978cb161ce49f69ebbdd17d60bbd85baaebd2ad2c",
    "size": 101340,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-10.png",
    "sha256": "be1152d6e84bf8f34518f4771ba5125735252a00348bbe3e98e1373dfb1b7a63",
    "size": 94369,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-11.png",
    "sha256": "6ec3dfa3efe9af6d1f89d4e4c9fce84208142f7872d04bb703466f8467e0e2b4",
    "size": 89952,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
    "path": "assets/avatars/avatar-12.png",
    "sha256": "a772dd3a45ad9640b370debf2d9ecf88eb176b687bcc6a7a7756f6b779fe8d05",
    "size": 93888,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "avatar",
+   "rices": [
+    "all native-Wayland rices (profile picture presets)"
+   ],
    "users": [],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "twelve profile-picture presets (avatar-01..12.png, 256x256) added in commit ec7f3359 and described there as AI-generated; not produced by scripts/gen_avatars.py (which wrote the earlier, since removed presets); no prompt, tool, date or terms of use are recorded per file",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
+   "flags": [
+    "RF04"
+   ],
    "first_commit": "ec7f3359 2026-12-15"
   },
   {
@@ -480,13 +529,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/gen_rice_cursors.py (S6, Phase 2T; plain geometry drawn with Pillow, one look per rice; nothing traced from or copied out of any third-party or proprietary cursor set; see PROVENANCE.md next to the theme)",
@@ -509,13 +558,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/gen_rice_cursors.py (S6, Phase 2T; plain geometry drawn with Pillow, one look per rice; nothing traced from or copied out of any third-party or proprietary cursor set; see PROVENANCE.md next to the theme)",
@@ -538,13 +587,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/gen_rice_cursors.py (S6, Phase 2T; plain geometry drawn with Pillow, one look per rice; nothing traced from or copied out of any third-party or proprietary cursor set; see PROVENANCE.md next to the theme)",
@@ -582,7 +631,6 @@
     "components/riceplate-wayland/src/style_art.rs",
     "components/riceplate-wayland/src/system_fallback.rs",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/de/lock_scene.py",
     "macrice/de/luna_appearance.py",
     "scripts/verify_wayland_creator_handoff.py",
@@ -1104,7 +1152,6 @@
     "WINDOWS7.md",
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
@@ -1526,13 +1573,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (O-M3 squircle theme; app icons from APP_ICON_SPEC, the owner-approved drafts of 14 Dec 2026; hand-authored SVG geometry, no photographs, no AI inference, no Apple or other third-party artwork); checked by tests/test_meridian_icons.py",
@@ -1808,7 +1855,6 @@
     "WINDOWS7.md",
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
@@ -2252,7 +2298,6 @@
     "WINDOWS7.md",
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
@@ -2674,13 +2719,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -3265,7 +3310,6 @@
    ],
    "users": [
     "assets/trusted-ricebowl-aero-seven-icons.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -3434,7 +3478,6 @@
     "WINDOWS7.md",
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
@@ -3542,13 +3585,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -3888,7 +3931,6 @@
    ],
    "users": [
     "assets/trusted-ricebowl-aero-seven-icons.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -3993,7 +4035,6 @@
     "WINDOWS7.md",
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
@@ -4103,13 +4144,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -4531,7 +4572,6 @@
    ],
    "users": [
     "assets/trusted-ricebowl-aero-seven-icons.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -4636,7 +4676,6 @@
     "WINDOWS7.md",
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
@@ -4746,13 +4785,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -5111,7 +5150,6 @@
    ],
    "users": [
     "assets/trusted-ricebowl-aero-seven-icons.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -5216,7 +5254,6 @@
     "WINDOWS7.md",
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
@@ -5314,8 +5351,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/apps/accessories-calculator.png",
-   "sha256": "eecfd69055089f9b4b27fa3a9126c9f3e9d4cfbe01feeda45329dc74b0d48c4f",
-   "size": 312,
+   "sha256": "af31dbb1476e7f8552545846d97927c789af961a5a7c296fc059eb051716ca4a",
+   "size": 615,
    "category": "icon",
    "rices": [
     "winxp"
@@ -5330,8 +5367,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/apps/accessories-text-editor.png",
-   "sha256": "f4bccc2a7fe15980b4eb976adcb3edb167507b50e153ede812d1679847b18c1b",
-   "size": 257,
+   "sha256": "d1e189a4be10cabf3ab5be023ef4e3d0161f4138584bad631ca1bf8dad7f4c07",
+   "size": 650,
    "category": "icon",
    "rices": [
     "winxp"
@@ -5346,8 +5383,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/apps/applications-other.png",
-   "sha256": "b0e3fe5d8c6604b8b9da2227db9f56e81531c68809e5b1cf3476565b45004db2",
-   "size": 272,
+   "sha256": "3ca65ce50b7d84fe16260499385fabd62f31966d78057c144811ce64cd686bee",
+   "size": 541,
    "category": "icon",
    "rices": [
     "winxp"
@@ -5362,8 +5399,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/apps/help-browser.png",
-   "sha256": "256dace2830c9a9747cb3e45e05893494115154be29564e133e45f07213f9bb1",
-   "size": 765,
+   "sha256": "a25c5c97bff89c5d143ff792e9708d5218bee1394c04880c24668adb54532264",
+   "size": 665,
    "category": "icon",
    "rices": [
     "winxp"
@@ -5938,8 +5975,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/apps/system-file-manager.png",
-   "sha256": "a5a716ddda6683dfb647737ba2dbfb7941f2bd63e603da7014f766ddb725e421",
-   "size": 580,
+   "sha256": "ac39261a945352eb8f72d8d9ce0322a2557f37be972cd4835fa4d1a34c8f6bb6",
+   "size": 663,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6018,8 +6055,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/apps/utilities-terminal.png",
-   "sha256": "5f79e5f407f1baa8f9d961ad8b105b95d336d8b5fd9df6539422c50b5d756484",
-   "size": 576,
+   "sha256": "d49052e329b77ccd6f3b203bba6b25b3f6343e436ba7f408f11e4c080242428f",
+   "size": 462,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6034,8 +6071,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/apps/web-browser.png",
-   "sha256": "239d2c5854d4b2ce60992bc386a28ccdc0d47b7a0590239cd0445d316a4e2d65",
-   "size": 784,
+   "sha256": "987684909a087b4d2e3c344a58b6f7d4ae9aa4e7ff8e2ca7e2d5fa25302af848",
+   "size": 730,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6066,8 +6103,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/computer.png",
-   "sha256": "b50350f410ce8e7f810486b5e517203d224e4c1f3c50a3b8eddfed10a4383d23",
-   "size": 240,
+   "sha256": "e4d7d7bcf57b9e9838530359b83dff902108f376b43c51dfcbc2cb1a2c77e5d7",
+   "size": 615,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6082,8 +6119,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/folder-documents.png",
-   "sha256": "32f516884d7d56db7ac53051e3dc19c5de1e7e8d6b0b19ec8efa7fe36f09d483",
-   "size": 474,
+   "sha256": "51b6202bfcf7569b4b04826a7a675e9c7a4a4ecda2aa5db706cb907aa63c02f4",
+   "size": 600,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6098,8 +6135,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/folder-download.png",
-   "sha256": "dd75af8ad71f684b2806232158c544b205c284b4b90fdcfc4167f1f4d7d1eef2",
-   "size": 508,
+   "sha256": "4d030a7735e6c22a09c25c5de3ff5cef28b46d8ca3ee939954e19ff3594a3610",
+   "size": 601,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6114,8 +6151,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/folder-music.png",
-   "sha256": "ced06e38d4722aaa1c2fc61f7d01582d690623f73d33f5c2e4b4bca5354f5bc5",
-   "size": 525,
+   "sha256": "4229ff3a2965d41ed0f972fa680eb046778f93e72bcde468c2ecd236bf3e542c",
+   "size": 607,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6130,8 +6167,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/folder-pictures.png",
-   "sha256": "4aaed14a0f9c834e4199a650f8ade7f41e9ef92b67088e29bc5a396a46cec17a",
-   "size": 521,
+   "sha256": "d6e2aa60db4232f2edde6cc1a23892dc21ae44542c04cb2617cbe16e5de8674d",
+   "size": 625,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6146,8 +6183,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/folder-videos.png",
-   "sha256": "d2c332609527d4e4ff2eaa9bd82d8cd23341432c4e7268588c54a2e899487e1e",
-   "size": 512,
+   "sha256": "efa172e2e36c5080b182cca2e1963f486f25eca09e0d91edb9c944a2b2f4f50b",
+   "size": 620,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6162,8 +6199,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/folder.png",
-   "sha256": "b718c6c85841466744d2a4365452543effa61efff507eee30dccb8a26597f02c",
-   "size": 342,
+   "sha256": "9111ffaede51678c6b3ed07c9ee1daec3dcacbd63a8f9c547c114e8d8d5b7e4f",
+   "size": 531,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6180,8 +6217,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/network-workgroup.png",
-   "sha256": "c614dbe33f749c22306d411ba67d8237f805c25d886be4cc3716cbf1c7c28ed3",
-   "size": 659,
+   "sha256": "8a8d1df0bafad743ebb5a01fc6eebdf7af7b7b7dea675d05c1c147428a173a38",
+   "size": 730,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6196,8 +6233,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/user-desktop.png",
-   "sha256": "83dd56ee45077bdaa1e833db5e0181bb74650caae7a720c6e21a87bc4b519f34",
-   "size": 565,
+   "sha256": "c3fc6dfcf859e86909200bc5b56caf8f44c476fe755df9e391623f4e0f8cdb48",
+   "size": 611,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6212,8 +6249,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/user-home.png",
-   "sha256": "a97a09a87fe87552dc7673e18057b74d24742412d16c0c8f4aabddce36d8a4de",
-   "size": 668,
+   "sha256": "a88731be4e49d4291c10475e206d8b10e36ad41a9123ea7cab706567fe71490c",
+   "size": 626,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6228,8 +6265,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/16x16/places/user-trash.png",
-   "sha256": "e4ffcb5e6d8f79313aeb71ad5451734c96732c95f5981ea53d15d617c76c40a9",
-   "size": 650,
+   "sha256": "763657af692d1bf02406b3f4cd88ca128ffcb06b45f013c2b9bfc57c21b833e4",
+   "size": 618,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6244,8 +6281,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/apps/accessories-calculator.png",
-   "sha256": "4896080597102acfaeb9dd02c1722af8908c885c53f8f09ec8705113daff18e6",
-   "size": 465,
+   "sha256": "2ee8bb481a65553a509c247b403b09dcd3ee7f4e4142d015932289087c36a25a",
+   "size": 1072,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6260,8 +6297,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/apps/accessories-text-editor.png",
-   "sha256": "9bcbd5bf89da5dc3b6c587da4a7af2ffe66cce94077daed9d13a6bb6b9656512",
-   "size": 422,
+   "sha256": "80cd5b226f5622be4962961c00142a75e2095099a7d82788582a7a6cf7d1589a",
+   "size": 1090,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6276,8 +6313,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/apps/applications-other.png",
-   "sha256": "ac4cac6b9192d7f7960c4c1f3c3176441e0a0d0946ca7507f5364ddcd2dfe8c5",
-   "size": 629,
+   "sha256": "0671872a3706c9996b878254cf99f3ab804cf6806128f1e149cc430982baf24b",
+   "size": 759,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6292,8 +6329,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/apps/help-browser.png",
-   "sha256": "384af0efdb9a062003ab028ec20679d6b4d8f8ae5d8e3d7aad2a4e17823edb82",
-   "size": 1319,
+   "sha256": "ce1a0f8404c6f227cd0479048cf7f2390f9fb2eaf17563087ddbaabc128bc658",
+   "size": 1107,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6868,8 +6905,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/apps/system-file-manager.png",
-   "sha256": "c632fdf43015cc4a56e027e75585fae1d3b5ebf046be036cde7363396de866d5",
-   "size": 869,
+   "sha256": "415bb2658938e31c53de16d0e0930502f35b9c6f381d916f193e20d8027183e3",
+   "size": 1054,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6948,8 +6985,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/apps/utilities-terminal.png",
-   "sha256": "bb847e0027ebe474f8495ce8419d0a46417ac8b33f7e4ecb82f35762527be576",
-   "size": 836,
+   "sha256": "8afc2b501dba4881f3fa6fa7b3fcb3159e86451a9654a6572934880561e8bf49",
+   "size": 661,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6964,8 +7001,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/apps/web-browser.png",
-   "sha256": "54b9967d57889ff9409ac0005b96af71a351b2ef3791519021d2ac2b4209cc95",
-   "size": 1281,
+   "sha256": "b25bb0d9ab5ed66e2238b2bf4262a8ba1314166a3580436d5085a00475454751",
+   "size": 1292,
    "category": "icon",
    "rices": [
     "winxp"
@@ -6996,8 +7033,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/computer.png",
-   "sha256": "e990f23a51a330b40bbc90e6c4593bf105c946897ddfcd15e9c54d9e4161fa9d",
-   "size": 326,
+   "sha256": "cd9964ee6c67ece1b58ddf07f857a007b210bfa479378a93bb2478ad47561eba",
+   "size": 1006,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7012,8 +7049,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/folder-documents.png",
-   "sha256": "b5aec84f64fce9f1b1fe1bc7171642c13afea3c6f3a3776c215170bd6e1b521d",
-   "size": 655,
+   "sha256": "6dd9fa49c7000d196c994428ae582a733da5366420c570b1c3d79e92572c8071",
+   "size": 956,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7028,8 +7065,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/folder-download.png",
-   "sha256": "bfb1b2a47b1ff50a078d00409a8767828bac5c5fc50962fca2f095053734157d",
-   "size": 714,
+   "sha256": "a21c89b4591d9be6b3cdebf73449d8934c5ba8fc4f4716d8c0002018990813a1",
+   "size": 927,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7044,8 +7081,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/folder-music.png",
-   "sha256": "f22ee296be259c44cd88093cd9dc2788033b39b7103c2265eea12d81e949bc57",
-   "size": 719,
+   "sha256": "a1596bf2d02e8cc49b09afa87e683bfb863d35829c7509f8d9edfa4e6ade2f28",
+   "size": 916,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7060,8 +7097,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/folder-pictures.png",
-   "sha256": "e742199c0587b415a4fb58cdbff9fecfe7cd45b669a790920175e4a46980bdcd",
-   "size": 732,
+   "sha256": "d5154daae19f17bac1ac2df7aff35a406df2ae3e53421295bc5773fefe69b99d",
+   "size": 954,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7076,8 +7113,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/folder-videos.png",
-   "sha256": "637ce5a1a0b591ea676e0185e088d12702479c06b06cd8bd8e74a546a6e56625",
-   "size": 737,
+   "sha256": "aa0dbd98b8cb3222519ee152711844e30d0e9bcbdb6b446f4a14709f4cac4b18",
+   "size": 959,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7092,8 +7129,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/folder.png",
-   "sha256": "663e78c6160ecad292a5c1840ffa29f4ef81bbfbbe985e19a2bc3094cb9814d6",
-   "size": 559,
+   "sha256": "fdfb6321be724af5ab987d2e8398af1391d6c8487a9f358d2abad79c06aab996",
+   "size": 755,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7110,8 +7147,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/network-workgroup.png",
-   "sha256": "1b9b6b2f89b4346ae4518eb2278adfcbfae0fc7c796bd21c52ad28e05740eee8",
-   "size": 1104,
+   "sha256": "2b5c4d802ab6cc33b1e64274d3ed1c48f7fd195919cbf9470cd26797fe29bc03",
+   "size": 1027,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7126,8 +7163,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/user-desktop.png",
-   "sha256": "81b7c0dd4b8535a23e5e6350be6d349805a444d22054713e38b222b0da201cd5",
-   "size": 835,
+   "sha256": "a80b115b185d59e161cc56a61181c355bfe039a56425ea9799c8bb832684fd6f",
+   "size": 891,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7142,8 +7179,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/user-home.png",
-   "sha256": "60e9fb3b6b287408947950d24067aef53e3b29cabb1146d228495505e2fc1859",
-   "size": 1019,
+   "sha256": "20e2ca57986f731011c012a61d874c6ecbfba62fa479033f1d2e4b8717be7ee3",
+   "size": 969,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7158,8 +7195,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/24x24/places/user-trash.png",
-   "sha256": "d492deac31b482f8bbeb932e4774500f369865ba72bd31bbd5c3368ccc408849",
-   "size": 964,
+   "sha256": "d1665a7f9d623f316921ade11c4d4d5416db32c71f6c1e4b69599aa8ea797598",
+   "size": 1006,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7174,8 +7211,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/apps/accessories-calculator.png",
-   "sha256": "eb536e56e7bdaa682c7b85634c7ea604e2f30be3444d030b34075a2e033840c7",
-   "size": 306,
+   "sha256": "e9a813f4ff646c7dfe954de1ea315c1f1a8e8aee2221a7ed8cebff9546c95244",
+   "size": 1518,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7190,8 +7227,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/apps/accessories-text-editor.png",
-   "sha256": "ce2d705757bc67a81f08f2a4b8dbbfab738f7e243f44729d78f44d3942e4cd6a",
-   "size": 326,
+   "sha256": "465c6dff7db7da32dc0479ef7b45bcbe1eea49d14d188e1434bd47f6e6c937fd",
+   "size": 1501,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7206,8 +7243,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/apps/applications-other.png",
-   "sha256": "f1db6b3cc7896810085455644f0cc83b8e566f3b0e507426390142efb905d61b",
-   "size": 176,
+   "sha256": "2a8c1494c25d28cc84db6afb4779a0d504dd658139f10c778fdb7f17df57221d",
+   "size": 1088,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7222,8 +7259,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/apps/help-browser.png",
-   "sha256": "3eef2e3a91b787f979169af60297cffd6546ae5ec593e1df210e49c241940a26",
-   "size": 1851,
+   "sha256": "663990345e71b5c8968c1e1a7614a8f97fb13e4be034f01b6e67d4857a83e21a",
+   "size": 1633,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7798,8 +7835,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/apps/system-file-manager.png",
-   "sha256": "33972732410e96fc43af492add1244fb9419bedb8eda9db276310473fae7df97",
-   "size": 988,
+   "sha256": "ab1dae7fe5387c98eec6351d7fd6152bb2beb477d67eb0069b35262932cce845",
+   "size": 1484,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7878,8 +7915,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/apps/utilities-terminal.png",
-   "sha256": "95051054fedb82a8a356cae13441ce6fff3eef1324d0031b3585d4cda1480dfd",
-   "size": 1018,
+   "sha256": "55c5dd7235b4017f1b09b226f6209e7bdba997d128519cccde88137525bbe382",
+   "size": 776,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7894,8 +7931,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/apps/web-browser.png",
-   "sha256": "7182efab9dedb14915b55ab004b39c94fb849c18b5f14af4df2c3a84e3f48ff5",
-   "size": 1772,
+   "sha256": "07d3a3a7d91f4049115be8872d5809bdcfd27648628480170a9ca4802c1cf17c",
+   "size": 1945,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7926,8 +7963,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/computer.png",
-   "sha256": "a45e823293743971bfefc446729a615d1b30ba15754862910b93994a3a964507",
-   "size": 306,
+   "sha256": "f0b64c32a0b194f4e4fca9f187dfb771f91f68c8cc5abe439c0fd56482c74bc3",
+   "size": 1404,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7942,8 +7979,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/folder-documents.png",
-   "sha256": "115d74327191906078ced5cddf1353d6aac596c9221906937365a06d73d4921b",
-   "size": 727,
+   "sha256": "415cd7476627369a30a8c8b0e29e709f8ff9a5745a7f370dbb91bf5fc0c70c0e",
+   "size": 1306,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7958,8 +7995,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/folder-download.png",
-   "sha256": "257c5987f22e14e06344431f6d48334f51b0950d575f484821d18b243d0470bb",
-   "size": 879,
+   "sha256": "52f386f990a4dc7762f022f7c82e8d8f26cf3ab5aff3247288396c5c1e7df6a3",
+   "size": 1260,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7974,8 +8011,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/folder-music.png",
-   "sha256": "072cfcb98464626da5a1429bc2754537621272f5005ed0ce49fe4aab2ecc9408",
-   "size": 933,
+   "sha256": "a87bbdefd85b8722e82a6ae7d36f304c5e1e3d8e7422b5fb9833ee07eda494be",
+   "size": 1262,
    "category": "icon",
    "rices": [
     "winxp"
@@ -7990,8 +8027,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/folder-pictures.png",
-   "sha256": "c087a77b55cd51576ab5af25a764fb220c68409383eeb5f62777d25da7bd9d50",
-   "size": 939,
+   "sha256": "cd9cc2e789162b3694062f3f6d7cbb0c13e2dbcfec3d37df0fb0d11094499d54",
+   "size": 1320,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8006,8 +8043,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/folder-videos.png",
-   "sha256": "7eb95c151d714cfe781d3873701c02ce5bdd4b4f33bd8c4045dc5b04fe67625c",
-   "size": 894,
+   "sha256": "531325f04d4f2594f6d94c80faadd63b5436229dbdb2178fd96bcc7ca7224b98",
+   "size": 1308,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8022,8 +8059,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/folder.png",
-   "sha256": "b813ee2001414388d16b332eeae653ad856fa7d58ccaec4a53d48e6163c1ff13",
-   "size": 638,
+   "sha256": "4c2cf20228905e174075dd44371af430809e5ac46c545a5452f49e97cbb634cd",
+   "size": 981,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8040,8 +8077,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/network-workgroup.png",
-   "sha256": "d5e582d0eb1733233570dbc39508f8abd377a477be9e769e57741183159a222f",
-   "size": 1576,
+   "sha256": "4f3b1f4ba6accdbe4dc63a47defbc3b35e35344b307ec1608755ae784f6b0935",
+   "size": 1751,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8056,8 +8093,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/user-desktop.png",
-   "sha256": "a17a4b9721bd6fe3a29e2b6fd79424e2f8418d23b3d758930797d63aa609f4a3",
-   "size": 1057,
+   "sha256": "1c796883642e4c4239637a4316a8eeb0aa469b1d54f970126545d48a2653f177",
+   "size": 1257,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8072,8 +8109,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/user-home.png",
-   "sha256": "632183faa5a6943770e557e4c75debbeb8781a547e9169559810a19cc2ada7f6",
-   "size": 1298,
+   "sha256": "9b509e48ebe490252142364a21b1525a3f739ecb25305c64ba1994abd5f8b93e",
+   "size": 1350,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8088,8 +8125,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/32x32/places/user-trash.png",
-   "sha256": "90c26275660662c06c6362ba695d3676ab9d2a45150a546815f6b2c92d936029",
-   "size": 1041,
+   "sha256": "7b94b400b5431d86eb05077233d4a6d90487fe6a0c1259be91dd966d3aeb568a",
+   "size": 1718,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8104,8 +8141,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/apps/accessories-calculator.png",
-   "sha256": "f5fdd59ddf68ecb2b2e6c4ed97db9a3b1217ecb67a30e04bd792acc1ae6d08cd",
-   "size": 579,
+   "sha256": "f23a904d82ac64bf5607555d521486c35350599443356414cb30f32d73656725",
+   "size": 2335,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8120,8 +8157,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/apps/accessories-text-editor.png",
-   "sha256": "b885f4d2ce1d3979466063e9974ad10686884535304ac1898cc1e233baa2859f",
-   "size": 485,
+   "sha256": "a21e8d50a25cef22d7ae119f6e2b404cc57799153f8684d3065e9b85fdaeae9e",
+   "size": 2388,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8136,8 +8173,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/apps/applications-other.png",
-   "sha256": "4fddae0db94e038bf732e0d0240ff2a7c28a276e24c11398d388aee1cabe6e62",
-   "size": 482,
+   "sha256": "e4fe54409140b8a8f99971b98d84ce925b7f43691d51805d745ba7c7646e75b2",
+   "size": 1326,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8152,8 +8189,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/apps/help-browser.png",
-   "sha256": "b44a7e5c2009909a86a0967a1d4915d1e53cca93cc441481dd14e6db745dc931",
-   "size": 3068,
+   "sha256": "b3abed8690524c026f8a6ca6d4c44401ae9ae285c9edf59b2b20a5029a315b62",
+   "size": 2678,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8728,8 +8765,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/apps/system-file-manager.png",
-   "sha256": "299317a1e69fb7bd5a378f81e71644de2732fbb6db200217d838803fbaa7f62e",
-   "size": 1476,
+   "sha256": "d048c2b04825fd567855132d507a33010b70d7c7f2d8ed21eb119f5ab9e567eb",
+   "size": 2406,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8808,8 +8845,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/apps/utilities-terminal.png",
-   "sha256": "6edc4a4be887443be7c2b3ddc3eeffb62636b29b05f397ba6a06823610da82f2",
-   "size": 1571,
+   "sha256": "0ebce474aa41f4cd07f1a2cff5da66461dff7ded64a17c14b5446724eb2903f1",
+   "size": 980,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8824,8 +8861,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/apps/web-browser.png",
-   "sha256": "cfdf4666bc9088e643caa4c5cd05391521923e64247c6169935e268e54c54c93",
-   "size": 2970,
+   "sha256": "ef26b8b8fb5e16b80370930ba1209f7076b06691672b28e70d87334b68fa4ae1",
+   "size": 3416,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8856,8 +8893,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/computer.png",
-   "sha256": "2a18bb0381ffa93c249c4df93d7e7dd95266ddd4d26ca75416bf23a9e55867fd",
-   "size": 505,
+   "sha256": "dba443662c2a58abdecf1383bc7c495ff3d446abac80f4424206e600d64d82c3",
+   "size": 1885,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8872,8 +8909,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/folder-documents.png",
-   "sha256": "5a7ddf06da32d79fdf734660aacc1faed7ad3332ae8eb8ebe9fe1c0c4c380a5a",
-   "size": 1114,
+   "sha256": "35807bae9d058b2aba148e0b14e01752c64165e899f4df6c4db1ccbd0276d44f",
+   "size": 2016,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8888,8 +8925,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/folder-download.png",
-   "sha256": "b93647e07d0f7c9fff18a1b09789e10b24df63908a1323509f2ca7e590ecf226",
-   "size": 1314,
+   "sha256": "37525019724981eefa6760f69e7d098776ed550447027cca4816de3a95a25614",
+   "size": 1839,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8904,8 +8941,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/folder-music.png",
-   "sha256": "49ec797b21c52847df078e84176789afeaf3a7a94d2fb53aa399541d9b751c07",
-   "size": 1337,
+   "sha256": "bc35d11de96ee036ffa52f9b65b2839bd675290ea433d0d6ccb3dda1fa0c0339",
+   "size": 1910,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8920,8 +8957,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/folder-pictures.png",
-   "sha256": "694a4a421345fc68a0b71551b60e5272a886c50e85a32570dd9b66590ca3fb4d",
-   "size": 1376,
+   "sha256": "1da0f415305ffe0582616aea4be21ade77096565ed3071c71570995281f5452c",
+   "size": 2109,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8936,8 +8973,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/folder-videos.png",
-   "sha256": "348ca221af1bd7bafc54ec5e11beda24c880828430f8ebfeab91dcdc068f1b6d",
-   "size": 1261,
+   "sha256": "6fb7ff981995069fa7d230d9580d7723895633cc56530489aba63de48ab381c3",
+   "size": 2089,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8952,8 +8989,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/folder.png",
-   "sha256": "7e12ed30c61cff0acce74d36c563488e94f5b9dca39c42186f8e97dbccf0514a",
-   "size": 977,
+   "sha256": "c8fe88779c8bf3eda760ef7ba6d9cfa97d16fb120686affc80d4ce5689c036c3",
+   "size": 1413,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8970,8 +9007,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/network-workgroup.png",
-   "sha256": "345a3454e30b5c5cb1e67cf8e8416d4be89dcdeab8abe93fb0393262808f5a76",
-   "size": 2602,
+   "sha256": "d76b6be25afd367bbc0389e68fba5b4cdc3db15cc21d90fc26d9769fb545a561",
+   "size": 2372,
    "category": "icon",
    "rices": [
     "winxp"
@@ -8986,8 +9023,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/user-desktop.png",
-   "sha256": "03e46153f811f6f4485361b8a8710b1c5cd00d33df8a5014c3068cf8b8fa7a64",
-   "size": 1617,
+   "sha256": "170d32598e33ea9f38c4491832f05efc312faf584ad91905376633a0c0d7eeb1",
+   "size": 1834,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9002,8 +9039,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/user-home.png",
-   "sha256": "8f9c6d395b0d1bfd6452aee5f95c18a274a8fe3c99e5d532b9ec333a9554b00e",
-   "size": 2098,
+   "sha256": "7064862e10fe3aea2e4dfc718fd0c45171686a763ff1dc22b325c8de9006cd71",
+   "size": 2094,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9018,8 +9055,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/48x48/places/user-trash.png",
-   "sha256": "e54bad43c2120f895261c09a2cb4e857a5bb2094fe0635c2b187e74e615df09c",
-   "size": 1624,
+   "sha256": "8e9d379b0943509cfc4a9c369b352fd22d7c3c2b1b1a8855f55a16687aa3b5e8",
+   "size": 3285,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9046,13 +9083,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -9083,8 +9120,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/accessories-calculator.svg",
-   "sha256": "3fdf563270f38b1d8d5d84b02a43a262eea52eb216daa2e19857730fa2f34b34",
-   "size": 220,
+   "sha256": "7f3f429fa12c4491762d5e94782a152353d9505d1c6ceedde799bf9141df8ff9",
+   "size": 3525,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9105,8 +9142,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/accessories-text-editor.svg",
-   "sha256": "a6d4298dcf0fb9dd6daa334fe72557de163745e11c0a7a1069922259aa89e4a8",
-   "size": 241,
+   "sha256": "4c89d166420fbb1682c7c8b93442c948714c1d27abf2bac2cd74082cc9a9cf94",
+   "size": 2464,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9126,8 +9163,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/applications-other.svg",
-   "sha256": "e1dfe3f9181f60b2fdf15121e718374eda779b61073a0240b360e1ba779f5eff",
-   "size": 655,
+   "sha256": "2e3678f46626f7c77e92bd8547ee800de60b0d338528c4ae64c367d8325efe9e",
+   "size": 1983,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9151,8 +9188,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/help-browser.svg",
-   "sha256": "b952e485e8c8fe5b3895a28c0251af1f745af88a565ef081a4f7b549923e232a",
-   "size": 801,
+   "sha256": "771112781975ace386a3ad92887749a17581f8b08dbb9f34c712a2e079ac374b",
+   "size": 1181,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9734,7 +9771,6 @@
     "winxp"
    ],
    "users": [
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/de/settings.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
@@ -9796,8 +9832,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/system-file-manager.svg",
-   "sha256": "adc746450468d8f49487a15ecc353255452f7609bba69aa75019fef3bd39c9aa",
-   "size": 1018,
+   "sha256": "1ba859ee4075c75addb33fc071776fa3802cbc7b36c54e1f819fc6f4acb25ace",
+   "size": 2411,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9885,8 +9921,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/utilities-terminal.svg",
-   "sha256": "72a517a4041cbcb5203ac9f0ce1b4f0196673e6c431d3104d8c9171d45662ee3",
-   "size": 926,
+   "sha256": "71d05392c9f04d9b45e735fc21b08681a938272e15631f8d02e9708f1302e5f2",
+   "size": 1323,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9908,8 +9944,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/apps/web-browser.svg",
-   "sha256": "e64d7de688d15489bd5a1f19d95886ec80649b7075998d36f88975a8d922b46b",
-   "size": 771,
+   "sha256": "7abb2039933c64307835b25453c0154e92f518a45ee3e942ee5c8cf44b2fad91",
+   "size": 1515,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9956,8 +9992,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/devices/computer.svg",
-   "sha256": "c6b78ab0bf126251fb908e05438921f282329ea5fcdcecf1a106a2e4b3efb1a1",
-   "size": 811,
+   "sha256": "be69eb7141178ce3de600c821b0d88b5c930e94489c8d8fa778f9cf6224bdda3",
+   "size": 2167,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9978,8 +10014,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/devices/drive-harddisk.svg",
-   "sha256": "0ea69b7c2d6c642dadf572498f3bf080be7d2f39e4d23caa7066e860f784545c",
-   "size": 758,
+   "sha256": "024be30337a2e82738d4cac6e83ec984e9f05ae0f65398d37ad647d91d82cb5d",
+   "size": 1728,
    "category": "icon",
    "rices": [
     "winxp"
@@ -9996,8 +10032,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/computer.svg",
-   "sha256": "2f7e15ecd901f9d4b6197bbfcb65c70fac2272b3fbb362ba2b872a7628bc87d0",
-   "size": 252,
+   "sha256": "42a70a64a885b09d0a22d4ce2fce522d8590e04a515c8fe791d0e10625aa3bb0",
+   "size": 2170,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10018,15 +10054,14 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/folder-documents.svg",
-   "sha256": "7ce90232e61e0523f0e8679b59b828b5b5f52eb09159439654f1f44027d428c5",
-   "size": 1022,
+   "sha256": "62afcaedb0529ac388b4e4fa2b1e584d56a6e2f1690c72ce4d0c152c4040d4f4",
+   "size": 1681,
    "category": "icon",
    "rices": [
     "winxp"
    ],
    "users": [
     "assets/trusted-ricebowl-aero-seven-icons.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/ricebowl_artwork.py",
     "tests/test_win7_aero.py"
@@ -10040,8 +10075,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/folder-download.svg",
-   "sha256": "86716acb86fe62514b129ed3ece151582cb41c00f53c02a56a9535316013b826",
-   "size": 982,
+   "sha256": "ee872774e1f0be49a580ee478010696e467340079d28389c5a27885053cbaad7",
+   "size": 1825,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10061,8 +10096,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/folder-music.svg",
-   "sha256": "63abc735807961dbb8e0a322a2ca66218f32420a3f7a5346c54382e46e3c34aa",
-   "size": 1058,
+   "sha256": "eccb8ddec1232dda327867c3d375f76f9a89c74ee1cff71b8e1ed3aae528fe7f",
+   "size": 1948,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10082,8 +10117,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/folder-pictures.svg",
-   "sha256": "ee4a799e4ea811b7cd0aee78d5ab9aecfe8a89a97345ec1d3b7b8c14a189aac6",
-   "size": 1075,
+   "sha256": "f16cedc0403393975621f396c156f49efdd1232933bb97b6d4ed1347bb2eca98",
+   "size": 1901,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10103,8 +10138,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/folder-videos.svg",
-   "sha256": "b342a040a8c7486d190f3eddb3580531344745b635adb7debb79400b61ea1bbc",
-   "size": 1100,
+   "sha256": "d6811dc048bf84ad6281cbd0a59cad5aeefcccc01e1892c7af31ab834589f66b",
+   "size": 1875,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10121,8 +10156,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/folder.svg",
-   "sha256": "1a59ca68d896fefa25eeed242ff19431e42c391f3a27cb8cf0e9181a91dd25b7",
-   "size": 1014,
+   "sha256": "d1dd185dad8c351082253274a9f47c306bceed825f9dbde9a3e3244ce62ee668",
+   "size": 1407,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10131,7 +10166,6 @@
     "WINDOWS7.md",
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
@@ -10148,8 +10182,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/network-workgroup.svg",
-   "sha256": "b32103d28dff70a07a002741e7e01a95d14b5a607ef10d65e6f080a8c9b6783b",
-   "size": 777,
+   "sha256": "b9932deb03720711794b7f38a72a9aeead70b631cb43e6f15fd20d1afcbcd590",
+   "size": 2907,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10166,8 +10200,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/user-desktop.svg",
-   "sha256": "586b34736c23721273938b163b14e31e586d4dc5b358d1c485dacee66d1cc8e2",
-   "size": 815,
+   "sha256": "6dfab1854a9d6f43fe3371520b742895b4c22c1dcfe77837a2b07851688c650d",
+   "size": 2095,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10184,8 +10218,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/user-home.svg",
-   "sha256": "0c59bdb4bd6c8f40f0f72a44ca958d04ef11be6f9e001900575d004826175e4d",
-   "size": 890,
+   "sha256": "9d7fde0ec71cf6a5d0079aa088aa83fd3639a2b2d301662bbd028693f1927e33",
+   "size": 2120,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10206,8 +10240,8 @@
   },
   {
    "path": "assets/icons/RiceHub-Luna-Icons/scalable/places/user-trash.svg",
-   "sha256": "c456f1175a120bb71f5fdff59df55deb1c96aa2a4626bed5eb1087916d976c54",
-   "size": 863,
+   "sha256": "210e3bf0f589e48565bafaa0bdbab858c125c206019707b27657caac926695e4",
+   "size": 2003,
    "category": "icon",
    "rices": [
     "winxp"
@@ -10241,13 +10275,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -10525,7 +10559,6 @@
     "WINDOWS7.md",
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "scripts/build_aero_assets.py",
     "scripts/build_meridian_assets.py",
     "scripts/build_ten_assets.py",
@@ -10826,14 +10859,16 @@
    "path": "assets/plymouth/ricebowl-xp-luna/blocks.png",
    "sha256": "ed88cde63bbf0613a2539c584ec275e1912cdd4708f0be5c77f2fba7b6743e5f",
    "size": 200,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "boot-splash",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
    "users": [
     "scripts/gen_xp_luna_plymouth.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
-   "generated_by": null,
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_xp_luna_plymouth.py",
+   "origin": "original, generated in-repo by scripts/gen_xp_luna_plymouth.py (plain geometry drawn with Pillow; no proprietary logos or assets copied; see PROVENANCE.md next to the files)",
+   "generated_by": "scripts/gen_xp_luna_plymouth.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
    "first_commit": "cd4414c7 2026-12-15"
@@ -10842,17 +10877,19 @@
    "path": "assets/plymouth/ricebowl-xp-luna/logo.png",
    "sha256": "d7e2aed17010516386f9a888698cdbd09b352972295519737bdb7c3cc4d1f88c",
    "size": 2806,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "boot-splash",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
    "users": [
     "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
     "scripts/gen_meridian_boot_assets.py",
     "scripts/gen_xp_luna_plymouth.py",
     "tests/test_meridian_boot_splash.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
-   "generated_by": null,
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_xp_luna_plymouth.py",
+   "origin": "original, generated in-repo by scripts/gen_xp_luna_plymouth.py (plain geometry drawn with Pillow; no proprietary logos or assets copied; see PROVENANCE.md next to the files)",
+   "generated_by": "scripts/gen_xp_luna_plymouth.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
    "first_commit": "cd4414c7 2026-12-15"
@@ -10861,14 +10898,16 @@
    "path": "assets/plymouth/ricebowl-xp-luna/mask_left.png",
    "sha256": "cad6a016e87375f3d2e2443fc24be968e266faf11659910a4fcae24fedf5ea37",
    "size": 110,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "boot-splash",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
    "users": [
     "scripts/gen_xp_luna_plymouth.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
-   "generated_by": null,
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_xp_luna_plymouth.py",
+   "origin": "original, generated in-repo by scripts/gen_xp_luna_plymouth.py (plain geometry drawn with Pillow; no proprietary logos or assets copied; see PROVENANCE.md next to the files)",
+   "generated_by": "scripts/gen_xp_luna_plymouth.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
    "first_commit": "cd4414c7 2026-12-15"
@@ -10877,14 +10916,16 @@
    "path": "assets/plymouth/ricebowl-xp-luna/mask_right.png",
    "sha256": "cad6a016e87375f3d2e2443fc24be968e266faf11659910a4fcae24fedf5ea37",
    "size": 110,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "boot-splash",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
    "users": [
     "scripts/gen_xp_luna_plymouth.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
-   "generated_by": null,
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_xp_luna_plymouth.py",
+   "origin": "original, generated in-repo by scripts/gen_xp_luna_plymouth.py (plain geometry drawn with Pillow; no proprietary logos or assets copied; see PROVENANCE.md next to the files)",
+   "generated_by": "scripts/gen_xp_luna_plymouth.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
    "first_commit": "cd4414c7 2026-12-15"
@@ -10893,17 +10934,19 @@
    "path": "assets/plymouth/ricebowl-xp-luna/track.png",
    "sha256": "a4eb72a5f995518b5edb9f29f489f52e25da3b729764d013a96a7012e62e7491",
    "size": 230,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "boot-splash",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
    "users": [
     "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
     "scripts/gen_meridian_boot_assets.py",
     "scripts/gen_xp_luna_plymouth.py",
     "tests/test_meridian_boot_splash.py"
    ],
-   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
-   "generated_by": null,
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_xp_luna_plymouth.py",
+   "origin": "original, generated in-repo by scripts/gen_xp_luna_plymouth.py (plain geometry drawn with Pillow; no proprietary logos or assets copied; see PROVENANCE.md next to the files)",
+   "generated_by": "scripts/gen_xp_luna_plymouth.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
    "first_commit": "cd4414c7 2026-12-15"
@@ -10912,18 +10955,22 @@
    "path": "assets/plymouth/source/ricebowl-logo.png",
    "sha256": "1a7c1d2efe4640fc991ec84304eeed1abfdf5fca057833bbba2e560327b814c0",
    "size": 13302,
-   "category": "uncategorised",
-   "rices": [],
+   "category": "logo-or-mark",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
    "users": [
     "assets/plymouth/ricebowl-meridian/PROVENANCE.md",
     "scripts/gen_meridian_boot_assets.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
-   "origin": "unknown (uncategorised path; classify in scripts/sg4_asset_inventory.py)",
+   "origin": "the owner's RiceBowl mark, made by the owner with Google Gemini (2026-12-17) and supplied for this project; scaled into the Meridian boot splash by scripts/gen_meridian_boot_assets.py (see assets/plymouth/ricebowl-meridian/PROVENANCE.md); no prompt record is kept",
    "generated_by": null,
    "generator_reproduces_tracked_bytes": null,
-   "flags": [],
-   "first_commit": null
+   "flags": [
+    "RF04"
+   ],
+   "first_commit": "ff0ef777 2026-12-17"
   },
   {
    "path": "assets/ricebowl-chrome-start.svg",
@@ -11012,8 +11059,6 @@
    ],
    "users": [
     "README.md",
-    "WAYLAND_PROGRESS.md",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
     "macrice/hub.py",
     "macrice/installer.py",
@@ -11194,6 +11239,486 @@
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
    "first_commit": "6b9f3017 2026-12-12"
+  },
+  {
+   "path": "assets/sounds/cobalt/alert.ogg",
+   "sha256": "65590b60630d486dd9185ca8e8e1e35752b90219d1838ed1278b6d7b9f552f85",
+   "size": 5528,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "a13ce514 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/cobalt/device-in.ogg",
+   "sha256": "86bc3704e5749b04fbb340dc0c164dfb455f30bb3958cc469704978d9c66a611",
+   "size": 5984,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/cobalt/device-out.ogg",
+   "sha256": "ee6fa4b2a835c919e777a37c7292efa33939b1f1260dfb636f442757286ebf9f",
+   "size": 6079,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/cobalt/empty-trash.ogg",
+   "sha256": "bb59cd220dcfb2dfcd69426f416b0e4215420ceec822599e262627e6d2844e2b",
+   "size": 9233,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/cobalt/error.ogg",
+   "sha256": "888bd6d2e2e85649c646efd4a3627aa74f781e82b10f2fa8a294ee67321dac04",
+   "size": 6198,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/cobalt/login.ogg",
+   "sha256": "bf2e96123c5be3aec61ae80bae00a5a5ad34d8e3b1d05c9776cf8c325970b75b",
+   "size": 10549,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/cobalt/logout.ogg",
+   "sha256": "1796b7708c6fc5cf161f08c86d6405bd1d624c409a66ce0f766c747660aeacb5",
+   "size": 9108,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/cobalt/notification.ogg",
+   "sha256": "46c19361832b1576850282db29b7585e7b4b129c0717192652251fa373249b03",
+   "size": 6660,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/cobalt/screenshot.ogg",
+   "sha256": "8a35790238a044b6f750b188775c5c6df8519628a5399daf7abe62dcaceebb90",
+   "size": 4853,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "a13ce514 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/cobalt/volume.ogg",
+   "sha256": "4c5117d30149d896e203aa7d9a55f3487b445a04d9f915f76b1352c5aa720d07",
+   "size": 4014,
+   "category": "sound",
+   "rices": [
+    "win10 (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "a13ce514 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/alert.ogg",
+   "sha256": "a4688b44ca051f6611446cf6833a092516d49e88f68b3eb45c974189bbbfe389",
+   "size": 8189,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "a13ce514 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/device-in.ogg",
+   "sha256": "9eb2295a1cf0a9be438d9a6f403a124bc4e020041eb752dcfe45546f144c1447",
+   "size": 8239,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/device-out.ogg",
+   "sha256": "4adb153aa75821af56d9fcffe0b3395cb6392a13b501eed8d2c89b4f692c3930",
+   "size": 8208,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/empty-trash.ogg",
+   "sha256": "34896cac7d5ed9059fad4da927560e049f45f2b89f561b1b33518aebad935106",
+   "size": 12279,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/error.ogg",
+   "sha256": "e8abd6d4168e03d32272f87157281270e8b8e9f6bf1d392976caeb8bac5ea61d",
+   "size": 8802,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/login.ogg",
+   "sha256": "fa5528636c38176e0613deab24cba4fb1530e5a44a65a9aa810f52655edff977",
+   "size": 16336,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/logout.ogg",
+   "sha256": "5d62768dcc0b76a0005568ce0a3a3066a853ef7f64b765af17e0c11cb7f3b9b7",
+   "size": 12400,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/notification.ogg",
+   "sha256": "15cf78c19c94e247963ff330301d1d7cb430b70447ac639d878a325d82828efd",
+   "size": 9583,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/screenshot.ogg",
+   "sha256": "93a1f310c0661ec0e9e088e746604f86361517c66e9b45bc065f615bd510315d",
+   "size": 6014,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "a13ce514 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/luna/volume.ogg",
+   "sha256": "ec7a215a5d22d3f4a529f8d06dc7484de73da669fa3a89474ca3350dfb3fd949",
+   "size": 4601,
+   "category": "sound",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "a13ce514 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/alert.ogg",
+   "sha256": "34b3e861703c5c896fa65fd19bee0cc3c7f5d1d59f8a4d1c16fd01b63b0aed0a",
+   "size": 7131,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "a13ce514 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/device-in.ogg",
+   "sha256": "a3d645461a134dfaf1893bec8dad0a63299e57dc510350b47c271fa317a96a1a",
+   "size": 7611,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/device-out.ogg",
+   "sha256": "5780f4b10fc8c87d6be1381532aec6d46798e75d92f44924c78eb2ebbfdced92",
+   "size": 7854,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/empty-trash.ogg",
+   "sha256": "9f4c437ae630a6a794b48b17e023fbb6183a5735910647472ef611670cea03b0",
+   "size": 10230,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/error.ogg",
+   "sha256": "091d5989e6ec1e28a9095081acf8456022d086bd6164665479b43632d07d7c3a",
+   "size": 7813,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/login.ogg",
+   "sha256": "f410e541ea5310eddb8cbd3c5c8388216e1ef92e8d130a959c9f1e37e2235397",
+   "size": 14144,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/logout.ogg",
+   "sha256": "fae208e8a33ebebc3670853d898bad528047459822febc7a859750d2b29ed504",
+   "size": 11565,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/notification.ogg",
+   "sha256": "60607190b6ed6900a1fc810969a039fdb4e7ff3312a22ae600d791d1b2a6d284",
+   "size": 7914,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "8e44b9a2 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/screenshot.ogg",
+   "sha256": "819e27ed169a9d6422a0a01a99ad8861a7b2c380d959b938b46f597cc725706b",
+   "size": 5230,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "a13ce514 2026-12-19"
+  },
+  {
+   "path": "assets/sounds/meridian/volume.ogg",
+   "sha256": "06ab6fbee9c85e3e25f66919ecb202653051c65bbd95394b2ebcc938f334de3e",
+   "size": 4169,
+   "category": "sound",
+   "rices": [
+    "meridian (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/gen_rice_sounds.py",
+   "origin": "original, generated in-repo by scripts/gen_rice_sounds.py (deterministic, offline standard-library synthesis of decaying sine partials and filtered noise, encoded to OGG Vorbis with ffmpeg/oggenc; no samples, recordings, AI audio or third-party sounds; see assets/sounds/PROVENANCE.md)",
+   "generated_by": "scripts/gen_rice_sounds.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": "a13ce514 2026-12-19"
   },
   {
    "path": "assets/sounds/ricebowl-luna/error.wav",
@@ -13040,13 +13565,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
@@ -13479,13 +14004,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
@@ -13902,13 +14427,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -15141,13 +15666,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -16382,13 +16907,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -17624,13 +18149,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -18879,13 +19404,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -20118,13 +20643,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -21357,13 +21882,13 @@
     "assets/trusted-ricebowl-aero-seven-icons.json",
     "assets/trusted-ricebowl-chrome-before-fidelity.json",
     "assets/trusted-ricehub-assets.json",
-    "docs/macos-wayland-roadmap.md",
     "docs/sg4-asset-rights-audit.md",
-    "docs/xp-luna-daily-driver-roadmap.md",
     "macrice/aero.py",
     "macrice/asset_upgrade.py",
+    "macrice/de/desktop_icons.py",
     "macrice/de/luna_appearance.py",
-    "macrice/de/meridian_appearance.py"
+    "macrice/de/meridian_appearance.py",
+    "macrice/de/ten_appearance.py"
    ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
@@ -22773,7 +23298,6 @@
     "winxp"
    ],
    "users": [
-    "RICEBOWL_DE_ROADMAP.md",
     "components/riceplate-wayland/src/recipe.rs",
     "docs/sg4-asset-rights-audit.md",
     "examples/wayland/README.md",
@@ -22784,7 +23308,8 @@
     "macrice/heritage.py",
     "screenshots/readme/README.md",
     "scripts/build_heritage_assets.py",
-    "scripts/build_original_artwork.py"
+    "scripts/build_original_artwork.py",
+    "scripts/capture_wayland_windows_gallery.sh"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_original_artwork.py",
    "origin": "original, generated in-repo by scripts/build_original_artwork.py (deterministic, offline Pillow/hand-written SVG; no photographs, no AI inference); replaces earlier OS-lookalike, undocumented or AI-generated artwork (SG4 RF01-RF06)",
@@ -22803,7 +23328,6 @@
    ],
    "users": [
     "components/riceplate-wayland/src/recipe.rs",
-    "docs/macos-wayland-roadmap.md",
     "docs/meridian-file-manager.md",
     "docs/meridian-lock.md",
     "docs/meridian-owner-checklist.md",
@@ -22813,7 +23337,8 @@
     "macrice/de/taskotto.py",
     "macrice/de/wallpaper_prefs.py",
     "scripts/build_meridian_assets.py",
-    "scripts/capture_meridian_m2.sh"
+    "scripts/capture_meridian_m2.sh",
+    "scripts/smoke_meridian_control_center.sh"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
@@ -22832,7 +23357,6 @@
    ],
    "users": [
     "components/riceplate-wayland/src/recipe.rs",
-    "docs/macos-wayland-roadmap.md",
     "docs/meridian-file-manager.md",
     "docs/meridian-lock.md",
     "docs/meridian-owner-checklist.md",
@@ -22842,7 +23366,8 @@
     "macrice/de/resources/meridian_lock_scene.json",
     "macrice/de/taskotto.py",
     "macrice/de/wallpaper_prefs.py",
-    "scripts/build_meridian_assets.py"
+    "scripts/build_meridian_assets.py",
+    "scripts/capture_meridian_m2.sh"
    ],
    "declared_licence": "MIT (repo-wide LICENSE); original work generated by scripts/build_meridian_assets.py",
    "origin": "original, generated in-repo by scripts/build_meridian_assets.py (M2-2; deterministic, offline Pillow math and hand-authored SVG geometry; no photographs, no AI inference, no Apple artwork); checked against the generator by tests/test_meridian_assets.py",
@@ -23780,8 +24305,8 @@
   },
   {
    "path": "examples/wayland/meridian.json",
-   "sha256": "53d1a5a3aa3429bd249a8a94f7694ad6fdcb244d58b2e52c4c08b31739f66c49",
-   "size": 6135,
+   "sha256": "3b86a8069be5d2e375dc936e8de11638263fb6e689070697d557577a4c2198bb",
+   "size": 6390,
    "category": "recipe-pack",
    "rices": [
     "meridian"
@@ -23870,8 +24395,8 @@
   },
   {
    "path": "examples/wayland/win10.json",
-   "sha256": "49243c8958ab6b9893b2402825b25ceab9e67cd95569f35e54ec28204eae6450",
-   "size": 5890,
+   "sha256": "fd662b31ae4206a946b719d9aeba1aacb3ab17e3a7008f4bcb60cb86699bd8ef",
+   "size": 5886,
    "category": "recipe-pack",
    "rices": [
     "windows10"
@@ -23888,8 +24413,8 @@
   },
   {
    "path": "examples/wayland/xp-luna-columns.json",
-   "sha256": "21e9cbcf713aabfde5fa83f33db6c21bfc6bea05057f1d4c80806398e49d09e8",
-   "size": 5717,
+   "sha256": "a120945b3ee820dc290942298af0d44d05414284e9c80d89a4815f1c088f0cef",
+   "size": 5714,
    "category": "recipe-pack",
    "rices": [
     "winxp"
@@ -23906,8 +24431,8 @@
   },
   {
    "path": "examples/wayland/xp-luna.json",
-   "sha256": "bb75443f4d428099e5710782ad98a499e71f854846b67e64fc3c9dcdc3d0114a",
-   "size": 3120,
+   "sha256": "d8712dd12a6acb945d543d0691dfdd9d8b2f88a65ac21917188f606690c50125",
+   "size": 3117,
    "category": "recipe-pack",
    "rices": [
     "winxp"
@@ -25017,7 +25542,6 @@
    "category": "documentation-capture",
    "rices": [],
    "users": [
-    "WAYLAND_PROGRESS.md",
     "screenshots/wayland/README.md",
     "screenshots/wayland/gallery-20261128-provenance.json"
    ],
@@ -25113,7 +25637,6 @@
    "category": "documentation-capture",
    "rices": [],
    "users": [
-    "WAYLAND_PROGRESS.md",
     "screenshots/wayland/README.md",
     "screenshots/wayland/gallery-20261129-provenance.json"
    ],
@@ -25456,7 +25979,6 @@
    "category": "documentation-capture",
    "rices": [],
    "users": [
-    "WAYLAND_PROGRESS.md",
     "screenshots/wayland/README.md",
     "screenshots/wayland/gallery-20261129-provenance.json"
    ],
@@ -25761,7 +26283,6 @@
    "category": "documentation-capture",
    "rices": [],
    "users": [
-    "WAYLAND_PROGRESS.md",
     "docs/sg4-asset-rights-audit.md",
     "screenshots/wayland/README.md",
     "screenshots/wayland/gallery-20261128-provenance.json"

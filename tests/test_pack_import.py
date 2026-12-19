@@ -52,6 +52,13 @@ def bundle(folder, *, pack_id="my-aero", base_style="aero-meadow", assets=None,
 
 
 class PackImportTests(unittest.TestCase):
+    def setUp(self):
+        # Pack directories/files must not be group/world writable; do not depend on the
+        # runner's umask (Debian/Ubuntu users default to 002).
+        import os
+        previous = os.umask(0o022)
+        self.addCleanup(os.umask, previous)
+
     def test_inspection_is_read_only_and_license_required(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
