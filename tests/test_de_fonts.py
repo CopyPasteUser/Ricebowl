@@ -18,6 +18,7 @@ class WaylandFontCatalogTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.face = self.root / "SomeFont.ttf"
         self.face.write_bytes(b"twelve-byte-face")
+        self.face.chmod(0o644)  # not group/world writable, whatever the runner umask is
 
     def test_catalog_filters_non_ttf_symlinks_and_deduplicates(self):
         symlink = self.root / "link.ttf"
