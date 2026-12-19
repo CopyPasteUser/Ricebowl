@@ -15,11 +15,19 @@ from macrice.riceware.profiles import PROFILE_FAMILIES
 
 
 class RicePackTests(unittest.TestCase):
+    def setUp(self):
+        # Pack directories/files must not be group/world writable; do not depend on the
+        # runner's umask (Debian/Ubuntu users default to 002).
+        import os
+        previous = os.umask(0o022)
+        self.addCleanup(os.umask, previous)
+
     def write_pack(self, folder, name="my-xp", **changes):
         values = {"schema_version": 1, "id": name, "name": "My XP",
                   "base_style": "winxp", **changes}
         target = folder / f"{name}.json"
         target.write_text(json.dumps(values), encoding="utf-8")
+        target.chmod(0o644)  # independent of the runner's umask (packs must not be group/world writable)
         return target
 
     def test_builtin_catalog_matches_real_rice_styles(self):
