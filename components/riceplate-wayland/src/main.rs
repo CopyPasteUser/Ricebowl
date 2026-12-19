@@ -126,6 +126,7 @@ mod win10_power;
 mod win10_search;
 mod win10_start_menu;
 mod win10_switcher;
+mod win10_task_view;
 mod win10_taskbar;
 mod win10_tray;
 mod window_close;
@@ -8417,6 +8418,11 @@ impl RicePlate {
             &wins,
             &self.dock_apps,
         );
+        let state = if self.recipe.has(Feature::Win10Taskbar) {
+            state.with_win10_layout()
+        } else {
+            state
+        };
         let surface = self.layer_shell.create_layer_surface(
             qh,
             self.compositor.create_surface(qh),
@@ -8471,7 +8477,11 @@ impl RicePlate {
             return;
         };
         raster::with_paint_scale(plan.scale120, || {
-            meridian_windows::paint_mission_control(canvas, &layer.state, &self.recipe);
+            if layer.state.ten {
+                win10_task_view::paint(canvas, &layer.state, &self.recipe);
+            } else {
+                meridian_windows::paint_mission_control(canvas, &layer.state, &self.recipe);
+            }
         });
         anim::scale_alpha(canvas, layer.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
@@ -14331,7 +14341,11 @@ impl RicePlate {
                 86_000,
                 ROOT,
                 AccessibleRole::Dialog,
-                ui_language::t("Mission Control"),
+                ui_language::t(if self.recipe.has(Feature::Win10Taskbar) {
+                    "Task View"
+                } else {
+                    "Mission Control"
+                }),
                 None,
             );
             if self.mission_control_focused {
@@ -26187,6 +26201,9 @@ impl LayerShellHandler for RicePlate {
                     &wins,
                     &self.dock_apps,
                 );
+                if self.recipe.has(Feature::Win10Taskbar) {
+                    mc.state = mc.state.clone().with_win10_layout();
+                }
             }
             if mc.pool.is_none() {
                 let plan = self.surface_scales.prepare(layer.wl_surface(), (nw, nh));

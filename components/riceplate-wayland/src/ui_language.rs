@@ -1791,6 +1791,8 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Super+Alt+Right", "Super+Alt+Rechts"),
     // Meridian M5: App Switcher, Mission Control, Spaces, Hot Corners
     ("Space {}", "Schreibtisch {}"),
+    ("Desktop {}", "Desktop {}"),
+    ("New desktop", "Neuer Desktop"),
     ("Add Space", "Schreibtisch hinzufügen"),
     ("Remove Space", "Schreibtisch entfernen"),
     ("No open windows", "Keine offenen Fenster"),

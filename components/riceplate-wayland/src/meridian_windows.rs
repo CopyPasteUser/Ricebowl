@@ -380,6 +380,8 @@ pub struct MissionControlState {
     pub cards: Vec<MissionCard>,
     pub selected: usize,
     pub hovered: Option<MissionHit>,
+    /// Windows 10 Task View geometry (`win10_task_view`) instead of Meridian's.
+    pub ten: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -431,7 +433,16 @@ impl MissionControlState {
             cards,
             selected,
             hovered: None,
+            ten: false,
         }
+    }
+
+    /// The Windows 10 rice draws this state as Task View: re-lay the window
+    /// tiles below its desktops row; `hit` then uses the same geometry.
+    pub fn with_win10_layout(mut self) -> Self {
+        self.ten = true;
+        crate::win10_task_view::layout_cards(self.width, self.height, &mut self.cards);
+        self
     }
 
     pub fn step(&mut self, delta: isize) {
@@ -473,6 +484,9 @@ impl MissionControlState {
     }
 
     pub fn hit(&self, x: f64, y: f64) -> Option<MissionHit> {
+        if self.ten {
+            return crate::win10_task_view::hit(self, x, y);
+        }
         if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
             return None;
         }
