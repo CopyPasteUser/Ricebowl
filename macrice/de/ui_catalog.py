@@ -132,6 +132,21 @@ GERMAN: dict[str, str] = {
     "RiceCooker is unavailable: ": "RiceCooker ist nicht verfügbar: ",
     "Updates come from this computer's apt software sources through PackageKit. Installing asks for the administrator password.":
         "Updates kommen über PackageKit aus den apt-Softwarequellen dieses Computers. Beim Installieren wird das Administratorpasswort abgefragt.",
+    "Updates come from this computer's package manager. Installing asks for the administrator password.":
+        "Updates kommen vom Paketmanager dieses Computers. Beim Installieren wird das Administratorpasswort abgefragt.",
+    "Update sources: {}": "Updatequellen: {}",
+    "No supported package manager (apt, pacman, dnf) was found on this system.":
+        "Auf diesem System wurde kein unterstützter Paketmanager (apt, pacman, dnf) gefunden.",
+    "checkupdates is missing (install the pacman-contrib package). RiceCooker never runs 'pacman -Sy' to check, because a partial upgrade can break Arch Linux.":
+        "checkupdates fehlt (Paket pacman-contrib installieren). RiceCooker führt zum Prüfen nie 'pacman -Sy' aus, weil ein Teil-Upgrade Arch Linux beschädigen kann.",
+    "pacman is missing.": "pacman fehlt.",
+    "dnf is missing.": "dnf fehlt.",
+    "rpm is missing.": "rpm fehlt.",
+    "dpkg is missing.": "dpkg fehlt.",
+    "apt-get is missing.": "apt-get fehlt.",
+    "Flatpak is not installed.": "Flatpak ist nicht installiert.",
+    "pkexec (polkit) is missing, so administrator rights cannot be requested.":
+        "pkexec (polkit) fehlt, daher können keine Administratorrechte angefordert werden.",
     "Last checked: {}": "Zuletzt geprüft: {}",
     "Not checked yet": "Noch nicht geprüft",
     "Working…": "In Arbeit …",
@@ -173,7 +188,7 @@ GERMAN: dict[str, str] = {
     "The package database could not be read.": "Die Paketdatenbank konnte nicht gelesen werden.",
     "The removal could not be checked.": "Das Entfernen konnte nicht geprüft werden.",
     "The package is not installed.": "Das Paket ist nicht installiert.",
-    "No installed package owns this launcher, so there is nothing to uninstall (Flatpak, Snap and AppImage applications are not handled yet).": "Kein installiertes Paket besitzt diesen Starter, daher gibt es nichts zu deinstallieren (Flatpak-, Snap- und AppImage-Anwendungen werden noch nicht unterstützt).",
+    "No installed package owns this launcher, so there is nothing to uninstall (Snap and AppImage applications are not handled yet).": "Kein installiertes Paket besitzt diesen Starter, daher gibt es nichts zu deinstallieren (Snap- und AppImage-Anwendungen werden noch nicht unterstützt).",
     "{package} is part of the system or of RiceBowl and cannot be uninstalled here.": "{package} gehört zum System oder zu RiceBowl und kann hier nicht deinstalliert werden.",
     "Removing it would also remove system packages: {list}.": "Dabei würden auch Systempakete entfernt: {list}.",
     "Authorisation was refused or cancelled": "Die Berechtigung wurde verweigert oder abgebrochen",

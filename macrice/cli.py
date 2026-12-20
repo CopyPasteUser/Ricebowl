@@ -1165,6 +1165,11 @@ def main(argv: list[str] | None = None) -> int:
                 from .de import ricecooker
                 if args.action == "ricecooker-login":
                     return ricecooker.login_check()
+                if args.action == "ricecooker-check" and not args.json:
+                    from .de import ui_catalog
+                    rc = ricecooker.status()
+                    print("RiceCooker: " + (ui_catalog.translate("Update sources: {}").format(rc["summary"])
+                                            if rc["summary"] else ui_catalog.translate(rc["reason"])))
                 try:
                     updates = ricecooker.check()
                     if args.action == "ricecooker-install" and updates:
@@ -1174,10 +1179,12 @@ def main(argv: list[str] | None = None) -> int:
                               + ("; restart required" if result["reboot"] else ""))
                         return 0
                 except ricecooker.RiceCookerError as exc:
-                    print(f"RiceCooker: {exc}", file=sys.stderr)
+                    from .de import ui_catalog
+                    print(f"RiceCooker: {ui_catalog.translate(str(exc))}", file=sys.stderr)
                     return 2
                 if args.json:
-                    print(json.dumps({"ricecooker_version": 1, "updates": ricecooker.as_json(updates)}))
+                    print(json.dumps({"ricecooker_version": 1, "backends": ricecooker.status()["backends"],
+                                      "updates": ricecooker.as_json(updates)}))
                 else:
                     for update in updates:
                         print(f"{update.kind:<11} {update.name} {update.version} ({update.repo})")

@@ -4209,15 +4209,23 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         """RiceCooker: refresh, list and install apt updates through PackageKit."""
         from . import ricecooker
         Gtk, GLib = self.Gtk, self.GLib
-        reason = ricecooker.available()
+        rc_status = ricecooker.status()
+        reason = rc_status["reason"]
         if reason is not None:
             self._text("RiceCooker is unavailable: " + _(reason), css="ricespice-note")
             self._show_content()
             return
         self._text("RiceCooker", css="ricespice-section")
         self._text("Updates come from this computer's apt software sources through "
-                   "PackageKit. Installing asks for the administrator password.",
-                   css="ricespice-note")
+                   "PackageKit. Installing asks for the administrator password."
+                   if rc_status["summary"].startswith("apt") else
+                   "Updates come from this computer's package manager. Installing asks for "
+                   "the administrator password.", css="ricespice-note")
+        self._text(_("Update sources: {}").format(rc_status["summary"]), css="ricespice-note")
+        for item in rc_status["backends"]:
+            if not item["usable"]:
+                self._text(item["display"] + ": " + _(item["reason"]),
+                           css="ricespice-note")
         state = ricecooker.load_state()
         status = Gtk.Label(xalign=0)
         status.set_line_wrap(True)

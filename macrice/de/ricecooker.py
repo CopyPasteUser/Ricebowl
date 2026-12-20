@@ -1,4 +1,4 @@
-"""RiceCooker: RiceBowl's own software updater (apt through PackageKit).
+"""RiceCooker: RiceBowl's own software updater (apt through PackageKit, pacman, dnf, Flatpak).
 
 RiceCooker refreshes the package lists, lists the pending updates and installs
 them through the system's PackageKit service, which already owns privilege
@@ -7,8 +7,11 @@ apt lock. RiceCooker adds no root helper and no resident daemon: a check runs
 at login after a delay when the last one is older than the chosen interval,
 and otherwise only when the owner opens the Updates page.
 
-Only apt (via PackageKit's apt backend) is supported today; Flatpak and other
-package managers are future goals (see ROADMAP.md).
+Backends (see package_backends.py): apt through PackageKit (preferred there),
+pacman (``checkupdates``; never ``pacman -Sy``), dnf (``dnf check-update``) and
+Flatpak (user + system). A missing tool is reported with its reason, never as
+"no updates". Installing on pacman is always a full ``pacman -Syu`` (partial
+upgrades are unsupported on Arch).
 """
 from __future__ import annotations
 
@@ -21,6 +24,8 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+from . import package_backends as pb
 
 INTERVALS = {"daily": 86400, "weekly": 7 * 86400, "never": None}
 DEFAULTS = {"check": "daily", "notify": True}
@@ -41,6 +46,7 @@ class Update:
     repo: str
     kind: str
     summary: str
+    backend: str = "packagekit"
 
 
 def _config_dir(env: dict | None = None) -> Path:
@@ -129,13 +135,38 @@ def check_due(prefs: dict, state: dict, now: float | None = None) -> bool:
     return checked is None or (now if now is not None else time.time()) - checked >= interval
 
 
+def backends(*, which=shutil.which, release=None) -> list[pb.Backend]:
+    """Backends RiceCooker would use here, each with a usable flag and a reason."""
+    found = pb.detect(which, release)
+    out = []
+    for item in found:
+        if item.name == "apt" and item.usable:
+            try:
+                _packagekit()
+            except RiceCookerError as exc:
+                item = pb.Backend("apt", False, str(exc))
+        out.append(item)
+    return out
+
+
+def status(*, which=shutil.which, release=None) -> dict:
+    """Backend names and reasons for the Settings page and the CLI."""
+    found = backends(which=which, release=release)
+    usable = [b for b in found if b.usable]
+    if not found:
+        reason = pb.NO_BACKEND
+    elif not usable:
+        reason = " ".join(b.reason for b in found if b.reason)
+    else:
+        reason = None
+    return {"backends": [{"name": b.name, "display": b.display, "usable": b.usable,
+                          "reason": b.reason} for b in found],
+            "summary": ", ".join(b.display for b in usable), "reason": reason}
+
+
 def available() -> str | None:
     """None when RiceCooker can work here, otherwise why not (for the page)."""
-    try:
-        _packagekit()
-    except RiceCookerError as exc:
-        return str(exc)
-    return None
+    return status()["reason"]
 
 
 def _packagekit():
@@ -190,9 +221,11 @@ def sort_updates(updates: list[Update]) -> list[Update]:
     return sorted(updates, key=lambda u: (KIND_ORDER.index(u.kind), u.name))
 
 
-def check(*, refresh: bool = True, progress: Callable[[int, str], None] | None = None,
-          env: dict | None = None) -> list[Update]:
-    """Refresh the package lists (optional) and return the pending updates."""
+def _tool_failure(tool: str, which) -> RiceCookerError | None:
+    return None if which(tool) else RiceCookerError(pb.MISSING_REASONS.get(tool, f"{tool} is missing."))
+
+
+def _check_packagekit(refresh, progress) -> list[Update]:
     pk = _packagekit()
     client = pk.Client()
     report = _progress(progress)
@@ -208,29 +241,150 @@ def check(*, refresh: bool = True, progress: Callable[[int, str], None] | None =
         update = parse_package(package.get_id(), info, package.get_summary())
         if update is not None:
             updates.append(update)
+    return updates
+
+
+def _check_pacman(which, runner) -> list[Update]:
+    if (failure := _tool_failure("checkupdates", which)):
+        raise failure
+    result = pb.run(["checkupdates"], runner)
+    if result.returncode == 2:  # documented: no updates available
+        return []
+    if result.returncode != 0:
+        raise RiceCookerError(pb.first_line(result, "checkupdates failed"))
+    return [Update(f"@pacman;{n};{v};", n, v, "", "", "normal", "", "pacman")
+            for n, v in pb.parse_checkupdates(result.stdout)]
+
+
+def _check_dnf(which, runner) -> list[Update]:
+    result = pb.run(["dnf", "check-update", "-q"], runner, 300)
+    if result.returncode == 0:
+        return []
+    if result.returncode != 100:
+        raise RiceCookerError(pb.first_line(result, "dnf check-update failed"))
+    return [Update(f"@dnf;{n};{v};{a}", n, v, a, repo, "normal", "", "dnf")
+            for n, a, v, repo in pb.parse_dnf_check_update(result.stdout)]
+
+
+def _check_flatpak(which, runner) -> list[Update]:
+    updates = []
+    for installation in ("user", "system"):
+        result = pb.run(["flatpak", "remote-ls", "--updates", f"--{installation}", "--app",
+                         "--columns=application,branch,origin"], runner, 120)
+        if result.returncode != 0:
+            raise RiceCookerError(pb.first_line(result, "flatpak remote-ls failed"))
+        updates += [Update(f"@flatpak;{app};{branch};{installation}", app, branch, installation,
+                           origin, "normal", "", "flatpak")
+                    for app, branch, origin in pb.parse_flatpak_updates(result.stdout)]
+    return updates
+
+
+def check(*, refresh: bool = True, progress: Callable[[int, str], None] | None = None,
+          env: dict | None = None, which=shutil.which, runner=subprocess.run,
+          release=None) -> list[Update]:
+    """Refresh the package lists (optional) and return the pending updates.
+
+    Raises RiceCookerError with the reason when no backend could be checked, so a
+    missing tool is never shown as "up to date"."""
+    found = backends(which=which, release=release)
+    if not found:
+        raise RiceCookerError(pb.NO_BACKEND)
+    updates: list[Update] = []
+    problems: list[str] = []
+    for item in found:
+        if not item.usable:
+            problems.append(item.reason)
+            continue
+        try:
+            if item.name == "apt":
+                updates += _check_packagekit(refresh, progress)
+            elif item.name == "pacman":
+                updates += _check_pacman(which, runner)
+            elif item.name == "dnf":
+                updates += _check_dnf(which, runner)
+            elif item.name == "flatpak":
+                updates += _check_flatpak(which, runner)
+        except (OSError, subprocess.SubprocessError) as exc:
+            problems.append(f"{item.display}: {exc}")
+        except RiceCookerError as exc:
+            problems.append(str(exc))
+    if problems and not updates:
+        raise RiceCookerError(" ".join(problems))
     updates = sort_updates(updates)
     _save_state(updates, env)
     return updates
 
 
+def _id_backend(package_id: str) -> str:
+    return package_id[1:].split(";", 1)[0] if package_id.startswith("@") else "packagekit"
+
+
+def _privileged(cmd: list[str], progress, which, runner, text: str) -> None:
+    if not which("pkexec"):
+        raise RiceCookerError(pb.MISSING_REASONS["pkexec"])
+    if progress:
+        progress(-1, text)
+    try:
+        result = pb.run(["pkexec", *cmd], runner, 3600)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RiceCookerError(str(exc)) from exc
+    if result.returncode in (126, 127):
+        raise RiceCookerError("Authorisation was refused or cancelled")
+    if result.returncode != 0:
+        raise RiceCookerError(pb.first_line(result, f"{cmd[0]} failed"))
+
+
 def install(package_ids: list[str], *, progress: Callable[[int, str], None] | None = None,
-            env: dict | None = None) -> dict:
+            env: dict | None = None, which=shutil.which, runner=subprocess.run,
+            release=None) -> dict:
     """Install the given updates (polkit asks for the administrator password)."""
     if not package_ids or not all(isinstance(p, str) and p.count(";") == 3 for p in package_ids):
         raise RiceCookerError("Nothing valid to install")
-    pk = _packagekit()
-    client = pk.Client()
+    groups: dict[str, list[str]] = {}
+    for package_id in package_ids:
+        groups.setdefault(_id_backend(package_id), []).append(package_id)
+    if not set(groups) <= {"packagekit", "pacman", "dnf", "flatpak"}:
+        raise RiceCookerError("Nothing valid to install")
+    name_ok = lambda n: bool(n) and not n.startswith("-") and all(  # noqa: E731
+        c.isalnum() or c in "._+-:@" for c in n)
+    if "packagekit" in groups:
+        pk = _packagekit()
+        client = pk.Client()
+        try:
+            client.update_packages(pk.transaction_flag_bitfield_from_string("only-trusted"),
+                                   groups["packagekit"], None, _progress(progress), None)
+        except Exception as exc:
+            raise RiceCookerError(_error_text(exc)) from exc
+    if "pacman" in groups:  # Arch has no safe partial upgrade: always the full system upgrade
+        _privileged(["pacman", "-Syu", "--noconfirm"], progress, which, runner, "pacman -Syu")
+    if "dnf" in groups:
+        names = [i.split(";")[1] for i in groups["dnf"]]
+        if not all(map(name_ok, names)):
+            raise RiceCookerError("Nothing valid to install")
+        _privileged(["dnf", "upgrade", "-y", "--", *names], progress, which, runner, "dnf upgrade")
+    if "flatpak" in groups:
+        if (failure := _tool_failure("flatpak", which)):
+            raise failure
+        for installation in ("user", "system"):
+            apps = [p.split(";") for p in groups["flatpak"] if p.split(";")[3] == installation]
+            if not apps:
+                continue
+            if not all(name_ok(a[1]) for a in apps):
+                raise RiceCookerError("Nothing valid to install")
+            if progress:
+                progress(-1, "flatpak update")
+            result = pb.run(["flatpak", "update", f"--{installation}", "--noninteractive", "-y",
+                             *[a[1] for a in apps]], runner, 3600)
+            if result.returncode != 0:
+                raise RiceCookerError(pb.first_line(result, "flatpak update failed"))
     try:
-        client.update_packages(pk.transaction_flag_bitfield_from_string("only-trusted"),
-                               package_ids, None, _progress(progress), None)
-    except Exception as exc:
-        raise RiceCookerError(_error_text(exc)) from exc
-    try:
-        remaining = check(refresh=False, env=env)
+        remaining = check(refresh=False, env=env, which=which, runner=runner, release=release)
     except RiceCookerError:
         remaining = []
+    system = pb.system_backend(which, release)
     return {"installed": len(package_ids), "remaining": len(remaining),
-            "reboot": REBOOT_FLAG.exists()}
+            "reboot": REBOOT_FLAG.exists() if system in (None, "apt")
+            else pb.reboot_required(system, which=which, runner=runner)}
 
 
 def notify(updates: list[Update], *, which=shutil.which, run=subprocess.run) -> bool:

@@ -1,11 +1,14 @@
 """Uninstall an application from the Start menus (right-click "Uninstall").
 
 ``ricebowl de app-uninstall --desktop-file PATH`` finds the package that owns the
-.desktop file (``dpkg -S``), simulates the removal (``apt-get -s remove``) and
+.desktop file (``dpkg -S`` / ``pacman -Qo`` / ``rpm -qf``, or the Flatpak app id for
+launchers in a Flatpak exports dir), simulates the removal (``apt-get -s remove`` /
+``pacman -R -p`` / ``dnf remove --assumeno``) and
 refuses when the package is Essential/required/important, belongs to RiceBowl or
 the core desktop, or would take other packages with it that are protected. The
 owner confirms in a GTK dialog that lists the package, the freed size and any
-extra packages; only then PackageKit removes it (polkit asks for the password).
+extra packages; only then PackageKit (apt) or pkexec pacman/dnf, or flatpak uninstall, removes it
+(polkit asks for the password; Flatpak --user needs none).
 A launcher without an owning package is only offered as "delete the user
 .desktop file" when it lives in the user's own applications folder.
 Nothing runs resident; the dialog is on demand.
@@ -19,19 +22,12 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import package_backends as pb
 from .ricecooker import RiceCookerError, _error_text, _packagekit, _progress
 
-# Names (exact) and prefixes that must never be removed from the menu.
-PROTECTED_NAMES = frozenset({
-    "labwc", "mako-notifier", "mako", "packagekit", "policykit-1", "polkitd", "pkexec",
-    "systemd", "dbus", "dbus-user-session", "network-manager", "pipewire", "pulseaudio",
-    "wireplumber", "sddm", "gdm3", "lightdm", "xorg", "xwayland", "apt", "dpkg", "sudo",
-    "gnome-shell", "gnome-session", "plasma-desktop", "xfce4", "xfce4-session", "xfwm4",
-    "ubuntu-desktop", "ubuntu-desktop-minimal", "ubuntu-minimal", "ubuntu-standard",
-    "ubuntu-session", "python3", "python3-gi", "libgtk-3-0", "libgtk-3-0t64",
-})
-PROTECTED_PREFIXES = ("ricebowl", "riceplate", "ricecooker", "linux-image", "linux-generic",
-                      "libc6", "systemd-", "ubuntu-desktop", "xfce4-session", "gnome-shell")
+# Shared by every backend (see package_backends.py).
+PROTECTED_NAMES = pb.PROTECTED_NAMES
+PROTECTED_PREFIXES = pb.PROTECTED_PREFIXES
 PROTECTED_PRIORITIES = frozenset({"required", "important"})
 
 
@@ -48,6 +44,8 @@ class Plan:
     extras: list[str] = field(default_factory=list)
     size_kb: int | None = None
     reason: str = ""
+    backend: str = "apt"            # apt, pacman, dnf or flatpak
+    installation: str = ""          # flatpak: "user" or "system"
 
 
 def _run(cmd: list[str], run=subprocess.run) -> subprocess.CompletedProcess:
@@ -56,8 +54,7 @@ def _run(cmd: list[str], run=subprocess.run) -> subprocess.CompletedProcess:
 
 
 def is_protected(name: str) -> bool:
-    base = name.split(":")[0]
-    return base in PROTECTED_NAMES or base.startswith(PROTECTED_PREFIXES)
+    return pb.is_protected(name)
 
 
 def app_name(desktop_file: Path) -> str:
@@ -75,51 +72,26 @@ def app_name(desktop_file: Path) -> str:
     return desktop_file.stem
 
 
-def owning_package(path: Path, run=subprocess.run) -> str | None:
-    """Package that ships ``path`` (``dpkg -S``), or None when no package does."""
+def owning_package(path: Path, run=subprocess.run, system: str = "apt") -> str | None:
+    """Package that ships ``path`` (dpkg -S / pacman -Qo / rpm -qf), or None when none does."""
     for candidate in dict.fromkeys((str(path), os.path.realpath(path))):
-        result = _run(["dpkg", "-S", "--", candidate], run)
-        if result.returncode != 0:
-            continue
-        for line in result.stdout.splitlines():
-            owners, sep, owned = line.partition(": ")
-            if sep and owned.strip() == candidate:
-                names = [n.strip().split(":")[0] for n in owners.split(",") if n.strip()]
-                if len(names) == 1:
-                    return names[0]
-                return None  # shared file: removing it is ambiguous, refuse as unowned
+        owner = pb.file_owner(system, candidate, run)
+        if owner:
+            return owner
     return None
 
 
-def package_info(names: list[str], run=subprocess.run) -> dict[str, dict]:
+def package_info(names: list[str], run=subprocess.run, system: str = "apt") -> dict[str, dict]:
     """Essential flag, priority and installed size (kB) per installed package."""
-    result = _run(["dpkg-query", "-W", "-f=${Package}|${Essential}|${Priority}|${Installed-Size}\\n",
-                   *names], run)
-    info = {}
-    for line in result.stdout.splitlines():
-        parts = line.split("|")
-        if len(parts) == 4:
-            size = int(parts[3]) if parts[3].strip().isdigit() else None
-            info[parts[0]] = {"essential": parts[1].strip().lower() == "yes",
-                              "priority": parts[2].strip().lower(), "size_kb": size}
-    return info
+    return pb.package_info(system, names, run)
 
 
-_REMV = re.compile(r"^Remv (\S+)")
-
-
-def simulate_removal(package: str, run=subprocess.run) -> list[str]:
-    """Names ``apt-get -s remove`` would remove besides ``package`` itself."""
-    result = _run(["apt-get", "-s", "remove", "--", package], run)
-    if result.returncode != 0:
-        first = (result.stderr or result.stdout).strip().splitlines()
-        raise UninstallError(first[0][:200] if first else "The removal could not be checked")
-    removed = []
-    for line in result.stdout.splitlines():
-        match = _REMV.match(line)
-        if match and match.group(1).split(":")[0] != package:
-            removed.append(match.group(1).split(":")[0])
-    return sorted(set(removed))
+def simulate_removal(package: str, run=subprocess.run, system: str = "apt") -> list[str]:
+    """Names the removal would take along besides ``package`` itself."""
+    result = pb.simulate_removal(system, package, run)
+    if isinstance(result, str):
+        raise UninstallError(result)
+    return result
 
 
 def user_applications_dir(env: dict | None = None) -> Path:
@@ -129,14 +101,46 @@ def user_applications_dir(env: dict | None = None) -> Path:
     return root / "applications"
 
 
-def plan(desktop_file: Path, run=subprocess.run, env: dict | None = None) -> Plan:
+def _flatpak_plan(desktop_file: Path, name: str, app_id: str, installation: str,
+                  run, which) -> Plan:
+    refuse = lambda reason: Plan("refused", desktop_file, name, app_id, reason=reason,  # noqa: E731
+                                 backend="flatpak", installation=installation)
+    if not which("flatpak"):
+        return refuse(pb.MISSING_REASONS["flatpak"])
+    if pb.is_protected(app_id) or "ricebowl" in app_id.lower():
+        return refuse(f"{app_id} is part of the system or of RiceBowl and cannot be uninstalled here.")
+    try:
+        result = pb.run(["flatpak", "info", f"--{installation}", "--", app_id], run, 60)
+    except (OSError, subprocess.SubprocessError):
+        return refuse("The removal could not be checked.")
+    if result.returncode != 0:
+        return refuse("The package is not installed.")
+    size = None
+    for line in result.stdout.splitlines():
+        if line.strip().startswith("Installed:"):
+            size = pb.parse_size_kb(line.split(":", 1)[1])
+    return Plan("package", desktop_file, name, app_id, [], size, backend="flatpak",
+                installation=installation)
+
+
+def plan(desktop_file: Path, run=subprocess.run, env: dict | None = None,
+         which=shutil.which, release=None) -> Plan:
     """Decide what Uninstall would do for this launcher, or why it must not."""
     name = app_name(desktop_file)
     refuse = lambda reason: Plan("refused", desktop_file, name, reason=reason)  # noqa: E731
     if not desktop_file.is_absolute() or desktop_file.suffix != ".desktop" or not desktop_file.is_file():
         return refuse("This is not an application launcher file.")
+    flat = pb.flatpak_app_id(desktop_file, (env or os.environ).get("HOME"))
+    if flat:
+        return _flatpak_plan(desktop_file, name, flat[0], flat[1], run, which)
+    system = pb.system_backend(which, release)
+    if system is None:
+        return refuse(pb.NO_BACKEND)
+    missing = pb.backend(system, which)
+    if not missing.usable:
+        return refuse(missing.reason)
     try:
-        package = owning_package(desktop_file, run)
+        package = owning_package(desktop_file, run, system)
     except (OSError, subprocess.SubprocessError):
         return refuse("The package database could not be read.")
     if package is None:
@@ -144,11 +148,11 @@ def plan(desktop_file: Path, run=subprocess.run, env: dict | None = None) -> Pla
         if desktop_file.parent == user_dir and not desktop_file.is_symlink():
             return Plan("user-file", desktop_file, name)
         return refuse("No installed package owns this launcher, so there is nothing to uninstall "
-                      "(Flatpak, Snap and AppImage applications are not handled yet).")
+                      "(Snap and AppImage applications are not handled yet).")
     try:
-        infos = package_info([package], run)
-        extras = simulate_removal(package, run)
-        extra_infos = package_info(extras, run) if extras else {}
+        infos = package_info([package], run, system)
+        extras = simulate_removal(package, run, system)
+        extra_infos = package_info(extras, run, system) if extras else {}
     except (OSError, subprocess.SubprocessError):
         return refuse("The removal could not be checked.")
     except UninstallError as exc:
@@ -163,9 +167,10 @@ def plan(desktop_file: Path, run=subprocess.run, env: dict | None = None) -> Pla
                or extra_infos.get(e, {}).get("priority") in PROTECTED_PRIORITIES]
     if blocked:
         return Plan("refused", desktop_file, name, package, extras, info["size_kb"],
-                    "Removing it would also remove system packages: " + ", ".join(blocked) + ".")
+                    "Removing it would also remove system packages: " + ", ".join(blocked) + ".",
+                    backend=system)
     total = (info["size_kb"] or 0) + sum(extra_infos.get(e, {}).get("size_kb") or 0 for e in extras)
-    return Plan("package", desktop_file, name, package, extras, total or None)
+    return Plan("package", desktop_file, name, package, extras, total or None, backend=system)
 
 
 def format_size(kb: int | None) -> str:
@@ -174,8 +179,33 @@ def format_size(kb: int | None) -> str:
     return f"{kb / 1024:.1f} MB" if kb >= 1024 else f"{kb} kB"
 
 
-def remove_package(package: str, extras: list[str], *, progress=None) -> None:
-    """Remove through PackageKit; polkit asks for the administrator password."""
+def remove_package(package: str, extras: list[str], *, progress=None, backend: str = "apt",
+                   installation: str = "user", which=shutil.which, runner=subprocess.run) -> None:
+    """Remove through PackageKit (apt) or pkexec pacman/dnf; Flatpak uses flatpak itself."""
+    if is_protected(package) and backend != "flatpak":
+        raise UninstallError(f"{package} is part of the system or of RiceBowl and cannot be uninstalled here.")
+    if backend == "flatpak":
+        if not which("flatpak"):
+            raise UninstallError(pb.MISSING_REASONS["flatpak"])
+        if progress:
+            progress(-1, "flatpak uninstall")
+        cmd = ["flatpak", "uninstall", f"--{installation}", "--noninteractive", "-y", "--", package]
+        _run_removal(cmd, runner)
+        return
+    use_packagekit = False
+    if backend == "apt":
+        try:
+            _packagekit()
+            use_packagekit = True
+        except RiceCookerError:
+            pass
+    if not use_packagekit:
+        if not which("pkexec"):
+            raise UninstallError(pb.MISSING_REASONS["pkexec"])
+        if progress:
+            progress(-1, "pkexec")
+        _run_removal(pb.removal_command(backend, package), runner)
+        return
     pk = _packagekit()
     client = pk.Client()
     try:
@@ -190,6 +220,17 @@ def remove_package(package: str, extras: list[str], *, progress=None) -> None:
         raise
     except Exception as exc:  # GLib.Error: PackageKit owns the failure detail
         raise UninstallError(_error_text(exc)) from exc
+
+
+def _run_removal(cmd: list[str], runner) -> None:
+    try:
+        result = pb.run(cmd, runner, 3600)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise UninstallError(str(exc)) from exc
+    if result.returncode in (126, 127) and cmd[0] == "pkexec":
+        raise UninstallError("Authorisation was refused or cancelled")
+    if result.returncode != 0:
+        raise UninstallError(pb.first_line(result, "The removal failed"))
 
 
 def delete_user_file(desktop_file: Path) -> None:
@@ -233,7 +274,8 @@ def launch(desktop_file: Path) -> int:
             lines.append(_("Disk space freed: {size}").replace("{size}", format_size(the_plan.size_kb)))
         if the_plan.extras:
             lines.append(_("These packages will be removed too:") + " " + ", ".join(the_plan.extras))
-        lines.append(_("You will be asked for your password."))
+        if the_plan.backend != "flatpak" or the_plan.installation == "system":
+            lines.append(_("You will be asked for your password."))
         detail = "\n".join(lines)
     if message(Gtk.MessageType.QUESTION, title, detail,
                (_("Cancel"), Gtk.ResponseType.CANCEL, _("Uninstall"), Gtk.ResponseType.OK)) != Gtk.ResponseType.OK:
@@ -260,7 +302,8 @@ def launch(desktop_file: Path) -> int:
 
         def work():
             try:
-                remove_package(the_plan.package, the_plan.extras,
+                remove_package(the_plan.package, the_plan.extras, backend=the_plan.backend,
+                               installation=the_plan.installation or "user",
                                progress=lambda pct, text: GLib.idle_add(update, pct, text))
             except UninstallError as exc:
                 outcome["error"] = str(exc)

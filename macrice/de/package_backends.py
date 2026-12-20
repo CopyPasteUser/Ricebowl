@@ -1,0 +1,342 @@
+"""Package manager backends shared by RiceCooker (updates) and Uninstall.
+
+Detection looks at the tools that really exist (``shutil.which``) and at
+``/etc/os-release``. Nothing here fakes state: a missing tool yields a reason
+string (English msgid, translated at the UI boundary through ``ui_catalog``)
+and callers must show it instead of reporting "no updates".
+
+System backends: ``apt`` (preferably driven through PackageKit by the callers),
+``pacman`` and ``dnf``. ``flatpak`` is an additional, independent backend.
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+OS_RELEASE = Path("/etc/os-release")
+SYSTEM_ORDER = ("apt", "pacman", "dnf")
+FAMILY_IDS = {"debian": "apt", "ubuntu": "apt", "arch": "pacman", "manjaro": "pacman",
+              "endeavouros": "pacman", "fedora": "dnf", "rhel": "dnf", "centos": "dnf"}
+DISPLAY = {"apt": "apt (PackageKit)", "pacman": "pacman", "dnf": "dnf", "flatpak": "Flatpak"}
+REQUIRED_TOOLS = {"apt": ("dpkg", "apt-get"), "pacman": ("pacman",), "dnf": ("dnf", "rpm"),
+                  "flatpak": ("flatpak",)}
+
+NO_BACKEND = ("No supported package manager (apt, pacman, dnf) was found on this system.")
+MISSING_REASONS = {
+    "checkupdates": "checkupdates is missing (install the pacman-contrib package). RiceCooker never "
+                    "runs 'pacman -Sy' to check, because a partial upgrade can break Arch Linux.",
+    "pacman": "pacman is missing.",
+    "dnf": "dnf is missing.",
+    "rpm": "rpm is missing.",
+    "dpkg": "dpkg is missing.",
+    "apt-get": "apt-get is missing.",
+    "flatpak": "Flatpak is not installed.",
+    "pkexec": "pkexec (polkit) is missing, so administrator rights cannot be requested.",
+}
+
+# Names (exact) and prefixes that must never be removed, whatever the backend.
+PROTECTED_NAMES = frozenset({
+    "labwc", "mako-notifier", "mako", "packagekit", "policykit-1", "polkitd", "polkit", "pkexec",
+    "systemd", "dbus", "dbus-user-session", "dbus-broker", "network-manager", "networkmanager",
+    "pipewire", "pulseaudio", "wireplumber", "sddm", "gdm3", "gdm", "lightdm", "xorg", "xwayland",
+    "xorg-server", "xorg-xwayland", "apt", "dpkg", "sudo", "gnome-shell", "gnome-session",
+    "plasma-desktop", "xfce4", "xfce4-session", "xfwm4", "ubuntu-desktop", "ubuntu-desktop-minimal",
+    "ubuntu-minimal", "ubuntu-standard", "ubuntu-session", "python3", "python3-gi", "python",
+    "python-gobject", "libgtk-3-0", "libgtk-3-0t64", "gtk3", "base", "linux", "linux-firmware",
+    "glibc", "pacman", "dnf", "dnf5", "rpm", "flatpak", "filesystem", "bash", "coreutils", "grub",
+    "shim", "bluez", "foot", "fedora-release", "archlinux-keyring", "kernel",
+})
+PROTECTED_PREFIXES = ("ricebowl", "riceplate", "ricecooker", "linux-image", "linux-generic",
+                      "linux-lts", "linux-zen", "linux-hardened", "libc6", "systemd-", "ubuntu-desktop",
+                      "xfce4-session", "gnome-shell", "kernel-", "glibc-", "labwc", "pacman-",
+                      "dnf-", "rpm-", "flatpak-")
+
+
+def is_protected(name: str) -> bool:
+    base = name.split(":")[0].lower()
+    return base in PROTECTED_NAMES or base.startswith(PROTECTED_PREFIXES)
+
+
+@dataclass(frozen=True)
+class Backend:
+    name: str
+    usable: bool
+    reason: str = ""
+
+    @property
+    def display(self) -> str:
+        return DISPLAY.get(self.name, self.name)
+
+
+def os_family(reader=None) -> str | None:
+    """apt/pacman/dnf as hinted by /etc/os-release (ID, then ID_LIKE), else None."""
+    try:
+        text = (reader or (lambda: OS_RELEASE.read_text(encoding="utf-8", errors="replace")))()
+    except OSError:
+        return None
+    values = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            values[key.strip()] = value.strip().strip('"').strip("'").lower()
+    for word in [values.get("ID", ""), *values.get("ID_LIKE", "").split()]:
+        if word in FAMILY_IDS:
+            return FAMILY_IDS[word]
+    return None
+
+
+def system_backend(which=shutil.which, release=None) -> str | None:
+    """The system package manager: the OS family hint wins when its tool exists."""
+    present = [n for n in SYSTEM_ORDER if any(which(t) for t in REQUIRED_TOOLS[n][:1])]
+    family = os_family(release)
+    if family in present:
+        return family
+    return present[0] if present else None
+
+
+def backend(name: str, which=shutil.which) -> Backend:
+    missing = [t for t in REQUIRED_TOOLS[name] if not which(t)]
+    return Backend(name, not missing, MISSING_REASONS.get(missing[0], f"{missing[0]} is missing.")
+                   if missing else "")
+
+
+def detect(which=shutil.which, release=None) -> list[Backend]:
+    """Every backend this system could use: the system manager (if any) plus Flatpak."""
+    found = []
+    system = system_backend(which, release)
+    if system:
+        found.append(backend(system, which))
+    flat = backend("flatpak", which)
+    if flat.usable:
+        found.append(flat)
+    return found
+
+
+def run(cmd: list[str], runner=subprocess.run, timeout: int = 120) -> subprocess.CompletedProcess:
+    return runner(cmd, capture_output=True, text=True, timeout=timeout, check=False,
+                  env={**os.environ, "LC_ALL": "C"})
+
+
+def first_line(result: subprocess.CompletedProcess, fallback: str) -> str:
+    lines = (result.stderr or result.stdout or "").strip().splitlines()
+    return lines[0][:200] if lines else fallback
+
+
+# ---------------------------------------------------------------- update checks
+
+def parse_checkupdates(text: str) -> list[tuple[str, str]]:
+    """``name old -> new`` lines of pacman-contrib's checkupdates."""
+    out = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 4 and parts[2] == "->":
+            out.append((parts[0], parts[3]))
+    return out
+
+
+def parse_dnf_check_update(text: str) -> list[tuple[str, str, str, str]]:
+    """``name.arch version repo`` rows (name, arch, version, repo); stops at obsoletes."""
+    out = []
+    pending = ""
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if line.startswith(("Obsoleting", "Security:", "Last metadata")):
+            if line.startswith("Obsoleting"):
+                break
+            continue
+        parts = ((pending + " " + line) if pending else line).split()
+        if len(parts) == 1 and "." in parts[0]:
+            pending = parts[0]  # long names wrap onto the next line
+            continue
+        pending = ""
+        if len(parts) == 3 and "." in parts[0]:
+            name, _dot, arch = parts[0].rpartition(".")
+            out.append((name, arch, parts[1], parts[2]))
+    return out
+
+
+def parse_flatpak_updates(text: str) -> list[tuple[str, str, str]]:
+    """Tab separated ``application, branch, origin`` rows of ``flatpak remote-ls --updates``."""
+    out = []
+    for line in text.splitlines():
+        cols = [c.strip() for c in line.split("\t")]
+        if len(cols) >= 3 and cols[0] and "." in cols[0]:
+            out.append((cols[0], cols[1], cols[2]))
+    return out
+
+
+# ---------------------------------------------------------------- reboot checks
+
+def kernel_modules_missing(uname=os.uname, exists=os.path.isdir) -> bool:
+    """Arch: the running kernel's modules vanish when linux is upgraded; then reboot."""
+    return not exists(f"/usr/lib/modules/{uname().release}")
+
+
+def reboot_required(system: str | None, *, which=shutil.which, runner=subprocess.run,
+                    exists=os.path.exists, uname=os.uname, isdir=os.path.isdir) -> bool:
+    if system == "apt":
+        return bool(exists("/var/run/reboot-required"))
+    if system == "pacman":
+        return kernel_modules_missing(uname, isdir)
+    if system == "dnf" and which("dnf"):
+        try:
+            return run(["dnf", "needs-restarting", "-r"], runner, 60).returncode == 1
+        except (OSError, subprocess.SubprocessError):
+            return False
+    return False
+
+
+# ---------------------------------------------------------------- file owner, info, removal
+
+def file_owner(system: str, path: str, runner=subprocess.run) -> str | None:
+    """Package that owns ``path`` or None; ambiguous (shared) files count as unowned."""
+    if system == "apt":
+        result = run(["dpkg", "-S", "--", path], runner, 60)
+        if result.returncode != 0:
+            return None
+        for line in result.stdout.splitlines():
+            owners, sep, owned = line.partition(": ")
+            if sep and owned.strip() == path:
+                names = [n.strip().split(":")[0] for n in owners.split(",") if n.strip()]
+                return names[0] if len(names) == 1 else None
+        return None
+    if system == "pacman":
+        result = run(["pacman", "-Qoq", "--", path], runner, 60)
+        names = result.stdout.split()
+        return names[0] if result.returncode == 0 and len(names) == 1 else None
+    if system == "dnf":
+        result = run(["rpm", "-qf", "--qf", "%{NAME}\\n", "--", path], runner, 60)
+        names = sorted(set(result.stdout.split()))
+        return names[0] if result.returncode == 0 and len(names) == 1 else None
+    return None
+
+
+_UNITS = {"b": 1 / 1024, "kib": 1, "kb": 1, "mib": 1024, "mb": 1024, "gib": 1048576, "gb": 1048576}
+
+
+def parse_size_kb(text: str) -> int | None:
+    match = re.match(r"\s*([\d.,]+)\s*([A-Za-z]+)", text or "")
+    if not match or match.group(2).lower() not in _UNITS:
+        return None
+    try:
+        return int(float(match.group(1).replace(",", ".")) * _UNITS[match.group(2).lower()])
+    except ValueError:
+        return None
+
+
+def parse_pacman_qi(text: str) -> dict[str, dict]:
+    info = {}
+    for block in re.split(r"\n\s*\n", text):
+        fields = {}
+        for line in block.splitlines():
+            key, sep, value = line.partition(" : ")
+            if sep:
+                fields[key.strip()] = value.strip()
+            elif ":" in line and not line.startswith(" "):
+                key, _sep, value = line.partition(":")
+                fields[key.strip()] = value.strip()
+        if fields.get("Name"):
+            info[fields["Name"]] = {"essential": False, "priority": "",
+                                    "size_kb": parse_size_kb(fields.get("Installed Size", ""))}
+    return info
+
+
+def package_info(system: str, names: list[str], runner=subprocess.run) -> dict[str, dict]:
+    """Essential flag, priority and installed size (kB) per installed package."""
+    if system == "apt":
+        result = run(["dpkg-query", "-W", "-f=${Package}|${Essential}|${Priority}|${Installed-Size}\\n",
+                      *names], runner, 60)
+        info = {}
+        for line in result.stdout.splitlines():
+            parts = line.split("|")
+            if len(parts) == 4:
+                size = int(parts[3]) if parts[3].strip().isdigit() else None
+                info[parts[0]] = {"essential": parts[1].strip().lower() == "yes",
+                                  "priority": parts[2].strip().lower(), "size_kb": size}
+        return info
+    if system == "pacman":
+        return parse_pacman_qi(run(["pacman", "-Qi", "--", *names], runner, 60).stdout)
+    if system == "dnf":
+        info = {}
+        result = run(["rpm", "-q", "--qf", "%{NAME}|%{SIZE}\\n", "--", *names], runner, 60)
+        for line in result.stdout.splitlines():
+            name, sep, size = line.partition("|")
+            if sep and size.strip().isdigit():
+                info[name] = {"essential": False, "priority": "", "size_kb": int(size) // 1024}
+        return info
+    return {}
+
+
+def parse_dnf_remove(text: str) -> list[str]:
+    """Package names listed in the Removing sections of ``dnf remove --assumeno``."""
+    header = re.compile(r"^Removing( dependent packages| unused dependencies)?:$")
+    names, in_section, pending = [], False, ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if header.match(stripped):
+            in_section, pending = True, ""
+            continue
+        if stripped.startswith("Transaction Summary"):
+            break
+        if not in_section or not stripped:
+            continue
+        parts = ((pending + " " + stripped) if pending else stripped).split()
+        if len(parts) == 1:
+            pending = parts[0]  # long names wrap onto the next line
+            continue
+        pending = ""
+        if parts[0] != "Package" and len(parts) >= 3:
+            names.append(parts[0])
+    return names
+
+
+def simulate_removal(system: str, package: str, runner=subprocess.run) -> list[str] | str:
+    """Other packages the removal would take along; a string is a refusal reason."""
+    if system == "apt":
+        result = run(["apt-get", "-s", "remove", "--", package], runner, 60)
+        if result.returncode != 0:
+            return first_line(result, "The removal could not be checked")
+        names = {m.group(1).split(":")[0] for m in re.finditer(r"^Remv (\S+)", result.stdout, re.M)}
+        return sorted(names - {package})
+    if system == "pacman":
+        result = run(["pacman", "-R", "-p", "--print-format", "%n", "--", package], runner, 60)
+        if result.returncode != 0:
+            return first_line(result, "The removal could not be checked")
+        return sorted(set(result.stdout.split()) - {package})
+    if system == "dnf":
+        result = run(["dnf", "remove", "--assumeno", "--", package], runner, 120)
+        if "Transaction Summary" not in result.stdout:
+            return first_line(result, "The removal could not be checked")
+        return sorted(set(parse_dnf_remove(result.stdout)) - {package})
+    return "The removal could not be checked"
+
+
+def removal_command(system: str, package: str) -> list[str]:
+    """Privileged removal through polkit (pkexec); never run without owner confirmation."""
+    if system == "pacman":
+        return ["pkexec", "pacman", "-R", "--noconfirm", "--", package]
+    if system == "dnf":
+        return ["pkexec", "dnf", "remove", "-y", "--", package]
+    return ["pkexec", "apt-get", "remove", "-y", "--", package]
+
+
+# ---------------------------------------------------------------- flatpak
+
+FLATPAK_EXPORT_DIRS = ("/flatpak/exports/share/applications",)
+
+
+def flatpak_app_id(desktop_file: Path, home: str | None = None) -> tuple[str, str] | None:
+    """(app id, installation) for a launcher inside a flatpak exports dir, else None."""
+    for candidate in (str(desktop_file), os.path.realpath(desktop_file)):
+        if any(part in candidate for part in FLATPAK_EXPORT_DIRS) or "/flatpak/app/" in candidate:
+            installation = "user" if "/.local/share/flatpak" in candidate or \
+                candidate.startswith((home or str(Path.home())) + "/") else "system"
+            app_id = desktop_file.stem
+            if re.fullmatch(r"[A-Za-z0-9_]+(\.[A-Za-z0-9_-]+)+", app_id):
+                return app_id, installation
+    return None
