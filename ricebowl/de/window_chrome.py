@@ -311,18 +311,24 @@ def uses_phantom_theme(recipe: PanelRecipe) -> bool:
 
 def phantom_themerc() -> str:
     return (
-        "# RiceBowl Phantom Noir-Comic labwc theme; sharp corners, crimson & obsidian.\n"
-        "border.width: 2\n"
-        "padding.height: 5\n"
+        "# RiceBowl Phantom Noir-Comic labwc theme; sharp comic frames, crimson & obsidian.\n"
+        "border.width: 3\n"
+        "padding.height: 8\n"
         "window.active.title.bg.color: #0a0a0c\n"
-        "window.inactive.title.bg.color: #18181e\n"
-        "window.active.border.color: #d90416\n"
-        "window.inactive.border.color: #3a3a42\n"
+        "window.inactive.title.bg.color: #16161c\n"
+        "window.active.border.color: #ffffff\n"
+        "window.inactive.border.color: #44444c\n"
         "window.active.label.text.color: #ffffff\n"
-        "window.inactive.label.text.color: #b8b8c0\n"
+        "window.inactive.label.text.color: #9e9ea8\n"
         "window.label.text.justify: Left\n"
-        "window.active.button.unpressed.image.color: #d90416\n"
+        "window.active.button.unpressed.image.color: #ffffff\n"
+        "window.active.button.close.unpressed.image.color: #d90416\n"
+        "window.active.button.hover.bg.color: #d90416\n"
         "window.inactive.button.unpressed.image.color: #707078\n"
+        "window.active.shadow.size: 16\n"
+        "window.active.shadow.color: #000000cc\n"
+        "window.inactive.shadow.size: 8\n"
+        "window.inactive.shadow.color: #00000066\n"
     )
 
 
@@ -452,6 +458,19 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
         switcher = ET.Element("windowSwitcher", show="no")
         core = ET.Element("core")
         ET.SubElement(core, "decoration").text = "server"
+    elif uses_phantom_theme(recipe):
+        theme = ET.Element("theme")
+        ET.SubElement(theme, "name").text = "RiceBowl-Phantom"
+        ET.SubElement(theme, "cornerRadius").text = "0"
+        for place in ("ActiveWindow", "InactiveWindow", "MenuItem", "OSD"):
+            font = ET.SubElement(theme, "font", place=place)
+            ET.SubElement(font, "name").text = MERIDIAN_TITLE_FONT
+            ET.SubElement(font, "size").text = "10"
+            ET.SubElement(font, "slant").text = "normal"
+            ET.SubElement(font, "weight").text = "bold"
+        switcher = ET.Element("windowSwitcher", show="no")
+        core = ET.Element("core")
+        ET.SubElement(core, "decoration").text = "server"
     else:
         return base
     root = _rc_root(base)
@@ -494,7 +513,91 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
         if keyboard is None:
             keyboard = ET.SubElement(root, "keyboard")
         ten_hotkeys.apply_win10_keybinds(keyboard)
+    elif uses_phantom_theme(recipe):
+        for child in list(root):
+            if child.tag in ("placement", "desktops"):
+                root.remove(child)
+        placement = ET.Element("placement")
+        ET.SubElement(placement, "policy").text = "center"
+        desktops = ET.Element("desktops", number="4")
+        ET.SubElement(desktops, "popupTime").text = "600"
+        root.insert(3, placement)
+        root.insert(4, desktops)
+        keyboard = root.find("keyboard")
+        if keyboard is None:
+            keyboard = ET.SubElement(root, "keyboard")
+        _apply_phantom_keybinds(keyboard)
     return ET.tostring(root, encoding="unicode")
+
+
+def _kb_exec_cmd(kb: ET.Element) -> str | None:
+    action = kb.find("action")
+    if action is None or action.get("name") != "Execute":
+        return None
+    cmd = action.get("command")
+    if cmd is None:
+        child = action.find("command")
+        cmd = child.text if child is not None else None
+    return cmd.strip() if cmd else None
+
+
+def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
+    """Attach Phantom Noir-Comic keybinds to a labwc <keyboard> element."""
+    from . import luna_hotkeys
+
+    cli = _ricebowl_cli()
+    replaced = {
+        "W-space": "fuzzel",
+        "W-Return": "ricebowl de terminal",
+        "Print": "ricebowl de shot --clipboard",
+    }
+    binds: list[tuple[str, str, str, bool]] = [
+        ("Super_L", "Execute", "riceplate-native --desktop-command start-menu", True),
+        ("W-space", "Execute", "riceplate-native --desktop-command start-menu", False),
+        ("W-s", "Execute", "riceplate-native --desktop-command start-menu", False),
+        ("W-a", "Execute", "riceplate-native --desktop-command control-center", False),
+        ("W-e", "Execute", "riceplate-native --desktop-command finder", False),
+        ("W-i", "Execute", f"{cli} de settings", False),
+        ("W-l", "Execute", f"{cli} de lock", False),
+        ("W-d", "Execute", "riceplate-native --desktop-command show-desktop", False),
+        ("W-Return", "Execute", f"{cli} de terminal --look phantom", False),
+        ("A-Tab", "Execute", "riceplate-native --desktop-command app-switcher-alt", False),
+        ("A-S-Tab", "Execute", "riceplate-native --desktop-command app-switcher-alt-back", False),
+        ("W-Left", "SnapToEdge", "left", False),
+        ("W-Right", "SnapToEdge", "right", False),
+        ("W-Up", "SnapToEdge", "up", False),
+        ("W-Down", "SnapToEdge", "down", False),
+        ("Print", "Execute", f"{cli} de screenshot --shot-ui", False),
+        ("W-S-s", "Execute", f"{cli} de screenshot --shot-ui", False),
+        ("W-v", "Execute", f"{cli} de clip --clip-op gui", False),
+    ]
+    manager = luna_hotkeys.task_manager()
+    if manager:
+        binds.append(("C-S-Escape", "Execute", manager, False))
+
+    existing: dict[str, list[ET.Element]] = {}
+    for kb in list(keyboard.findall("keybind")):
+        key = kb.get("key")
+        if key:
+            existing.setdefault(key, []).append(kb)
+
+    for key, action_name, target, on_release in binds:
+        if key in existing:
+            old_cmd = replaced.get(key)
+            if old_cmd and all(_kb_exec_cmd(kb) == old_cmd for kb in existing[key]):
+                for kb in existing.pop(key):
+                    keyboard.remove(kb)
+            else:
+                continue
+        attrs = {"key": key}
+        if on_release:
+            attrs["onRelease"] = "yes"
+        kb = ET.SubElement(keyboard, "keybind", **attrs)
+        action = ET.SubElement(kb, "action", name=action_name)
+        if action_name == "Execute":
+            ET.SubElement(action, "command").text = target
+        elif action_name == "SnapToEdge":
+            ET.SubElement(action, "direction").text = target
 
 
 def _ricebowl_cli() -> str:

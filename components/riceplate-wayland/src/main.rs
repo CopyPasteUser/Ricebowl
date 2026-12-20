@@ -1478,7 +1478,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         desktop_apps,
         file_desktop,
         desktop_icon_overrides: {
-            app_icons::set_user_theme(desktop_icons::icon_theme_for(icon_look(&recipe)));
+            let look = icon_look(&recipe);
+            let theme = desktop_icons::icon_theme_for(look).or_else(|| {
+                (look == "phantom").then(|| "RiceBowl-Phantom-Icons".to_owned())
+            });
+            app_icons::set_user_theme(theme);
             desktop_icons::load()
         },
         file_snapshot,
@@ -11091,7 +11095,11 @@ impl RicePlate {
         if request == luna_desktop_ipc::Request::Refresh {
             // Also sent by `ricebowl de desktop-icon` after the owner picked a picture.
             self.desktop_icon_overrides = desktop_icons::load();
-            app_icons::set_user_theme(desktop_icons::icon_theme_for(icon_look(&self.recipe)));
+            let look = icon_look(&self.recipe);
+            let theme = desktop_icons::icon_theme_for(look).or_else(|| {
+                (look == "phantom").then(|| "RiceBowl-Phantom-Icons".to_owned())
+            });
+            app_icons::set_user_theme(theme);
             let prefs = widget_prefs::load(icon_look(&self.recipe));
             self.widgets_hidden = widget_prefs::apply(&mut self.recipe, &prefs);
             // A reset drops saved places: start again from the recipe.
@@ -21152,6 +21160,7 @@ impl RicePlate {
                 .filter(|t| t.ready)
                 .map(|t| phantom_chrome::TaskbarWindow {
                     title: t.title.as_str(),
+                    app_id: t.app_id.as_str(),
                     active: t.active,
                     minimized: t.minimized,
                 })
@@ -26183,6 +26192,14 @@ fn paint_icon(
                 fill_rect(canvas, width, height, 101, dy, 1, 1, 0xffff_ffdc);
             }
         }
+    } else if style.has(Feature::PhantomDesktop) {
+        if focused {
+            fill_rect(canvas, width, height, 0, 57, 104, 28, 0xffff_ffff);
+            fill_rect(canvas, width, height, 2, 59, 100, 24, 0xffd9_0416);
+        } else {
+            fill_rect(canvas, width, height, 0, 57, 104, 28, 0xffff_ffff);
+            fill_rect(canvas, width, height, 2, 59, 100, 24, 0xff0a_0a0c);
+        }
     } else if style.has(Feature::MeridianDesktop) {
         if focused {
             let accent = (style.active & 0x00ff_ffff) | 0xff00_0000;
@@ -26235,7 +26252,7 @@ fn paint_icon(
             style,
         );
     }
-    let label_color = if style.has(Feature::MeridianDesktop) {
+    let label_color = if style.has(Feature::MeridianDesktop) || style.has(Feature::PhantomDesktop) {
         0xffff_ffff
     } else {
         foreground
@@ -26282,7 +26299,9 @@ fn paint_launcher_icon(
 /// Key of the owner's icon theme choice: one per look, as the settings
 /// pages name it.
 fn icon_look(recipe: &PanelStyle) -> &'static str {
-    if recipe.has(Feature::MeridianDesktop) || recipe.has(Feature::MeridianMenubar) {
+    if recipe.has(Feature::PhantomDesktop) || recipe.has(Feature::PhantomTopbar) {
+        "phantom"
+    } else if recipe.has(Feature::MeridianDesktop) || recipe.has(Feature::MeridianMenubar) {
         "meridian"
     } else if recipe.has(Feature::Win10Taskbar) {
         "win10"
@@ -33134,6 +33153,17 @@ impl RicePlate {
                 }) {
                     self.request_redraw(qh);
                 }
+                if self.recipe.has(Feature::PhantomTopbar) {
+                    let next_tab = if matches!(event.kind, PointerEventKind::Leave { .. }) {
+                        None
+                    } else {
+                        phantom_chrome::hit_topbar_tab((panel_width, panel_height), event.position)
+                    };
+                    if self.phantom_topbar_hover != next_tab {
+                        self.phantom_topbar_hover = next_tab;
+                        self.request_redraw(qh);
+                    }
+                }
             }
             // XP: the wheel over the tray volume icon steps the volume.
             if let PointerEventKind::Axis { vertical, .. } = event.kind {
@@ -33231,7 +33261,9 @@ impl RicePlate {
                                     self.activate_action("documents", qh);
                                 }
                                 phantom_chrome::TopbarTab::Terminal => {
-                                    self.activate_action("terminal", qh);
+                                    let _ = Command::new(ricebowl_cli_program())
+                                        .args(["de", "terminal", "--look", "phantom"])
+                                        .spawn();
                                 }
                                 phantom_chrome::TopbarTab::Network => {
                                     let _ = Command::new(ricebowl_cli_program())
@@ -33240,6 +33272,9 @@ impl RicePlate {
                                 }
                                 phantom_chrome::TopbarTab::System => {
                                     self.activate_action("settings", qh);
+                                }
+                                phantom_chrome::TopbarTab::ControlCenter => {
+                                    self.toggle_control_center(&event.surface, mirror_index, qh);
                                 }
                             }
                             continue;

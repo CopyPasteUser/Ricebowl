@@ -100,66 +100,60 @@ fn draw_star(
     fill_poly(canvas, width, height, &pts, color);
 }
 
-/// Slanted Noir-Comic top bar background with white/crimson bottom slash border.
+/// Slanted Noir-Comic top bar background with transparent lower triangle,
+/// crisp diagonal white edge, and B&W alternating star pattern strip.
 pub fn paint_topbar_bg(canvas: &mut [u8], width: u32, height: u32) {
-    let bg = INK;
-    for pixel in canvas.chunks_exact_mut(4) {
-        pixel.copy_from_slice(&bg.to_le_bytes());
-    }
-    // Subtle diagonal comic ink stripes along the bar.
-    let step = 120.0f32;
-    let mut x = -40.0f32;
-    while x < width as f32 + step {
-        fill_poly(
-            canvas,
-            width,
-            height,
-            &[
-                (x + 14.0, 0.0),
-                (x + 34.0, 0.0),
-                (x + 20.0, height as f32),
-                (x, height as f32),
-            ],
-            CARD,
-        );
-        x += step;
-    }
-    // Left crimson slash wedge + B&W geometric star accents anchoring the HUD.
-    let wedge_w = 186.0f32.min(width as f32 * 0.3);
+    canvas.fill(0);
+    let wf = width as f32;
+    let hf = height as f32;
+    let left_h = (hf - 4.0).max(16.0);
+    let right_h = (hf * 0.64).max(16.0).min(left_h);
+    // Thick white outer diagonal border.
     fill_poly(
         canvas,
         width,
         height,
-        &[
-            (0.0, 0.0),
-            (wedge_w + 18.0, 0.0),
-            (wedge_w - 6.0, height as f32),
-            (0.0, height as f32),
-        ],
-        0xff26_0509,
+        &[(0.0, 0.0), (wf, 0.0), (wf, right_h + 4.0), (0.0, left_h + 4.0)],
+        WHITE,
     );
-    draw_star(canvas, width, height, (176.0, 10.0), (8.0, 3.2), -14.0, WHITE);
-    draw_star(canvas, width, height, (192.0, 30.0), (5.0, 2.0), 18.0, CRIMSON);
-    // Crisp white-over-crimson bottom comic slash rule.
-    if height >= 5 {
-        raster::fill_rect(canvas, width, height, 0, height - 5, width, 2, WHITE);
-        raster::fill_rect(canvas, width, height, 0, height - 3, width, 3, CRIMSON);
-    } else if height >= 2 {
-        raster::fill_rect(canvas, width, height, 0, height - 2, width, 2, CRIMSON);
+    // Obsidian main sloping bar.
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[(0.0, 0.0), (wf, 0.0), (wf, right_h), (0.0, left_h)],
+        INK,
+    );
+    // Bold B&W comic star pattern strip along the left-center diagonal.
+    let strip_end = (wf * 0.36).min(460.0);
+    let mut sx = 165.0f32;
+    let mut idx = 0usize;
+    while sx < strip_end {
+        let t = sx / wf.max(1.0);
+        let slope_y = left_h + (right_h - left_h) * t;
+        let cy = if idx % 2 == 0 {
+            slope_y * 0.38
+        } else {
+            slope_y * 0.66
+        };
+        let col = if idx % 2 == 0 { WHITE } else { 0xff2b_2b32 };
+        draw_star(canvas, width, height, (sx, cy), (15.0, 6.0), -18.0 + (idx as f32 * 14.0), col);
+        draw_star(canvas, width, height, (sx, cy), (7.5, 3.0), -18.0 + (idx as f32 * 14.0), INK);
+        sx += 34.0;
+        idx += 1;
     }
-    // Slanted crimson highlight flare on bottom-left.
-    let flare_w = 240.0f32.min(width as f32 * 0.3);
+    // Red corner slash accent on bottom-left edge.
     fill_poly(
         canvas,
         width,
         height,
         &[
-            (0.0, height.saturating_sub(6) as f32),
-            (flare_w, height.saturating_sub(6) as f32),
-            (flare_w - 14.0, height as f32),
-            (0.0, height as f32),
+            (0.0, left_h - 4.0),
+            (180.0f32.min(wf * 0.28), left_h - 4.0 - (left_h - right_h) * 0.14),
+            (168.0f32.min(wf * 0.26), left_h + 1.0 - (left_h - right_h) * 0.13),
+            (0.0, left_h + 1.0),
         ],
-        CRIMSON_HI,
+        CRIMSON,
     );
 }
 
@@ -538,7 +532,8 @@ fn read_phantom_sound_prefs(event: &str) -> (bool, u8) {
 }
 
 // ---------------------------------------------------------------------------
-// Full-width slanted Topbar HUD, Bottom Taskbar, Start Menu & Control Center
+// Slanted HUD Topbar, Star-Pattern Bottom Taskbar, Angled App Finder & CC
+// (Matching Mockup #2: Gemini_Generated_Image_3f06df7760845982(2).jpeg)
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -548,25 +543,38 @@ pub enum TopbarTab {
     Terminal,
     Network,
     System,
+    ControlCenter,
 }
 
 pub const TOPBAR_TABS: [(TopbarTab, &str); 5] = [
-    (TopbarTab::Apps, "APPS"),
-    (TopbarTab::Files, "FILES"),
-    (TopbarTab::Terminal, "TERMINAL"),
-    (TopbarTab::Network, "NETWORK"),
-    (TopbarTab::System, "SYSTEM"),
+    (TopbarTab::Apps, "[ APPS ]"),
+    (TopbarTab::Files, "[ FILES ]"),
+    (TopbarTab::Terminal, "[ TERMINAL ]"),
+    (TopbarTab::Network, "[ NETWORK ]"),
+    (TopbarTab::System, "[ SYSTEM ]"),
 ];
 
-const TOPBAR_TAB_START_X: u32 = 186;
-const TOPBAR_TAB_W: u32 = 96;
-const TOPBAR_TAB_GAP: u32 = 6;
+const TOPBAR_TAB_W: f32 = 114.0;
+const TOPBAR_TAB_GAP: f32 = 8.0;
 
-fn topbar_tab_rect(index: usize, height: u32) -> (f32, f32, f32, f32) {
-    let x = TOPBAR_TAB_START_X + index as u32 * (TOPBAR_TAB_W + TOPBAR_TAB_GAP);
-    let bh = (height.saturating_sub(14) as f32).clamp(20.0, 28.0);
-    let by = (height.saturating_sub(5) as f32 - bh) * 0.5;
-    (x as f32, by.max(3.0), TOPBAR_TAB_W as f32, bh)
+fn topbar_tab_rect(index: usize, (width, height): (u32, u32)) -> (f32, f32, f32, f32) {
+    let wf = width as f32;
+    let hf = height as f32;
+    let right_wedge = 118.0f32;
+    let total_tabs = 5.0 * TOPBAR_TAB_W + 4.0 * TOPBAR_TAB_GAP;
+    let start_x = (wf - right_wedge - total_tabs - 14.0).max(228.0);
+    let x = start_x + index as f32 * (TOPBAR_TAB_W + TOPBAR_TAB_GAP);
+    let t = (x / wf.max(1.0)).clamp(0.0, 1.0);
+    let slope_y = (hf - 4.0) + (hf * 0.64 - (hf - 4.0)) * t;
+    let bh = 26.0f32.min((slope_y - 10.0).max(18.0));
+    let by = (slope_y - bh) * 0.45;
+    (x, by.max(4.0), TOPBAR_TAB_W, bh)
+}
+
+fn topbar_cc_rect((width, height): (u32, u32)) -> (f32, f32, f32, f32) {
+    let w = 104.0f32;
+    let h = 28.0f32.min((height as f32 * 0.64 - 8.0).max(18.0));
+    (width as f32 - w - 10.0, 6.0, w, h)
 }
 
 pub fn current_date_str() -> String {
@@ -582,10 +590,10 @@ pub fn current_date_str() -> String {
         5 => "FRI",
         _ => "SAT",
     };
-    format!("{:02}/{:02} {wday}", tm.tm_mon + 1, tm.tm_mday)
+    format!("{:02}/{:02} [{wday}]", tm.tm_mon + 1, tm.tm_mday)
 }
 
-/// Oversized slanted Date/Time HUD block + 5 slanted parallelogram navigation tabs.
+/// Oversized slanted Date/Clock HUD + 5 bracketed slope tabs + top-right signal/star wedge.
 pub fn paint_topbar_hud(
     canvas: &mut [u8],
     (width, height): (u32, u32),
@@ -594,121 +602,117 @@ pub fn paint_topbar_hud(
     time_str: &str,
     hovered_tab: Option<TopbarTab>,
 ) {
-    // Left slanted Date/Time HUD block.
-    let hx = 6.0f32;
-    let hy = 4.0f32;
-    let hw = 160.0f32;
-    let hh = (height.saturating_sub(11) as f32).clamp(22.0, 38.0);
-    let skew = 8.0f32;
-    fill_slant_rect(canvas, width, height, (hx + 3.0, hy + 2.0, hw, hh), skew, CRIMSON);
+    // Left oversized Date/Weekday comic badge.
+    let hx = 10.0f32;
+    let hy = 6.0f32;
+    let hw = 148.0f32;
+    let hh = 26.0f32;
+    fill_slant_rect(canvas, width, height, (hx + 2.0, hy + 2.0, hw, hh), 7.0, CRIMSON);
+    fill_slant_rect(canvas, width, height, (hx - 1.5, hy - 1.5, hw + 3.0, hh + 3.0), 7.0, WHITE);
+    fill_slant_rect(canvas, width, height, (hx, hy, hw, hh), 7.0, INK);
+    crate::draw_rice_text(canvas, width, height, (hx + 12.0) as u32, (hy + 6.0) as u32, date_str, WHITE, style);
+
+    // Tilted white-bordered black clock box tucked below/right of the date badge.
+    let cx = 24.0f32;
+    let cy = (hy + hh + 3.0).min(height.saturating_sub(24) as f32);
+    let cw = 76.0f32;
+    let ch = 22.0f32;
+    fill_slant_rect(canvas, width, height, (cx - 1.5, cy - 1.5, cw + 3.0, ch + 3.0), 6.0, WHITE);
+    fill_slant_rect(canvas, width, height, (cx, cy, cw, ch), 6.0, INK);
+    crate::draw_rice_text(canvas, width, height, (cx + 14.0) as u32, (cy + 5.0) as u32, time_str, WHITE, style);
+    draw_star(canvas, width, height, (cx + cw + 14.0, cy + 10.0), (8.0, 3.2), -14.0, CRIMSON_HI);
+
+    // 5 slanted parallelogram tabs along the top slope.
+    let max_right = width.saturating_sub(122) as f32;
+    for (i, (tab, label)) in TOPBAR_TABS.iter().enumerate() {
+        let (tx, ty, tw, th) = topbar_tab_rect(i, (width, height));
+        if tx + tw > max_right {
+            continue;
+        }
+        let active = hovered_tab == Some(*tab);
+        let lift = if active { 2.0 } else { 0.0 };
+        fill_slant_rect(
+            canvas,
+            width,
+            height,
+            (tx + 2.5, ty + 2.5 - lift, tw, th),
+            8.0,
+            if active { WHITE } else { CRIMSON },
+        );
+        fill_slant_rect(
+            canvas,
+            width,
+            height,
+            (tx - 1.5, ty - 1.5 - lift, tw + 3.0, th + 3.0),
+            8.0,
+            WHITE,
+        );
+        fill_slant_rect(
+            canvas,
+            width,
+            height,
+            (tx, ty - lift, tw, th),
+            8.0,
+            if active { CRIMSON } else { INK },
+        );
+        let label_y = (ty - lift + (th - 13.0) * 0.5).max(0.0) as u32;
+        crate::draw_rice_text(canvas, width, height, (tx + 12.0) as u32, label_y, label, WHITE, style);
+    }
+
+    // Far-right slanted signal-bars + crimson star wedge (opens Control Center).
+    let (rx, ry, rw, rh) = topbar_cc_rect((width, height));
+    let cc_hover = hovered_tab == Some(TopbarTab::ControlCenter);
+    fill_slant_rect(canvas, width, height, (rx - 1.5, ry - 1.5, rw + 3.0, rh + 3.0), 7.0, WHITE);
     fill_slant_rect(
         canvas,
         width,
         height,
-        (hx - 1.5, hy - 1.5, hw + 3.0, hh + 3.0),
-        skew,
-        WHITE,
+        (rx, ry, rw, rh),
+        7.0,
+        if cc_hover { CRIMSON } else { INK },
     );
-    fill_slant_rect(canvas, width, height, (hx, hy, hw, hh), skew, INK);
-    fill_slant_rect(canvas, width, height, (hx, hy, 54.0, hh), skew, CRIMSON);
+    // 4 ascending white signal bars.
+    for b in 0..4u32 {
+        let bh = 5 + b * 4;
+        let bx = (rx + 18.0) as u32 + b * 8;
+        let by = (ry + rh - 5.0) as u32 - bh;
+        raster::fill_rect(canvas, width, height, bx, by, 5, bh, WHITE);
+    }
+    // Crimson/white 5-point star badge.
+    draw_star(canvas, width, height, (rx + 74.0, ry + rh * 0.5), (10.5, 4.2), -14.0, WHITE);
     draw_star(
         canvas,
         width,
         height,
-        (hx + 16.0, hy + hh * 0.5),
-        (6.5, 2.6),
-        -18.0,
-        WHITE,
+        (rx + 74.0, ry + rh * 0.5),
+        (6.8, 2.7),
+        -14.0,
+        if cc_hover { INK } else { CRIMSON },
     );
-    let time_y = (hy + (hh - 13.0) * 0.5).max(0.0) as u32;
-    crate::draw_rice_text(canvas, width, height, (hx + 28.0) as u32, time_y, time_str, WHITE, style);
-    crate::draw_rice_text(
-        canvas,
-        width,
-        height,
-        (hx + 72.0) as u32,
-        time_y,
-        date_str,
-        WHITE,
-        style,
-    );
-
-    // 5 slanted parallelogram tabs.
-    let max_tabs_right = width.saturating_sub(260);
-    for (i, (tab, label)) in TOPBAR_TABS.iter().enumerate() {
-        let (tx, ty, tw, th) = topbar_tab_rect(i, height);
-        if tx + tw + 8.0 > max_tabs_right as f32 {
-            break;
-        }
-        let active = hovered_tab == Some(*tab);
-        let lift = if active { 2.0 } else { 0.0 };
-        let t_skew = 6.0f32;
-        if active {
-            fill_slant_rect(
-                canvas,
-                width,
-                height,
-                (tx + 2.0, ty + 2.0 - lift, tw, th),
-                t_skew,
-                WHITE,
-            );
-            fill_slant_rect(
-                canvas,
-                width,
-                height,
-                (tx - 1.0, ty - 1.0 - lift, tw + 2.0, th + 2.0),
-                t_skew,
-                WHITE,
-            );
-            fill_slant_rect(
-                canvas,
-                width,
-                height,
-                (tx, ty - lift, tw, th),
-                t_skew,
-                CRIMSON,
-            );
-        } else {
-            fill_slant_rect(
-                canvas,
-                width,
-                height,
-                (tx - 1.0, ty - 1.0, tw + 2.0, th + 2.0),
-                t_skew,
-                WHITE,
-            );
-            fill_slant_rect(canvas, width, height, (tx, ty, tw, th), t_skew, CARD);
-        }
-        let label_y = (ty - lift + (th - 13.0) * 0.5).max(0.0) as u32;
-        crate::draw_rice_text(
-            canvas,
-            width,
-            height,
-            (tx + 12.0) as u32,
-            label_y,
-            label,
-            WHITE,
-            style,
-        );
-    }
 }
 
 pub fn hit_topbar_tab((width, height): (u32, u32), (x, y): (f64, f64)) -> Option<TopbarTab> {
-    if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
+    if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 || y > height as f64 {
         return None;
     }
-    let max_tabs_right = width.saturating_sub(260) as f64;
+    let (rx, _ry, rw, _rh) = topbar_cc_rect((width, height));
+    if x >= rx as f64 && x <= (rx + rw + 8.0) as f64 {
+        return Some(TopbarTab::ControlCenter);
+    }
+    let max_right = width.saturating_sub(122) as f64;
     for (i, (tab, _)) in TOPBAR_TABS.iter().enumerate() {
-        let (tx, ty, tw, th) = topbar_tab_rect(i, height);
-        if (tx + tw + 8.0) as f64 > max_tabs_right {
-            break;
+        let (tx, _ty, tw, _th) = topbar_tab_rect(i, (width, height));
+        if (tx + tw) as f64 > max_right {
+            continue;
         }
-        if x >= tx as f64 && x <= (tx + tw + 6.0) as f64 && y >= 0.0 && y <= height as f64 && ty >= 0.0 && th > 0.0 {
+        if x >= tx as f64 && x <= (tx + tw + 8.0) as f64 {
             return Some(*tab);
         }
     }
     None
 }
+
+// --- Full-Width Star-Pattern Bottom Taskbar with App Icons & Wedge Meters ---
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskbarHit {
@@ -719,13 +723,13 @@ pub enum TaskbarHit {
 
 pub struct TaskbarWindow<'a> {
     pub title: &'a str,
+    pub app_id: &'a str,
     pub active: bool,
     pub minimized: bool,
 }
 
-const TB_START_X: f32 = 10.0;
-const TB_START_W: f32 = 168.0;
-const TB_TRAY_W: f32 = 216.0;
+const TB_START_W: f32 = 208.0;
+const TB_TRAY_W: f32 = 290.0;
 const TB_MAX_WINDOWS: usize = 8;
 
 fn taskbar_window_rect(
@@ -733,14 +737,14 @@ fn taskbar_window_rect(
     count: usize,
     (width, height): (u32, u32),
 ) -> (f32, f32, f32, f32) {
-    let tray_x = width.saturating_sub(TB_TRAY_W as u32 + 10) as f32;
-    let avail = (tray_x - 196.0).max(0.0);
+    let tray_x = width.saturating_sub(TB_TRAY_W as u32) as f32;
+    let avail = (tray_x - (TB_START_W + 28.0)).max(0.0);
     let shown = count.min(TB_MAX_WINDOWS).max(1) as f32;
-    let gap = 8.0f32;
-    let tab_w = ((avail - gap * (shown - 1.0)) / shown).clamp(96.0, 210.0);
-    let x = 192.0 + index as f32 * (tab_w + gap);
-    let bh = (height.saturating_sub(14) as f32).clamp(24.0, 36.0);
-    let by = (height as f32 - bh) * 0.5 + 1.5;
+    let gap = 10.0f32;
+    let tab_w = ((avail - gap * (shown - 1.0)) / shown).clamp(112.0, 224.0);
+    let x = TB_START_W + 18.0 + index as f32 * (tab_w + gap);
+    let bh = (height.saturating_sub(18) as f32).clamp(26.0, 36.0);
+    let by = (height as f32 - bh) * 0.5 + 2.0;
     (x, by, tab_w, bh)
 }
 
@@ -756,7 +760,63 @@ fn compact_title(s: &str, max_chars: usize) -> String {
     out
 }
 
-/// Full-width slanted Noir-Comic bottom taskbar (matching mockups #2, #4, #5, #7).
+fn draw_tapered_meter(
+    canvas: &mut [u8],
+    (width, height): (u32, u32),
+    (x, y, w, h): (f32, f32, f32, f32),
+    frac: f32,
+    fill_col: u32,
+) {
+    let f = frac.clamp(0.0, 1.0);
+    let h_left = h * 0.55;
+    let y_left = y + (h - h_left) * 0.5;
+    // White outer border polygon.
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[
+            (x - 1.5, y_left - 1.5),
+            (x + w + 1.5, y - 1.5),
+            (x + w + 1.5, y + h + 1.5),
+            (x - 1.5, y_left + h_left + 1.5),
+        ],
+        WHITE,
+    );
+    // Dark inner trough.
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[
+            (x, y_left),
+            (x + w, y),
+            (x + w, y + h),
+            (x, y_left + h_left),
+        ],
+        INK,
+    );
+    if f > 0.02 {
+        let fw = w * f;
+        let h_end = h_left + (h - h_left) * f;
+        let y_end = y + (h - h_end) * 0.5;
+        fill_poly(
+            canvas,
+            width,
+            height,
+            &[
+                (x, y_left),
+                (x + fw, y_end),
+                (x + fw, y_end + h_end),
+                (x, y_left + h_left),
+            ],
+            fill_col,
+        );
+    }
+}
+
+/// Full-width Noir-Comic taskbar with overlapping star pattern, crimson start/tray wedges,
+/// real app icons on slanted window tabs, and 3 tapered graphic status meters.
 #[allow(clippy::too_many_arguments)]
 pub fn paint_taskbar(
     canvas: &mut [u8],
@@ -769,141 +829,117 @@ pub fn paint_taskbar(
     menu_open: bool,
     cc_open: bool,
 ) {
-    // Base obsidian fill.
+    let wf = width as f32;
+    let hf = height as f32;
     for px in canvas.chunks_exact_mut(4) {
         px.copy_from_slice(&INK.to_le_bytes());
     }
-    // Subtle dark comic stripes and background stars.
-    let step = 140.0f32;
-    let mut sx = -30.0f32;
-    while sx < width as f32 + step {
-        fill_poly(
-            canvas,
-            width,
-            height,
-            &[
-                (sx + 16.0, 0.0),
-                (sx + 44.0, 0.0),
-                (sx + 24.0, height as f32),
-                (sx - 4.0, height as f32),
-            ],
-            CARD,
-        );
-        draw_star(canvas, width, height, (sx + 78.0, height as f32 * 0.55), (14.0, 5.5), -12.0, CARD);
-        sx += step;
+    // Bold overlapping dark-grey/charcoal 5-point stars across the bar.
+    let mut sx = 24.0f32;
+    let mut si = 0usize;
+    while sx < wf + 40.0 {
+        let sy = if si % 2 == 0 { hf * 0.35 } else { hf * 0.72 };
+        let col = if si % 3 == 0 { 0xff26_262e } else { 0xff19_1920 };
+        draw_star(canvas, width, height, (sx, sy), (24.0, 9.6), -18.0 + (si as f32 * 13.0), col);
+        draw_star(canvas, width, height, (sx, sy), (13.0, 5.2), -18.0 + (si as f32 * 13.0), INK);
+        sx += 46.0;
+        si += 1;
     }
-    // Crisp white top border + crimson corner slashes.
-    if height >= 4 {
-        raster::fill_rect(canvas, width, height, 0, 0, width, 3, WHITE);
-        fill_poly(
-            canvas,
-            width,
-            height,
-            &[(0.0, 0.0), (195.0, 0.0), (182.0, 5.0), (0.0, 5.0)],
-            CRIMSON,
-        );
-        let right_slash = width.saturating_sub(235) as f32;
-        fill_poly(
-            canvas,
-            width,
-            height,
-            &[
-                (right_slash + 12.0, 0.0),
-                (width as f32, 0.0),
-                (width as f32, 5.0),
-                (right_slash, 5.0),
-            ],
-            CRIMSON,
-        );
-    }
+    // Thick crisp 4px white top border.
+    raster::fill_rect(canvas, width, height, 0, 0, width, 4, WHITE);
 
-    // Left slanted Start button ("PHANTOM MENU").
-    let bh = (height.saturating_sub(14) as f32).clamp(24.0, 36.0);
-    let by = (height as f32 - bh) * 0.5 + 1.5;
+    // Left crimson Start wedge ("PHANTOM MENU >>>").
     let start_active = menu_open || hovered == Some(TaskbarHit::StartMenu);
-    let lift = if start_active { 1.5 } else { 0.0 };
-    fill_slant_rect(
+    fill_poly(
         canvas,
         width,
         height,
-        (TB_START_X + 3.0, by + 2.0 - lift, TB_START_W, bh),
-        8.0,
-        if start_active { CRIMSON_HI } else { WHITE },
-    );
-    fill_slant_rect(
-        canvas,
-        width,
-        height,
-        (TB_START_X - 1.5, by - 1.5 - lift, TB_START_W + 3.0, bh + 3.0),
-        8.0,
+        &[(0.0, 0.0), (TB_START_W + 4.0, 0.0), (TB_START_W - 22.0, hf), (0.0, hf)],
         WHITE,
     );
-    fill_slant_rect(
+    fill_poly(
         canvas,
         width,
         height,
-        (TB_START_X, by - lift, TB_START_W, bh),
-        8.0,
+        &[(0.0, 4.0), (TB_START_W - 1.0, 4.0), (TB_START_W - 27.0, hf), (0.0, hf)],
         if start_active { WHITE } else { CRIMSON },
     );
     draw_star(
         canvas,
         width,
         height,
-        (TB_START_X + 18.0, by - lift + bh * 0.5),
-        (7.5, 3.0),
-        if start_active { 8.0 } else { -18.0 },
-        if start_active { CRIMSON } else { WHITE },
+        (28.0, hf * 0.54),
+        (15.0, 6.0),
+        if start_active { 12.0 } else { -18.0 },
+        if start_active { CRIMSON } else { INK },
     );
-    let label_y = (by - lift + (bh - 13.0) * 0.5).max(0.0) as u32;
-    crate::draw_rice_text(
+    draw_star(
         canvas,
         width,
         height,
-        (TB_START_X + 30.0) as u32,
-        label_y,
-        "PHANTOM MENU",
-        if start_active { INK } else { WHITE },
-        style,
+        (28.0, hf * 0.54),
+        (9.5, 3.8),
+        if start_active { 12.0 } else { -18.0 },
+        WHITE,
     );
+    let fg = if start_active { INK } else { WHITE };
+    crate::draw_rice_text(canvas, width, height, 52, (hf * 0.5 - 12.0) as u32, "PHANTOM", fg, style);
+    crate::draw_rice_text(canvas, width, height, 52, (hf * 0.5 + 2.0) as u32, "MENU", fg, style);
+    // Triple white chevrons >>>
+    for c in 0..3 {
+        let cx = 148.0 + c as f32 * 13.0;
+        let cy = hf * 0.52;
+        fill_poly(
+            canvas,
+            width,
+            height,
+            &[(cx, cy - 10.0), (cx + 8.0, cy), (cx, cy + 10.0), (cx - 4.0, cy + 10.0), (cx + 4.0, cy), (cx - 4.0, cy - 10.0)],
+            if start_active { CRIMSON } else { WHITE },
+        );
+    }
 
-    // Center slanted open-window buttons.
-    let tray_x = width.saturating_sub(TB_TRAY_W as u32 + 10) as f32;
+    // Center slanted open-window buttons with REAL app icons.
+    let tray_x = wf - TB_TRAY_W;
     for (i, win) in windows.iter().take(TB_MAX_WINDOWS).enumerate() {
         let (wx, wy, ww, wh) = taskbar_window_rect(i, windows.len(), (width, height));
-        if wx + ww > tray_x - 8.0 {
+        if wx + ww > tray_x - 10.0 {
             break;
         }
         let is_hover = hovered == Some(TaskbarHit::Window(i));
         let fill = if win.active {
-            CRIMSON
+            0xff1f_070a
         } else if is_hover {
-            0xff2a_0d12
+            CRIMSON
         } else {
-            CARD
+            INK
         };
         let border = if win.active || is_hover {
             WHITE
         } else if win.minimized {
             0xff6a_6a74
         } else {
-            MUTED
+            WHITE
         };
-        fill_slant_rect(canvas, width, height, (wx - 1.5, wy - 1.5, ww + 3.0, wh + 3.0), 8.0, border);
-        fill_slant_rect(canvas, width, height, (wx, wy, ww, wh), 8.0, fill);
-        let mut tx = (wx + 12.0) as u32;
+        fill_slant_rect(canvas, width, height, (wx - 2.0, wy - 2.0, ww + 4.0, wh + 4.0), 10.0, border);
+        fill_slant_rect(canvas, width, height, (wx, wy, ww, wh), 10.0, fill);
         if win.active {
-            draw_star(canvas, width, height, (wx + 16.0, wy + wh * 0.5), (5.5, 2.2), -18.0, WHITE);
-            tx = (wx + 26.0) as u32;
+            fill_slant_rect(canvas, width, height, (wx, wy + wh - 4.0, ww, 4.0), 2.0, CRIMSON);
         }
-        let title_chars = ((ww - 36.0) / 7.5).max(4.0) as usize;
+        // Real app icon blitted inside a crisp square badge.
+        let icon_sz = 20u32;
+        let ix = (wx + 12.0) as u32;
+        let iy = (wy + (wh - icon_sz as f32) * 0.5).max(0.0) as u32;
+        let icon = app_icons::task_icon(win.app_id);
+        app_icons::blit_sized(canvas, width, (ix, iy), icon_sz, &icon);
+        let text_x = ix + icon_sz + 8;
+        let title_chars = ((ww - 46.0) / 7.5).max(4.0) as usize;
         let text = compact_title(win.title, title_chars);
         let ty = (wy + (wh - 13.0) * 0.5).max(0.0) as u32;
         crate::draw_rice_text(
             canvas,
             width,
             height,
-            tx,
+            text_x,
             ty,
             &text,
             if win.minimized && !win.active { MUTED } else { WHITE },
@@ -911,57 +947,42 @@ pub fn paint_taskbar(
         );
     }
 
-    // Right slanted status tray wedge (opens Phantom Control Center).
+    // Right crimson corner wedge with 3 tapered white/black graphic meter bars.
     let tray_active = cc_open || hovered == Some(TaskbarHit::ControlCenter);
-    fill_slant_rect(
+    fill_poly(
         canvas,
         width,
         height,
-        (tray_x - 1.5, by - 1.5, TB_TRAY_W + 3.0, bh + 3.0),
-        8.0,
+        &[(tray_x - 4.0, 0.0), (wf, 0.0), (wf, hf), (tray_x - 28.0, hf)],
         WHITE,
     );
-    fill_slant_rect(
+    fill_poly(
         canvas,
         width,
         height,
-        (tray_x, by, TB_TRAY_W, bh),
-        8.0,
-        if tray_active { CRIMSON } else { CARD },
+        &[(tray_x + 1.0, 4.0), (wf, 4.0), (wf, hf), (tray_x - 23.0, hf)],
+        if tray_active { CRIMSON_HI } else { CRIMSON },
     );
-    let wifi_txt = match status.wifi {
-        crate::system_status::WifiRadio::Enabled => "NET",
-        crate::system_status::WifiRadio::Disabled => "OFF",
-        crate::system_status::WifiRadio::Unavailable => "---",
+    let vol_frac = match status.audio {
+        crate::system_status::Audio::Volume(v) => v.min(100) as f32 / 100.0,
+        crate::system_status::Audio::Muted | crate::system_status::Audio::Unavailable => 0.0,
     };
-    let vol_txt = match status.audio {
-        crate::system_status::Audio::Volume(v) => format!("V:{v}%"),
-        crate::system_status::Audio::Muted => "MUTE".to_owned(),
-        crate::system_status::Audio::Unavailable => "V:--".to_owned(),
+    let wifi_frac = match status.wifi {
+        crate::system_status::WifiRadio::Enabled => 1.0,
+        crate::system_status::WifiRadio::Disabled | crate::system_status::WifiRadio::Unavailable => 0.0,
     };
-    let bat_txt = match power {
-        crate::power::PowerStatus::Battery { percent, charging } => {
-            if *charging {
-                format!("B:{percent}%+")
-            } else {
-                format!("B:{percent}%")
-            }
-        }
-        crate::power::PowerStatus::NotPresent => "AC".to_owned(),
-        crate::power::PowerStatus::Unknown => "B:--".to_owned(),
+    let bat_frac = match power {
+        crate::power::PowerStatus::Battery { percent, .. } => (*percent).min(100) as f32 / 100.0,
+        crate::power::PowerStatus::NotPresent => 1.0,
+        crate::power::PowerStatus::Unknown => 0.0,
     };
-    let tray_line = format!("{wifi_txt}  {vol_txt}  {bat_txt}");
-    let ty = (by + (bh - 13.0) * 0.5).max(0.0) as u32;
-    crate::draw_rice_text(
-        canvas,
-        width,
-        height,
-        (tray_x + 14.0) as u32,
-        ty,
-        &tray_line,
-        WHITE,
-        style,
-    );
+    let my = hf * 0.5 - 8.0;
+    let labels = [("V", vol_frac), ("W", wifi_frac), ("B", bat_frac)];
+    for (idx, (glyph, frac)) in labels.iter().enumerate() {
+        let mx = tray_x + 16.0 + idx as f32 * 86.0;
+        crate::draw_rice_text(canvas, width, height, mx as u32, (my + 2.0) as u32, glyph, WHITE, style);
+        draw_tapered_meter(canvas, (width, height), (mx + 14.0, my, 58.0, 16.0), *frac, WHITE);
+    }
 }
 
 pub fn hit_taskbar(
@@ -972,30 +993,30 @@ pub fn hit_taskbar(
     if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 || y > height as f64 {
         return None;
     }
-    if x >= TB_START_X as f64 && x <= (TB_START_X + TB_START_W + 8.0) as f64 {
+    if x <= TB_START_W as f64 {
         return Some(TaskbarHit::StartMenu);
     }
-    let tray_x = width.saturating_sub(TB_TRAY_W as u32 + 10) as f64;
-    if x >= tray_x && x <= width as f64 {
+    let tray_x = width.saturating_sub(TB_TRAY_W as u32) as f64;
+    if x >= tray_x - 16.0 {
         return Some(TaskbarHit::ControlCenter);
     }
     for i in 0..window_count.min(TB_MAX_WINDOWS) {
         let (wx, _wy, ww, _wh) = taskbar_window_rect(i, window_count, (width, height));
-        if wx as f64 + ww as f64 > tray_x - 8.0 {
+        if wx as f64 + ww as f64 > tray_x - 10.0 {
             break;
         }
-        if x >= wx as f64 && x <= (wx + ww + 8.0) as f64 {
+        if x >= wx as f64 && x <= (wx + ww + 10.0) as f64 {
             return Some(TaskbarHit::Window(i));
         }
     }
     None
 }
 
-// --- Phantom Start Menu (Mockup #2) ----------------------------------------
+// --- Angled Comic App Finder / Start Menu (Mockup #2) -----------------------
 
-pub const START_W: u32 = 620;
-pub const START_H: u32 = 430;
-pub const START_MAX_APPS: usize = 8;
+pub const START_W: u32 = 640;
+pub const START_H: u32 = 470;
+pub const START_MAX_APPS: usize = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum StartCategory {
@@ -1008,11 +1029,11 @@ pub enum StartCategory {
 }
 
 pub const START_CATEGORIES: [(StartCategory, &str); 5] = [
-    (StartCategory::Favorites, "FAVORITES"),
-    (StartCategory::AllApps, "ALL APPS"),
-    (StartCategory::System, "SYSTEM"),
-    (StartCategory::Files, "FILES"),
-    (StartCategory::Terminal, "TERMINAL"),
+    (StartCategory::Favorites, "[ FAVORITES ]"),
+    (StartCategory::AllApps, "[ ALL APPS ]"),
+    (StartCategory::System, "[ SYSTEM TOOLS ]"),
+    (StartCategory::Files, "[ FILES ]"),
+    (StartCategory::Terminal, "[ TERMINAL ]"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1026,22 +1047,19 @@ pub enum StartHit {
 }
 
 fn start_cat_rect(index: usize) -> (f32, f32, f32, f32) {
-    (16.0, 68.0 + index as f32 * 44.0, 174.0, 34.0)
+    (26.0, 128.0 + index as f32 * 52.0, 178.0, 38.0)
 }
 
 fn start_search_rect() -> (f32, f32, f32, f32) {
-    (208.0, 68.0, (START_W - 228) as f32, 34.0)
+    (226.0, 82.0, 268.0, 38.0)
 }
 
 fn start_app_rect(index: usize) -> (f32, f32, f32, f32) {
-    (208.0, 114.0 + index as f32 * 32.0, (START_W - 228) as f32, 26.0)
+    (226.0, 134.0 + index as f32 * 40.0, 262.0, 34.0)
 }
 
 fn start_power_rect(index: usize) -> (f32, f32, f32, f32) {
-    let bw = 110.0f32;
-    let gap = 12.0f32;
-    let x0 = START_W as f32 - 20.0 - 3.0 * bw - 2.0 * gap;
-    (x0 + index as f32 * (bw + gap), (START_H - 46) as f32, bw, 30.0)
+    (468.0, 290.0 + index as f32 * 48.0, 152.0, 36.0)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1055,61 +1073,110 @@ pub fn paint_start_menu(
     apps: &[(&str, &str)],
     hovered: Option<StartHit>,
 ) {
-    for px in canvas.chunks_exact_mut(4) {
-        px.copy_from_slice(&INK.to_le_bytes());
-    }
-    // Thick white outer frame.
-    raster::fill_rect(canvas, w, h, 0, 0, w, 3, WHITE);
-    raster::fill_rect(canvas, w, h, 0, h.saturating_sub(3), w, 3, WHITE);
-    raster::fill_rect(canvas, w, h, 0, 0, 3, h, WHITE);
-    raster::fill_rect(canvas, w, h, w.saturating_sub(3), 0, 3, h, WHITE);
-
-    // Header banner.
+    canvas.fill(0);
+    // Hard offset drop shadow.
     fill_poly(
         canvas,
         w,
         h,
-        &[(3.0, 3.0), (w as f32 - 3.0, 3.0), (w as f32 - 3.0, 48.0), (3.0, 56.0)],
-        CRIMSON,
+        &[(18.0, 62.0), (540.0, 24.0), (496.0, 444.0), (48.0, 434.0)],
+        0xaa00_0000,
     );
-    draw_star(canvas, w, h, (26.0, 28.0), (11.0, 4.4), -18.0, WHITE);
-    let header = format!("PHANTOM // {}", user.to_uppercase());
-    crate::draw_rice_text(canvas, w, h, 46, 20, &header, WHITE, style);
+    // Thick crisp white paper-cut outer silhouette + speech-bubble tail pointing down-left.
+    fill_poly(
+        canvas,
+        w,
+        h,
+        &[
+            (6.0, 56.0),
+            (534.0, 16.0),
+            (490.0, 438.0),
+            (108.0, 428.0),
+            (62.0, 468.0),
+            (72.0, 426.0),
+            (38.0, 424.0),
+        ],
+        WHITE,
+    );
+    // Obsidian inner comic body.
+    fill_poly(
+        canvas,
+        w,
+        h,
+        &[
+            (12.0, 62.0),
+            (527.0, 23.0),
+            (484.0, 432.0),
+            (111.0, 422.0),
+            (70.0, 456.0),
+            (78.0, 420.0),
+            (44.0, 418.0),
+        ],
+        INK,
+    );
 
-    // Left category buttons.
+    // Top-left user card (NO full-width red banner).
+    fill_slant_rect(canvas, w, h, (26.0, 68.0, 178.0, 46.0), 6.0, WHITE);
+    fill_slant_rect(canvas, w, h, (29.0, 71.0, 172.0, 40.0), 6.0, INK);
+    draw_star(canvas, w, h, (48.0, 91.0), (11.0, 4.4), -18.0, CRIMSON_HI);
+    let user_line = format!("USER: {}", user.to_uppercase());
+    crate::draw_rice_text(canvas, w, h, 66, 85, &compact_title(&user_line, 16), WHITE, style);
+
+    // Straddling top-right title ribbon.
+    fill_slant_rect(canvas, w, h, (216.0, 24.0, 296.0, 38.0), 8.0, WHITE);
+    fill_slant_rect(canvas, w, h, (220.0, 28.0, 288.0, 30.0), 8.0, INK);
+    crate::draw_rice_text(
+        canvas,
+        w,
+        h,
+        242,
+        36,
+        "[ PHANTOM // APPLICATIONS ]",
+        WHITE,
+        style,
+    );
+
+    // Left 5 slanted category pills.
     for (i, (cat, label)) in START_CATEGORIES.iter().enumerate() {
         let (cx, cy, cw, ch) = start_cat_rect(i);
         let active = *cat == category;
         let is_hover = hovered == Some(StartHit::Category(*cat));
-        let fill = if active {
-            CRIMSON
-        } else if is_hover {
-            0xff2a_0d12
-        } else {
-            CARD
-        };
-        fill_slant_rect(canvas, w, h, (cx - 1.5, cy - 1.5, cw + 3.0, ch + 3.0), 6.0, WHITE);
-        fill_slant_rect(canvas, w, h, (cx, cy, cw, ch), 6.0, fill);
-        if active {
-            draw_star(canvas, w, h, (cx + 15.0, cy + ch * 0.5), (5.5, 2.2), -18.0, WHITE);
-        }
+        fill_slant_rect(canvas, w, h, (cx - 2.0, cy - 2.0, cw + 4.0, ch + 4.0), 8.0, WHITE);
+        fill_slant_rect(
+            canvas,
+            w,
+            h,
+            (cx, cy, cw, ch),
+            8.0,
+            if active {
+                CRIMSON
+            } else if is_hover {
+                0xff2e_080c
+            } else {
+                INK
+            },
+        );
         crate::draw_rice_text(
             canvas,
             w,
             h,
-            (cx + if active { 26.0 } else { 14.0 }) as u32,
-            (cy + 10.0) as u32,
+            (cx + 14.0) as u32,
+            (cy + 12.0) as u32,
             label,
             WHITE,
             style,
         );
+        if active {
+            draw_star(canvas, w, h, (cx + cw - 18.0, cy + ch * 0.5), (7.5, 3.0), -18.0, WHITE);
+        }
     }
 
-    // Slanted white search bar.
+    // Slanted WHITE search box with crimson corner star badge.
     let (sx, sy, sw, sh) = start_search_rect();
-    fill_slant_rect(canvas, w, h, (sx - 2.0, sy - 2.0, sw + 4.0, sh + 4.0), 6.0, CRIMSON);
-    fill_slant_rect(canvas, w, h, (sx, sy, sw, sh), 6.0, WHITE);
-    let (search_text, search_color) = if search_query.is_empty() {
+    fill_slant_rect(canvas, w, h, (sx - 2.0, sy - 2.0, sw + 4.0, sh + 4.0), 8.0, WHITE);
+    fill_slant_rect(canvas, w, h, (sx + 1.0, sy + 1.0, sw - 2.0, sh - 2.0), 8.0, INK);
+    fill_slant_rect(canvas, w, h, (sx + 3.0, sy + 3.0, sw - 6.0, sh - 6.0), 8.0, WHITE);
+    let (stext, scol) = if search_query.is_empty() {
         ("SEARCH APPS...", 0xff5a_5a64)
     } else {
         (search_query, INK)
@@ -1118,76 +1185,74 @@ pub fn paint_start_menu(
         canvas,
         w,
         h,
-        (sx + 14.0) as u32,
-        (sy + 10.0) as u32,
-        &compact_title(search_text, 44),
-        search_color,
+        (sx + 16.0) as u32,
+        (sy + 12.0) as u32,
+        &compact_title(stext, 30),
+        scol,
         style,
     );
+    draw_star(canvas, w, h, (sx + sw + 2.0, sy + 4.0), (11.0, 4.4), 12.0, WHITE);
+    draw_star(canvas, w, h, (sx + sw + 2.0, sy + 4.0), (7.0, 2.8), 12.0, CRIMSON);
 
-    // Visible app rows.
-    for (i, (name, _action)) in apps.iter().take(START_MAX_APPS).enumerate() {
+    // Clean transparent/black app rows with REAL icons!
+    for (i, (name, action)) in apps.iter().take(START_MAX_APPS).enumerate() {
         let (ax, ay, aw, ah) = start_app_rect(i);
         let is_hover = hovered == Some(StartHit::App(i));
-        fill_slant_rect(
-            canvas,
-            w,
-            h,
-            (ax - 1.0, ay - 1.0, aw + 2.0, ah + 2.0),
-            5.0,
-            if is_hover { WHITE } else { 0xff2b_2b34 },
-        );
-        fill_slant_rect(
-            canvas,
-            w,
-            h,
-            (ax, ay, aw, ah),
-            5.0,
-            if is_hover { CRIMSON } else { CARD },
-        );
         if is_hover {
-            draw_star(canvas, w, h, (ax + 14.0, ay + ah * 0.5), (5.0, 2.0), -18.0, WHITE);
+            fill_slant_rect(canvas, w, h, (ax - 2.0, ay, aw + 4.0, ah), 7.0, WHITE);
+            fill_slant_rect(canvas, w, h, (ax, ay + 2.0, aw, ah - 4.0), 7.0, CRIMSON);
         }
+        let icon_key = action
+            .strip_prefix("desktop:")
+            .and_then(|s| s.strip_suffix(".desktop"))
+            .unwrap_or(*name);
+        let icon = app_icons::task_icon(icon_key);
+        let ix = (ax + 10.0) as u32;
+        let iy = (ay + (ah - 24.0) * 0.5) as u32;
+        app_icons::blit_sized(canvas, w, (ix, iy), 24, &icon);
         crate::draw_rice_text(
             canvas,
             w,
             h,
-            (ax + if is_hover { 25.0 } else { 14.0 }) as u32,
-            (ay + 6.0) as u32,
-            &compact_title(name, 42),
+            ix + 34,
+            (ay + 10.0) as u32,
+            &compact_title(name, 24),
             WHITE,
             style,
         );
     }
 
-    // Bottom-right power buttons.
+    // 3 STACKED vertical slanted power buttons straddling the right angled edge.
     for (i, (hit, label)) in [
-        (StartHit::PowerLock, "LOCK"),
-        (StartHit::PowerReboot, "REBOOT"),
-        (StartHit::PowerShutdown, "SHUTDOWN"),
+        (StartHit::PowerLock, "[ LOCK ]"),
+        (StartHit::PowerReboot, "[ REBOOT ]"),
+        (StartHit::PowerShutdown, "[ SHUTDOWN ]"),
     ]
     .into_iter()
     .enumerate()
     {
         let (px, py, pw, ph) = start_power_rect(i);
         let active = hovered == Some(hit);
-        fill_slant_rect(canvas, w, h, (px - 1.5, py - 1.5, pw + 3.0, ph + 3.0), 6.0, WHITE);
+        fill_slant_rect(canvas, w, h, (px - 2.5, py - 2.5, pw + 5.0, ph + 5.0), 8.0, WHITE);
         fill_slant_rect(
             canvas,
             w,
             h,
             (px, py, pw, ph),
-            6.0,
-            if active { WHITE } else { CRIMSON },
+            8.0,
+            if active { CRIMSON } else { INK },
         );
+        if i == 2 && !active {
+            fill_slant_rect(canvas, w, h, (px, py, 6.0, ph), 2.0, CRIMSON);
+        }
         crate::draw_rice_text(
             canvas,
             w,
             h,
             (px + 18.0) as u32,
-            (py + 8.0) as u32,
+            (py + 11.0) as u32,
             label,
-            if active { INK } else { WHITE },
+            WHITE,
             style,
         );
     }
@@ -1202,7 +1267,7 @@ pub fn hit_start_menu(
         return None;
     }
     let in_rect = |(rx, ry, rw, rh): (f32, f32, f32, f32)| {
-        x >= rx as f64 && x <= (rx + rw + 6.0) as f64 && y >= ry as f64 && y <= (ry + rh) as f64
+        x >= rx as f64 && x <= (rx + rw + 8.0) as f64 && y >= ry as f64 && y <= (ry + rh) as f64
     };
     for (i, (cat, _)) in START_CATEGORIES.iter().enumerate() {
         if in_rect(start_cat_rect(i)) {
@@ -1232,10 +1297,10 @@ pub fn hit_start_menu(
     None
 }
 
-// --- Phantom Control Center (Mockup #2) ------------------------------------
+// --- Angled Comic Control Center (Mockup #2) -------------------------------
 
-pub const CC_W: u32 = 380;
-pub const CC_H: u32 = 370;
+pub const CC_W: u32 = 396;
+pub const CC_H: u32 = 400;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CcTile {
@@ -1266,11 +1331,11 @@ const CC_TILES: [(CcTile, &str); 6] = [
 fn cc_tile_rect(index: usize) -> (f32, f32, f32, f32) {
     let col = (index % 2) as f32;
     let row = (index / 2) as f32;
-    (16.0 + col * 178.0, 58.0 + row * 50.0, 166.0, 40.0)
+    (28.0 + col * 172.0, 74.0 + row * 54.0, 160.0, 44.0)
 }
 
 fn cc_slider_rect(index: usize) -> (f32, f32, f32, f32) {
-    (18.0, 234.0 + index as f32 * 48.0, (CC_W - 36) as f32, 16.0)
+    (28.0, 260.0 + index as f32 * 48.0, 336.0, 18.0)
 }
 
 fn slider_pct(rect: (f32, f32, f32, f32), x: f64, min: u8) -> u8 {
@@ -1288,24 +1353,45 @@ pub fn paint_control_center(
     power: &crate::power::PowerStatus,
     hovered: Option<CcHit>,
 ) {
-    for px in canvas.chunks_exact_mut(4) {
-        px.copy_from_slice(&INK.to_le_bytes());
-    }
-    raster::fill_rect(canvas, w, h, 0, 0, w, 3, WHITE);
-    raster::fill_rect(canvas, w, h, 0, h.saturating_sub(3), w, 3, WHITE);
-    raster::fill_rect(canvas, w, h, 0, 0, 3, h, WHITE);
-    raster::fill_rect(canvas, w, h, w.saturating_sub(3), 0, 3, h, WHITE);
-
-    // Crimson header banner.
+    canvas.fill(0);
+    // Offset shadow + angled white paper-cut outer silhouette.
     fill_poly(
         canvas,
         w,
         h,
-        &[(3.0, 3.0), (w as f32 - 3.0, 3.0), (w as f32 - 3.0, 42.0), (3.0, 48.0)],
-        CRIMSON,
+        &[(20.0, 42.0), (388.0, 26.0), (376.0, 392.0), (14.0, 386.0)],
+        0xaa00_0000,
     );
-    draw_star(canvas, w, h, (22.0, 24.0), (9.0, 3.6), -18.0, WHITE);
-    crate::draw_rice_text(canvas, w, h, 38, 17, "QUICK SETTINGS // CONTROL", WHITE, style);
+    fill_poly(
+        canvas,
+        w,
+        h,
+        &[(12.0, 34.0), (382.0, 18.0), (370.0, 386.0), (8.0, 380.0)],
+        WHITE,
+    );
+    fill_poly(
+        canvas,
+        w,
+        h,
+        &[(18.0, 40.0), (376.0, 24.0), (364.0, 380.0), (14.0, 374.0)],
+        INK,
+    );
+
+    // Straddling top title ribbon + white corner star.
+    fill_slant_rect(canvas, w, h, (26.0, 16.0, 316.0, 34.0), 8.0, WHITE);
+    fill_slant_rect(canvas, w, h, (29.0, 19.0, 310.0, 28.0), 8.0, INK);
+    crate::draw_rice_text(
+        canvas,
+        w,
+        h,
+        42,
+        26,
+        "[ QUICK SETTINGS // CONTROL CENTER ]",
+        WHITE,
+        style,
+    );
+    draw_star(canvas, w, h, (368.0, 24.0), (14.0, 5.6), 12.0, WHITE);
+    draw_star(canvas, w, h, (368.0, 24.0), (8.0, 3.2), 12.0, INK);
 
     let dnd_on = matches!(
         cc.dnd.ready().map(|r| r.dnd),
@@ -1343,7 +1429,7 @@ pub fn paint_control_center(
         } else if on {
             CRIMSON
         } else if is_hover {
-            0xff2a_0d12
+            0xff32_080e
         } else {
             CARD
         };
@@ -1352,7 +1438,7 @@ pub fn paint_control_center(
             w,
             h,
             (tx - 1.5, ty - 1.5, tw + 3.0, th + 3.0),
-            6.0,
+            7.0,
             if !avail {
                 0xff5a_5a64
             } else if is_hover || on {
@@ -1361,23 +1447,31 @@ pub fn paint_control_center(
                 MUTED
             },
         );
-        fill_slant_rect(canvas, w, h, (tx, ty, tw, th), 6.0, fill);
-        if on {
-            draw_star(canvas, w, h, (tx + 15.0, ty + th * 0.5), (5.5, 2.2), -18.0, WHITE);
-        }
+        fill_slant_rect(canvas, w, h, (tx, ty, tw, th), 7.0, fill);
+        let state_txt = if !avail { "N/A" } else if on { "ON" } else { "OFF" };
         crate::draw_rice_text(
             canvas,
             w,
             h,
-            (tx + if on { 26.0 } else { 14.0 }) as u32,
-            (ty + 13.0) as u32,
+            (tx + 14.0) as u32,
+            (ty + 8.0) as u32,
             label,
             if avail { WHITE } else { MUTED },
             style,
         );
+        crate::draw_rice_text(
+            canvas,
+            w,
+            h,
+            (tx + 14.0) as u32,
+            (ty + 23.0) as u32,
+            state_txt,
+            if on { WHITE } else { MUTED },
+            style,
+        );
     }
 
-    // Volume slider.
+    // Tapered wedge volume slider with white 5-point star thumb.
     let vol_pct = cc
         .volume_override
         .map(|v| v.min(100) as u8)
@@ -1391,27 +1485,23 @@ pub fn paint_control_center(
         w,
         h,
         vr.0 as u32,
-        (vr.1 - 18.0) as u32,
+        (vr.1 - 17.0) as u32,
         &format!("VOLUME: {vol_pct}%"),
         WHITE,
         style,
     );
-    fill_slant_rect(canvas, w, h, vr, 4.0, WHITE);
-    let vw = (vr.2 * vol_pct as f32 / 100.0).max(0.0);
-    if vw > 2.0 {
-        fill_slant_rect(canvas, w, h, (vr.0, vr.1, vw, vr.3), 4.0, CRIMSON);
-    }
+    draw_tapered_meter(canvas, (w, h), vr, vol_pct as f32 / 100.0, WHITE);
     draw_star(
         canvas,
         w,
         h,
-        (vr.0 + vw.clamp(6.0, vr.2 - 6.0), vr.1 + vr.3 * 0.5),
-        (9.0, 3.6),
+        (vr.0 + (vr.2 * vol_pct as f32 / 100.0).clamp(8.0, vr.2 - 8.0), vr.1 + vr.3 * 0.5),
+        (11.0, 4.4),
         -18.0,
         WHITE,
     );
 
-    // Brightness slider.
+    // Tapered wedge brightness slider with white 5-point star thumb.
     let br = cc_slider_rect(1);
     let bri_pct = cc.display_override.or(cc.display_brightness);
     let bri_label = match bri_pct {
@@ -1423,50 +1513,45 @@ pub fn paint_control_center(
         w,
         h,
         br.0 as u32,
-        (br.1 - 18.0) as u32,
+        (br.1 - 17.0) as u32,
         &bri_label,
         if bri_pct.is_some() { WHITE } else { MUTED },
         style,
     );
-    fill_slant_rect(canvas, w, h, br, 4.0, if bri_pct.is_some() { WHITE } else { 0xff4a_4a52 });
+    draw_tapered_meter(
+        canvas,
+        (w, h),
+        br,
+        bri_pct.map_or(0.0, |v| v.min(100) as f32 / 100.0),
+        WHITE,
+    );
     if let Some(v) = bri_pct {
-        let bw = (br.2 * v.min(100) as f32 / 100.0).max(0.0);
-        if bw > 2.0 {
-            fill_slant_rect(canvas, w, h, (br.0, br.1, bw, br.3), 4.0, CRIMSON);
-        }
         draw_star(
             canvas,
             w,
             h,
-            (br.0 + bw.clamp(6.0, br.2 - 6.0), br.1 + br.3 * 0.5),
-            (9.0, 3.6),
+            (br.0 + (br.2 * v.min(100) as f32 / 100.0).clamp(8.0, br.2 - 8.0), br.1 + br.3 * 0.5),
+            (11.0, 4.4),
             -18.0,
             WHITE,
         );
     }
 
-    // Battery bar at bottom.
-    let (bat_label, bat_pct) = match power {
+    // Tapered battery wedge bar at bottom.
+    let (bat_label, bat_frac) = match power {
         crate::power::PowerStatus::Battery { percent, charging } => (
             if *charging {
                 format!("BATTERY: {percent}% [CHARGING]")
             } else {
                 format!("BATTERY: {percent}%")
             },
-            Some((*percent).min(100)),
+            (*percent).min(100) as f32 / 100.0,
         ),
-        crate::power::PowerStatus::NotPresent => ("AC POWER".to_owned(), None),
-        crate::power::PowerStatus::Unknown => ("BATTERY: UNKNOWN".to_owned(), None),
+        crate::power::PowerStatus::NotPresent => ("AC POWER".to_owned(), 1.0),
+        crate::power::PowerStatus::Unknown => ("BATTERY: UNKNOWN".to_owned(), 0.0),
     };
-    crate::draw_rice_text(canvas, w, h, 18, 314, &bat_label, WHITE, style);
-    let bar = (18.0f32, 336.0f32, (CC_W - 36) as f32, 14.0f32);
-    fill_slant_rect(canvas, w, h, bar, 4.0, CARD);
-    if let Some(pct) = bat_pct {
-        let bw = (bar.2 * pct as f32 / 100.0).max(0.0);
-        if bw > 2.0 {
-            fill_slant_rect(canvas, w, h, (bar.0, bar.1, bw, bar.3), 4.0, CRIMSON);
-        }
-    }
+    crate::draw_rice_text(canvas, w, h, 28, 336, &bat_label, WHITE, style);
+    draw_tapered_meter(canvas, (w, h), (28.0, 355.0, 332.0, 14.0), bat_frac, CRIMSON);
 }
 
 pub fn hit_control_center(
@@ -1479,7 +1564,7 @@ pub fn hit_control_center(
     }
     for (i, (tile, _)) in CC_TILES.iter().enumerate() {
         let (tx, ty, tw, th) = cc_tile_rect(i);
-        if x >= tx as f64 && x <= (tx + tw + 6.0) as f64 && y >= ty as f64 && y <= (ty + th) as f64
+        if x >= tx as f64 && x <= (tx + tw + 7.0) as f64 && y >= ty as f64 && y <= (ty + th) as f64
         {
             return Some(CcHit::Tile(*tile));
         }
@@ -1579,15 +1664,16 @@ mod tests {
 
     #[test]
     fn paints_phantom_topbar_with_crimson_slash() {
-        let (w, h) = (640u32, 40u32);
+        let (w, h) = (640u32, 68u32);
         let mut buf = vec![0u8; (w * h * 4) as usize];
         paint_topbar_bg(&mut buf, w, h);
-        // Bottom row must contain crimson slash pixels.
-        let bottom_row = &buf[((h - 1) * w * 4) as usize..];
-        let has_crimson = bottom_row.chunks_exact(4).any(|px| {
+        let has_crimson = buf.chunks_exact(4).any(|px| {
             px[2] > 180 && px[1] < 60 && px[0] < 60 && px[3] == 0xff
         });
-        assert!(has_crimson, "phantom topbar should draw crimson slash border");
+        assert!(has_crimson, "phantom topbar should draw crimson slash accent");
+        // Bottom-right corner under the slanted slope must be transparent.
+        let br = &buf[((h - 1) * w * 4 + (w - 1) * 4) as usize..((h - 1) * w * 4 + w * 4) as usize];
+        assert_eq!(br[3], 0, "slanted topbar bottom-right must stay transparent");
     }
 
     #[test]
@@ -1646,16 +1732,18 @@ mod tests {
     #[test]
     fn taskbar_paints_and_hits_start_windows_and_tray() {
         let style = crate::recipe::load("phantom").expect("phantom recipe");
-        let (w, h) = (1280u32, 52u32);
+        let (w, h) = (1280u32, 54u32);
         let mut buf = vec![0u8; (w * h * 4) as usize];
         let wins = [
             TaskbarWindow {
                 title: "RiceField",
+                app_id: "ricefield",
                 active: true,
                 minimized: false,
             },
             TaskbarWindow {
                 title: "Taskotto",
+                app_id: "taskotto",
                 active: false,
                 minimized: false,
             },
@@ -1675,8 +1763,10 @@ mod tests {
             false,
         );
         assert_eq!(hit_taskbar((w, h), wins.len(), (40.0, 26.0)), Some(TaskbarHit::StartMenu));
-        assert_eq!(hit_taskbar((w, h), wins.len(), (240.0, 26.0)), Some(TaskbarHit::Window(0)));
-        assert_eq!(hit_taskbar((w, h), wins.len(), (460.0, 26.0)), Some(TaskbarHit::Window(1)));
+        let (w0x, _, w0w, _) = taskbar_window_rect(0, wins.len(), (w, h));
+        let (w1x, _, w1w, _) = taskbar_window_rect(1, wins.len(), (w, h));
+        assert_eq!(hit_taskbar((w, h), wins.len(), ((w0x + w0w * 0.5) as f64, 26.0)), Some(TaskbarHit::Window(0)));
+        assert_eq!(hit_taskbar((w, h), wins.len(), ((w1x + w1w * 0.5) as f64, 26.0)), Some(TaskbarHit::Window(1)));
         assert_eq!(
             hit_taskbar((w, h), wins.len(), (w as f64 - 80.0, 26.0)),
             Some(TaskbarHit::ControlCenter)
@@ -1686,16 +1776,21 @@ mod tests {
     #[test]
     fn topbar_hud_paints_and_hits_all_five_tabs() {
         let style = crate::recipe::load("phantom").expect("phantom recipe");
-        let (w, h) = (1280u32, 48u32);
+        let (w, h) = (1280u32, 68u32);
         let mut buf = vec![0u8; (w * h * 4) as usize];
-        paint_topbar_hud(&mut buf, (w, h), &style, "12/20", "17:30", Some(TopbarTab::Files));
+        paint_topbar_hud(&mut buf, (w, h), &style, "12/20 [SUN]", "17:30", Some(TopbarTab::Files));
         for (i, (tab, _)) in TOPBAR_TABS.iter().enumerate() {
-            let (tx, _ty, tw, _th) = topbar_tab_rect(i, h);
+            let (tx, _ty, tw, _th) = topbar_tab_rect(i, (w, h));
             assert_eq!(
                 hit_topbar_tab((w, h), ((tx + tw * 0.5) as f64, 24.0)),
                 Some(*tab)
             );
         }
+        let (rx, _, rw, _) = topbar_cc_rect((w, h));
+        assert_eq!(
+            hit_topbar_tab((w, h), ((rx + rw * 0.5) as f64, 20.0)),
+            Some(TopbarTab::ControlCenter)
+        );
     }
 
     #[test]
@@ -1713,16 +1808,19 @@ mod tests {
             &apps,
             Some(StartHit::App(0)),
         );
+        let (cx, cy, cw, ch) = start_cat_rect(0);
         assert_eq!(
-            hit_start_menu((START_W, START_H), apps.len(), (80.0, 82.0)),
+            hit_start_menu((START_W, START_H), apps.len(), ((cx + cw * 0.5) as f64, (cy + ch * 0.5) as f64)),
             Some(StartHit::Category(StartCategory::Favorites))
         );
+        let (sx, sy, sw, sh) = start_search_rect();
         assert_eq!(
-            hit_start_menu((START_W, START_H), apps.len(), (280.0, 82.0)),
+            hit_start_menu((START_W, START_H), apps.len(), ((sx + sw * 0.5) as f64, (sy + sh * 0.5) as f64)),
             Some(StartHit::SearchBox)
         );
+        let (ax, ay, aw, ah) = start_app_rect(0);
         assert_eq!(
-            hit_start_menu((START_W, START_H), apps.len(), (280.0, 126.0)),
+            hit_start_menu((START_W, START_H), apps.len(), ((ax + aw * 0.5) as f64, (ay + ah * 0.5) as f64)),
             Some(StartHit::App(0))
         );
         let (px, py, pw, ph) = start_power_rect(2);
@@ -1749,8 +1847,9 @@ mod tests {
             },
             Some(CcHit::Tile(CcTile::Wifi)),
         );
+        let (tx, ty, tw, th) = cc_tile_rect(0);
         assert_eq!(
-            hit_control_center((CC_W, CC_H), true, (80.0, 76.0)),
+            hit_control_center((CC_W, CC_H), true, ((tx + tw * 0.5) as f64, (ty + th * 0.5) as f64)),
             Some(CcHit::Tile(CcTile::Wifi))
         );
         let vr = cc_slider_rect(0);

@@ -96,8 +96,8 @@
     {
       "id": "topbar",
       "edge": "top",
-      "height": 48,
-      "exclusive_zone": 48,
+      "height": 68,
+      "exclusive_zone": 44,
       "outputs": "all",
       "layout": {
         "start": [
@@ -107,35 +107,14 @@
           }
         ],
         "center": [],
-        "end": [
-          {
-            "type": "component",
-            "ref": "bluetooth-indicator"
-          },
-          {
-            "type": "component",
-            "ref": "network-indicator"
-          },
-          {
-            "type": "component",
-            "ref": "volume-indicator"
-          },
-          {
-            "type": "widget",
-            "id": "battery"
-          },
-          {
-            "type": "widget",
-            "id": "clock"
-          }
-        ]
+        "end": []
       }
     },
     {
       "id": "dock",
       "edge": "bottom",
-      "height": 52,
-      "exclusive_zone": 52,
+      "height": 54,
+      "exclusive_zone": 54,
       "outputs": "primary",
       "layout": {
         "start": [],

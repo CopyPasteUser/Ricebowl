@@ -39,7 +39,7 @@ def parser() -> argparse.ArgumentParser:
     de.add_argument("--event", metavar="NAME",
                     help="de sound: play this system sound (login, logout, error, notification, "
                          "empty-trash, device-in, device-out) if the running rice has sounds on")
-    de.add_argument("--look", choices=("meridian", "luna", "win10"),
+    de.add_argument("--look", choices=("meridian", "luna", "win10", "phantom"),
                     help="de sound: the rice whose sound set to use (default: the running rice)")
     de.add_argument("--cwd", metavar="DIR",
                     help="de terminal: start in this directory")

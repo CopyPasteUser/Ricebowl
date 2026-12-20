@@ -140,6 +140,34 @@ def _app_icons() -> dict[str, str]:
             f'<line x1="27" y1="32" x2="44" y2="32" stroke="{CRIMSON_HI}" stroke-width="3.8"/>',
             tilt=3.0,
         ),
+        "multimedia-player": _sticker_svg(
+            f'<polygon points="23,19 46,32 23,45" fill="{CRIMSON_HI}" stroke="{WHITE}" stroke-width="2.4" stroke-linejoin="round"/>'
+            f'<rect x="19" y="19" width="3" height="26" fill="{WHITE}"/>',
+            tilt=-3.5,
+        ),
+        "code": _sticker_svg(
+            f'<polyline points="26,23 17,32 26,41" fill="none" stroke="{WHITE}" stroke-width="3.4" stroke-linecap="square"/>'
+            f'<polyline points="38,23 47,32 38,41" fill="none" stroke="{WHITE}" stroke-width="3.4" stroke-linecap="square"/>'
+            f'<line x1="35" y1="20" x2="29" y2="44" stroke="{CRIMSON_HI}" stroke-width="3.4"/>',
+            tilt=3.0,
+        ),
+        "internet-chat": _sticker_svg(
+            f'<polygon points="17,20 47,20 45,38 29,38 21,46 23,38 17,38" fill="{WHITE}" stroke="{INK}" stroke-width="2" stroke-linejoin="round"/>'
+            f'<rect x="23" y="26" width="18" height="3" fill="{CRIMSON}"/>'
+            f'<rect x="23" y="32" width="12" height="3" fill="{INK}"/>',
+            tilt=-3.0,
+        ),
+        "internet-mail": _sticker_svg(
+            f'<rect x="17" y="22" width="30" height="22" fill="{WHITE}" stroke="{INK}" stroke-width="2"/>'
+            f'<polyline points="17,22 32,35 47,22" fill="none" stroke="{CRIMSON}" stroke-width="3.4" stroke-linejoin="round"/>',
+            tilt=2.5,
+        ),
+        "package-x-generic": _sticker_svg(
+            f'<polygon points="32,17 47,25 47,41 32,49 17,41 17,25" fill="{WHITE}" stroke="{INK}" stroke-width="2" stroke-linejoin="round"/>'
+            f'<polygon points="32,17 47,25 32,33 17,25" fill="{CRIMSON}"/>'
+            f'<line x1="32" y1="33" x2="32" y2="49" stroke="{INK}" stroke-width="2.4"/>',
+            tilt=-2.5,
+        ),
     }
 
 
@@ -398,15 +426,37 @@ def main() -> int:
     (THEME_DIR / "gtk-4.0").mkdir(parents=True, exist_ok=True)
 
     apps = _app_icons()
-    # Alias Riceware app names to their corresponding original Phantom stickers.
+    # Alias Riceware & common freedesktop app names to original Phantom stickers.
     aliases = {
         "ricefield": "files",
+        "system-file-manager": "files",
         "ricepaper": "text-editor",
         "riceview": "image-viewer",
         "ricecalc": "calculator",
+        "accessories-calculator": "calculator",
         "ricebale": "archive-manager",
         "ricesack": "disk-usage",
         "taskotto": "system-monitor",
+        "utilities-system-monitor": "system-monitor",
+        "utilities-terminal": "terminal",
+        "foot": "terminal",
+        "kitty": "terminal",
+        "alacritty": "terminal",
+        "firefox": "web-browser",
+        "chromium": "web-browser",
+        "google-chrome": "web-browser",
+        "preferences-system": "settings",
+        "ricebowl-settings": "settings",
+        "vlc": "multimedia-player",
+        "discord": "internet-chat",
+        "gimp": "image-viewer",
+        "steam": "applications",
+        "application-x-executable": "applications",
+        "text-x-generic": "text-editor",
+        "image-x-generic": "image-viewer",
+        "audio-x-generic": "multimedia-player",
+        "video-x-generic": "multimedia-player",
+        "user-desktop": "files",
     }
     for name, svg in apps.items():
         (apps_dir / f"{name}.svg").write_text(svg, encoding="utf-8")

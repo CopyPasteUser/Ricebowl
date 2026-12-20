@@ -1,0 +1,35 @@
+"""Tests for Phantom Noir-Comic keybinds, window chrome, and ricefetch."""
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from ricebowl.de import recipes, ricefetch, terminal_skins, window_chrome
+
+
+def _cmd(kb: ET.Element) -> str:
+    action = kb.find("action")
+    assert action is not None
+    return (action.get("command") or action.findtext("command") or "").strip()
+
+
+def test_patch_labwc_rc_installs_phantom_keybinds_and_replaces_base():
+    base_rc = (Path(__file__).resolve().parents[1] / "ricebowl/de/resources/labwc/rc.xml").read_text(
+        encoding="utf-8"
+    )
+    recipe = recipes.parse((Path(__file__).resolve().parents[1] / "examples/wayland/phantom.json").read_bytes())
+    patched = window_chrome.labwc_rc(base_rc, recipe)
+    root = ET.fromstring(patched)
+    by_key = {kb.get("key"): kb for kb in root.findall("./keyboard/keybind")}
+
+    assert "start-menu" in _cmd(by_key["Super_L"])
+    assert by_key["Super_L"].get("onRelease") == "yes"
+    assert _cmd(by_key["W-space"]) == "riceplate-native --desktop-command start-menu"
+    assert _cmd(by_key["W-a"]) == "riceplate-native --desktop-command control-center"
+    assert _cmd(by_key["W-e"]) == "riceplate-native --desktop-command finder"
+    assert _cmd(by_key["W-Return"]).endswith("de terminal --look phantom")
+    assert _cmd(by_key["Print"]).endswith("de screenshot --shot-ui")
+
+
+def test_phantom_ricefetch_and_prompt():
+    out = ricefetch.render("phantom", color=False)
+    assert "Phantom" in out
+    assert "PHANTOM" in terminal_skins.prompt_snippet("phantom")
