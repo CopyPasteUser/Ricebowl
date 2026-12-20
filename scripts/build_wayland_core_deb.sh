@@ -39,7 +39,7 @@ mkdir -p -- "$stage" "$snapshot"
 git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/core-control packaging/wayland/ricebowl-wayland-app \
     packaging/wayland/ricebowl-wayland-command \
-    packaging/wayland/ricebowl-fingerprint-pam packaging/wayland/ricebowl-plymouth \
+    packaging/wayland/ricebowl-fingerprint-pam packaging/wayland/ricebowl-plymouth packaging/wayland/ricebowl-bluetooth-default \
     packaging/wayland/ricebowl-settings.desktop \
     launcher.py macrice assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth \
@@ -72,6 +72,8 @@ install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-fingerprint-pam" \
     "$stage/usr/lib/ricebowl-wayland/bin/ricebowl-fingerprint-pam"
 install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-plymouth" \
     "$stage/usr/lib/ricebowl-wayland/bin/ricebowl-plymouth"
+install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-bluetooth-default" \
+    "$stage/usr/lib/ricebowl-wayland/bin/ricebowl-bluetooth-default"
 install -D -m 0644 "$snapshot/packaging/wayland/ricebowl-settings.desktop" \
     "$stage/usr/share/applications/ricebowl-settings.desktop"
 install -D -m 0644 "$snapshot/assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg" \

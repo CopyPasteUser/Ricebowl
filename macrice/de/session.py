@@ -1682,7 +1682,7 @@ def shell(
             if env.get("RICEBOWL_DE_NESTED") == "0":
                 from . import rice_sounds, window_chrome as _chrome
                 if _chrome.uses_luna_theme(load(selected or "classic")):
-                    rice_sounds.play("login", "luna", which=which)
+                    rice_sounds.play("login", "luna", which=which, wait_audio=True)
 
             # Orca is optional, opt-in and only supervised inside a full RiceBowl
             # session. Do not start another reader in a nested XFCE preview.

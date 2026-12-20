@@ -1,0 +1,48 @@
+#!/bin/sh
+# Opt-in: make Bluetooth start powered OFF at boot (BlueZ AutoEnable=false).
+# RiceBowl itself never powers the adapter on by itself; only the user's own toggle does.
+#
+#   ricebowl-bluetooth-default status
+#   sudo ricebowl-bluetooth-default off [--dry-run]       set AutoEnable=false (backs up first)
+#   sudo ricebowl-bluetooth-default restore [--dry-run]   put back the original main.conf
+#
+# Backup: main.conf.ricebowl-bak next to the config (written once, never overwritten).
+# RICEBOWL_BLUETOOTH_CONF overrides the path (tests).
+set -eu
+CONF=${RICEBOWL_BLUETOOTH_CONF:-/etc/bluetooth/main.conf}
+BAK="$CONF.ricebowl-bak"
+DRY=0
+action=${1:-status}
+shift || true
+for arg in "$@"; do
+    case "$arg" in --dry-run) DRY=1 ;; *) echo "Usage: $0 status|off|restore [--dry-run]" >&2; exit 2 ;; esac
+done
+run() { if [ "$DRY" -eq 1 ]; then echo "would run: $*"; else "$@"; fi; }
+value() { sed -n 's/^[[:space:]]*AutoEnable[[:space:]]*=[[:space:]]*\([A-Za-z]*\).*/\1/p' "$CONF" | tail -n 1; }
+
+case "$action" in
+status)
+    v=$(value)
+    echo "AutoEnable=${v:-unset (BlueZ default: true)}"
+    [ "$v" = false ] && echo "Bluetooth boots OFF" || echo "Bluetooth boots ON" ;;
+off)
+    [ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || { echo "Run with sudo." >&2; exit 1; }
+    [ -f "$CONF" ] || { echo "$CONF not found." >&2; exit 1; }
+    [ -f "$BAK" ] || run cp -p "$CONF" "$BAK"
+    tmp="$CONF.ricebowl-new"
+    if grep -Eq '^[[:space:]]*AutoEnable[[:space:]]*=' "$CONF"; then
+        sed -E 's/^[[:space:]]*AutoEnable[[:space:]]*=.*/AutoEnable=false/' "$CONF" > "$tmp"
+    elif grep -Eq '^\[Policy\]' "$CONF"; then
+        sed -E 's/^\[Policy\][[:space:]]*$/[Policy]\nAutoEnable=false/' "$CONF" > "$tmp"
+    else
+        { cat "$CONF"; printf '\n[Policy]\nAutoEnable=false\n'; } > "$tmp"
+    fi
+    if [ "$DRY" -eq 1 ]; then rm -f "$tmp"; echo "would set AutoEnable=false in $CONF"
+    else chmod --reference="$CONF" "$tmp"; mv "$tmp" "$CONF"; echo "AutoEnable=false set; takes effect at next boot. Undo: sudo $0 restore"; fi ;;
+restore)
+    [ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || { echo "Run with sudo." >&2; exit 1; }
+    [ -f "$BAK" ] || { echo "No backup ($BAK); nothing to restore." >&2; exit 1; }
+    run cp -p "$BAK" "$CONF"
+    [ "$DRY" -eq 1 ] || echo "Restored $CONF from backup." ;;
+*) echo "Usage: $0 status|off|restore [--dry-run]" >&2; exit 2 ;;
+esac

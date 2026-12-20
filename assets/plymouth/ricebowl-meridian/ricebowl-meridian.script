@@ -41,12 +41,24 @@ fill_image = Image("fill.png");
 fill_sprite = Sprite();
 fill_sprite.SetPosition(bar_x, bar_y, 11);
 
-fun boot_progress(duration, progress) {
-    width = Math.Int(fill_image.GetWidth() * progress);
+# Progress is strictly monotonic: the bar shows max(everything seen so far). Plymouth
+# reports time-based progress that can restart from a low value when the initramfs
+# daemon hands over to the main system; the bar must never shrink because of that.
+shown_progress = 0;
+fun draw_progress() {
+    if (shown_progress > 1) shown_progress = 1;
+    width = Math.Int(fill_image.GetWidth() * shown_progress);
     if (width < 6) width = 6;
     if (width > fill_image.GetWidth()) width = fill_image.GetWidth();
     fill_sprite.SetImage(fill_image.Scale(width, fill_image.GetHeight()));
 }
+fun boot_progress(duration, progress) {
+    if (progress > shown_progress) {
+        shown_progress = progress;
+        draw_progress();
+    }
+}
+draw_progress();
 Plymouth.SetBootProgressFunction(boot_progress);
 
 # Passphrase prompt (encrypted disks): label plus one bullet per typed character.
@@ -94,3 +106,12 @@ fun hide_message(text) {
 }
 Plymouth.SetDisplayMessageFunction(display_message);
 Plymouth.SetHideMessageFunction(hide_message);
+
+# Hand-off to the display manager: keep the mark and a full bar on screen until
+# plymouthd actually quits; never hide or reset anything at this point.
+fun quit_splash() {
+    shown_progress = 1;
+    draw_progress();
+    logo_sprite.SetOpacity(1);
+}
+Plymouth.SetQuitFunction(quit_splash);

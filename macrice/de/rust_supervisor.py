@@ -598,7 +598,7 @@ def plan_and_handover(
     wp, wp_mode = wallpaper_prefs.for_recipe(recipe, env)
     if recipe.recipe_id in ("meridian", "win10"):
         from . import rice_sounds
-        rice_sounds.play("login", recipe.recipe_id)
+        rice_sounds.play("login", recipe.recipe_id, wait_audio=True)
     wp_spec = None
     wp_argv = wallpaper_command(which, wp, wp_mode, env) if wp.is_file() else None
     if wp_argv:
