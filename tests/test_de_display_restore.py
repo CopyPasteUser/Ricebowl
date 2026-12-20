@@ -264,7 +264,7 @@ class DisplayRestoreTests(unittest.TestCase):
             begin.assert_not_called()
 
     def test_disabled_autotrial_keeps_the_settings_module_out_of_the_supervisor(self):
-        # Importing macrice.de.settings costs the resident supervisor ~17 MiB.
+        # Importing ricebowl.de.settings costs the resident supervisor ~17 MiB.
         import subprocess
         import sys
         probe = ("import sys; from unittest import mock; "

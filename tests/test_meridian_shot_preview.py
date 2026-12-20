@@ -46,7 +46,7 @@ class ShotPreviewTests(unittest.TestCase):
                 )
             with mock.patch.object(Path, "is_file", return_value=False):
                 argv = shot_preview._preview_argv(picture)
-                self.assertEqual(argv[-4:], ["-m", "macrice", "de", "screenshot-preview", "--share-path", str(picture)][-4:])
+                self.assertEqual(argv[-4:], ["-m", "ricebowl", "de", "screenshot-preview", "--share-path", str(picture)][-4:])
                 self.assertIn("-m", argv)
 
     def test_show_refuses_a_missing_file(self):
