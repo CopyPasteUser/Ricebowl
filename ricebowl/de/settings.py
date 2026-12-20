@@ -458,8 +458,9 @@ LUNA_CSS = b"""
 
 RICE_NAMES = {"classic": "Classic", "chrome": "Chrome", "xp-luna-columns": "Luna", "win10": "Cobalt"}
 RICE_NAMES["meridian"] = "Meridian"
+RICE_NAMES["phantom"] = "Phantom"
 # Released rices, in menu order, by their shown names (Phase 2U scope).
-_RELEASED_NAMES = ("Meridian", "Luna", "Cobalt")
+_RELEASED_NAMES = ("Meridian", "Luna", "Cobalt", "Phantom")
 RELEASED_RICES = tuple(
     token for name in _RELEASED_NAMES for token, label in RICE_NAMES.items() if label == name
 )

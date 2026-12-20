@@ -336,7 +336,52 @@ def cobalt() -> dict[str, list[float]]:
     return out
 
 
-SETS = {"meridian": meridian, "luna": luna, "cobalt": cobalt}
+def phantom() -> dict[str, list[float]]:
+    """Punchy acid-jazz brass/epiano stabs & crisp vinyl-snap ticks (F minor / Dorian)."""
+    out = {}
+
+    def stab(length, steps, decay=5.5, gain=0.52):
+        buf = blank(length)
+        for at, name, g in steps:
+            wave_tone(buf, at, hz(name), length - at, decay, gain * g * 0.48,
+                      harmonics=6, rolloff=1.25, attack=0.002)
+            note(buf, at, hz(name), length - at, decay * 0.8, gain * g * 0.55,
+                 PLUCK, attack=0.002, detune=0.003)
+        return echo(buf, ((0.065, 0.14),))
+
+    # Crisp Fm9 ascending stab fanfare
+    out["login"] = stab(1.6, [(0.0, "F4", 0.75), (0.11, "Ab4", 0.8), (0.22, "C5", 0.85),
+                              (0.35, "Eb5", 0.9), (0.48, "G5", 1.0)], decay=3.6)
+    out["logout"] = stab(1.3, [(0.0, "G5", 0.85), (0.12, "Eb5", 0.8), (0.24, "C5", 0.85),
+                               (0.36, "F4", 1.0)], decay=4.2)
+    # Sharp low brass dissonance
+    buf = blank(0.7)
+    wave_tone(buf, 0.0, hz("F2"), 0.18, 12.0, 0.65, harmonics=8, rolloff=1.1, attack=0.002)
+    wave_tone(buf, 0.0, hz("B2"), 0.18, 13.0, 0.45, harmonics=6, rolloff=1.2, attack=0.002)
+    wave_tone(buf, 0.18, hz("E2"), 0.28, 9.5, 0.65, harmonics=8, rolloff=1.1, attack=0.002)
+    out["error"] = buf
+    # Snappy comic chime
+    out["notification"] = stab(0.72, [(0.0, "C5", 0.85), (0.08, "F5", 0.9), (0.16, "Ab5", 1.0)],
+                               decay=7.5)
+    # Crisp swoosh + snappy rimshot pop
+    buf = blank(0.75)
+    noise(buf, 0.0, 0.24, 9.5, 0.48, 0.42, 71, sweep=0.45)
+    fm_pluck(buf, 0.16, hz("F3"), 0.4, 15.0, 0.72, ratio=3.0, index=2.4, bend=0.25)
+    out["empty-trash"] = buf
+    out["device-in"] = stab(0.6, [(0.0, "F4", 0.85), (0.08, "C5", 1.0)], decay=9.0)
+    out["device-out"] = stab(0.6, [(0.0, "C5", 0.85), (0.08, "F4", 1.0)], decay=9.0)
+    buf = blank(0.32)
+    noise(buf, 0.0, 0.03, 95.0, 0.68, 0.45, 81)
+    fm_pluck(buf, 0.015, hz("F5"), 0.22, 18.0, 0.4, ratio=2.0, index=2.0)
+    out["screenshot"] = buf
+    buf = blank(0.14)
+    fm_pluck(buf, 0.0, hz("C6"), 0.09, 55.0, 0.85, ratio=3.0, index=2.0, bend=0.1)
+    out["volume"] = buf
+    out["alert"] = stab(0.55, [(0.0, "Ab4", 0.9), (0.08, "F4", 0.85)], decay=8.5)
+    return out
+
+
+SETS = {"meridian": meridian, "luna": luna, "cobalt": cobalt, "phantom": phantom}
 
 
 def write_wav(path: Path, samples: list[float]) -> None:

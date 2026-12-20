@@ -45,6 +45,7 @@ pub enum LockRecipe {
     Meridian,
     XpLuna,
     Win10,
+    Phantom,
     Neutral,
 }
 
@@ -54,6 +55,7 @@ impl LockRecipe {
             "xp-luna" | crate::recipe::LEGACY_LUNA_RECIPE_ID | "luna" => Self::XpLuna,
             "meridian" => Self::Meridian,
             "win10" | "ten" => Self::Win10,
+            "phantom" => Self::Phantom,
             _ => Self::Neutral,
         }
     }
@@ -681,6 +683,18 @@ fn render_background(recipe: LockRecipe, w: u32, h: u32, wallpaper: Option<&Path
             let accent = crate::win10_taskbar::Win10Prefs::load_default().accent_argb();
             if h > 3 {
                 fill_rect(&mut buf, w, h, 0, h - 3, w, 3, accent);
+            }
+        }
+        LockRecipe::Phantom => {
+            fill_vertical_gradient(&mut buf, w, h, (0x0a, 0x0a, 0x0c), (0x24, 0x05, 0x0a));
+            // Bold diagonal crimson slash across the lockscreen backdrop
+            for y in 0..h {
+                let x_start = ((w as u64 * 25 / 100) as i64 - (y as i64 * 14 / 100)).max(0) as u32;
+                let x_end = ((w as u64 * 78 / 100) as i64 - (y as i64 * 14 / 100)).max(0) as u32;
+                if x_end > x_start {
+                    fill_rect(&mut buf, w, h, x_start, y, x_end - x_start, 1, 0xff9b_0612);
+                    fill_rect(&mut buf, w, h, x_start, y, 6.min(w.saturating_sub(x_start)), 1, 0xffff_ffff);
+                }
             }
         }
         LockRecipe::Neutral => {

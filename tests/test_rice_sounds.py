@@ -44,7 +44,7 @@ class SoundFilesTests(unittest.TestCase):
     def test_sets_are_distinct(self):
         blobs = {look: b"".join(rs.sound_path(look, e).read_bytes() for e in rs.EVENTS)
                  for look in rs.LOOKS}
-        self.assertEqual(len(set(blobs.values())), 3)
+        self.assertEqual(len(set(blobs.values())), len(rs.LOOKS))
 
     def test_aliases_and_unknown_events(self):
         self.assertEqual(rs.canonical("startup"), "login")

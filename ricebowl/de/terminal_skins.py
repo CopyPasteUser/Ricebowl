@@ -20,7 +20,7 @@ import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-LOOKS = ("win10", "luna", "meridian")
+LOOKS = ("win10", "luna", "meridian", "phantom")
 SKINNED_TERMINALS = ("foot", "kitty", "alacritty")
 SETTINGS_VERSION = 1
 MAX_BYTES = 4096
@@ -45,6 +45,10 @@ _LIGHT = ("000000", "C0392B", "1E8A3C", "9A7B00", "2B5FD9", "A63BB8", "17808F", 
 _DARK_PRO = ("1E1E1E", "FF5F57", "5FD068", "E5C07B", "5EA2FF", "D38AEA", "4FC1D4", "C7C7C7",
              "6E6E6E", "FF7B72", "7EE787", "F2CC60", "79B8FF", "E2A8F5", "76E3EA", "FFFFFF")
 
+# Phantom: Noir-Comic crimson, obsidian & crisp white.
+_PHANTOM = ("0A0A0C", "D90416", "39D353", "E5A93C", "4A9EFF", "FF3B5C", "5AD2E6", "F5F5F5",
+            "5A5A64", "FF2E40", "5AF070", "FFD166", "75B8FF", "FF6B85", "8CE8F5", "FFFFFF")
+
 SKINS: dict[str, dict] = {
     "win10": {"bg": "0C0C0C", "fg": "CCCCCC", "palette": _CAMPBELL, "cursor": "block",
               "blink": True, "fonts": ("Cascadia Mono", "DejaVu Sans Mono"), "size": (11, 11),
@@ -55,6 +59,9 @@ SKINS: dict[str, dict] = {
     "meridian": {"bg": "1E1E1E", "fg": "EDEDED", "palette": _DARK_PRO, "cursor": "block",
                  "blink": False, "fonts": ("SF Mono", "DejaVu Sans Mono"), "size": (12, 12),
                  "home": None, "alpha": "0.94", "pad": "12x10", "cursor_color": "A0A0A0 1E1E1E"},
+    "phantom": {"bg": "0A0A0C", "fg": "F5F5F5", "palette": _PHANTOM, "cursor": "block",
+                "blink": True, "fonts": ("JetBrains Mono", "DejaVu Sans Mono"), "size": (11, 11),
+                "home": None, "alpha": "0.95", "pad": "10x8", "cursor_color": "D90416 0A0A0C"},
 }
 
 
@@ -291,6 +298,7 @@ BANNERS = {
         "luna": (f"RiceBowl Luna [Version 5.1 · Linux {_KERNEL}]",
                  "(C) Copyright RiceBowl.", ""),
         "meridian": ('Last login: $(LC_TIME=C date "+%a %b %e %H:%M:%S") on ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
+        "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Session active.", ""),
     },
     "de": {
         "win10": (f"RiceBowl Cobalt [Version 10.0 · Linux {_KERNEL}]",
@@ -299,6 +307,7 @@ BANNERS = {
                  "(C) Copyright RiceBowl.", ""),
         "meridian": ('Letzte Anmeldung: $(LC_TIME=de_DE.UTF-8 date "+%a %e. %b %H:%M:%S") '
                      'auf ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
+        "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Sitzung aktiv.", ""),
     },
 }
 

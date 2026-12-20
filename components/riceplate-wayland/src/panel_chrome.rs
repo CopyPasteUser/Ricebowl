@@ -124,6 +124,24 @@ pub fn background(
         return;
     }
 
+    if style.composition.as_ref().is_some_and(|c| c.widget_style == crate::recipe::WidgetStyle::Comic) {
+        // Noir-Comic bar: deep ink background, 2px crimson accent edge, slanted crimson slashes.
+        for pixel in canvas.chunks_exact_mut(4) {
+            pixel.copy_from_slice(&0xff0a_0a0cu32.to_le_bytes());
+        }
+        let edge_y = if style.top { height.saturating_sub(2) } else { 0 };
+        fill_rect(canvas, width, height, 0, edge_y, width, 2.min(height), 0xffd9_0416);
+        for offset in [0u32, 16, 32] {
+            for y in 0..height {
+                let x = offset + (height.saturating_sub(y)) / 3;
+                if x < width {
+                    fill_rect(canvas, width, height, x, y, 6.min(width - x), 1, 0xffd9_0416);
+                }
+            }
+        }
+        return;
+    }
+
     if style.launcher.is_none() {
         // Preserve historical flat-panel output, including all existing rices.
         for pixel in canvas.chunks_exact_mut(4) {
@@ -574,6 +592,26 @@ pub fn task_button(
     active: bool,
     style: &PanelStyle,
 ) {
+    if style.composition.as_ref().is_some_and(|c| c.widget_style == crate::recipe::WidgetStyle::Comic) {
+        let w = span.saturating_sub(4);
+        if w > 4 && height > 6 {
+            let border = if active { 0xffff_ffff } else { 0xff5a_5a64 };
+            let fill = if active { 0xffd9_0416 } else { 0xff1e_1e24 };
+            fill_rect(canvas, width, height, x + 2, 4, w, height.saturating_sub(8), border);
+            fill_rect(
+                canvas,
+                width,
+                height,
+                x + 3,
+                5,
+                w.saturating_sub(2),
+                height.saturating_sub(10),
+                fill,
+            );
+        }
+        return;
+    }
+
     if style.launcher.is_none() {
         if active {
             fill_rounded_rect(

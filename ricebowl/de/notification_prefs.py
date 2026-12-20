@@ -212,7 +212,7 @@ def render(values: Mapping) -> str:
 
 _ON_NOTIFY_OK = (
     re.compile(r"exec /[A-Za-z0-9._/+-]+ /[A-Za-z0-9._/+-]+\.wav"),
-    re.compile(r"exec /[A-Za-z0-9._/+-]+ de sound --event notification(?: --look (?:luna|meridian|win10))?"),
+    re.compile(r"exec /[A-Za-z0-9._/+-]+ de sound --event notification(?: --look (?:luna|meridian|win10|phantom))?"),
 )
 
 

@@ -32,7 +32,7 @@ EVENTS = ("login", "logout", "error", "notification", "empty-trash", "device-in"
 ALIASES = {"startup": "login", "logoff": "logout", "log-off": "logout", "notify": "notification",
            "trash": "empty-trash", "recycle": "empty-trash"}
 # look id -> sound set directory under assets/sounds
-LOOKS = {"meridian": "meridian", "luna": "luna", "win10": "cobalt"}
+LOOKS = {"meridian": "meridian", "luna": "luna", "win10": "cobalt", "phantom": "phantom"}
 PLAYERS = ("pw-play", "paplay")
 DEFAULT_VOLUME = 50
 _FILE = "rice-sounds.json"

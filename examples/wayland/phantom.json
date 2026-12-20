@@ -1,0 +1,322 @@
+{
+  "schema_version": 14,
+  "id": "phantom",
+  "name": "Phantom (Noir Comic)",
+  "shell": {
+    "profile": "generic",
+    "features": [
+      "typography.proportional_ui"
+    ]
+  },
+  "theme": {
+    "mode": "dark",
+    "accent": "#d90416",
+    "light": {
+      "bar_background": "#0a0a0c",
+      "bar_foreground": "#ffffff",
+      "bar_border": "#d90416",
+      "dock_background": "#0a0a0c",
+      "dock_border": "#d90416",
+      "surface": "#f5f5f5",
+      "surface_foreground": "#0a0a0c",
+      "surface_muted": "#4a4a52",
+      "surface_border": "#0a0a0c",
+      "hover": "#e0e0e4",
+      "focus": "#d90416",
+      "disabled": "#8a8a92",
+      "wallpaper": "phantom-crimson"
+    },
+    "dark": {
+      "bar_background": "#0a0a0c",
+      "bar_foreground": "#ffffff",
+      "bar_border": "#d90416",
+      "dock_background": "#121216",
+      "dock_border": "#d90416",
+      "surface": "#121216",
+      "surface_foreground": "#ffffff",
+      "surface_muted": "#b8b8c0",
+      "surface_border": "#d90416",
+      "hover": "#2a2a30",
+      "focus": "#d90416",
+      "disabled": "#5a5a64",
+      "wallpaper": "phantom-crimson"
+    },
+    "radii": {
+      "bar": 0,
+      "dock": 0,
+      "tile": 0,
+      "card": 0,
+      "control": 0,
+      "window": 0
+    },
+    "metrics": {
+      "menubar_height": 34,
+      "dock_tile_size": 42,
+      "dock_tile_min": 32,
+      "dock_tile_max": 48,
+      "dock_padding": 0,
+      "dock_spacing": 2,
+      "menubar_item_spacing": 8
+    },
+    "typography": {
+      "family": "Inter",
+      "weights": {
+        "regular": 400,
+        "medium": 500,
+        "semibold": 600,
+        "bold": 700
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "network-indicator",
+      "role": "status",
+      "binding": "network",
+      "label": "Network"
+    },
+    {
+      "id": "volume-indicator",
+      "role": "status",
+      "binding": "audio",
+      "label": "Volume"
+    },
+    {
+      "id": "bluetooth-indicator",
+      "role": "status",
+      "binding": "bluetooth",
+      "label": "Bluetooth"
+    }
+  ],
+  "bars": [
+    {
+      "id": "topbar",
+      "edge": "top",
+      "height": 32,
+      "exclusive_zone": 32,
+      "outputs": "all",
+      "layout": {
+        "start": [
+          {
+            "type": "widget",
+            "id": "launcher"
+          }
+        ],
+        "center": [],
+        "end": [
+          {
+            "type": "component",
+            "ref": "bluetooth-indicator"
+          },
+          {
+            "type": "component",
+            "ref": "network-indicator"
+          },
+          {
+            "type": "component",
+            "ref": "volume-indicator"
+          },
+          {
+            "type": "widget",
+            "id": "battery"
+          },
+          {
+            "type": "widget",
+            "id": "clock"
+          }
+        ]
+      }
+    },
+    {
+      "id": "taskbar",
+      "edge": "bottom",
+      "height": 42,
+      "exclusive_zone": 42,
+      "outputs": "all",
+      "layout": {
+        "start": [
+          {
+            "type": "widget",
+            "id": "tasks"
+          }
+        ],
+        "center": [],
+        "end": [
+          {
+            "type": "widget",
+            "id": "tray"
+          }
+        ]
+      }
+    }
+  ],
+  "panel": {
+    "position": "bottom",
+    "height": 42,
+    "metrics": {
+      "launcher_width": 84,
+      "task_width": 164,
+      "clock_width": 88
+    },
+    "layout": {
+      "start": [
+        {
+          "type": "widget",
+          "id": "launcher"
+        },
+        {
+          "type": "widget",
+          "id": "tasks"
+        }
+      ],
+      "center": [],
+      "end": [
+        {
+          "type": "component",
+          "ref": "network-indicator"
+        },
+        {
+          "type": "component",
+          "ref": "volume-indicator"
+        },
+        {
+          "type": "widget",
+          "id": "battery"
+        },
+        {
+          "type": "widget",
+          "id": "clock"
+        }
+      ]
+    }
+  },
+  "colors": {
+    "background": "#0a0a0c",
+    "foreground": "#ffffff",
+    "active": "#d90416"
+  },
+  "menu": {
+    "title": "APPS",
+    "groups": [
+      {
+        "title": "FAVORITES",
+        "actions": [
+          "applications",
+          "documents",
+          "terminal",
+          "settings"
+        ]
+      },
+      {
+        "title": "SESSION",
+        "actions": [
+          "lock",
+          "logout"
+        ]
+      }
+    ]
+  },
+  "desktop": {
+    "wallpaper": "phantom-crimson",
+    "icons": [
+      {
+        "label": "Files",
+        "action": "documents",
+        "x": 24,
+        "y": 80
+      },
+      {
+        "label": "Computer",
+        "action": "computer",
+        "x": 24,
+        "y": 184
+      },
+      {
+        "label": "Browser",
+        "action": "internet",
+        "x": 24,
+        "y": 288
+      },
+      {
+        "label": "Terminal",
+        "action": "terminal",
+        "x": 24,
+        "y": 392
+      },
+      {
+        "label": "Trash",
+        "action": "trash",
+        "x": 24,
+        "y": 496
+      }
+    ]
+  },
+  "tokens": {
+    "label_padding": 6,
+    "task_radius": 0
+  },
+  "appearance": {
+    "font_scale": 1,
+    "font_weight": "bold",
+    "item_spacing": 6,
+    "hover": "#2a2a30",
+    "focus": "#d90416",
+    "disabled": "#5a5a64"
+  },
+  "responsive": {
+    "compact_max_width": 1024,
+    "compact_layout": {
+      "start": [
+        {
+          "type": "widget",
+          "id": "launcher"
+        }
+      ],
+      "center": [],
+      "end": [
+        {
+          "type": "component",
+          "ref": "network-indicator"
+        },
+        {
+          "type": "component",
+          "ref": "volume-indicator"
+        },
+        {
+          "type": "widget",
+          "id": "battery"
+        },
+        {
+          "type": "widget",
+          "id": "clock"
+        }
+      ]
+    }
+  },
+  "composition": {
+    "widget_style": "comic",
+    "widgets": [
+      {"id": "time-card", "kind": "digital-clock", "x": 1680, "y": 56},
+      {"id": "date-card", "kind": "calendar", "x": 1680, "y": 164},
+      {"id": "vitals-card", "kind": "vitals", "x": 1680, "y": 356},
+      {"id": "media-card", "kind": "media", "x": 1620, "y": 464},
+      {"id": "weather-card", "kind": "weather", "x": 1680, "y": 572}
+    ],
+    "window_region": {
+      "x": 6,
+      "y": 6,
+      "width": 74,
+      "height": 84
+    },
+    "compact_hide_widgets": ["vitals-card", "media-card", "weather-card"],
+    "default_off_widgets": ["weather-card"]
+  },
+  "artwork": {
+    "font": "builtin-meridian-ui",
+    "icons": {
+      "applications": "builtin",
+      "terminal": "builtin",
+      "lock": "builtin"
+    }
+  }
+}

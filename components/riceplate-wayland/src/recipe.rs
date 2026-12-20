@@ -289,6 +289,7 @@ pub const BUNDLED_WALLPAPERS: &[&str] = &[
     "aurora-night",
     "meridian-day",
     "meridian-night",
+    "phantom-crimson",
 ];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -533,6 +534,8 @@ pub enum WidgetStyle {
     Luna,
     /// Flat accent-coloured live tiles (Windows 10 era).
     Cobalt,
+    /// High-contrast skewed comic/noir panels with crimson slashes and sharp edges.
+    Comic,
 }
 
 impl WidgetStyle {
@@ -541,6 +544,7 @@ impl WidgetStyle {
             "meridian" => Some(Self::Meridian),
             "luna" => Some(Self::Luna),
             "cobalt" => Some(Self::Cobalt),
+            "comic" => Some(Self::Comic),
             _ => None,
         }
     }

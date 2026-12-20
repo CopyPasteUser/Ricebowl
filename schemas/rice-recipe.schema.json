@@ -1096,6 +1096,7 @@
         "luna-hills",
         "meridian-day",
         "meridian-night",
+        "phantom-crimson",
         "ten-blue",
         "ten-midnight"
       ]
@@ -4001,7 +4002,8 @@
           "enum": [
             "meridian",
             "luna",
-            "cobalt"
+            "cobalt",
+            "comic"
           ]
         },
         "default_off_widgets": {

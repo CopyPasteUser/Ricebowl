@@ -16,6 +16,7 @@ use crate::{draw_rice_text, rice_text_width};
 use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike};
 
 mod cobalt;
+mod comic;
 mod luna;
 
 pub use crate::recipe::WidgetStyle;
@@ -338,6 +339,7 @@ pub fn paint_analog(canvas: &mut [u8], size: (u32, u32), sample: &Sample, style:
     match widget_style(style) {
         WidgetStyle::Luna => return luna::analog(canvas, size, sample, style),
         WidgetStyle::Cobalt => return cobalt::analog(canvas, size, sample, style),
+        WidgetStyle::Comic => return comic::analog(canvas, size, sample, style),
         WidgetStyle::Meridian => {}
     }
     let colors = palette(style);
@@ -449,6 +451,7 @@ pub fn paint_digital(
     match widget_style(style) {
         WidgetStyle::Luna => return luna::digital(canvas, size, sample, clock, style),
         WidgetStyle::Cobalt => return cobalt::digital(canvas, size, sample, clock, style),
+        WidgetStyle::Comic => return comic::digital(canvas, size, sample, clock, style),
         WidgetStyle::Meridian => {}
     }
     let colors = palette(style);
@@ -514,6 +517,7 @@ pub fn paint_calendar(canvas: &mut [u8], size: (u32, u32), sample: &Sample, styl
     match widget_style(style) {
         WidgetStyle::Luna => return luna::calendar(canvas, size, sample, style),
         WidgetStyle::Cobalt => return cobalt::calendar(canvas, size, sample, style),
+        WidgetStyle::Comic => return comic::calendar(canvas, size, sample, style),
         WidgetStyle::Meridian => {}
     }
     let colors = palette(style);
@@ -554,6 +558,7 @@ pub fn paint_vitals(canvas: &mut [u8], size: (u32, u32), sample: &Sample, style:
     match widget_style(style) {
         WidgetStyle::Luna => return luna::vitals(canvas, size, sample, style),
         WidgetStyle::Cobalt => return cobalt::vitals(canvas, size, sample, style),
+        WidgetStyle::Comic => return comic::vitals(canvas, size, sample, style),
         WidgetStyle::Meridian => {}
     }
     let colors = palette(style);
@@ -688,6 +693,7 @@ pub fn paint_media(canvas: &mut [u8], size: (u32, u32), state: &MediaState, styl
     match widget_style(style) {
         WidgetStyle::Luna => return luna::media(canvas, size, state, style),
         WidgetStyle::Cobalt => return cobalt::media(canvas, size, state, style),
+        WidgetStyle::Comic => return comic::media(canvas, size, state, style),
         WidgetStyle::Meridian => {}
     }
     let colors = palette(style);
@@ -864,6 +870,7 @@ pub fn paint_weather(canvas: &mut [u8], size: (u32, u32), view: &WeatherView, st
     match widget_style(style) {
         WidgetStyle::Luna => return luna::weather(canvas, size, view, style),
         WidgetStyle::Cobalt => return cobalt::weather(canvas, size, view, style),
+        WidgetStyle::Comic => return comic::weather(canvas, size, view, style),
         WidgetStyle::Meridian => {}
     }
     let colors = palette(style);

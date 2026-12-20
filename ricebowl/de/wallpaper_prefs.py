@@ -39,6 +39,7 @@ _BUNDLED_LABELS = {
     "ten-midnight": "Ten Midnight",
     "meridian-day": "Meridian Day",
     "meridian-night": "Meridian Night",
+    "phantom-crimson": "Phantom Crimson",
 }
 
 DYNAMIC_PAIRS = {

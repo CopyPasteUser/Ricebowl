@@ -21,6 +21,7 @@ _RICE_NAMES = {
     "cobalt": "RiceBowl · Cobalt",
     "luna": "RiceBowl · Luna",
     "meridian": "RiceBowl · Meridian",
+    "phantom": "RiceBowl · Phantom",
 }
 
 _LABELS = {
@@ -90,6 +91,18 @@ _LOGOS: dict[str, tuple[str, list[str]]] = {
             "    \x1b[38;5;245mM E R I D I A N\x1b[0m   ",
         ],
     ),
+    "phantom": (
+        "\x1b[38;2;217;4;22m",
+        [
+            "         \x1b[38;2;255;255;255m▄▄\x1b[0m         ",
+            "        \x1b[38;2;217;4;22m████\x1b[0m        ",
+            "   \x1b[38;2;255;255;255m▄▄▄▄\x1b[38;2;217;4;22m██████\x1b[38;2;255;255;255m▄▄▄▄\x1b[0m   ",
+            "     \x1b[38;2;217;4;22m▀████████▀\x1b[0m     ",
+            "       \x1b[38;2;255;255;255m██\x1b[38;2;217;4;22m██\x1b[38;2;255;255;255m██\x1b[0m       ",
+            "      \x1b[38;2;217;4;22m██▀  ▀██\x1b[0m      ",
+            "    \x1b[38;2;255;255;255mP H A N T O M\x1b[0m   ",
+        ],
+    ),
 }
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -97,6 +110,7 @@ _PALETTE_BLOCKS = {
     "win10": ("0C0C0C", "C50F1F", "13A10E", "C19C00", "0078D7", "881798", "3A96DD", "CCCCCC"),
     "luna": ("000000", "800000", "008000", "808000", "245EDB", "800080", "008080", "C0C0C0"),
     "meridian": ("1E1E1E", "FF5F57", "5FD068", "E5C07B", "5EA2FF", "D38AEA", "4FC1D4", "EDEDED"),
+    "phantom": ("0A0A0C", "D90416", "39D353", "E5A93C", "4A9EFF", "FF3B5C", "5AD2E6", "FFFFFF"),
 }
 
 

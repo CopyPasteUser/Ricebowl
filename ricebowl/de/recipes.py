@@ -39,7 +39,7 @@ MAX_LAYOUT_CHILDREN = 6
 MAX_DESKTOP_ICONS = 8
 MAX_DESKTOP_WIDGETS = 6
 # Look of the rich desktop widgets (clock, calendar, vitals, media, weather).
-DESKTOP_WIDGET_STYLES = ("meridian", "luna", "cobalt")
+DESKTOP_WIDGET_STYLES = ("meridian", "luna", "cobalt", "comic")
 MAX_COMPONENT_DEFINITIONS = 8
 COMPONENT_STATUS_BINDINGS = frozenset(("clock", "network", "audio", "battery", "bluetooth"))
 DESKTOP_WIDGET_KINDS = frozenset(("clock", "date", "system", "text",
@@ -116,7 +116,7 @@ PANEL_ACTION_COMMANDS = {
 WALLPAPERS = frozenset(("aero-seven-blue", "aero-seven-night", "luna-hills",
                         "classic-teal", "ten-blue", "ten-midnight", "chrome-pastel",
                         "frutiger-future", "aurora-day", "aurora-night",
-                        "meridian-day", "meridian-night"))
+                        "meridian-day", "meridian-night", "phantom-crimson"))
 BUILTINS = {
     "classic": Path(__file__).resolve().parent / "resources/recipes/classic.json",
     "chrome": Path(__file__).resolve().parent / "resources/recipes/chrome.json",
@@ -132,6 +132,8 @@ SHIPPED_PRESETS = {
                 / "examples/wayland/meridian.json",
     "win10": Path(__file__).resolve().parents[2]
              / "examples/wayland/win10.json",
+    "phantom": Path(__file__).resolve().parents[2]
+               / "examples/wayland/phantom.json",
 }
 
 MAX_SHELL_FEATURES = 16

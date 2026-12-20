@@ -305,6 +305,27 @@ def uses_luna_theme(recipe: PanelRecipe | None) -> bool:
             and recipe.menu_presentation == "columns" and recipe.menu_palette is not None)
 
 
+def uses_phantom_theme(recipe: PanelRecipe) -> bool:
+    return getattr(recipe, "recipe_id", None) == "phantom"
+
+
+def phantom_themerc() -> str:
+    return (
+        "# RiceBowl Phantom Noir-Comic labwc theme; sharp corners, crimson & obsidian.\n"
+        "border.width: 2\n"
+        "padding.height: 5\n"
+        "window.active.title.bg.color: #0a0a0c\n"
+        "window.inactive.title.bg.color: #18181e\n"
+        "window.active.border.color: #d90416\n"
+        "window.inactive.border.color: #3a3a42\n"
+        "window.active.label.text.color: #ffffff\n"
+        "window.inactive.label.text.color: #b8b8c0\n"
+        "window.label.text.justify: Left\n"
+        "window.active.button.unpressed.image.color: #d90416\n"
+        "window.inactive.button.unpressed.image.color: #707078\n"
+    )
+
+
 def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bool = False, accent: str = "#0078d7") -> str | None:
     """Use matching compositor chrome for Meridian and explicit two-column rices.
 
@@ -312,6 +333,8 @@ def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bo
     already been validated as six-digit hexadecimal colors by recipe parsing.
     Client-side decorated GTK/Qt windows remain outside labwc's control.
     """
+    if uses_phantom_theme(recipe):
+        return phantom_themerc()
     if uses_meridian_theme(recipe):
         return meridian_themerc(dark=dark, shadows=labwc_has_shadows())
     if uses_win10_theme(recipe):
