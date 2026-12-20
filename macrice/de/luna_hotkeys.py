@@ -7,11 +7,11 @@ has no show-desktop action of its own, so C-A-d is unbound there.
 
 Owner decision A (XP behaviour): a bare Super tap opens Start (``Super_L``
 with ``onRelease``: labwc 0.7.2 and newer wait for the release and drop it when
-another bind used Super meanwhile; older ones fire on press). The former
-Super+letter shortcuts live on Ctrl+Alt: C-A-e Explorer, C-A-r Run, C-A-l lock,
-C-A-f Find, and Super+D/M/Shift+M/Pause are
-C-A-d/m/S-m/Pause, and the base rc's Super+L/Return/Space (lock, foot, fuzzel)
-are re-keyed to C-A-l/Return/space for Luna (restored on disable).
+another bind used Super meanwhile; older ones fire on press). Because labwc >= 0.7.2
+distinguishes bare Super from chords, the Windows/XP Super shortcuts live on Super:
+W-e Explorer, W-r Run, W-l lock, W-f Find, W-d Show Desktop, W-m/W-S-m Minimize/Restore,
+W-Pause Control Panel, W-Return terminal and W-space launcher (base rc's W-l/Return/space
+are still restored on disable).
 
 LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
 
@@ -64,13 +64,13 @@ _COMMAND_PREFIX = "riceplate-native --desktop-command "
 # labwc's documented keybind syntax: W = Super. Do not use recipe-provided
 # executable strings or allow an arbitrary command to cross the IPC socket.
 _SHORTCUTS = (
-    ("C-A-d", "show-desktop"),
-    ("C-A-e", "explorer"),
-    ("C-A-r", "run"),
+    ("W-d", "show-desktop"),
+    ("W-e", "explorer"),
+    ("W-r", "run"),
     ("C-Escape", "start-menu"),
-    # Bare Super, on release: Super+arrows snap without opening Start.
+    # Bare Super, on release: Super+arrows snap and Super chords work without opening Start.
     ("Super_L", "start-menu"),
-    ("C-A-f", "search"),
+    ("W-f", "search"),
     ("A-Tab", "app-switcher-alt"),
     ("A-S-Tab", "app-switcher-alt-back"),
     # P1-9 Fn row (feedback is drawn by RicePlate from the read-back state).
@@ -87,11 +87,11 @@ _SHORTCUTS = (
 # labwc 0.7.1 built-in default binds masked (``None``) for Luna only.
 MASKED_DEFAULTS = ("A-F3", "A-Left", "A-Right", "A-Up", "A-Down", "W-a")
 LOCK_COMMAND = "ricebowl de lock"
-# Base-rc Super binds re-keyed for Luna: {base key: (Luna key, command)}.
+# Base-rc Super binds owned by Luna and restored when Luna is disabled.
 # The terminal and launcher commands come from ``helpers`` (data-first table):
 # the entries below are keyed by helper id, see ``_moved``.
-_MOVED_HELPER = {"W-Return": ("C-A-Return", "terminal"), "W-space": ("C-A-space", "launcher")}
-_MOVED = {"W-l": ("C-A-l", LOCK_COMMAND)}
+_MOVED_HELPER = {"W-Return": ("W-Return", "terminal"), "W-space": ("W-space", "launcher")}
+_MOVED = {"W-l": ("W-l", LOCK_COMMAND)}
 # Base-rc bind Luna replaces on the same key (restored on disable).
 _REPLACED = {"Print": "ricebowl de shot --clipboard"}
 CONTROL_PANEL = "ricebowl de settings --luna"
@@ -115,16 +115,16 @@ TASK_MANAGERS = ("taskotto", "gnome-system-monitor", "xfce4-taskmanager", "mate-
 CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
     ("start-menu", "Open Start Menu", "C-Escape", "ipc", "start-menu"),
     ("start-super", "Open Start Menu (Super)", "Super_L", "ipc", "start-menu"),
-    ("show-desktop", "Show Desktop", "C-A-d", "ipc", "show-desktop"),
-    ("explorer", "Open Explorer / Files", "C-A-e", "ipc", "explorer"),
-    ("run", "Run Dialog", "C-A-r", "ipc", "run"),
-    ("search", "Search", "C-A-f", "ipc", "search"),
-    ("lock", "Lock Screen", "C-A-l", "exec", LOCK_COMMAND),
-    ("terminal", "Open Terminal", "C-A-Return", "helper", "terminal"),
-    ("launcher", "App Launcher", "C-A-space", "helper", "launcher"),
-    ("minimize-all", "Minimize All Windows", "C-A-m", "foreach", "Iconify"),
-    ("restore-all", "Restore Minimized Windows", "C-A-S-m", "foreach", "Focus"),
-    ("control-panel", "Control Panel", "C-A-Pause", "exec", CONTROL_PANEL),
+    ("show-desktop", "Show Desktop", "W-d", "ipc", "show-desktop"),
+    ("explorer", "Open Explorer / Files", "W-e", "ipc", "explorer"),
+    ("run", "Run Dialog", "W-r", "ipc", "run"),
+    ("search", "Search", "W-f", "ipc", "search"),
+    ("lock", "Lock Screen", "W-l", "exec", LOCK_COMMAND),
+    ("terminal", "Open Terminal", "W-Return", "helper", "terminal"),
+    ("launcher", "App Launcher", "W-space", "helper", "launcher"),
+    ("minimize-all", "Minimize All Windows", "W-m", "foreach", "Iconify"),
+    ("restore-all", "Restore Minimized Windows", "W-S-m", "foreach", "Focus"),
+    ("control-panel", "Control Panel", "W-Pause", "exec", CONTROL_PANEL),
     ("screenshot", "Screenshot (Screen)", "Print", "exec", SCREENSHOT),
     ("screenshot-window", "Screenshot (Window)", "A-Print", "exec", SCREENSHOT_WINDOW),
     ("layout-cycle", "Switch Keyboard Layout", LAYOUT_KEY, "exec", LAYOUT_CYCLE),
@@ -458,24 +458,39 @@ def _is_moved_base(binding: ET.Element) -> bool:
     return False
 
 
+def _base_exact() -> set[bytes]:
+    """Exact bindings shared with the baseline rc.xml (not Luna-exclusive)."""
+    shared = [_execute(old, command) for old, (_new, command) in _MOVED.items()]
+    for old, (_new, hid) in _MOVED_HELPER.items():
+        shared += [_execute(old, cmd) for cmd in helpers.known_commands(hid)]
+    return {_normal(element) for element in shared}
+
+
 def _remove_owned(root: ET.Element) -> bool:
     keyboard = _keyboard(root)
     if keyboard is None:
         return False
     owned = _owned()
-    removed = False
-    for binding in list(keyboard.findall("keybind")):
+    base = _base_exact()
+    nodes = list(keyboard.findall("keybind"))
+    exclusive = [
+        binding for binding in nodes
+        if (_normal(binding) in owned and _normal(binding) not in base)
+        or _is_luna_override(binding)
+    ]
+    if not exclusive:
+        return False
+    for binding in nodes:
         if _normal(binding) in owned or _is_luna_override(binding):
             keyboard.remove(binding)
-            removed = True
-    if removed:  # re-key the moved base binds back to their Super keys
-        for old, command in _moved_commands().items():
-            if not any(b.get("key") == old for b in keyboard.findall("keybind")):
-                keyboard.append(_execute(old, command))
-        for key, command in _REPLACED.items():
-            if not any(b.get("key") == key for b in keyboard.findall("keybind")):
-                keyboard.append(_execute(key, command))
-    return removed
+    # Restore base-rc bindings that Luna owned/replaced.
+    for old, command in _moved_commands().items():
+        if not any(b.get("key") == old for b in keyboard.findall("keybind")):
+            keyboard.append(_execute(old, command))
+    for key, command in _REPLACED.items():
+        if not any(b.get("key") == key for b in keyboard.findall("keybind")):
+            keyboard.append(_execute(key, command))
+    return True
 
 
 def without_shortcuts(source: str) -> str:

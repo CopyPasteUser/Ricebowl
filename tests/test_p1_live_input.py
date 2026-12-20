@@ -124,7 +124,7 @@ class RenderTests(unittest.TestCase):
         text = preferences.render_input(RC, ON, {"trackpoints": []})
         compiled = luna_hotkeys.render(text, True, which=lambda _name: None)
         self.assertIn("repeatRate", compiled)
-        self.assertIn("C-A-Return", compiled)  # the moved base bind, re-keyed
+        self.assertIn("W-Return", compiled)
 
     def test_malformed_or_foreign_rc_is_refused(self):
         for bad in ("<nope", "<other/>", "x" * 70_000):

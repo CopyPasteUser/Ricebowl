@@ -3654,7 +3654,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self._text("About shortcut syntax", css="ricespice-section")
         self._text(
             "Customize session keyboard shortcuts using labwc key syntax "
-            "(modifiers C=Ctrl, A=Alt, S=Shift, W=Super, e.g. C-A-e or Super_L; "
+            "(modifiers C=Ctrl, A=Alt, S=Shift, W=Super, e.g. W-e or Super_L; "
             "leave empty to disable). Saved to ~/.config/ricebowl/hotkeys.json "
             "and applied live without touching ~/.config/labwc.",
             css="ricespice-note",

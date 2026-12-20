@@ -8,11 +8,13 @@ recorded, or imitated note-for-note from any other sound set.
 
     python3 scripts/gen_rice_sounds.py [--wav-only] [--out DIR]
 
-Sets: meridian (soft glassy bells), luna (warm bright major chimes),
-cobalt (clean, dry marimba/pluck tones). Events: login, logout, error,
-notification, empty-trash, device-in, device-out. WAV is rendered to a
-temporary directory and encoded with ffmpeg (libvorbis) or oggenc; if neither
-is installed the script stops with an error instead of faking an OGG.
+Sets: meridian (organic wooden kalimba + soft airy glass harmonics, F major / D lydian),
+luna (lush chorus-detuned celesta / e-piano + warm pad, Eb major bright chimes),
+cobalt (dry percussive FM/pluck synth with snappy pitch-envelope attack, C minor / pentatonic).
+Events: login, logout, error, notification, empty-trash, device-in, device-out,
+screenshot, volume, alert. WAV is rendered to a temporary directory and encoded
+with ffmpeg (libvorbis) or oggenc; if neither is installed the script stops with
+an error instead of faking an OGG.
 """
 from __future__ import annotations
 
@@ -48,30 +50,80 @@ def hz(name: str) -> float:
 
 
 # --- instruments: (partial ratio, amplitude, decay multiplier) ---------------
+KALIMBA = ((1.0, 1.0, 1.0), (2.0, 0.14, 2.2), (3.0, 0.08, 3.6), (5.8, 0.04, 6.0))
 GLASS = ((1.0, 1.0, 1.0), (2.76, 0.28, 1.8), (5.4, 0.1, 2.6), (3.0, 0.12, 1.4))
-CHIME = ((1.0, 1.0, 1.0), (2.0, 0.45, 1.2), (3.0, 0.25, 1.5), (4.0, 0.12, 2.0), (5.0, 0.06, 2.5))
-MARIMBA = ((1.0, 1.0, 1.0), (3.9, 0.35, 4.0), (9.2, 0.08, 8.0))
+CELESTA = ((1.0, 1.0, 1.0), (2.0, 0.42, 1.25), (3.0, 0.22, 1.6), (4.0, 0.11, 2.1), (5.0, 0.05, 2.6))
+PAD = ((1.0, 0.85, 0.7), (2.0, 0.28, 0.9), (3.0, 0.10, 1.3))
+PLUCK = ((1.0, 1.0, 1.0), (3.9, 0.28, 4.5), (9.2, 0.06, 9.0))
 
 
 def note(buf: list[float], start: float, freq: float, length: float, decay: float,
-         gain: float, parts, attack: float = 0.004, detune: float = 0.0) -> None:
+         gain: float, parts, attack: float = 0.004, detune: float = 0.0,
+         bend: float = 0.0, bend_rate: float = 28.0) -> None:
     first = int(start * RATE)
     count = int(length * RATE)
     if first + count > len(buf):
         count = len(buf) - first
     a = max(1, int(attack * RATE))
+    phase = 0.0
+    phase_d = 0.0
+    dt = 1.0 / RATE
     for i in range(max(0, count)):
-        t = i / RATE
+        t = i * dt
         env = min(1.0, i / a)
+        inst_freq = freq * (1.0 + bend * math.exp(-t * bend_rate)) if bend else freq
+        phase += 2.0 * math.pi * inst_freq * dt
+        if detune:
+            phase_d += 2.0 * math.pi * inst_freq * (1.0 + detune) * dt
         value = 0.0
         for ratio, amp, mult in parts:
-            f = freq * ratio
-            if f > 18000:
+            if inst_freq * ratio > 18000:
                 continue
             e = math.exp(-t * decay * mult)
-            value += amp * e * math.sin(2 * math.pi * f * t)
+            value += amp * e * math.sin(phase * ratio)
             if detune:
-                value += 0.5 * amp * e * math.sin(2 * math.pi * f * (1 + detune) * t)
+                value += 0.55 * amp * e * math.sin(phase_d * ratio)
+        buf[first + i] += gain * env * value
+
+
+def fm_pluck(buf: list[float], start: float, freq: float, length: float, decay: float,
+             gain: float, ratio: float = 2.0, index: float = 1.8, mod_decay: float = 18.0,
+             bend: float = 0.04, bend_rate: float = 55.0) -> None:
+    """Dry percussive FM pluck with snappy pitch-envelope attack (Cobalt voice)."""
+    first = int(start * RATE)
+    count = min(int(length * RATE), len(buf) - first)
+    a = max(1, int(0.0015 * RATE))
+    phase_c = 0.0
+    phase_m = 0.0
+    dt = 1.0 / RATE
+    for i in range(max(0, count)):
+        t = i * dt
+        env = min(1.0, i / a) * math.exp(-t * decay)
+        f = freq * (1.0 + bend * math.exp(-t * bend_rate))
+        phase_m += 2.0 * math.pi * (f * ratio) * dt
+        mod = index * math.exp(-t * mod_decay) * math.sin(phase_m)
+        phase_c += 2.0 * math.pi * f * dt
+        buf[first + i] += gain * env * math.sin(phase_c + mod)
+
+
+def wave_tone(buf: list[float], start: float, freq: float, length: float, decay: float,
+              gain: float, harmonics: int, odd_only: bool = False,
+              rolloff: float = 1.15, attack: float = 0.003) -> None:
+    """Band-limited saw/square synthesis for chunky brassy/digital error tones."""
+    first = int(start * RATE)
+    count = min(int(length * RATE), len(buf) - first)
+    a = max(1, int(attack * RATE))
+    for i in range(max(0, count)):
+        t = i / RATE
+        env = min(1.0, i / a) * math.exp(-t * decay)
+        value = 0.0
+        for h in range(1, harmonics + 1):
+            if odd_only and h % 2 == 0:
+                continue
+            f = freq * h
+            if f > 9000:
+                break
+            value += (1.0 / (h ** rolloff)) * math.sin(2.0 * math.pi * f * t)
         buf[first + i] += gain * env * value
 
 
@@ -117,97 +169,170 @@ def blank(seconds: float) -> list[float]:
 
 # --- the three rices ---------------------------------------------------------
 def meridian() -> dict[str, list[float]]:
+    """Organic minimalist wooden kalimba + soft airy glass harmonics (F major / D lydian)."""
     out = {}
 
-    def seq(length, steps, decay=3.2, gain=0.5, reverb=((0.11, 0.22), (0.23, 0.12))):
+    def bloom(length, steps, decay=2.6, gain=0.45, air=0.18,
+              reverb=((0.14, 0.24), (0.29, 0.14))):
         buf = blank(length)
         for at, name, g in steps:
-            note(buf, at, hz(name), length - at, decay, gain * g, GLASS, 0.006)
+            f = hz(name)
+            note(buf, at, f, length - at, decay, gain * g, KALIMBA, attack=0.008)
+            if air:
+                note(buf, at, f * 2.0, length - at, decay * 1.4, gain * g * air, GLASS, attack=0.025)
         return echo(buf, reverb)
 
-    out["login"] = seq(2.4, [(0, "D5", 0.8), (0.16, "A5", 0.8), (0.34, "F#5", 0.8), (0.56, "D6", 1.0),
-                              (0.56, "A4", 0.5)], decay=2.0)
-    out["logout"] = seq(1.9, [(0, "A5", 0.9), (0.18, "F#5", 0.8), (0.36, "D5", 0.8), (0.36, "A4", 0.6)],
-                        decay=2.4)
-    out["error"] = seq(1.1, [(0, "D4", 1.0), (0, "G#4", 0.7), (0.2, "D4", 0.9), (0.2, "G#4", 0.6)],
-                       decay=5.5, reverb=((0.07, 0.15),))
-    out["notification"] = seq(1.2, [(0, "A5", 0.9), (0.13, "E6", 0.8)], decay=4.5)
-    buf = blank(1.1)
-    noise(buf, 0.0, 0.5, 6.0, 0.35, 0.6, 11, sweep=0.5)
-    note(buf, 0.05, hz("D3"), 0.9, 5.0, 0.6, GLASS, 0.01)
-    out["empty-trash"] = echo(buf, ((0.08, 0.2),))
-    out["device-in"] = seq(1.0, [(0, "E5", 0.8), (0.11, "B5", 0.9)], decay=5.0)
-    out["device-out"] = seq(1.0, [(0, "B5", 0.8), (0.11, "E5", 0.9)], decay=5.0)
-    buf = blank(0.45)
-    noise(buf, 0.0, 0.05, 60.0, 0.5, 0.7, 5)
-    noise(buf, 0.12, 0.06, 50.0, 0.45, 0.6, 6)
-    out["screenshot"] = echo(buf, ((0.05, 0.15),))
-    out["volume"] = seq(0.25, [(0, "E6", 0.6)], decay=18.0, reverb=((0.03, 0.08),))
-    out["alert"] = seq(0.9, [(0, "B4", 0.9), (0.09, "E5", 0.7)], decay=6.0)
+    # Warm Fmaj9 / D-lydian organic bloom
+    out["login"] = bloom(2.6, [(0.0, "F4", 0.75), (0.18, "C5", 0.8), (0.36, "G5", 0.75),
+                               (0.56, "A5", 0.9), (0.56, "E5", 0.55), (0.56, "D3", 0.45)],
+                         decay=1.9, air=0.22)
+    out["logout"] = bloom(2.1, [(0.0, "A5", 0.85), (0.18, "G5", 0.75), (0.38, "C5", 0.8),
+                                (0.54, "F4", 0.95), (0.54, "C4", 0.5)], decay=2.2, air=0.16)
+    # Soft muted wood thud for error (gentle, never harsh)
+    buf = blank(0.85)
+    note(buf, 0.0, hz("D3"), 0.5, 9.0, 0.8, KALIMBA, attack=0.004, bend=0.08, bend_rate=22.0)
+    note(buf, 0.0, hz("A3"), 0.45, 10.0, 0.35, GLASS, attack=0.005)
+    note(buf, 0.18, hz("C3"), 0.55, 8.0, 0.75, KALIMBA, attack=0.004, bend=-0.05, bend_rate=18.0)
+    out["error"] = echo(buf, ((0.09, 0.12),))
+    # Airy two-note kalimba + glass whisper
+    out["notification"] = bloom(1.2, [(0.0, "F5", 0.9), (0.14, "C6", 0.75)], decay=4.2, air=0.26)
+    # Soft dry brush rustle + hollow wood pop
+    buf = blank(1.15)
+    noise(buf, 0.0, 0.42, 7.0, 0.32, 0.72, 11, sweep=0.35)
+    note(buf, 0.08, hz("F3"), 0.7, 7.5, 0.7, KALIMBA, attack=0.006, bend=0.22, bend_rate=30.0)
+    note(buf, 0.24, hz("C4"), 0.65, 9.0, 0.45, KALIMBA, attack=0.006, bend=-0.12, bend_rate=24.0)
+    out["empty-trash"] = echo(buf, ((0.1, 0.16),))
+    out["device-in"] = bloom(0.95, [(0.0, "D5", 0.85), (0.11, "A5", 0.9)], decay=5.2, air=0.2)
+    out["device-out"] = bloom(0.95, [(0.0, "A5", 0.85), (0.11, "D5", 0.9)], decay=5.2, air=0.2)
+    # Crisp 2-stage mechanical shutter click
+    buf = blank(0.42)
+    noise(buf, 0.0, 0.032, 95.0, 0.65, 0.55, 5)
+    note(buf, 0.0, hz("E5"), 0.04, 70.0, 0.22, KALIMBA, attack=0.001)
+    noise(buf, 0.095, 0.045, 72.0, 0.52, 0.62, 6)
+    note(buf, 0.095, hz("A4"), 0.05, 65.0, 0.20, KALIMBA, attack=0.001)
+    out["screenshot"] = echo(buf, ((0.045, 0.12),))
+    # Warm pitch-bent wooden bubble pop
+    buf = blank(0.24)
+    note(buf, 0.0, hz("C5"), 0.2, 22.0, 0.85, KALIMBA, attack=0.002, bend=-0.32, bend_rate=40.0)
+    out["volume"] = echo(buf, ((0.035, 0.08),))
+    # Gentle wooden knock-chime alert
+    out["alert"] = bloom(0.9, [(0.0, "G4", 0.9), (0.1, "C5", 0.72)], decay=6.0, air=0.14)
     return out
 
 
 def luna() -> dict[str, list[float]]:
+    """Nostalgic lush chorus-detuned celesta / e-piano + warm pad (Eb major bright chimes)."""
     out = {}
 
-    def seq(length, steps, decay=2.6, gain=0.4):
+    def chime_seq(length, steps, decay=2.4, gain=0.42, pad_notes=()):
         buf = blank(length)
+        for at, name, g in pad_notes:
+            note(buf, at, hz(name), length - at, decay * 0.55, gain * g * 0.45,
+                 PAD, attack=0.08, detune=0.004)
         for at, name, g in steps:
-            note(buf, at, hz(name), length - at, decay, gain * g, CHIME, 0.003, detune=0.003)
-        return echo(buf, ((0.09, 0.16),))
+            note(buf, at, hz(name), length - at, decay, gain * g,
+                 CELESTA, attack=0.003, detune=0.0055)
+        return echo(buf, ((0.095, 0.2), (0.21, 0.11)))
 
-    out["login"] = seq(2.5, [(0, "C5", 0.8), (0.12, "E5", 0.8), (0.24, "G5", 0.8), (0.36, "C6", 0.9),
-                              (0.5, "E6", 0.7), (0.5, "G4", 0.5), (0.5, "C5", 0.5)], decay=1.8)
-    out["logout"] = seq(2.0, [(0, "G5", 0.8), (0.14, "E5", 0.8), (0.28, "C5", 0.9), (0.28, "G4", 0.6)],
-                        decay=2.2)
-    out["error"] = seq(1.2, [(0, "F4", 1.0), (0, "B4", 0.8), (0.22, "F4", 1.0), (0.22, "B4", 0.7)],
-                       decay=5.0)
-    out["notification"] = seq(1.3, [(0, "G5", 0.8), (0.12, "C6", 0.9), (0.24, "E6", 0.8)], decay=4.0)
-    buf = blank(1.3)
-    noise(buf, 0.0, 0.7, 4.5, 0.4, 0.45, 23, sweep=0.35)
-    note(buf, 0.1, hz("A5"), 1.0, 4.0, 0.4, CHIME, 0.004)
-    note(buf, 0.22, hz("E6"), 1.0, 4.5, 0.3, CHIME, 0.004)
-    out["empty-trash"] = echo(buf, ((0.09, 0.15),))
-    out["device-in"] = seq(1.0, [(0, "C5", 0.8), (0.1, "G5", 0.9), (0.2, "C6", 0.8)], decay=5.0)
-    out["device-out"] = seq(1.0, [(0, "C6", 0.8), (0.1, "G5", 0.9), (0.2, "C5", 0.8)], decay=5.0)
-    buf = blank(0.5)
-    noise(buf, 0.0, 0.08, 35.0, 0.45, 0.5, 31)
-    note(buf, 0.06, hz("G6"), 0.4, 9.0, 0.25, CHIME, 0.002)
-    out["screenshot"] = echo(buf, ((0.06, 0.12),))
-    out["volume"] = seq(0.3, [(0, "C6", 0.6)], decay=14.0)
-    out["alert"] = seq(1.0, [(0, "E5", 0.9), (0, "G#5", 0.6)], decay=5.5)
+    # Bright nostalgic Eb-major 5-note rising fanfare with warm pad bloom
+    out["login"] = chime_seq(
+        2.7,
+        [(0.0, "Eb5", 0.8), (0.13, "G5", 0.8), (0.26, "Bb5", 0.85),
+         (0.39, "D6", 0.85), (0.54, "Eb6", 1.0)],
+        decay=1.9,
+        pad_notes=[(0.0, "Eb3", 0.6), (0.24, "Bb3", 0.55), (0.48, "G4", 0.45)],
+    )
+    # Warm descending Eb-major cadence
+    out["logout"] = chime_seq(
+        2.2,
+        [(0.0, "Eb6", 0.85), (0.16, "Bb5", 0.8), (0.34, "G5", 0.85), (0.52, "Eb5", 0.95)],
+        decay=2.2,
+        pad_notes=[(0.0, "Eb3", 0.55), (0.32, "Bb3", 0.45)],
+    )
+    # Chunky low brassy / filtered-saw double-bonk
+    buf = blank(1.1)
+    wave_tone(buf, 0.0, hz("Eb3"), 0.24, 9.0, 0.55, harmonics=7, rolloff=1.1, attack=0.004)
+    wave_tone(buf, 0.0, hz("A3"), 0.24, 10.0, 0.35, harmonics=6, rolloff=1.25, attack=0.004)
+    wave_tone(buf, 0.22, hz("D3"), 0.38, 6.5, 0.6, harmonics=7, rolloff=1.15, attack=0.004)
+    wave_tone(buf, 0.22, hz("Ab3"), 0.38, 7.5, 0.35, harmonics=6, rolloff=1.3, attack=0.004)
+    out["error"] = echo(buf, ((0.06, 0.14),))
+    # Bubbly 2-tone xylophone chime (balloon pop feel)
+    buf = blank(1.25)
+    note(buf, 0.0, hz("Bb5"), 0.9, 5.2, 0.65, CELESTA, attack=0.002, detune=0.004,
+         bend=0.05, bend_rate=40.0)
+    note(buf, 0.11, hz("Eb6"), 1.0, 4.0, 0.72, CELESTA, attack=0.002, detune=0.005)
+    out["notification"] = echo(buf, ((0.09, 0.18), (0.19, 0.09)))
+    # Lively paper-crumple bursts + bright celesta sparkle
+    buf = blank(1.35)
+    for idx, (at, ln, amp) in enumerate(((0.0, 0.16, 0.42), (0.12, 0.22, 0.48),
+                                         (0.28, 0.18, 0.36), (0.44, 0.26, 0.3))):
+        noise(buf, at, ln, 11.0, amp, 0.36, 20 + idx, sweep=0.25)
+    note(buf, 0.32, hz("Bb5"), 0.9, 4.5, 0.32, CELESTA, attack=0.003, detune=0.005)
+    note(buf, 0.44, hz("Eb6"), 0.85, 4.2, 0.38, CELESTA, attack=0.003, detune=0.005)
+    out["empty-trash"] = echo(buf, ((0.085, 0.16),))
+    # Classic 3-note rising/falling bright USB chimes
+    out["device-in"] = chime_seq(1.1, [(0.0, "Eb5", 0.8), (0.095, "Bb5", 0.85), (0.19, "Eb6", 0.95)],
+                                 decay=4.6)
+    out["device-out"] = chime_seq(1.1, [(0.0, "Eb6", 0.85), (0.095, "Bb5", 0.8), (0.19, "Eb5", 0.9)],
+                                  decay=4.6)
+    buf = blank(0.55)
+    noise(buf, 0.0, 0.08, 36.0, 0.45, 0.5, 31)
+    note(buf, 0.06, hz("G6"), 0.4, 8.5, 0.28, CELESTA, attack=0.002, detune=0.004)
+    out["screenshot"] = echo(buf, ((0.06, 0.14),))
+    out["volume"] = chime_seq(0.34, [(0.0, "Eb6", 0.7)], decay=12.0)
+    out["alert"] = chime_seq(1.0, [(0.0, "G5", 0.85), (0.0, "Bb5", 0.65), (0.13, "Eb5", 0.75)],
+                             decay=4.8)
     return out
 
 
 def cobalt() -> dict[str, list[float]]:
+    """Modern sleek dry percussive FM/pluck synth, zero long reverb (C minor / pentatonic)."""
     out = {}
 
-    def seq(length, steps, decay=6.0, gain=0.55):
+    def dry_fm(length, steps, decay=7.5, gain=0.65, index=2.0, ratio=2.0):
         buf = blank(length)
         for at, name, g in steps:
-            note(buf, at, hz(name), length - at, decay, gain * g, MARIMBA, 0.002)
+            fm_pluck(buf, at, hz(name), length - at, decay, gain * g,
+                     ratio=ratio, index=index, mod_decay=20.0, bend=0.045, bend_rate=60.0)
         return buf
 
-    out["login"] = seq(1.8, [(0, "A4", 0.8), (0.14, "C5", 0.8), (0.28, "E5", 0.8), (0.46, "A5", 1.0),
-                              (0.46, "E4", 0.5)], decay=3.2)
-    out["logout"] = seq(1.5, [(0, "E5", 0.9), (0.15, "C5", 0.8), (0.3, "A4", 1.0), (0.3, "A3", 0.6)],
-                        decay=3.8)
-    out["error"] = seq(0.8, [(0, "A3", 1.0), (0, "Eb4", 0.7), (0.17, "A3", 1.0), (0.17, "Eb4", 0.7)],
-                       decay=8.0)
-    out["notification"] = seq(0.9, [(0, "E6", 0.8), (0.1, "A5", 1.0)], decay=7.0)
-    buf = blank(0.9)
-    for n, at in enumerate((0.0, 0.07, 0.15, 0.26, 0.4)):
-        noise(buf, at, 0.12, 40.0, 0.5 * (0.8 ** n), 0.55, 40 + n)
-    note(buf, 0.36, hz("A3"), 0.5, 9.0, 0.4, MARIMBA, 0.003)
+    # Crisp C-minor pentatonic modern pluck sequence (no reverb tail)
+    out["login"] = dry_fm(1.45, [(0.0, "C4", 0.8), (0.095, "Eb4", 0.85), (0.19, "G4", 0.9),
+                                 (0.31, "Bb4", 0.85), (0.43, "C5", 1.0)], decay=4.2, index=2.2)
+    out["logout"] = dry_fm(1.2, [(0.0, "C5", 0.9), (0.1, "Bb4", 0.8), (0.2, "G4", 0.85),
+                                 (0.32, "C4", 1.0)], decay=4.8, index=1.8)
+    # Tight filtered square-wave digital double-buzz
+    buf = blank(0.62)
+    wave_tone(buf, 0.0, hz("C3"), 0.14, 15.0, 0.65, harmonics=9, odd_only=True,
+              rolloff=1.25, attack=0.002)
+    wave_tone(buf, 0.0, hz("F#3"), 0.14, 16.0, 0.35, harmonics=5, odd_only=True,
+              rolloff=1.4, attack=0.002)
+    wave_tone(buf, 0.16, hz("Bb2"), 0.22, 12.0, 0.65, harmonics=9, odd_only=True,
+              rolloff=1.25, attack=0.002)
+    out["error"] = buf
+    # Crisp 3-note modern UI ping
+    out["notification"] = dry_fm(0.65, [(0.0, "G5", 0.8), (0.075, "Bb5", 0.85), (0.15, "C6", 1.0)],
+                                 decay=9.5, index=1.6, ratio=3.0)
+    # Rapid rhythmic ticks + tight sub-thump
+    buf = blank(0.72)
+    for n, at in enumerate((0.0, 0.055, 0.115, 0.185, 0.265)):
+        noise(buf, at, 0.06, 55.0, 0.48 * (0.85 ** n), 0.48, 40 + n)
+        fm_pluck(buf, at, hz("G4") * (0.94 ** n), 0.08, 28.0, 0.22, ratio=3.0, index=1.2)
+    note(buf, 0.26, hz("C3"), 0.34, 13.0, 0.72, PLUCK, attack=0.002, bend=0.35, bend_rate=42.0)
     out["empty-trash"] = buf
-    out["device-in"] = seq(0.7, [(0, "A4", 0.8), (0.09, "E5", 1.0)], decay=8.0)
-    out["device-out"] = seq(0.7, [(0, "E5", 0.8), (0.09, "A4", 1.0)], decay=8.0)
-    buf = blank(0.35)
-    noise(buf, 0.0, 0.04, 80.0, 0.55, 0.6, 51)
-    note(buf, 0.02, hz("A5"), 0.3, 14.0, 0.25, MARIMBA, 0.002)
+    # Snappy 2-note fifths
+    out["device-in"] = dry_fm(0.55, [(0.0, "C5", 0.85), (0.075, "G5", 1.0)], decay=10.5, index=1.9)
+    out["device-out"] = dry_fm(0.55, [(0.0, "G5", 0.85), (0.075, "C5", 1.0)], decay=10.5, index=1.9)
+    buf = blank(0.28)
+    noise(buf, 0.0, 0.025, 110.0, 0.6, 0.52, 51)
+    fm_pluck(buf, 0.015, hz("C6"), 0.2, 22.0, 0.35, ratio=2.0, index=1.5)
     out["screenshot"] = buf
-    out["volume"] = seq(0.2, [(0, "A5", 0.6)], decay=22.0)
-    out["alert"] = seq(0.6, [(0, "C5", 0.9), (0.08, "A4", 0.8)], decay=9.0)
+    # Ultra-crisp 15 ms UI tick
+    buf = blank(0.12)
+    fm_pluck(buf, 0.0, hz("C6"), 0.08, 65.0, 0.8, ratio=2.5, index=1.4, mod_decay=70.0, bend=0.08)
+    noise(buf, 0.0, 0.015, 140.0, 0.32, 0.4, 57)
+    out["volume"] = buf
+    out["alert"] = dry_fm(0.48, [(0.0, "Eb5", 0.9), (0.075, "C5", 0.85)], decay=11.0, index=2.1)
     return out
 
 

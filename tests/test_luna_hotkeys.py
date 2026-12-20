@@ -16,7 +16,7 @@ LUNA = ROOT / "examples/wayland/xp-luna-columns.json"
 
 class LunaHotkeyTests(unittest.TestCase):
     def test_session_rc_has_one_keyboard_section_and_super_binds(self):
-        """The rc labwc actually loads: one <keyboard>, bare Super + C-A-e/r/l/f once each."""
+        """The rc labwc actually loads: one <keyboard>, bare Super + W-e/r/l/f once each."""
         with tempfile.TemporaryDirectory() as runtime:
             os.chmod(runtime, 0o700)
             rice = recipes.parse(LUNA.read_bytes())
@@ -27,16 +27,17 @@ class LunaHotkeyTests(unittest.TestCase):
         keys = [node.get("key") for node in root.find("keyboard").findall("keybind")]
         self.assertEqual(len(keys), len(set(keys)), "duplicate keybinds")
         commands = luna_hotkeys.commands(source)
-        for key, name in (("C-A-e", "explorer"), ("C-A-r", "run"), ("C-A-f", "search"),
+        for key, name in (("W-e", "explorer"), ("W-r", "run"), ("W-f", "search"),
                             ("Super_L", "start-menu")):
             self.assertEqual(commands[key], f"riceplate-native --desktop-command {name}")
-        self.assertEqual(commands["C-A-l"], "ricebowl de lock")
+        self.assertEqual(commands["W-l"], "ricebowl de lock")
+        self.assertEqual(commands["W-Return"], "ricebowl de terminal")
         actions = luna_hotkeys.actions(source)
-        # Beside the bare Super only the snap keys use Super; the letters stay on Ctrl+Alt.
         self.assertEqual({k for k in keys if k.startswith("W-") and actions[k] != ["None"]},
-                         {"W-Left", "W-Right", "W-Up", "W-Down"})
+                         {"W-d", "W-e", "W-r", "W-f", "W-l", "W-Return", "W-space",
+                          "W-m", "W-S-m", "W-Pause", "W-Left", "W-Right", "W-Up", "W-Down"})
         bare = root.find("keyboard/keybind[@key='Super_L']")
-        self.assertEqual(bare.get("onRelease"), "yes")  # snapping must not open Start
+        self.assertEqual(bare.get("onRelease"), "yes")  # chords/snapping must not open Start
 
     def test_stray_second_keyboard_section_is_folded_in(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
@@ -45,21 +46,19 @@ class LunaHotkeyTests(unittest.TestCase):
         for result in (luna_hotkeys.render(broken, True), luna_hotkeys.render(broken, False)):
             root = ET.fromstring(result)
             self.assertEqual(len(root.findall("keyboard")), 1)
-        self.assertEqual(luna_hotkeys.commands(luna_hotkeys.render(broken, True))["C-A-e"],
+        self.assertEqual(luna_hotkeys.commands(luna_hotkeys.render(broken, True))["W-e"],
                          "riceplate-native --desktop-command explorer")
 
     def test_exact_fixed_commands_and_no_shell_expansion(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
         result = luna_hotkeys.render(raw, True)
         commands = luna_hotkeys.commands(result)
-        self.assertEqual(commands["C-A-d"], "riceplate-native --desktop-command show-desktop")
-        self.assertEqual(commands["C-A-e"], "riceplate-native --desktop-command explorer")
-        self.assertEqual(commands["C-A-r"], "riceplate-native --desktop-command run")
-        self.assertEqual(commands["C-A-l"], "ricebowl de lock")
+        self.assertEqual(commands["W-d"], "riceplate-native --desktop-command show-desktop")
+        self.assertEqual(commands["W-e"], "riceplate-native --desktop-command explorer")
+        self.assertEqual(commands["W-r"], "riceplate-native --desktop-command run")
+        self.assertEqual(commands["W-l"], "ricebowl de lock")
         self.assertEqual(commands["Super_L"], "riceplate-native --desktop-command start-menu")
-        self.assertNotIn("W-l", commands)
-        self.assertEqual(commands["C-A-Return"], "ricebowl de terminal")
-        self.assertNotIn("W-Return", commands)
+        self.assertEqual(commands["W-Return"], "ricebowl de terminal")
         # P1-9: Fn-row keys reach RicePlate's allowlisted requests (visible OSD).
         for key, request in (("XF86AudioMicMute", "mic-mute"), ("XF86AudioPlay", "media-play-pause"),
                              ("XF86AudioPause", "media-play-pause"), ("XF86AudioNext", "media-next"),
@@ -72,8 +71,8 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertEqual(commands["C-A-k"], "ricebowl de keyboard --cycle")  # P1-5
         self.assertEqual(commands["Print"], "ricebowl de screenshot")  # P1-7 replaces the base bind
         self.assertEqual(set(commands) - set(luna_hotkeys.commands(raw)),
-                         {"C-A-d", "C-A-e", "C-A-r", "C-A-l", "C-A-f", "Super_L", "C-Escape", "C-A-Pause",
-                          "C-A-Return", "C-A-space", "A-Tab", "A-S-Tab", "XF86PowerOff", "A-Print", "XF86AudioMicMute",
+                         {"W-d", "W-e", "W-r", "W-f", "Super_L", "C-Escape", "W-Pause",
+                          "A-Tab", "A-S-Tab", "XF86PowerOff", "A-Print", "XF86AudioMicMute",
                           "XF86AudioPlay", "XF86AudioPause", "XF86AudioNext", "XF86AudioPrev",
                           "XF86AudioStop", "XF86Bluetooth", "XF86WLAN", "XF86RFKill",
                           "XF86Display", "XF86Tools", "C-A-k"}
@@ -103,11 +102,11 @@ class LunaHotkeyTests(unittest.TestCase):
                 self.assertTrue((directory / ".ricebowl-managed").is_file())
             for directory in (classic, waybar):
                 cmds = luna_hotkeys.commands((directory / "rc.xml").read_text())
-                self.assertNotIn("C-A-d", cmds)
-                self.assertNotIn("C-A-r", cmds)
+                self.assertNotIn("W-d", cmds)
+                self.assertNotIn("W-r", cmds)
             rc = native / "rc.xml"
             self.assertEqual(rc.stat().st_mode & 0o777, 0o600)
-            self.assertEqual(luna_hotkeys.commands(rc.read_text())["C-A-r"],
+            self.assertEqual(luna_hotkeys.commands(rc.read_text())["W-r"],
                              "riceplate-native --desktop-command run")
             session._cleanup_labwc_config({
                 "RICEBOWL_DE_SESSION_CONFIG": str(native),
@@ -129,7 +128,7 @@ class LunaHotkeyTests(unittest.TestCase):
         restored = luna_hotkeys.without_shortcuts(compiled)
         self.assertEqual(luna_hotkeys.commands(restored)["C-Home"], "true")
         self.assertEqual(ET.fromstring(restored).findtext("keyboard/repeatRate"), "37")
-        self.assertNotIn("C-A-d", luna_hotkeys.commands(restored))
+        self.assertNotIn("W-d", luna_hotkeys.commands(restored))
 
     def test_bounded_and_invalid_session_xml_fails_closed(self):
         for content in ("<other/>", "<labwc_config><keyboard>", "a" * 70_000):
@@ -145,18 +144,18 @@ class LunaHotkeyTests(unittest.TestCase):
         result = luna_hotkeys.render(raw, True, which=self.NO_TOOLS)
         keyboard = ET.fromstring(result).find("keyboard")
         ours = [ET.tostring(node, encoding="unicode") for node in keyboard.findall("keybind")
-                if node.get("key") in ("C-Escape", "C-A-f", "C-A-m", "C-A-S-m", "C-A-Pause",
+                if node.get("key") in ("C-Escape", "W-f", "W-m", "W-S-m", "W-Pause",
                                        "A-F3", "C-S-Escape")]
         self.assertEqual(ours, [
             '<keybind key="C-Escape"><action name="Execute" '
             'command="riceplate-native --desktop-command start-menu" /></keybind>',
-            '<keybind key="C-A-f"><action name="Execute" '
+            '<keybind key="W-f"><action name="Execute" '
             'command="riceplate-native --desktop-command search" /></keybind>',
-            '<keybind key="C-A-m"><action name="ForEach"><then><action name="Iconify" />'
+            '<keybind key="W-m"><action name="ForEach"><then><action name="Iconify" />'
             '</then></action></keybind>',
-            '<keybind key="C-A-S-m"><action name="ForEach"><then><action name="Focus" />'
+            '<keybind key="W-S-m"><action name="ForEach"><then><action name="Focus" />'
             '</then></action></keybind>',
-            '<keybind key="C-A-Pause"><action name="Execute" '
+            '<keybind key="W-Pause"><action name="Execute" '
             'command="ricebowl de settings --luna" /></keybind>',
             '<keybind key="A-F3"><action name="None" /></keybind>',
         ])
@@ -168,8 +167,7 @@ class LunaHotkeyTests(unittest.TestCase):
         actions = luna_hotkeys.actions(compiled)
         for key in ("A-Left", "A-Right", "A-Up", "A-Down", "W-a", "A-F3"):
             self.assertEqual(actions[key], ["None"], key)
-        self.assertNotIn("W-Return", actions)  # re-keyed to C-A-Return
-        self.assertEqual(luna_hotkeys.commands(compiled)["C-A-Return"], "ricebowl de terminal")
+        self.assertEqual(luna_hotkeys.commands(compiled)["W-Return"], "ricebowl de terminal")
         self.assertEqual(len(ET.fromstring(compiled).find("keyboard").findall("keybind")),
                          len(actions))  # no duplicate keys
         # Disabling restores labwc's built-in defaults (no mask left behind),
@@ -282,7 +280,7 @@ class LunaHotkeyTests(unittest.TestCase):
         baseline = luna_hotkeys.actions(raw)
         compiled = luna_hotkeys.render(raw, True,
                                        which=lambda name: "/usr/bin/" + name)
-        self.assertEqual(luna_hotkeys.actions(compiled)["C-A-m"], ["ForEach", "Iconify"])
+        self.assertEqual(luna_hotkeys.actions(compiled)["W-m"], ["ForEach", "Iconify"])
         self.assertEqual(luna_hotkeys.actions(compiled)["A-F3"], ["None"])
         for restored in (luna_hotkeys.without_shortcuts(compiled),
                          luna_hotkeys.render(compiled, False)):
@@ -297,20 +295,23 @@ class LunaHotkeyTests(unittest.TestCase):
         raw = (session.resources() / "labwc/rc.xml").read_text()
         root = ET.fromstring(raw)
         keyboard = root.find("keyboard")
-        ET.SubElement(ET.SubElement(keyboard, "keybind", key="C-A-m"),
+        ET.SubElement(ET.SubElement(keyboard, "keybind", key="W-m"),
                       "action", name="Execute", command="true")
         custom = ET.tostring(root, encoding="unicode")
         self.assertEqual(luna_hotkeys.without_shortcuts(custom), custom)
 
 
-    def test_bare_super_starts_and_no_super_letter_bind_remains(self):
-        # Super+letter combos live on Ctrl+Alt; the W-l lock returns on disable.
+    def test_bare_super_starts_alongside_super_chords(self):
+        # Super+letter chords work alongside bare Super (onRelease="yes").
         raw = (session.resources() / "labwc/rc.xml").read_text()
         rc = luna_hotkeys.render(raw, True)
         self.assertEqual(luna_hotkeys.actions(rc)["Super_L"], ["Execute"])
         self.assertEqual(luna_hotkeys.commands(rc)["Super_L"],
                          "riceplate-native --desktop-command start-menu")
-        self.assertNotIn("W-l", luna_hotkeys.commands(rc))
+        self.assertEqual(luna_hotkeys.commands(rc)["W-l"], "ricebowl de lock")
+        self.assertEqual(luna_hotkeys.commands(rc)["W-e"],
+                         "riceplate-native --desktop-command explorer")
+        self.assertEqual(luna_hotkeys.commands(rc)["W-Return"], "ricebowl de terminal")
         self.assertEqual(luna_hotkeys.commands(luna_hotkeys.without_shortcuts(rc))["W-l"],
                          "ricebowl de lock")
         self.assertNotIn("Super_L", luna_hotkeys.commands(luna_hotkeys.without_shortcuts(rc)))
@@ -337,8 +338,8 @@ class LunaHotkeyTests(unittest.TestCase):
             self.assertEqual(run_mock.call_args[0][0], ["/usr/bin/labwc", "--reconfigure"])
             cmds = luna_hotkeys.commands((cfg / "rc.xml").read_text(encoding="utf-8"))
             self.assertEqual(cmds["C-A-x"], "riceplate-native --desktop-command explorer")
-            self.assertNotIn("C-A-e", cmds)
-            self.assertNotIn("C-A-r", cmds)
+            self.assertNotIn("W-e", cmds)
+            self.assertNotIn("W-r", cmds)
 
     def test_hotkey_validation_and_conflict_rejection(self):
         with tempfile.TemporaryDirectory() as td:
@@ -348,7 +349,7 @@ class LunaHotkeyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 luna_hotkeys.validate_labwc_key("C-bad key!")
             with self.assertRaises(ValueError):
-                luna_hotkeys.save_overrides({"explorer": "C-A-r"}, env=env)
+                luna_hotkeys.save_overrides({"explorer": "W-r"}, env=env)
 
 
 if __name__ == "__main__":

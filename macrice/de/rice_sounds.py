@@ -219,7 +219,7 @@ def play(event: str, look: str | None = None, *, force: bool = False,
     """
     try:
         name = canonical(event)
-        chosen_look = look or current_look(env)
+        chosen_look = look_from_token(look) if look is not None else current_look(env)
         if chosen_look not in LOOKS:
             return False
         chosen = (settings or load)(chosen_look)
@@ -260,4 +260,4 @@ def mako_on_notify(look: str | None, which: Callable[[str], str | None] = shutil
     cli = which("ricebowl")
     if not cli or not _SAFE_PATH.fullmatch(cli):
         return None
-    return f"exec {cli} de sound --event notification --look {look}"
+    return f"exec {cli} de sound --event notification"

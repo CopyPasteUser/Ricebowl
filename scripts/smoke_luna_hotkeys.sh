@@ -49,16 +49,16 @@ from macrice.de import luna_hotkeys, recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
 commands = luna_hotkeys.commands((config / "rc.xml").read_text())
-assert commands["C-A-d"] == "riceplate-native --desktop-command show-desktop"
-assert commands["C-A-e"] == "riceplate-native --desktop-command explorer"
-assert commands["C-A-r"] == "riceplate-native --desktop-command run"
+assert commands["W-d"] == "riceplate-native --desktop-command show-desktop"
+assert commands["W-e"] == "riceplate-native --desktop-command explorer"
+assert commands["W-r"] == "riceplate-native --desktop-command run"
 assert commands["Super_L"] == "riceplate-native --desktop-command start-menu"
 assert commands["C-Escape"] == "riceplate-native --desktop-command start-menu"
-assert commands["C-A-f"] == "riceplate-native --desktop-command search"
-assert commands["C-A-Pause"] == "ricebowl de settings --luna"
+assert commands["W-f"] == "riceplate-native --desktop-command search"
+assert commands["W-Pause"] == "ricebowl de settings --luna"
 assert commands["C-S-Escape"] == "gnome-system-monitor"  # the PATH mock above
 actions = luna_hotkeys.actions((config / "rc.xml").read_text())
-assert actions["C-A-m"] == ["ForEach", "Iconify"] and actions["C-A-S-m"] == ["ForEach", "Focus"]
+assert actions["W-m"] == ["ForEach", "Iconify"] and actions["W-S-m"] == ["ForEach", "Focus"]
 assert actions["A-F3"] == ["None"]
 (runtime / "config-path").write_text(str(config))
 PY

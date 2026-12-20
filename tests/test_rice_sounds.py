@@ -158,6 +158,13 @@ class PlayTests(_Config):
                                 env={"RICEBOWL_DE_RECIPE": "meridian"}))
         self.assertIn("/meridian/login.ogg", spawn.call_args.args[0][-1])
 
+    def test_recipe_token_is_normalized(self):
+        spawn = mock.Mock()
+        on = lambda _look: {"enabled": True, "volume": 100}
+        self.assertTrue(rs.play("login", "xp-luna-columns", which=_which({"pw-play"}),
+                                spawn=spawn, settings=on))
+        self.assertTrue(spawn.call_args.args[0][-1].endswith("luna/login.ogg"))
+
     def test_missing_file_is_silent(self):
         with mock.patch.object(rs, "ASSETS", Path(self.tmp.name) / "none"):
             self.assertFalse(rs.play("login", "luna", force=True, which=_which({"pw-play"}),
@@ -171,7 +178,7 @@ class NotifyHookTests(_Config):
         off = lambda _look: {"enabled": False, "volume": 50}
         for look in rs.LOOKS:
             hook = rs.mako_on_notify(look, which, on)
-            self.assertEqual(hook, f"exec /usr/bin/ricebowl de sound --event notification --look {look}")
+            self.assertEqual(hook, "exec /usr/bin/ricebowl de sound --event notification")
             # Off at login still installs the hook; `de sound` checks the switch.
             self.assertEqual(rs.mako_on_notify(look, which, off), hook)
         self.assertIsNone(rs.mako_on_notify(None, which, on))
