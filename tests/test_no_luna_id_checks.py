@@ -69,7 +69,7 @@ class NoLunaIdChecksTests(unittest.TestCase):
                          + "\n".join(offenders))
 
     def test_python_runtime_has_no_xp_luna_columns_literal_outside_profile_mapping(self):
-        py_root = ROOT / "macrice"
+        py_root = ROOT / "ricebowl"
         offenders: list[str] = []
         for path in sorted(py_root.rglob("*.py")):
             rel = path.relative_to(ROOT).as_posix()

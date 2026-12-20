@@ -23,7 +23,7 @@ import re
 from collections.abc import Mapping
 
 _SAME = frozenset({
-    "Apps", "Magenta", "Gold",
+    "Apps", "Magenta", "Gold", "Widgets",
     "Downloads",
     "Bluetooth", "Finder", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
@@ -1600,6 +1600,8 @@ GERMAN: dict[str, str] = {
     "Desktop widgets": "Desktop-Widgets",
     "Desktop Widgets": "Desktop-Widgets",
     "Desktop Widgets…": "Desktop-Widgets …",
+    "Configure visibility, positions and weather location.":
+        "Sichtbarkeit, Positionen und Wetterort einstellen.",
     "Desktop widgets, visibility, and weather location": "Desktop-Widgets, Sichtbarkeit und Wetterort",
     "Desktop widgets and weather location": "Desktop-Widgets und Wetterort",
     "Weather location": "Wetterort",

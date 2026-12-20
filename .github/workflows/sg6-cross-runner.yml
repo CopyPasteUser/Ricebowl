@@ -8,12 +8,12 @@ on:
     paths:
       - '.github/workflows/sg6-cross-runner.yml'
       # Cross-runner evidence must run when *any actual package input* changes.
-      # Core uses git archive of launcher, macrice, assets and examples;
+      # Core uses git archive of launcher, ricebowl, assets and examples;
       # Native compiles the Rust workspace; Session/Meta use packaging.
       - 'components/riceplate-wayland/**'
       - 'packaging/wayland/**'
       - 'launcher.py'
-      - 'macrice/**'
+      - 'ricebowl/**'
       - 'assets/wallpapers/**'
       - 'assets/icons/RiceHub-Luna-Icons/**'
       - 'assets/ricebowl-symbolic.svg'
@@ -37,12 +37,12 @@ on:
     paths:
       - '.github/workflows/sg6-cross-runner.yml'
       # Cross-runner evidence must run when *any actual package input* changes.
-      # Core uses git archive of launcher, macrice, assets and examples;
+      # Core uses git archive of launcher, ricebowl, assets and examples;
       # Native compiles the Rust workspace; Session/Meta use packaging.
       - 'components/riceplate-wayland/**'
       - 'packaging/wayland/**'
       - 'launcher.py'
-      - 'macrice/**'
+      - 'ricebowl/**'
       - 'assets/wallpapers/**'
       - 'assets/icons/RiceHub-Luna-Icons/**'
       - 'assets/ricebowl-symbolic.svg'

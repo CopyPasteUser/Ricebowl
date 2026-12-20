@@ -109,7 +109,7 @@ class WaylandBundleTests(unittest.TestCase):
                 meta_control.write_text(meta_control.read_text() + "\n# uncommitted\n")
                 core_control = checkout / "packaging/wayland/core-control"
                 core_control.write_text(core_control.read_text() + "\n# uncommitted\n")
-                (checkout / "macrice/injected_module.py").write_text("print('untracked')\n")
+                (checkout / "ricebowl/injected_module.py").write_text("print('untracked')\n")
 
                 packages = [("bash", "build_wayland_core_deb.sh", "core.deb"),
                             ("sh", "build_wayland_session_deb.sh", "session.deb"),
@@ -128,7 +128,7 @@ class WaylandBundleTests(unittest.TestCase):
                     ["git", "-C", str(ROOT), "show", "HEAD:launcher.py"], timeout=10)
                 self.assertEqual((application / "usr/lib/ricebowl-wayland/launcher.py").read_bytes(),
                                  expected_launcher)
-                self.assertFalse((application / "usr/lib/ricebowl-wayland/macrice/injected_module.py").exists())
+                self.assertFalse((application / "usr/lib/ricebowl-wayland/ricebowl/injected_module.py").exists())
                 expected_desktop = subprocess.check_output(
                     ["git", "-C", str(ROOT), "show", "HEAD:packaging/wayland/ricebowl.desktop"],
                     timeout=10)

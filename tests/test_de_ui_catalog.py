@@ -30,7 +30,7 @@ CONTROL_PANEL_SOURCES = (
     # The service layers whose messages and state words the pages show (6 Dec 2026).
     "ricebowl/de/settings_backend.py",
     "ricebowl/de/energy_policy.py",
-    "macrice/hardware_status.py",
+    "ricebowl/hardware_status.py",
 )
 UI_LOOKING = re.compile(r"^[A-Z][A-Za-z'\-]*[a-z]")
 

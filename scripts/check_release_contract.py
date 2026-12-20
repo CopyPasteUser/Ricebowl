@@ -34,7 +34,7 @@ def read_version(root: Path) -> str:
     package = re.search(r'^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"\s*$',
                         project.group(1), re.M)
     module = re.search(r'^__version__\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"\s*$',
-                       (root / "macrice/__init__.py").read_text(encoding="utf-8"), re.M)
+                       (root / "ricebowl/__init__.py").read_text(encoding="utf-8"), re.M)
     if package is None or module is None or package.group(1) != module.group(1):
         raise ReleaseGateError("Python package and CLI versions differ or are invalid")
     return package.group(1)

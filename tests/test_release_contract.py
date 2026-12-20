@@ -17,15 +17,15 @@ class ReleaseContractTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        (self.root / "macrice").mkdir()
+        (self.root / "ricebowl").mkdir()
         (self.root / ".github").mkdir()
         self.write_version("0.9.1", "0.9.1")
 
     def write_version(self, package: str, module: str):
         (self.root / "pyproject.toml").write_text(
-            f'[project]\nname = "ricebowl-xfce"\nversion = "{package}"\n\n[tool.ruff]\n',
+            f'[project]\nname = "ricebowl"\nversion = "{package}"\n\n[tool.ruff]\n',
             encoding="utf-8")
-        (self.root / "macrice/__init__.py").write_text(
+        (self.root / "ricebowl/__init__.py").write_text(
             f'__version__ = "{module}"\n', encoding="utf-8")
 
     def test_repository_version_metadata_matches(self):

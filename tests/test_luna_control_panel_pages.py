@@ -506,7 +506,7 @@ def test_battery_state_words_are_german_and_english_is_untouched():
 
 def test_every_battery_label_the_service_can_report_is_translated():
     import ast
-    tree = ast.parse((ROOT / "macrice/hardware_status.py").read_text())
+    tree = ast.parse((ROOT / "ricebowl/hardware_status.py").read_text())
     labels = set()
     reader = next(node for node in ast.walk(tree)
                   if isinstance(node, ast.FunctionDef) and node.name == "read_battery")
