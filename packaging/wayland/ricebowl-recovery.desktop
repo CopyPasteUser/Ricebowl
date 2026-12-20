@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=RiceBowl (Safe Mode / Recovery)
+Comment=Minimal labwc Wayland recovery session (terminal, app launcher, Antigravity/Claude ready)
+Exec=/usr/bin/ricebowl-wayland-session --rescue
+TryExec=/usr/bin/ricebowl-wayland-session
+Type=Application
+DesktopNames=RiceBowl;labwc;wlroots;

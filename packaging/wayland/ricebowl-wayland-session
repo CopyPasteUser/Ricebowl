@@ -1,42 +1,182 @@
 #!/bin/sh
-# System-wide login entrypoint; all RiceBowl application code stays user-local.
+# System-wide login entrypoint with zero-Python Safe Mode / Auto-Rescue fallback.
 set -eu
+
+mode=default
 case "$#" in
     0) ;;
     1)
-        if [ "$1" != "--native" ]; then
-            echo "RiceBowl: unsupported Wayland login mode." >&2
-            exit 2
-        fi
+        case "$1" in
+            --native) mode=native ;;
+            --rescue|--safe-mode) mode=rescue ;;
+            *)
+                echo "RiceBowl: unsupported Wayland login mode." >&2
+                exit 2
+                ;;
+        esac
         ;;
     *)
         echo "RiceBowl: unexpected Wayland login arguments." >&2
         exit 2
         ;;
 esac
-# A complete Wayland install has its own versioned, read-only application
-# tree. Prefer it over any unrelated user-local XFCE installation. Keep the
-# original user-local path for machines with the legacy session-only package.
-app=/usr/bin/ricebowl-wayland-app
+
+detect_term() {
+    for t in foot kitty alacritty x-terminal-emulator xterm; do
+        if command -v "$t" >/dev/null 2>&1; then
+            printf '%s\n' "$t"
+            return 0
+        fi
+    done
+    return 1
+}
+
+detect_launcher() {
+    if command -v fuzzel >/dev/null 2>&1; then printf '%s\n' "fuzzel"
+    elif command -v wofi >/dev/null 2>&1; then printf '%s\n' "wofi --show drun"
+    elif command -v rofi >/dev/null 2>&1; then printf '%s\n' "rofi -show drun"
+    else return 1
+    fi
+}
+
+run_rescue() {
+    reason="${1:-Safe Mode}"
+    errlog="${2:-}"
+    if ! command -v labwc >/dev/null 2>&1; then
+        echo "RiceBowl Safe Mode: labwc is not installed ($reason)." >&2
+        return 1
+    fi
+    base_dir="${XDG_RUNTIME_DIR:-/tmp}"
+    rescue_dir="$(mktemp -d "$base_dir/ricebowl-rescue-XXXXXX")"
+    chmod 700 "$rescue_dir"
+    trap 'rm -rf "$rescue_dir"' EXIT HUP INT TERM
+
+    term="$(detect_term || printf 'xterm')"
+    launcher="$(detect_launcher || true)"
+    ag_cmd=""
+    if command -v antigravity >/dev/null 2>&1; then
+        ag_cmd="antigravity"
+    elif [ -x /opt/antigravity/antigravity ]; then
+        ag_cmd="/opt/antigravity/antigravity"
+    fi
+    claude_cmd=""
+    if command -v claude-desktop >/dev/null 2>&1; then
+        claude_cmd="claude-desktop"
+    fi
+    files_cmd="xdg-open \$HOME"
+    if command -v ricefield >/dev/null 2>&1; then
+        files_cmd="ricefield"
+    fi
+
+    # Write minimal labwc rc.xml
+    {
+        printf '<?xml version="1.0" encoding="UTF-8"?>\n'
+        printf '<labwc_config>\n'
+        printf '  <mouse><default /></mouse>\n'
+        printf '  <keyboard>\n'
+        printf '    <default />\n'
+        printf '    <keybind key="W-Return"><action name="Execute" command="%s" /></keybind>\n' "$term"
+        if [ -n "$launcher" ]; then
+            printf '    <keybind key="W-space"><action name="Execute" command="%s" /></keybind>\n' "$launcher"
+        fi
+        printf '    <keybind key="A-F4"><action name="Close" /></keybind>\n'
+        printf '    <keybind key="C-A-BackSpace"><action name="Exit" /></keybind>\n'
+        printf '  </keyboard>\n'
+        printf '</labwc_config>\n'
+    } > "$rescue_dir/rc.xml"
+
+    # Write right-click desktop menu with terminal, launcher, Antigravity, Claude, Files
+    {
+        printf '<?xml version="1.0" encoding="UTF-8"?>\n'
+        printf '<openbox_menu>\n'
+        printf '  <menu id="root-menu" label="RiceBowl Recovery">\n'
+        printf '    <item label="Terminal (%s)"><action name="Execute" command="%s" /></item>\n' "$term" "$term"
+        if [ -n "$launcher" ]; then
+            printf '    <item label="App Launcher (%s)"><action name="Execute" command="%s" /></item>\n' "$launcher" "$launcher"
+        fi
+        if [ -n "$ag_cmd" ]; then
+            printf '    <item label="Antigravity"><action name="Execute" command="%s" /></item>\n' "$ag_cmd"
+        fi
+        if [ -n "$claude_cmd" ]; then
+            printf '    <item label="Claude"><action name="Execute" command="%s" /></item>\n' "$claude_cmd"
+        fi
+        printf '    <item label="Files"><action name="Execute" command="%s" /></item>\n' "$files_cmd"
+        printf '    <separator />\n'
+        printf '    <item label="Exit Recovery"><action name="Exit" /></item>\n'
+        printf '  </menu>\n'
+        printf '</openbox_menu>\n'
+    } > "$rescue_dir/menu.xml"
+
+    # Write welcome script launched inside the recovery terminal
+    cat > "$rescue_dir/welcome.sh" <<EOF
+#!/bin/sh
+echo "========================================"
+echo "  RiceBowl Safe Mode / Recovery"
+echo "  Grund: $reason"
+echo "========================================"
+echo "  Super + Enter      : Terminal ($term)"
+if [ -n "$launcher" ]; then
+echo "  Super + Leertaste  : App-Launcher ($launcher)"
+fi
+echo "  Rechtsklick Desktop: Recovery-Menü (Antigravity, Claude, Files)"
+echo "  Ctrl+Alt+Backspace : Session beenden"
+echo "========================================"
+if [ -n "$errlog" ] && [ -s "$errlog" ]; then
+    echo ""
+    echo "--- Letzte Fehler ($errlog) ---"
+    tail -n 30 "$errlog"
+    echo "--------------------------------"
+fi
+echo ""
+exec "\${SHELL:-/bin/sh}" -l
+EOF
+    chmod 755 "$rescue_dir/welcome.sh"
+
+    # Write autostart: D-Bus/Electron env, optional waybar, open recovery terminal
+    cat > "$rescue_dir/autostart" <<EOF
+#!/bin/sh
+export ELECTRON_OZONE_PLATFORM_HINT="\${ELECTRON_OZONE_PLATFORM_HINT:-auto}"
+export XDG_CURRENT_DESKTOP="labwc:wlroots"
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP ELECTRON_OZONE_PLATFORM_HINT 2>/dev/null || true
+fi
+if command -v waybar >/dev/null 2>&1; then
+    waybar >/dev/null 2>&1 &
+fi
+"$term" "$rescue_dir/welcome.sh" >/dev/null 2>&1 &
+EOF
+    chmod 755 "$rescue_dir/autostart"
+
+    labwc -C "$rescue_dir"
+    rc=$?
+    rm -rf "$rescue_dir"
+    trap - EXIT HUP INT TERM
+    return "$rc"
+}
+
+if [ "$mode" = "rescue" ]; then
+    run_rescue "Manual Safe Mode" ""
+    exit $?
+fi
+
+app="${RICEBOWL_WAYLAND_APP:-/usr/bin/ricebowl-wayland-app}"
 if [ -x "$app" ]; then
-    # RicePlate's allowlisted "ricebowl de ..." actions and the Waybar
-    # recipe adapters must use this same versioned Wayland core, rather
-    # than a user-local XFCE RiceBowl with a different code version.
     PATH="/usr/lib/ricebowl-wayland/bin:${PATH:-/usr/bin:/bin}"
     export PATH
 fi
 if [ ! -x "$app" ]; then
-    if [ -z "${HOME:-}" ] || [ ! -x "$HOME/.local/bin/ricebowl" ]; then
-        echo "RiceBowl: install ricebowl-wayland-core or the user-local application before selecting this session." >&2
-        exit 1
+    if [ -n "${HOME:-}" ] && [ -x "$HOME/.local/bin/ricebowl" ]; then
+        app="$HOME/.local/bin/ricebowl"
+    else
+        run_rescue "ricebowl-wayland-app not found" ""
+        exit $?
     fi
-    app="$HOME/.local/bin/ricebowl"
 fi
-if [ "$#" -ge 1 ] && ! command -v riceplate-native >/dev/null 2>&1; then
-    # The only login entry must stay usable without the native shell.
+if [ "$mode" = "native" ] && ! command -v riceplate-native >/dev/null 2>&1; then
     echo "RiceBowl: riceplate-native is not installed; starting the Waybar recovery panel." >&2
-    shift
+    mode=default
 fi
+
 RICEBOWL_DM_SESSION=1
 export RICEBOWL_DM_SESSION
 RICEBOWL_DISABLE_POLKIT_AGENT="${RICEBOWL_DISABLE_POLKIT_AGENT:-1}"
@@ -44,7 +184,24 @@ export RICEBOWL_DISABLE_POLKIT_AGENT
 if [ -n "${RICEBOWL_LABWC_RENDERER:-}" ]; then
     export RICEBOWL_LABWC_RENDERER
 fi
-if [ "$#" -eq 1 ]; then
-    exec "$app" de start --panel native
+
+errlog="${XDG_RUNTIME_DIR:-/tmp}/ricebowl-session-error.log"
+: > "$errlog" 2>/dev/null || true
+chmod 600 "$errlog" 2>/dev/null || true
+
+set +e
+if [ "$mode" = "native" ]; then
+    "$app" de start --panel native 2>"$errlog"
+    rc=$?
+else
+    "$app" de start 2>"$errlog"
+    rc=$?
 fi
-exec "$app" de start
+set -e
+
+if [ "$rc" -ne 0 ]; then
+    echo "RiceBowl exited with status $rc; entering Safe Mode / Recovery..." >&2
+    run_rescue "RiceBowl exited with status $rc" "$errlog"
+    exit $?
+fi
+exit 0
