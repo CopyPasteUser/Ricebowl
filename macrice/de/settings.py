@@ -5815,13 +5815,16 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         if not declared:
             return []
         disabled = set(prefs.load_disabled(None, look))
+        default_off = prefs.recipe_default_off(look)
+        enabled = set(prefs.load_enabled(None, look))
         kinds = [kind for _i, kind in declared]
         boxes = []
         checks = {}
 
         def toggled(_check):
-            chosen = {i for i, c in checks.items() if not c.get_active()}
-            self._background(lambda: prefs.set_disabled(None, look, chosen),
+            off = {i for i, c in checks.items() if not c.get_active() and i not in default_off}
+            on = {i for i, c in checks.items() if c.get_active() and i in default_off}
+            self._background(lambda: prefs.set_choices(None, look, off, on),
                              lambda _r: self._state("Desktop widgets saved"))
 
         for widget_id, kind in declared:
@@ -5829,7 +5832,9 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             caption = _(name) + (f" ({widget_id})" if kinds.count(kind) > 1 else "")
             check = self.Gtk.CheckButton(label=caption)
             check.get_accessible().set_name(caption)
-            check.set_active(widget_id not in disabled)
+            check.set_active(widget_id in enabled if widget_id in default_off
+                             and widget_id not in disabled else widget_id not in disabled
+                             and widget_id not in default_off)
             checks[widget_id] = check
             boxes.append((caption, check))
         for check in checks.values():

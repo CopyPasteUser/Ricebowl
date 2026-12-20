@@ -74,6 +74,8 @@ class CreatorLayoutTests(unittest.TestCase):
         result = layout.add_layer(self.manifest, "text")
         self.assertEqual(result["composition"]["widgets"][-1]["kind"], "text")
         full = layout.add_layer(result, "clock")
+        while len(full["composition"]["widgets"]) < recipes.MAX_DESKTOP_WIDGETS:
+            full = layout.add_layer(full, "clock")
         self.assertEqual(len(full["composition"]["widgets"]), recipes.MAX_DESKTOP_WIDGETS)
         with self.assertRaises(layout.LayoutError):
             layout.add_layer(full, "date")

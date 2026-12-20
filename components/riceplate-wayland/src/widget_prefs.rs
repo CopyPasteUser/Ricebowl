@@ -18,6 +18,8 @@ pub struct Prefs {
     pub positions: HashMap<String, (u32, u32)>,
     /// Widget ids the owner switched off (not shown, no space reserved).
     pub disabled: Vec<String>,
+    /// Widgets the owner switched on that the recipe ships switched off.
+    pub enabled: Vec<String>,
 }
 
 pub fn path() -> Option<PathBuf> {
@@ -61,22 +63,25 @@ pub fn load_from(path: &Path, look: &str) -> Prefs {
                 .collect()
         })
         .unwrap_or_default();
-    let disabled = entry
-        .get("disabled")
-        .and_then(serde_json::Value::as_array)
-        .map(|list| {
-            list.iter()
-                .filter_map(serde_json::Value::as_str)
-                .filter(|id| (2..=24).contains(&id.len()))
-                .take(16)
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default();
+    let id_list = |key: &str| -> Vec<String> {
+        entry
+            .get(key)
+            .and_then(serde_json::Value::as_array)
+            .map(|list| {
+                list.iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .filter(|id| (2..=24).contains(&id.len()))
+                    .take(16)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
     Prefs {
         hidden,
         positions,
-        disabled,
+        disabled: id_list("disabled"),
+        enabled: id_list("enabled"),
     }
 }
 
@@ -138,7 +143,19 @@ pub fn apply(recipe: &mut PanelStyle, prefs: &Prefs) -> bool {
                 (widget.x, widget.y) = (x, y);
             }
         }
-        composition.disabled_widgets.clone_from(&prefs.disabled);
+        // Explicit choices beat the recipe default; "disabled" beats "enabled".
+        let mut off: Vec<String> = composition
+            .default_off_widgets
+            .iter()
+            .filter(|id| !prefs.enabled.contains(id))
+            .cloned()
+            .collect();
+        for id in &prefs.disabled {
+            if !off.contains(id) {
+                off.push(id.clone());
+            }
+        }
+        composition.disabled_widgets = off;
     }
     prefs.hidden
 }
@@ -186,6 +203,64 @@ mod tests {
         // Saving a position keeps the disabled list.
         save_position_to(&file, "meridian", "clock", (1, 2)).unwrap();
         assert_eq!(load_from(&file, "meridian").disabled.len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn composition_with(default_off: &[&str]) -> PanelStyle {
+        let mut style = crate::recipe::load("win10").expect("win10 recipe");
+        let composition = style.composition.as_mut().expect("composition");
+        composition.default_off_widgets = default_off.iter().map(|s| (*s).into()).collect();
+        style
+    }
+
+    #[test]
+    fn default_off_widgets_start_off_and_explicit_choices_override() {
+        // Shipped recipe: the weather tile is off until the owner turns it on.
+        let mut style = crate::recipe::load("win10").expect("win10 recipe");
+        apply(&mut style, &Prefs::default());
+        assert_eq!(
+            style.composition.as_ref().unwrap().disabled_widgets,
+            vec!["weather-tile".to_owned()]
+        );
+        let mut style = composition_with(&["weather-tile"]);
+        let on = Prefs {
+            enabled: vec!["weather-tile".into()],
+            ..Prefs::default()
+        };
+        apply(&mut style, &on);
+        assert!(style
+            .composition
+            .as_ref()
+            .unwrap()
+            .disabled_widgets
+            .is_empty());
+        // Switching a normally-on widget off, and "disabled" beating "enabled".
+        let both = Prefs {
+            enabled: vec!["weather-tile".into()],
+            disabled: vec!["weather-tile".into(), "date-tile".into()],
+            ..Prefs::default()
+        };
+        apply(&mut style, &both);
+        let mut off = style.composition.as_ref().unwrap().disabled_widgets.clone();
+        off.sort();
+        assert_eq!(off, ["date-tile".to_owned(), "weather-tile".to_owned()]);
+    }
+
+    #[test]
+    fn enabled_list_is_parsed_and_bounded() {
+        let dir = std::env::temp_dir().join(format!("rp-widgets-en-{}", std::process::id()));
+        let file = dir.join("desktop-widgets.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            &file,
+            r#"{"version":1,"win10":{"enabled":["weather-tile",7,"x"]}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            load_from(&file, "win10").enabled,
+            vec!["weather-tile".to_owned()]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -292,7 +292,8 @@
       {"id": "clock", "kind": "analog-clock", "x": 24, "y": 44},
       {"id": "calendar", "kind": "calendar", "x": 200, "y": 44},
       {"id": "vitals", "kind": "vitals", "x": 24, "y": 244},
-      {"id": "music", "kind": "media", "x": 24, "y": 352}
+      {"id": "music", "kind": "media", "x": 24, "y": 352},
+      {"id": "weather", "kind": "weather", "x": 24, "y": 460}
     ],
     "window_region": {
       "x": 34,
@@ -300,7 +301,8 @@
       "width": 50,
       "height": 84
     },
-    "compact_hide_widgets": []
+    "compact_hide_widgets": [],
+    "default_off_widgets": ["weather"]
   },
   "artwork": {
     "font": "builtin-meridian-ui",

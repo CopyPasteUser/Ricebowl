@@ -110,6 +110,11 @@ def _allowed_value(path: str, value: Any, schema_version: int,
         baseline[path.removeprefix("/composition/")] = value
         if path == "/composition/widget_style":
             return schema_version >= 9 and value in recipes.DESKTOP_WIDGET_STYLES
+        if path == "/composition/default_off_widgets":
+            return (schema_version >= 9 and type(value) is list
+                    and len(value) <= recipes.MAX_DESKTOP_WIDGETS
+                    and all(type(item) is str for item in value)
+                    and len(set(value)) == len(value))
         if path == "/composition/compact_hide_widgets":
             return (type(value) is list and len(value) <= recipes.MAX_DESKTOP_WIDGETS
                     and all(type(item) is str for item in value)

@@ -385,8 +385,35 @@ pub fn compose_visible(
     for ((index, _), position) in active_icons.into_iter().zip(placed_icons) {
         icon_positions[index] = position;
     }
-    let mut reserved = vec![region];
-    for &(x, y) in icon_positions.iter().flatten() {
+    let widgets = place_widgets(
+        icon_positions.iter().flatten().copied(),
+        composition,
+        width,
+        height,
+        panel_top,
+        panel_height,
+        compact_max_width,
+    );
+    (icon_positions, widgets)
+}
+
+/// Place the widgets around the work region and the icons that are really on
+/// screen (`icons`: their top-left corners). On grid desktops the shortcut
+/// icons are laid out by the shell's own grid, not by `compose_visible`;
+/// reserving the positions `compose_visible` merely *computes* for them
+/// leaves phantom icons in the widget column and squeezes out the tallest
+/// widget (the 184 px calendar vanished on 800 px high outputs).
+pub fn place_widgets(
+    icons: impl IntoIterator<Item = (u32, u32)>,
+    composition: &DesktopComposition,
+    width: u32,
+    height: u32,
+    panel_top: bool,
+    panel_height: u32,
+    compact_max_width: u32,
+) -> Vec<Option<(u32, u32)>> {
+    let mut reserved = vec![reserved_region(composition.window_region, width, height)];
+    for (x, y) in icons {
         reserved.push(Rect {
             x,
             y,
@@ -422,7 +449,7 @@ pub fn compose_visible(
         }
         widgets[index] = position;
     }
-    (icon_positions, widgets)
+    widgets
 }
 
 #[cfg(test)]
@@ -465,6 +492,7 @@ mod tests {
                 height: 84,
             },
             compact_hide_widgets: vec!["desk-system".into()],
+            default_off_widgets: Vec::new(),
             disabled_widgets: Vec::new(),
         }
     }
@@ -1185,5 +1213,74 @@ mod desktop_file_layout_tests {
             40,
         );
         assert!(disconnected[0].is_some());
+    }
+
+    /// Cobalt's calendar tile (200x184, the tallest widget) vanished on a
+    /// 1280x800 output: the composer reserved the spots it computed for the
+    /// shortcut icons inside the right-hand widget strip, although the
+    /// shell's grid draws them on the left. Only drawn icons may block it.
+    #[test]
+    fn cobalt_calendar_is_placed_around_the_icons_that_are_really_drawn() {
+        use crate::recipe::DesktopWidgetKind;
+        let style = crate::recipe::load("win10").expect("win10 recipe");
+        let composition = style.composition.as_ref().expect("composition");
+        let calendar = composition
+            .widgets
+            .iter()
+            .position(|w| w.kind == DesktopWidgetKind::Calendar)
+            .expect("calendar widget");
+        let compact = style.compact.as_ref().map_or(720, |c| c.0);
+        for (w, h, scale) in [
+            (1920, 1080, 1),
+            (3840, 2160, 2),
+            (2560, 1440, 1),
+            (1280, 800, 1),
+            (1366, 768, 1),
+            (1280, 720, 1),
+            (1536, 864, 1),
+        ] {
+            let (w, h) = (w / scale, h / scale);
+            // The shell's grid: one column at the left edge.
+            let drawn: Vec<_> = (0..5).map(|row| (8, 8 + row * 96)).collect();
+            let placed = place_widgets(
+                drawn.iter().copied(),
+                composition,
+                w,
+                h,
+                style.top,
+                style.height,
+                compact,
+            );
+            let at = placed[calendar].unwrap_or_else(|| panic!("calendar missing at {w}x{h}"));
+            let (cw, ch) = DesktopWidgetKind::Calendar.size();
+            assert!(at.0 + cw <= w && at.1 + ch <= h, "{w}x{h}: {at:?}");
+            // No overlap with any other placed widget.
+            for (index, other) in placed.iter().enumerate() {
+                let Some(other) = other else { continue };
+                if index == calendar {
+                    continue;
+                }
+                let (ow, oh) = composition.widgets[index].kind.size();
+                assert!(
+                    at.0 + cw <= other.0
+                        || other.0 + ow <= at.0
+                        || at.1 + ch <= other.1
+                        || other.1 + oh <= at.1,
+                    "{w}x{h}: calendar overlaps widget {index}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn switched_off_widgets_get_no_place_and_free_their_space() {
+        let style = crate::recipe::load("win10").expect("win10 recipe");
+        let mut composition = style.composition.clone().expect("composition");
+        let all = place_widgets([], &composition, 1920, 1080, style.top, style.height, 1024);
+        composition.disabled_widgets = vec!["date-tile".into()];
+        let off = place_widgets([], &composition, 1920, 1080, style.top, style.height, 1024);
+        assert!(all[1].is_some());
+        assert_eq!(off[1], None);
+        assert_eq!(off[0], all[0]);
     }
 }

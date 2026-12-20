@@ -27,7 +27,7 @@ pub const ICON_HEIGHT: u32 = 88;
 const MAX_DESKTOP_ICONS: usize = 8;
 pub const DESKTOP_WIDGET_WIDTH: u32 = 200;
 pub const DESKTOP_WIDGET_HEIGHT: u32 = 96;
-const MAX_DESKTOP_WIDGETS: usize = 4;
+const MAX_DESKTOP_WIDGETS: usize = 6;
 const MAX_COMPONENT_DEFINITIONS: usize = 8;
 
 /// Fixed menu action identifiers through schema v12. `macrice/de/recipes.py`
@@ -552,6 +552,8 @@ pub struct DesktopComposition {
     pub widgets: Vec<DesktopWidget>,
     pub window_region: WindowRegion,
     pub compact_hide_widgets: Vec<String>,
+    /// Widgets that start switched off until Settings turns them on.
+    pub default_off_widgets: Vec<String>,
     /// Widgets the owner switched off in Settings (never from the recipe).
     pub disabled_widgets: Vec<String>,
 }
@@ -1016,6 +1018,8 @@ struct Composition {
     widgets: Vec<DesktopWidgetInput>,
     window_region: WindowRegionInput,
     compact_hide_widgets: Vec<String>,
+    #[serde(default)]
+    default_off_widgets: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -1270,7 +1274,7 @@ fn validate_composition(
     version: u32,
 ) -> Result<DesktopComposition, Box<dyn Error>> {
     if input.widgets.len() > MAX_DESKTOP_WIDGETS {
-        return Err("Desktop composition exceeds four widgets".into());
+        return Err("Desktop composition exceeds six widgets".into());
     }
     let widget_style = match input.widget_style.as_deref() {
         None => WidgetStyle::Meridian,
@@ -1355,6 +1359,18 @@ fn validate_composition(
             return Err("Compact hidden widget must be a unique member of the layout".into());
         }
     }
+    if !input.default_off_widgets.is_empty() && version < 9 {
+        return Err("Default-off widgets require schema v9 or newer".into());
+    }
+    if input.default_off_widgets.len() > MAX_DESKTOP_WIDGETS {
+        return Err("Too many default-off widgets".into());
+    }
+    let mut off = HashSet::new();
+    for id in &input.default_off_widgets {
+        if !ids.contains(id) || !off.insert(id) {
+            return Err("Default-off widget must be a unique member of the layout".into());
+        }
+    }
     Ok(DesktopComposition {
         widget_style,
         widgets,
@@ -1365,6 +1381,7 @@ fn validate_composition(
             height: region.height,
         },
         compact_hide_widgets: input.compact_hide_widgets,
+        default_off_widgets: input.default_off_widgets,
         disabled_widgets: Vec::new(),
     })
 }
@@ -3202,12 +3219,13 @@ mod tests {
                 DesktopWidgetKind::DigitalClock,
                 DesktopWidgetKind::Calendar,
                 DesktopWidgetKind::Vitals,
-                DesktopWidgetKind::Media
+                DesktopWidgetKind::Media,
+                DesktopWidgetKind::Weather
             ]
         );
         let luna = composition("xp-luna-columns");
         assert_eq!(luna.widget_style, WidgetStyle::Luna);
-        assert_eq!(luna.widgets.len(), 3);
+        assert_eq!(luna.widgets.len(), 5);
         // Absent means Meridian; unknown names and old schemas are rejected.
         let mut data: serde_json::Value =
             serde_json::from_str(include_str!("../../../examples/wayland/win10.json")).unwrap();
@@ -3258,6 +3276,52 @@ mod tests {
                 "accepted {pointer}"
             );
         }
+    }
+
+    #[test]
+    fn every_shipped_rice_declares_weather_and_media_with_weather_off_by_default() {
+        for name in ["meridian", "win10", "xp-luna-columns"] {
+            let composition = load(name).unwrap().composition.unwrap();
+            let id_of = |kind: DesktopWidgetKind| {
+                composition
+                    .widgets
+                    .iter()
+                    .find(|w| w.kind == kind)
+                    .map(|w| w.id.clone())
+            };
+            let weather = id_of(DesktopWidgetKind::Weather).unwrap_or_else(|| panic!("{name}"));
+            assert!(id_of(DesktopWidgetKind::Media).is_some(), "{name} media");
+            assert!(composition.default_off_widgets.contains(&weather), "{name}");
+        }
+    }
+
+    #[test]
+    fn default_off_widgets_are_validated() {
+        let original: serde_json::Value =
+            serde_json::from_str(include_str!("../../../examples/wayland/win10.json")).unwrap();
+        let mut ok = original.clone();
+        assert!(parse(&ok.to_string(), None).is_ok());
+        for bad in [
+            serde_json::json!(["nope-tile"]),
+            serde_json::json!(["weather-tile", "weather-tile"]),
+            serde_json::json!("weather-tile"),
+            serde_json::json!(["a-1", "a-2", "a-3", "a-4", "a-5", "a-6", "a-7"]),
+        ] {
+            ok = original.clone();
+            ok["composition"]["default_off_widgets"] = bad;
+            assert!(parse(&ok.to_string(), None).is_err());
+        }
+        let mut none = original;
+        none["composition"]
+            .as_object_mut()
+            .unwrap()
+            .remove("default_off_widgets");
+        assert!(parse(&none.to_string(), None)
+            .unwrap()
+            .composition
+            .unwrap()
+            .default_off_widgets
+            .is_empty());
     }
 
     #[test]

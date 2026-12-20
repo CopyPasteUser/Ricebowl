@@ -204,8 +204,8 @@ class ShippedLunaTests(unittest.TestCase):
         composition = data_v12["composition"]
         self.assertEqual(composition["widget_style"], "luna")
         self.assertEqual([w["kind"] for w in composition["widgets"]],
-                         ["analog-clock", "calendar", "vitals"])
-        self.assertEqual(composition["compact_hide_widgets"], ["gadget-vitals"])
+                         ["analog-clock", "calendar", "vitals", "weather", "media"])
+        self.assertEqual(composition["compact_hide_widgets"], ["gadget-vitals", "gadget-weather", "gadget-music"])
         self.assertEqual(frozen["composition"]["widgets"], [])
         self.assertEqual({**data_v12["panel"], "height": 40}, frozen["panel"])
         self.assertEqual(data["menu"]["colors"], frozen["menu"]["colors"])

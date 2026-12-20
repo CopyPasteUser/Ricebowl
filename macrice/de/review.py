@@ -80,6 +80,8 @@ def _manifest(recipe: recipes.PanelRecipe) -> dict[str, Any]:
                               "height": composition.window_region.height},
             "compact_hide_widgets": list(composition.compact_hide_widgets),
         }
+        if composition.default_off_widgets:
+            result["composition"]["default_off_widgets"] = list(composition.default_off_widgets)
         if composition.widget_style != "meridian":
             result["composition"]["widget_style"] = composition.widget_style
     if recipe.schema_version >= 9:
@@ -154,6 +156,8 @@ def _fields(manifest: dict[str, Any]) -> dict[str, Any]:
     result["/desktop/icons"] = manifest.get("desktop", {}).get("icons")
     for name in ("widgets", "window_region", "compact_hide_widgets"):
         result[f"/composition/{name}"] = manifest.get("composition", {}).get(name)
+    result["/composition/default_off_widgets"] = manifest.get("composition", {}).get(
+        "default_off_widgets", [])
     result["/composition/widget_style"] = manifest.get("composition", {}).get(
         "widget_style", "meridian")
     result["/components"] = manifest.get("components")
