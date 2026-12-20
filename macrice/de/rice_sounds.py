@@ -191,7 +191,23 @@ def _spawn(argv: list[str], **kwargs: object) -> object:
     return child
 
 
+# Login runs while the user's audio server is still starting. This fixed wrapper waits
+# (at most ~10 s) for the PipeWire/Pulse socket, then plays once and retries once; it is a
+# short-lived detached child, never a resident process.
+_WAIT_SCRIPT = (
+    'n=0; s="${XDG_RUNTIME_DIR:-/nonexistent}"; '
+    'while [ ! -S "$s/pipewire-0" ] && [ ! -S "$s/pulse/native" ] && [ "$n" -lt 100 ]; '
+    'do sleep 0.1; n=$((n+1)); done; sleep 0.4; '
+    '"$@" && exit 0; sleep 1.5; exec "$@"')
+
+
+def wait_for_audio(argv: list[str]) -> list[str]:
+    """``argv`` wrapped so it waits for the audio server and retries once."""
+    return ["/bin/sh", "-c", _WAIT_SCRIPT, "ricebowl-sound", *argv]
+
+
 def play(event: str, look: str | None = None, *, force: bool = False,
+         wait_audio: bool = False,
          which: Callable[[str], str | None] = shutil.which,
          spawn: Callable[..., object] | None = None,
          settings: Callable[[str], dict] | None = None,
@@ -216,6 +232,8 @@ def play(event: str, look: str | None = None, *, force: bool = False,
         return False
     if argv is None:
         return False
+    if wait_audio:
+        argv = wait_for_audio(argv)
     try:
         (spawn or _spawn)(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                     stderr=subprocess.DEVNULL, start_new_session=True)

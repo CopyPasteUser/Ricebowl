@@ -170,8 +170,9 @@ class LunaSoundSessionTests(_Config):
         mako, played = self._shell("xp-luna-columns")
         # Luna's own set (rice_sounds), at the default volume.
         from macrice.de import rice_sounds
-        self.assertEqual(played, [["/usr/bin/pw-play", "--volume=0.50",
-                                   str(rice_sounds.sound_path("luna", "login"))]])
+        self.assertEqual(played, [rice_sounds.wait_for_audio(
+            ["/usr/bin/pw-play", "--volume=0.50",
+             str(rice_sounds.sound_path("luna", "login"))])])
         # The notification hook needs the installed `ricebowl` CLI (see test_rice_sounds).
 
     def test_other_rices_and_nested_previews_stay_silent(self):
