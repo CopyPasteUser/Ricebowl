@@ -6,7 +6,7 @@ usage() {
 Usage: scripts/visual_qa_multi_res.sh <recipe-token-or-json> [output-dir]
 
 Captures a RiceBowl Wayland recipe at 1024x768, 1366x768, and 1920x1080 in a
-headless labwc session using grim, and writes summary.txt alongside the PNGs.
+private headless labwc session using grim, and writes summary.txt alongside the PNGs.
 EOF
 }
 
@@ -51,35 +51,36 @@ summary="$out_dir/summary.txt"
 : > "$summary"
 
 for res in "${resolutions[@]}"; do
-  w="${res%x*}"
-  h="${res#*x}"
   png="$out_dir/${res}.png"
-  tmp_cfg="$(mktemp -d)"
+  tmp_run="$(mktemp -d)"
+  chmod 700 "$tmp_run"
+  mkdir -p "$tmp_run/cfg"
+  echo '<labwc_config/>' > "$tmp_run/cfg/rc.xml"
+  cat > "$tmp_run/in.sh" <<EOF
+if command -v wlr-randr >/dev/null 2>&1; then
+  wlr-randr --output HEADLESS-1 --custom-mode ${res}@60 >/dev/null 2>&1 || true
+fi
+env -u RICEBOWL_DE_READY_FD -u RICEBOWL_DE_SHELL_CHILD -u RICEBOWL_DE_LIVE \
+  -u RICEBOWL_DE_NESTED -u RICEBOWL_DE_RECIPE -u RICEBOWL_DM_SESSION \
+  -u RICEBOWL_RICEFIELD_THEME_FILE -u RICEBOWL_TASKOTTO_RICEPACK \
+  "$shell_bin" --recipe "$recipe" >"$tmp_run/shell.log" 2>&1 &
+app=\$!
+sleep 2
+grim "$png"
+kill "\$app" 2>/dev/null || true
+wait "\$app" 2>/dev/null || true
+labwc --exit >/dev/null 2>&1 || true
+EOF
   status=0
   env -u WAYLAND_DISPLAY -u DISPLAY \
+    XDG_RUNTIME_DIR="$tmp_run" \
     WLR_BACKENDS=headless \
     WLR_HEADLESS_OUTPUTS=1 \
     WLR_RENDERER=pixman \
-    XDG_RUNTIME_DIR="$tmp_cfg" \
-    bash -c '
-      set -e
-      res="$1"; w="$2"; h="$3"; png="$4"; shell_bin="$5"; recipe="$6"
-      labwc -s "$shell_bin --recipe $recipe" >/dev/null 2>&1 &
-      pid=$!
-      trap "kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true" EXIT
-      for _ in $(seq 1 40); do
-        if ls "$XDG_RUNTIME_DIR"/wayland-* >/dev/null 2>&1; then break; fi
-        sleep 0.1
-      done
-      sock="$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-* | head -n1)")"
-      export WAYLAND_DISPLAY="$sock"
-      if command -v wlr-randr >/dev/null 2>&1; then
-        wlr-randr --output HEADLESS-1 --custom-mode "${w}x${h}@60" >/dev/null 2>&1 || true
-      fi
-      sleep 2
-      grim "$png"
-    ' _ "$res" "$w" "$h" "$png" "$shell_bin" "$recipe" || status=$?
-  rm -rf "$tmp_cfg"
+    WLR_LIBINPUT_NO_DEVICES=1 \
+    LIBGL_ALWAYS_SOFTWARE=1 \
+    timeout 60 labwc -C "$tmp_run/cfg" -s "sh $tmp_run/in.sh" >"$tmp_run/labwc.log" 2>&1 || status=$?
+  rm -rf "$tmp_run"
   if [[ "$status" -eq 0 && -f "$png" ]]; then
     dims="$(file "$png" 2>/dev/null | sed 's/.*: //')"
     echo "$res  OK  $png  ($dims)" | tee -a "$summary"
