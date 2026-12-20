@@ -124,7 +124,7 @@ pub fn default_win10_tiles() -> Vec<Win10Tile> {
             accent_override: None,
         },
         Win10Tile {
-            app_id: "mousepad".to_string(),
+            app_id: "ricepaper".to_string(),
             label: "Editor".to_string(),
             wide: false,
             accent_override: None,
@@ -894,7 +894,7 @@ mod tests {
         prefs.unpin_tile(&apps, foot);
         assert_eq!(prefs.tiles.len(), before);
         assert!(prefs.tiles.iter().all(|tile| tile.app_id != "foot"));
-        assert!(prefs.tiles.iter().any(|tile| tile.app_id == "mousepad"));
+        assert!(prefs.tiles.iter().any(|tile| tile.app_id == "ricepaper"));
     }
 
     #[test]

@@ -159,6 +159,21 @@ class MimeappsTests(Env):
             "foot",
         )
 
+    def test_apply_riceware_defaults_only_writes_installed(self):
+        self.apps()
+        apps_dir = self.root / "data/applications"
+        desktop(apps_dir / "ricepaper.desktop", Name="Ricepaper", Exec="ricepaper %F",
+                MimeType="text/plain;")
+        desktop(apps_dir / "riceview.desktop", Name="RiceView", Exec="riceview %F",
+                MimeType="image/png;")
+        applied = default_apps.apply_riceware_defaults(self.env, self.which)
+        self.assertEqual(applied, {"editor": "ricepaper.desktop", "image": "riceview.desktop"})
+        text = (self.root / "cfg/mimeapps.list").read_text()
+        self.assertIn("text/plain=ricepaper.desktop;", text)
+        self.assertIn("image/png=riceview.desktop;", text)
+        self.assertNotIn("ricefield.desktop", text)
+        self.assertNotIn("ricebale.desktop", text)
+
 
 class AutostartTests(Env):
     def put(self, where, name, **keys):

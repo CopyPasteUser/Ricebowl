@@ -99,23 +99,23 @@ Companion apps, each riced per look:
 
 | App | Repo | Open |
 |-----|------|------|
-| RiceField (files) | `~/Ricefield` | default-file-manager integration after its 1.0; rebuild for the "Luna" rename |
-| Taskotto (task manager) | `~/Taskotto` | Win10 tabs done; Startup impact, Services start/stop, header sorting |
-| Ricepaper (text editor) | `CopyPasteUser/Ricepaper` | syntax highlighting, dark mode, printing, more Edit menu items |
+| RiceField (files) | `CopyPasteUser/Ricefield` | default-file-manager integration after its 1.0; rebuild for the "Luna" rename |
+| Taskotto (task manager) | `CopyPasteUser/Taskotto` | Win10/Luna/Meridian done; Startup impact, Services start/stop, header sorting |
+| Ricepaper (text editor) | `CopyPasteUser/Ricepaper` | v1 done (syntax highlighting, dark mode, printing, encodings, EN/DE) |
+| RiceView (image viewer) | `CopyPasteUser/Riceview` | v1 done (PNG/JPEG/WebP/GIF/BMP/SVG, EXIF, zoom/rotate/slideshow, EN/DE; wallpaper CLI pending) |
+| RiceCalc (calculator) | `CopyPasteUser/Ricecalc` | v1 done (exact decimal standard + scientific mode, history, memory, EN/DE) |
+| RiceBale (archive manager) | `CopyPasteUser/Ricebale` | v1 done (zip/tar/tar.gz/7z open/browse/extract/create, zip-slip protection, EN/DE) |
+| RiceSack (disk usage) | `CopyPasteUser/Ricesack` | v1 done (squarified treemap + sunburst, cancellable background scanner, EN/DE) |
 | RiceCooker (updates) | in RiceBowl | apt via PackageKit done; **Flatpak next, then other package managers**; update history |
-| RiceSack (disk usage) | planned | "how heavy is your rice sack": treemap/sunburst of folder sizes, per rice |
 
-Suggested basic apps still missing (none started). Owner picked RiceView and
-the terminal skins (19 Dec); other names are proposals:
+Suggested basic apps still missing (none started). Owner picked the terminal
+skins (19 Dec); other names are proposals:
 
-- **Image viewer — RiceView (chosen):** open, zoom, rotate, slideshow, set as wallpaper.
 - **Media player** (RiceReel / RiceTune): video and music on top of GStreamer
   or mpv, MPRIS so the panels' media controls work.
-- **RiceCalc** (calculator; name chosen 2026-12-19): standard and scientific, per-rice skins.
-- **Archive manager** (RiceBale): open/extract/create zip, tar, 7z.
 - **Document viewer**: PDF viewing and printing.
 - **Paint** (RiceSketch): a simple bitmap editor for the Paint/Preview niche.
-- **Terminal skins (chosen):** riced foot config per look rather than a new terminal.
+- **Terminal skins (chosen):** riced `foot` (planned: `kitty`, `alacritty`) + lightweight rice-fetch.
 - **Calendar/clock app**: alarms and timers behind the widgets and the panel
   clock.
 

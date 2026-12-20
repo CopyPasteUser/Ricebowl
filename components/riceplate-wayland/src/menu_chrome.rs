@@ -499,6 +499,7 @@ pub fn action_icon(canvas: &mut [u8], x: u32, y: u32, action: &str, selected: bo
             .any(|part| app_id.contains(*part));
             let editor = [
                 "code.desktop",
+                "ricepaper",
                 "mousepad",
                 "gedit",
                 "kate",

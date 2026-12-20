@@ -299,3 +299,33 @@ def set_default(role: str, ident: str, *, expected: str | None, env=None,
         raise SettingsError(f"{label} default was written but another mimeapps.list "
                             "with higher precedence overrides it")
     return installed[ident].get("Name", ident)
+
+
+# Riceware companion apps mapped to XDG default-app roles.
+RICEWARE_DEFAULTS: dict[str, str] = {
+    "files": "ricefield.desktop",
+    "editor": "ricepaper.desktop",
+    "image": "riceview.desktop",
+    "archive": "ricebale.desktop",
+}
+
+
+def apply_riceware_defaults(env=None, which=shutil.which) -> dict[str, str]:
+    """Set each installed Riceware app as the XDG default for its role.
+
+    Honest: skips any Riceware ``.desktop`` entry that is not installed.
+    Returns a mapping of ``role -> desktop_id`` for roles that were applied.
+    """
+    env = os.environ if env is None else env
+    installed = installed_applications(env, which)
+    applied: dict[str, str] = {}
+    for role, ident in RICEWARE_DEFAULTS.items():
+        if ident not in installed:
+            continue
+        current = _current(role, installed, env)
+        if current == ident:
+            applied[role] = ident
+            continue
+        set_default(role, ident, expected=current, env=env, which=which)
+        applied[role] = ident
+    return applied
