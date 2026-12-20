@@ -3873,7 +3873,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         def present(info):
             if info["state"] != "ready":
                 hints = {
-                    "not_installed": "Install fprintd to use a fingerprint reader: sudo apt install fprintd libpam-fprintd",
+                    "not_installed": "Install fprintd using your system package manager (e.g. apt, pacman, or dnf) to use a fingerprint reader.",
                     "no_device": "This computer has no fingerprint reader that fprintd supports, or its driver "
                                  "is missing. Signing in with your password is unchanged.",
                     "unavailable": "The fingerprint service did not answer. Signing in with your password is unchanged.",

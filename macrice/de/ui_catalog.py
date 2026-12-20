@@ -1504,7 +1504,7 @@ GERMAN: dict[str, str] = {
     "Enrolment took too long and was stopped.": "Das Hinzufügen dauerte zu lange und wurde abgebrochen.",
     "The fingerprints could not be removed.": "Die Fingerabdrücke konnten nicht entfernt werden.",
     "Not a known finger": "Kein bekannter Finger",
-    "Install fprintd to use a fingerprint reader: sudo apt install fprintd libpam-fprintd": "Installiere fprintd, um einen Fingerabdruckleser zu nutzen: sudo apt install fprintd libpam-fprintd",
+    "Install fprintd using your system package manager (e.g. apt, pacman, or dnf) to use a fingerprint reader.": "Installieren Sie fprintd über Ihren Paketmanager (z. B. apt, pacman oder dnf), um einen Fingerabdruckleser zu nutzen.",
     "This computer has no fingerprint reader that fprintd supports, or its driver is missing. Signing in with your password is unchanged.": "Dieser Computer hat keinen von fprintd unterstützten Fingerabdruckleser, oder der Treiber fehlt. Die Anmeldung mit dem Passwort bleibt unverändert.",
     "The fingerprint service did not answer. Signing in with your password is unchanged.": "Der Fingerabdruck-Dienst hat nicht geantwortet. Die Anmeldung mit dem Passwort bleibt unverändert.",
     "Fingerprint reader": "Fingerabdruckleser",
