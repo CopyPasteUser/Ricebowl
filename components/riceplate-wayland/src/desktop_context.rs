@@ -154,9 +154,50 @@ impl ArrangeBy {
     }
 }
 
+impl ArrangeBy {
+    /// Stable on-disk name of the persisted choice.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Name => "name",
+            Self::Size => "size",
+            Self::Type => "type",
+            Self::Modified => "modified",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|order| order.id() == id)
+    }
+}
+
+/// Live state shown by the empty-desktop menu: whether Paste has files to
+/// paste and the check marks. Filled in by the caller when the menu opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RootFlags {
+    pub paste: bool,
+    pub auto_arrange: bool,
+    pub icons_shown: bool,
+    /// The last Arrange Icons By choice (drawn with a bullet).
+    pub arranged_by: Option<ArrangeBy>,
+}
+
+impl Default for RootFlags {
+    fn default() -> Self {
+        Self {
+            paste: false,
+            auto_arrange: false,
+            icons_shown: true,
+            arranged_by: None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RootCommand {
     ArrangeBy(ArrangeBy),
+    AutoArrange,
+    ShowIcons,
+    Paste,
     Refresh,
     NewFolder,
     NewTextDocument,
@@ -176,6 +217,9 @@ pub fn root_command(action: Action) -> RootCommand {
 pub fn root_label(action: Action) -> &'static str {
     match root_command(action) {
         RootCommand::ArrangeBy(_) => crate::ui_language::t("Arrange Icons By Name"),
+        RootCommand::AutoArrange => crate::ui_language::t("Auto Arrange"),
+        RootCommand::ShowIcons => crate::ui_language::t("Show Desktop Icons"),
+        RootCommand::Paste => crate::ui_language::t("Paste"),
         RootCommand::Refresh => crate::ui_language::t("Refresh"),
         RootCommand::NewFolder => crate::ui_language::t("New Folder"),
         RootCommand::NewTextDocument => crate::ui_language::t("New Text Document"),
@@ -202,8 +246,15 @@ pub const ROOT_ROW_H: u32 = crate::xp_menu::ROW;
 pub const ROOT_SEP_H: u32 = crate::xp_menu::SEPARATOR;
 const ROOT_PAD: u32 = crate::xp_menu::PAD;
 /// Height of the visible main column (the surface adds the shadow).
-pub const ROOT_MENU_H: u32 = ROOT_PAD * 2 + ROOT_ROW_H * 4 + ROOT_SEP_H * 2;
-pub const ROOT_HEIGHT: u32 = ROOT_MENU_H + crate::xp_menu::SHADOW;
+pub const ROOT_MENU_H: u32 = ROOT_PAD * 2 + ROOT_ROW_H * 5 + ROOT_SEP_H * 3;
+/// The tallest flyout (Arrange Icons By) starts at the top row, so the
+/// surface must hold whichever of the two is taller.
+const ROOT_ARRANGE_H: u32 = ROOT_PAD * 2 + ROOT_ROW_H * 7 + ROOT_SEP_H * 2;
+pub const ROOT_HEIGHT: u32 = (if ROOT_MENU_H > ROOT_ARRANGE_H {
+    ROOT_MENU_H
+} else {
+    ROOT_ARRANGE_H
+}) + crate::xp_menu::SHADOW;
 
 /// A top-level row that opens a flyout instead of acting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -220,6 +271,9 @@ pub enum Focus {
     Parent(Parent),
     Leaf(Action),
     Arrange(ArrangeBy),
+    Paste,
+    AutoArrange,
+    ShowIcons,
 }
 
 impl Parent {
@@ -237,11 +291,21 @@ impl Parent {
                 Focus::Arrange(ArrangeBy::Size),
                 Focus::Arrange(ArrangeBy::Type),
                 Focus::Arrange(ArrangeBy::Modified),
+                Focus::AutoArrange,
+                Focus::ShowIcons,
             ],
             Self::New => &[
                 Focus::Leaf(Action::AllDisplays),
                 Focus::Leaf(Action::ResetPosition),
             ],
+        }
+    }
+    /// Separators drawn after these flyout entries (XP groups the sort
+    /// orders, Auto Arrange and Show Desktop Icons).
+    pub fn separators_after(self) -> &'static [usize] {
+        match self {
+            Self::Arrange => &[3, 4],
+            Self::New => &[],
         }
     }
     /// Legacy bounded-slot view used by slot-coverage tests.
@@ -254,15 +318,16 @@ impl Parent {
 }
 
 /// Top-level rows in display order; separators are drawn between groups.
-pub const ROOT_TOP: [Focus; 4] = [
+pub const ROOT_TOP: [Focus; 5] = [
     Focus::Parent(Parent::Arrange),
     Focus::Leaf(Action::NextDisplay),
+    Focus::Paste,
     Focus::Parent(Parent::New),
     Focus::Leaf(Action::Properties),
 ];
 
-/// Separator after the top-level rows with these indices (Refresh, New).
-pub const ROOT_SEPARATORS_AFTER: [usize; 2] = [1, 2];
+/// Separator after the top-level rows with these indices (Refresh, Paste, New).
+pub const ROOT_SEPARATORS_AFTER: [usize; 3] = [1, 2, 3];
 
 /// Flyout label with its XP mnemonic as `&` markup (P2-4).
 pub fn marked_flyout_focus_label(focus: Focus) -> &'static str {
@@ -270,6 +335,8 @@ pub fn marked_flyout_focus_label(focus: Focus) -> &'static str {
         Focus::Arrange(order) => order.marked_label(),
         Focus::Leaf(Action::AllDisplays) => crate::ui_language::t("&Folder"),
         Focus::Leaf(Action::ResetPosition) => crate::ui_language::t("&Text Document"),
+        Focus::AutoArrange => crate::ui_language::t("Auto &Arrange"),
+        Focus::ShowIcons => crate::ui_language::t("Show Desktop &Icons"),
         other => marked_top_label(other),
     }
 }
@@ -279,6 +346,8 @@ pub fn marked_top_label(focus: Focus) -> &'static str {
     match focus {
         Focus::Parent(Parent::Arrange) => crate::ui_language::t("Arrange &Icons By"),
         Focus::Parent(Parent::New) => crate::ui_language::t("Ne&w"),
+        Focus::Paste => crate::ui_language::t("&Paste"),
+        Focus::AutoArrange | Focus::ShowIcons => marked_flyout_focus_label(focus),
         Focus::Leaf(action) => match root_command(action) {
             RootCommand::Refresh => crate::ui_language::t("Refres&h"),
             RootCommand::Properties => crate::ui_language::t("P&roperties"),
@@ -294,6 +363,9 @@ pub fn top_label(focus: Focus) -> &'static str {
         Focus::Parent(parent) => parent.label(),
         Focus::Leaf(action) => root_label(action),
         Focus::Arrange(order) => order.marked_label(),
+        Focus::Paste => crate::ui_language::t("Paste"),
+        Focus::AutoArrange => crate::ui_language::t("Auto Arrange"),
+        Focus::ShowIcons => crate::ui_language::t("Show Desktop Icons"),
     }
 }
 
@@ -327,6 +399,7 @@ pub fn main_column_x(flyout_left: bool) -> u32 {
 /// Flyout rectangle `(x, y, w, h)` aligned with its parent row.
 pub fn flyout_rect_for(parent: Parent, flyout_left: bool) -> (u32, u32, u32, u32) {
     let rows = parent.entries().len() as u32;
+    let seps = parent.separators_after().len() as u32;
     let x = if flyout_left {
         0
     } else {
@@ -336,7 +409,7 @@ pub fn flyout_rect_for(parent: Parent, flyout_left: bool) -> (u32, u32, u32, u32
         x,
         top_row_y(parent_index(parent)).saturating_sub(ROOT_PAD),
         ROOT_FLY_W,
-        ROOT_PAD * 2 + rows * ROOT_ROW_H,
+        ROOT_PAD * 2 + rows * ROOT_ROW_H + seps * ROOT_SEP_H,
     )
 }
 
@@ -344,8 +417,25 @@ pub fn flyout_rect(parent: Parent) -> (u32, u32, u32, u32) {
     flyout_rect_for(parent, false)
 }
 
+/// Separators drawn above flyout entry `index`.
+fn flyout_seps_above(parent: Parent, index: usize) -> u32 {
+    parent
+        .separators_after()
+        .iter()
+        .filter(|after| **after < index)
+        .count() as u32
+}
+
 pub fn flyout_row_y(parent: Parent, index: usize) -> u32 {
-    flyout_rect_for(parent, false).1 + ROOT_PAD + index as u32 * ROOT_ROW_H
+    flyout_rect_for(parent, false).1
+        + ROOT_PAD
+        + index as u32 * ROOT_ROW_H
+        + flyout_seps_above(parent, index) * ROOT_SEP_H
+}
+
+/// Top y of the separator after flyout entry `after`.
+pub fn flyout_separator_y(parent: Parent, after: usize) -> u32 {
+    flyout_row_y(parent, after) + ROOT_ROW_H
 }
 
 /// Rectangles that accept pointer input: the column, plus the open flyout.
@@ -370,8 +460,11 @@ pub fn root_hit_for(x: f64, y: f64, open: Option<Parent>, flyout_left: bool) -> 
     if let Some(parent) = open {
         let (fx, fy, fw, fh) = flyout_rect_for(parent, flyout_left);
         if x >= fx && x < fx + fw && y >= fy + ROOT_PAD && y < fy + fh - ROOT_PAD {
-            let index = ((y - fy - ROOT_PAD) / ROOT_ROW_H) as usize;
-            return parent.entries().get(index).copied();
+            return (0..parent.entries().len())
+                .find(|i| {
+                    (flyout_row_y(parent, *i)..flyout_row_y(parent, *i) + ROOT_ROW_H).contains(&y)
+                })
+                .map(|i| parent.entries()[i]);
         }
     }
     let mx = main_column_x(flyout_left);
@@ -395,6 +488,7 @@ pub struct RootMenu {
     /// True when the menu was opened near the right screen edge so flyouts open
     /// to the left instead of pushing the whole menu far away from the pointer.
     pub flyout_left: bool,
+    pub flags: RootFlags,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -411,6 +505,7 @@ impl Default for RootMenu {
             focus: ROOT_TOP[0],
             open: None,
             flyout_left: false,
+            flags: RootFlags::default(),
         }
     }
 }
@@ -423,12 +518,51 @@ impl RootMenu {
         }
     }
 
+    pub fn with_flags(mut self, flags: RootFlags) -> Self {
+        self.flags = flags;
+        self
+    }
+
+    /// The command a row runs, or `None` for a parent row or a disabled row
+    /// (Paste without files on the clipboard).
+    pub fn command_for(&self, focus: Focus) -> Option<RootCommand> {
+        match focus {
+            Focus::Leaf(action) => Some(root_command(action)),
+            Focus::Arrange(order) => Some(RootCommand::ArrangeBy(order)),
+            Focus::AutoArrange => Some(RootCommand::AutoArrange),
+            Focus::ShowIcons => Some(RootCommand::ShowIcons),
+            Focus::Paste => self.flags.paste.then_some(RootCommand::Paste),
+            Focus::Parent(_) => None,
+        }
+    }
+
+    pub fn row_enabled(&self, focus: Focus) -> bool {
+        !matches!(focus, Focus::Paste) || self.flags.paste
+    }
+
+    /// Check mark / bullet state of a flyout row.
+    pub fn row_checked(&self, focus: Focus) -> bool {
+        match focus {
+            Focus::AutoArrange => self.flags.auto_arrange,
+            Focus::ShowIcons => self.flags.icons_shown,
+            _ => false,
+        }
+    }
+
+    pub fn row_bullet(&self, focus: Focus) -> bool {
+        matches!(focus, Focus::Arrange(order) if self.flags.arranged_by == Some(order))
+    }
+
     /// Pointer hover: a parent opens its flyout, a plain row closes it.
     pub fn hover(&mut self, hit: Focus) {
         self.focus = hit;
         match hit {
             Focus::Parent(parent) => self.open = Some(parent),
-            Focus::Leaf(_) | Focus::Arrange(_) => {
+            Focus::Leaf(_)
+            | Focus::Arrange(_)
+            | Focus::Paste
+            | Focus::AutoArrange
+            | Focus::ShowIcons => {
                 if !self.open.is_some_and(|p| p.entries().contains(&hit)) {
                     self.open = None;
                 }
@@ -484,20 +618,22 @@ impl RootMenu {
     /// Enter/Space on the focused row: a leaf/arrange runs, a parent opens its flyout.
     pub fn activate_command(&mut self) -> Option<RootCommand> {
         match self.focus {
-            Focus::Leaf(action) => Some(root_command(action)),
-            Focus::Arrange(order) => Some(RootCommand::ArrangeBy(order)),
             Focus::Parent(parent) => {
                 self.open = Some(parent);
                 self.focus = parent.entries()[0];
                 None
             }
+            focus => self.command_for(focus),
         }
     }
 
     /// Legacy action view used by existing unit tests.
     pub fn activate(&mut self) -> Option<Action> {
         match self.activate_command()? {
-            RootCommand::ArrangeBy(_) => Some(Action::Open),
+            RootCommand::ArrangeBy(_)
+            | RootCommand::AutoArrange
+            | RootCommand::ShowIcons
+            | RootCommand::Paste => Some(Action::Open),
             RootCommand::Refresh => Some(Action::NextDisplay),
             RootCommand::NewFolder => Some(Action::AllDisplays),
             RootCommand::NewTextDocument => Some(Action::ResetPosition),
@@ -525,7 +661,10 @@ impl RootMenu {
 
     pub fn mnemonic(&mut self, key: char) -> Option<Action> {
         match self.mnemonic_command(key)? {
-            RootCommand::ArrangeBy(_) => Some(Action::Open),
+            RootCommand::ArrangeBy(_)
+            | RootCommand::AutoArrange
+            | RootCommand::ShowIcons
+            | RootCommand::Paste => Some(Action::Open),
             RootCommand::Refresh => Some(Action::NextDisplay),
             RootCommand::NewFolder => Some(Action::AllDisplays),
             RootCommand::NewTextDocument => Some(Action::ResetPosition),
@@ -626,13 +765,16 @@ mod root_menu_tests {
     #[test]
     fn xp_structure_has_two_submenus_two_separators_and_no_title() {
         let labels: Vec<_> = ROOT_TOP.iter().map(|f| top_label(*f)).collect();
-        assert_eq!(labels, ["Arrange Icons By", "Refresh", "New", "Properties"]);
-        assert_eq!(ROOT_SEPARATORS_AFTER.len(), 2);
+        assert_eq!(
+            labels,
+            ["Arrange Icons By", "Refresh", "Paste", "New", "Properties"]
+        );
+        assert_eq!(ROOT_SEPARATORS_AFTER.len(), 3);
         // Rows start at the top padding: no title strip is reserved.
         assert_eq!(top_row_y(0), 3);
         assert_eq!(top_row_y(2), 3 + 2 * ROOT_ROW_H + ROOT_SEP_H);
         assert_eq!(
-            top_row_y(3) + ROOT_ROW_H + 3,
+            top_row_y(4) + ROOT_ROW_H + 3,
             ROOT_MENU_H,
             "layout fills the menu body exactly"
         );
@@ -642,7 +784,9 @@ mod root_menu_tests {
             .flat_map(|f| match f {
                 Focus::Leaf(a) => vec![*a],
                 Focus::Parent(p) => p.items().to_vec(),
-                Focus::Arrange(_) => Vec::new(),
+                Focus::Arrange(_) | Focus::Paste | Focus::AutoArrange | Focus::ShowIcons => {
+                    Vec::new()
+                }
             })
             .collect();
         slots.sort_by_key(|a| a.index());
@@ -655,7 +799,7 @@ mod root_menu_tests {
 
     #[test]
     fn xp_menu_shadow_and_mnemonics_open_flyouts_or_run_leaves() {
-        assert_eq!(ROOT_HEIGHT - ROOT_MENU_H, crate::xp_menu::SHADOW);
+        assert!(ROOT_HEIGHT >= ROOT_MENU_H + crate::xp_menu::SHADOW);
         for parent in [Parent::Arrange, Parent::New] {
             let (x, y, w, h) = flyout_rect(parent);
             assert!(x + w + crate::xp_menu::SHADOW <= ROOT_WIDTH);
@@ -676,6 +820,86 @@ mod root_menu_tests {
         let mut menu = RootMenu::default();
         assert_eq!(menu.mnemonic('q'), None);
         assert_eq!(menu, RootMenu::default());
+    }
+
+    #[test]
+    fn xp_menu_rows_follow_state_paste_greyed_checks_and_flyout_layout() {
+        let flyout: Vec<_> = Parent::Arrange
+            .entries()
+            .iter()
+            .map(|f| marked_flyout_focus_label(*f))
+            .collect();
+        assert_eq!(
+            flyout,
+            [
+                "&Name",
+                "&Size",
+                "&Type",
+                "&Modified",
+                "Auto &Arrange",
+                "Show Desktop &Icons"
+            ]
+        );
+        assert_eq!(Parent::Arrange.separators_after(), [3, 4]);
+        // Separators push later rows down and never overlap hit areas.
+        assert_eq!(
+            flyout_row_y(Parent::Arrange, 4),
+            flyout_row_y(Parent::Arrange, 3) + ROOT_ROW_H + ROOT_SEP_H
+        );
+        let (fx, _, _, fh) = flyout_rect(Parent::Arrange);
+        assert!(fh + crate::xp_menu::SHADOW <= ROOT_HEIGHT);
+        let x = f64::from(fx) + 20.0;
+        for (index, entry) in Parent::Arrange.entries().iter().enumerate() {
+            let y = f64::from(flyout_row_y(Parent::Arrange, index)) + 3.0;
+            assert_eq!(root_hit(x, y, Some(Parent::Arrange)), Some(*entry));
+        }
+        let gap = f64::from(flyout_separator_y(Parent::Arrange, 3)) + 3.0;
+        assert_eq!(root_hit(x, gap, Some(Parent::Arrange)), None);
+
+        // Paste is greyed and inert without clipboard files, live with them.
+        let mut menu = RootMenu::default();
+        assert!(!menu.row_enabled(Focus::Paste));
+        assert_eq!(menu.command_for(Focus::Paste), None);
+        menu.focus = Focus::Paste;
+        assert_eq!(menu.activate_command(), None);
+        let mut menu = menu.with_flags(RootFlags {
+            paste: true,
+            ..RootFlags::default()
+        });
+        assert!(menu.row_enabled(Focus::Paste));
+        assert_eq!(menu.activate_command(), Some(RootCommand::Paste));
+        // Check marks and the sort bullet reflect the stored state.
+        let flags = RootFlags {
+            paste: false,
+            auto_arrange: true,
+            icons_shown: false,
+            arranged_by: Some(ArrangeBy::Size),
+        };
+        let menu = RootMenu::default().with_flags(flags);
+        assert!(menu.row_checked(Focus::AutoArrange));
+        assert!(!menu.row_checked(Focus::ShowIcons));
+        assert!(menu.row_bullet(Focus::Arrange(ArrangeBy::Size)));
+        assert!(!menu.row_bullet(Focus::Arrange(ArrangeBy::Name)));
+        assert_eq!(
+            menu.command_for(Focus::AutoArrange),
+            Some(RootCommand::AutoArrange)
+        );
+        assert_eq!(
+            menu.command_for(Focus::ShowIcons),
+            Some(RootCommand::ShowIcons)
+        );
+        // Keyboard: Down from Refresh reaches Paste, mnemonic P runs it only when live.
+        let mut menu = RootMenu::default();
+        menu.key(RootKey::Down);
+        menu.key(RootKey::Down);
+        assert_eq!(menu.focus, Focus::Paste);
+        let mut menu = RootMenu::default().with_flags(RootFlags {
+            paste: true,
+            ..RootFlags::default()
+        });
+        assert_eq!(menu.mnemonic_command('p'), Some(RootCommand::Paste));
+        assert_eq!(ArrangeBy::from_id("modified"), Some(ArrangeBy::Modified));
+        assert_eq!(ArrangeBy::from_id("x"), None);
     }
 
     #[test]
@@ -704,6 +928,8 @@ mod root_menu_tests {
         menu.key(RootKey::Down);
         assert_eq!(menu.focus, Focus::Leaf(Action::NextDisplay));
         menu.key(RootKey::Down);
+        assert_eq!(menu.focus, Focus::Paste);
+        menu.key(RootKey::Down);
         assert_eq!(menu.focus, Focus::Parent(Parent::New));
         menu.key(RootKey::Right);
         assert_eq!(menu.open, Some(Parent::New));
@@ -720,7 +946,7 @@ mod root_menu_tests {
         assert!(menu.escape());
         assert!(!menu.escape(), "second Escape closes the whole menu");
         menu.key(RootKey::Up);
-        assert_eq!(menu.focus, Focus::Leaf(Action::NextDisplay));
+        assert_eq!(menu.focus, Focus::Paste);
     }
 
     #[test]

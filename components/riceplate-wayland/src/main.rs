@@ -32,6 +32,7 @@ mod calendar;
 mod child_lifetime;
 mod color_scheme;
 mod control_feedback;
+mod desktop_arrange;
 mod desktop_art;
 mod desktop_context;
 mod desktop_file_menu;
@@ -1474,6 +1475,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         file_pressed: None,
         file_drag: None,
         file_positions_dirty: false,
+        desktop_menu_prefs: desktop_arrange::Prefs::load(),
         file_last_click: None,
         clock_last_click: None,
         file_launches: Vec::new(),
@@ -3355,6 +3357,8 @@ struct RicePlate {
     file_pressed: Option<desktop_layout::inventory::Key>,
     file_drag: Option<FileIconDrag>,
     file_positions_dirty: bool,
+    /// Persisted XP desktop menu choices (arrange order, Auto Arrange, icons shown).
+    desktop_menu_prefs: desktop_arrange::Prefs,
     file_last_click: Option<(desktop_layout::inventory::Key, Instant, (f64, f64))>,
     /// P2-5: XP Luna clock opens Date and Time on double-click (no flat calendar on single click).
     clock_last_click: Option<(Instant, Option<usize>)>,
@@ -5044,6 +5048,14 @@ impl RicePlate {
         }
         self.sync_file_layers(qh);
         self.reflow_file_layers();
+        self.maybe_auto_arrange(qh);
+    }
+
+    /// XP "Auto Arrange": while on, every change re-sorts the icons.
+    fn maybe_auto_arrange(&mut self, qh: &QueueHandle<Self>) {
+        if self.desktop_menu_prefs.auto_arrange && self.recipe.has(Feature::DesktopXpIcons) {
+            self.auto_arrange_now(qh);
+        }
     }
 
     fn reflow_file_layers(&mut self) {
@@ -5128,7 +5140,11 @@ impl RicePlate {
                 .filter(|drag| drag.key == layer.entry.key)
                 .map(|drag| drag.hover);
             let placement = placement.map(|cell| held.unwrap_or(cell));
-            let placement = placement.filter(|_| self.win10_desktop.shown);
+            let placement = placement.filter(|_| {
+                self.win10_desktop.shown
+                    && (self.desktop_menu_prefs.icons_shown
+                        || !self.recipe.has(Feature::DesktopXpIcons))
+            });
             let right_aligned = self.recipe.has(Feature::MeridianDesktop);
             let layer = &mut self.file_layers[index];
             if placement == layer.placed {
@@ -12447,6 +12463,10 @@ impl RicePlate {
                 let action = &self.recipe.desktop_icons[slot].action;
                 let wanted = if self.recipe.has(Feature::Win10Taskbar) {
                     self.win10_desktop.shows(action)
+                } else if self.recipe.has(Feature::DesktopXpIcons)
+                    && !self.desktop_menu_prefs.icons_shown
+                {
+                    false
                 } else {
                     (!self.recipe.has(Feature::MeridianDesktop)
                         && !self.recipe.has(Feature::DesktopXpIcons))
@@ -12790,7 +12810,14 @@ impl RicePlate {
             selected: DesktopContextAction::Open,
             hovered: None,
             pressed: None,
-            root_menu: desktop_context::RootMenu::with_flyout_left(flyout_left),
+            root_menu: desktop_context::RootMenu::with_flyout_left(flyout_left).with_flags(
+                desktop_context::RootFlags {
+                    paste: self.desktop_can_paste(),
+                    auto_arrange: self.desktop_menu_prefs.auto_arrange,
+                    icons_shown: self.desktop_menu_prefs.icons_shown,
+                    arranged_by: self.desktop_menu_prefs.order(),
+                },
+            ),
             root_pressed: None,
             can_move: true,
             can_reset: true,
@@ -12805,7 +12832,6 @@ impl RicePlate {
         order: desktop_context::ArrangeBy,
         _qh: &QueueHandle<Self>,
     ) {
-        use desktop_context::ArrangeBy;
         let mut snapshot: Vec<_> = self
             .icon_layers
             .iter()
@@ -12824,24 +12850,12 @@ impl RicePlate {
                 ))
             })
             .collect();
-        // Sort shortcut icons by the requested XP Arrange Icons By criterion.
+        // XP keeps the system icons (My Computer, Recycle Bin, ...) first in
+        // their fixed order whatever the criterion; only files are re-sorted.
         snapshot.sort_by_cached_key(|(index, _, _)| {
-            let icon = self
-                .icon_layers
+            self.icon_layers
                 .get(*index)
-                .and_then(|layer| self.recipe.desktop_icons.get(layer.recipe_index));
-            let label = icon.map(|i| i.label.to_lowercase()).unwrap_or_default();
-            let action = icon.map(|i| i.action.to_lowercase()).unwrap_or_default();
-            let idx = self
-                .icon_layers
-                .get(*index)
-                .map_or(usize::MAX, |l| l.recipe_index);
-            match order {
-                ArrangeBy::Name => (0_usize, label, action),
-                ArrangeBy::Type => (0_usize, action, label),
-                ArrangeBy::Size => (label.len(), label, action),
-                ArrangeBy::Modified => (idx, label, action),
-            }
+                .map_or(usize::MAX, |layer| layer.recipe_index)
         });
         let mut groups: Vec<(Option<String>, (u32, u32), Vec<usize>)> = Vec::new();
         for (index, monitor, size) in snapshot {
@@ -12883,46 +12897,71 @@ impl RicePlate {
                 }
             }
         }
-        // Also re-sort file-backed desktop entries in memory according to `order`.
-        if !self.file_layers.is_empty() {
-            let root = self.file_desktop.clone();
-            self.file_layers.sort_by_cached_key(|layer| {
-                let name = layer.entry.key.name.to_string_lossy().to_lowercase();
-                let kind_rank: u8 = match layer.entry.kind {
-                    desktop_layout::inventory::Kind::Directory => 0,
-                    desktop_layout::inventory::Kind::DesktopFile => 1,
-                    desktop_layout::inventory::Kind::File => 2,
-                    desktop_layout::inventory::Kind::Symlink => 3,
-                };
-                let ext = std::path::Path::new(&layer.entry.key.name)
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .unwrap_or("")
-                    .to_lowercase();
-                let mtime_rev = root
-                    .as_ref()
-                    .and_then(|dir| std::fs::symlink_metadata(dir.join(&layer.entry.key.name)).ok())
-                    .and_then(|m| m.modified().ok())
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map_or(u64::MAX, |d| u64::MAX.saturating_sub(d.as_secs()));
-                match order {
-                    ArrangeBy::Name => (0_u8, 0_u64, String::new(), name),
-                    ArrangeBy::Size => (
-                        kind_rank,
-                        u64::MAX.saturating_sub(layer.entry.stamp.size),
-                        String::new(),
-                        name,
-                    ),
-                    ArrangeBy::Type => (kind_rank, 0_u64, ext, name),
-                    ArrangeBy::Modified => (0_u8, mtime_rev, String::new(), name),
-                }
-            });
+        // Re-sort the Desktop files (the order cells are handed out in), forget
+        // their old cells and persist the cells the new order resolves to.
+        if let (Some(root), Some(snapshot)) =
+            (self.file_desktop.clone(), self.file_snapshot.as_mut())
+        {
+            desktop_arrange::sort_entries(&mut snapshot.entries, order, &root);
             self.file_positions = desktop_layout::file_state::FilePositions::default();
             self.file_positions_dirty = true;
         }
         self.icon_position_dirty = true;
         self.reflow_icons();
         self.save_icon_positions();
+        self.reflow_file_layers();
+        self.freeze_file_cells();
+        self.save_file_positions();
+        for index in 0..self.file_layers.len() {
+            self.redraw_file_icon(index);
+        }
+    }
+
+    fn save_desktop_menu_prefs(&mut self) {
+        if let Err(error) = self.desktop_menu_prefs.save() {
+            eprintln!("RicePlate: cannot save the desktop menu choices: {error}");
+        }
+    }
+
+    /// Paste is a real row only with a Desktop folder and file URIs on the
+    /// clipboard; a design preview never writes into the user's Desktop.
+    fn desktop_can_paste(&self) -> bool {
+        std::env::var("RICEBOWL_DE_NESTED").as_deref() != Ok("1")
+            && self.file_desktop.is_some()
+            && desktop_arrange::clipboard_has_files()
+    }
+
+    fn paste_into_desktop(&mut self) {
+        let Some(desktop) = self.file_desktop.clone() else {
+            return;
+        };
+        let sources = desktop_arrange::clipboard_file_paths();
+        let children = desktop_arrange::start_paste(&desktop, &sources);
+        if children.is_empty() {
+            self.show_failure(osd::Failure::DropFiles);
+        }
+        self.file_launches.extend(children);
+    }
+
+    /// Re-apply the saved order (or Name) and clear stale positions.
+    fn auto_arrange_now(&mut self, qh: &QueueHandle<Self>) {
+        let order = self
+            .desktop_menu_prefs
+            .order()
+            .unwrap_or(desktop_context::ArrangeBy::Name);
+        self.arrange_desktop_icons(order, qh);
+    }
+
+    fn apply_desktop_icon_visibility(&mut self, qh: &QueueHandle<Self>) {
+        self.reflow_icons();
+        self.reflow_file_layers();
+        for index in 0..self.icon_layers.len() {
+            self.redraw_icon(index);
+        }
+        for index in 0..self.file_layers.len() {
+            self.redraw_file_icon(index);
+        }
+        self.request_redraw(qh);
     }
 
     fn choose_desktop_root_command(
@@ -12934,7 +12973,24 @@ impl RicePlate {
         use luna_desktop_ipc::Request;
         self.close_desktop_context();
         match command {
-            RootCommand::ArrangeBy(order) => self.arrange_desktop_icons(order, qh),
+            RootCommand::ArrangeBy(order) => {
+                self.desktop_menu_prefs.arranged_by = Some(order.id().to_owned());
+                self.save_desktop_menu_prefs();
+                self.arrange_desktop_icons(order, qh);
+            }
+            RootCommand::AutoArrange => {
+                self.desktop_menu_prefs.auto_arrange = !self.desktop_menu_prefs.auto_arrange;
+                self.save_desktop_menu_prefs();
+                if self.desktop_menu_prefs.auto_arrange {
+                    self.auto_arrange_now(qh);
+                }
+            }
+            RootCommand::ShowIcons => {
+                self.desktop_menu_prefs.icons_shown = !self.desktop_menu_prefs.icons_shown;
+                self.save_desktop_menu_prefs();
+                self.apply_desktop_icon_visibility(qh);
+            }
+            RootCommand::Paste => self.paste_into_desktop(),
             RootCommand::Refresh => self.handle_luna_desktop_request(Request::Refresh, qh),
             RootCommand::NewFolder => self.handle_luna_desktop_request(Request::NewFolder, qh),
             RootCommand::NewTextDocument => {
@@ -25452,26 +25508,50 @@ fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_cont
     let (w, h) = (dc::ROOT_WIDTH, dc::ROOT_HEIGHT);
     let mx = dc::main_column_x(menu.flyout_left);
     canvas.fill(0);
-    let row =
-        |canvas: &mut [u8], x: u32, y: u32, rw: u32, text: &str, active: bool, arrow: bool| {
-            if active {
-                xp_menu::highlight(canvas, w, h, x, y, rw);
+    // `mark`: 1 = check, 2 = bullet (the active Arrange Icons By order).
+    let row = |canvas: &mut [u8],
+               x: u32,
+               y: u32,
+               rw: u32,
+               text: &str,
+               active: bool,
+               arrow: bool,
+               enabled: bool,
+               mark: u8| {
+        if active && enabled {
+            xp_menu::highlight(canvas, w, h, x, y, rw);
+        }
+        let color = xp_menu::ink(active, enabled);
+        if mark == 1 {
+            for (dx, dy, len) in [
+                (0, 4, 2),
+                (1, 5, 2),
+                (2, 6, 2),
+                (3, 5, 2),
+                (4, 4, 2),
+                (5, 3, 2),
+                (6, 2, 2),
+            ] {
+                fill_rect(canvas, w, h, x + 6 + dx, y + 5 + dy, 1, len, color);
             }
-            let color = xp_menu::ink(active, true);
-            paint_xp_menu_label(canvas, w, h, x, y, text, color, style);
-            if arrow {
-                let (ax, ay) = (x + rw - 14, y + 7);
-                for step in 0..4 {
-                    fill_rect(canvas, w, h, ax + step, ay + step, 1, 8 - 2 * step, color);
-                }
+        } else if mark == 2 {
+            fill_rect(canvas, w, h, x + 8, y + 9, 4, 4, color);
+            fill_rect(canvas, w, h, x + 7, y + 10, 6, 2, color);
+        }
+        paint_xp_menu_label(canvas, w, h, x, y, text, color, style);
+        if arrow {
+            let (ax, ay) = (x + rw - 14, y + 7);
+            for step in 0..4 {
+                fill_rect(canvas, w, h, ax + step, ay + step, 1, 8 - 2 * step, color);
             }
-        };
+        }
+    };
     xp_menu::frame(canvas, w, h, mx, 0, dc::ROOT_MENU_W, dc::ROOT_MENU_H);
     for (index, focus) in dc::ROOT_TOP.iter().enumerate() {
         let y = dc::top_row_y(index);
         let parent = match focus {
             dc::Focus::Parent(parent) => Some(*parent),
-            dc::Focus::Leaf(_) | dc::Focus::Arrange(_) => None,
+            _ => None,
         };
         // A parent stays highlighted while its flyout is open.
         let active = menu.focus == *focus || (parent.is_some() && menu.open == parent);
@@ -25483,6 +25563,8 @@ fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_cont
             dc::marked_top_label(*focus),
             active,
             parent.is_some(),
+            menu.row_enabled(*focus),
+            0,
         );
     }
     for after in dc::ROOT_SEPARATORS_AFTER {
@@ -25500,7 +25582,18 @@ fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_cont
                 dc::marked_flyout_focus_label(*entry),
                 menu.focus == *entry,
                 false,
+                true,
+                if menu.row_checked(*entry) {
+                    1
+                } else if menu.row_bullet(*entry) {
+                    2
+                } else {
+                    0
+                },
             );
+        }
+        for after in parent.separators_after() {
+            xp_menu::separator(canvas, w, h, fx, dc::flyout_separator_y(parent, *after), fw);
         }
     }
 }
@@ -30973,18 +31066,10 @@ impl RicePlate {
                                 button: BTN_LEFT, ..
                             } => {
                                 if menu.root_pressed.take().is_some_and(|p| Some(p) == hit) {
-                                    match hit {
-                                        Some(desktop_context::Focus::Leaf(action)) => {
-                                            activate_root =
-                                                Some(desktop_context::root_command(action));
-                                        }
-                                        Some(desktop_context::Focus::Arrange(order)) => {
-                                            activate_root = Some(
-                                                desktop_context::RootCommand::ArrangeBy(order),
-                                            );
-                                        }
-                                        // A parent row only opens its flyout.
-                                        _ => repaint = true,
+                                    // A parent row or a greyed Paste runs nothing.
+                                    match hit.and_then(|h| menu.root_menu.command_for(h)) {
+                                        Some(command) => activate_root = Some(command),
+                                        None => repaint = true,
                                     }
                                 }
                             }
@@ -31747,6 +31832,7 @@ impl RicePlate {
                                 if !self.transfer_file_drag(&drag, event.position, qh) {
                                     self.drop_file_at(&drag.key, drag.hover);
                                     self.settle_file_on_cell(&drag.key);
+                                    self.maybe_auto_arrange(qh);
                                     let surface = self
                                         .file_layers
                                         .iter()
@@ -32004,6 +32090,7 @@ impl RicePlate {
                                         }
                                     }
                                     self.save_icon_positions();
+                                    self.maybe_auto_arrange(qh);
                                 }
                                 self.close_desktop_keyboard_focus();
                             }
