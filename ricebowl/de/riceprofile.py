@@ -50,11 +50,16 @@ FIELD_THEMES = {
     "chromeos": "chromeos",
     "frutiger-aero": "frutiger-aero",
     "macos": "macos",
+    "phantom": "phantom",
 }
 
 
-def render_ricefield(recipe: PanelRecipe, *, env: Mapping[str, str] | None = None) -> bytes:
-    """Strict RiceField RiceProfile v1 TOML, matched to Taskotto's mapping."""
+def render_ricefield(recipe: PanelRecipe, *, env: Mapping[str, str] | None = None,
+                     legacy: bool = False) -> bytes:
+    """Strict RiceField RiceProfile v1 TOML, matched to Taskotto's mapping.
+
+    ``legacy`` renders the look an older RiceField without the Phantom theme accepts.
+    """
     base = taskotto.WALLPAPER_THEME.get(recipe.wallpaper)
     if base is None and recipe.recipe_id == "chrome":
         base = "chromeos"
@@ -62,17 +67,19 @@ def render_ricefield(recipe: PanelRecipe, *, env: Mapping[str, str] | None = Non
         base = "macos"
     if base is None and recipe.recipe_id == "win10":
         base = "windows10"
+    if base is None and recipe.recipe_id == "phantom" and not legacy:
+        base = "phantom"
     base = FIELD_THEMES.get(base, "win7")
     name = f"RiceBowl: {recipe.name}"
     if len(name) > 64 or any(ord(char) < 32 for char in name):
         raise ProfileError("RicePlate name does not fit the RiceProfile v1 contract")
     surface, text, accent = recipe.colors
-    follows_scheme = base in ("win10", "macos")
+    follows_scheme = base in ("win10", "macos", "phantom")
     if recipe.theme is not None and (recipe.recipe_id in ("meridian", "win10") or base == "macos"):
         accent = recipe.theme.accent
     appearance = [f"accent = {json.dumps(accent)}"]
     if not follows_scheme:
-        # Only looks without a dark palette bake colours; win10/macos follow the
+        # Only looks without a dark palette bake colours; win10/macos/phantom follow the
         # live desktop colour scheme inside RiceField.
         appearance += [f"surface = {json.dumps(surface)}", f"text = {json.dumps(text)}"]
     return ("\n".join((
@@ -86,8 +93,13 @@ def render_ricefield(recipe: PanelRecipe, *, env: Mapping[str, str] | None = Non
     ))).encode("utf-8")
 
 
-def _render(client: _Client, recipe: PanelRecipe) -> bytes:
-    return taskotto.render(recipe) if client.binary == "taskotto" else render_ricefield(recipe)
+def _renderings(client: _Client, recipe: PanelRecipe) -> tuple[bytes, ...]:
+    """Candidate files, preferred first; later ones suit older client releases."""
+    if client.binary == "taskotto":
+        return (taskotto.render(recipe),)
+    current = render_ricefield(recipe)
+    legacy = render_ricefield(recipe, legacy=True)
+    return (current,) if legacy == current else (current, legacy)
 
 
 def _private_file(path: Path) -> bytes:
@@ -166,13 +178,17 @@ class ProfileSession:
             binary = which(client.binary)
             if not binary:
                 continue
-            contents = _render(client, recipe)
             target = root / client.filename
-            _write_new(target, contents)
-            if not _check(binary, client.check_flag, target, run):
+            accepted = None
+            for contents in _renderings(client, recipe):
+                _write_new(target, contents)
+                if _check(binary, client.check_flag, target, run):
+                    accepted = contents
+                    break
                 target.unlink()
+            if accepted is None:
                 continue
-            discovered[client] = (binary, contents)
+            discovered[client] = (binary, accepted)
             env[client.env_key] = str(target)
         return cls(root, discovered, run=run)
 
@@ -214,16 +230,18 @@ class ProfileSession:
             path = self.root / client.filename
             if _private_file(path) != previous:
                 raise ProfileError("RiceProfile changed outside RiceBowl; refusing to overwrite")
-            contents = _render(client, recipe)
-            descriptor, temporary = tempfile.mkstemp(prefix=".riceprofile-check-", dir=self.root)
-            try:
-                with os.fdopen(descriptor, "wb") as stream:
-                    stream.write(contents)
-                if not _check(binary, client.check_flag, Path(temporary), self.run):
-                    raise ProfileError(f"{client.binary} rejected the candidate RiceProfile")
-            finally:
-                os.unlink(temporary)
-            prepared[client] = contents
+            for contents in _renderings(client, recipe):
+                descriptor, temporary = tempfile.mkstemp(prefix=".riceprofile-check-", dir=self.root)
+                try:
+                    with os.fdopen(descriptor, "wb") as stream:
+                        stream.write(contents)
+                    if _check(binary, client.check_flag, Path(temporary), self.run):
+                        prepared[client] = contents
+                        break
+                finally:
+                    os.unlink(temporary)
+            else:
+                raise ProfileError(f"{client.binary} rejected the candidate RiceProfile")
         return prepared
 
     def commit(self, prepared: Mapping[_Client, bytes]) -> dict[_Client, bytes]:

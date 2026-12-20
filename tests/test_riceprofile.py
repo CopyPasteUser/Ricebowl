@@ -50,6 +50,42 @@ class RiceProfileTests(unittest.TestCase):
                 profile = riceprofile.render_ricefield(dataclasses.replace(classic, wallpaper=candidate))
                 self.assertIn(f'base_theme = "{base}"'.encode(), profile)
 
+    def test_phantom_gets_its_own_look_and_follows_the_live_scheme(self):
+        phantom = recipes.load("phantom")
+        text = riceprofile.render_ricefield(phantom).decode()
+        self.assertIn('base_theme = "phantom"', text)
+        self.assertIn('accent = "#d90416"', text)
+        self.assertNotIn("surface =", text)
+        self.assertNotIn("text =", text)
+        legacy = riceprofile.render_ricefield(phantom, legacy=True).decode()
+        self.assertIn('base_theme = "win7"', legacy)
+
+    def test_older_ricefield_without_phantom_receives_the_legacy_profile(self):
+        def check(args, **kwargs):
+            content = Path(args[2]).read_text()
+            if args[0] == "taskotto":
+                return SimpleNamespace(returncode=0)
+            return SimpleNamespace(returncode=2 if 'base_theme = "phantom"' in content else 0)
+
+        session = riceprofile.ProfileSession.prepare(self.root, self.env, recipes.load("phantom"),
+                                                     which=lambda name: name, run=check)
+        self.assertEqual(session.status()["ricefield"], "managed")
+        stored = (self.root / "ricefield.riceprofile.toml").read_text()
+        self.assertIn('base_theme = "win7"', stored)
+        prepared = session.preflight(recipes.load("phantom"))
+        field = next(client for client in prepared if client.binary == "ricefield")
+        self.assertIn(b'base_theme = "win7"', prepared[field])
+
+    def test_ricefield_with_phantom_receives_the_phantom_profile(self):
+        def check(args, **kwargs):
+            return SimpleNamespace(returncode=0)
+
+        session = riceprofile.ProfileSession.prepare(self.root, self.env, recipes.load("classic"),
+                                                     which=lambda name: name, run=check)
+        prepared = session.preflight(recipes.load("phantom"))
+        field = next(client for client in prepared if client.binary == "ricefield")
+        self.assertIn(b'base_theme = "phantom"', prepared[field])
+
     def test_discovery_only_advertises_supported_clients_and_never_changes_user_config(self):
         calls = []
 
