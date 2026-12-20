@@ -1317,6 +1317,7 @@ GERMAN: dict[str, str] = {
     'These programs start when you log in to the RiceBowl desktop. Switching one off writes a private override; system files are never edited.': 'Diese Programme starten bei der Anmeldung am RiceBowl-Desktop. Beim Ausschalten wird eine private Überschreibung angelegt; Systemdateien werden nie geändert.',
     'Change Picture…': 'Bild ändern…',
     'Remove Picture': 'Bild entfernen',
+    'Open your profile': 'Dein Profil öffnen',
     'Choose a picture': 'Bild auswählen',
     'Shown on the lock screen. The login screen keeps its own picture.': 'Wird auf dem Sperrbildschirm angezeigt. Der Anmeldebildschirm behält sein eigenes Bild.',
     'User name': 'Benutzername',

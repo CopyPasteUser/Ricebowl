@@ -768,24 +768,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self.search_entry.connect("changed", self._meridian_search_changed)
             self.search_entry.connect("activate", self._meridian_search_activate)
             navigation.pack_start(self.search_entry, False, False, 0)
-            # macOS-style user profile card at top of sidebar.
-            import getpass
-            import socket as _socket
-            user_name = getpass.getuser() or "User"
-            prof = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-            prof.get_style_context().add_class("meridian-profile")
-            avatar = Gtk.Label(label=user_name[:1].upper())
-            avatar.get_style_context().add_class("meridian-avatar")
-            prof.pack_start(avatar, False, False, 0)
-            p_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            p_name = Gtk.Label(label=user_name, xalign=0)
-            p_name.get_style_context().add_class("meridian-profile-name")
-            p_sub = Gtk.Label(label=_socket.gethostname(), xalign=0)
-            p_sub.get_style_context().add_class("meridian-profile-sub")
-            p_text.pack_start(p_name, False, False, 0)
-            p_text.pack_start(p_sub, False, False, 0)
-            prof.pack_start(p_text, True, True, 0)
-            navigation.pack_start(prof, False, False, 0)
+            # macOS-style user profile card at top of sidebar; opens the profile page.
+            navigation.pack_start(self._meridian_profile_card(), False, False, 0)
         elif win10:
             self._win10_build_nav_header(navigation)
         else:
@@ -3956,8 +3940,30 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 fingerprint.remove_all,
                 lambda _r: (self._state("Fingerprints removed."), self.show_page("fingerprint")))
 
+    def _meridian_refresh_avatar(self) -> None:
+        """Swap the sidebar avatar after the picture was changed or removed."""
+        old = getattr(self, "_meridian_avatar", None)
+        if old is None or old.get_parent() is None:
+            return
+        import getpass
+        user_name = getpass.getuser() or "User"
+        pixbuf = profile_picture.pixbuf(dict(os.environ), user_name, 38)
+        if pixbuf is not None:
+            new = self.Gtk.Image.new_from_pixbuf(pixbuf)
+            new.set_size_request(38, 38)
+        else:
+            new = self.Gtk.Label(label=user_name[:1].upper())
+            new.get_style_context().add_class("meridian-avatar")
+        parent = old.get_parent()
+        parent.remove(old)
+        parent.pack_start(new, False, False, 0)
+        parent.reorder_child(new, 0)
+        new.show()
+        self._meridian_avatar = new
+
     def _meridian_users(self) -> None:
         """Users & Groups: picture, account facts, password prompt and real Login Items."""
+        self._meridian_refresh_avatar()
         from gi.repository import GdkPixbuf
 
         env = dict(os.environ)
@@ -3973,25 +3979,9 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             picture = self.Gtk.Image()
             picture.set_size_request(64, 64)
             found = profile_picture.current_picture(env, info["user"])
-            if found is not None:
-                try:
-                    from PIL import Image, ImageDraw
-                    import io
-                    face = lock_scene.decode_avatar(found[0])
-                    if face is None:
-                        raise ValueError("unusable picture")
-                    face = face.resize((64, 64), Image.LANCZOS)
-                    mask = Image.new("L", (256, 256), 0)
-                    ImageDraw.Draw(mask).ellipse((0, 0, 255, 255), fill=255)
-                    face.putalpha(mask.resize((64, 64), Image.LANCZOS))
-                    data = io.BytesIO()
-                    face.save(data, "PNG")
-                    loader = GdkPixbuf.PixbufLoader()
-                    loader.write(data.getvalue())
-                    loader.close()
-                    picture.set_from_pixbuf(loader.get_pixbuf())
-                except Exception:  # noqa: BLE001 - unreadable picture: show the placeholder
-                    picture.set_from_icon_name("avatar-default", self.Gtk.IconSize.DIALOG)
+            face_pixbuf = profile_picture.pixbuf(env, info["user"], 64)
+            if face_pixbuf is not None:
+                picture.set_from_pixbuf(face_pixbuf)
             else:
                 picture.set_from_icon_name("avatar-default", self.Gtk.IconSize.DIALOG)
             buttons = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=4)
@@ -6378,14 +6368,26 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self._show_content()
 
     def _meridian_profile_card(self):
+        """Sidebar header: real picture + name, a button that opens the users page."""
         Gtk = self.Gtk
         import getpass
         import socket as _socket
         user_name = getpass.getuser() or "User"
-        prof = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        button = Gtk.Button()
+        button.set_relief(Gtk.ReliefStyle.NONE)
+        button.get_style_context().add_class("meridian-profile-button")
+        button.get_accessible().set_name(_("Open your profile"))
+        button.set_tooltip_text(_("Open your profile"))
+        prof = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         prof.get_style_context().add_class("meridian-profile")
-        avatar = Gtk.Label(label=user_name[:1].upper())
-        avatar.get_style_context().add_class("meridian-avatar")
+        pixbuf = profile_picture.pixbuf(dict(os.environ), user_name, 38)
+        if pixbuf is not None:
+            avatar = Gtk.Image.new_from_pixbuf(pixbuf)
+            avatar.set_size_request(38, 38)
+        else:
+            avatar = Gtk.Label(label=user_name[:1].upper())
+            avatar.get_style_context().add_class("meridian-avatar")
+        self._meridian_avatar = avatar
         prof.pack_start(avatar, False, False, 0)
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
         name = Gtk.Label(label=user_name, xalign=0)
@@ -6395,7 +6397,10 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         text.pack_start(name, False, False, 0)
         text.pack_start(sub, False, False, 0)
         prof.pack_start(text, True, True, 0)
-        return prof
+        button.add(prof)
+        button.connect("clicked", lambda _b: self.show_page("users"))
+        self._meridian_profile_button = button
+        return button
 
     def _meridian_focus(self) -> None:
         self._text("Do Not Disturb", css="ricespice-section")

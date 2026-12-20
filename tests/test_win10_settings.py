@@ -137,3 +137,33 @@ def test_default_apps_keep_the_apply_button_beside_its_choice(gtk, layout):
         assert window.content.get_preferred_width()[0] < 720
     finally:
         window.window.destroy()
+
+
+def test_meridian_profile_header_shows_real_picture_and_opens_profile(gtk, tmp_path, monkeypatch):
+    """The sidebar header uses the user's ~/.face and is a button to the users page."""
+    from macrice.de import profile_picture
+    env = {"HOME": str(tmp_path), "RICEBOWL_TEST_NO_DBUS": "1"}
+    profile_picture.set_preset(env, "avatar-01")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    window = settings.RiceSpiceWindow(*gtk, page="home", meridian=True)
+    try:
+        Gtk = gtk[0]
+        assert isinstance(window._meridian_avatar, Gtk.Image)
+        button = window._meridian_profile_button
+        assert isinstance(button, Gtk.Button) and button.get_can_focus()
+        with mock.patch.object(window, "show_page") as show:
+            button.clicked()
+        show.assert_called_once_with("users")
+    finally:
+        window.window.destroy()
+
+
+def test_meridian_profile_header_falls_back_to_initial_without_picture(gtk, tmp_path, monkeypatch):
+    from macrice.de import lock_scene
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(lock_scene, "ACCOUNTS_ICONS", tmp_path / "none")
+    window = settings.RiceSpiceWindow(*gtk, page="home", meridian=True)
+    try:
+        assert isinstance(window._meridian_avatar, gtk[0].Label)
+    finally:
+        window.window.destroy()
