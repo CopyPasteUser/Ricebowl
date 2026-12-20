@@ -744,6 +744,16 @@ pub fn native_screenshot_args(exec_argv: &[String]) -> Option<Vec<&'static str>>
     })
 }
 
+/// Standalone terminal emulator launchers (`foot`, `kitty`, `alacritty`) with no extra flags
+/// are routed through `ricebowl de terminal` so the active rice skin and fetch always apply.
+pub fn native_terminal_args(exec_argv: &[String]) -> Option<Vec<&'static str>> {
+    if exec_argv.len() != 1 {
+        return None;
+    }
+    let name = exec_argv[0].rsplit('/').next().unwrap_or(&exec_argv[0]);
+    matches!(name, "foot" | "kitty" | "alacritty").then(|| vec!["de", "terminal"])
+}
+
 /// Parse `[Desktop Entry]` `Exec=`, `Terminal=` and `Path=` for fallback
 /// launching (`Terminal=true` apps via the configured Wayland terminal, or
 /// direct argv spawn when `gio launch` fails). Never invokes a shell.
@@ -1541,6 +1551,16 @@ mod tests {
         let apps = scan_roots(&[base.clone()], "", "C");
         assert_eq!(apps.len(), 1);
         fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn terminal_programs_map_to_skinned_launcher() {
+        let argv = |parts: &[&str]| parts.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+        assert_eq!(native_terminal_args(&argv(&["foot"])), Some(vec!["de", "terminal"]));
+        assert_eq!(native_terminal_args(&argv(&["/usr/bin/kitty"])), Some(vec!["de", "terminal"]));
+        assert_eq!(native_terminal_args(&argv(&["alacritty"])), Some(vec!["de", "terminal"]));
+        assert_eq!(native_terminal_args(&argv(&["foot", "-e", "htop"])), None);
+        assert_eq!(native_terminal_args(&argv(&["firefox"])), None);
     }
 
     #[test]

@@ -27,42 +27,18 @@ fn fill_poly(canvas: &mut [u8], width: u32, height: u32, pts: &[(f32, f32)], col
     if pts.len() < 3 || width == 0 || height == 0 {
         return;
     }
-    let min_y = pts
-        .iter()
-        .map(|p| p.1)
-        .fold(f32::INFINITY, f32::min)
-        .floor()
-        .max(0.0) as u32;
-    let max_y = pts
-        .iter()
-        .map(|p| p.1)
-        .fold(f32::NEG_INFINITY, f32::max)
-        .ceil()
-        .min((height - 1) as f32) as u32;
-    let px_bytes = color.to_le_bytes();
-    let mut xs = Vec::with_capacity(pts.len());
-    for y in min_y..=max_y {
-        let sy = y as f32 + 0.5;
-        xs.clear();
-        for i in 0..pts.len() {
-            let (x0, y0) = pts[i];
-            let (x1, y1) = pts[(i + 1) % pts.len()];
-            if (y0 <= sy && y1 > sy) || (y1 <= sy && y0 > sy) {
-                xs.push(x0 + (sy - y0) * (x1 - x0) / (y1 - y0));
-            }
-        }
-        xs.sort_by(|a, b| a.total_cmp(b));
-        for pair in xs.chunks_exact(2) {
-            let x0 = pair[0].floor().max(0.0) as u32;
-            let x1 = pair[1].ceil().min(width as f32) as u32;
-            for x in x0..x1 {
-                let idx = ((y * width + x) * 4) as usize;
-                if idx + 4 <= canvas.len() {
-                    canvas[idx..idx + 4].copy_from_slice(&px_bytes);
-                }
-            }
-        }
+    let alpha = ((color >> 24) as f32) / 255.0;
+    if alpha <= 0.0 {
+        return;
     }
+    crate::meridian_glyphs::paint(
+        canvas,
+        width,
+        height,
+        &[crate::meridian_glyphs::Shape::Poly(pts.to_vec())],
+        color | 0xff00_0000,
+        alpha,
+    );
 }
 
 fn fill_slant_rect(
@@ -124,22 +100,24 @@ pub fn paint_topbar_bg(canvas: &mut [u8], width: u32, height: u32) {
         &[(0.0, 0.0), (wf, 0.0), (wf, right_h), (0.0, left_h)],
         INK,
     );
-    // Bold B&W comic star pattern strip along the left-center diagonal.
-    let strip_end = (wf * 0.36).min(460.0);
-    let mut sx = 165.0f32;
+    // Bold B&W comic star pattern strip bridging the left HUD and the first slanted tab.
+    let total_tabs = 5.0 * TOPBAR_TAB_W + 4.0 * TOPBAR_TAB_GAP;
+    let first_tab_x = (wf - 118.0 - total_tabs - 16.0).max(228.0);
+    let strip_end = (first_tab_x - 16.0).max(220.0);
+    let mut sx = 192.0f32;
     let mut idx = 0usize;
     while sx < strip_end {
         let t = sx / wf.max(1.0);
         let slope_y = left_h + (right_h - left_h) * t;
         let cy = if idx % 2 == 0 {
-            slope_y * 0.38
+            slope_y * 0.36
         } else {
-            slope_y * 0.66
+            slope_y * 0.64
         };
         let col = if idx % 2 == 0 { WHITE } else { 0xff2b_2b32 };
-        draw_star(canvas, width, height, (sx, cy), (15.0, 6.0), -18.0 + (idx as f32 * 14.0), col);
-        draw_star(canvas, width, height, (sx, cy), (7.5, 3.0), -18.0 + (idx as f32 * 14.0), INK);
-        sx += 34.0;
+        draw_star(canvas, width, height, (sx, cy), (14.5, 5.8), -18.0 + (idx as f32 * 14.0), col);
+        draw_star(canvas, width, height, (sx, cy), (7.0, 2.8), -18.0 + (idx as f32 * 14.0), INK);
+        sx += 32.0;
         idx += 1;
     }
     // Red corner slash accent on bottom-left edge.
@@ -554,8 +532,8 @@ pub const TOPBAR_TABS: [(TopbarTab, &str); 5] = [
     (TopbarTab::System, "[ SYSTEM ]"),
 ];
 
-const TOPBAR_TAB_W: f32 = 114.0;
-const TOPBAR_TAB_GAP: f32 = 8.0;
+const TOPBAR_TAB_W: f32 = 128.0;
+const TOPBAR_TAB_GAP: f32 = 10.0;
 
 fn topbar_tab_rect(index: usize, (width, height): (u32, u32)) -> (f32, f32, f32, f32) {
     let wf = width as f32;

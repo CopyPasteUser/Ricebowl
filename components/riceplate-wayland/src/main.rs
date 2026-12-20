@@ -821,7 +821,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         recipe.has(Feature::MeridianMenubar)
             || recipe.has(Feature::MeridianDock)
             || recipe.has(Feature::Win10Taskbar)
-            || recipe.has(Feature::DialogsXpSession),
+            || recipe.has(Feature::DialogsXpSession)
+            || recipe.has(Feature::PhantomTopbar),
         std::sync::atomic::Ordering::Relaxed,
     );
     let win10_pins = if recipe.has(Feature::Win10Taskbar) {
@@ -985,6 +986,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         })
     });
     let poll_network = desktop_network
+        || recipe.has(Feature::PhantomTopbar)
         || status_present(Widget::Network)
         || menu_controls.contains(&ControlAction::WifiToggle)
         || panel_controls.contains(&ControlAction::WifiToggle)
@@ -996,6 +998,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             .any(|widget| matches!(&widget.kind, recipe::DesktopWidgetKind::Bluetooth))
     });
     let poll_bluetooth = desktop_bluetooth
+        || recipe.has(Feature::PhantomTopbar)
         || status_present(Widget::Bluetooth)
         || menu_controls.contains(&ControlAction::BluetoothToggle)
         || panel_controls.contains(&ControlAction::BluetoothToggle)
@@ -1006,6 +1009,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let poll_audio = preview_osd
         || full_session
         || desktop_audio
+        || recipe.has(Feature::PhantomTopbar)
         || status_present(Widget::Audio)
         || menu_controls
             .iter()
@@ -1505,6 +1509,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         phantom_topbar_hover: None,
         phantom_start_category: phantom_chrome::StartCategory::default(),
         phantom_start_hover: None,
+        phantom_start_selected: 0,
         phantom_cc_hover: None,
         phantom_cc_drag: None,
         desktop_keyboard_focus_layer: None,
@@ -3413,6 +3418,7 @@ struct RicePlate {
     phantom_topbar_hover: Option<phantom_chrome::TopbarTab>,
     phantom_start_category: phantom_chrome::StartCategory,
     phantom_start_hover: Option<phantom_chrome::StartHit>,
+    phantom_start_selected: usize,
     phantom_cc_hover: Option<phantom_chrome::CcHit>,
     phantom_cc_drag: Option<u8>,
     desktop_keyboard_focus_layer: Option<DesktopKeyboardFocusLayer>,
@@ -6917,7 +6923,7 @@ impl RicePlate {
     }
 
     fn open_file_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
-        if desktop_art::set(&self.recipe).is_some() {
+        if desktop_art::set(&self.recipe).is_some() || self.recipe.has(Feature::PhantomDesktop) {
             if let Some(icon) = self.file_layers.get(index) {
                 if let Some((rx, ry)) = icon.placed {
                     let output = shortcut_focus::resolved_output(
@@ -11202,6 +11208,7 @@ impl RicePlate {
                 || self.recipe.has(Feature::MeridianDock)
                 || self.recipe.has(Feature::DialogsXpSession)
                 || self.recipe.has(Feature::Win10Taskbar)
+                || self.recipe.has(Feature::PhantomTopbar)
             {
                 match request {
                     luna_desktop_ipc::Request::AppSwitcher => self.open_or_step_app_switcher(qh),
@@ -11232,6 +11239,7 @@ impl RicePlate {
             if self.recipe.has(Feature::MeridianMenubar)
                 || self.recipe.has(Feature::MeridianDock)
                 || self.recipe.has(Feature::Win10Taskbar)
+                || self.recipe.has(Feature::PhantomTopbar)
             {
                 use luna_desktop_ipc::Request as Req;
                 match request {
@@ -13147,7 +13155,7 @@ impl RicePlate {
     }
 
     fn open_desktop_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
-        if desktop_art::set(&self.recipe).is_some() {
+        if desktop_art::set(&self.recipe).is_some() || self.recipe.has(Feature::PhantomDesktop) {
             self.select_luna_icon(index);
             if let Some(icon) = self.icon_layers.get(index) {
                 if let Some((rx, ry)) = icon.placed {
@@ -16513,16 +16521,23 @@ impl RicePlate {
             self.win10_start_requested = None;
         }
         self.menu_state.open();
+        if self.recipe.has(Feature::PhantomTopbar) {
+            self.phantom_start_selected = 0;
+            self.menu_state.start_search();
+        }
         self.notification_state.close();
         self.menu_focused = false;
         self.active_menu = Some(surface.clone());
         for layer in self.menu_layer.iter().chain(self.menu_mirrors.iter()) {
             let active = layer.surface.wl_surface() == &surface;
-            layer.surface.set_keyboard_interactivity(if active {
-                KeyboardInteractivity::OnDemand
-            } else {
+            let interactivity = if !active {
                 KeyboardInteractivity::None
-            });
+            } else if self.recipe.has(Feature::PhantomTopbar) {
+                KeyboardInteractivity::Exclusive
+            } else {
+                KeyboardInteractivity::OnDemand
+            };
+            layer.surface.set_keyboard_interactivity(interactivity);
             if self.recipe.has(Feature::PhantomTopbar) {
                 layer.surface.set_anchor(Anchor::BOTTOM | Anchor::LEFT);
                 layer
@@ -17494,7 +17509,8 @@ impl RicePlate {
                     self.phantom_start_category,
                     q.as_ref(),
                     &refs,
-                    self.phantom_start_hover,
+                    self.phantom_start_hover
+                        .or_else(|| (!phantom_apps.is_empty()).then(|| phantom_chrome::StartHit::App(self.phantom_start_selected.min(phantom_apps.len() - 1)))),
                 );
             });
         } else if let Some(size) = win10_start {
@@ -29944,6 +29960,69 @@ impl KeyboardHandler for RicePlate {
                 return;
             }
         }
+        if self.recipe.has(Feature::PhantomTopbar) && !self.notification_state.open {
+            let apps = self.phantom_start_apps();
+            match event.keysym {
+                Keysym::Escape => {
+                    self.set_menu_visible(false, qh);
+                }
+                Keysym::Up => {
+                    if !apps.is_empty() {
+                        self.phantom_start_selected = if self.phantom_start_selected == 0 {
+                            apps.len() - 1
+                        } else {
+                            self.phantom_start_selected - 1
+                        };
+                    }
+                    self.phantom_start_hover = None;
+                    self.redraw_menu(qh);
+                }
+                Keysym::Down => {
+                    if !apps.is_empty() {
+                        self.phantom_start_selected =
+                            (self.phantom_start_selected + 1) % apps.len();
+                    }
+                    self.phantom_start_hover = None;
+                    self.redraw_menu(qh);
+                }
+                Keysym::Tab => {
+                    let cur = phantom_chrome::START_CATEGORIES
+                        .iter()
+                        .position(|(c, _)| *c == self.phantom_start_category)
+                        .unwrap_or(0);
+                    let next = (cur + 1) % phantom_chrome::START_CATEGORIES.len();
+                    self.phantom_start_category = phantom_chrome::START_CATEGORIES[next].0;
+                    self.phantom_start_selected = 0;
+                    self.phantom_start_hover = None;
+                    self.redraw_menu(qh);
+                }
+                Keysym::Return | Keysym::KP_Enter => {
+                    if let Some((_name, action)) = apps.get(self.phantom_start_selected) {
+                        let act = action.clone();
+                        self.set_menu_visible(false, qh);
+                        self.launch_installed_app(&act);
+                    }
+                }
+                Keysym::BackSpace => {
+                    self.menu_state.backspace();
+                    self.phantom_start_selected = 0;
+                    self.redraw_menu(qh);
+                }
+                _ => {
+                    if let Some(text) = event.utf8.as_deref().filter(|t| !t.is_empty()) {
+                        if self.menu_state.keyboard_text(
+                            text,
+                            self.selection_modifiers.ctrl,
+                            self.selection_modifiers.alt,
+                        ) {
+                            self.phantom_start_selected = 0;
+                            self.redraw_menu(qh);
+                        }
+                    }
+                }
+            }
+            return;
+        }
         if let Some(size) = self.win10_start_size() {
             self.win10_start_key(event.keysym, event.utf8.as_deref(), size, qh);
             return;
@@ -33734,7 +33813,8 @@ fn spawn_native_replacement(
     path: &std::path::Path,
 ) -> Option<std::io::Result<std::process::Child>> {
     let spec = installed_apps::parse_launch_spec(path)?;
-    let args = installed_apps::native_screenshot_args(&spec.exec_argv)?;
+    let args = installed_apps::native_screenshot_args(&spec.exec_argv)
+        .or_else(|| installed_apps::native_terminal_args(&spec.exec_argv))?;
     let cli = if std::path::Path::new("/usr/bin/ricebowl-wayland-app").is_file() {
         "/usr/bin/ricebowl-wayland-app"
     } else {
