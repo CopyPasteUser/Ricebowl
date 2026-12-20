@@ -39,6 +39,37 @@ pub fn paint(canvas: &mut [u8], page: &Page<'_>, now: DateTime<Local>, style: &P
         return;
     }
 
+    // 0. Subtle diagonal B&W comic star accents behind top-left clock HUD
+    for (sx, sy, col) in [(22.0f32, 18.0f32, WHITE), (320.0, 26.0, 0xff2b_2b32), (350.0, 56.0, WHITE)] {
+        let mut pts = [(0.0f32, 0.0f32); 10];
+        for (i, pt) in pts.iter_mut().enumerate() {
+            let a = (-18.0f32 + i as f32 * 36.0).to_radians();
+            let r = if i % 2 == 0 { 11.0 } else { 4.4 };
+            *pt = (sx + a.cos() * r, sy + a.sin() * r);
+        }
+        let min_y = pts.iter().map(|p| p.1).fold(f32::INFINITY, f32::min).floor().max(0.0) as u32;
+        let max_y = pts.iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max).ceil().min((h - 1) as f32) as u32;
+        for yy in min_y..=max_y {
+            let sample_y = yy as f32 + 0.5;
+            let mut xs = Vec::with_capacity(10);
+            for i in 0..10 {
+                let (x0, y0) = pts[i];
+                let (x1, y1) = pts[(i + 1) % 10];
+                if (y0 <= sample_y && y1 > sample_y) || (y1 <= sample_y && y0 > sample_y) {
+                    xs.push(x0 + (sample_y - y0) * (x1 - x0) / (y1 - y0));
+                }
+            }
+            xs.sort_by(|a, b| a.total_cmp(b));
+            for pair in xs.chunks_exact(2) {
+                let x0 = pair[0].floor().max(0.0) as u32;
+                let x1 = pair[1].ceil().min(w as f32) as u32;
+                if x1 > x0 {
+                    fill_rect(canvas, w, h, x0, yy, x1 - x0, 1, col);
+                }
+            }
+        }
+    }
+
     // 1. Top-left ransom-note alternating clock tiles (HH:MM)
     let clock = format!("{:02}:{:02}", now.hour(), now.minute());
     let tiles = [
@@ -74,19 +105,33 @@ pub fn paint(canvas: &mut [u8], page: &Page<'_>, now: DateTime<Local>, style: &P
     draw_rice_text(canvas, w, h, base_x + 16, base_y + tile_h + 20, &date_text, WHITE, style);
 
     // 2. Top-right skewed status tags
+    let mut tag_y = 32u32;
+    if let crate::power::PowerStatus::Battery { percent, charging } = crate::power::PowerStatus::current() {
+        let ptag = if charging {
+            format!("POWER: {percent}% [CHG]")
+        } else {
+            format!("POWER: {percent}%")
+        };
+        let pw = rice_text_width(&ptag, style) + 26;
+        let px = w.saturating_sub(pw + 32);
+        fill_slash_bar(canvas, w, h, (px, tag_y, pw, 26), 6, WHITE);
+        fill_slash_bar(canvas, w, h, (px + 2, tag_y + 2, pw.saturating_sub(4), 22), 6, INK);
+        draw_rice_text(canvas, w, h, px + 14, tag_y + 6, &ptag, WHITE, style);
+        tag_y += 32;
+    }
     let tag = "SECURE SESSION";
     let tw = rice_text_width(tag, style) + 26;
     let tx = w.saturating_sub(tw + 32);
-    fill_slash_bar(canvas, w, h, (tx, 32, tw, 26), 6, WHITE);
-    fill_slash_bar(canvas, w, h, (tx + 2, 34, tw.saturating_sub(4), 22), 6, INK);
-    draw_rice_text(canvas, w, h, tx + 14, 38, tag, WHITE, style);
+    fill_slash_bar(canvas, w, h, (tx, tag_y, tw, 26), 6, WHITE);
+    fill_slash_bar(canvas, w, h, (tx + 2, tag_y + 2, tw.saturating_sub(4), 22), 6, INK);
+    draw_rice_text(canvas, w, h, tx + 14, tag_y + 6, tag, WHITE, style);
     if page.caps_lock {
         let caps = "CAPS LOCK";
         let cw = rice_text_width(caps, style) + 24;
         let cx = w.saturating_sub(cw + 32);
-        fill_slash_bar(canvas, w, h, (cx, 66, cw, 24), 6, WHITE);
-        fill_slash_bar(canvas, w, h, (cx + 2, 68, cw.saturating_sub(4), 20), 6, CRIMSON);
-        draw_rice_text(canvas, w, h, cx + 13, 71, caps, WHITE, style);
+        fill_slash_bar(canvas, w, h, (cx, tag_y + 34, cw, 24), 6, WHITE);
+        fill_slash_bar(canvas, w, h, (cx + 2, tag_y + 36, cw.saturating_sub(4), 20), 6, CRIMSON);
+        draw_rice_text(canvas, w, h, cx + 13, tag_y + 39, caps, WHITE, style);
     }
 
     // 3. Bottom-center Noir-Comic passcode card
@@ -102,7 +147,7 @@ pub fn paint(canvas: &mut [u8], page: &Page<'_>, now: DateTime<Local>, style: &P
 
     // Stark white username header bar
     fill_rect(canvas, w, h, card_x + 4, card_y + 4, card_w - 8, 28, WHITE);
-    let user_label = page.username.to_uppercase();
+    let user_label = format!("SYSTEM LOCKED // {}", page.username.to_uppercase());
     draw_rice_text(canvas, w, h, card_x + 16, card_y + 11, &user_label, INK, style);
 
     // Password input field + dots
@@ -125,7 +170,7 @@ pub fn paint(canvas: &mut [u8], page: &Page<'_>, now: DateTime<Local>, style: &P
     let sub_w = 72u32;
     fill_rect(canvas, w, h, sub_x, field_y, sub_w, field_h, CRIMSON);
     outline(canvas, w, h, (sub_x, field_y, sub_w, field_h), WHITE);
-    let sub_txt = "ENTER";
+    let sub_txt = "SUBMIT";
     let sw = rice_text_width(sub_txt, style);
     draw_rice_text(canvas, w, h, sub_x + sub_w.saturating_sub(sw) / 2, field_y + 10, sub_txt, WHITE, style);
 

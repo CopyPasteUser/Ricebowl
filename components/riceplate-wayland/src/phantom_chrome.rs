@@ -1236,9 +1236,26 @@ pub fn paint_start_menu(
         h,
         (sx + 16.0) as u32,
         (sy + 12.0) as u32,
-        &compact_title(stext, 30),
+        &compact_title(stext, 26),
         scol,
         style,
+    );
+    // Crisp magnifying glass icon on the right side of the white search bar.
+    let mg_x = (sx + sw - 24.0) as u32;
+    let mg_y = (sy + 12.0) as u32;
+    raster::fill_rounded_rect(canvas, w, h, mg_x, mg_y, 12, 12, 6, INK);
+    raster::fill_rounded_rect(canvas, w, h, mg_x + 2, mg_y + 2, 8, 8, 4, WHITE);
+    fill_poly(
+        canvas,
+        w,
+        h,
+        &[
+            ((mg_x + 9) as f32, (mg_y + 10) as f32),
+            ((mg_x + 15) as f32, (mg_y + 16) as f32),
+            ((mg_x + 13) as f32, (mg_y + 18) as f32),
+            ((mg_x + 7) as f32, (mg_y + 12) as f32),
+        ],
+        INK,
     );
     draw_star(canvas, w, h, (sx + sw + 2.0, sy + 4.0), (11.0, 4.4), 12.0, WHITE);
     draw_star(canvas, w, h, (sx + sw + 2.0, sy + 4.0), (7.0, 2.8), 12.0, CRIMSON);
@@ -1264,9 +1281,20 @@ pub fn paint_start_menu(
             w,
             h,
             ix + 34,
-            (ay + 10.0) as u32,
+            (ay + 5.0) as u32,
             &compact_title(name, 24),
             WHITE,
+            style,
+        );
+        let subtitle = compact_title(icon_key, 26).to_uppercase();
+        crate::draw_rice_text(
+            canvas,
+            w,
+            h,
+            ix + 34,
+            (ay + 19.0) as u32,
+            &subtitle,
+            if is_hover { WHITE } else { MUTED },
             style,
         );
     }

@@ -717,7 +717,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         win_title = (
             _("Control Panel") if luna
             else (_("System Settings") if meridian
-                  else (_("Settings") if win10 else "RiceSpice · System settings"))
+                  else (_("Settings") if win10
+                        else ("RICESPICE // SYSTEM SETTINGS" if self.phantom else "RiceSpice · System settings")))
         )
         GLib.set_prgname("ricebowl-settings")
         self.window = Gtk.Window(title=win_title)
