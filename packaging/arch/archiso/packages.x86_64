@@ -1,0 +1,43 @@
+# DRAFT. Base set from archiso "baseline"/releng (minimal), then RiceBowl.
+base
+linux
+linux-firmware
+mkinitcpio
+mkinitcpio-archiso
+syslinux
+edk2-shell
+memtest86+
+intel-ucode
+amd-ucode
+networkmanager
+openssh
+sudo
+nano
+
+# RiceBowl runtime (also pulled in by the ricebowl package; listed for clarity)
+labwc
+mako
+foot
+pipewire
+pipewire-pulse
+wireplumber
+bluez
+polkit
+grim
+slurp
+wl-clipboard
+xdg-desktop-portal
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk
+noto-fonts
+mesa
+
+# Display manager: greetd + tuigreet. Tiny, Wayland-native, no X11/Qt stack,
+# fits the lightness goal; auto-login of the live user is a one-file config.
+# (sddm would pull Qt and an X11/Wayland greeter; revisit if a graphical
+# greeter is wanted.)
+greetd
+greetd-tuigreet
+
+# From the local repo (see README: [ricebowl-local] in pacman.conf)
+ricebowl

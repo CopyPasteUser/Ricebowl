@@ -1,0 +1,119 @@
+# Maintainer: CopyPasteUser
+# DRAFT, UNTESTED: not yet built on Arch Linux. Mirrors the layout of the
+# Debian packages (scripts/build_wayland_{core,session}_deb.sh,
+# scripts/build_riceplate_native_deb.sh). See packaging/arch/README.md.
+#
+# .SRCINFO is generated, never hand-written:  makepkg --printsrcinfo > .SRCINFO
+pkgname=ricebowl
+pkgver=0.1.0.preview3
+pkgrel=1
+pkgdesc='Lightweight floating Wayland desktop on labwc with a rice (theme/shell recipe) framework'
+arch=('x86_64')
+url='https://github.com/CopyPasteUser/RiceBowl'
+license=('custom')   # TODO: confirm against the repository LICENSE before publishing
+depends=(
+  # compositor, session tools
+  'labwc' 'mako' 'foot' 'polkit' 'grim' 'slurp' 'wl-clipboard'
+  'xdg-desktop-portal' 'xdg-desktop-portal-wlr' 'xdg-desktop-portal-gtk'
+  # audio, network, bluetooth
+  'pipewire' 'wireplumber' 'networkmanager' 'bluez'
+  # fonts
+  'noto-fonts'
+  # runtime of macrice/ (gi.require_version: Gtk 3, Gdk, GdkPixbuf, Gio, Pango,
+  # GtkLayerShell; PIL; rsvg for SVG assets)
+  'python' 'python-gobject' 'gtk3' 'gtk-layer-shell' 'python-pillow' 'librsvg'
+)
+makedepends=('cargo' 'git')
+optdepends=(
+  'ricefield: Riceware file manager'
+  'taskotto: Riceware task manager'
+  'ricepaper: Riceware text editor'
+  'riceview: Riceware image viewer'
+  'ricecalc: Riceware calculator'
+  'ricebale: Riceware archive manager'
+  'ricesack: Riceware disk usage analyser'
+  'pacman-contrib: checkupdates, used by RiceCooker for update checks'
+  'flatpak: Flatpak apps in RiceCooker / uninstall'
+  'plymouth: RiceBowl boot splash'
+  'xorg-xwayland: run X11 apps'
+  'swaybg: wallpaper backend'
+  'brightnessctl: brightness keys'
+  'wlr-randr: display configuration'
+  'blueman: Bluetooth management UI'
+  'network-manager-applet: network tray icon and Wi-Fi passwords'
+  'inter-font: Meridian interface font'
+)
+source=("git+file://${PWD%/packaging/arch}")   # local checkout; for a release use git+https://github.com/CopyPasteUser/RiceBowl.git#tag=...
+sha256sums=('SKIP')   # VCS source: SKIP is correct
+
+pkgver() {
+  cd "$srcdir/RiceBowl" 2>/dev/null || cd "$srcdir"/*/
+  # 0.1.0.preview3.r<commits>.g<hash>
+  printf '0.1.0.preview3.r%s.g%s' \
+    "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+_srcdir() { cd "$srcdir"/*/; }
+
+build() {
+  _srcdir
+  # Native RicePlate (Rust). Dependencies are vendored in-tree, as in the debs.
+  cargo build --release --locked --manifest-path components/riceplate-wayland/Cargo.toml
+}
+
+package() {
+  _srcdir
+  local payload="$pkgdir/usr/lib/ricebowl-wayland"
+
+  # Python payload, same tracked-file set as build_wayland_core_deb.sh.
+  local paths=(
+    launcher.py macrice assets/wallpapers assets/avatars
+    assets/icons/RiceHub-Luna-Icons assets/icons/RiceBowl-Meridian-Icons
+    assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors
+    assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds
+    assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth
+    assets/status/meridian assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian
+    assets/themes/RiceBowl-Meridian-Dark assets/themes/RiceHub-Luna/gtk-3.0
+    assets/ricebowl-symbolic.svg assets/macrice-symbolic.svg assets/ricehub-symbolic.svg
+    examples/wayland
+  )
+  git ls-files -z -- "${paths[@]}" | while IFS= read -r -d '' f; do
+    case "$f" in *.pyc|*.pyo|*/__pycache__/*) continue ;; esac
+    # cursor aliases are symlinks in the tree; install as plain copies
+    install -Dm"$([[ -x "$f" ]] && echo 755 || echo 644)" "$(readlink -f "$f")" "$payload/$f"
+  done
+
+  # Commands (same names as the Debian packages)
+  install -Dm755 packaging/wayland/ricebowl-wayland-app     "$pkgdir/usr/bin/ricebowl-wayland-app"
+  install -Dm755 packaging/wayland/ricebowl-wayland-session "$pkgdir/usr/bin/ricebowl-wayland-session"
+  install -Dm755 packaging/wayland/ricebowl-wayland-command "$payload/bin/ricebowl"
+  for h in ricebowl-fingerprint-pam ricebowl-plymouth ricebowl-bluetooth-default; do
+    install -Dm755 "packaging/wayland/$h" "$payload/bin/$h"
+  done
+  install -Dm755 components/riceplate-wayland/target/release/riceplate-native \
+    "$pkgdir/usr/bin/riceplate-native"
+
+  # Login session, portal selection, systemd user target
+  install -Dm644 packaging/wayland/ricebowl.desktop \
+    "$pkgdir/usr/share/wayland-sessions/ricebowl.desktop"
+  install -Dm644 packaging/wayland/ricebowl-portals.conf \
+    "$pkgdir/usr/share/xdg-desktop-portal/ricebowl-portals.conf"
+  install -Dm644 packaging/wayland/ricebowl-session.target \
+    "$pkgdir/usr/lib/systemd/user/ricebowl-session.target"
+
+  # Settings launcher + icon
+  install -Dm644 packaging/wayland/ricebowl-settings.desktop \
+    "$pkgdir/usr/share/applications/ricebowl-settings.desktop"
+  install -Dm644 assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg"
+
+  # Licences (native binary embeds Liberation Sans, SIL OFL 1.1)
+  install -Dm644 assets/fonts/LiberationSans-LICENSE.txt \
+    "$pkgdir/usr/share/licenses/$pkgname/LiberationSans-LICENSE.txt"
+
+  # Provenance, like the debs' BUILDINFO
+  install -d "$payload"
+  printf 'format=1\nversion=%s\nsource_commit=%s\n' \
+    "$pkgver" "$(git rev-parse HEAD)" > "$payload/BUILDINFO"
+  chmod 644 "$payload/BUILDINFO"
+}

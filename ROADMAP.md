@@ -89,6 +89,8 @@ Nothing below is inferred from CI when it needs a real device.
 ## 7. 1.0 hardening
 
 - [ ] Reproducible packages, uninstall/rollback docs.
+- [ ] Arch Linux: DRAFT PKGBUILD and archiso profile in `packaging/arch/`
+  (untested, never built on Arch).
 - [ ] Failure modes: fresh login, corrupted config, missing backend, locked
   screen, killed helper.
 - [ ] Gate 1.0 authoring claims on the demonstrator rices.

@@ -1,0 +1,8 @@
+# DRAFT: select the RiceBowl session by default in the live ISO.
+[terminal]
+vt = 1
+
+[default_session]
+# tuigreet lists /usr/share/wayland-sessions/ricebowl.desktop; --cmd preselects it.
+command = "tuigreet --time --remember-session --cmd /usr/bin/ricebowl-wayland-session"
+user = "greeter"
