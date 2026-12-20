@@ -1126,7 +1126,10 @@ class LogoutThenLoginTests(unittest.TestCase):
             return LoggedOutPanel() if command[0].endswith("riceplate-native") else _FakeProcess()
 
         def sigterm_arrives(_seconds):
-            handlers[signal.SIGTERM](signal.SIGTERM, None)
+            # session.time.sleep patches the shared time module, so other
+            # threads' sleeps can land here before the handler is installed.
+            if signal.SIGTERM in handlers:
+                handlers[signal.SIGTERM](signal.SIGTERM, None)
 
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                "RICEBOWL_DE_PANEL": "native", "RICEBOWL_DE_LIVE": "1",
