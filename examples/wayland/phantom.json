@@ -96,8 +96,8 @@
     {
       "id": "topbar",
       "edge": "top",
-      "height": 40,
-      "exclusive_zone": 40,
+      "height": 48,
+      "exclusive_zone": 48,
       "outputs": "all",
       "layout": {
         "start": [
@@ -134,8 +134,8 @@
     {
       "id": "dock",
       "edge": "bottom",
-      "height": 68,
-      "exclusive_zone": 68,
+      "height": 52,
+      "exclusive_zone": 52,
       "outputs": "primary",
       "layout": {
         "start": [],
