@@ -29,6 +29,7 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("focus", "Focus", "Do Not Disturb and notification silencing"),
     ("displays", "Display", "Monitors, scaling, and arrangement"),
     ("wallpaper", "Desktop & Screen Saver", "Wallpaper and Light/Dark appearance"),
+    ("widgets", "Desktop Widgets", "Desktop widgets, visibility, and weather location"),
     ("battery", "Battery", "Power mode, lid behavior, and display sleep"),
     ("lockscreen", "Lock Screen", "Screen lock timeout and lock security"),
     ("users", "Users & Groups", "Account details, groups and password"),
@@ -52,7 +53,7 @@ SUBPAGE_PARENT: dict[str, str] = {"fingerprint": "lockscreen"}
 
 # Big Sur "Show All" grid: rows of panes, in order. Every key is a section above.
 MERIDIAN_HOME_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Personal", ("wallpaper", "dock", "notifications", "focus", "lockscreen", "region",
+    ("Personal", ("wallpaper", "widgets", "dock", "notifications", "focus", "lockscreen", "region",
                   "accessibility")),
     ("Hardware", ("displays", "sound", "battery", "keyboard", "trackpad", "printers", "bluetooth")),
     ("Internet & System", ("wifi", "network", "users", "defaults", "timezone", "about", "updates")),
@@ -80,6 +81,7 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
     "displays": ("monitor", "resolution", "scale", "hidpi", "screen"),
     "wallpaper": ("background", "dark mode", "light mode", "appearance", "theme", "rice",
                   "desktop icons", "symbole", "papierkorb", "trash", "downloads"),
+    "widgets": ("widget", "clock", "calendar", "weather", "vitals", "media", "wetter", "uhr", "kalender"),
     "battery": ("power", "suspend", "sleep", "energy", "akku"),
     "lockscreen": ("lock", "password", "swaylock", "timeout", "sperrbildschirm"),
     "keyboard": ("shortcuts", "layout", "repeat", "typing", "tastatur"),
@@ -110,6 +112,7 @@ MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
     "focus": ("weather-clear-night-symbolic", "meridian-badge-purple", True),
     "displays": ("video-display-symbolic", "meridian-badge-blue", False),
     "wallpaper": ("preferences-desktop-wallpaper-symbolic", "meridian-badge-cyan", True),
+    "widgets": ("view-app-grid-symbolic", "meridian-badge-cyan", True),
     "battery": ("battery-full-symbolic", "meridian-badge-green", False),
     "lockscreen": ("system-lock-screen-symbolic", "meridian-badge-slate", True),
     "keyboard": ("input-keyboard-symbolic", "meridian-badge-slate", False),
@@ -327,8 +330,53 @@ window.ricespice-meridian .meridian-footnote {
 }
 window.ricespice-meridian .meridian-toolbar-row { margin-bottom: 10px; }
 window.ricespice-meridian .ricespice-card {
-  background-color: #252a34; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+  background-color: #252a34; color: #eef1f6; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
   padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.26);
+}
+window.ricespice-meridian label,
+window.ricespice-meridian checkbutton,
+window.ricespice-meridian checkbutton label,
+window.ricespice-meridian radiobutton,
+window.ricespice-meridian radiobutton label {
+  color: #eef1f6;
+}
+window.ricespice-meridian combobox,
+window.ricespice-meridian combobox button,
+window.ricespice-meridian combobox cellview,
+window.ricespice-meridian spinbutton,
+window.ricespice-meridian treeview,
+window.ricespice-meridian .view {
+  background-color: #171a20; color: #eef1f6; border-color: rgba(255,255,255,0.14);
+}
+window.ricespice-meridian scale,
+window.ricespice-meridian scale value {
+  color: #eef1f6;
+}
+window.ricespice-meridian notebook > header {
+  background-color: #22262f; border-color: rgba(255,255,255,0.08);
+}
+window.ricespice-meridian notebook > header > tabs > tab {
+  background-color: #22262f; color: #aeb7c6; border-color: transparent;
+}
+window.ricespice-meridian notebook > header > tabs > tab:checked {
+  background-color: #2e3442; color: #ffffff;
+}
+window.ricespice-meridian .meridian-row-label,
+window.ricespice-meridian .meridian-pane-title,
+window.ricespice-meridian .meridian-home-tile label,
+window.ricespice-meridian .meridian-tile-label {
+  color: #eef1f6;
+}
+window.ricespice-meridian .meridian-row-sub,
+window.ricespice-meridian .meridian-group-title,
+window.ricespice-meridian .meridian-pane-desc {
+  color: #aeb7c6;
+}
+window.ricespice-meridian .meridian-home-tile {
+  background-color: #252a34; color: #eef1f6; border-color: rgba(255,255,255,0.08);
+}
+window.ricespice-meridian .meridian-home-tile:hover {
+  background-color: #2e3442;
 }
 window.ricespice-meridian button {
   background-image: none; background-color: #2e3442; color: #eef1f6;

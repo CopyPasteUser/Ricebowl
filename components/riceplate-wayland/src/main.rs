@@ -7075,10 +7075,12 @@ impl RicePlate {
         else {
             return;
         };
-        if !matches!(
-            entry.kind,
-            desktop_layout::inventory::Kind::File | desktop_layout::inventory::Kind::Directory
-        ) {
+        if !matches!(action, DesktopItemAction::ChangeIcon)
+            && !matches!(
+                entry.kind,
+                desktop_layout::inventory::Kind::File | desktop_layout::inventory::Kind::Directory
+            )
+        {
             return;
         }
         let Some(path) = self.file_desktop.as_ref().map(|root| root.join(&key.name)) else {

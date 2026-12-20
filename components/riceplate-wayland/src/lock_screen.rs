@@ -177,11 +177,10 @@ impl LockApp {
         self.recipe == LockRecipe::Win10 && !self.sign_in
     }
 
-    /// Locking never waits for the picture: the plain background comes first.
+    /// Locking never waits for the picture on Win10; Meridian loads synchronously
+    /// once so its first frame never flashes a gradient or unblurred placeholder.
     fn request_picture(&mut self, size: (u32, u32)) {
-        if !matches!(self.recipe, LockRecipe::Win10 | LockRecipe::Meridian)
-            || self.pictures.contains_key(&size)
-        {
+        if self.recipe != LockRecipe::Win10 || self.pictures.contains_key(&size) {
             return;
         }
         let Some(path) = self.wallpaper_path.clone() else {
@@ -273,12 +272,24 @@ impl LockApp {
                 || surf.bg_cache.len() != (w * h * 4) as usize
                 || surf.bg_sign_in != self.sign_in
             {
-                let picture = self.pictures.get(&(w, h)).and_then(Option::as_ref);
-                surf.bg_cache = match picture {
+                if !self.pictures.contains_key(&(w, h)) && self.recipe == LockRecipe::Meridian {
+                    if let Some(path) = self.wallpaper_path.as_deref() {
+                        let loaded = crate::wallpaper_layer::load_scaled_bgra(
+                            path,
+                            crate::wallpaper_layer::WallpaperMode::Fill,
+                            w,
+                            h,
+                        )
+                        .ok();
+                        self.pictures.insert((w, h), loaded);
+                    }
+                }
+                let picture_opt = self.pictures.get(&(w, h)).and_then(Option::as_ref);
+                surf.bg_cache = match picture_opt {
                     Some(picture) => picture.clone(),
                     None => render_background(self.recipe, w, h, self.wallpaper_path.as_deref()),
                 };
-                if picture.is_some() && (self.sign_in || self.recipe == LockRecipe::Meridian) {
+                if picture_opt.is_some() && (self.sign_in || self.recipe == LockRecipe::Meridian) {
                     // Meridian always shows the wallpaper blurred, like macOS.
                     crate::win10_lock::soften(&mut surf.bg_cache, w, h);
                 }

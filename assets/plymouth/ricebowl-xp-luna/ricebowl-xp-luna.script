@@ -29,7 +29,9 @@ mask_right = Image("mask_right.png");
 mask_right_sprite = Sprite(mask_right);
 mask_right_sprite.SetPosition(bar_x + track_image.GetWidth() - 3, bar_y, 20);
 
+anim_done = 0;
 fun refresh_callback() {
+    if (anim_done) return;
     anim_x += 3;
     if (anim_x > bar_x + track_image.GetWidth()) {
         anim_x = bar_x - blocks_image.GetWidth();
@@ -80,3 +82,9 @@ fun hide_message(text) {
 }
 Plymouth.SetDisplayMessageFunction(display_message);
 Plymouth.SetHideMessageFunction(hide_message);
+
+fun quit_splash() {
+    anim_done = 1;
+    logo_sprite.SetOpacity(1);
+}
+Plymouth.SetQuitFunction(quit_splash);

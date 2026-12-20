@@ -429,7 +429,9 @@ pub fn start_icon(desktop_file: &Path, size: u32) -> Option<Rc<Bitmap>> {
 pub fn image_icon(path: &Path, size: u32) -> Option<Rc<Bitmap>> {
     if !(START_MIN..=START_MAX).contains(&size)
         || !path.is_absolute()
-        || !path.extension().is_some_and(|e| e == "png" || e == "svg")
+        || !path.extension().is_some_and(|e| {
+            e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("svg")
+        })
     {
         return None;
     }

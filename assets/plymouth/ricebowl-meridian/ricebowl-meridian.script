@@ -16,7 +16,8 @@ logo_sprite.SetPosition(logo_x, logo_y + 16, 10);
 logo_sprite.SetOpacity(0);
 
 # Animation: the mark rises 16 px while it fades in (about 1.2 s at the
-# 50 Hz refresh), then breathes gently between 80 and 100 % opacity.
+# 50 Hz refresh), then stays crisp at 100 % opacity. Progress also advances
+# smoothly up to 85 % if systemd/initramfs emits sparse boot progress events.
 frame = 0;
 fun refresh() {
     frame++;
@@ -26,7 +27,14 @@ fun refresh() {
         logo_sprite.SetOpacity(ease);
         logo_sprite.SetY(logo_y + 16 * (1 - ease));
     } else {
-        logo_sprite.SetOpacity(0.9 + 0.1 * Math.Cos((frame - 60) / 25));
+        logo_sprite.SetOpacity(1.0);
+        logo_sprite.SetY(logo_y);
+    }
+    floor_progress = frame / 500;
+    if (floor_progress > 0.85) floor_progress = 0.85;
+    if (floor_progress > shown_progress) {
+        shown_progress = floor_progress;
+        draw_progress();
     }
 }
 Plymouth.SetRefreshFunction(refresh);

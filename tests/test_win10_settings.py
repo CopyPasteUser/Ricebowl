@@ -93,7 +93,7 @@ def test_window_navigates_home_category_search_and_saves_toggles(gtk):
         window.show_page("colors")
         assert window._win10_nav_scroll.get_visible()
         assert _visible_pages(window) == [
-            "wallpaper", "colors", "desktopicons", "lockscreen", "appearance", "taskbar"]
+            "wallpaper", "colors", "desktopicons", "widgets", "lockscreen", "appearance", "taskbar"]
         window._win10_choose_accent("#10893e")
         assert ten_settings.load_win10_prefs()["accent"] == "#10893e"
         window._win10_nav_search.set_text("printer")

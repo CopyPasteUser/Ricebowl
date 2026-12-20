@@ -109,8 +109,8 @@ def _entry(value: object) -> dict | None:
     return {"enabled": value["enabled"], "volume": value["volume"]}
 
 
-def _read() -> dict:
-    """Valid saved entries only; absent, unsafe or malformed data gives ``{}``."""
+def _read_raw() -> dict:
+    """Validated top-level document for ``rice-sounds.json`` (or ``{}``)."""
     try:
         raw = preferences._checked_file(preferences._directory() / _FILE)
     except (OSError, preferences.PreferenceError):
@@ -123,7 +123,77 @@ def _read() -> dict:
         return {}
     if type(value) is not dict or value.get("version") != 1:
         return {}
+    return value
+
+
+def _read() -> dict:
+    """Valid saved entries only; absent, unsafe or malformed data gives ``{}``."""
+    value = _read_raw()
     return {look: entry for look in LOOKS if (entry := _entry(value.get(look))) is not None}
+
+
+def _read_muted() -> dict[str, set[str]]:
+    raw = _read_raw().get("muted")
+    if type(raw) is not dict:
+        return {}
+    out: dict[str, set[str]] = {}
+    for look in LOOKS:
+        items = raw.get(look)
+        if isinstance(items, list):
+            valid = {item for item in items if isinstance(item, str) and item in EVENTS}
+            if valid:
+                out[look] = valid
+    return out
+
+
+def event_enabled(look: str, event: str) -> bool:
+    """Whether ``event`` is allowed to play for ``look`` (default: True)."""
+    if look not in LOOKS:
+        raise ValueError("Unknown rice look")
+    name = canonical(event)
+    return name not in _read_muted().get(look, set())
+
+
+def _write_document(document: dict) -> None:
+    directory = preferences._directory()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = directory.lstat()
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+            or info.st_mode & 0o022):
+        raise ValueError("RiceBowl configuration directory is not private")
+    fd, temporary = tempfile.mkstemp(prefix=".rice-sounds-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            json.dump(document, output, sort_keys=True)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, directory / _FILE)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def save_event(look: str, event: str, enabled: bool) -> bool:
+    """Persist per-event on/off for ``look``; returns the saved boolean."""
+    if look not in LOOKS:
+        raise ValueError("Unknown rice look")
+    if type(enabled) is not bool:
+        raise ValueError("Sounds take on or off")
+    name = canonical(event)
+    muted = _read_muted()
+    current = set(muted.get(look, set()))
+    if enabled:
+        current.discard(name)
+    else:
+        current.add(name)
+    if current:
+        muted[look] = current
+    else:
+        muted.pop(look, None)
+    document = {"version": 1, **_read()}
+    if muted:
+        document["muted"] = {k: sorted(v) for k, v in sorted(muted.items())}
+    _write_document(document)
+    return enabled
 
 
 def load(look: str) -> dict:
@@ -148,21 +218,10 @@ def save(look: str, *, enabled: bool | None = None, volume: int | None = None) -
             raise ValueError("Sound volume is 0 to 100")
         current["volume"] = volume
     document = {"version": 1, **_read(), look: current}
-    directory = preferences._directory()
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    info = directory.lstat()
-    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
-            or info.st_mode & 0o022):
-        raise ValueError("RiceBowl configuration directory is not private")
-    fd, temporary = tempfile.mkstemp(prefix=".rice-sounds-", dir=directory)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as output:
-            json.dump(document, output, sort_keys=True)
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(temporary, directory / _FILE)
-    finally:
-        Path(temporary).unlink(missing_ok=True)
+    muted = _read_muted()
+    if muted:
+        document["muted"] = {k: sorted(v) for k, v in sorted(muted.items())}
+    _write_document(document)
     return current
 
 
@@ -191,14 +250,21 @@ def _spawn(argv: list[str], **kwargs: object) -> object:
     return child
 
 
-# Login runs while the user's audio server is still starting. This fixed wrapper waits
-# (at most ~10 s) for the PipeWire/Pulse socket, then plays once and retries once; it is a
-# short-lived detached child, never a resident process.
+# Login runs while the user's audio server and default sink are still starting.
+# This fixed wrapper waits (at most ~12 s) for the PipeWire/Pulse socket, then
+# (at most ~5 s) for a ready sink if wpctl/pactl exists, then tries up to 3 times.
+# Short-lived detached child, never a resident process.
 _WAIT_SCRIPT = (
     'n=0; s="${XDG_RUNTIME_DIR:-/nonexistent}"; '
-    'while [ ! -S "$s/pipewire-0" ] && [ ! -S "$s/pulse/native" ] && [ "$n" -lt 100 ]; '
-    'do sleep 0.1; n=$((n+1)); done; sleep 0.4; '
-    '"$@" && exit 0; sleep 1.5; exec "$@"')
+    'while [ ! -S "$s/pipewire-0" ] && [ ! -S "$s/pulse/native" ] && [ "$n" -lt 120 ]; '
+    'do sleep 0.1; n=$((n+1)); done; '
+    'if command -v wpctl >/dev/null 2>&1 || command -v pactl >/dev/null 2>&1; then '
+    'w=0; while [ "$w" -lt 50 ]; do '
+    'wpctl inspect @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1 && break; '
+    'pactl info >/dev/null 2>&1 && break; '
+    'sleep 0.1; w=$((w+1)); done; fi; '
+    'sleep 0.3; '
+    'for try in 1 2 3; do "$@" && exit 0; sleep 1.2; done')
 
 
 def wait_for_audio(argv: list[str]) -> list[str]:
@@ -224,6 +290,8 @@ def play(event: str, look: str | None = None, *, force: bool = False,
             return False
         chosen = (settings or load)(chosen_look)
         if not force and not chosen["enabled"]:
+            return False
+        if not force and settings is None and not event_enabled(chosen_look, name):
             return False
         if chosen["volume"] == 0:
             return False

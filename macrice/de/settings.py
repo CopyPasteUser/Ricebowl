@@ -619,16 +619,10 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self.page = "network"
         self._selecting_nav = False
         provider = Gtk.CssProvider()
+        self._css_provider = provider
         # App-scoped provider (this process only); Luna/Meridian rules scoped to each mode.
         if meridian:
-            meridian_css = (
-                meridian_settings.MERIDIAN_DARK_CSS
-                if meridian_appearance.prefers_dark(None)
-                else meridian_settings.MERIDIAN_LIGHT_CSS
-            )
-            meridian_css = meridian_settings.accent_css(
-                meridian_css, meridian_settings.load_appearance_accent())
-            provider.load_from_data(CSS + b"\n" + meridian_css.encode("utf-8"))
+            self._reload_meridian_css()
         elif win10:
             self._win10_provider = provider
             provider.load_from_data(CSS + b"\n" + ten_settings.win10_css().encode("utf-8"))
@@ -2071,6 +2065,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self._meridian_lockscreen()
         elif name == "wallpaper":
             self._meridian_wallpaper()
+        elif name == "widgets":
+            self._page_widgets()
         elif name == "dock":
             self._meridian_dock_menubar()
         elif name == "about":
@@ -3027,21 +3023,39 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
 
         self._button("Play alert sound", play_test)
         self._text("Sound effects", css="ricespice-section")
-        for key, label in (("screenshot", "Play a sound when a screenshot is taken"),
-                           ("volume_feedback", "Play feedback when the output volume is changed"),
-                           ("startup", "Play startup sound on login"),
-                           ("trash", "Play sound when moving items to Trash"),
-                           ("notification", "Play sound for notifications")):
-            check = Gtk.CheckButton.new_with_label(_(label))
-            check.set_active(bool(current[key]))
-            check.get_accessible().set_name(label)
-            check.connect("toggled", lambda widget, key=key: self._background(
-                lambda: system_sounds.save({key: widget.get_active()}),
-                lambda result: self._state(str(result) if isinstance(result, Exception)
-                                           else "Sound effects saved")))
-            self.content.pack_start(check, False, False, 0)
-        self._text("Startup, Trash and notification sounds are not wired yet and not listed.",
-                   css="ricespice-note")
+        look = self._rice_look()
+        if look is not None:
+            wired_events = (
+                ("login", "Play sound on login"),
+                ("logout", "Play sound on logout"),
+                ("notification", "Play sound for notifications"),
+                ("empty-trash", "Play sound when emptying Trash"),
+                ("error", "Play sound for errors"),
+                ("device-in", "Play sound when connecting a device"),
+                ("device-out", "Play sound when removing a device"),
+                ("screenshot", "Play a sound when a screenshot is taken"),
+                ("volume", "Play feedback when the output volume is changed"),
+            )
+            for event_name, label in wired_events:
+                check = Gtk.CheckButton.new_with_label(_(label))
+                check.set_active(rice_sounds.event_enabled(look, event_name))
+                check.get_accessible().set_name(label)
+                check.connect("toggled", lambda widget, ev=event_name: self._background(
+                    lambda: rice_sounds.save_event(look, ev, widget.get_active()),
+                    lambda result: self._state(str(result) if isinstance(result, Exception)
+                                               else "Sound effects saved")))
+                self.content.pack_start(check, False, False, 0)
+        else:
+            for key, label in (("screenshot", "Play a sound when a screenshot is taken"),
+                               ("volume_feedback", "Play feedback when the output volume is changed")):
+                check = Gtk.CheckButton.new_with_label(_(label))
+                check.set_active(bool(current[key]))
+                check.get_accessible().set_name(label)
+                check.connect("toggled", lambda widget, key=key: self._background(
+                    lambda: system_sounds.save({key: widget.get_active()}),
+                    lambda result: self._state(str(result) if isinstance(result, Exception)
+                                               else "Sound effects saved")))
+                self.content.pack_start(check, False, False, 0)
 
     def _audio_tab_changed(self, index):
         if index != 1:
@@ -5735,8 +5749,17 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             None if meridian_card is None else self._meridian_card("Icons"))
         self._terminal_style_section(
             None if meridian_card is None else self._meridian_card("Terminal"))
-        self._desktop_widgets_section(
-            None if meridian_card is None else self._meridian_card("Desktop widgets"))
+        widgets_btn = self.Gtk.Button(label=_("Desktop Widgets…"))
+        widgets_btn.connect("clicked", lambda _b: self.show_page("widgets"))
+        if meridian_card is not None:
+            self._meridian_row(
+                self._meridian_card("Desktop Widgets"),
+                "Desktop Widgets",
+                widgets_btn,
+                subtitle="Configure visibility, positions and weather location.",
+            )
+        else:
+            self.content.pack_start(widgets_btn, False, False, 0)
 
     def _terminal_style_section(self, meridian_card=None) -> None:
         """Switch for the per-rice terminal skin (colors, font, prompt); off = plain foot."""
@@ -5761,11 +5784,23 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             row.pack_start(switch, False, False, 0)
             self.content.pack_start(row, False, False, 0)
 
-    def _desktop_widgets_section(self, meridian_card=None) -> None:
-        """Show/hide the shell's desktop widgets and forget their saved positions."""
+    def _page_widgets(self) -> None:
+        """Dedicated clean Desktop Widgets settings page."""
         from . import desktop_widgets_prefs as prefs
         look = ("meridian" if self.meridian else "win10" if self.win10
                 else "luna" if self.luna else "classic")
+        declared = prefs.recipe_widgets(look)
+        general_card = self._meridian_card("Desktop Widgets") if self.cards else None
+        self._desktop_widgets_section(general_card, declared=declared, look=look)
+
+    def _desktop_widgets_section(self, meridian_card=None, *, declared=None, look=None) -> None:
+        """Show/hide desktop widgets, toggle individual widgets, reset positions, weather."""
+        from . import desktop_widgets_prefs as prefs
+        if look is None:
+            look = ("meridian" if self.meridian else "win10" if self.win10
+                    else "luna" if self.luna else "classic")
+        if declared is None:
+            declared = prefs.recipe_widgets(look)
         switch = self.Gtk.Switch()
         switch.set_valign(self.Gtk.Align.CENTER)
         switch.get_accessible().set_name(_("Show desktop widgets"))
@@ -5774,31 +5809,69 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             lambda: prefs.set_hidden(None, look, not sw.get_active()),
             lambda _r: self._state("Desktop widgets saved")))
         reset = self.Gtk.Button(label=_("Reset widget positions"))
+        reset.set_valign(self.Gtk.Align.CENTER)
         reset.connect("clicked", lambda _b: self._background(
             lambda: prefs.reset_positions(None, look),
             lambda _r: self._state("Widget positions reset")))
         note = "Drag a widget on the desktop to move it."
-        declared = prefs.recipe_widgets(look)
-        boxes = self._desktop_widget_choices(prefs, look, declared)
+        switches = self._desktop_widget_switches(prefs, look, declared)
         if meridian_card is not None:
             self._meridian_row(meridian_card, "Show desktop widgets", switch, subtitle=note)
-            for caption, box in boxes:
-                self._meridian_row(meridian_card, caption, box)
             self._meridian_row(meridian_card, "Reset widget positions", reset)
+            if switches:
+                items_card = self._meridian_card("Widgets")
+                for caption, item_switch in switches:
+                    self._meridian_row(items_card, caption, item_switch)
         else:
+            self._text("Desktop Widgets", css="ricespice-section")
+            self._text(note, css="ricespice-note")
             row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
-            lbl = self.Gtk.Label(label=_("Show desktop widgets"))
-            lbl.set_xalign(0)
+            lbl = self.Gtk.Label(label=_("Show desktop widgets"), xalign=0)
             row.pack_start(lbl, True, True, 0)
             row.pack_start(switch, False, False, 0)
-            self._text("Desktop widgets", css="ricespice-section")
             self.content.pack_start(row, False, False, 0)
-            self._text(note, css="ricespice-note")
-            for _caption, box in boxes:
-                self.content.pack_start(box, False, False, 0)
+            for caption, item_switch in switches:
+                wrow = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+                wlbl = self.Gtk.Label(label=caption, xalign=0)
+                wrow.pack_start(wlbl, True, True, 0)
+                wrow.pack_start(item_switch, False, False, 0)
+                self.content.pack_start(wrow, False, False, 0)
             self.content.pack_start(reset, False, False, 0)
         if any(kind == "weather" for _id, kind in declared):
-            self._weather_place_section(meridian_card)
+            weather_card = self._meridian_card("Weather location") if self.cards else None
+            self._weather_place_section(weather_card)
+
+    def _desktop_widget_switches(self, prefs, look, declared):
+        """One clean Gtk.Switch per widget of this look's recipe (no duplicate CheckButton label)."""
+        if not declared:
+            return []
+        disabled = set(prefs.load_disabled(None, look))
+        default_off = prefs.recipe_default_off(look)
+        enabled = set(prefs.load_enabled(None, look))
+        kinds = [kind for _i, kind in declared]
+        rows = []
+        widgets: dict[str, Any] = {}
+
+        def toggled(_sw, _param):
+            off = {i for i, sw in widgets.items() if not sw.get_active() and i not in default_off}
+            on = {i for i, sw in widgets.items() if sw.get_active() and i in default_off}
+            self._background(lambda: prefs.set_choices(None, look, off, on),
+                             lambda _r: self._state("Desktop widgets saved"))
+
+        for widget_id, kind in declared:
+            name = self.WIDGET_KIND_NAMES.get(kind, kind.replace("-", " ").capitalize())
+            caption = _(name) + (f" ({widget_id})" if kinds.count(kind) > 1 else "")
+            sw = self.Gtk.Switch()
+            sw.set_valign(self.Gtk.Align.CENTER)
+            sw.get_accessible().set_name(caption)
+            sw.set_active(widget_id in enabled if widget_id in default_off
+                          and widget_id not in disabled else widget_id not in disabled
+                          and widget_id not in default_off)
+            widgets[widget_id] = sw
+            rows.append((caption, sw))
+        for sw in widgets.values():
+            sw.connect("notify::active", toggled)
+        return rows
 
     WIDGET_KIND_NAMES = {
         "analog-clock": "Analog clock", "digital-clock": "Digital clock",
@@ -5860,8 +5933,11 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 results.append_text(item["label"])
             if found:
                 results.set_active(0)
+                results_row.set_no_show_all(False)
+                results_row.show_all()
                 self._state("Pick a place and press Use this place")
             else:
+                results_row.hide()
                 self._state("No places found (or search unavailable offline)")
 
         def run_search(_widget):
@@ -5893,17 +5969,21 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         search.connect("clicked", run_search)
         entry.connect("activate", run_search)
         use.connect("clicked", choose)
-        box = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=6)
+        results_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        results_row.pack_start(results, True, True, 0)
+        results_row.pack_start(use, False, False, 0)
+        results_row.set_no_show_all(True)
+        box = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=8)
         line = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
         line.pack_start(entry, True, True, 0)
         line.pack_start(search, False, False, 0)
-        for child in (place_label, line, results, use):
+        for child in (place_label, line, results_row):
             box.pack_start(child, False, False, 0)
         if meridian_card is not None:
-            self._meridian_row(meridian_card, "Weather place", box,
+            self._meridian_row(meridian_card, "Weather location", box,
                                subtitle="Searching sends the city name to Open-Meteo.")
         else:
-            self._text("Weather place", css="ricespice-section")
+            self._text("Weather location", css="ricespice-section")
             self._text("Searching sends the city name to Open-Meteo.", css="ricespice-note")
             self.content.pack_start(box, False, False, 0)
 
@@ -6843,6 +6923,19 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
 
         self._background(default_apps.snapshot, present)
 
+    def _reload_meridian_css(self) -> None:
+        provider = getattr(self, "_css_provider", None)
+        if provider is None or not self.meridian:
+            return
+        meridian_css = (
+            meridian_settings.MERIDIAN_DARK_CSS
+            if meridian_appearance.prefers_dark(None)
+            else meridian_settings.MERIDIAN_LIGHT_CSS
+        )
+        meridian_css = meridian_settings.accent_css(
+            meridian_css, meridian_settings.load_appearance_accent())
+        provider.load_from_data(CSS + b"\n" + meridian_css.encode("utf-8"))
+
     def _meridian_wallpaper(self) -> None:
         try:
             self._rice_picker(self._meridian_card("Desktop design"))
@@ -6860,7 +6953,11 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 "clicked",
                 lambda _b, m=mode_id: self._background(
                     lambda: meridian_settings.save_appearance_mode(m),
-                    lambda saved: (self._state(f"Appearance set to {saved}"), self.show_page("wallpaper")),
+                    lambda saved: (
+                        self._reload_meridian_css(),
+                        self._state(f"Appearance set to {saved}"),
+                        self.show_page("wallpaper"),
+                    ),
                 ),
             )
             row.pack_start(btn, False, False, 0)
