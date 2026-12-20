@@ -1,0 +1,4558 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/CopyPasteUser/Ricebowl/schemas/rice-recipe.schema.json",
+  "title": "RiceBowl Wayland rice recipe (RicePlate recipe, schema versions 1-14)",
+  "description": "Structural schema for the data-only Wayland recipe format. macrice/de/recipes.py is authoritative: this schema is necessary but not sufficient. Checks that JSON Schema cannot express and recipes.py still enforces: byte limit 64 KiB, duplicate JSON keys, unique widget/action ids per bar and panel, at most 24 layout nodes / 8 labels / 6 actions per layout, panel must provide tasks or launcher, component references resolve to a declared component, desktop icon hit regions (104x88) do not overlap, window_region x+width and y+height <= 100, widget ids in compact_hide_widgets / default_off_widgets exist in composition.widgets, Start menu pinned/frequent budgets, theme metric orderings (dock_tile_min <= dock_tile_size <= dock_tile_max, non-decreasing font weights) and responsive action-label parity. Recipes carry no commands, paths or scripts.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 14
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,31}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+    },
+    "panel": {
+      "type": "object",
+      "properties": {
+        "position": {
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 28,
+          "maximum": 64
+        },
+        "sections": {
+          "$ref": "#/$defs/sections"
+        },
+        "metrics": {
+          "$ref": "#/$defs/metrics"
+        },
+        "layout": {},
+        "launcher": {
+          "$ref": "#/$defs/panelLauncher"
+        }
+      },
+      "required": [
+        "position",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "colors": {
+      "type": "object",
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "foreground": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "active": {
+          "$ref": "#/$defs/hexColor"
+        }
+      },
+      "required": [
+        "background",
+        "foreground",
+        "active"
+      ],
+      "additionalProperties": false
+    },
+    "menu": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/menuGeneric"
+        },
+        {
+          "$ref": "#/$defs/menuStart"
+        }
+      ]
+    },
+    "desktop": {
+      "type": "object",
+      "properties": {
+        "wallpaper": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/bundledWallpaper"
+            },
+            {
+              "$ref": "#/$defs/assetId"
+            }
+          ]
+        },
+        "icons": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/desktopIcon"
+          }
+        }
+      },
+      "required": [
+        "wallpaper"
+      ],
+      "additionalProperties": false
+    },
+    "tokens": {
+      "type": "object",
+      "properties": {
+        "label_padding": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "task_radius": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        }
+      },
+      "required": [
+        "label_padding",
+        "task_radius"
+      ],
+      "additionalProperties": false
+    },
+    "responsive": {
+      "type": "object",
+      "properties": {
+        "compact_max_width": {
+          "type": "integer",
+          "minimum": 480,
+          "maximum": 1440
+        },
+        "compact_layout": {}
+      },
+      "required": [
+        "compact_max_width",
+        "compact_layout"
+      ],
+      "additionalProperties": false
+    },
+    "composition": {
+      "$ref": "#/$defs/composition"
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/component"
+      }
+    },
+    "appearance": {
+      "$ref": "#/$defs/appearance"
+    },
+    "artwork": {
+      "$ref": "#/$defs/artwork"
+    },
+    "shell": {
+      "$ref": "#/$defs/shell"
+    },
+    "bars": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/bar"
+      }
+    },
+    "theme": {
+      "$ref": "#/$defs/theme"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "panel",
+    "colors"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 4
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "menu",
+          "desktop",
+          "tokens",
+          "responsive"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 3
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "menu": false,
+          "desktop": false,
+          "tokens": false,
+          "responsive": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 8
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "composition"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 7
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "composition": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 9
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "components"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 8
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "components": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 10
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "appearance"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 9
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "appearance": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 11
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "artwork"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 10
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "artwork": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 13
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "shell": false,
+          "bars": false,
+          "theme": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 2
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "panel": {
+            "required": [
+              "position",
+              "height",
+              "sections"
+            ],
+            "properties": {
+              "layout": false,
+              "metrics": false,
+              "launcher": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 2,
+            "maximum": 2
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "panel": {
+            "required": [
+              "metrics"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 3
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "panel": {
+            "required": [
+              "position",
+              "height",
+              "metrics",
+              "layout"
+            ],
+            "properties": {
+              "sections": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 11
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "panel": {
+            "properties": {
+              "launcher": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 5
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "desktop": {
+            "required": [
+              "wallpaper",
+              "icons"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 4
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "desktop": {
+            "properties": {
+              "icons": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 5
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "desktop": {
+            "properties": {
+              "wallpaper": {
+                "$ref": "#/$defs/bundledWallpaper"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 3,
+            "maximum": 5
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "panel": {
+            "properties": {
+              "layout": {
+                "$ref": "#/$defs/layout_v3"
+              }
+            }
+          },
+          "responsive": {
+            "properties": {
+              "compact_layout": {
+                "$ref": "#/$defs/layout_v3"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 6,
+            "maximum": 6
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "panel": {
+            "properties": {
+              "layout": {
+                "$ref": "#/$defs/layout_v6"
+              }
+            }
+          },
+          "responsive": {
+            "properties": {
+              "compact_layout": {
+                "$ref": "#/$defs/layout_v6"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 7,
+            "maximum": 8
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "panel": {
+            "properties": {
+              "layout": {
+                "$ref": "#/$defs/layout_v7"
+              }
+            }
+          },
+          "responsive": {
+            "properties": {
+              "compact_layout": {
+                "$ref": "#/$defs/layout_v7"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 9,
+            "maximum": 12
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "panel": {
+            "properties": {
+              "layout": {
+                "$ref": "#/$defs/layout_v9"
+              }
+            }
+          },
+          "responsive": {
+            "properties": {
+              "compact_layout": {
+                "$ref": "#/$defs/layout_v9"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 13,
+            "maximum": 14
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "panel": {
+            "properties": {
+              "layout": {
+                "$ref": "#/$defs/layout_v13"
+              }
+            }
+          },
+          "responsive": {
+            "properties": {
+              "compact_layout": {
+                "$ref": "#/$defs/layout_v13"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 5
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "menu": {
+            "$ref": "#/$defs/menuV4"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 11
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "menu": {
+            "properties": {
+              "colors": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 11
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "menu": {
+            "properties": {
+              "presentation": {
+                "enum": [
+                  "tabs",
+                  "sidebar"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 13
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "menu": {
+              "required": [
+                "presentation",
+                "colors"
+              ],
+              "properties": {
+                "presentation": {
+                  "const": "columns"
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "menu": {
+              "$ref": "#/$defs/menuStart"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "menu": {
+              "$ref": "#/$defs/menuGeneric"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 12
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "menu": {
+            "$ref": "#/$defs/menuGeneric"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "maximum": 8
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "composition": {
+            "properties": {
+              "widget_style": false,
+              "default_off_widgets": false,
+              "widgets": {
+                "items": {
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "clock",
+                        "date",
+                        "system"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 11,
+            "maximum": 11
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "artwork": {
+            "properties": {
+              "font": {
+                "const": "builtin"
+              },
+              "icons": {
+                "properties": {
+                  "applications": {
+                    "const": "builtin"
+                  },
+                  "terminal": {
+                    "const": "builtin"
+                  },
+                  "lock": {
+                    "const": "builtin"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 12,
+            "maximum": 13
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "artwork": {
+            "properties": {
+              "font": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "builtin",
+                      "builtin-luna-ui"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/fontId"
+                  }
+                ]
+              },
+              "icons": {
+                "properties": {
+                  "applications": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "builtin",
+                          "builtin-luna"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/iconId"
+                      }
+                    ]
+                  },
+                  "terminal": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "builtin",
+                          "builtin-luna"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/iconId"
+                      }
+                    ]
+                  },
+                  "lock": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "builtin",
+                          "builtin-luna"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/iconId"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "minimum": 14,
+            "maximum": 14
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "properties": {
+          "artwork": {
+            "properties": {
+              "font": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "builtin",
+                      "builtin-luna-ui",
+                      "builtin-meridian-ui"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/fontId"
+                  }
+                ]
+              },
+              "icons": {
+                "properties": {
+                  "applications": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "builtin",
+                          "builtin-luna"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/iconId"
+                      }
+                    ]
+                  },
+                  "terminal": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "builtin",
+                          "builtin-luna"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/iconId"
+                      }
+                    ]
+                  },
+                  "lock": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "builtin",
+                          "builtin-luna"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/iconId"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,23}$"
+    },
+    "safeLabel16": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9 ._:+-]{1,16}$"
+    },
+    "safeLabel22": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9 ._:+-]{1,22}$"
+    },
+    "safeLabel24": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+    },
+    "safeLabel32": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9 ._:+-]{1,32}$"
+    },
+    "safeLabel12": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9 ._:+-]{1,12}$"
+    },
+    "bundledWallpaper": {
+      "enum": [
+        "aero-seven-blue",
+        "aero-seven-night",
+        "aurora-day",
+        "aurora-night",
+        "chrome-pastel",
+        "classic-teal",
+        "frutiger-future",
+        "luna-hills",
+        "meridian-day",
+        "meridian-night",
+        "ten-blue",
+        "ten-midnight"
+      ]
+    },
+    "assetId": {
+      "type": "string",
+      "pattern": "^asset-[0-9a-f]{64}$"
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "launcher_width": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 256
+        },
+        "task_width": {
+          "type": "integer",
+          "minimum": 96,
+          "maximum": 256
+        },
+        "clock_width": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 256
+        }
+      },
+      "required": [
+        "launcher_width",
+        "task_width",
+        "clock_width"
+      ],
+      "additionalProperties": false
+    },
+    "sections": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "array",
+          "maxItems": 7,
+          "items": {
+            "enum": [
+              "audio",
+              "battery",
+              "bluetooth",
+              "clock",
+              "launcher",
+              "network",
+              "tasks",
+              "tray"
+            ]
+          }
+        },
+        "center": {
+          "type": "array",
+          "maxItems": 7,
+          "items": {
+            "enum": [
+              "audio",
+              "battery",
+              "bluetooth",
+              "clock",
+              "launcher",
+              "network",
+              "tasks",
+              "tray"
+            ]
+          }
+        },
+        "end": {
+          "type": "array",
+          "maxItems": 7,
+          "items": {
+            "enum": [
+              "audio",
+              "battery",
+              "bluetooth",
+              "clock",
+              "launcher",
+              "network",
+              "tasks",
+              "tray"
+            ]
+          }
+        }
+      },
+      "required": [
+        "start",
+        "center",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "panelLauncher": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/safeLabel16"
+        },
+        "background": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "foreground": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        }
+      },
+      "required": [
+        "label",
+        "background",
+        "foreground",
+        "radius"
+      ],
+      "additionalProperties": false
+    },
+    "menuPalette": {
+      "type": "object",
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "foreground": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "header": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "header_foreground": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "selection": {
+          "$ref": "#/$defs/hexColor"
+        }
+      },
+      "required": [
+        "background",
+        "foreground",
+        "header",
+        "header_foreground",
+        "selection"
+      ],
+      "additionalProperties": false
+    },
+    "layoutNode3_v3": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode2_v3": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode3_v3"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode1_v3": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode2_v3"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layout_v3": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v3"
+          }
+        },
+        "center": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v3"
+          }
+        },
+        "end": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v3"
+          }
+        }
+      },
+      "required": [
+        "start",
+        "center",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "layoutNode3_v6": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode2_v6": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode3_v6"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode1_v6": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode2_v6"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layout_v6": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v6"
+          }
+        },
+        "center": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v6"
+          }
+        },
+        "end": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v6"
+          }
+        }
+      },
+      "required": [
+        "start",
+        "center",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "layoutNode3_v7": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "control"
+            },
+            "id": {
+              "enum": [
+                "audio-down",
+                "audio-mute",
+                "audio-up",
+                "bluetooth-toggle",
+                "wifi-toggle"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode2_v7": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "control"
+            },
+            "id": {
+              "enum": [
+                "audio-down",
+                "audio-mute",
+                "audio-up",
+                "bluetooth-toggle",
+                "wifi-toggle"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode3_v7"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode1_v7": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "control"
+            },
+            "id": {
+              "enum": [
+                "audio-down",
+                "audio-mute",
+                "audio-up",
+                "bluetooth-toggle",
+                "wifi-toggle"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode2_v7"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layout_v7": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v7"
+          }
+        },
+        "center": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v7"
+          }
+        },
+        "end": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v7"
+          }
+        }
+      },
+      "required": [
+        "start",
+        "center",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "layoutNode3_v9": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "control"
+            },
+            "id": {
+              "enum": [
+                "audio-down",
+                "audio-mute",
+                "audio-up",
+                "bluetooth-toggle",
+                "wifi-toggle"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "component"
+            },
+            "ref": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            }
+          },
+          "required": [
+            "type",
+            "ref"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode2_v9": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "control"
+            },
+            "id": {
+              "enum": [
+                "audio-down",
+                "audio-mute",
+                "audio-up",
+                "bluetooth-toggle",
+                "wifi-toggle"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "component"
+            },
+            "ref": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            }
+          },
+          "required": [
+            "type",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode3_v9"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode1_v9": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "control"
+            },
+            "id": {
+              "enum": [
+                "audio-down",
+                "audio-mute",
+                "audio-up",
+                "bluetooth-toggle",
+                "wifi-toggle"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "component"
+            },
+            "ref": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            }
+          },
+          "required": [
+            "type",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode2_v9"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layout_v9": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v9"
+          }
+        },
+        "center": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v9"
+          }
+        },
+        "end": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v9"
+          }
+        }
+      },
+      "required": [
+        "start",
+        "center",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "layoutNode3_v13": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "email",
+                "internet",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "control"
+            },
+            "id": {
+              "enum": [
+                "audio-down",
+                "audio-mute",
+                "audio-up",
+                "bluetooth-toggle",
+                "wifi-toggle"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "component"
+            },
+            "ref": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            }
+          },
+          "required": [
+            "type",
+            "ref"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode2_v13": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "email",
+                "internet",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "control"
+            },
+            "id": {
+              "enum": [
+                "audio-down",
+                "audio-mute",
+                "audio-up",
+                "bluetooth-toggle",
+                "wifi-toggle"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "component"
+            },
+            "ref": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            }
+          },
+          "required": [
+            "type",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode3_v13"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layoutNode1_v13": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "audio",
+                "battery",
+                "bluetooth",
+                "clock",
+                "launcher",
+                "network",
+                "tasks",
+                "tray"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gap"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "divider"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "type",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "label"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "action"
+            },
+            "id": {
+              "enum": [
+                "applications",
+                "clip-history",
+                "email",
+                "internet",
+                "lock",
+                "settings",
+                "show-desktop",
+                "terminal"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "control"
+            },
+            "id": {
+              "enum": [
+                "audio-down",
+                "audio-mute",
+                "audio-up",
+                "bluetooth-toggle",
+                "wifi-toggle"
+              ]
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "component"
+            },
+            "ref": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            }
+          },
+          "required": [
+            "type",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "#/$defs/layoutNode2_v13"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "gap",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layout_v13": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v13"
+          }
+        },
+        "center": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v13"
+          }
+        },
+        "end": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/layoutNode1_v13"
+          }
+        }
+      },
+      "required": [
+        "start",
+        "center",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "menuGroupGeneric": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "applications",
+              "audio-down",
+              "audio-mute",
+              "audio-up",
+              "bluetooth-toggle",
+              "clip-history",
+              "computer",
+              "documents",
+              "help",
+              "lock",
+              "logout",
+              "music",
+              "notifications",
+              "pictures",
+              "run",
+              "settings",
+              "terminal",
+              "wifi-toggle"
+            ]
+          }
+        },
+        "content": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "actions",
+                  "favorites",
+                  "apps-list",
+                  "apps-grid"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              }
+            },
+            "required": [
+              "type",
+              "title",
+              "limit"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "title",
+        "actions"
+      ],
+      "additionalProperties": false
+    },
+    "menuGeneric": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ._:+-]{1,32}$"
+        },
+        "presentation": {
+          "enum": [
+            "tabs",
+            "sidebar",
+            "columns"
+          ]
+        },
+        "colors": {
+          "$ref": "#/$defs/menuPalette"
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/menuGroupGeneric"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "groups"
+      ],
+      "additionalProperties": false
+    },
+    "menuStart": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ._:+-]{1,32}$"
+        },
+        "presentation": {
+          "const": "columns"
+        },
+        "colors": {
+          "$ref": "#/$defs/menuPalette"
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 6,
+          "prefixItems": [
+            {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+                },
+                "actions": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 5,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "applications",
+                      "audio-down",
+                      "audio-mute",
+                      "audio-up",
+                      "bluetooth-toggle",
+                      "clip-history",
+                      "computer",
+                      "documents",
+                      "email",
+                      "help",
+                      "internet",
+                      "lock",
+                      "logout",
+                      "music",
+                      "network",
+                      "notifications",
+                      "pictures",
+                      "printers",
+                      "recent-documents",
+                      "run",
+                      "search",
+                      "settings",
+                      "terminal",
+                      "wifi-toggle"
+                    ]
+                  }
+                },
+                "content": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "pinned",
+                          "frequent"
+                        ]
+                      },
+                      "title": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 8
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "title",
+                      "limit"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "title",
+                "actions",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9 ._:+-]{1,24}$"
+              },
+              "actions": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "applications",
+                    "audio-down",
+                    "audio-mute",
+                    "audio-up",
+                    "bluetooth-toggle",
+                    "clip-history",
+                    "computer",
+                    "documents",
+                    "email",
+                    "help",
+                    "internet",
+                    "lock",
+                    "log-off",
+                    "logout",
+                    "music",
+                    "network",
+                    "notifications",
+                    "pictures",
+                    "printers",
+                    "recent-documents",
+                    "run",
+                    "search",
+                    "settings",
+                    "terminal",
+                    "turn-off",
+                    "wifi-toggle"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "title",
+              "actions"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "title",
+        "presentation",
+        "colors",
+        "groups"
+      ],
+      "additionalProperties": false
+    },
+    "desktopWidget": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            },
+            "kind": {
+              "enum": [
+                "analog-clock",
+                "calendar",
+                "clock",
+                "date",
+                "digital-clock",
+                "media",
+                "system",
+                "vitals",
+                "weather"
+              ]
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16384
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            },
+            "kind": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ._:+-]{1,22}$"
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16384
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "text",
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            },
+            "kind": {
+              "const": "component"
+            },
+            "ref": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16384
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "ref",
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "composition": {
+      "type": "object",
+      "properties": {
+        "widgets": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/desktopWidget"
+          }
+        },
+        "window_region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "compact_hide_widgets": {
+          "type": "array",
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,23}$"
+          }
+        },
+        "widget_style": {
+          "enum": [
+            "meridian",
+            "luna",
+            "cobalt"
+          ]
+        },
+        "default_off_widgets": {
+          "type": "array",
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,23}$"
+          }
+        }
+      },
+      "required": [
+        "widgets",
+        "window_region",
+        "compact_hide_widgets"
+      ],
+      "additionalProperties": false
+    },
+    "component": {
+      "allOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,23}$"
+            },
+            "role": {
+              "enum": [
+                "status",
+                "action"
+              ]
+            },
+            "binding": {
+              "type": "string"
+            },
+            "label": {
+              "$ref": "#/$defs/safeLabel16"
+            }
+          },
+          "required": [
+            "id",
+            "role",
+            "binding",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "status"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "binding": {
+                "enum": [
+                  "audio",
+                  "battery",
+                  "bluetooth",
+                  "clock",
+                  "network"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "binding": {
+                "enum": [
+                  "applications",
+                  "audio-down",
+                  "audio-mute",
+                  "audio-up",
+                  "bluetooth-toggle",
+                  "clip-history",
+                  "lock",
+                  "settings",
+                  "show-desktop",
+                  "terminal",
+                  "wifi-toggle"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "appearance": {
+      "type": "object",
+      "properties": {
+        "font_scale": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "font_weight": {
+          "enum": [
+            "regular",
+            "bold"
+          ]
+        },
+        "item_spacing": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "hover": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "focus": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "disabled": {
+          "$ref": "#/$defs/hexColor"
+        }
+      },
+      "required": [
+        "font_scale",
+        "font_weight",
+        "item_spacing",
+        "hover",
+        "focus",
+        "disabled"
+      ],
+      "additionalProperties": false
+    },
+    "artwork": {
+      "type": "object",
+      "properties": {
+        "font": {
+          "type": "string"
+        },
+        "icons": {
+          "type": "object",
+          "properties": {
+            "applications": {
+              "type": "string"
+            },
+            "terminal": {
+              "type": "string"
+            },
+            "lock": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "applications",
+            "terminal",
+            "lock"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "font",
+        "icons"
+      ],
+      "additionalProperties": false
+    },
+    "fontId": {
+      "type": "string",
+      "pattern": "^font-[0-9a-f]{64}$"
+    },
+    "iconId": {
+      "type": "string",
+      "pattern": "^icon-[0-9a-f]{64}$"
+    },
+    "desktopIcon": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ._:+-]{1,12}$"
+        },
+        "action": {
+          "enum": [
+            "applications",
+            "computer",
+            "documents",
+            "internet",
+            "lock",
+            "network",
+            "terminal",
+            "trash"
+          ]
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 72,
+          "maximum": 4096
+        }
+      },
+      "required": [
+        "label",
+        "action",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "shell": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "enum": [
+            "generic",
+            "meridian",
+            "win10",
+            "xp-luna"
+          ]
+        },
+        "features": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "clock.luna_format",
+              "desktop.xp_icons",
+              "dialogs.xp_session",
+              "hotkeys.luna",
+              "lock.xp_scene",
+              "menu.xp_context_menus",
+              "meridian.desktop",
+              "meridian.dock",
+              "meridian.menubar",
+              "start_menu.columns",
+              "taskbar.quick_launch",
+              "taskbar.xp_chrome",
+              "tray.status_cards",
+              "typography.proportional_ui",
+              "win10.action_center",
+              "win10.start_menu",
+              "win10.taskbar",
+              "window_chrome.luna",
+              "window_chrome.meridian",
+              "window_chrome.win10"
+            ]
+          }
+        }
+      },
+      "required": [
+        "profile",
+        "features"
+      ],
+      "additionalProperties": false
+    },
+    "bar": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,23}$"
+        },
+        "edge": {
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ]
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 128
+        },
+        "exclusive_zone": {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 128
+        },
+        "outputs": {
+          "enum": [
+            "all",
+            "primary"
+          ]
+        },
+        "layout": {
+          "$ref": "#/$defs/layout_v13"
+        },
+        "auto_hide": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "edge",
+        "height",
+        "exclusive_zone",
+        "outputs",
+        "layout"
+      ],
+      "additionalProperties": false
+    },
+    "themePalette": {
+      "type": "object",
+      "properties": {
+        "bar_background": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "bar_foreground": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "bar_border": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "dock_background": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "dock_border": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "surface": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "surface_foreground": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "surface_muted": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "surface_border": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "hover": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "focus": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "disabled": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "wallpaper": {
+          "$ref": "#/$defs/bundledWallpaper"
+        }
+      },
+      "required": [
+        "bar_background",
+        "bar_foreground",
+        "bar_border",
+        "dock_background",
+        "dock_border",
+        "surface",
+        "surface_foreground",
+        "surface_muted",
+        "surface_border",
+        "hover",
+        "focus",
+        "disabled",
+        "wallpaper"
+      ],
+      "additionalProperties": false
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "dark",
+            "light",
+            "system"
+          ]
+        },
+        "accent": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "light": {
+          "$ref": "#/$defs/themePalette"
+        },
+        "dark": {
+          "$ref": "#/$defs/themePalette"
+        },
+        "radii": {
+          "type": "object",
+          "properties": {
+            "bar": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "dock": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "tile": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "card": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "control": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            "window": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "bar",
+            "dock",
+            "tile",
+            "card",
+            "control",
+            "window"
+          ],
+          "additionalProperties": false
+        },
+        "metrics": {
+          "type": "object",
+          "properties": {
+            "menubar_height": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 40
+            },
+            "dock_tile_size": {
+              "type": "integer",
+              "minimum": 24,
+              "maximum": 128
+            },
+            "dock_tile_min": {
+              "type": "integer",
+              "minimum": 24,
+              "maximum": 64
+            },
+            "dock_tile_max": {
+              "type": "integer",
+              "minimum": 48,
+              "maximum": 128
+            },
+            "dock_padding": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "dock_spacing": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "menubar_item_spacing": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 24
+            }
+          },
+          "required": [
+            "menubar_height",
+            "dock_tile_size",
+            "dock_tile_min",
+            "dock_tile_max",
+            "dock_padding",
+            "dock_spacing",
+            "menubar_item_spacing"
+          ],
+          "additionalProperties": false
+        },
+        "typography": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "enum": [
+                "Inter",
+                "Liberation Sans"
+              ]
+            },
+            "weights": {
+              "type": "object",
+              "properties": {
+                "regular": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 900
+                },
+                "medium": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 900
+                },
+                "semibold": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 900
+                },
+                "bold": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 900
+                }
+              },
+              "required": [
+                "regular",
+                "medium",
+                "semibold",
+                "bold"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "family",
+            "weights"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mode",
+        "accent",
+        "light",
+        "dark",
+        "radii",
+        "metrics",
+        "typography"
+      ],
+      "additionalProperties": false
+    },
+    "menuV4": {
+      "properties": {
+        "presentation": false,
+        "colors": false,
+        "groups": {
+          "items": {
+            "properties": {
+              "content": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

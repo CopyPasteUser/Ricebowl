@@ -144,3 +144,30 @@ See WAYLAND_SESSION.md, "Portable Wayland RicePacks and Creator API
 (experimental)", [`RICEPACK_SPEC.md`](../RICEPACK_SPEC.md) and
 [`docs/sg4-creator-export-review-qa.md`](sg4-creator-export-review-qa.md)
 (reviewed export; this QA document does not close the SG4 lane).
+
+## 7. For AI assistants: schema and catalog
+
+Two static files let an assistant (or a person) work offline, without running
+`ricebowl`:
+
+- [`docs/component-catalog.json`](component-catalog.json): every stable id a
+  recipe may use (shell regions, panel widgets/actions/controls, menu and
+  desktop-icon actions, desktop widget kinds with size, looks, states, backing
+  capability), the capability backends, numeric limits and an `unsupported`
+  list. Use it in step 1-2: map each region and control of the mockup to a
+  catalog entry. If no entry fits, say so; do not invent an id.
+- [`schemas/rice-recipe.schema.json`](../schemas/rice-recipe.schema.json): JSON
+  Schema 2020-12 for recipe schema versions 1-14, including version-gated
+  fields. Validate the draft with it before `ricebowl de recipes --recipe ... --json`.
+
+The schema is necessary, not sufficient: `macrice/de/recipes.py` stays
+authoritative for cross-field rules (unique ids, node budgets, icon overlap,
+component references, Start menu budgets, the 64 KiB limit). The catalog
+reflects what exists today; `tests/test_rice_recipe_schema.py` fails when
+either file drifts from `recipes.py`.
+
+Honest limits: there is no one-click conversion of an image into a rice; the
+assistant only drafts data that you review, preview in the nested session and
+apply or restore as in sections 4-5. Using an AI is optional and no AI service
+or account is needed to use RiceBowl. Missing backends show up as
+`unavailable` states in the rice, not as faked values.

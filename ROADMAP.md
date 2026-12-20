@@ -76,9 +76,11 @@ Nothing below is inferred from CI when it needs a real device.
 
 ## 6. Authoring: mockup → rice
 
-- [ ] Published recipe schema and agent-readable component catalog (stable
-  ids, capabilities, states).
-- [ ] Documented mockup-to-rice workflow with preview and restore.
+- [x] Published recipe schema and agent-readable component catalog (stable
+  ids, capabilities, states): `schemas/rice-recipe.schema.json`,
+  `docs/component-catalog.json`, drift tests in `tests/test_rice_recipe_schema.py`.
+- [x] Documented mockup-to-rice workflow with preview and restore:
+  [`docs/mockup-to-rice.md`](docs/mockup-to-rice.md).
 - [ ] Isolated visual QA loop in nested labwc with overlays/heatmaps at
   1024×768, 1366×768 and 1920×1080.
 - [ ] Two demonstrator rices built only from the catalog: one OS-inspired,

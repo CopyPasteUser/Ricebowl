@@ -1,0 +1,2061 @@
+{
+  "catalog_format": 1,
+  "description": "Machine-readable catalog of the stable ids a rice recipe may use. Authoritative validators: macrice/de/recipes.py and components/riceplate-wayland/src/recipe.rs. Structure is checked by schemas/rice-recipe.schema.json. Entries describe what exists today; anything absent here is unsupported.",
+  "recipe_schema": "schemas/rice-recipe.schema.json",
+  "recipe_schema_versions": {
+    "min": 1,
+    "max": 14
+  },
+  "state_vocabulary": {
+    "loading": "backend read pending",
+    "unavailable": "backend or tool missing or reports nothing; the reason is shown",
+    "unconfigured": "needs a user choice first (for example a weather place)",
+    "offline": "showing a stale cached value",
+    "denied": "permission refused",
+    "error": "backend call failed",
+    "idle": "nothing to show (for example no media player)",
+    "ok": "real data shown"
+  },
+  "limits": {
+    "max_recipe_bytes": 65536,
+    "max_desktop_widgets": 6,
+    "max_desktop_icons": 8,
+    "max_component_definitions": 8,
+    "max_bars": 4,
+    "max_layout_nodes": 24,
+    "max_layout_labels": 8,
+    "max_layout_actions": 6,
+    "max_layout_depth": 3,
+    "max_layout_children": 6,
+    "max_layout_roots_per_section": 8,
+    "max_shell_features": 16,
+    "desktop_widget_default_size": [
+      200,
+      96
+    ],
+    "desktop_icon_hit_region": [
+      104,
+      88
+    ],
+    "panel_height": [
+      28,
+      64
+    ],
+    "bar_height": [
+      20,
+      128
+    ],
+    "compact_breakpoint_px": [
+      480,
+      1440
+    ],
+    "start_menu": {
+      "groups": [
+        3,
+        6
+      ],
+      "pinned": 4,
+      "frequent": 8,
+      "left_items": 10,
+      "right_actions": 12,
+      "footer_actions": 2
+    }
+  },
+  "unsupported": [
+    "one-click conversion of an image or mockup into a rice",
+    "scripts, shell commands, program names, file paths or URLs inside a recipe",
+    "arbitrary custom widgets or widget kinds not listed here (add a primitive to the core with tests instead)",
+    "AI inference, a cloud account or a proprietary service as a requirement to use a rice",
+    "custom window decorations beyond the generated labwc theme; client-side decorations of GTK4 and browser windows",
+    "fake connectivity, fake battery or fake updates; controls without a backend show unavailable",
+    "proprietary logos, icon sets, fonts or bundled system assets of other operating systems",
+    "weather forecast, calendar events, web search, online accounts"
+  ],
+  "shell_profiles": [
+    "generic",
+    "meridian",
+    "win10",
+    "xp-luna"
+  ],
+  "shell_features": [
+    "clock.luna_format",
+    "desktop.xp_icons",
+    "dialogs.xp_session",
+    "hotkeys.luna",
+    "lock.xp_scene",
+    "menu.xp_context_menus",
+    "meridian.desktop",
+    "meridian.dock",
+    "meridian.menubar",
+    "start_menu.columns",
+    "taskbar.quick_launch",
+    "taskbar.xp_chrome",
+    "tray.status_cards",
+    "typography.proportional_ui",
+    "win10.action_center",
+    "win10.start_menu",
+    "win10.taskbar",
+    "window_chrome.luna",
+    "window_chrome.meridian",
+    "window_chrome.win10"
+  ],
+  "widget_styles": [
+    "meridian",
+    "luna",
+    "cobalt"
+  ],
+  "wallpapers": [
+    "aero-seven-blue",
+    "aero-seven-night",
+    "aurora-day",
+    "aurora-night",
+    "chrome-pastel",
+    "classic-teal",
+    "frutiger-future",
+    "luna-hills",
+    "meridian-day",
+    "meridian-night",
+    "ten-blue",
+    "ten-midnight"
+  ],
+  "layout_node_types": [
+    {
+      "id": "widget",
+      "since_schema": 3,
+      "fields": [
+        "id"
+      ]
+    },
+    {
+      "id": "gap",
+      "since_schema": 3,
+      "width": [
+        4,
+        64
+      ]
+    },
+    {
+      "id": "divider",
+      "since_schema": 3,
+      "width": [
+        6,
+        32
+      ]
+    },
+    {
+      "id": "label",
+      "since_schema": 3,
+      "text_max": 24
+    },
+    {
+      "id": "group",
+      "since_schema": 3,
+      "gap": [
+        0,
+        32
+      ],
+      "children": [
+        1,
+        6
+      ]
+    },
+    {
+      "id": "action",
+      "since_schema": 6,
+      "ids": [
+        "applications",
+        "clip-history",
+        "email",
+        "internet",
+        "lock",
+        "settings",
+        "show-desktop",
+        "terminal"
+      ],
+      "quick_launch_since_schema": 13
+    },
+    {
+      "id": "control",
+      "since_schema": 7,
+      "ids": [
+        "audio-down",
+        "audio-mute",
+        "audio-up",
+        "bluetooth-toggle",
+        "wifi-toggle"
+      ]
+    },
+    {
+      "id": "component",
+      "since_schema": 9,
+      "fields": [
+        "ref"
+      ]
+    }
+  ],
+  "shell_regions": [
+    {
+      "id": "panel",
+      "kind": "shell-region",
+      "since_schema": 1,
+      "description": "Single taskbar/panel declared by panel.* (top or bottom) with a three-section layout of widget/action/control/component/label/gap/divider/group nodes.",
+      "looks": [
+        "classic",
+        "chrome",
+        "orbit",
+        "heritage",
+        "luna",
+        "win10",
+        "meridian"
+      ],
+      "recipe_features": [],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "window-list",
+        "network",
+        "audio",
+        "battery",
+        "bluetooth",
+        "tray"
+      ],
+      "limits": [
+        "height 28-64 px",
+        "24 layout nodes, 8 labels, 6 actions per layout",
+        "group depth 3, 6 children, 8 roots per section",
+        "must contain tasks or launcher",
+        "Waybar adapter renders a flattened subset; the native RicePlate renderer is authoritative"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/panel_chrome.rs",
+        "components/riceplate-wayland/src/recipe.rs"
+      ]
+    },
+    {
+      "id": "bars",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Up to four independent bars (menubar, dock, taskbar, side bar) each with edge, height, exclusive zone, output policy and layout.",
+      "looks": [
+        "meridian",
+        "win10"
+      ],
+      "recipe_features": [
+        "meridian.menubar",
+        "meridian.dock",
+        "win10.taskbar"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [],
+      "limits": [
+        "1-4 bars",
+        "height 20-128 px",
+        "exclusive_zone -1..128",
+        "outputs: all or primary",
+        "auto_hide optional"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/bars.rs"
+      ]
+    },
+    {
+      "id": "luna-taskbar",
+      "kind": "shell-region",
+      "since_schema": 12,
+      "description": "XP-style taskbar: Start button, Quick Launch, task buttons, notification area cards, Luna clock.",
+      "looks": [
+        "luna"
+      ],
+      "recipe_features": [
+        "taskbar.xp_chrome",
+        "taskbar.quick_launch",
+        "tray.status_cards",
+        "clock.luna_format",
+        "typography.proportional_ui"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [],
+      "limits": [
+        "Quick Launch entries are fixed ids (internet, email) resolved to the default apps or shown unavailable"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/luna_taskbar.rs",
+        "components/riceplate-wayland/src/quick_launch.rs",
+        "components/riceplate-wayland/src/luna_clock.rs"
+      ]
+    },
+    {
+      "id": "luna-start-menu",
+      "kind": "shell-region",
+      "since_schema": 13,
+      "description": "Two-column Start menu: pinned and frequent programs left, places/actions right, session footer.",
+      "looks": [
+        "luna"
+      ],
+      "recipe_features": [
+        "start_menu.columns",
+        "menu.xp_context_menus",
+        "dialogs.xp_session"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "session",
+        "recent-documents",
+        "helpers",
+        "default-apps",
+        "network",
+        "search"
+      ],
+      "limits": [
+        "3-6 groups",
+        "pinned <= 4, frequent <= 8, left column <= 10 items",
+        "right column <= 12 actions",
+        "footer 1-2 of log-off/turn-off/lock/logout",
+        "actions are fixed ids; a recipe never supplies a command, path or URL"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/luna_start.rs",
+        "components/riceplate-wayland/src/xp_menu.rs",
+        "components/riceplate-wayland/src/start_backends.rs"
+      ]
+    },
+    {
+      "id": "win10-taskbar",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Windows-10-style taskbar with Start, search, task view, grouped tasks and tray.",
+      "looks": [
+        "win10"
+      ],
+      "recipe_features": [
+        "win10.taskbar",
+        "window_chrome.win10"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [],
+      "limits": [
+        "labwc owns window decorations; client-side decorated GTK4/browser windows keep their own look"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/win10_taskbar.rs",
+        "components/riceplate-wayland/src/win10_tray.rs",
+        "components/riceplate-wayland/src/task_groups.rs"
+      ]
+    },
+    {
+      "id": "win10-start-menu",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Tile-based Start menu with all-apps list and power controls.",
+      "looks": [
+        "win10"
+      ],
+      "recipe_features": [
+        "win10.start_menu"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "session",
+        "power"
+      ],
+      "limits": [
+        "Power actions go through the shared session adapter"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/win10_start_menu.rs",
+        "components/riceplate-wayland/src/ten_menu.rs",
+        "components/riceplate-wayland/src/win10_power.rs"
+      ]
+    },
+    {
+      "id": "win10-action-center",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Notification list with quick-action tiles and brightness slider.",
+      "looks": [
+        "win10"
+      ],
+      "recipe_features": [
+        "win10.action_center"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "notifications",
+        "network",
+        "bluetooth",
+        "brightness",
+        "night-shift"
+      ],
+      "limits": [
+        "Tiles show only toggles that have a real backend"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/win10_action_center.rs"
+      ]
+    },
+    {
+      "id": "win10-search",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Search flyout with results by kind and per-result actions.",
+      "looks": [
+        "win10"
+      ],
+      "recipe_features": [
+        "win10.taskbar"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "search",
+        "recent-documents"
+      ],
+      "limits": [
+        "Shares the Meridian result list: installed apps, settings pages, recent documents, calculator; no web search"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/win10_search.rs",
+        "components/riceplate-wayland/src/meridian_spotlight.rs"
+      ]
+    },
+    {
+      "id": "meridian-menubar",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Top menu bar with app menu, status items and clock that opens the notification center.",
+      "looks": [
+        "meridian"
+      ],
+      "recipe_features": [
+        "meridian.menubar"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "network",
+        "audio",
+        "battery",
+        "bluetooth",
+        "notifications"
+      ],
+      "limits": [
+        "menubar_height 20-40 px"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/meridian_menubar.rs"
+      ]
+    },
+    {
+      "id": "meridian-dock",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Floating dock with magnification, running indicators and pinned launchers.",
+      "looks": [
+        "meridian"
+      ],
+      "recipe_features": [
+        "meridian.dock"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "window-list",
+        "launcher"
+      ],
+      "limits": [
+        "tile size 24-128 px, padding/spacing 0-24 px"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/meridian_dock.rs"
+      ]
+    },
+    {
+      "id": "meridian-desktop",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Desktop surface with icon grid, widgets and wallpaper.",
+      "looks": [
+        "meridian"
+      ],
+      "recipe_features": [
+        "meridian.desktop"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [],
+      "limits": [],
+      "source": [
+        "components/riceplate-wayland/src/meridian_desktop.rs",
+        "components/riceplate-wayland/src/meridian_desktop_icons.rs"
+      ]
+    },
+    {
+      "id": "meridian-control-center",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Control Center with real network, Bluetooth, audio, brightness and Night Shift controls.",
+      "looks": [
+        "meridian"
+      ],
+      "recipe_features": [
+        "meridian.menubar"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "network",
+        "bluetooth",
+        "audio",
+        "brightness",
+        "night-shift"
+      ],
+      "limits": [
+        "A control is shown only with a working backend; otherwise it states why it is unavailable"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/meridian_control_center.rs",
+        "components/riceplate-wayland/src/night_shift.rs",
+        "components/riceplate-wayland/src/brightness.rs"
+      ]
+    },
+    {
+      "id": "meridian-spotlight",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Spotlight search sheet and Launchpad grid.",
+      "looks": [
+        "meridian"
+      ],
+      "recipe_features": [
+        "meridian.desktop"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "search",
+        "recent-documents"
+      ],
+      "limits": [
+        "Installed apps, settings pages, recent documents and a bounded calculator; no web or cloud search"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/meridian_spotlight.rs"
+      ]
+    },
+    {
+      "id": "notifications",
+      "kind": "shell-region",
+      "since_schema": 4,
+      "description": "Notification surfaces: RicePop popups/history over the single Mako host, Luna notification card, Meridian drawer, volume/brightness OSD.",
+      "looks": [
+        "luna",
+        "meridian",
+        "win10",
+        "generic"
+      ],
+      "recipe_features": [],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "notifications",
+        "audio",
+        "brightness"
+      ],
+      "limits": [
+        "One notification daemon (Mako); a rice styles presentation but cannot replace the host"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/ricepop.rs",
+        "components/riceplate-wayland/src/luna_notifications.rs",
+        "components/riceplate-wayland/src/meridian_notif_center.rs",
+        "components/riceplate-wayland/src/osd.rs",
+        "macrice/de/notifications.py"
+      ]
+    },
+    {
+      "id": "lock-screen",
+      "kind": "shell-region",
+      "since_schema": 14,
+      "description": "Lock scene per look.",
+      "looks": [
+        "luna",
+        "meridian",
+        "win10"
+      ],
+      "recipe_features": [
+        "lock.xp_scene"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [
+        "session"
+      ],
+      "limits": [
+        "Authentication stays with the system locker/PAM; a rice supplies only the scene"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/luna_lock.rs",
+        "components/riceplate-wayland/src/meridian_lock.rs",
+        "components/riceplate-wayland/src/win10_lock.rs",
+        "macrice/de/lock.py",
+        "macrice/de/resources/luna_lock_scene.json"
+      ]
+    },
+    {
+      "id": "window-chrome",
+      "kind": "shell-region",
+      "since_schema": 12,
+      "description": "Title bars, buttons and borders drawn by labwc from a generated theme.",
+      "looks": [
+        "luna",
+        "meridian",
+        "win10"
+      ],
+      "recipe_features": [
+        "window_chrome.luna",
+        "window_chrome.meridian",
+        "window_chrome.win10"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [],
+      "limits": [
+        "labwc owns decorations and compositing",
+        "GTK4 and browser client-side decorations keep their own look",
+        "Alt+Tab and titlebar gradient limits of labwc 0.7 apply"
+      ],
+      "source": [
+        "macrice/de/resources/labwc"
+      ]
+    },
+    {
+      "id": "desktop-icons",
+      "kind": "shell-region",
+      "since_schema": 5,
+      "description": "Bounded desktop shortcut grid with fixed actions.",
+      "looks": [
+        "classic",
+        "luna",
+        "meridian",
+        "win10"
+      ],
+      "recipe_features": [
+        "desktop.xp_icons"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [],
+      "limits": [
+        "1-8 icons, 104x88 px hit regions must not overlap",
+        "x 0..4096, y 72..4096",
+        "label <= 12 safe ASCII characters",
+        "actions: applications, computer, documents, internet, lock, network, terminal, trash"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/desktop_icons.rs",
+        "components/riceplate-wayland/src/icon_tile.rs"
+      ]
+    },
+    {
+      "id": "native-menu",
+      "kind": "shell-region",
+      "since_schema": 4,
+      "description": "Panel/launcher menu with 1-4 groups (tabs, sidebar or columns).",
+      "looks": [
+        "classic",
+        "luna",
+        "orbit",
+        "heritage"
+      ],
+      "recipe_features": [],
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "capabilities": [],
+      "limits": [
+        "generic menus: 1-4 groups, <= 4 actions per group, content limit 1-4",
+        "menu actions are fixed ids",
+        "run and help only in the Luna columns layout"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/native_menu.rs"
+      ]
+    }
+  ],
+  "desktop_widgets": [
+    {
+      "id": "clock",
+      "kind": "desktop-widget",
+      "since_schema": 8,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "text-card"
+      ],
+      "states": [
+        "ok"
+      ],
+      "capabilities": [
+        "local-clock"
+      ],
+      "limits": [
+        "status text card"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ]
+    },
+    {
+      "id": "date",
+      "kind": "desktop-widget",
+      "since_schema": 8,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "text-card"
+      ],
+      "states": [
+        "ok"
+      ],
+      "capabilities": [
+        "local-clock"
+      ],
+      "limits": [
+        "status text card"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ]
+    },
+    {
+      "id": "system",
+      "kind": "desktop-widget",
+      "since_schema": 8,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "text-card"
+      ],
+      "states": [
+        "ok",
+        "unavailable"
+      ],
+      "capabilities": [
+        "network",
+        "audio"
+      ],
+      "limits": [
+        "shows Network and Audio status only"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    },
+    {
+      "id": "text",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "text-card"
+      ],
+      "states": [
+        "ok"
+      ],
+      "capabilities": [],
+      "limits": [
+        "text: 1-22 characters of A-Za-z0-9 space . _ : + -"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "analog-clock",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 160,
+        "height": 160,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt"
+      ],
+      "states": [
+        "ok"
+      ],
+      "capabilities": [
+        "local-clock"
+      ],
+      "limits": [],
+      "source": [
+        "components/riceplate-wayland/src/desktop_widgets.rs",
+        "components/riceplate-wayland/src/desktop_widgets/luna.rs",
+        "components/riceplate-wayland/src/desktop_widgets/cobalt.rs"
+      ]
+    },
+    {
+      "id": "digital-clock",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt"
+      ],
+      "states": [
+        "ok"
+      ],
+      "capabilities": [
+        "local-clock"
+      ],
+      "limits": [],
+      "source": [
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ]
+    },
+    {
+      "id": "calendar",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 184,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt"
+      ],
+      "states": [
+        "ok"
+      ],
+      "capabilities": [
+        "local-clock"
+      ],
+      "limits": [
+        "month grid from the local clock; no events and no online calendar"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/desktop_widgets.rs",
+        "components/riceplate-wayland/src/calendar.rs"
+      ]
+    },
+    {
+      "id": "vitals",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt"
+      ],
+      "states": [
+        "ok",
+        "unavailable"
+      ],
+      "capabilities": [
+        "power",
+        "load-and-memory"
+      ],
+      "limits": [
+        "battery row reads 'No battery' or 'Unavailable' when the host reports none"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/desktop_widgets.rs",
+        "components/riceplate-wayland/src/power.rs"
+      ]
+    },
+    {
+      "id": "media",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 260,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt"
+      ],
+      "states": [
+        "loading",
+        "unavailable",
+        "idle",
+        "ok"
+      ],
+      "capabilities": [
+        "media-mpris"
+      ],
+      "limits": [
+        "needs playerctl; without it the widget says so",
+        "idle when no MPRIS player runs",
+        "previous / play-pause / next only"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/widget_data.rs",
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ],
+      "state_notes": {
+        "loading": "first read pending",
+        "unavailable": "playerctl is not installed",
+        "idle": "no player or stopped"
+      }
+    },
+    {
+      "id": "weather",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt"
+      ],
+      "states": [
+        "unconfigured",
+        "loading",
+        "unavailable",
+        "offline",
+        "ok"
+      ],
+      "capabilities": [
+        "weather-open-meteo"
+      ],
+      "limits": [
+        "off by default in every shipped rice (listed in default_off_widgets); Settings enables it",
+        "no network request until a place is configured",
+        "refresh at most every 30 minutes while visible; cache older than 2 hours is shown as offline",
+        "current temperature and WMO condition only, no forecast"
+      ],
+      "source": [
+        "macrice/de/weather.py",
+        "components/riceplate-wayland/src/widget_data.rs",
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ],
+      "state_notes": {
+        "unconfigured": "no place chosen",
+        "offline": "stale cached reading",
+        "unavailable": "no value and last fetch failed"
+      }
+    },
+    {
+      "id": "component",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "text-card"
+      ],
+      "states": [
+        "ok",
+        "unavailable"
+      ],
+      "capabilities": [
+        "per-binding"
+      ],
+      "limits": [
+        "ref must name an entry of components[]",
+        "status roles bind to: audio, battery, bluetooth, clock, network",
+        "action roles bind to: applications, audio-down, audio-mute, audio-up, bluetooth-toggle, clip-history, lock, settings, show-desktop, terminal, wifi-toggle"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/recipe.rs"
+      ]
+    }
+  ],
+  "panel_widgets": [
+    {
+      "id": "audio",
+      "kind": "panel-widget",
+      "since_schema": 1,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    },
+    {
+      "id": "battery",
+      "kind": "panel-widget",
+      "since_schema": 1,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    },
+    {
+      "id": "bluetooth",
+      "kind": "panel-widget",
+      "since_schema": 1,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    },
+    {
+      "id": "clock",
+      "kind": "panel-widget",
+      "since_schema": 1,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    },
+    {
+      "id": "launcher",
+      "kind": "panel-widget",
+      "since_schema": 1,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    },
+    {
+      "id": "network",
+      "kind": "panel-widget",
+      "since_schema": 1,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    },
+    {
+      "id": "tasks",
+      "kind": "panel-widget",
+      "since_schema": 1,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    },
+    {
+      "id": "tray",
+      "kind": "panel-widget",
+      "since_schema": 1,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    }
+  ],
+  "panel_actions": [
+    {
+      "id": "applications",
+      "kind": "panel-action",
+      "since_schema": 6,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "macrice/de/helpers.py"
+      ]
+    },
+    {
+      "id": "clip-history",
+      "kind": "panel-action",
+      "since_schema": 6,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "lock",
+      "kind": "panel-action",
+      "since_schema": 6,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "settings",
+      "kind": "panel-action",
+      "since_schema": 6,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "show-desktop",
+      "kind": "panel-action",
+      "since_schema": 6,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "terminal",
+      "kind": "panel-action",
+      "since_schema": 6,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py",
+        "macrice/de/helpers.py"
+      ]
+    },
+    {
+      "id": "email",
+      "kind": "panel-action",
+      "since_schema": 13,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error",
+        "unconfigured"
+      ],
+      "note": "resolves to the default browser/mail client or shows unavailable",
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "internet",
+      "kind": "panel-action",
+      "since_schema": 13,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error",
+        "unconfigured"
+      ],
+      "note": "resolves to the default browser/mail client or shows unavailable",
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "audio-down",
+      "kind": "panel-control",
+      "since_schema": 7,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "audio-mute",
+      "kind": "panel-control",
+      "since_schema": 7,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "audio-up",
+      "kind": "panel-control",
+      "since_schema": 7,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "bluetooth-toggle",
+      "kind": "panel-control",
+      "since_schema": 7,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "wifi-toggle",
+      "kind": "panel-control",
+      "since_schema": 7,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    }
+  ],
+  "menu_actions": [
+    {
+      "id": "applications",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "audio-down",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "audio-mute",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "audio-up",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "bluetooth-toggle",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "clip-history",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "computer",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "documents",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "email",
+      "kind": "menu-action",
+      "since_schema": 13,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "help",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "internet",
+      "kind": "menu-action",
+      "since_schema": 13,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "lock",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "log-off",
+      "kind": "menu-action",
+      "since_schema": 13,
+      "footer_only": true,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "logout",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "music",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "network",
+      "kind": "menu-action",
+      "since_schema": 13,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "notifications",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "pictures",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "printers",
+      "kind": "menu-action",
+      "since_schema": 13,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "recent-documents",
+      "kind": "menu-action",
+      "since_schema": 13,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "run",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "search",
+      "kind": "menu-action",
+      "since_schema": 13,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "settings",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "terminal",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "turn-off",
+      "kind": "menu-action",
+      "since_schema": 13,
+      "footer_only": true,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "wifi-toggle",
+      "kind": "menu-action",
+      "since_schema": 4,
+      "footer_only": false,
+      "states": [
+        "loading",
+        "unavailable",
+        "denied",
+        "error"
+      ],
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    }
+  ],
+  "desktop_icon_actions": [
+    {
+      "id": "applications",
+      "kind": "desktop-icon-action",
+      "since_schema": 5,
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "computer",
+      "kind": "desktop-icon-action",
+      "since_schema": 5,
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "documents",
+      "kind": "desktop-icon-action",
+      "since_schema": 5,
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "internet",
+      "kind": "desktop-icon-action",
+      "since_schema": 5,
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "lock",
+      "kind": "desktop-icon-action",
+      "since_schema": 5,
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "network",
+      "kind": "desktop-icon-action",
+      "since_schema": 5,
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "terminal",
+      "kind": "desktop-icon-action",
+      "since_schema": 5,
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    },
+    {
+      "id": "trash",
+      "kind": "desktop-icon-action",
+      "since_schema": 5,
+      "source": [
+        "macrice/de/recipes.py"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "network",
+      "kind": "capability",
+      "backend": "NetworkManager status sampled in a worker thread; Wi-Fi toggle",
+      "recipe_ids": [
+        "wifi-toggle",
+        "network"
+      ],
+      "states_note": "unavailable when NetworkManager is missing",
+      "source": [
+        "components/riceplate-wayland/src/system_status.rs"
+      ]
+    },
+    {
+      "id": "audio",
+      "kind": "capability",
+      "backend": "WirePlumber (wpctl) volume/mute read-back and control",
+      "recipe_ids": [
+        "audio-mute",
+        "audio-up",
+        "audio-down"
+      ],
+      "states_note": "unavailable when WirePlumber is missing",
+      "source": [
+        "components/riceplate-wayland/src/system_status.rs",
+        "components/riceplate-wayland/src/osd.rs"
+      ]
+    },
+    {
+      "id": "bluetooth",
+      "kind": "capability",
+      "backend": "BlueZ over system D-Bus (busctl); bluetooth-toggle",
+      "recipe_ids": [
+        "bluetooth-toggle"
+      ],
+      "states_note": "unavailable without an adapter or BlueZ",
+      "source": [
+        "components/riceplate-wayland/src/bluetooth.rs"
+      ]
+    },
+    {
+      "id": "power",
+      "kind": "capability",
+      "backend": "UPower-compatible sysfs supply readout; logind for session power",
+      "recipe_ids": [
+        "battery"
+      ],
+      "states_note": "'No battery' on desktops, 'Unavailable' when unreadable",
+      "source": [
+        "components/riceplate-wayland/src/power.rs"
+      ]
+    },
+    {
+      "id": "brightness",
+      "kind": "capability",
+      "backend": "sysfs backlight read-back, writes via brightnessctl or logind",
+      "recipe_ids": [],
+      "states_note": "no control without a backlight",
+      "source": [
+        "components/riceplate-wayland/src/brightness.rs"
+      ]
+    },
+    {
+      "id": "night-shift",
+      "kind": "capability",
+      "backend": "one wlsunset/gammastep process",
+      "recipe_ids": [],
+      "states_note": "unavailable when neither tool is installed",
+      "source": [
+        "components/riceplate-wayland/src/night_shift.rs"
+      ]
+    },
+    {
+      "id": "media-mpris",
+      "kind": "capability",
+      "backend": "MPRIS players through playerctl",
+      "recipe_ids": [
+        "media"
+      ],
+      "states_note": "widget states: loading / playerctl missing / idle",
+      "source": [
+        "components/riceplate-wayland/src/widget_data.rs"
+      ]
+    },
+    {
+      "id": "weather-open-meteo",
+      "kind": "capability",
+      "backend": "Open-Meteo current conditions cached by 'ricebowl de weather-refresh'; no account or key",
+      "recipe_ids": [
+        "weather"
+      ],
+      "states_note": "unconfigured / loading / unavailable / offline",
+      "source": [
+        "macrice/de/weather.py"
+      ]
+    },
+    {
+      "id": "notifications",
+      "kind": "capability",
+      "backend": "Single Mako host with the RicePop bridge",
+      "recipe_ids": [
+        "notifications"
+      ],
+      "states_note": "history is read on demand",
+      "source": [
+        "components/riceplate-wayland/src/ricepop.rs",
+        "macrice/de/notifications.py"
+      ]
+    },
+    {
+      "id": "updates",
+      "kind": "capability",
+      "backend": "RiceCooker adapter (apt/dpkg/PackageKit) behind Settings; not bindable from a recipe",
+      "recipe_ids": [],
+      "states_note": "reports the missing package-manager tool instead of faking updates",
+      "source": [
+        "macrice/de/ricecooker.py"
+      ]
+    },
+    {
+      "id": "session",
+      "kind": "capability",
+      "backend": "log-off, turn-off, lock and logout through shared session helpers",
+      "recipe_ids": [
+        "lock",
+        "logout",
+        "log-off",
+        "turn-off"
+      ],
+      "states_note": "fixed protocol; cannot be replaced by a rice",
+      "source": [
+        "macrice/de/session.py",
+        "macrice/de/lock.py"
+      ]
+    },
+    {
+      "id": "helpers",
+      "kind": "capability",
+      "backend": "terminal, launcher and opener resolved from a validated table; a recipe never names a program",
+      "recipe_ids": [
+        "applications",
+        "terminal"
+      ],
+      "states_note": "action greyed out with a reason when nothing is installed",
+      "source": [
+        "macrice/de/helpers.py",
+        "macrice/de/resources/helpers.json"
+      ]
+    },
+    {
+      "id": "clipboard-history",
+      "kind": "capability",
+      "backend": "RiceClip history window",
+      "recipe_ids": [
+        "clip-history"
+      ],
+      "states_note": "",
+      "source": [
+        "components/riceplate-wayland/src/native_clipboard.rs"
+      ]
+    },
+    {
+      "id": "recent-documents",
+      "kind": "capability",
+      "backend": "recent-documents list",
+      "recipe_ids": [
+        "recent-documents"
+      ],
+      "states_note": "",
+      "source": [
+        "components/riceplate-wayland/src/recent_documents.rs"
+      ]
+    },
+    {
+      "id": "local-clock",
+      "kind": "capability",
+      "backend": "local system clock; offline calendar",
+      "recipe_ids": [
+        "clock",
+        "date",
+        "calendar"
+      ],
+      "states_note": "",
+      "source": [
+        "components/riceplate-wayland/src/calendar.rs"
+      ]
+    },
+    {
+      "id": "window-list",
+      "kind": "capability",
+      "backend": "foreign-toplevel window list from labwc",
+      "recipe_ids": [
+        "tasks"
+      ],
+      "states_note": "",
+      "source": [
+        "components/riceplate-wayland/src/task_groups.rs",
+        "components/riceplate-wayland/src/window_lifecycle.rs"
+      ]
+    }
+  ]
+}
