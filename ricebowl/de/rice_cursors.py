@@ -23,6 +23,7 @@ THEMES = {
     "meridian": "RiceBowl-Meridian-Cursors",
     "win10": "RiceBowl-Win10-Cursors",
     "luna": "RiceBowl-Luna-Cursors",
+    "phantom": "RiceBowl-Phantom-Cursors",
 }
 DEFAULT_PATH = "~/.local/share/icons:~/.icons:/usr/share/icons:/usr/share/pixmaps"
 KEYS = ("XCURSOR_THEME", "XCURSOR_PATH")

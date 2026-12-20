@@ -31,7 +31,7 @@ from pathlib import Path
 RATE = 44_100
 PEAK = 10 ** (-3 / 20)  # -3 dBFS
 EVENTS = ("login", "logout", "error", "notification", "empty-trash", "device-in", "device-out",
-          "screenshot", "volume", "alert")
+          "screenshot", "volume", "alert", "menu-open", "click", "focus")
 ROOT = Path(__file__).resolve().parents[1] / "assets" / "sounds"
 
 # note frequencies (equal temperament, A4 = 440)
@@ -217,6 +217,13 @@ def meridian() -> dict[str, list[float]]:
     out["volume"] = echo(buf, ((0.035, 0.08),))
     # Gentle wooden knock-chime alert
     out["alert"] = bloom(0.9, [(0.0, "G4", 0.9), (0.1, "C5", 0.72)], decay=6.0, air=0.14)
+    out["menu-open"] = bloom(0.22, [(0.0, "F4", 0.55), (0.045, "A4", 0.6)], decay=16.0, air=0.1)
+    buf = blank(0.08)
+    note(buf, 0.0, hz("A5"), 0.06, 55.0, 0.55, KALIMBA, attack=0.001)
+    out["click"] = buf
+    buf = blank(0.1)
+    note(buf, 0.0, hz("D5"), 0.08, 42.0, 0.42, KALIMBA, attack=0.002)
+    out["focus"] = buf
     return out
 
 
@@ -282,6 +289,13 @@ def luna() -> dict[str, list[float]]:
     out["volume"] = chime_seq(0.34, [(0.0, "Eb6", 0.7)], decay=12.0)
     out["alert"] = chime_seq(1.0, [(0.0, "G5", 0.85), (0.0, "Bb5", 0.65), (0.13, "Eb5", 0.75)],
                              decay=4.8)
+    out["menu-open"] = chime_seq(0.24, [(0.0, "Eb5", 0.5), (0.055, "G5", 0.55)], decay=14.0)
+    buf = blank(0.09)
+    note(buf, 0.0, hz("Bb5"), 0.07, 50.0, 0.55, CELESTA, attack=0.001)
+    out["click"] = buf
+    buf = blank(0.11)
+    note(buf, 0.0, hz("Eb5"), 0.09, 40.0, 0.42, CELESTA, attack=0.002)
+    out["focus"] = buf
     return out
 
 
@@ -333,6 +347,13 @@ def cobalt() -> dict[str, list[float]]:
     noise(buf, 0.0, 0.015, 140.0, 0.32, 0.4, 57)
     out["volume"] = buf
     out["alert"] = dry_fm(0.48, [(0.0, "Eb5", 0.9), (0.075, "C5", 0.85)], decay=11.0, index=2.1)
+    out["menu-open"] = dry_fm(0.18, [(0.0, "C5", 0.55), (0.04, "Eb5", 0.6)], decay=20.0, index=1.5)
+    buf = blank(0.07)
+    fm_pluck(buf, 0.0, hz("G5"), 0.05, 65.0, 0.58, ratio=2.5, index=1.2)
+    out["click"] = buf
+    buf = blank(0.09)
+    fm_pluck(buf, 0.0, hz("C5"), 0.07, 48.0, 0.42, ratio=2.0, index=1.1)
+    out["focus"] = buf
     return out
 
 
@@ -340,14 +361,14 @@ def phantom() -> dict[str, list[float]]:
     """Punchy acid-jazz brass/epiano stabs & crisp vinyl-snap ticks (F minor / Dorian)."""
     out = {}
 
-    def stab(length, steps, decay=5.5, gain=0.52):
+    def stab(length, steps, decay=5.5, gain=0.72):
         buf = blank(length)
         for at, name, g in steps:
-            wave_tone(buf, at, hz(name), length - at, decay, gain * g * 0.48,
-                      harmonics=6, rolloff=1.25, attack=0.002)
-            note(buf, at, hz(name), length - at, decay * 0.8, gain * g * 0.55,
-                 PLUCK, attack=0.002, detune=0.003)
-        return echo(buf, ((0.065, 0.14),))
+            wave_tone(buf, at, hz(name), length - at, decay, gain * g * 0.56,
+                      harmonics=7, rolloff=1.18, attack=0.0015)
+            note(buf, at, hz(name), length - at, decay * 0.82, gain * g * 0.62,
+                 PLUCK, attack=0.0015, detune=0.0035)
+        return echo(buf, ((0.06, 0.16),))
 
     # Crisp Fm9 ascending stab fanfare
     out["login"] = stab(1.6, [(0.0, "F4", 0.75), (0.11, "Ab4", 0.8), (0.22, "C5", 0.85),
@@ -377,7 +398,17 @@ def phantom() -> dict[str, list[float]]:
     buf = blank(0.14)
     fm_pluck(buf, 0.0, hz("C6"), 0.09, 55.0, 0.85, ratio=3.0, index=2.0, bend=0.1)
     out["volume"] = buf
-    out["alert"] = stab(0.55, [(0.0, "Ab4", 0.9), (0.08, "F4", 0.85)], decay=8.5)
+    out["alert"] = stab(0.55, [(0.0, "Ab4", 0.95), (0.08, "F4", 0.9)], decay=8.2)
+    # Crisp Noir-Comic UI sounds (short <120ms stabs & vinyl-snap ticks)
+    out["menu-open"] = stab(0.22, [(0.0, "F4", 0.8), (0.04, "Ab4", 0.9), (0.08, "C5", 0.95)],
+                            decay=15.0, gain=0.68)
+    buf = blank(0.085)
+    noise(buf, 0.0, 0.014, 150.0, 0.65, 0.48, 88)
+    fm_pluck(buf, 0.0, hz("F5"), 0.065, 58.0, 0.82, ratio=3.0, index=2.1, bend=0.12)
+    out["click"] = buf
+    buf = blank(0.095)
+    fm_pluck(buf, 0.0, hz("C5"), 0.075, 44.0, 0.62, ratio=2.0, index=1.8, bend=0.08)
+    out["focus"] = buf
     return out
 
 

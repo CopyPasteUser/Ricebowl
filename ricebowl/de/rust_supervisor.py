@@ -181,8 +181,8 @@ def _reload_wallpaper(active: str, env: Mapping[str, str]) -> int:
 
 def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
     from . import (
-        live_recovery, luna_appearance, luna_hotkeys, meridian_appearance, rice_cursors,
-        recipes, riceprofile, session, staging, wallpaper_prefs, window_chrome,
+        live_recovery, luna_appearance, luna_hotkeys, meridian_appearance, phantom_appearance,
+        rice_cursors, recipes, riceprofile, session, staging, wallpaper_prefs, window_chrome,
     )
     action = req.get("action")
     token = req.get("recipe")
@@ -303,6 +303,10 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
         spawn_env = meridian_appearance.environment(
             spawn_env,
             meridian_appearance.prepare(cfg_dir, recipe, spawn_env, which=shutil.which),
+        )
+        spawn_env = phantom_appearance.environment(
+            spawn_env,
+            phantom_appearance.prepare(cfg_dir, recipe, spawn_env, which=shutil.which),
         )
         if not native:
             spawn_env["GDK_BACKEND"] = "wayland"
@@ -509,7 +513,10 @@ def _live_abort(tx_file: str, env: Mapping[str, str]) -> int:
 
 
 def _rescue_prepare(active: str, reset_hotkeys: bool, env: Mapping[str, str]) -> int:
-    from . import luna_appearance, luna_hotkeys, meridian_appearance, recipes, session, window_chrome
+    from . import (
+        luna_appearance, luna_hotkeys, meridian_appearance, phantom_appearance,
+        recipes, session, window_chrome,
+    )
     waybar = shutil.which("waybar")
     if not waybar:
         return _err("component_unavailable", "Waybar fallback is unavailable")
@@ -538,6 +545,10 @@ def _rescue_prepare(active: str, reset_hotkeys: bool, env: Mapping[str, str]) ->
     spawn_env = meridian_appearance.environment(
         spawn_env,
         meridian_appearance.prepare(cfg_dir, recipe, spawn_env, which=shutil.which),
+    )
+    spawn_env = phantom_appearance.environment(
+        spawn_env,
+        phantom_appearance.prepare(cfg_dir, recipe, spawn_env, which=shutil.which),
     )
     spawn_env["GDK_BACKEND"] = "wayland"
     return _ok({

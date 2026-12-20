@@ -57,6 +57,10 @@ STYLES = (
           "white body, black outline, soft drop shadow, sand hourglass while busy",
           body=(255, 255, 255), ink=(0, 0, 0), outline=1.0, shadow=True, wait="hourglass",
           accent=(222, 168, 52)),
+    Style("RiceBowl-Phantom-Cursors", "RiceBowl Phantom Cursors",
+          "obsidian body, crisp white outline, hard comic shadow, crimson ring while busy",
+          body=(10, 10, 12), ink=(255, 255, 255), outline=1.25, shadow=True, wait="ring",
+          accent=(217, 4, 22)),
 )
 
 

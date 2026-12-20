@@ -3,9 +3,13 @@
   "id": "phantom",
   "name": "Phantom (Noir Comic)",
   "shell": {
-    "profile": "generic",
+    "profile": "phantom",
     "features": [
-      "typography.proportional_ui"
+      "phantom.desktop",
+      "phantom.dock",
+      "phantom.topbar",
+      "typography.proportional_ui",
+      "window_chrome.phantom"
     ]
   },
   "theme": {
@@ -92,8 +96,8 @@
     {
       "id": "topbar",
       "edge": "top",
-      "height": 32,
-      "exclusive_zone": 32,
+      "height": 40,
+      "exclusive_zone": 40,
       "outputs": "all",
       "layout": {
         "start": [
@@ -128,25 +132,20 @@
       }
     },
     {
-      "id": "taskbar",
+      "id": "dock",
       "edge": "bottom",
-      "height": 42,
-      "exclusive_zone": 42,
-      "outputs": "all",
+      "height": 68,
+      "exclusive_zone": 68,
+      "outputs": "primary",
       "layout": {
-        "start": [
+        "start": [],
+        "center": [
           {
             "type": "widget",
             "id": "tasks"
           }
         ],
-        "center": [],
-        "end": [
-          {
-            "type": "widget",
-            "id": "tray"
-          }
-        ]
+        "end": []
       }
     }
   ],

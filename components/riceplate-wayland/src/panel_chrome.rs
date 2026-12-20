@@ -41,6 +41,11 @@ pub fn background(
     style: &PanelStyle,
     layout: &[PlacedWidget],
 ) {
+    if style.has(crate::recipe::Feature::PhantomTopbar) && style.top {
+        crate::phantom_chrome::paint_topbar_bg(canvas, width, height);
+        return;
+    }
+
     if style.has(crate::recipe::Feature::MeridianMenubar) && style.top {
         let palette = style.active_palette();
         let bg_rgb = palette.map_or(style.background, |p| p.bar_background);

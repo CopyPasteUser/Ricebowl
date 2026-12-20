@@ -1,0 +1,127 @@
+/* RiceBowl Phantom — original Noir-Comic GTK3/GTK4 theme (MIT). */
+@define-color theme_bg_color #0a0a0c;
+@define-color theme_fg_color #ffffff;
+@define-color theme_base_color #141418;
+@define-color theme_text_color #ffffff;
+@define-color theme_selected_bg_color #d90416;
+@define-color theme_selected_fg_color #ffffff;
+@define-color accent_bg_color #d90416;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #ff1f33;
+@define-color window_bg_color #0a0a0c;
+@define-color window_fg_color #ffffff;
+@define-color view_bg_color #141418;
+@define-color view_fg_color #ffffff;
+@define-color headerbar_bg_color #0a0a0c;
+@define-color headerbar_fg_color #ffffff;
+@define-color card_bg_color #141418;
+@define-color card_fg_color #ffffff;
+@define-color popover_bg_color #0a0a0c;
+@define-color popover_fg_color #ffffff;
+@define-color borders #ffffff;
+
+window, dialog, .background {
+    background-color: #0a0a0c;
+    color: #ffffff;
+}
+
+headerbar, .titlebar {
+    background-color: #0a0a0c;
+    color: #ffffff;
+    border-bottom: 3px solid #d90416;
+    box-shadow: inset 0 -1px 0 #ffffff;
+}
+
+button {
+    background-color: #141418;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 0;
+    font-weight: 700;
+}
+
+button:hover, button:focus {
+    background-color: #d90416;
+    color: #ffffff;
+    border-color: #ffffff;
+}
+
+button:active, button:checked {
+    background-color: #ffffff;
+    color: #0a0a0c;
+    border-color: #d90416;
+}
+
+entry, textview, treeview, list, listview {
+    background-color: #141418;
+    color: #ffffff;
+    border: 1px solid #b8b8c0;
+    border-radius: 0;
+}
+
+entry:focus {
+    border-color: #d90416;
+}
+
+row:selected, treeview:selected, .view:selected, selection {
+    background-color: #d90416;
+    color: #ffffff;
+}
+
+switch {
+    background-color: #141418;
+    border: 2px solid #ffffff;
+    border-radius: 0;
+}
+
+switch:checked {
+    background-color: #d90416;
+    border-color: #ffffff;
+}
+
+switch slider {
+    background-color: #ffffff;
+    border-radius: 0;
+}
+
+scrollbar slider {
+    background-color: #d90416;
+    border-radius: 0;
+}
+
+menu, popover, .menu {
+    background-color: #0a0a0c;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 0;
+}
+
+menuitem:hover, modelbutton:hover {
+    background-color: #d90416;
+    color: #ffffff;
+}
+
+notebook > header tab {
+    background-color: #141418;
+    color: #b8b8c0;
+    border: 1px solid #44444c;
+    border-radius: 0;
+    font-weight: 700;
+}
+
+notebook > header tab:checked {
+    background-color: #d90416;
+    color: #ffffff;
+    border-color: #ffffff;
+}
+
+progressbar trough, scale trough {
+    background-color: #2b2b32;
+    border: 1px solid #ffffff;
+    border-radius: 0;
+}
+
+progressbar progress, scale highlight {
+    background-color: #d90416;
+    border-radius: 0;
+}

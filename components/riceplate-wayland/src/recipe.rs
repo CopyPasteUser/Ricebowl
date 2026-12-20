@@ -159,6 +159,7 @@ pub enum ShellProfileKind {
     XpLuna,
     Meridian,
     Win10,
+    Phantom,
 }
 
 impl ShellProfileKind {
@@ -168,6 +169,7 @@ impl ShellProfileKind {
             "xp-luna" => Some(Self::XpLuna),
             "meridian" => Some(Self::Meridian),
             "win10" => Some(Self::Win10),
+            "phantom" => Some(Self::Phantom),
             _ => None,
         }
     }
@@ -178,6 +180,7 @@ impl ShellProfileKind {
             Self::XpLuna => "xp-luna",
             Self::Meridian => "meridian",
             Self::Win10 => "win10",
+            Self::Phantom => "phantom",
         }
     }
 }
@@ -205,6 +208,10 @@ pub enum Feature {
     Win10StartMenu,
     Win10ActionCenter,
     WindowChromeWin10,
+    PhantomDesktop,
+    PhantomDock,
+    PhantomTopbar,
+    WindowChromePhantom,
 }
 
 impl Feature {
@@ -245,6 +252,10 @@ impl Feature {
             "win10.start_menu" => Some(Self::Win10StartMenu),
             "win10.action_center" => Some(Self::Win10ActionCenter),
             "window_chrome.win10" => Some(Self::WindowChromeWin10),
+            "phantom.desktop" => Some(Self::PhantomDesktop),
+            "phantom.dock" => Some(Self::PhantomDock),
+            "phantom.topbar" => Some(Self::PhantomTopbar),
+            "window_chrome.phantom" => Some(Self::WindowChromePhantom),
             _ => None,
         }
     }
@@ -271,6 +282,10 @@ impl Feature {
             Self::Win10StartMenu => "win10.start_menu",
             Self::Win10ActionCenter => "win10.action_center",
             Self::WindowChromeWin10 => "window_chrome.win10",
+            Self::PhantomDesktop => "phantom.desktop",
+            Self::PhantomDock => "phantom.dock",
+            Self::PhantomTopbar => "phantom.topbar",
+            Self::WindowChromePhantom => "window_chrome.phantom",
         }
     }
 }

@@ -28,13 +28,14 @@ from . import preferences
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets" / "sounds"
 EVENTS = ("login", "logout", "error", "notification", "empty-trash", "device-in", "device-out",
-          "screenshot", "volume", "alert")
+          "screenshot", "volume", "alert", "menu-open", "click", "focus")
 ALIASES = {"startup": "login", "logoff": "logout", "log-off": "logout", "notify": "notification",
            "trash": "empty-trash", "recycle": "empty-trash"}
 # look id -> sound set directory under assets/sounds
 LOOKS = {"meridian": "meridian", "luna": "luna", "win10": "cobalt", "phantom": "phantom"}
 PLAYERS = ("pw-play", "paplay")
 DEFAULT_VOLUME = 50
+DEFAULT_VOLUMES = {"phantom": 75}
 _FILE = "rice-sounds.json"
 _MAX_BYTES = 2048
 _SAFE_PATH = re.compile(r"/[A-Za-z0-9._/+-]+")
@@ -201,7 +202,7 @@ def load(look: str) -> dict:
     if look not in LOOKS:
         raise ValueError("Unknown rice look")
     saved = _read().get(look)
-    return saved or {"enabled": _legacy_enabled(look), "volume": DEFAULT_VOLUME}
+    return saved or {"enabled": _legacy_enabled(look), "volume": DEFAULT_VOLUMES.get(look, DEFAULT_VOLUME)}
 
 
 def save(look: str, *, enabled: bool | None = None, volume: int | None = None) -> dict:

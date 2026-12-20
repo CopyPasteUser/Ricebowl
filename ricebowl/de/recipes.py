@@ -140,7 +140,7 @@ MAX_SHELL_FEATURES = 16
 MAX_BARS = 4
 BAR_EDGES = frozenset(("top", "bottom", "left", "right"))
 BAR_OUTPUT_POLICIES = frozenset(("all", "primary"))
-SHELL_PROFILES = frozenset(("generic", "xp-luna", "meridian", "win10"))
+SHELL_PROFILES = frozenset(("generic", "xp-luna", "meridian", "win10", "phantom"))
 THEME_MODES = frozenset(("system", "light", "dark"))
 THEME_FONT_FAMILIES = frozenset(("Inter", "Liberation Sans"))
 LUNA_ONLY_FEATURES = frozenset((
@@ -166,6 +166,10 @@ SHELL_FEATURES = LUNA_ONLY_FEATURES | frozenset((
     "win10.start_menu",
     "win10.action_center",
     "window_chrome.win10",
+    "phantom.desktop",
+    "phantom.dock",
+    "phantom.topbar",
+    "window_chrome.phantom",
 ))
 LUNA_PROFILE_FEATURES = tuple(sorted(LUNA_ONLY_FEATURES))
 

@@ -80,6 +80,7 @@ mod meridian_desktop_icons;
 mod meridian_dock;
 mod meridian_glyphs;
 mod meridian_lock;
+mod phantom_chrome;
 mod phantom_lock;
 mod meridian_menubar;
 mod meridian_notif_center;
@@ -1124,14 +1125,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     layer.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
     layer.commit();
 
-    let (dock_prefs, dock_apps, dock_pins) = if recipe.has(Feature::MeridianDock) {
-        let prefs = meridian_dock::load_prefs();
-        let apps = installed_apps::discover();
-        let pins = meridian_dock::load_pins().unwrap_or_else(|| meridian_dock::default_pins(&apps));
-        (prefs, apps, pins)
-    } else {
-        (meridian_dock::DockPrefs::default(), Vec::new(), Vec::new())
-    };
+    let (dock_prefs, dock_apps, dock_pins) =
+        if recipe.has(Feature::MeridianDock) || recipe.has(Feature::PhantomDock) {
+            let prefs = meridian_dock::load_prefs();
+            let apps = installed_apps::discover();
+            let pins =
+                meridian_dock::load_pins().unwrap_or_else(|| meridian_dock::default_pins(&apps));
+            (prefs, apps, pins)
+        } else {
+            (meridian_dock::DockPrefs::default(), Vec::new(), Vec::new())
+        };
 
     // Additional bars declared by schema v14 `"bars"` (`bars[1..]`).
     let extra_bars: Vec<bars::ExtraBar> = recipe
@@ -1141,7 +1144,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         .skip(1)
         .map(|(bar_index, spec)| {
             let mut bar_spec = spec.clone();
-            if recipe.has(Feature::MeridianDock) && bar_spec.id == "dock" {
+            if (recipe.has(Feature::MeridianDock) || recipe.has(Feature::PhantomDock))
+                && bar_spec.id == "dock"
+            {
                 bar_spec.edge = dock_prefs.position.to_edge();
                 bar_spec.height = dock_prefs.surface_thickness();
                 bar_spec.exclusive_zone = dock_prefs.exclusive_zone();
@@ -1158,6 +1163,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     if recipe.has(Feature::DesktopXpIcons)
         || recipe.has(Feature::MeridianDesktop)
         || recipe.has(Feature::Win10Taskbar)
+        || recipe.has(Feature::PhantomDesktop)
     {
         desktop_canvases.push(new_desktop_canvas(
             &layer_shell,
@@ -7320,7 +7326,7 @@ impl RicePlate {
     }
 
     fn meridian_dock_bar_index(&self) -> Option<usize> {
-        if !self.recipe.has(Feature::MeridianDock) {
+        if !(self.recipe.has(Feature::MeridianDock) || self.recipe.has(Feature::PhantomDock)) {
             return None;
         }
         self.extra_bars.iter().position(|bar| bar.spec.id == "dock")
@@ -16480,6 +16486,9 @@ impl RicePlate {
         if self.menu_state.visible && self.active_menu.as_ref() == Some(&target) {
             self.set_menu_visible(false, qh);
         } else {
+            if self.recipe.has(Feature::PhantomTopbar) {
+                phantom_chrome::play_ui_sound("menu-open");
+            }
             self.show_menu_at(target, qh);
         }
     }
@@ -20913,17 +20922,31 @@ impl RicePlate {
                     .map_or(0.0, |started| started.elapsed().as_secs_f64() * 8.0)
             };
             raster::with_paint_scale(plan.scale120, || {
-                meridian_dock::paint_dock(
-                    canvas,
-                    width,
-                    height,
-                    &self.recipe,
-                    &layout,
-                    &dock_entries,
-                    self.dock_focused_entry,
-                    drag_out,
-                    bounce_phase,
-                );
+                if self.recipe.has(Feature::PhantomDock) {
+                    phantom_chrome::paint_dock(
+                        canvas,
+                        width,
+                        height,
+                        &self.recipe,
+                        &layout,
+                        &dock_entries,
+                        self.dock_focused_entry,
+                        drag_out,
+                        bounce_phase,
+                    );
+                } else {
+                    meridian_dock::paint_dock(
+                        canvas,
+                        width,
+                        height,
+                        &self.recipe,
+                        &layout,
+                        &dock_entries,
+                        self.dock_focused_entry,
+                        drag_out,
+                        bounce_phase,
+                    );
+                }
             });
             // Restrict Dock pointer input strictly to the visible pill + magnified tiles
             // so transparent headroom and side margins pass clicks/hover straight through
@@ -21353,7 +21376,20 @@ fn paint_panel_pointer(
             }
             Widget::Launcher => {
                 let luna_start = style.has(Feature::TaskbarXpChrome) && style.launcher.is_some();
-                if style.has(Feature::Win10Taskbar) {
+                if style.has(Feature::PhantomTopbar) && style.top {
+                    let label = style
+                        .launcher
+                        .as_ref()
+                        .map_or("APPS", |item| item.label.as_str());
+                    phantom_chrome::paint_topbar_launcher(
+                        canvas,
+                        (width, height),
+                        (placed.x, placed.width),
+                        visual.button(Hit::Launcher),
+                        label,
+                        style,
+                    );
+                } else if style.has(Feature::Win10Taskbar) {
                     let ink = if visual.button(Hit::Launcher) != Default::default() {
                         win10_taskbar::Win10Prefs::load_default().accent_argb()
                     } else {

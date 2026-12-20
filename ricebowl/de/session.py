@@ -564,10 +564,12 @@ def start(
     # Session-only Luna app appearance (GTK/icons/cursor/font/Qt) for labwc
     # and every child; any other rice restores the pre-Luna variables, e.g.
     # for a nested preview started from inside a Luna session.
-    from . import luna_appearance, meridian_appearance
+    from . import luna_appearance, meridian_appearance, phantom_appearance
     env = luna_appearance.environment(env, luna_appearance.prepare(
         config, loaded_recipe, env, which=which))
     env = meridian_appearance.environment(env, meridian_appearance.prepare(
+        config, loaded_recipe, env, which=which))
+    env = phantom_appearance.environment(env, phantom_appearance.prepare(
         config, loaded_recipe, env, which=which))
     try:
         riceprofile.ProfileSession.prepare(config, env, loaded_recipe or load("classic"), which=which)
@@ -1096,10 +1098,10 @@ class _LiveSwitch:
                 (directory / name).write_text(content, encoding="utf-8")
             command = [binary, "--config", str(directory / "config.jsonc"),
                        "--style", str(directory / "style.css")]
-        from . import luna_appearance, meridian_appearance
+        from . import luna_appearance, meridian_appearance, phantom_appearance
         # The panel (and every app it launches) follows the rice it shows:
-        # Luna/Meridian get their private appearance, any other rice restores
-        # the originals. labwc's own environment cannot be changed live.
+        # Luna/Meridian/Phantom get their private appearance, any other rice
+        # restores the originals. labwc's own environment cannot be changed live.
         spawn_env = luna_appearance.environment(
             {**self.env, "RICEBOWL_DE_RECIPE": recipes.native_token(token)},
             luna_appearance.prepare(Path(self.env["RICEBOWL_DE_SESSION_CONFIG"]), recipe,
@@ -1108,6 +1110,10 @@ class _LiveSwitch:
             spawn_env,
             meridian_appearance.prepare(Path(self.env["RICEBOWL_DE_SESSION_CONFIG"]), recipe,
                                         spawn_env, which=self.which))
+        spawn_env = phantom_appearance.environment(
+            spawn_env,
+            phantom_appearance.prepare(Path(self.env["RICEBOWL_DE_SESSION_CONFIG"]), recipe,
+                                       spawn_env, which=self.which))
         if not native:
             # XFCE/X11 may export GDK_BACKEND=x11. Waybar is a Wayland-only
             # layer-shell client; scope the override to this child process.

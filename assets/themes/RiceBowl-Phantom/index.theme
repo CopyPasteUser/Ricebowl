@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=RiceBowl-Phantom
+Comment=Original Noir-Comic dark GTK theme for RiceBowl Phantom
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=RiceBowl-Phantom
+IconTheme=RiceBowl-Phantom-Icons
+CursorTheme=RiceBowl-Phantom-Cursors
