@@ -1,12 +1,14 @@
-//! The Windows 10 "Shut Down" dialog (Alt+F4 on the desktop, the Turn Off
-//! command): a white caption, a blue band with the RiceBowl name, "What do you
-//! want the computer to do?", a list box with Sleep / Shut down / Restart (or
-//! Sign out), a line that explains the choice, and OK / Cancel. All artwork is
-//! drawn here; no Microsoft logo or asset.
+//! Modern Cobalt / Windows 10 power & sign-out dialog (Alt+F4 on the desktop,
+//! or the Turn Off / Log Off action).
 //!
-//! It shares `luna_dialog::State` with the XP dialog (the same honest logind
-//! availability, busy and status handling). Safety: opening never focuses OK,
-//! so an Enter that arrives with the dialog only opens the list box.
+//! Replaces the old overlapping grey dropdown with direct single-click Fluent
+//! action cards (Sleep, Shut down, Restart — or Sign out) that follow the
+//! user's live dark/light mode and accent color from `Win10Prefs`.
+//!
+//! Shares `luna_dialog::State` with the XP dialog (the same honest logind
+//! availability, busy and status handling). Safety: on open, keyboard focus
+//! starts on Cancel (`ten_focus == 0`), so a stray Enter safely closes the
+//! dialog instead of shutting down the computer.
 
 use crate::luna_dialog::{self, Avail, Choice, Hit, Kind, Outcome, SessionKey, State};
 use crate::raster::{fill_rect, fill_rounded_rect};
@@ -16,27 +18,78 @@ use crate::PanelStyle;
 
 const W: u32 = luna_dialog::WIDTH;
 const H: u32 = luna_dialog::HEIGHT;
-const CAPTION: u32 = 32;
-const BAND: (u32, u32) = (CAPTION, 56);
-const LIST: (u32, u32, u32, u32) = (24, 120, 300, 26);
-const ROW: u32 = 22;
-const OK: (u32, u32, u32, u32) = (260, 192, 78, 26);
-const CANCEL: (u32, u32, u32, u32) = (346, 192, 78, 26);
-const CLOSE: (u32, u32, u32, u32) = (402, 0, 46, CAPTION);
+const CAPTION_H: u32 = 34;
+const CLOSE_RECT: (u32, u32, u32, u32) = (W - 44, 0, 44, CAPTION_H);
+const CANCEL_RECT: (u32, u32, u32, u32) = (W - 104, H - 40, 84, 28);
+const CARD_X: u32 = 20;
+const CARD_W: u32 = W - 40;
+const TURN_OFF_Y: u32 = 42;
+const TURN_OFF_H: u32 = 42;
+const TURN_OFF_GAP: u32 = 6;
+const LOG_OFF_Y: u32 = 56;
+const LOG_OFF_H: u32 = 48;
 
-const BLUE: u32 = 0xff00_78d7;
-const DARK_BLUE: u32 = 0xff00_5a9e;
-const FACE: u32 = 0xfff0_f0f0;
-const INK: u32 = 0xff00_0000;
-const GREY_INK: u32 = 0xff6d_6d6d;
-const LINE: u32 = 0xffad_adad;
+struct Palette {
+    bg: u32,
+    border: u32,
+    card: u32,
+    card_hover: u32,
+    card_press: u32,
+    card_border: u32,
+    btn: u32,
+    btn_hover: u32,
+    btn_press: u32,
+    text: u32,
+    sub: u32,
+    disabled: u32,
+    err: u32,
+    accent: u32,
+}
 
-/// True for the dialogs this module draws in the Windows 10 rice.
+fn palette(dark: bool, accent: u32) -> Palette {
+    if dark {
+        Palette {
+            bg: 0xff1f_1f1f,
+            border: 0xff3d_3d3d,
+            card: 0xff2b_2b2b,
+            card_hover: 0xff36_3636,
+            card_press: 0xff24_2424,
+            card_border: 0xff3d_3d3d,
+            btn: 0xff33_3333,
+            btn_hover: 0xff3f_3f3f,
+            btn_press: 0xff27_2727,
+            text: 0xffff_ffff,
+            sub: 0xffb0_b0b0,
+            disabled: 0xff6e_6e6e,
+            err: 0xffe8_5d5d,
+            accent,
+        }
+    } else {
+        Palette {
+            bg: 0xfff3_f3f3,
+            border: 0xffd0_d0d0,
+            card: 0xffff_ffff,
+            card_hover: 0xffe9_e9e9,
+            card_press: 0xffde_dede,
+            card_border: 0xffd6_d6d6,
+            btn: 0xffe5_e5e5,
+            btn_hover: 0xffd8_d8d8,
+            btn_press: 0xffcb_cbcb,
+            text: 0xff1a_1a1a,
+            sub: 0xff60_6060,
+            disabled: 0xff9a_9a9a,
+            err: 0xffc4_2b1c,
+            accent,
+        }
+    }
+}
+
+/// True for the dialogs this module draws in the Cobalt / Windows 10 rice.
 pub fn handles(kind: Kind) -> bool {
     matches!(kind, Kind::TurnOff | Kind::LogOff)
 }
 
-/// Real actions of the list box, without Cancel.
+/// Real actions displayed as direct cards (without Cancel).
 pub fn options(state: &State) -> Vec<Choice> {
     state
         .choices()
@@ -46,34 +99,33 @@ pub fn options(state: &State) -> Vec<Choice> {
         .collect()
 }
 
+fn card_rect(state: &State, index: usize) -> (u32, u32, u32, u32) {
+    if state.kind == Kind::LogOff {
+        (CARD_X, LOG_OFF_Y, CARD_W, LOG_OFF_H)
+    } else {
+        let y = TURN_OFF_Y + index as u32 * (TURN_OFF_H + TURN_OFF_GAP);
+        (CARD_X, y, CARD_W, TURN_OFF_H)
+    }
+}
+
 fn inside((x, y, w, h): (u32, u32, u32, u32), px: f64, py: f64) -> bool {
     (f64::from(x)..f64::from(x + w)).contains(&px) && (f64::from(y)..f64::from(y + h)).contains(&py)
 }
 
-/// Pointer hits: the list box is `Input`, an open list row is `Choice`, OK is
-/// `Accept`, Cancel and the caption close box as in the XP dialog.
+/// Pointer hits: Close button, each action card directly, or Cancel.
 pub fn hit(state: &State, x: f64, y: f64) -> Option<Hit> {
     if !x.is_finite() || !y.is_finite() || !inside((0, 0, W, H), x, y) {
         return None;
     }
-    if inside(CLOSE, x, y) {
+    if inside(CLOSE_RECT, x, y) {
         return Some(Hit::Close);
     }
-    if state.list_open {
-        let (lx, ly, lw, lh) = LIST;
-        for index in 0..options(state).len() as u32 {
-            if inside((lx, ly + lh + index * ROW, lw, ROW), x, y) {
-                return Some(Hit::Choice(index as u8));
-            }
+    for index in 0..options(state).len() {
+        if inside(card_rect(state, index), x, y) {
+            return Some(Hit::Choice(index as u8));
         }
     }
-    if inside(LIST, x, y) {
-        return Some(Hit::Input);
-    }
-    if inside(OK, x, y) {
-        return Some(Hit::Accept);
-    }
-    inside(CANCEL, x, y).then_some(Hit::Cancel)
+    inside(CANCEL_RECT, x, y).then_some(Hit::Cancel)
 }
 
 fn usable(state: &State, index: usize) -> bool {
@@ -82,9 +134,8 @@ fn usable(state: &State, index: usize) -> bool {
         .is_some_and(|choice| state.availability(*choice).usable())
 }
 
-/// OK runs the chosen action through the shared gate; nothing else does.
-fn run_pick(state: &mut State, shift: bool) -> Outcome {
-    let Some(choice) = options(state).get(state.pick).copied() else {
+fn run_index(state: &mut State, option_index: usize, shift: bool) -> Outcome {
+    let Some(choice) = options(state).get(option_index).copied() else {
         return Outcome::Ignored;
     };
     let Some(index) = state.choices().iter().position(|c| *c == choice) else {
@@ -93,81 +144,64 @@ fn run_pick(state: &mut State, shift: bool) -> Outcome {
     state.activate(index, shift)
 }
 
-/// A finished click on the dialog surface.
+/// A finished pointer click directly activates an action card, or closes.
 pub fn click(state: &mut State, hit: Hit, shift: bool) -> Outcome {
     match hit {
-        Hit::Input => {
-            state.list_open = !state.list_open;
-            state.ten_focus = 0;
-            Outcome::Repaint
-        }
         Hit::Choice(index) => {
-            state.pick = usize::from(index).min(options(state).len().saturating_sub(1));
-            state.list_open = false;
+            let idx = usize::from(index);
+            if state.busy || !usable(state, idx) {
+                return Outcome::Ignored;
+            }
+            state.pick = idx;
+            state.ten_focus = (idx + 1) as u8;
             state.notice = None;
-            Outcome::Repaint
+            run_index(state, idx, shift)
         }
-        Hit::Accept if !state.list_open && usable(state, state.pick) && !state.busy => {
-            run_pick(state, shift)
-        }
-        Hit::Accept => Outcome::Ignored,
         Hit::Cancel | Hit::Close => Outcome::Close,
-        Hit::Browse => Outcome::Ignored,
+        Hit::Input | Hit::Accept | Hit::Browse => Outcome::Ignored,
     }
 }
 
-fn step_pick(state: &mut State, forward: bool) -> bool {
-    let count = options(state).len();
-    if count == 0 {
-        return false;
-    }
-    let before = state.pick;
-    state.pick = if forward {
-        (state.pick + 1).min(count - 1)
-    } else {
-        state.pick.saturating_sub(1)
-    };
-    state.notice = None;
-    state.pick != before
-}
-
-/// Keys: Up/Down change the list box, Tab moves between list box, OK and
-/// Cancel, Enter/Space activate the focused control, Escape closes the open
-/// list first and then the dialog.
+/// Keyboard navigation: `ten_focus == 0` is Cancel (safe default on open),
+/// `1..=opts.len()` are the action cards. Up/Down and Tab cycle cleanly;
+/// Enter/Space activates the focused control; Escape closes.
 pub fn key(state: &mut State, key: SessionKey, vertical: Option<bool>, shift: bool) -> Outcome {
+    let total = (options(state).len() + 1) as u8; // Cancel + each action card
     if let Some(down) = vertical {
-        if state.ten_focus == 0 || state.list_open {
-            state.ten_focus = 0;
-            return if step_pick(state, down) {
-                Outcome::Repaint
-            } else {
-                Outcome::Ignored
-            };
+        state.ten_focus = if down {
+            (state.ten_focus + 1) % total
+        } else {
+            (state.ten_focus + total - 1) % total
+        };
+        if state.ten_focus > 0 {
+            state.pick = usize::from(state.ten_focus - 1);
         }
+        state.notice = None;
+        return Outcome::Repaint;
     }
     match key {
-        SessionKey::Cancel if state.list_open => {
-            state.list_open = false;
-            Outcome::Repaint
-        }
         SessionKey::Cancel => Outcome::Close,
-        SessionKey::Next | SessionKey::Previous => {
-            state.list_open = false;
-            state.ten_focus = if key == SessionKey::Next {
-                (state.ten_focus + 1) % 3
-            } else {
-                (state.ten_focus + 2) % 3
-            };
+        SessionKey::Next => {
+            state.ten_focus = (state.ten_focus + 1) % total;
+            if state.ten_focus > 0 {
+                state.pick = usize::from(state.ten_focus - 1);
+            }
             Outcome::Repaint
         }
-        SessionKey::Activate => match state.ten_focus {
-            0 => {
-                state.list_open = !state.list_open;
-                Outcome::Repaint
+        SessionKey::Previous => {
+            state.ten_focus = (state.ten_focus + total - 1) % total;
+            if state.ten_focus > 0 {
+                state.pick = usize::from(state.ten_focus - 1);
             }
-            1 => click(state, Hit::Accept, shift),
-            _ => Outcome::Close,
-        },
+            Outcome::Repaint
+        }
+        SessionKey::Activate => {
+            if state.ten_focus == 0 {
+                Outcome::Close
+            } else {
+                click(state, Hit::Choice(state.ten_focus - 1), shift)
+            }
+        }
     }
 }
 
@@ -184,9 +218,9 @@ fn label(choice: Choice) -> &'static str {
 
 fn explain(choice: Choice) -> &'static str {
     match choice {
-        Choice::StandBy => t("The PC stays on but uses low power. Apps stay open."),
+        Choice::StandBy => t("Low power, apps stay open."),
         Choice::TurnOff => t("Closes all apps and turns off the PC."),
-        Choice::Restart => t("Closes all apps, turns off the PC and turns it on again."),
+        Choice::Restart => t("Closes all apps and restarts the PC."),
         Choice::LogOff => t("Closes your apps and signs you out."),
         Choice::EndNow | Choice::Cancel => "",
     }
@@ -201,12 +235,11 @@ fn outline(canvas: &mut [u8], (x, y, w, h): (u32, u32, u32, u32), color: u32) {
 
 fn centred(
     canvas: &mut [u8],
-    rect: (u32, u32, u32, u32),
+    (x, y, w, h): (u32, u32, u32, u32),
     text: &str,
     color: u32,
     style: &PanelStyle,
 ) {
-    let (x, y, w, h) = rect;
     let tw = rice_text_width(text, style);
     draw_rice_text(
         canvas,
@@ -220,80 +253,57 @@ fn centred(
     );
 }
 
-fn button(
-    canvas: &mut [u8],
-    state: &State,
-    rect: (u32, u32, u32, u32),
-    text: &str,
-    which: Hit,
-    (enabled, focused, default): (bool, bool, bool),
-    style: &PanelStyle,
-) {
-    let over = enabled && state.hover == Some(which);
-    let down = over && state.pressed == Some(which);
-    let (x, y, w, h) = rect;
-    let fill = if down {
-        0xffcc_e4f7
-    } else if over {
-        0xffe5_f1fb
-    } else {
-        0xffe1_e1e1
-    };
-    fill_rect(canvas, W, H, x, y, w, h, fill);
-    let edge = if !enabled {
-        0xffbf_bfbf
-    } else if over || default || focused {
-        BLUE
-    } else {
-        LINE
-    };
-    outline(canvas, rect, edge);
-    if default && enabled {
-        outline(canvas, (x + 1, y + 1, w - 2, h - 2), BLUE);
-    }
-    if focused {
-        // Dotted keyboard cue inside the button.
-        for dx in (x + 4..x + w - 4).step_by(2) {
-            fill_rect(canvas, W, H, dx, y + 3, 1, 1, INK);
-            fill_rect(canvas, W, H, dx, y + h - 4, 1, 1, INK);
+fn draw_icon(canvas: &mut [u8], choice: Choice, cx: u32, cy: u32, color: u32, bg: u32) {
+    match choice {
+        Choice::TurnOff => {
+            // Simple power ring + vertical bar
+            fill_rounded_rect(canvas, W, H, cx - 7, cy - 6, 14, 14, 7, color);
+            fill_rounded_rect(canvas, W, H, cx - 5, cy - 4, 10, 10, 5, bg);
+            fill_rect(canvas, W, H, cx - 2, cy - 7, 4, 5, bg);
+            fill_rect(canvas, W, H, cx - 1, cy - 8, 2, 8, color);
         }
+        Choice::Restart => {
+            // Circular arrow glyph
+            fill_rounded_rect(canvas, W, H, cx - 7, cy - 7, 14, 14, 7, color);
+            fill_rounded_rect(canvas, W, H, cx - 5, cy - 5, 10, 10, 5, bg);
+            fill_rect(canvas, W, H, cx + 2, cy - 7, 5, 5, bg);
+            fill_rect(canvas, W, H, cx + 3, cy - 6, 4, 2, color);
+            fill_rect(canvas, W, H, cx + 5, cy - 6, 2, 4, color);
+        }
+        Choice::StandBy => {
+            // Crescent moon
+            fill_rounded_rect(canvas, W, H, cx - 6, cy - 6, 12, 12, 6, color);
+            fill_rounded_rect(canvas, W, H, cx - 2, cy - 7, 10, 10, 5, bg);
+        }
+        Choice::LogOff => {
+            // Minimal doorway + arrow
+            fill_rect(canvas, W, H, cx - 6, cy - 7, 7, 14, color);
+            fill_rect(canvas, W, H, cx - 4, cy - 5, 5, 10, bg);
+            fill_rect(canvas, W, H, cx - 1, cy - 1, 7, 2, color);
+            fill_rect(canvas, W, H, cx + 4, cy - 3, 2, 6, color);
+        }
+        Choice::EndNow | Choice::Cancel => {}
     }
-    centred(
-        canvas,
-        rect,
-        text,
-        if enabled { INK } else { 0xffa0_a0a0 },
-        style,
-    );
-}
-
-/// RiceBowl's own mark for the band: a bowl of rice with two chopsticks.
-fn bowl(canvas: &mut [u8], x: u32, y: u32) {
-    const RICE: u32 = 0xffff_ffff;
-    const STICK: u32 = 0xffb8_dcf6;
-    // Chopsticks: two straight strokes rising to the right.
-    for step in 0..12u32 {
-        fill_rect(canvas, W, H, x + 17 + step, y + 11 - step, 2, 2, STICK);
-        fill_rect(canvas, W, H, x + 21 + step, y + 13 - step, 2, 2, STICK);
-    }
-    // Rice dome, rim and bowl.
-    fill_rounded_rect(canvas, W, H, x + 5, y + 5, 20, 12, 6, RICE);
-    fill_rect(canvas, W, H, x + 1, y + 13, 28, 2, RICE);
-    fill_rounded_rect(canvas, W, H, x + 3, y + 12, 24, 13, 11, RICE);
-    fill_rect(canvas, W, H, x + 3, y + 12, 24, 4, RICE);
 }
 
 pub fn paint(canvas: &mut [u8], style: &PanelStyle, state: &State) {
+    let prefs = crate::win10_taskbar::Win10Prefs::load_default();
+    paint_with_palette(canvas, style, state, prefs.dark_mode, prefs.accent_argb());
+}
+
+fn paint_with_palette(canvas: &mut [u8], style: &PanelStyle, state: &State, dark: bool, accent: u32) {
+    let pal = palette(dark, accent);
     canvas.fill(0);
-    fill_rect(canvas, W, H, 0, 0, W, H, FACE);
-    outline(canvas, (0, 0, W, H), BLUE);
-    // Caption: white, black title, the Win10 close box.
-    fill_rect(canvas, W, H, 1, 1, W - 2, CAPTION - 1, 0xffff_ffff);
+    fill_rounded_rect(canvas, W, H, 0, 0, W, H, 8, pal.border);
+    fill_rounded_rect(canvas, W, H, 1, 1, W - 2, H - 2, 7, pal.bg);
+
+    // Header title + Close X
     let title = match state.kind {
         Kind::LogOff => t("Sign out of RiceBowl"),
-        _ => t("Shut Down RiceBowl"),
+        _ => t("Power"),
     };
-    draw_rice_text(canvas, W, H, 12, 9, title, INK, style);
+    draw_rice_text(canvas, W, H, 20, 11, title, pal.text, style);
+
     let over_close = state.hover == Some(Hit::Close);
     if over_close {
         let red = if state.pressed == Some(Hit::Close) {
@@ -301,155 +311,92 @@ pub fn paint(canvas: &mut [u8], style: &PanelStyle, state: &State) {
         } else {
             0xffe8_1123
         };
-        fill_rect(canvas, W, H, CLOSE.0, 1, CLOSE.2 - 1, CAPTION - 1, red);
+        fill_rect(canvas, W, H, CLOSE_RECT.0, 1, CLOSE_RECT.2 - 1, CAPTION_H - 1, red);
     }
-    let ink = if over_close { 0xffff_ffff } else { INK };
-    let (cx, cy) = (CLOSE.0 + CLOSE.2 / 2, CAPTION / 2);
+    let close_ink = if over_close { 0xffff_ffff } else { pal.sub };
+    let (cx, cy) = (CLOSE_RECT.0 + CLOSE_RECT.2 / 2, CAPTION_H / 2);
     for step in 0..10u32 {
-        fill_rect(canvas, W, H, cx - 5 + step, cy - 5 + step, 1, 1, ink);
-        fill_rect(canvas, W, H, cx + 4 - step, cy - 5 + step, 1, 1, ink);
+        fill_rect(canvas, W, H, cx - 5 + step, cy - 5 + step, 1, 1, close_ink);
+        fill_rect(canvas, W, H, cx + 4 - step, cy - 5 + step, 1, 1, close_ink);
     }
-    // Blue band with the RiceBowl name.
-    let (band_y, band_h) = BAND;
-    fill_rect(canvas, W, H, 1, band_y, W - 2, band_h, BLUE);
-    fill_rect(canvas, W, H, 1, band_y + band_h - 2, W - 2, 2, DARK_BLUE);
-    bowl(canvas, 26, band_y + 14);
-    crate::raster::with_paint_zoom(2, || {
-        draw_rice_text(
-            canvas,
-            W / 2,
-            H / 2,
-            33,
-            (band_y + 13) / 2,
-            "RiceBowl",
-            0xffff_ffff,
-            style,
-        );
-    });
 
+    // Direct action cards
     let opts = options(state);
-    let pick = opts.get(state.pick).copied();
-    draw_rice_text(
-        canvas,
-        W,
-        H,
-        LIST.0,
-        98,
-        t("What do you want the computer to do?"),
-        INK,
-        style,
-    );
-    // List box.
-    let focus_list = state.ten_focus == 0;
-    fill_rect(canvas, W, H, LIST.0, LIST.1, LIST.2, LIST.3, 0xffff_ffff);
-    let hovered = state.hover == Some(Hit::Input);
-    outline(
-        canvas,
-        LIST,
-        if focus_list || hovered || state.list_open {
-            BLUE
+    for (index, choice) in opts.iter().enumerate() {
+        let rect = card_rect(state, index);
+        let (rx, ry, rw, rh) = rect;
+        let hit_id = Hit::Choice(index as u8);
+        let enabled = !state.busy && state.availability(*choice).usable();
+        let hovered = enabled && state.hover == Some(hit_id);
+        let pressed = hovered && state.pressed == Some(hit_id);
+        let focused = usize::from(state.ten_focus) == index + 1;
+
+        let card_bg = if pressed {
+            pal.card_press
+        } else if hovered {
+            pal.card_hover
         } else {
-            LINE
-        },
-    );
-    if let Some(choice) = pick {
-        let usable = state.availability(choice).usable();
-        if focus_list && !state.list_open {
-            fill_rect(
-                canvas,
-                W,
-                H,
-                LIST.0 + 3,
-                LIST.1 + 3,
-                LIST.2 - 30,
-                LIST.3 - 6,
-                BLUE,
-            );
-        }
-        let color = if focus_list && !state.list_open {
-            0xffff_ffff
-        } else if usable {
-            INK
-        } else {
-            GREY_INK
+            pal.card
         };
-        draw_rice_text(
-            canvas,
-            W,
-            H,
-            LIST.0 + 8,
-            LIST.1 + 6,
-            label(choice),
-            color,
-            style,
-        );
-    }
-    // Chevron.
-    let (vx, vy) = (LIST.0 + LIST.2 - 18, LIST.1 + 11);
-    for step in 0..5u32 {
-        fill_rect(canvas, W, H, vx + step, vy + step, 2, 1, INK);
-        fill_rect(canvas, W, H, vx + 8 - step, vy + step, 2, 1, INK);
-    }
-    let status = state.session_status();
-    let note = match pick {
-        Some(choice)
-            if matches!(state.availability(choice), Avail::Enabled) && state.notice.is_none() =>
-        {
-            explain(choice)
-        }
-        _ => status,
-    };
-    draw_rice_text(canvas, W, H, LIST.0, 158, note, GREY_INK, style);
-    let ok_enabled = pick.is_some_and(|c| state.availability(c).usable()) && !state.busy;
-    button(
-        canvas,
-        state,
-        OK,
-        t("OK"),
-        Hit::Accept,
-        (ok_enabled, state.ten_focus == 1, true),
-        style,
-    );
-    button(
-        canvas,
-        state,
-        CANCEL,
-        t("Cancel"),
-        Hit::Cancel,
-        (true, state.ten_focus == 2, false),
-        style,
-    );
-    // The open list lies over the note and the buttons.
-    if state.list_open {
-        let (lx, ly, lw, lh) = LIST;
-        let top = ly + lh;
-        let rows = opts.len() as u32;
-        fill_rect(canvas, W, H, lx, top, lw, rows * ROW + 2, 0xffff_ffff);
-        outline(canvas, (lx, top, lw, rows * ROW + 2), LINE);
-        for (index, choice) in opts.iter().enumerate() {
-            let y = top + 1 + index as u32 * ROW;
-            let marked = state.hover == Some(Hit::Choice(index as u8))
-                || (!matches!(state.hover, Some(Hit::Choice(_))) && index == state.pick);
-            if marked {
-                fill_rect(canvas, W, H, lx + 1, y, lw - 2, ROW, BLUE);
-            }
-            let usable = state.availability(*choice).usable();
-            let color = if marked {
-                0xffff_ffff
-            } else if usable {
-                INK
+        let border_color = if focused || hovered {
+            pal.accent
+        } else {
+            pal.card_border
+        };
+        fill_rounded_rect(canvas, W, H, rx, ry, rw, rh, 6, border_color);
+        fill_rounded_rect(canvas, W, H, rx + 1, ry + 1, rw - 2, rh - 2, 5, card_bg);
+
+        let icon_color = if enabled {
+            if *choice == Choice::TurnOff {
+                0xffe8_5d5d
+            } else if *choice == Choice::Restart {
+                pal.accent
             } else {
-                GREY_INK
-            };
-            draw_rice_text(canvas, W, H, lx + 8, y + 4, label(*choice), color, style);
-        }
+                pal.text
+            }
+        } else {
+            pal.disabled
+        };
+        draw_icon(canvas, *choice, rx + 22, ry + rh / 2, icon_color, card_bg);
+
+        let title_color = if enabled { pal.text } else { pal.disabled };
+        let sub_color = if enabled { pal.sub } else { pal.disabled };
+        draw_rice_text(canvas, W, H, rx + 42, ry + 6, label(*choice), title_color, style);
+        draw_rice_text(canvas, W, H, rx + 42, ry + 22, explain(*choice), sub_color, style);
     }
+
+    // Footer status / error message
+    let status = state.session_status();
+    if !status.is_empty() {
+        let color = if state.notice.is_some() { pal.err } else { pal.sub };
+        draw_rice_text(canvas, W, H, 20, H - 32, status, color, style);
+    }
+
+    // Cancel button (safe default focus)
+    let cancel_over = state.hover == Some(Hit::Cancel);
+    let cancel_down = cancel_over && state.pressed == Some(Hit::Cancel);
+    let cancel_bg = if cancel_down {
+        pal.btn_press
+    } else if cancel_over {
+        pal.btn_hover
+    } else {
+        pal.btn
+    };
+    let cancel_border = if state.ten_focus == 0 || cancel_over {
+        pal.accent
+    } else {
+        pal.card_border
+    };
+    let (bx, by, bw, bh) = CANCEL_RECT;
+    fill_rounded_rect(canvas, W, H, bx, by, bw, bh, 5, cancel_border);
+    fill_rounded_rect(canvas, W, H, bx + 1, by + 1, bw - 2, bh - 2, 4, cancel_bg);
+    centred(canvas, CANCEL_RECT, t("Cancel"), pal.text, style);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::luna_dialog::Power;
+    use crate::luna_dialog::{Power, PowerVerb, Request};
 
     fn ready() -> State {
         let mut state = State::new(Kind::TurnOff);
@@ -463,23 +410,13 @@ mod tests {
     }
 
     #[test]
-    fn opening_enter_never_runs_an_action() {
+    fn opening_enter_closes_safely_without_running_action() {
         let mut state = ready();
-        assert_eq!(
-            options(&state),
-            vec![Choice::StandBy, Choice::TurnOff, Choice::Restart]
-        );
-        assert_eq!(state.pick, 1, "Shut down is preselected, as in Windows");
+        assert_eq!(state.ten_focus, 0, "Cancel is focused by default");
         assert_eq!(
             key(&mut state, SessionKey::Activate, None, false),
-            Outcome::Repaint
+            Outcome::Close
         );
-        assert!(state.list_open, "Enter on the list box only opens it");
-        assert_eq!(
-            key(&mut state, SessionKey::Cancel, None, false),
-            Outcome::Repaint
-        );
-        assert!(!state.list_open);
         assert_eq!(
             key(&mut state, SessionKey::Cancel, None, false),
             Outcome::Close
@@ -487,58 +424,62 @@ mod tests {
     }
 
     #[test]
-    fn arrows_pick_and_ok_runs_only_the_pick() {
+    fn arrows_navigate_cards_and_enter_triggers_restart() {
         let mut state = ready();
         assert_eq!(
-            key(&mut state, SessionKey::Next, Some(true), false),
-            Outcome::Repaint
+            options(&state),
+            vec![Choice::StandBy, Choice::TurnOff, Choice::Restart]
         );
-        assert_eq!(options(&state)[state.pick], Choice::Restart);
+        // 0=Cancel -> 1=Sleep -> 2=Shut down -> 3=Restart
+        key(&mut state, SessionKey::Next, Some(true), false);
+        key(&mut state, SessionKey::Next, Some(true), false);
+        key(&mut state, SessionKey::Next, Some(true), false);
+        assert_eq!(state.ten_focus, 3);
         assert_eq!(
-            key(&mut state, SessionKey::Next, Some(true), false),
-            Outcome::Ignored
+            key(&mut state, SessionKey::Activate, None, false),
+            Outcome::Run(Request::Power(PowerVerb::Reboot))
         );
-        key(&mut state, SessionKey::Next, None, false);
-        assert_eq!(state.ten_focus, 1);
-        match key(&mut state, SessionKey::Activate, None, false) {
-            Outcome::Run(_) => {}
-            other => panic!("OK did not run the restart: {other:?}"),
-        }
     }
 
     #[test]
-    fn ok_is_dead_while_the_system_answer_is_missing() {
-        let mut state = State::new(Kind::TurnOff);
-        assert_eq!(click(&mut state, Hit::Accept, false), Outcome::Ignored);
-    }
+    fn direct_card_click_runs_action_and_blocks_while_checking() {
+        let mut waiting = State::new(Kind::TurnOff);
+        assert_eq!(click(&mut waiting, Hit::Choice(2), false), Outcome::Ignored);
 
-    #[test]
-    fn pointer_hits_follow_the_painted_layout() {
         let mut state = ready();
-        assert_eq!(hit(&state, 100.0, 130.0), Some(Hit::Input));
-        assert_eq!(hit(&state, 300.0, 200.0), Some(Hit::Accept));
-        assert_eq!(hit(&state, 380.0, 200.0), Some(Hit::Cancel));
-        assert_eq!(hit(&state, 430.0, 10.0), Some(Hit::Close));
-        click(&mut state, Hit::Input, false);
-        assert_eq!(hit(&state, 100.0, 150.0), Some(Hit::Choice(0)));
-        assert_eq!(hit(&state, 100.0, 196.0), Some(Hit::Choice(2)));
-        assert_eq!(click(&mut state, Hit::Choice(0), false), Outcome::Repaint);
-        assert_eq!(options(&state)[state.pick], Choice::StandBy);
-        assert!(!state.list_open);
+        assert_eq!(
+            hit(&state, 100.0, (TURN_OFF_Y + 2 * (TURN_OFF_H + TURN_OFF_GAP) + 10) as f64),
+            Some(Hit::Choice(2))
+        );
+        assert_eq!(
+            click(&mut state, Hit::Choice(2), false),
+            Outcome::Run(Request::Power(PowerVerb::Reboot))
+        );
     }
 
     #[test]
-    fn paints_without_panicking_open_and_closed() {
+    fn pointer_hits_close_and_cancel() {
+        let state = ready();
+        assert_eq!(hit(&state, (W - 20) as f64, 15.0), Some(Hit::Close));
+        assert_eq!(
+            hit(&state, (CANCEL_RECT.0 + 20) as f64, (CANCEL_RECT.1 + 10) as f64),
+            Some(Hit::Cancel)
+        );
+        assert_eq!(click(&mut ready(), Hit::Cancel, false), Outcome::Close);
+    }
+
+    #[test]
+    fn paints_dark_and_light_without_panicking() {
         let style = crate::recipe::load("win10").expect("builtin recipe");
         let mut canvas = vec![0u8; (W * H * 4) as usize];
         let mut state = ready();
-        paint(&mut canvas, &style, &state);
-        state.list_open = true;
+        paint_with_palette(&mut canvas, &style, &state, true, 0xff00_78d7);
         state.hover = Some(Hit::Choice(2));
-        paint(&mut canvas, &style, &state);
+        paint_with_palette(&mut canvas, &style, &state, false, 0xff00_78d7);
+        // Check accent color byte sequence (BGRA) appears in hover border
         assert!(
             canvas.chunks(4).any(|p| p == [0xd7, 0x78, 0x00, 0xff]),
-            "blue present"
+            "accent color present"
         );
     }
 }
