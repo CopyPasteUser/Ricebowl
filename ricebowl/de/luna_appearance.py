@@ -6,9 +6,11 @@ or ``/usr``. Everything lives in the marked, owner-private labwc session
 directory under ``XDG_RUNTIME_DIR`` (removed at logout) and is reached only
 through environment variables of the RiceBowl session's own processes:
 
-* ``GTK_THEME=RiceHub-Luna`` and the icon theme via the private
+* ``GTK_THEME=RiceBowl-Luna`` and the icon theme via the private
   ``<config>/share`` entry that LX1 prepends to ``XDG_DATA_DIRS`` (symlinks to
-  the installed ``assets/themes/RiceHub-Luna`` and ``assets/icons``).
+  the installed ``assets/themes/RiceBowl-Luna/gtk-3.0`` and ``assets/icons``).
+  Only ``gtk-3.0`` is linked: the same private ``themes/RiceBowl-Luna`` dir also
+  holds the labwc ``openbox-3`` copy written by ``window_chrome``.
 * GTK3 on Wayland takes icon theme, font and cursor from GSettings
   ``org.gnome.desktop.interface``, not from ``settings.ini`` (verified: a
   private ``XDG_CONFIG_DIRS`` settings.ini is ignored on Wayland). Those keys
@@ -58,7 +60,7 @@ from xml.sax.saxutils import escape
 from . import rice_cursors, window_chrome
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
-GTK_THEME = "RiceHub-Luna"
+GTK_THEME = "RiceBowl-Luna"
 ICON_THEME = "RiceHub-Luna-Icons"
 GTK_THEME_SOURCE = ASSETS / "themes" / GTK_THEME
 ICON_THEME_SOURCE = ASSETS / "icons" / ICON_THEME
@@ -341,7 +343,8 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
         if themes and (host.gtk_theme or host.icon_theme):
             _private_dir(share)
             if host.gtk_theme:
-                _link(_private_dir(share / "themes") / GTK_THEME, GTK_THEME_SOURCE)
+                theme = _private_dir(_private_dir(share / "themes") / GTK_THEME)
+                _link(theme / "gtk-3.0", GTK_THEME_SOURCE / "gtk-3.0")
                 values["GTK_THEME"] = GTK_THEME
             if host.icon_theme:
                 _link(_private_dir(share / "icons") / ICON_THEME, ICON_THEME_SOURCE)
@@ -406,7 +409,7 @@ def checks(env: Mapping[str, str], host: Host) -> list[tuple[str, str, str, str]
                      "XDG_DATA_DIRS)."))
     else:
         rows.append(("luna-gtk-theme", "unstyled", "Luna GTK3 theme and icons",
-                     "RiceHub-Luna assets missing from this installation; GTK apps keep "
+                     "RiceBowl-Luna assets missing from this installation; GTK apps keep "
                      "their default look in Luna."))
     if host.dconf and "DCONF_PROFILE" not in base:
         rows.append(("luna-gsettings", "ok", "Luna GTK icons, font and cursor",

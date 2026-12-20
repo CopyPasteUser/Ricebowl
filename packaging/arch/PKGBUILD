@@ -73,7 +73,7 @@ package() {
     assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds
     assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth
     assets/status/meridian assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian
-    assets/themes/RiceBowl-Meridian-Dark assets/themes/RiceHub-Luna/gtk-3.0
+    assets/themes/RiceBowl-Meridian-Dark
     assets/ricebowl-symbolic.svg assets/macrice-symbolic.svg assets/ricehub-symbolic.svg
     examples/wayland
   )

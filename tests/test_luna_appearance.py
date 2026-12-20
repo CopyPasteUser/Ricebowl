@@ -97,7 +97,7 @@ class EnvironmentTests(unittest.TestCase):
     def test_luna_sets_every_variable_from_private_files(self):
         values = self.prepare(luna())
         self.assertEqual(set(values), FALLBACK_MANAGED)
-        self.assertEqual(values["GTK_THEME"], "RiceHub-Luna")
+        self.assertEqual(values["GTK_THEME"], "RiceBowl-Luna")
         self.assertEqual(values["XCURSOR_THEME"], "DMZ-White")
         self.assertEqual(values["XCURSOR_SIZE"], "24")
         self.assertEqual(values["QT_QPA_PLATFORMTHEME"], "gtk3")
@@ -116,13 +116,15 @@ class EnvironmentTests(unittest.TestCase):
         database = self.config / "dconf/ricebowl-luna"
         self.assertEqual(profile.read_text(), f"user-db:user\nfile-db:{database}\n")
         compiled = database.read_text()
-        for line in ("gtk-theme='RiceHub-Luna'", "icon-theme='RiceHub-Luna-Icons'",
+        for line in ("gtk-theme='RiceBowl-Luna'", "icon-theme='RiceHub-Luna-Icons'",
                      "cursor-theme='DMZ-White'", "cursor-size=24", "font-name='Tahoma 9'",
                      "/org/gnome/desktop/interface/icon-theme"):
             self.assertIn(line, compiled)
         share = self.config / "share"
-        self.assertEqual(Path(os.readlink(share / "themes/RiceHub-Luna")),
-                         luna_appearance.GTK_THEME_SOURCE.resolve())
+        self.assertTrue((share / "themes/RiceBowl-Luna").is_dir())
+        self.assertFalse((share / "themes/RiceBowl-Luna").is_symlink())
+        self.assertEqual(Path(os.readlink(share / "themes/RiceBowl-Luna/gtk-3.0")),
+                         (luna_appearance.GTK_THEME_SOURCE / "gtk-3.0").resolve())
         self.assertEqual(Path(os.readlink(share / "icons/RiceHub-Luna-Icons")),
                          luna_appearance.ICON_THEME_SOURCE.resolve())
         # Idempotent: a second prepare (live switch back) changes nothing.
@@ -204,7 +206,7 @@ class EnvironmentTests(unittest.TestCase):
         values = self.prepare(luna(), env=original)
         self.assertEqual(values["XCURSOR_SIZE"], "32")  # explicit size is kept
         inside = luna_appearance.environment(original, values)
-        self.assertEqual(inside["GTK_THEME"], "RiceHub-Luna")
+        self.assertEqual(inside["GTK_THEME"], "RiceBowl-Luna")
         self.assertIn(BASE_KEY, inside)
         # Switching away from Luna removes everything, restoring user values.
         self.assertEqual(luna_appearance.environment(inside, {}), original)
@@ -367,7 +369,7 @@ class SessionGlueTests(unittest.TestCase):
             self.assertTrue(Path(launched["DCONF_PROFILE"]).is_relative_to(config))
         self.assertTrue(Path(launched["FONTCONFIG_FILE"]).is_relative_to(config))
         self.assertEqual(launched["XDG_DATA_DIRS"].split(":")[0], str(config / "share"))
-        self.assertTrue((config / "share/themes/RiceHub-Luna/gtk-3.0/gtk.css").is_file())
+        self.assertTrue((config / "share/themes/RiceBowl-Luna/gtk-3.0/gtk.css").is_file())
         self.assertTrue((config / "share/themes/RiceBowl-Luna/openbox-3/themerc").is_file())
         self.assertEqual(tree_digest(self.home), before)
         # The supervisor's cleanup (logout) removes every private file.
@@ -401,7 +403,7 @@ class SessionGlueTests(unittest.TestCase):
             self.assertEqual(launched.get(key), env.get(key), key)
         self.assertFalse((config / "fontconfig").exists())
         self.assertFalse((config / "dconf").exists())
-        self.assertFalse((config / "share/themes/RiceHub-Luna").exists())
+        self.assertFalse((config / "share/themes/RiceBowl-Luna").exists())
 
 
 class LiveSwitchPanelEnvironmentTests(unittest.TestCase):
@@ -459,7 +461,7 @@ class LiveSwitchPanelEnvironmentTests(unittest.TestCase):
                         if command[0].endswith("riceplate-native"))
 
         luna_env = change("apply", "xp-luna-columns", "classic")
-        self.assertEqual(luna_env["GTK_THEME"], "RiceHub-Luna")
+        self.assertEqual(luna_env["GTK_THEME"], "RiceBowl-Luna")
         self.assertEqual(luna_env["XCURSOR_THEME"], "DMZ-White")
         self.assertTrue(Path(luna_env["FONTCONFIG_FILE"]).is_relative_to(config))
         restored = change("restore", expected="xp-luna-columns")

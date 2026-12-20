@@ -58,7 +58,7 @@ ORIGINAL_ART = frozenset((
     "assets/wallpapers/aero-seven-blue.jpg", "assets/wallpapers/aero-seven-night.jpg"))
 # LX1 (28 Nov 2026, after the SG4 sign-off): original labwc 0.7.x Luna window chrome for the
 # opt-in Wayland xp-luna-columns rice, copied only into a private per-session data dir at runtime.
-LUNA_LABWC_THEME_PREFIX = "assets/themes/RiceBowl-Luna/"
+LUNA_LABWC_THEME_PREFIX = "assets/themes/RiceBowl-Luna/openbox-3/"
 LUNA_LABWC_THEME_GENERATOR = "scripts/build_luna_labwc_theme.py"
 LUNA_LABWC_THEME_ORIGIN = (
     "original, generated in-repo by scripts/build_luna_labwc_theme.py (LX1; deterministic, offline "

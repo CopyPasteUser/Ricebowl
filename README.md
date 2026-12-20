@@ -9,7 +9,7 @@
 One shell on top of [labwc](https://github.com/labwc/labwc). Each *rice* brings its own
 taskbar or dock, Start menu, dialogs, cursors, wallpapers and settings.
 
-[Wayland guide](WAYLAND.md) · [XFCE/X11 guide](X11.md) ·
+[Wayland guide](WAYLAND.md) ·
 [Roadmap](ROADMAP.md) · [Releases](https://github.com/CopyPasteUser/Ricebowl/releases)
 
 </div>
@@ -49,9 +49,10 @@ RiceBowl targets Linux Mint 22 / Ubuntu 24.04 with labwc 0.7.
 
 1. Build and install the packages as described in the [Wayland guide](WAYLAND.md).
 2. Log out and choose **RiceBowl** at the login screen.
-3. Your XFCE session stays installed; choose it again at login to go back.
+3. Your existing desktop session stays installed; choose it again at login to go back.
 
-The [XFCE/X11 guide](X11.md) covers the older XFCE rices, which still work.
+The old XFCE/X11 rices were removed in commit `45cda0d0`; RiceBowl is now
+Wayland/labwc only.
 
 ## Status and limits
 

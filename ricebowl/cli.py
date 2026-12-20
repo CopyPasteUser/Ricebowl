@@ -135,8 +135,11 @@ def parser() -> argparse.ArgumentParser:
                     help="Session panel (native RicePlate is experimental and falls back to Waybar)")
     de.add_argument("--base", choices=("classic", "chrome"),
                     help="Bundled base recipe for de recipe-init")
-    de.add_argument("--schema-version", type=int, choices=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), default=1,
-                    help="Recipe schema for de recipe-init (1 flat, 2 widths, 3 nested, 4 shell, 5 icons, 6 menu, 7 controls, 8 layout, 9 components)")
+    de.add_argument("--schema-version", type=int, choices=range(1, 15), default=1,
+                    metavar="{1..14}",
+                    help="Recipe schema for de recipe-init (1 flat, 2 widths, 3 nested, 4 shell, 5 icons, "
+                         "6 menu, 7 controls, 8 layout, 9 components, 10 appearance, 11 artwork, "
+                         "12 launcher/menu colours, 13 start menu/quick launch, 14 Luna UI artwork)")
     de.add_argument("--id", help="Lowercase recipe identifier for de recipe-init")
     de.add_argument("--name", help="Human-readable recipe name for de recipe-init")
     de.add_argument("--output", type=Path, help="New absolute .json, .toml, .png or .ricepack output")

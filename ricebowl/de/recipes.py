@@ -1665,7 +1665,7 @@ def _prepare_template(*, source: str, recipe_id: str, name: str,
     if source not in BUILTINS:
         raise RecipeError("Choose a bundled classic or chrome template")
     data = json.loads(BUILTINS[source].read_text(encoding="utf-8"))
-    if schema_version in range(2, 13):
+    if schema_version in range(2, 15):
         data["schema_version"] = schema_version
         data["panel"]["metrics"] = dict(zip(METRIC_FIELDS, METRIC_DEFAULTS))
         if schema_version >= 3:

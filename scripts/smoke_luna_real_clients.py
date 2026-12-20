@@ -352,7 +352,7 @@ def client_theme_evidence(pid: int, label: str) -> dict:
     env = environ_of(pid)
     keys = ("GTK_THEME", "XCURSOR_THEME", "QT_QPA_PLATFORMTHEME", "FONTCONFIG_FILE", "DCONF_PROFILE")
     seen = {key: env.get(key) for key in keys}
-    require(seen["GTK_THEME"] == "RiceHub-Luna", f"{label}: GTK_THEME {seen}")
+    require(seen["GTK_THEME"] == "RiceBowl-Luna", f"{label}: GTK_THEME {seen}")
     require(seen["XCURSOR_THEME"] == "RiceBowl-Luna-Cursors", f"{label}: cursor {seen}")
     return {key: bool(value) if key.endswith(("FILE", "PROFILE")) else value
             for key, value in seen.items()}

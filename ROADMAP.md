@@ -7,8 +7,9 @@ history; the old per-rice roadmaps, plans and handoffs were folded in here on
 
 **Where things stand:** the native Wayland/labwc desktop (riceplate + RiceSpice
 settings) ships three rices, **Meridian**, **Luna** and **Cobalt**; the other
-rices are hidden, not removed. The session is opt-in; the XFCE/X11 path stays
-working. Evidence rules (local CI receipts, no GitHub Actions) are in
+rices are hidden, not removed. The old XFCE/X11 prototype was removed in
+commit `45cda0d0` and the Python package renamed `macrice` → `ricebowl`; the
+only desktop path is now Wayland/labwc under `ricebowl/`. Evidence rules (local CI receipts, no GitHub Actions) are in
 [docs/de-integration-governance.md](docs/de-integration-governance.md); the
 physical 1.0 checklist is [RELEASE_1_0_GATES.md](RELEASE_1_0_GATES.md).
 Nothing below is inferred from CI when it needs a real device.
@@ -40,11 +41,13 @@ Nothing below is inferred from CI when it needs a real device.
 
 ## 2. Lightness (measure before promising)
 
-- [ ] X11 baseline and settled PSS/CPU/wakeups of the Wayland session on real
+- [ ] Settled PSS/CPU/wakeups of the Wayland session on real
   hardware (first count: ~305 MB PSS processes + ~250 MB kernel at idle).
 - [ ] Cold start, relogin and long-running drift numbers.
-- [ ] Remove redundant processes only after measurement; owner-approved Rust
-  session supervisor for Meridian (1.6 MiB vs 16.6 MiB Python) to finish.
+- [x] Rust session supervisor active for all three rices (Meridian, Luna,
+  Cobalt); measured locally 2.18 ms for `--check` and 56.5 MiB
+  PSS. Device numbers stay open under §1.
+- [ ] Remove further redundant processes only after measurement.
 
 ## 3. Shell and rices
 
@@ -71,7 +74,7 @@ Nothing below is inferred from CI when it needs a real device.
 
 - [ ] Clipboard history UI (off until enabled, session-only by default),
   keyboard navigation, limits for large/image/URI payloads.
-- [ ] Screenshot annotation: crop, arrow, text, blur.
+- [x] Screenshot annotation: crop, arrow, text, blur (RiceShot).
 - [ ] Test matrix: denial/cancel, missing portal, multi-monitor.
 
 ## 6. Authoring: mockup → rice
@@ -110,7 +113,13 @@ Companion apps, each riced per look:
 | RiceCalc (calculator) | `CopyPasteUser/Ricecalc` | v1 done (exact decimal standard + scientific mode, history, memory, EN/DE) |
 | RiceBale (archive manager) | `CopyPasteUser/Ricebale` | v1 done (zip/tar/tar.gz/7z open/browse/extract/create, zip-slip protection, EN/DE) |
 | RiceSack (disk usage) | `CopyPasteUser/Ricesack` | v1 done (squarified treemap + sunburst, cancellable background scanner, EN/DE) |
-| RiceCooker (updates) | in RiceBowl | apt via PackageKit done; **Flatpak next, then other package managers**; update history |
+| RiceCooker (updates) | in RiceBowl | multi-distro backends done (apt via PackageKit, pacman, dnf, Flatpak) with protected system packages and update history; live checks open (§1) |
+
+Arch packaging: `packaging/arch/PKGBUILD` (RiceBowl) and
+`packaging/arch/PKGBUILD.riceware` (the seven Riceware apps above: RiceField,
+Taskotto, Ricepaper, RiceView, RiceCalc, RiceBale, RiceSack), plus an `archiso`
+live profile (`packaging/arch/archiso`, `packaging/arch/build-iso.sh`). Booting
+the ISO on real hardware is not yet checked.
 
 Suggested basic apps still missing (none started). Owner picked the terminal
 skins (19 Dec); other names are proposals:
@@ -123,9 +132,9 @@ skins (19 Dec); other names are proposals:
 - **Calendar/clock app**: alarms and timers behind the widgets and the panel
   clock.
 
-## 9. Legacy XFCE/X11 rice suite
+## 9. Hidden rices
 
-Maintenance only: keep it working and the rollback path intact. The hidden
-rices (ChromeOS, Frutiger Aero, Windows 7, Classic 98) keep their recipes;
-their old open lists are at commit `071bfc28` and come back here only when a
-rice is picked up again for the Wayland engine.
+The legacy XFCE/X11 suite was removed in commit `45cda0d0` (read it there).
+The hidden rices (ChromeOS, Frutiger Aero, Windows 7, Classic 98) keep their
+recipes; their old open lists are at commit `071bfc28` and come back here only
+when a rice is picked up again for the Wayland engine.

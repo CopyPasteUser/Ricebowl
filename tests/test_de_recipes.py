@@ -235,7 +235,24 @@ class RecipeTests(unittest.TestCase):
             with self.assertRaisesRegex(recipes.RecipeError, "Unsupported"):
                 recipes.create_from_template(source="chrome", destination=destination,
                                              recipe_id="valid-id", name="Valid name",
-                                 schema_version=13)
+                                 schema_version=15)
+
+    def test_cli_recipe_init_accepts_every_current_schema_version(self):
+        from ricebowl.cli import main
+        with tempfile.TemporaryDirectory() as directory:
+            for version in range(11, 15):
+                for base in ("classic", "chrome"):
+                    destination = Path(directory) / f"{base}-v{version}.json"
+                    command = ["de", "recipe-init", "--schema-version", str(version),
+                               "--base", base, "--id", f"{base}-v{version}",
+                               "--name", "Custom panel", "--output", str(destination)]
+                    with mock.patch("builtins.print"):
+                        self.assertEqual(main(command), 0, (base, version))
+                    self.assertEqual(recipes.load(str(destination)).schema_version, version)
+            for version in ("0", "15"):
+                with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+                    main(["de", "recipe-init", "--schema-version", version, "--id", "x-y",
+                          "--name", "X", "--output", str(Path(directory) / "x.json")])
 
     def test_recipe_init_rejects_invalid_metadata_before_writing(self):
         with tempfile.TemporaryDirectory() as directory:

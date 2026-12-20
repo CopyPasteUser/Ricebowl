@@ -45,7 +45,7 @@ git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
-    assets/themes/RiceBowl-Meridian-Dark assets/themes/RiceHub-Luna/gtk-3.0 \
+    assets/themes/RiceBowl-Meridian-Dark \
     assets/ricebowl-symbolic.svg assets/macrice-symbolic.svg \
     assets/ricehub-symbolic.svg examples/wayland
 tar -xf "$work/source.tar" -C "$snapshot"
@@ -87,7 +87,7 @@ git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
-    assets/themes/RiceBowl-Meridian-Dark assets/themes/RiceHub-Luna/gtk-3.0 \
+    assets/themes/RiceBowl-Meridian-Dark \
     assets/ricebowl-symbolic.svg assets/macrice-symbolic.svg \
     assets/ricehub-symbolic.svg examples/wayland > "$manifest"
 count=0

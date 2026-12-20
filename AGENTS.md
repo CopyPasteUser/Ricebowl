@@ -46,13 +46,16 @@ proprietary logos, icon sets or bundled system assets.
   toolkits and third-party client-side decorations have constraints. Support
   GTK/Qt theming where feasible without misrepresenting 100% cross-app visual
   control. Do not fork labwc solely for cosmetic fidelity.
-- **Keep the existing XFCE/X11 path operational:** the new Wayland/labwc path
-  is opt-in until tested and accepted. Do not silently replace desktop
-  services, global defaults or user configuration. Provide rollback.
+- **One desktop path: Wayland/labwc under `ricebowl/`.** The old XFCE/X11
+  prototype was removed in commit `45cda0d0` and the Python package renamed
+  `macrice` → `ricebowl`; do not reintroduce X11-only shells or `macrice`
+  imports. The session stays opt-in at the login manager: do not silently
+  replace desktop services, global defaults or user configuration, and keep a
+  rollback path.
 
-The eventual Wayland shell should use Rust for resident performance-sensitive
-components where justified. Existing tested Python/X11 code is not to be
-discarded or rewritten speculatively.
+The Wayland shell uses Rust for resident performance-sensitive components
+where justified (e.g. the session supervisor). Existing tested Python code is
+not to be discarded or rewritten speculatively.
 
 ## Mockup-to-rice authoring contract
 
@@ -80,13 +83,13 @@ claimed as such.
 
 ## Parallel Wayland DE integration
 
-For concurrent work on the native DE, follow the [DE 1.0 integration contract](docs/de-integration-governance.md): owner lanes, shared-file handoffs, stacked PR dependencies, exact-head CI and guarded merges. The repository owner authorizes **lane-owned guarded self-merges** for isolated SG1–SG7 work after full-checkout local tests, exact-head review, serialized merge and local post-merge checks. **GitHub Actions are not used**: every commit, including merge commits, keeps `[skip ci]`, and wherever a gate asks for exact-head/exact-main/hosted CI the evidence is a local CI receipt (`scripts/local_ci.sh` on a fresh clone of the exact SHA, receipt under `docs/evidence/local-ci/`), as defined in `docs/de-integration-governance.md`. Missing Rust/labwc/Mako tooling is a test blocker, not a reason to substitute partial-function mocks or claim DONE. The integration lane still owns shared hotspots and cross-lane changes. Physical-device checks are never inferred from local CI. Retain all existing XFCE/X11 and release-safety rules below.
+For concurrent work on the native DE, follow the [DE 1.0 integration contract](docs/de-integration-governance.md): owner lanes, shared-file handoffs, stacked PR dependencies, exact-head CI and guarded merges. The repository owner authorizes **lane-owned guarded self-merges** for isolated SG1–SG7 work after full-checkout local tests, exact-head review, serialized merge and local post-merge checks. **GitHub Actions are not used**: every commit, including merge commits, keeps `[skip ci]`, and wherever a gate asks for exact-head/exact-main/hosted CI the evidence is a local CI receipt (`scripts/local_ci.sh` on a fresh clone of the exact SHA, receipt under `docs/evidence/local-ci/`), as defined in `docs/de-integration-governance.md`. Missing Rust/labwc/Mako tooling is a test blocker, not a reason to substitute partial-function mocks or claim DONE. The integration lane still owns shared hotspots and cross-lane changes. Physical-device checks are never inferred from local CI. Retain all release-safety rules below.
 
 ## Delivery and verification
 
 - Work from the active repo state; preserve user changes and working features.
 - Prefer focused, reversible changes over broad rewrites or new background
-  services. Distinguish existing XFCE functionality from future Wayland work.
+  services. Distinguish what is implemented from what is planned.
 - Add tests for schema validation/migration, malformed packs, genuine UI
   interactions, keyboard navigation, responsiveness and recovery whenever
   affected. Keep visual comparisons rooted in real captures, not a mockup

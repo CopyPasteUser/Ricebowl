@@ -429,15 +429,17 @@ ALLOWED = {
     # data and tests of the table itself, and the free-text catalogue
     "ricebowl/de/helpers.py", "ricebowl/de/session_text.py", "ricebowl/de/terminal_skins.py",
     # a process-name list used to recognise (not start) programs
-    "ricebowl/de/app_close.py", "macrice/performance.py",
+    "ricebowl/de/app_close.py", "ricebowl/performance.py",
     # emoji picker search data: the word "foot" names the foot emoji, not the terminal
     "ricebowl/de/emoji_data.py",
+    # package names RiceCooker must never uninstall (a removal guard, not a command binding)
+    "ricebowl/de/package_backends.py",
 }
 
 
 def test_no_session_module_binds_foot_or_fuzzel_directly():
     offenders = []
-    for path in sorted((ROOT / "macrice").rglob("*.py")):
+    for path in sorted((ROOT / "ricebowl").rglob("*.py")):
         relative = str(path.relative_to(ROOT))
         if relative in ALLOWED:
             continue

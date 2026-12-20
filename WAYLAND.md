@@ -94,7 +94,7 @@ but the background will be bare. No package is installed automatically.
 
 ### XP Luna app appearance (session-only)
 
-Inside the XP Luna session only, GTK3 apps use the RiceHub-Luna theme and
+Inside the XP Luna session only, GTK3 apps use the RiceBowl-Luna theme and
 icons, Wine's LGPL Tahoma (`fonts-wine`, else Liberation Sans) and the free
 DMZ-White cursor; Qt apps follow GTK when `qt5-gtk-platformtheme` /
 `qt6-gtk-platformtheme` is installed. GTK icons, font and cursor come from a

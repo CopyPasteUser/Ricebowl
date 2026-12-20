@@ -10,7 +10,7 @@ fontconfig file; all of it must be byte-identical at the end.
               saved Luna selection, executed up to its labwc exec; that exact
               labwc argv/env then runs. labwc's own environment must carry the
               cursor theme; a real GTK3 Wayland client started with the
-              session environment must report RiceHub-Luna, RiceHub-Luna-Icons,
+              session environment must report RiceBowl-Luna, RiceHub-Luna-Icons,
               "Tahoma 9" and RiceBowl-Luna-Cursors, and ``fc-match Tahoma`` must find
               Wine's tahoma.ttf inside the session but not outside it.
 * ``classic`` the same launcher with a classic selection: no appearance
@@ -43,7 +43,7 @@ import smoke_luna_window_chrome as chrome  # noqa: E402
 from ricebowl.de import luna_appearance  # noqa: E402
 
 PROBE = ROOT / "scripts/luna_appearance_probe.py"
-LUNA = {"gtk-theme-name": "RiceHub-Luna", "gtk-icon-theme-name": "RiceHub-Luna-Icons",
+LUNA = {"gtk-theme-name": "RiceBowl-Luna", "gtk-icon-theme-name": "RiceHub-Luna-Icons",
         "gtk-font-name": f"Tahoma {luna_appearance.FONT_SIZE}",
         "gtk-cursor-theme-name": "RiceBowl-Luna-Cursors"}
 USER = {"gtk-icon-theme-name": "Humanity", "gtk-font-name": "Inter 11"}
@@ -58,7 +58,7 @@ def require_host() -> None:
     missing = [name for name, ok in (
         ("fonts-wine", host.tahoma), ("dconf-cli", host.dconf),
         ("RiceBowl-Luna-Cursors", host.own_cursor),
-        ("RiceHub-Luna assets", host.gtk_theme and host.icon_theme)) if not ok]
+        ("RiceBowl-Luna assets", host.gtk_theme and host.icon_theme)) if not ok]
     if missing:
         raise SystemExit("Missing test dependency: " + ", ".join(missing))
 
@@ -134,7 +134,7 @@ def assert_luna(seen: dict, where: str) -> None:
 def assert_user(seen: dict, where: str) -> None:
     for key, value in USER.items():
         assert seen[key] == value, f"{where}: {key}={seen[key]!r}, expected {value!r}"
-    assert seen["gtk-theme-name"] != "RiceHub-Luna", f"{where}: Luna theme leaked {seen}"
+    assert seen["gtk-theme-name"] != "RiceBowl-Luna", f"{where}: Luna theme leaked {seen}"
 
 
 def assert_clean(env: dict[str, str], where: str) -> None:
