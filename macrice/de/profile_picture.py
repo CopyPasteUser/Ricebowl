@@ -152,3 +152,38 @@ def remove_picture(env: Mapping[str, str]) -> None:
 def current_picture(env: Mapping[str, str], login: str) -> tuple[bytes, str] | None:
     """Raw PNG/JPEG bytes and source name of the picture the lock screen would use."""
     return lock_scene.find_avatar(env, login)
+
+
+def pixbuf(env: Mapping[str, str], login: str, size: int, *, round_: bool = True):
+    """The one loader for the user's picture as a ``GdkPixbuf`` (or None).
+
+    Same source order as the lock screen (``~/.face``, then the
+    AccountsService icon), so every settings surface shows the picture the
+    user actually set. None when no usable picture exists.
+    """
+    found = current_picture(env, login)
+    if found is None:
+        return None
+    try:
+        import io
+        from PIL import Image, ImageDraw
+        from gi.repository import GdkPixbuf
+        face = lock_scene.decode_avatar(found[0])
+        if face is None:
+            return None
+        side = min(face.size)
+        left, top = (face.width - side) // 2, (face.height - side) // 2
+        face = face.crop((left, top, left + side, top + side)).resize(
+            (size, size), Image.LANCZOS)
+        if round_:
+            mask = Image.new("L", (size * 4, size * 4), 0)
+            ImageDraw.Draw(mask).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+            face.putalpha(mask.resize((size, size), Image.LANCZOS))
+        data = io.BytesIO()
+        face.save(data, "PNG")
+        loader = GdkPixbuf.PixbufLoader()
+        loader.write(data.getvalue())
+        loader.close()
+        return loader.get_pixbuf()
+    except Exception:  # noqa: BLE001 - unreadable picture: caller shows its fallback
+        return None

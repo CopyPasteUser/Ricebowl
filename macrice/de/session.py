@@ -1548,7 +1548,8 @@ def shell(
                 policy, policy_problem = energy_policy.load()
                 energy_notices = [policy_problem] if policy_problem else []
                 energy_args, more = energy_policy.idle_arguments(
-                    policy, wlopm=which("wlopm"), suspend_command=shlex.join(
+                    policy, wlopm=which("wlopm"), wlr_randr=which("wlr-randr"),
+                    suspend_command=shlex.join(
                         [sys.executable, str(project_root() / "launcher.py"),
                          "de", "power", "--action", "suspend"]),
                     lock_command=lock_command, battery=energy_policy.on_battery())

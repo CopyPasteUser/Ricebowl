@@ -155,6 +155,12 @@ window.ricespice-meridian .meridian-profile {
   padding: 6px 6px 12px 6px; margin-bottom: 6px;
   border-bottom: 1px solid rgba(128,128,140,0.22);
 }
+window.ricespice-meridian .meridian-profile-button {
+  background: none; border: none; box-shadow: none; padding: 0; margin: 0;
+  border-radius: 10px;
+}
+window.ricespice-meridian .meridian-profile-button:hover { background-color: rgba(128,128,140,0.14); }
+window.ricespice-meridian .meridian-profile-button:focus { outline: 2px solid #2b6ef2; outline-offset: -2px; }
 window.ricespice-meridian .meridian-avatar {
   background: linear-gradient(180deg, #5ea5ff, #2b6ef2); color: #ffffff;
   border-radius: 9999px; min-width: 38px; min-height: 38px;

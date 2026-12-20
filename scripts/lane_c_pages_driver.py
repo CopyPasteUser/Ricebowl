@@ -23,6 +23,8 @@ real_which = settings.shutil.which
 def fake_which(name, *args, **kwargs):
     if name == "wlopm":
         return "/usr/bin/wlopm" if WLOPM else None
+    if name == "wlr-randr" and not WLOPM:
+        return None  # "missing" means no screen-power tool at all (wlr-randr is the fallback)
     return real_which(name, *args, **kwargs)
 
 
