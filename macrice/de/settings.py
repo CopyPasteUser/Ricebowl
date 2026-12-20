@@ -3324,7 +3324,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
     def _energy_policy(self):
         """Lock, screen off, idle suspend, lid and power button (owner-private file)."""
         policy, problem = energy_policy.load()
-        wlopm = shutil.which("wlopm")
+        wlopm = shutil.which("wlopm") or shutil.which("wlr-randr")
         if not self.luna:
             self._text("When the computer is idle", css="ricespice-section")
         if problem:

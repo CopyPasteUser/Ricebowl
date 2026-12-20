@@ -144,6 +144,7 @@ def _idle_guard_spec(which: Callable[[str], str | None], env: Mapping[str, str])
     energy_args, more = energy_policy.idle_arguments(
         policy,
         wlopm=which("wlopm"),
+        wlr_randr=which("wlr-randr"),
         suspend_command=f"{sys.executable} {session.project_root() / 'launcher.py'} de power --action suspend",
         lock_command=lock_cmd,
         battery=energy_policy.on_battery(),

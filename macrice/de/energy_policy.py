@@ -140,9 +140,27 @@ def on_battery(root: str | Path = "/sys/class/power_supply") -> bool:
     return battery and not mains
 
 
+_WLR_RANDR_LOOP = ('for o in $("$1" | sed -n "s/^\\([^ ]\\+\\) .*/\\1/p"); '
+                   'do "$1" --output "$o" "$2"; done')
+
+
+def screen_power_command(state: str, *, wlopm: str | None,
+                         wlr_randr: str | None) -> str | None:
+    """Shell command turning every output ``--on``/``--off``.
+
+    ``wlopm`` (output-power-management) is preferred; ``wlr-randr`` is a real
+    fallback that works on labwc. None when neither tool exists.
+    """
+    if wlopm:
+        return shlex.join([wlopm, state, "*"])
+    if wlr_randr:
+        return shlex.join(["sh", "-c", _WLR_RANDR_LOOP, "sh", wlr_randr, state])
+    return None
+
+
 def idle_arguments(policy: dict, *, wlopm: str | None, suspend_command: str,
                    lock_command: str | None = None,
-                   battery: bool = False) -> tuple[list[str], list[str]]:
+                   battery: bool = False, wlr_randr: str | None = None) -> tuple[list[str], list[str]]:
     """Extra swayidle arguments and honest notices for the policy.
 
     ``battery`` selects the on-battery timeouts. With ``lock_command`` the
@@ -158,9 +176,10 @@ def idle_arguments(policy: dict, *, wlopm: str | None, suspend_command: str,
     if lock_command and policy["lock_s"]:
         args += ["timeout", str(policy["lock_s"]), lock_command]
     if screen_off:
-        if wlopm:
-            args += ["timeout", str(screen_off), shlex.join([wlopm, "--off", "*"]),
-                     "resume", shlex.join([wlopm, "--on", "*"])]
+        off = screen_power_command("--off", wlopm=wlopm, wlr_randr=wlr_randr)
+        if off:
+            args += ["timeout", str(screen_off), off, "resume",
+                     screen_power_command("--on", wlopm=wlopm, wlr_randr=wlr_randr)]
         else:
             notices.append("Screen-off timeout is unavailable: wlopm is not installed.")
     if suspend_idle:
