@@ -4329,8 +4329,21 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             lambda: ricecooker.save_prefs({"notify": bool(w.get_active())}),
             lambda _p: self._state("Update preference saved")))
         self.content.pack_start(notify, False, False, 0)
-        self._text("Flatpak and other package managers are planned; today RiceCooker "
-                   "handles apt packages only.", css="ricespice-note")
+        self._text("Update history", css="ricespice-section")
+        history = ricecooker.load_history()
+        if not history:
+            self._text("No updates installed yet.", css="ricespice-note")
+        else:
+            import time as _time
+            for entry in history[:10]:
+                when = _time.strftime("%Y-%m-%d %H:%M", _time.localtime(entry["timestamp"]))
+                sample = ", ".join(entry["packages"][:4])
+                more = f" (+{entry['count'] - 4})" if entry["count"] > 4 else ""
+                backend = "/".join(entry.get("backends") or [])
+                line = f"{when} · {entry['count']} ({backend}): {sample}{more}" if backend else f"{when} · {entry['count']}: {sample}{more}"
+                lbl = Gtk.Label(xalign=0, label=line)
+                lbl.set_ellipsize(3)
+                self.content.pack_start(lbl, False, False, 0)
         self._show_content()
         # The cached list needs no network; "Check for updates" refreshes it.
         self._background(lambda: _safe(lambda: ricecooker.check(refresh=False)), show)

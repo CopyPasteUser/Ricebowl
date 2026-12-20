@@ -1,4 +1,4 @@
-# DRAFT. Base set from archiso "baseline"/releng (minimal), then RiceBowl.
+# RiceBowl Live/Install ISO package list (Arch Linux / archiso)
 base
 linux
 linux-firmware
@@ -13,8 +13,9 @@ networkmanager
 openssh
 sudo
 nano
+archinstall
 
-# RiceBowl runtime (also pulled in by the ricebowl package; listed for clarity)
+# RiceBowl Wayland runtime
 labwc
 mako
 foot
@@ -22,6 +23,7 @@ pipewire
 pipewire-pulse
 wireplumber
 bluez
+bluez-utils
 polkit
 grim
 slurp
@@ -30,14 +32,25 @@ xdg-desktop-portal
 xdg-desktop-portal-wlr
 xdg-desktop-portal-gtk
 noto-fonts
+inter-font
 mesa
+swaybg
+wlr-randr
+brightnessctl
+plymouth
+pacman-contrib
+firefox
 
-# Display manager: greetd + tuigreet. Tiny, Wayland-native, no X11/Qt stack,
-# fits the lightness goal; auto-login of the live user is a one-file config.
-# (sddm would pull Qt and an X11/Wayland greeter; revisit if a graphical
-# greeter is wanted.)
+# Display manager: greetd + tuigreet
 greetd
 greetd-tuigreet
 
-# From the local repo (see README: [ricebowl-local] in pacman.conf)
+# Local repo packages ([ricebowl-local] in pacman.conf)
 ricebowl
+ricefield
+taskotto
+ricepaper
+riceview
+ricecalc
+ricebale
+ricesack

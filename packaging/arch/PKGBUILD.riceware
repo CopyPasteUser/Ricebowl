@@ -1,0 +1,91 @@
+# Maintainer: CopyPasteUser
+# Split PKGBUILD for the 7 Riceware companion apps (generated from riceware.json).
+pkgbase=riceware
+pkgname=(
+  'ricefield'
+  'taskotto'
+  'ricepaper'
+  'riceview'
+  'ricecalc'
+  'ricebale'
+  'ricesack'
+)
+pkgver=0.1.0
+pkgrel=1
+arch=('x86_64')
+license=('MIT')
+depends=('gcc-libs' 'glibc' 'wayland' 'libxkbcommon' 'mesa')
+makedepends=('cargo' 'git')
+source=(
+  'ricefield::git+https://github.com/CopyPasteUser/Ricefield.git'
+  'taskotto::git+https://github.com/CopyPasteUser/Taskotto.git'
+  'ricepaper::git+https://github.com/CopyPasteUser/Ricepaper.git'
+  'riceview::git+https://github.com/CopyPasteUser/Riceview.git'
+  'ricecalc::git+https://github.com/CopyPasteUser/Ricecalc.git'
+  'ricebale::git+https://github.com/CopyPasteUser/Ricebale.git'
+  'ricesack::git+https://github.com/CopyPasteUser/Ricesack.git'
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+_build_app() {
+  local dir="$1"
+  cd "$srcdir/$dir"
+  cargo build --release --locked
+}
+
+_install_app() {
+  local dir="$1"
+  local bin="$2"
+  cd "$srcdir/$dir"
+  install -Dm755 "target/release/$bin" "$pkgdir/usr/bin/$bin"
+  if [ -d packaging ]; then
+    find packaging -maxdepth 2 -name '*.desktop' -exec install -Dm644 {} "$pkgdir/usr/share/applications/" \;
+  fi
+  if [ -d assets/icons ]; then
+    find assets/icons -name '*.svg' -exec install -Dm644 {} "$pkgdir/usr/share/icons/hicolor/scalable/apps/" \;
+  fi
+  if [ -f LICENSE ]; then
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$bin/LICENSE"
+  fi
+}
+
+build() {
+  for app in "${pkgname[@]}"; do
+    _build_app "$app"
+  done
+}
+
+package_ricefield() {
+  pkgdesc='Riceware file manager'
+  _install_app ricefield ricefield
+}
+
+package_taskotto() {
+  pkgdesc='Riceware task manager'
+  _install_app taskotto taskotto
+}
+
+package_ricepaper() {
+  pkgdesc='Riceware text editor'
+  _install_app ricepaper ricepaper
+}
+
+package_riceview() {
+  pkgdesc='Riceware image viewer'
+  _install_app riceview riceview
+}
+
+package_ricecalc() {
+  pkgdesc='Riceware calculator'
+  _install_app ricecalc ricecalc
+}
+
+package_ricebale() {
+  pkgdesc='Riceware archive manager'
+  _install_app ricebale ricebale
+}
+
+package_ricesack() {
+  pkgdesc='Riceware disk usage analyzer'
+  _install_app ricesack ricesack
+}

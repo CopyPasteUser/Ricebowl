@@ -54,7 +54,14 @@ def _preview_argv(path: Path) -> list[str]:
     wrapper = Path("/usr/bin/ricebowl-wayland-app")
     if wrapper.is_file():
         return [str(wrapper), "de", "screenshot-preview", "--share-path", str(path)]
-    return [sys.executable, "-m", "macrice", "de", "screenshot-preview", "--share-path", str(path)]
+    return [sys.executable, "-m", "ricebowl", "de", "screenshot-preview", "--share-path", str(path)]
+
+
+def _annotate_argv(path: Path) -> list[str]:
+    wrapper = Path("/usr/bin/ricebowl-wayland-app")
+    if wrapper.is_file():
+        return [str(wrapper), "de", "screenshot-annotate", "--share-path", str(path)]
+    return [sys.executable, "-m", "ricebowl", "de", "screenshot-annotate", "--share-path", str(path)]
 
 
 def spawn(path: Path, *, popen=subprocess.Popen) -> bool:
@@ -122,9 +129,19 @@ def show(path: Path, seconds: int = SECONDS) -> int:
         GtkLayerShell.set_anchor(window, edge, True)
         GtkLayerShell.set_margin(window, edge, MARGIN)
 
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     box.get_style_context().add_class("shot-card")
     box.pack_start(Gtk.Image.new_from_pixbuf(pixbuf), False, False, 0)
+    from . import ui_catalog
+    annotate_btn = Gtk.Button(label=ui_catalog.translate("Annotate"))
+    annotate_btn.get_accessible().set_name(ui_catalog.translate("Annotate"))
+    annotate_btn.connect("clicked", lambda _b: (
+        subprocess.Popen(_annotate_argv(path), stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True),
+        Gtk.main_quit(),
+    ))
+    box.pack_start(annotate_btn, False, False, 0)
     event_box = Gtk.EventBox()
     event_box.add(box)
     event_box.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.ENTER_NOTIFY_MASK

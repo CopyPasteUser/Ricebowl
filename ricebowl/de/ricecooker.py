@@ -334,6 +334,45 @@ def _privileged(cmd: list[str], progress, which, runner, text: str) -> None:
         raise RiceCookerError(pb.first_line(result, f"{cmd[0]} failed"))
 
 
+def _history_path(env: dict | None = None) -> Path:
+    return _config_dir(env) / "ricecooker-history.json"
+
+
+MAX_HISTORY = 100
+
+
+def load_history(env: dict | None = None) -> list[dict]:
+    """Return recorded update runs (newest first); empty list if missing or malformed."""
+    data = _read_json(_history_path(env))
+    items = data.get("entries")
+    if not isinstance(items, list):
+        return []
+    out: list[dict] = []
+    for item in items:
+        if (isinstance(item, dict)
+                and isinstance(item.get("timestamp"), (int, float))
+                and isinstance(item.get("count"), int)
+                and isinstance(item.get("packages"), list)):
+            out.append(item)
+    return out
+
+
+def record_history(package_ids: list[str], *, env: dict | None = None,
+                   now: float | None = None) -> dict:
+    """Append an installed-update entry (capped at MAX_HISTORY, atomic 0600 write)."""
+    names = [pid.split(";")[1] if ";" in pid else str(pid) for pid in package_ids]
+    backends_used = sorted({_id_backend(pid) for pid in package_ids if pid.count(";") == 3})
+    entry = {
+        "timestamp": float(time.time() if now is None else now),
+        "count": len(names),
+        "backends": backends_used,
+        "packages": names[:40],
+    }
+    entries = [entry, *load_history(env)][:MAX_HISTORY]
+    _write_json(_history_path(env), {"version": 1, "entries": entries})
+    return entry
+
+
 def install(package_ids: list[str], *, progress: Callable[[int, str], None] | None = None,
             env: dict | None = None, which=shutil.which, runner=subprocess.run,
             release=None) -> dict:
@@ -377,6 +416,7 @@ def install(package_ids: list[str], *, progress: Callable[[int, str], None] | No
                              *[a[1] for a in apps]], runner, 3600)
             if result.returncode != 0:
                 raise RiceCookerError(pb.first_line(result, "flatpak update failed"))
+    record_history(package_ids, env=env)
     try:
         remaining = check(refresh=False, env=env, which=which, runner=runner, release=release)
     except RiceCookerError:

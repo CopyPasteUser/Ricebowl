@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034
-# DRAFT, UNTESTED: RiceBowl live ISO profile, minimal fork of archiso "baseline".
+# RiceBowl live/install ISO profile (archiso).
 iso_name="ricebowl"
 iso_label="RICEBOWL_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 iso_publisher="RiceBowl <https://github.com/CopyPasteUser/RiceBowl>"
-iso_application="RiceBowl Live/Install ISO (draft)"
+iso_application="RiceBowl Live/Install ISO"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="arch"
 buildmodes=('iso')
@@ -18,5 +18,6 @@ bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--lon
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
   ["/etc/gshadow"]="0:0:400"
+  ["/etc/sudoers.d/live"]="0:0:440"
   ["/etc/greetd/config.toml"]="0:0:644"
 )

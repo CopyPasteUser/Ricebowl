@@ -20,17 +20,21 @@ class RustSupervisorTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(cfg)}):
                 meridian = recipes.load("meridian")
                 luna = recipes.load("xp-luna-columns")
+                win10 = recipes.load("win10")
         with mock.patch("ricebowl.de.rust_supervisor.check_binary", return_value="/usr/bin/riceplate-native"):
-            self.assertEqual(
-                rust_supervisor.should_use_rust({}, panel_mode="native", recipe=meridian),
-                "/usr/bin/riceplate-native",
-            )
-            self.assertIsNone(
-                rust_supervisor.should_use_rust({}, panel_mode="native", recipe=luna)
-            )
+            for rice in (meridian, luna, win10):
+                self.assertEqual(
+                    rust_supervisor.should_use_rust({}, panel_mode="native", recipe=rice),
+                    "/usr/bin/riceplate-native",
+                )
             self.assertIsNone(
                 rust_supervisor.should_use_rust(
                     {"RICEBOWL_DE_SUPERVISOR": "python"}, panel_mode="native", recipe=meridian
+                )
+            )
+            self.assertIsNone(
+                rust_supervisor.should_use_rust(
+                    {"RICEBOWL_DE_SUPERVISOR": "python"}, panel_mode="native", recipe=luna
                 )
             )
             self.assertEqual(

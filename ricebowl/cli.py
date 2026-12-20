@@ -35,7 +35,7 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
     de.add_argument("--event", metavar="NAME",
                     help="de sound: play this system sound (login, logout, error, notification, "
                          "empty-trash, device-in, device-out) if the running rice has sounds on")
@@ -239,8 +239,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--shot-mode, --monitor and --clipboard only apply to de shot")
             if args.action != "helper" and args.helper_id is not None:
                 raise ValueError("--helper-id only applies to de helper")
-            if args.action not in ("share-nearby", "screenshot-preview") and args.share_path:
-                raise ValueError("--share-path only applies to de share-nearby and de screenshot-preview")
+            if args.action not in ("share-nearby", "screenshot-preview", "screenshot-annotate") and args.share_path:
+                raise ValueError("--share-path only applies to de share-nearby, screenshot-preview and screenshot-annotate")
             if args.action != "screenshot" and (args.shot_ui or args.shot_timer):
                 raise ValueError("--shot-ui and --shot-timer only apply to de screenshot")
             if args.action != "screenshot" and args.window:
@@ -1129,6 +1129,11 @@ def main(argv: list[str] | None = None) -> int:
                     raise ValueError("de screenshot-preview requires one absolute --share-path FILE")
                 from .de import shot_preview
                 return shot_preview.show(Path(args.share_path[0]))
+            if args.action == "screenshot-annotate":
+                if len(args.share_path) != 1 or not Path(args.share_path[0]).is_absolute():
+                    raise ValueError("de screenshot-annotate requires one absolute --share-path FILE")
+                from .de import shot_annotate
+                return shot_annotate.launch(Path(args.share_path[0]))
             if args.action in ("screenshot", "drive-watch", "computer"):
                 if args.nested or args.recipe or args.panel != "waybar" or args.json or args.output:
                     raise ValueError(f"de {args.action} takes no other options")

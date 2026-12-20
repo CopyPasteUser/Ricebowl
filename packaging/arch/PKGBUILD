@@ -10,7 +10,7 @@ pkgrel=1
 pkgdesc='Lightweight floating Wayland desktop on labwc with a rice (theme/shell recipe) framework'
 arch=('x86_64')
 url='https://github.com/CopyPasteUser/RiceBowl'
-license=('custom')   # TODO: confirm against the repository LICENSE before publishing
+license=('MIT')
 depends=(
   # compositor, session tools
   'labwc' 'mako' 'foot' 'polkit' 'grim' 'slurp' 'wl-clipboard'
@@ -107,7 +107,8 @@ package() {
   install -Dm644 assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg"
 
-  # Licences (native binary embeds Liberation Sans, SIL OFL 1.1)
+  # Licences (RiceBowl MIT + embedded Liberation Sans SIL OFL 1.1)
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 assets/fonts/LiberationSans-LICENSE.txt \
     "$pkgdir/usr/share/licenses/$pkgname/LiberationSans-LICENSE.txt"
 

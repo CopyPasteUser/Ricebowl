@@ -53,10 +53,7 @@ def should_use_rust(
     choice = env.get(SUPERVISOR_ENV, "").strip().lower()
     if choice == "python":
         return None
-    if choice != "rust":
-        from . import window_chrome
-        if not window_chrome.uses_meridian_theme(recipe):
-            return None
+    _ = recipe
     return check_binary(which)
 
 
