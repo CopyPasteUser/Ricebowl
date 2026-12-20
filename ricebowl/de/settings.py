@@ -284,6 +284,83 @@ CSS = b"""
   border-top: 1px solid #d3dde7; }
 """
 
+# Applied only to Phantom (Noir-Comic). Other rices retain their existing appearance.
+PHANTOM_CSS = b"""
+.ricespice-phantom.ricespice-window {
+  background: #0a0a0c; color: #ffffff;
+  font-family: "Inter", "Liberation Sans", sans-serif; font-size: 12px;
+}
+.ricespice-phantom .ricespice-nav {
+  background: linear-gradient(180deg, #4a0000 0%, #140000 100%);
+  border-right: 3px solid #ffffff;
+  padding: 12px 10px;
+}
+.ricespice-phantom .ricespice-brand {
+  color: #ffffff; font-weight: 800; letter-spacing: 0.08em;
+  border-bottom: 2px solid #d90416; padding-bottom: 6px; margin-bottom: 10px;
+}
+.ricespice-phantom .ricespice-nav button {
+  background: #0d0d0d; color: #ffffff;
+  border: 1px solid #44444c; border-radius: 0;
+  font-weight: 700; padding: 8px 10px; margin-bottom: 4px;
+}
+.ricespice-phantom .ricespice-nav button:hover {
+  background: #2e070b; border-color: #d90416; color: #ffffff;
+}
+.ricespice-phantom .ricespice-nav button:checked {
+  background: #d90416; color: #ffffff;
+  border: 2px solid #ffffff; font-weight: 800;
+}
+.ricespice-phantom .ricespice-content {
+  background: #0d0d0d; color: #ffffff; padding: 20px 24px;
+}
+.ricespice-phantom .ricespice-title {
+  background: #0a0a0c; color: #ffffff; font-size: 20px; font-weight: 800;
+  border-left: 5px solid #d90416; border-bottom: 2px solid #ffffff;
+  padding: 6px 12px; margin-bottom: 10px;
+}
+.ricespice-phantom .ricespice-section {
+  background: #0a0a0c; color: #ffffff; font-weight: 800;
+  border-left: 5px solid #d90416; border-bottom: 2px solid #ffffff;
+  padding: 4px 10px; margin: 14px 0 8px;
+}
+.ricespice-phantom .ricespice-desc,
+.ricespice-phantom .ricespice-note { color: #b8b8c0; }
+.ricespice-phantom .ricespice-card {
+  background: #141418; color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0; padding: 12px;
+}
+.ricespice-phantom button,
+.ricespice-phantom .ricespice-action {
+  background: #0a0a0c; color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0;
+  font-weight: 700; padding: 8px 14px; text-shadow: none;
+}
+.ricespice-phantom button:hover,
+.ricespice-phantom .ricespice-action:hover,
+.ricespice-phantom button.suggested-action {
+  background: #d90416; color: #ffffff; border-color: #ffffff;
+}
+.ricespice-phantom entry {
+  background: #141418; color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0;
+}
+.ricespice-phantom entry:focus { border-color: #d90416; }
+.ricespice-phantom scale trough {
+  background: #2b2b32; border: 1px solid #ffffff; border-radius: 0;
+}
+.ricespice-phantom scale highlight {
+  background: #d90416; border-radius: 0;
+}
+.ricespice-phantom scale slider {
+  background: #ffffff; border: 2px solid #d90416; border-radius: 0;
+}
+.ricespice-phantom .ricespice-state {
+  background: #0a0a0c; color: #ffffff;
+  border-top: 2px solid #d90416; padding: 8px 24px;
+}
+"""
+
 # Applied only to XP Luna. Other rices retain their existing appearance.
 LUNA_CSS = b"""
 .ricespice-luna.ricespice-window {
@@ -589,6 +666,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self.luna = luna
         self.meridian = meridian
         self.win10 = win10
+        self.phantom = (not luna and not meridian and not win10
+                        and os.environ.get("RICEBOWL_DE_RECIPE") == "phantom")
         if meridian:
             self.sections = meridian_settings.MERIDIAN_SECTIONS
             page = meridian_settings.resolve_page(page)
@@ -627,6 +706,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         elif win10:
             self._win10_provider = provider
             provider.load_from_data(CSS + b"\n" + ten_settings.win10_css().encode("utf-8"))
+        elif self.phantom:
+            provider.load_from_data(CSS + b"\n" + PHANTOM_CSS)
         else:
             provider.load_from_data(cpl.stylesheet(CSS, LUNA_CSS, luna))
         if Gdk.Screen.get_default() is not None:
@@ -651,6 +732,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self.window.get_style_context().add_class("ricespice-meridian")
         if win10:
             self.window.get_style_context().add_class("ricespice-win10")
+        if self.phantom:
+            self.window.get_style_context().add_class("ricespice-phantom")
         self.window.connect("destroy", self._close)
         if luna:
             self.window.connect("key-press-event", self._luna_key_press)

@@ -176,11 +176,15 @@ WIN10_TOAST_DARK = (
 )
 
 
+PHANTOM_FONT = "Inter Bold 11"
+PHANTOM_CRITICAL = "\n[urgency=critical]\nborder-color=#d90416ff\ndefault-timeout=0\n"
 PHANTOM_TOAST = (
-    ("background-color", "#0a0a0cff"), ("text-color", "#ffffffff"),
-    ("border-color", "#d90416ff"), ("border-size", "3"), ("border-radius", "0"),
-    ("padding", "12"), ("margin", "14"), ("width", "340"), ("anchor", "top-right"),
-    ("format", r"<b>%s</b>\n%b"), ("layer", "top"), ("default-timeout", "5000"),
+    ("background-color", "#0d0d0dff"), ("text-color", "#ffffffff"),
+    ("border-color", "#ffffffff"), ("border-size", "4"), ("border-radius", "0"),
+    ("padding", "12"), ("margin", "54,16,0,0"), ("width", "360"), ("anchor", "top-right"),
+    ("markup", "1"),
+    ("format", r'<span background="#ffffff" color="#0a0a0c" weight="bold"> %a // NOTIFICATION </span>\n<b>%s</b>\n%b'),
+    ("layer", "top"), ("default-timeout", "5000"),
     ("icons", "1"), ("icon-location", "left"), ("max-icon-size", "32"),
     ("on-button-left", "dismiss"),
 )
@@ -265,13 +269,13 @@ def render_session(values: Mapping | None, *, luna: bool,
                 continue
             lines.append(f"{key}={value}\n")
         if values is None:
-            lines.append(f"font={MERIDIAN_FONT}\n")
+            lines.append(f"font={PHANTOM_FONT if phantom else MERIDIAN_FONT}\n")
         else:
             value = validate(values)
             lines += [f"font={value['font_family']} {value['font_size']}\n",
                       f"default-timeout={value['default_timeout']}\n",
                       f"max-visible={value['max_visible']}\n"]
-        lines.append(MERIDIAN_CRITICAL)
+        lines.append(PHANTOM_CRITICAL if phantom else MERIDIAN_CRITICAL)
         lines.append(_DND)
         if on_notify is not None:
             lines.insert(2, _on_notify_line(on_notify))

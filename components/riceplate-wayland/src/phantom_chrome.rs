@@ -1497,6 +1497,81 @@ pub fn hit_control_center(
     None
 }
 
+// --- Phantom Right-Click Desktop Context Menu (Mockup d576d3e79f930816(1)) ---
+
+/// Noir-Comic desktop context menu reusing `meridian_desktop`'s exact row geometry.
+pub fn paint_desktop_menu(
+    canvas: &mut [u8],
+    state: &crate::meridian_desktop::MeridianDesktopMenuState,
+    style: &PanelStyle,
+) {
+    let w = crate::meridian_desktop::MENU_WIDTH;
+    let h = state.height();
+    let row_h = crate::meridian_desktop::MENU_ROW_H;
+    let pad_y = crate::meridian_desktop::MENU_PAD_Y;
+
+    for px in canvas.chunks_exact_mut(4) {
+        px.copy_from_slice(&INK.to_le_bytes());
+    }
+    // Thick white outer sticker border + crimson corner slashes.
+    raster::fill_rect(canvas, w, h, 0, 0, w, 3, WHITE);
+    raster::fill_rect(canvas, w, h, 0, h.saturating_sub(3), w, 3, WHITE);
+    raster::fill_rect(canvas, w, h, 0, 0, 3, h, WHITE);
+    raster::fill_rect(canvas, w, h, w.saturating_sub(3), 0, 3, h, WHITE);
+    fill_poly(canvas, w, h, &[(0.0, 0.0), (22.0, 0.0), (0.0, 22.0)], CRIMSON);
+    fill_poly(
+        canvas,
+        w,
+        h,
+        &[
+            (w as f32, h as f32),
+            ((w.saturating_sub(22)) as f32, h as f32),
+            (w as f32, (h.saturating_sub(22)) as f32),
+        ],
+        CRIMSON,
+    );
+
+    let active = state.hovered.or(Some(state.selected));
+    for (idx, &(item, enabled)) in state.items.iter().enumerate() {
+        let ry = pad_y + idx as u32 * row_h;
+        let hl = enabled && active == Some(idx);
+        if state.divider_before(idx) {
+            raster::fill_rect(canvas, w, h, 10, ry, w.saturating_sub(20), 2, CRIMSON);
+        }
+        if hl {
+            fill_slant_rect(
+                canvas,
+                w,
+                h,
+                (5.0, (ry + 1) as f32, (w.saturating_sub(14)) as f32, (row_h.saturating_sub(2)) as f32),
+                4.0,
+                WHITE,
+            );
+            fill_slant_rect(
+                canvas,
+                w,
+                h,
+                (6.0, (ry + 2) as f32, (w.saturating_sub(16)) as f32, (row_h.saturating_sub(4)) as f32),
+                4.0,
+                CRIMSON,
+            );
+            draw_star(canvas, w, h, (16.0, ry as f32 + row_h as f32 * 0.5), (5.0, 2.0), -18.0, WHITE);
+        } else if enabled {
+            draw_star(canvas, w, h, (16.0, ry as f32 + row_h as f32 * 0.5), (3.5, 1.4), -18.0, CRIMSON);
+        }
+        let fg = if hl {
+            WHITE
+        } else if enabled {
+            WHITE
+        } else {
+            MUTED
+        };
+        let label = format!("[ {} ]", item.label().to_uppercase());
+        let clipped = compact_title(&label, 24);
+        crate::draw_rice_text(canvas, w, h, 26, ry + 6, &clipped, fg, style);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1688,5 +1763,23 @@ mod tests {
             hit_control_center((CC_W, CC_H), false, ((br.0 + br.2 * 0.5) as f64, (br.1 + 8.0) as f64)),
             None
         );
+    }
+
+    #[test]
+    fn desktop_context_menu_paints_with_white_frame_and_crimson_hover() {
+        let style = crate::recipe::load("phantom").expect("phantom recipe");
+        let mut state = crate::meridian_desktop::MeridianDesktopMenuState::new(
+            crate::meridian_desktop::MenuTarget::EmptyDesktop,
+            true,
+        );
+        state.hovered = Some(0);
+        let w = crate::meridian_desktop::MENU_WIDTH;
+        let h = state.height();
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        paint_desktop_menu(&mut buf, &state, &style);
+        let has_crimson = buf.chunks_exact(4).any(|px| {
+            px[2] > 200 && px[1] < 40 && px[0] < 40 && px[3] == 0xff
+        });
+        assert!(has_crimson, "phantom desktop menu should draw crimson accents");
     }
 }

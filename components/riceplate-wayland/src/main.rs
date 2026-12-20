@@ -10202,6 +10202,9 @@ impl RicePlate {
         };
         raster::with_paint_scale(plan.scale120, || match menu.state.ten.as_ref() {
             Some(ten) => ten.paint(canvas, &self.recipe),
+            None if self.recipe.has(Feature::PhantomDesktop) => {
+                phantom_chrome::paint_desktop_menu(canvas, &menu.state, &self.recipe)
+            }
             None => meridian_desktop::paint_menu(canvas, &menu.state, &self.recipe),
         });
         anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));

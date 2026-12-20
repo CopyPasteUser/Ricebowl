@@ -22,8 +22,8 @@ use crate::{
 };
 
 pub const MENU_WIDTH: u32 = 236;
-const MENU_ROW_H: u32 = 24;
-const MENU_PAD_Y: u32 = 8;
+pub(crate) const MENU_ROW_H: u32 = 24;
+pub(crate) const MENU_PAD_Y: u32 = 8;
 
 pub const INFO_WIDTH: u32 = 340;
 pub const INFO_HEIGHT: u32 = 216;
