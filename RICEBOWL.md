@@ -1,3 +1,5 @@
+> **Historical document.** It describes the XFCE/X11 RiceBowl that was removed in commit `45cda0d0` (Python package `macrice`, now `ricebowl`). Its `install.sh`, `macrice …` commands and XFCE workflows no longer exist. For the current Wayland/labwc desktop see [README.md](README.md), [WAYLAND.md](WAYLAND.md) and [ROADMAP.md](ROADMAP.md).
+
 # RiceBowl · Project identity and compatibility
 
 RiceBowl 0.9.0 is the public-facing successor to RiceHub 0.6. It manages seven reversible XFCE/X11 desktop families, including the unchanged macOS implementation.

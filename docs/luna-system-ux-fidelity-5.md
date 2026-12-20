@@ -7,7 +7,7 @@ recipe schemas, native pointer/window engine, Start and taskbar are unchanged.
 ## Real settings and their effects
 
 The Wayland-facing **`ricebowl de settings --luna`** Control Panel uses exactly
-the pre-existing `macrice.de.settings` page dispatcher. Category View and
+the pre-existing `ricebowl.de.settings` page dispatcher. Category View and
 Classic View differ in navigation structure, **not in the backend**.
 
 | XP category or view | Real Linux settings page(s) | Execution and availability |

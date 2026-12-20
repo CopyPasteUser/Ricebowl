@@ -6,7 +6,7 @@ It is not a claim that every GTK, Qt or compositor window can be themed or laid 
 
 ## Architecture
 
-- **Core parser:** `macrice/de/recipes.py` is the authoritative data-only validator.
+- **Core parser:** `ricebowl/de/recipes.py` is the authoritative data-only validator.
   The current Rust RicePlate runtime consumes the existing recipe contract; no new
   schema version or second renderer was introduced by this sprint.
 - **Discovery:** `ricebowl de catalog --json` (catalog v14) exposes a

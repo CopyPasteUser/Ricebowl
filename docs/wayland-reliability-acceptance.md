@@ -28,7 +28,7 @@ smokes. It does not certify a complete desktop environment or physical device.
 
 **Integration boundary:** [PR #346](https://github.com/CopyPasteUser/Ricebowl/pull/346)
 has merged its lock-before-optional-clients ordering, bounded optional-service
-recovery and verified output refresh into `macrice/de/session.py`.
+recovery and verified output refresh into `ricebowl/de/session.py`.
 This diagnostics sprint does not duplicate those responsibilities. Physical
 suspend/lock/resume behavior must still be checked on the actual Mint machine
 before hardware acceptance.

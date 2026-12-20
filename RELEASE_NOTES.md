@@ -1,3 +1,5 @@
+> **Historical document.** It describes the XFCE/X11 RiceBowl that was removed in commit `45cda0d0` (Python package `macrice`, now `ricebowl`). Its `install.sh`, `macrice …` commands and XFCE workflows no longer exist. For the current Wayland/labwc desktop see [README.md](README.md), [WAYLAND.md](WAYLAND.md) and [ROADMAP.md](ROADMAP.md).
+
 # RiceBowl 0.9.1 — XP Luna geometry and resilient taskbar switching
 
 This maintenance pre-release follows the owner's acceptance of the seven desktop personalities in 0.9.0, with one remaining visual defect: the XP Luna Start menu overlapped its taskbar slightly.

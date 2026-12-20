@@ -1,3 +1,5 @@
+> **Historical document.** It describes the XFCE/X11 RiceBowl that was removed in commit `45cda0d0` (Python package `macrice`, now `ricebowl`). Its `install.sh`, `macrice …` commands and XFCE workflows no longer exist. For the current Wayland/labwc desktop see [README.md](README.md), [WAYLAND.md](WAYLAND.md) and [ROADMAP.md](ROADMAP.md).
+
 # RiceBowl visual and interaction contract
 
 RiceBowl is an XFCE/X11 desktop-style studio. The GTK3 manager is intentionally

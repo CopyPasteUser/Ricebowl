@@ -2,7 +2,7 @@
 
 Meridian styles GTK3, GTK4, and Qt applications strictly through **session-private**
 files inside `$RICEBOWL_DE_SESSION_CONFIG` and environment variables managed by
-`macrice/de/meridian_appearance.py`. It never writes `~/.config/gtk-3.0`,
+`ricebowl/de/meridian_appearance.py`. It never writes `~/.config/gtk-3.0`,
 `~/.config/gtk-4.0`, `~/.config/dconf`, `~/.themes`, or `/usr`, and restores
 every variable cleanly when switching back to XP Luna or logging out.
 

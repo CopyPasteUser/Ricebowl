@@ -1,7 +1,7 @@
 # Meridian window chrome: what labwc really supports (S10.2)
 
 Checked against the installed labwc **0.7.1** (`man labwc-config`, `man labwc-theme`) and the
-key tables in `macrice/de/window_chrome.py` (`LABWC_071_THEMERC_KEYS`,
+key tables in `ricebowl/de/window_chrome.py` (`LABWC_071_THEMERC_KEYS`,
 `LABWC_072_ONLY_THEMERC_KEYS`). The pinned CI labwc is 0.7.2.
 
 ## What Meridian uses now (0.7.1, works on the device)

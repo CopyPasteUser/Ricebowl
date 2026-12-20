@@ -2,8 +2,8 @@
 
 **Experimental / opt-in.** This is an independently selectable labwc session
 with an optional native RicePlate panel and a Waybar fallback, not yet a
-finished RicePlate/RiceSpice/RicePop desktop. The current XFCE/X11 rice suite
-and its backups stay intact.
+finished RicePlate/RiceSpice/RicePop desktop. Your existing desktop session
+stays untouched. (RiceBowl's former XFCE/X11 rice suite was removed in `45cda0d0`.)
 Mint 22/Ubuntu 24.04's labwc **0.7.1** is supported by using its
 `--startup` command and requesting compositor exit when the shell finishes.
 
@@ -120,8 +120,8 @@ remains `false` until the complete 1.0 release gates are met.
 
 - Linux display manager that enumerates `/usr/share/wayland-sessions`
   (check your specific login manager on the actual computer).
-- Either the standalone `ricebowl-wayland-core` package or the legacy
-  user-local RiceBowl installed with `bash install.sh`.
+- The `ricebowl-wayland-core` package (an existing `~/.local/bin/ricebowl`
+  from an earlier user-local preview install is still accepted as fallback).
 - `labwc`, `waybar`, `foot`, `fuzzel`, `swaylock`, a proper logind
   `XDG_RUNTIME_DIR` and D-Bus user session.
 - `xdg-desktop-portal`, GTK and wlroots portal backends for file pickers
@@ -200,12 +200,11 @@ substitute for Mint/ThinkPad acceptance. Corrupt metadata, package identity,
 missing files, unexpected XFCE/system paths and lifecycle scripts fail the
 gate. Packaging checks cannot establish the behavior of a running desktop.
 
-Log out and select **RiceBowl** in your login manager. The existing XFCE
-selection stays available; the package does not change the default session.
+Log out and select **RiceBowl** in your login manager. Your existing desktop
+session stays available; the package does not change the default session.
 The login wrapper **prefers** the versioned packaged application and only
 falls back to `~/.local/bin/ricebowl` if that package is absent, for users
-of the original session-only preview. No global `ricebowl` command replaces
-the existing user-local XFCE installation.
+of the original session-only preview.
 
 To remove the four preview packages:
 
@@ -267,20 +266,12 @@ the unchanged Rust/Session packages, login manager selection, boot recovery,
 or suspend/monitor behavior on your ThinkPad. Real old-to-new migration with
 user recipes and a reversible physical rollout remain release gates.
 
-### Legacy user-local setup
-
-The session-only package still supports the established user-local
-`bash install.sh` deployment, so machines using it are not forced to
-migrate. That older flow follows below.
-
 ## Build and opt in (Debian/Ubuntu/Mint)
 
 From the current RiceBowl checkout:
 
 ```bash
-bash install.sh --dry-run
-bash install.sh
-ricebowl de check --json
+python3 -m ricebowl de check --json
 sh scripts/build_wayland_session_deb.sh
 ```
 
@@ -343,7 +334,7 @@ password-protected lock, missing swayidle, disconnected external displays,
 and a crashed idle watcher. For this security boundary, do not treat a
 headless unit test as a completed physical security acceptance.
 
-**Nothing in the ordinary `bash install.sh` enables this session.** Do not
+**Nothing enables this session except installing the session package.** Do not
 install the preview package on a production-only machine without keeping a
 working alternative login/session available.
 
@@ -1373,10 +1364,9 @@ Creator 0.5 preserves the component and panel workflow below; new drafts are
 schema v11, and legacy saved v10 drafts can be upgraded as an **additional
 immutable version**. See the [0.5 visual asset contract](#rice-creator-05--private-font-and-icon-assets).
 
-Launch `ricebowl creator` (or `macrice creator` from a checkout); the regular
-user-local installer also adds a **Rice Creator (experimental)** application
-entry. This is an on-demand GTK3 desktop application, **not** part of Wayland
-login, RicePlate's resident process or the XFCE rice selector.
+Launch `ricebowl creator` (or `python3 -m ricebowl creator` from a checkout).
+ This is an on-demand GTK3 desktop application, **not** part of Wayland
+login or RicePlate's resident process.
 
 The graphical authoring workspace consumes the actual schema-v11 Runtime
 contract: create from the Heritage Modern, Orbit Studio, Classic or Chrome
@@ -1888,7 +1878,7 @@ normal XFCE login as the physical rollback path.
 #### Existing recipe creation, import/export and selection
 
 Custom recipes use the strict JSON schema illustrated in
-`macrice/de/resources/recipes/`. Supply an **absolute path** to an owner-only,
+`ricebowl/de/resources/recipes/`. Supply an **absolute path** to an owner-only,
 regular JSON file (`chmod 600 YOUR_FILE.json`). Recipes are limited to 64 KiB,
 known panel widgets and six-digit colors. They cannot run commands, import CSS,
 load assets or define new system actions. Temporary Waybar configurations are
@@ -2082,7 +2072,7 @@ To preview a private recipe without changing any desktop settings:
 
 ```bash
 recipe_copy=$(mktemp --suffix=.json)
-cp macrice/de/resources/recipes/classic.json "$recipe_copy"
+cp ricebowl/de/resources/recipes/classic.json "$recipe_copy"
 chmod 600 "$recipe_copy"
 cargo run --manifest-path components/riceplate-wayland/Cargo.toml -- --recipe "$recipe_copy"
 rm -- "$recipe_copy"
@@ -2106,7 +2096,7 @@ Nothing changes the XFCE path, Waybar default or the optional session package.
 
 These are the base labwc keys of the Waybar session. The XP Luna rice (native
 login default) re-keys the Super combinations to Ctrl+Alt+Return, Ctrl+Alt+Space
-and Ctrl+Alt+L and lets a bare Super press open Start (`macrice/de/luna_hotkeys.py`).
+and Ctrl+Alt+L and lets a bare Super press open Start (`ricebowl/de/luna_hotkeys.py`).
 
 In the Waybar session, Waybar provides the taskbar, clock, tray and available
 system indicators; in the native session RicePlate does. Only one panel is
@@ -2128,7 +2118,7 @@ It includes **all matching user-owned processes**, potentially across nested
 sessions, so it is not by itself evidence of one session's idle RAM or CPU.
 Use isolated login/hardware acceptance for the 1.0 benchmark.
 
-- Labwc reads **only** the bundled `macrice/de/resources/labwc` configuration
+- Labwc reads **only** the bundled `ricebowl/de/resources/labwc` configuration
   through `--config-dir`. The user's own labwc setup is left untouched.
 - The session launcher rejects root execution, missing core dependencies,
   unsafe runtime-directory permissions and an accidental non-nested launch
@@ -2190,4 +2180,4 @@ checks pass; never run destructive crash/lock/suspend tests on unsaved work.
 These are genuine device acceptance gates; CI cannot replace them. If they
 fail, the XFCE session stays the supported default.
 
-[Main DE roadmap](ROADMAP.md) · [Current XFCE boundaries](XFCE_RESOURCE_BOUNDARIES.md)
+[Main DE roadmap](ROADMAP.md)

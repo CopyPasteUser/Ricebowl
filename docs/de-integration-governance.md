@@ -78,12 +78,12 @@ release acceptance, but is not a mandatory hand-off for independent lane PRs.
 | --- | --- | --- |
 | **core** | `input_core.rs`, desktop keyboard focus/seat policy, foreign-toplevel window registry/actions, shared surface/event lifecycle | Does not implement file operations or rice-specific menu UI |
 | **desktop** | Native XDG Desktop inventory, selection/layout/positions, file operations and RiceField hand-off | Uses core input/focus API; does not independently own compositor grabs |
-| **system** | `macrice/de/session.py`, `settings_backend.py`, `wayland_displays.py`, `display_restore.py`, OS services and portals | Backends may expose capabilities but may not redesign the GTK settings UI |
-| **shell** | `native_menu.rs`, `menu_chrome.rs`, `recipe.rs`, `macrice/de/settings.py`, Creator and RicePack/UI contracts | No duplicate NetworkManager/BlueZ/PipeWire/window-management backends |
+| **system** | `ricebowl/de/session.py`, `settings_backend.py`, `wayland_displays.py`, `display_restore.py`, OS services and portals | Backends may expose capabilities but may not redesign the GTK settings UI |
+| **shell** | `native_menu.rs`, `menu_chrome.rs`, `recipe.rs`, `ricebowl/de/settings.py`, Creator and RicePack/UI contracts | No duplicate NetworkManager/BlueZ/PipeWire/window-management backends |
 | **integration** | Shared interface contracts, PR review, head-SHA CI, merge order, performance/release QA and this governance file | No opportunistic concurrent feature rewrite |
 
 **Collision-prone paths:** `components/riceplate-wayland/src/main.rs`,
-`macrice/de/session.py`, `macrice/de/settings.py`,
+`ricebowl/de/session.py`, `ricebowl/de/settings.py`,
 `components/riceplate-wayland/src/recipe.rs`,
 `.github/workflows/riceplate-native.yml`, and
 `scripts/smoke_riceplate_native.sh`. An owner may use their assigned path,

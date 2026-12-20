@@ -22,7 +22,7 @@ have no exact-main receipt. They include the desktop pointer/grid work and
 > **Update, 5 December 2026.** This is a 30 November snapshot and parts of it
 > are superseded. In particular, the full native login now starts XP Luna when
 > no recipe has been selected (`FIRST_LOGIN_RECIPE`, `default_luna_applies` in
-> `macrice/de/session.py`; a saved choice, even "classic", wins), so the
+> `ricebowl/de/session.py`; a saved choice, even "classic", wins), so the
 > findings below that say Luna is unreachable on first run no longer apply.
 > The current plan and open list are in `../ROADMAP.md`.
 
@@ -58,7 +58,7 @@ cumbersome even where the function exists.
 **Top 5 blockers for daily use**
 
 1. No idle/power policy:
-   * swayidle only locks after a fixed 600 s (`macrice/de/session.py:1177-1183`).
+   * swayidle only locks after a fixed 600 s (`ricebowl/de/session.py:1177-1183`).
    * Nothing turns the screen off and nothing suspends on idle.
    * No low-battery warning exists (`components/riceplate-wayland/src/power.rs`
      only reads sysfs).
@@ -66,14 +66,14 @@ cumbersome even where the function exists.
      probably powers off at once (logind default `HandlePowerKey=poweroff`;
      verify on the laptop).
 2. No session plumbing:
-   * No XDG autostart runner (no match for `autostart` in `macrice/de/` or
+   * No XDG autostart runner (no match for `autostart` in `ricebowl/de/` or
      `components/riceplate-wayland/src/`).
    * `ricebowl-session.target` is only `PartOf=graphical-session.target`
      (`packaging/wayland/ricebowl-session.target:4`), so
      `graphical-session.target` is never reached.
    * Result: no NM secret agent (a saved network that needs its password
      again, or a VPN prompt, fails), no Bluetooth pairing agent
-     (`macrice/de/settings.py:1792`), no `mintupdate` tray and no user
+     (`ricebowl/de/settings.py:1792`), no `mintupdate` tray and no user
      autostarts.
    * The polkit agent is looked up by bare command names on `PATH`
      (`session.py:1290-1301`). Debian/Ubuntu install the polkit-gnome and
@@ -82,20 +82,20 @@ cumbersome even where the function exists.
    * The `--native` entry runs `de start --panel native` with no recipe
      (`packaging/wayland/ricebowl-wayland-session:40-43`). With no saved
      selection the session falls back to `classic`
-     (`macrice/de/recipes.py:1076-1082`).
+     (`ricebowl/de/recipes.py:1076-1082`).
    * The Control Panel's Appearance list offers only built-ins plus imported
      recipes (`settings.py:2355-2363`). `xp-luna-columns` is a *shipped
      preset*, not a built-in (`recipes.py:94-105`), so it is not offered. Only
      the CLI (`de recipe-select`) or the Creator can select it.
 4. Undeclared runtime tools:
-   * Brightness keys call `brightnessctl` (`macrice/de/resources/labwc/rc.xml:31-36`).
-   * Print and Shift+Print need `grim`/`slurp` (`macrice/de/capture.py:45,76`).
-   * The Display page needs `wlr-randr` (`macrice/de/wayland_displays.py:100`).
+   * Brightness keys call `brightnessctl` (`ricebowl/de/resources/labwc/rc.xml:31-36`).
+   * Print and Shift+Print need `grim`/`slurp` (`ricebowl/de/capture.py:45,76`).
+   * The Display page needs `wlr-randr` (`ricebowl/de/wayland_displays.py:100`).
    * None of these is in `Depends` or `Recommends`
      (`packaging/wayland/control:8-9`). `de check` does not report them
      (only `reliability.py:209` lists `wlr-randr`).
 5. Log Off and Turn Off end the session without asking apps to close:
-   * Log Off runs `labwc --exit` (`macrice/de/settings_backend.py:750-774`).
+   * Log Off runs `labwc --exit` (`ricebowl/de/settings_backend.py:750-774`).
    * Power-off and reboot go straight to logind (`settings_backend.py:705-747`).
    * Unsaved work in open windows is at risk. XFCE's session manager asks each
      app first.
@@ -146,7 +146,7 @@ cumbersome even where the function exists.
      `osd.rs:49-60`), so the same screen mixes German and English.
 5. **Silent or surprising actions:**
    * Print copies to the clipboard only. It saves no file and gives no on-screen
-     confirmation; the result goes only to stdout (`macrice/cli.py:930-936`).
+     confirmation; the result goes only to stdout (`ricebowl/cli.py:930-936`).
    * An app launched through `gio launch` gives no busy feedback
      (`main.rs:8158-8193`).
    * "My Computer" opens `/`, not a list of drives (`luna_places.rs:66-69`).
@@ -155,7 +155,7 @@ cumbersome even where the function exists.
 
 There is also a likely regression in `5a8528fb`. It binds bare `Super_L` to
 Start and claims that labwc "fires a bare modifier on release"
-(`macrice/de/luna_hotkeys.py:34-37`). The pinned labwc 0.7.2 source matches
+(`ricebowl/de/luna_hotkeys.py:34-37`). The pinned labwc 0.7.2 source matches
 key bindings only on key press (`/opt/labwc-sg5-src/src/input/keyboard.c:397-456`).
 Release events are only swallowed (`:283-312`), and there is no `onRelease`
 option. The same 0.7.x limit is recorded in the plan §1 and in the roadmap's

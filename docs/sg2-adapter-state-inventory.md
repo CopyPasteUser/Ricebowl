@@ -10,7 +10,7 @@ Columns: **RB** verified readback after write; **AUTH** polkit/NotAuthorized den
 **PROV** provider missing/disconnected/unavailable; **BUSY** stale/concurrent/busy request;
 **RBK** rollback, or explicit no-rollback-by-design; **GUI** rendered widget state (not backend only).
 Note: `_timedatectl`/`nmcli` refusals whose stderr carries a recognized polkit/NetworkManager marker
-(`macrice/authorization.py`) now raise the typed `SettingsDenied` (one fixed message, no raw stderr) from the
+(`ricebowl/authorization.py`) now raise the typed `SettingsDenied` (one fixed message, no raw stderr) from the
 first mutating call only; every other non-zero exit, and any denial text seen on a read-back after a write,
 stays a generic fail-closed `SettingsError`. AUTH is `ok` only where a denial is exercised (DN/DT below).
 N5 `con add` denial (GF1) and the enterprise-connect denial with polkit text (PC3) are tested; SP1 exits 4 with
@@ -97,7 +97,7 @@ WP2.2: every `gap` cell is covered by a cited test or marked `n/a` with a reason
 ## WP2.4 real-labwc GUI pass (27 Nov 2026, local)
 
 `scripts/smoke_sg2_settings_gui_labwc.sh` (+ `scripts/sg2_settings_gui_driver.py`, wired into the
-native workflow) runs the real `macrice.de.settings.launch()` GTK3 Wayland window under a real
+native workflow) runs the real `ricebowl.de.settings.launch()` GTK3 Wayland window under a real
 disposable labwc, once per page (network, audio, notifications, bluetooth, displays, input,
 accessibility, timezone, power, appearance, and the Luna-only taskbar), with the repository's own
 fake providers (`FakeAdapters`, `FakePreferences`) at the service boundary. Per page, with real

@@ -60,7 +60,7 @@ commands run, test output, screenshots taken.
    - Info panel: size, dimensions, EXIF date and camera.
    - **Set as wallpaper:** call `ricebowl de wallpaper --image <path>`. First
      check the real CLI with `ricebowl de --help` and `grep -rn wallpaper
-     ~/Ricebowl/macrice/cli.py`. If no such command exists, say so honestly
+     ~/Ricebowl/ricebowl/cli.py`. If no such command exists, say so honestly
      and leave the item out rather than inventing one.
    - Formats: PNG, JPEG, WebP, GIF (first frame is fine for v1), BMP, SVG
      (rasterized).

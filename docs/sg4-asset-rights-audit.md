@@ -72,7 +72,7 @@ and imported RicePacks) is deliberately unchanged and stays `False`; see
 **Universal observations.** (a) The only licence in the repository is the
 repo-wide MIT `LICENSE`; no asset carries its own SPDX/licence/author field, so
 `declared_licence` is "MIT (repo-wide)" except the font. (b) The bundled recipes
-carry no `provenance` block; RicePack provenance (`macrice/de/pack.py`) exists only
+carry no `provenance` block; RicePack provenance (`ricebowl/de/pack.py`) exists only
 for exported packs and defaults to `unspecified`. (c) `CONTRIBUTORS.md` and
 `RICEHUB.md` state RiceBowl bundles no Microsoft or Apple artwork and that the
 penguin orb, GTK/XFWM chrome, icon set and Plank-style themes are original. At the
@@ -168,7 +168,7 @@ fallbacks (RF13), never as files.
 | `assets/icons/RiceHub-Ten-Penguin` | 15 | windows10 | `build_ten_assets.py` + curated | - |
 | `assets/status/{winxp,windows10,winclassic,frutiger,chromeos,aero}` | 66 | per rice | hand-authored, "RiceBowl <name>" titles | - |
 | `assets/plank-themes/*` (6 `dock.theme`) | 6 | macOS, Aero, Windows 10 | key-file values for external GPL-3.0 Plank | - |
-| `macrice/de/resources/waybar/style.css` | 1 | legacy session | project CSS | - |
+| `ricebowl/de/resources/waybar/style.css` | 1 | legacy session | project CSS | - |
 
 All icon sets and window chrome were visually reviewed in the sign-off pass (see
 [Visual review](#visual-review-sign-off-pass)).
@@ -184,7 +184,7 @@ All icon sets and window chrome were visually reviewed in the sign-off pass (see
 
 ### Recipes and example packs
 
-All 11 (`examples/wayland/*.json` x9, `macrice/de/resources/recipes/{chrome,classic}.json`)
+All 11 (`examples/wayland/*.json` x9, `ricebowl/de/resources/recipes/{chrome,classic}.json`)
 are project-authored data, reference only bundled wallpapers by name and the
 builtin font, and carry no in-file author/licence provenance (RF14, accepted: the strict
 recipe schema has no provenance field by design; provenance travels in a RicePack's
@@ -340,9 +340,9 @@ system fonts read at runtime.
   `FFTM` timestamp).
 
 **The `rights_independently_verified` field (decision).** It is a per-pack report field computed in
-`macrice/de/pack.py::_attribution_review` (returned with `external_rights_review_required: True`
+`ricebowl/de/pack.py::_attribution_review` (returned with `external_rights_review_required: True`
 by `inspect_pack`/`import_pack`) and in the publish receipt of
-`macrice/de/creator_release.py::publish_export`. Both compute it for **pack content**: a
+`ricebowl/de/creator_release.py::publish_export`. Both compute it for **pack content**: a
 recipe plus any embedded wallpaper, font and icons written by whoever made the pack, or a user's
 Creator draft. RiceBowl's own bundled assets never pass through it: packs reference bundled
 wallpapers by name and never embed them, and the bundled recipe ids are reserved and refused on
@@ -395,7 +395,7 @@ flagged** (was 1323 / 161). Flag counts: RF04 13, RF09 4, RF10 74, RF11 4, RF14 
 RF02, RF03, RF06 or RF15 hit remains.
 
 - **Removed (419 files):** XFCE-era xfwm4/GTK theme sets under `assets/themes/RiceHub-*`,
-  Plank dock themes, `macrice/` resources, legacy component icons and 42 documentation
+  Plank dock themes, `ricebowl/` resources, legacy component icons and 42 documentation
   captures of the removed suite.
 - **Moved:** `assets/themes/RiceHub-Luna/gtk-3.0/gtk.css` →
   `assets/themes/RiceBowl-Luna/gtk-3.0/gtk.css` (same bytes; `gtk-4.0`, `xfwm4` and

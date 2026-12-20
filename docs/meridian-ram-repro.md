@@ -14,7 +14,7 @@ Diese Anleitung dokumentiert alle auf dem ThinkPad X1 Yoga 2nd (Linux Mint 22 / 
    - Rollback: `RICEBOWL_DE_SUPERVISOR=python` setzen.
 2. **Natives Wallpaper (`riceplate-native --wallpaper` mit `wp_viewporter`):**
    - Rendert `1280×720` `Xrgb8888` statt vollem HiDPI-Puffer (`swaybg`: 21,92 MiB SHM → `riceplate-native --wallpaper`: **3,5 MiB PSS**).
-   - Implementiert in `components/riceplate-wayland/src/wallpaper_layer.rs` und `macrice/de/rust_supervisor.py`.
+   - Implementiert in `components/riceplate-wayland/src/wallpaper_layer.rs` und `ricebowl/de/rust_supervisor.py`.
    - Rollback: `RICEBOWL_WALLPAPER_BACKEND=swaybg` setzen.
 3. **Standard-Terminal `foot` statt `xfce4-terminal`:**
    - `foot` benötigt ~17,6 MiB PSS statt ~99,7 MiB (`xfce4-terminal`).

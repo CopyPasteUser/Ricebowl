@@ -1,3 +1,5 @@
+> **Historical document.** It describes the XFCE/X11 RiceBowl that was removed in commit `45cda0d0` (Python package `macrice`, now `ricebowl`). Its `install.sh`, `macrice …` commands and XFCE workflows no longer exist. For the current Wayland/labwc desktop see [README.md](README.md), [WAYLAND.md](WAYLAND.md) and [ROADMAP.md](ROADMAP.md).
+
 > **RiceBowl 0.7 (3 November 2026):** This is the historical RiceHub architecture and rollback document. The current application is named RiceBowl; see [RICEBOWL.md](RICEBOWL.md) for 0.7 changes and [README.md](README.md) for installation. Internal state, legacy commands and D-Bus IDs remain compatible.
 
 # RiceBowl · Historical architecture and release roadmap

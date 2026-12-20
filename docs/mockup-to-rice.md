@@ -65,7 +65,7 @@ open, is tracked in
 
 A rice never names a program. The terminal, the application launcher and the
 "open this file or folder" opener come from one validated table,
-`macrice/de/resources/helpers.json` (read by `macrice/de/helpers.py` and, from
+`ricebowl/de/resources/helpers.json` (read by `ricebowl/de/helpers.py` and, from
 the same file, by the native shell in `components/riceplate-wayland/src/helpers.rs`):
 
 * **Default chain.** `foot` / `fuzzel` / `gio open` first, so a host that has
@@ -160,7 +160,7 @@ Two static files let an assistant (or a person) work offline, without running
   Schema 2020-12 for recipe schema versions 1-14, including version-gated
   fields. Validate the draft with it before `ricebowl de recipes --recipe ... --json`.
 
-The schema is necessary, not sufficient: `macrice/de/recipes.py` stays
+The schema is necessary, not sufficient: `ricebowl/de/recipes.py` stays
 authoritative for cross-field rules (unique ids, node budgets, icon overlap,
 component references, Start menu budgets, the 64 KiB limit). The catalog
 reflects what exists today; `tests/test_rice_recipe_schema.py` fails when

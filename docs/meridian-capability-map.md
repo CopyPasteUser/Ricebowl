@@ -15,7 +15,7 @@ unit-test fixtures, scripts, examples and docs.
 | Runtime literal comparisons (Rust & Python) | 109 | Replaced by `recipe.has(Feature::…)` / `recipe.has_feature("…")` in M1-2 |
 | Production registry, defaults & constants (Rust & Python) | 11 | Kept in profile/preset registry or removed once indirect constants migrate |
 | Embedded Rust `#[cfg(test)]` fixtures | 76 | Test inputs loading the XP Luna recipe |
-| **Subtotal: Rust & Python source (`components/riceplate-wayland/src/`, `macrice/`)** | **196** | Matches `git grep -c '"xp-luna-columns"' -- components/riceplate-wayland/src macrice/` |
+| **Subtotal: Rust & Python source (`components/riceplate-wayland/src/`, `ricebowl/`)** | **196** | Matches `git grep -c '"xp-luna-columns"' -- components/riceplate-wayland/src ricebowl/` |
 | Non-source files (`examples/`, `tests/`, `scripts/`, `screenshots/`, `docs/`) | 155 | Recipe asset, test suite, smoke drivers, gallery provenance, roadmap |
 | **Grand total (baseline tree, excluding this file)** | **351** | Matches `git grep -c '"xp-luna-columns"'` across baseline `761d8692bcb8` |
 
@@ -38,7 +38,7 @@ In addition, Section 3 lists **6** indirect runtime comparisons that compare aga
 | `window_chrome.luna` | 0 | 1 | 1 | Labwc `RiceBowl-Luna` openbox-3 titlebar theme (also drives `lock.xp_scene` via `window_chrome.session_shows_luna`) |
 | **Total** | **109** | **6** | **115** | |
 
-> Note on `lock.xp_scene`: `macrice/de/lock.py` does not compare the recipe id directly; it checks `window_chrome.session_shows_luna(env)`, which reads the active labwc theme written when `window_chrome.uses_luna_theme(recipe)` was true (`macrice/de/window_chrome.py:141`). In M1, `lock.xp_scene` is paired with the profile's lock-scene dispatch so Meridian can select its own lock scene in M8-4.
+> Note on `lock.xp_scene`: `ricebowl/de/lock.py` does not compare the recipe id directly; it checks `window_chrome.session_shows_luna(env)`, which reads the active labwc theme written when `window_chrome.uses_luna_theme(recipe)` was true (`ricebowl/de/window_chrome.py:141`). In M1, `lock.xp_scene` is paired with the profile's lock-scene dispatch so Meridian can select its own lock scene in M8-4.
 
 ## 2. Runtime Literal Comparisons in Rust & Python
 
@@ -151,10 +151,10 @@ Total rows: **109**.
 | `components/riceplate-wayland/src/task_navigation.rs` | 42 | `clock.luna_format` | Include taskbar Clock in panel keyboard focus targets |
 | `components/riceplate-wayland/src/text_render.rs` | 65 | `typography.proportional_ui` | Measure text width using loaded TrueType face in `rice_text_width` |
 | `components/riceplate-wayland/src/text_render.rs` | 89 | `typography.proportional_ui` | Fit ellipsized text using TrueType exact advance model in `fit_rice_text` |
-| `macrice/de/recipes.py` | 1642 | `menu.xp_context_menus` | Generate XP desktop `root-menu` (Arrange Icons By, Refresh, New, Properties) in labwc `menu.xml` |
-| `macrice/de/recipes.py` | 1698 | `menu.xp_context_menus` | Generate XP window `client-menu` (Restore/Move/Size/Minimize/Maximize/Close) in labwc `menu.xml` |
-| `macrice/de/session.py` | 238 | `hotkeys.luna` | Inject `luna_hotkeys.render` keybindings into initial generated labwc `rc.xml` |
-| `macrice/de/session.py` | 1196 | `hotkeys.luna` | Inject `luna_hotkeys.render` keybindings into live-switched labwc `rc.xml` |
+| `ricebowl/de/recipes.py` | 1642 | `menu.xp_context_menus` | Generate XP desktop `root-menu` (Arrange Icons By, Refresh, New, Properties) in labwc `menu.xml` |
+| `ricebowl/de/recipes.py` | 1698 | `menu.xp_context_menus` | Generate XP window `client-menu` (Restore/Move/Size/Minimize/Maximize/Close) in labwc `menu.xml` |
+| `ricebowl/de/session.py` | 238 | `hotkeys.luna` | Inject `luna_hotkeys.render` keybindings into initial generated labwc `rc.xml` |
+| `ricebowl/de/session.py` | 1196 | `hotkeys.luna` | Inject `luna_hotkeys.render` keybindings into live-switched labwc `rc.xml` |
 
 ## 3. Indirect Constant Comparisons (`LUNA_RECIPE_ID` / `RICE_ID`)
 
@@ -167,7 +167,7 @@ Total rows: **6** (must also be migrated to feature checks in M1-2).
 | `components/riceplate-wayland/src/menu_recents.rs` | 166 | `start_menu.columns` | `if id != RICE_ID`: restrict recents file path to XP Luna |
 | `components/riceplate-wayland/src/menu_recents.rs` | 198 | `start_menu.columns` | `if id != RICE_ID`: restrict frequency recents parser to XP Luna |
 | `components/riceplate-wayland/src/menu_recents.rs` | 490 | `start_menu.columns` | `if id != RICE_ID`: restrict recents save to XP Luna |
-| `macrice/de/window_chrome.py` | 141 | `window_chrome.luna` | `recipe.recipe_id == LUNA_RECIPE_ID`: select `RiceBowl-Luna` labwc openbox-3 theme (also drives `lock.xp_scene` via `window_chrome.session_shows_luna`) |
+| `ricebowl/de/window_chrome.py` | 141 | `window_chrome.luna` | `recipe.recipe_id == LUNA_RECIPE_ID`: select `RiceBowl-Luna` labwc openbox-3 theme (also drives `lock.xp_scene` via `window_chrome.session_shows_luna`) |
 
 ## 4. Production Registry, Defaults & Constant Definitions (Rust & Python)
 
@@ -179,13 +179,13 @@ Total rows: **11**.
 | `components/riceplate-wayland/src/menu_recents.rs` | 23 | `start_menu.columns` | Constant `RICE_ID = "xp-luna-columns"` (used at `menu_recents.rs:166,198,490,501`) |
 | `components/riceplate-wayland/src/recipe.rs` | 1465 | `profile.registry` | Bundled recipe match arm `"xp-luna-columns"` in `recipe::load` |
 | `components/riceplate-wayland/src/recipe.rs` | 1467 | `profile.registry` | Bundled recipe id `Some("xp-luna-columns")` returned by `recipe::load` |
-| `macrice/de/recipes.py` | 124 | `profile.registry` | `SHIPPED_PRESETS` registry entry mapping `"xp-luna-columns"` to `examples/wayland/xp-luna-columns.json` |
-| `macrice/de/session.py` | 573 | `profile.defaults` | `FIRST_LOGIN_RECIPE = "xp-luna-columns"` (first-login default; unchanged per roadmap M10/O-M6) |
-| `macrice/de/settings.py` | 431 | `profile.registry` | `RICE_NAMES` display-name entry `"xp-luna-columns": "XP Luna"` |
-| `macrice/de/settings.py` | 481 | `profile.defaults` | `save_next_login` transition from first-login default `"xp-luna-columns"` when explicitly choosing `"classic"` |
-| `macrice/de/settings.py` | 482 | `profile.defaults` | `save_next_login` second step (`expected_active="xp-luna-columns"`) |
-| `macrice/de/settings.py` | 490 | `profile.defaults` | `recipes_default_luna` returns `"xp-luna-columns"` for native non-nested first login |
-| `macrice/de/window_chrome.py` | 68 | `window_chrome.luna` | Constant `LUNA_RECIPE_ID = "xp-luna-columns"` (used at `window_chrome.py:141`) |
+| `ricebowl/de/recipes.py` | 124 | `profile.registry` | `SHIPPED_PRESETS` registry entry mapping `"xp-luna-columns"` to `examples/wayland/xp-luna-columns.json` |
+| `ricebowl/de/session.py` | 573 | `profile.defaults` | `FIRST_LOGIN_RECIPE = "xp-luna-columns"` (first-login default; unchanged per roadmap M10/O-M6) |
+| `ricebowl/de/settings.py` | 431 | `profile.registry` | `RICE_NAMES` display-name entry `"xp-luna-columns": "XP Luna"` |
+| `ricebowl/de/settings.py` | 481 | `profile.defaults` | `save_next_login` transition from first-login default `"xp-luna-columns"` when explicitly choosing `"classic"` |
+| `ricebowl/de/settings.py` | 482 | `profile.defaults` | `save_next_login` second step (`expected_active="xp-luna-columns"`) |
+| `ricebowl/de/settings.py` | 490 | `profile.defaults` | `recipes_default_luna` returns `"xp-luna-columns"` for native non-nested first login |
+| `ricebowl/de/window_chrome.py` | 68 | `window_chrome.luna` | Constant `LUNA_RECIPE_ID = "xp-luna-columns"` (used at `window_chrome.py:141`) |
 
 ## 5. Embedded Rust `#[cfg(test)]` Fixtures
 
@@ -277,7 +277,7 @@ Total rows: **155** across 27 files (one row per literal match so total literal 
 | File | Line | Role | Context |
 | --- | ---: | --- | --- |
 | `../ROADMAP.md` | 111 | `docs` | `\| XP-only behaviour \| about **200 places** compare the recipe id with '"xp-luna-columns"':` |
-| `../ROADMAP.md` | 112 | `docs` | `\| Session \| 'macrice/de/session.py', 'session_services.py', 'supervisor_wait.py' \| Starts ` |
+| `../ROADMAP.md` | 112 | `docs` | `\| Session \| 'ricebowl/de/session.py', 'session_services.py', 'supervisor_wait.py' \| Starts ` |
 | `../ROADMAP.md` | 169 | `docs` | `'"xp-luna-columns"' comparison (Rust and Python), grouped into named behaviours, for` |
 | `../ROADMAP.md` | 190 | `docs` | `**M1-2 Replace the id checks.** Replace every 'recipe.id == "xp-luna-columns"' with` |
 | `../ROADMAP.md` | 193 | `docs` | `'"xp-luna-columns"' appears outside the profile mapping, fixtures and docs. *Done when*` |

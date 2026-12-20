@@ -23,20 +23,20 @@ tests; no external security review and no physical-laptop verification.
 
 A `.ricepack` is a ZIP of fixed, named entries: `ricepack.json`, `recipe.json`
 and optionally one wallpaper PNG, up to three 48x48 icon PNGs and one TrueType
-font (`macrice/de/pack.py`, `assets.py`, `style_assets.py`). Recipes are data
-(`macrice/de/recipes.py`), never plugins.
+font (`ricebowl/de/pack.py`, `assets.py`, `style_assets.py`). Recipes are data
+(`ricebowl/de/recipes.py`), never plugins.
 
 * **No scripts, no code, no commands.** There is no entry type for a script,
   shell fragment, plugin, URL or executable path. Recipe actions come from
   closed vocabularies; a rice never supplies a command line. The labwc
   keybindings the Luna session writes use fixed strings from
-  `macrice/de/luna_hotkeys.py` (the user can rebind keys, never choose a
+  `ricebowl/de/luna_hotkeys.py` (the user can rebind keys, never choose a
   command), and RicePlate answers only a fixed list of private IPC requests.
   Importing a pack does not run anything from it.
 * **Helper programs are data, validated twice.** The terminal, launcher and
   opener the session starts come from one table
-  (`macrice/de/resources/helpers.json`) plus an optional user file
-  `~/.config/ricebowl/helpers.json` (`macrice/de/helpers.py`, and the same
+  (`ricebowl/de/resources/helpers.json`) plus an optional user file
+  `~/.config/ricebowl/helpers.json` (`ricebowl/de/helpers.py`, and the same
   rules in Rust, `components/riceplate-wayland/src/helpers.rs`, tested against
   one shared fixture). The user file is the only place a command line can
   come from besides the built-in table; a rice or pack still cannot supply
@@ -70,7 +70,7 @@ font (`macrice/de/pack.py`, `assets.py`, `style_assets.py`). Recipes are data
   and must then be a regular file, owned by the current user, within the size
   limit, with a private-store copy at mode 0600 in a 0700 directory whose hash
   is re-verified on every read.
-* **`trusted_source` rule** (`macrice/de/trusted_source.py`). A user-chosen
+* **`trusted_source` rule** (`ricebowl/de/trusted_source.py`). A user-chosen
   import source is refused when it is world-writable, and when it is
   group-writable unless the group is the user's own private group (Mint and
   Ubuntu save downloads as 0664 in such a group, so that case is accepted).

@@ -3,7 +3,7 @@
 **Experimental, opt-in preview — not a finished 1.0 desktop.** The native
 Wayland environment uses upstream **labwc** for window management and
 **RicePlate (Rust)** for the panel, launchers and desktop surfaces. Your
-[existing XFCE/X11 desktop](X11.md) remains the supported default.
+existing desktop session stays the default; RiceBowl is an extra login choice.
 
 ## What already works in source and headless CI
 
@@ -26,8 +26,8 @@ XWayland interaction tests. They have not all been signed off on a real laptop.
 
 ## Inspect before switching
 
-Install the regular RiceBowl application first using the [X11 instructions](X11.md#install-on-linux-mint-xfce-or-compatible-xfcex11), or use the standalone
-Wayland preview package described in the [complete installation guide](WAYLAND_SESSION.md).
+Install the Wayland packages described in the [complete installation guide](WAYLAND_SESSION.md),
+or run the checks below straight from a checkout with `python3 -m ricebowl`.
 
 From your existing desktop, check the environment **without changing it**:
 
@@ -110,8 +110,8 @@ default cursor.
 
 For a separate **Wayland login-session choice**, follow the
 [reviewed Debian/Ubuntu/Mint installation procedure](WAYLAND_SESSION.md#build-and-opt-in-debianubuntumint).
-It is not created by ordinary `bash install.sh`. Keep XFCE selectable at the
-login screen; never remove the only working desktop for a preview.
+Keep another desktop session selectable at the login screen; never remove
+the only working desktop for a preview.
 
 ## Rice Creator
 
@@ -270,4 +270,4 @@ in a full Wayland login, without touching your XFCE notification preferences.
 **Real hardware or network settings can change state when you deliberately use
 controls inside a preview.** Only the inspection commands above are read-only.
 
-[**Back to project overview**](README.md) · [**XFCE/X11 instead?**](X11.md)
+[**Back to project overview**](README.md)

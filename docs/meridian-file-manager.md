@@ -1,13 +1,13 @@
 # Meridian File Manager Integration (M8-2)
 
 Meridian uses the existing **RiceField** file manager through RiceBowl's validated
-session-private `RiceProfile v1` handoff (`macrice/de/riceprofile.py`), without
+session-private `RiceProfile v1` handoff (`ricebowl/de/riceprofile.py`), without
 writing a second file manager or modifying persistent user preferences.
 
 ## What works today
 
-- `macrice/de/taskotto.py` maps `meridian-day` and `meridian-night` to the
-  `macos` base theme family, and `macrice/de/riceprofile.py` renders a validated
+- `ricebowl/de/taskotto.py` maps `meridian-day` and `meridian-night` to the
+  `macos` base theme family, and `ricebowl/de/riceprofile.py` renders a validated
   `ricefield.riceprofile.toml` with `base_theme = "macos"`.
 - RiceField's built-in `macos` theme provides the Finder-style sidebar layout
   (Favorites, Locations, Volumes) and top toolbar.

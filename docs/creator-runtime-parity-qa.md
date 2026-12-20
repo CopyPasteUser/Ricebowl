@@ -2,7 +2,7 @@
 
 This document tracks **implemented** capabilities, not assumed screenshot fidelity.
 The companion read-only inventory is `ricebowl de creator-parity --recipe RECIPE --json`
-(or `python3 -m macrice.de.creator_runtime_parity RECIPE`) and uses the **same
+(or `python3 -m ricebowl.de.creator_runtime_parity RECIPE`) and uses the **same
 validated semantic manifest** as Creator review and staging.
 No new recipe schema, renderer, dynamic script runner or background daemon is added.
 
