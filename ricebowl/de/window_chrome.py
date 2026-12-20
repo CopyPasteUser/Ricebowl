@@ -994,3 +994,62 @@ def private_meridian_theme_installed(config: Path, *, dark: bool = False) -> boo
     theme_name = MERIDIAN_DARK_THEME_NAME if dark else MERIDIAN_THEME_NAME
     target = private_data_dir(config) / "themes" / theme_name / "openbox-3"
     return all((target / name).is_file() for name in LUNA_THEME_FILES)
+
+
+PHANTOM_THEME_NAME = "RiceBowl-Phantom"
+_PHANTOM_XBMS: dict[str, str] = {
+    "close.xbm": (
+        "#define close_width 12\n#define close_height 12\n"
+        "static unsigned char close_bits[] = {\n"
+        "  0x06,0x06, 0x0f,0x0f, 0x9e,0x07, 0xfc,0x03, 0xf8,0x01, 0xf0,0x00,\n"
+        "  0xf0,0x00, 0xf8,0x01, 0xfc,0x03, 0x9e,0x07, 0x0f,0x0f, 0x06,0x06\n};\n"
+    ),
+    "max.xbm": (
+        "#define max_width 12\n#define max_height 12\n"
+        "static unsigned char max_bits[] = {\n"
+        "  0xfe,0x07, 0xfe,0x07, 0xfe,0x07, 0x06,0x06, 0x06,0x06, 0x06,0x06,\n"
+        "  0x06,0x06, 0x06,0x06, 0x06,0x06, 0xfe,0x07, 0xfe,0x07, 0x00,0x00\n};\n"
+    ),
+    "max_toggled.xbm": (
+        "#define max_toggled_width 12\n#define max_toggled_height 12\n"
+        "static unsigned char max_toggled_bits[] = {\n"
+        "  0xf8,0x07, 0xf8,0x07, 0x08,0x04, 0xfe,0x04, 0xfe,0x04, 0x86,0x07,\n"
+        "  0x86,0x00, 0x86,0x00, 0x86,0x00, 0xfe,0x00, 0xfe,0x00, 0x00,0x00\n};\n"
+    ),
+    "iconify.xbm": (
+        "#define iconify_width 12\n#define iconify_height 12\n"
+        "static unsigned char iconify_bits[] = {\n"
+        "  0x00,0x00, 0x00,0x00, 0x00,0x00, 0x00,0x00, 0x00,0x00, 0x00,0x00,\n"
+        "  0x00,0x00, 0x00,0x00, 0xfe,0x07, 0xfe,0x07, 0xfe,0x07, 0x00,0x00\n};\n"
+    ),
+}
+
+
+def install_private_phantom_theme(config: Path) -> Path:
+    """Install the Noir-Comic Phantom labwc theme and crisp 12x12 XBM buttons privately."""
+    share = private_data_dir(config)
+    target = share / "themes" / PHANTOM_THEME_NAME / "openbox-3"
+    for directory in (share, share / "themes", target.parent, target):
+        try:
+            directory.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+        info = os.lstat(directory)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+            raise OSError(f"Unsafe private Phantom theme directory: {directory}")
+    files = {"themerc": phantom_themerc(), **_PHANTOM_XBMS}
+    for name, content in files.items():
+        temporary = target / f".{name}.tmp"
+        temporary.unlink(missing_ok=True)
+        with os.fdopen(
+            os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600),
+            "w", encoding="utf-8",
+        ) as writer:
+            writer.write(content)
+        os.replace(temporary, target / name)
+    return target
+
+
+def private_phantom_theme_installed(config: Path) -> bool:
+    target = private_data_dir(config) / "themes" / PHANTOM_THEME_NAME / "openbox-3"
+    return all((target / name).is_file() for name in ("themerc", *_PHANTOM_XBMS))

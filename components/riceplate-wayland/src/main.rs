@@ -4206,10 +4206,16 @@ impl RicePlate {
         self.recipe.has(Feature::DesktopXpIcons)
             || self.recipe.has(Feature::MeridianDesktop)
             || self.recipe.has(Feature::Win10Taskbar)
+            || self.recipe.has(Feature::PhantomDesktop)
     }
 
     fn desktop_usable_size(&self, size: (u32, u32)) -> (u32, u32) {
-        if self.recipe.has(Feature::MeridianDock)
+        if self.recipe.has(Feature::PhantomDock) {
+            let tb_h = self
+                .phantom_taskbar_bar_index()
+                .map_or(58, |i| self.extra_bars[i].spec.height.saturating_add(4));
+            (size.0, size.1.saturating_sub(tb_h))
+        } else if self.recipe.has(Feature::MeridianDock)
             && self.dock_prefs.position == meridian_dock::DockPosition::Bottom
             && !self.dock_prefs.auto_hide
         {
@@ -12872,7 +12878,7 @@ impl RicePlate {
         pointer: (f64, f64),
         qh: &QueueHandle<Self>,
     ) {
-        if desktop_art::set(&self.recipe).is_some() {
+        if desktop_art::set(&self.recipe).is_some() || self.recipe.has(Feature::PhantomDesktop) {
             let output = self
                 .desktop_canvases
                 .get(canvas)
@@ -26105,6 +26111,24 @@ fn paint_icon(
             }
             _ => {}
         }
+    } else if style.has(Feature::PhantomDesktop) && custom.is_none() {
+        let icon_name = match icon.action.as_str() {
+            "documents" | "files" => "files",
+            "computer" => "computer",
+            "internet" => "web-browser",
+            "terminal" => "terminal",
+            "trash" => {
+                if trash_has_items() {
+                    "user-trash-full"
+                } else {
+                    "user-trash"
+                }
+            }
+            "home" => "user-home",
+            _ => "applications",
+        };
+        let loaded = app_icons::task_icon(icon_name);
+        app_icons::blit_sized(canvas, width, (28, 6), 48, &loaded);
     } else if matches!(
         icon.action.as_str(),
         "computer" | "documents" | "network" | "internet"
@@ -26212,6 +26236,7 @@ fn paint_icon(
     }
     if custom.is_none()
         && !native_bin
+        && !style.has(Feature::PhantomDesktop)
         && !matches!(
             icon.action.as_str(),
             "computer"

@@ -260,6 +260,9 @@ def _custom_labwc_config(recipe: object | None, runtime: str,
             from . import ten_chrome
             ten_chrome.install_or_warn(directory)
             _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe))
+        elif window_chrome.uses_phantom_theme(recipe):
+            _install_phantom_theme(directory)
+            _atomic_labwc_text(rc, window_chrome.labwc_rc(base_rc, recipe))
         if native_luna_hotkeys and recipe is not None and recipe.has_feature("hotkeys.luna"):
             from . import luna_hotkeys
             _atomic_labwc_text(rc, luna_hotkeys.render(rc.read_text(encoding="utf-8"), True,
@@ -294,6 +297,16 @@ def _install_meridian_themes(directory: Path) -> None:
         except OSError as error:
             print(f"RiceBowl: Meridian window buttons unavailable, using labwc glyphs: {error}",
                   file=sys.stderr)
+
+
+def _install_phantom_theme(directory: Path) -> None:
+    """Write the Noir-Comic Phantom labwc theme and XBM buttons privately."""
+    from . import window_chrome
+    try:
+        window_chrome.install_private_phantom_theme(directory)
+    except OSError as error:
+        print(f"RiceBowl: Phantom window buttons unavailable, using labwc glyphs: {error}",
+              file=sys.stderr)
 
 
 def _cleanup_labwc_config(env: Mapping[str, str]) -> None:
@@ -1303,6 +1316,9 @@ class _LiveSwitch:
             if window_chrome.uses_win10_theme(recipe):
                 from . import ten_chrome
                 ten_chrome.install_or_warn(self.menu.parent)
+            if (window_chrome.uses_phantom_theme(recipe)
+                    and not window_chrome.private_phantom_theme_installed(self.menu.parent)):
+                _install_phantom_theme(self.menu.parent)
             old_digest = self.active_digest
             if self.profile:
                 # The live supervisor also rewrites these files on a rice switch;

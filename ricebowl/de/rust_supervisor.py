@@ -273,6 +273,8 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
         if window_chrome.uses_win10_theme(recipe):
             from . import ten_chrome
             ten_chrome.install_or_warn(cfg_dir)
+        if window_chrome.uses_phantom_theme(recipe) and not window_chrome.private_phantom_theme_installed(cfg_dir):
+            session._install_phantom_theme(cfg_dir)
 
         profile = (
             riceprofile.ProfileSession.from_environment(env)

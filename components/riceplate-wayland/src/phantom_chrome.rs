@@ -977,11 +977,60 @@ pub fn paint_taskbar(
         crate::power::PowerStatus::Unknown => 0.0,
     };
     let my = hf * 0.5 - 8.0;
-    let labels = [("V", vol_frac), ("W", wifi_frac), ("B", bat_frac)];
-    for (idx, (glyph, frac)) in labels.iter().enumerate() {
-        let mx = tray_x + 16.0 + idx as f32 * 86.0;
-        crate::draw_rice_text(canvas, width, height, mx as u32, (my + 2.0) as u32, glyph, WHITE, style);
-        draw_tapered_meter(canvas, (width, height), (mx + 14.0, my, 58.0, 16.0), *frac, WHITE);
+    let bar_items = [
+        (0usize, vol_frac),
+        (1usize, wifi_frac),
+        (2usize, bat_frac),
+    ];
+    for (idx, frac) in bar_items {
+        let gx = tray_x + 14.0 + idx as f32 * 88.0;
+        let gy = my + 1.0;
+        match idx {
+            0 => {
+                // Crisp vector speaker cone + wave bar (or mute X).
+                raster::fill_rect(canvas, width, height, gx as u32, (gy + 4.0) as u32, 4, 6, WHITE);
+                fill_poly(
+                    canvas,
+                    width,
+                    height,
+                    &[(gx + 3.0, gy + 4.0), (gx + 9.0, gy), (gx + 9.0, gy + 14.0), (gx + 3.0, gy + 10.0)],
+                    WHITE,
+                );
+                if frac > 0.01 {
+                    raster::fill_rect(canvas, width, height, (gx + 11.0) as u32, (gy + 3.0) as u32, 2, 8, WHITE);
+                } else {
+                    fill_poly(
+                        canvas,
+                        width,
+                        height,
+                        &[(gx + 10.0, gy + 3.0), (gx + 14.0, gy + 11.0), (gx + 12.0, gy + 11.0), (gx + 9.0, gy + 3.0)],
+                        INK,
+                    );
+                }
+            }
+            1 => {
+                // 3 ascending Wi-Fi signal bars.
+                for b in 0..3u32 {
+                    let bh = 5 + b * 4;
+                    let col = if frac > 0.5 { WHITE } else { 0xff5a_0a12 };
+                    raster::fill_rect(canvas, width, height, gx as u32 + b * 4, (gy + 14.0) as u32 - bh, 3, bh, col);
+                }
+            }
+            _ => {
+                // Crisp vector battery outline + terminal nib.
+                raster::fill_rect(canvas, width, height, gx as u32, (gy + 2.0) as u32, 12, 10, WHITE);
+                raster::fill_rect(canvas, width, height, gx as u32 + 2, (gy + 4.0) as u32, 8, 6, INK);
+                let fill_w = (8.0 * frac).round().max(1.0) as u32;
+                let fill_col = if matches!(power, crate::power::PowerStatus::Battery { charging: true, .. }) {
+                    CRIMSON_HI
+                } else {
+                    WHITE
+                };
+                raster::fill_rect(canvas, width, height, gx as u32 + 2, (gy + 4.0) as u32, fill_w, 6, fill_col);
+                raster::fill_rect(canvas, width, height, gx as u32 + 12, (gy + 5.0) as u32, 2, 4, WHITE);
+            }
+        }
+        draw_tapered_meter(canvas, (width, height), (gx + 18.0, my, 54.0, 16.0), frac, WHITE);
     }
 }
 

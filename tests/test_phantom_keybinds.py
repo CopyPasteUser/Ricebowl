@@ -33,3 +33,10 @@ def test_phantom_ricefetch_and_prompt():
     out = ricefetch.render("phantom", color=False)
     assert "Phantom" in out
     assert "PHANTOM" in terminal_skins.prompt_snippet("phantom")
+
+
+def test_install_private_phantom_theme(tmp_path):
+    target = window_chrome.install_private_phantom_theme(tmp_path)
+    assert window_chrome.private_phantom_theme_installed(tmp_path)
+    for name in ("themerc", "close.xbm", "max.xbm", "max_toggled.xbm", "iconify.xbm"):
+        assert (target / name).is_file()

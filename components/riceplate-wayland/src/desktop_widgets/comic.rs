@@ -239,6 +239,23 @@ pub(super) fn media(canvas: &mut [u8], size: (u32, u32), state: &MediaState, sty
         state,
         MediaState::Active(now) if now.status == crate::media_keys::Playback::Playing
     );
+    // 5 crisp equalizer bars on the top-right (Mockup #7).
+    let bar_heights: [f32; 5] = if playing {
+        [10.0, 20.0, 14.0, 22.0, 12.0]
+    } else {
+        [4.0, 6.0, 5.0, 7.0, 4.0]
+    };
+    let eq_x = size.0.saturating_sub(48) as f32;
+    let eq_base = 34.0f32;
+    let mut eq_p = pix(canvas, size);
+    for (i, bh) in bar_heights.iter().enumerate() {
+        let bx = eq_x + i as f32 * 6.5;
+        let col = if playing { CRIMSON } else { TRACK };
+        eq_p.round_rect((bx, eq_base - bh, 4.5, *bh), 0.0, col);
+        if playing {
+            eq_p.round_rect((bx, eq_base - bh, 4.5, 2.5), 0.0, WHITE);
+        }
+    }
     let ink = if on { WHITE } else { TRACK };
     let mut p = pix(canvas, size);
     for (button, cx) in MEDIA_BUTTONS {
