@@ -1966,7 +1966,12 @@ def wallpaper_path(recipe: PanelRecipe, *, scheme: str | None = None) -> Path:
                 raise RecipeError("Private wallpaper asset is missing or unsafe") from exc
     if name not in WALLPAPERS:
         raise RecipeError("Unknown bundled wallpaper")
-    return Path(__file__).resolve().parents[2] / "assets" / "wallpapers" / f"{name}.jpg"
+    wall_dir = Path(__file__).resolve().parents[2] / "assets" / "wallpapers"
+    for ext in (".jpg", ".png", ".webp", ".jpeg"):
+        candidate = wall_dir / f"{name}{ext}"
+        if candidate.is_file():
+            return candidate
+    return wall_dir / f"{name}.jpg"
 
 
 def labwc_menu(recipe: PanelRecipe, *, nested: bool = False) -> str:

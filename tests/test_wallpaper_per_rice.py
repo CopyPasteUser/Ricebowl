@@ -90,3 +90,25 @@ def test_a_live_switch_restyles_the_private_notification_file_only(config, tmp_p
         rust_supervisor._restyle_notifications(
             recipes.load("meridian"), {**env, "RICEBOWL_DE_MAKO_CONFIG": str(link)})
         assert "Windows 10 toasts" in target.read_text()
+
+
+def test_phantom_and_bundled_wallpapers_resolve_non_jpg_files(config):
+    recipe = recipes.load("phantom")
+    resolved = recipes.wallpaper_path(recipe)
+    assert resolved.name == "phantom-crimson.png"
+    assert resolved.is_file()
+    wp, mode = wallpaper_prefs.for_recipe(recipe)
+    assert wp == resolved
+    assert wp.is_file()
+    assert mode == "fill"
+
+    for name in recipes.WALLPAPERS:
+        wall_dir = wallpaper_prefs.BUNDLED_DIR
+        if any((wall_dir / f"{name}{ext}").is_file()
+               for ext in (".jpg", ".png", ".webp", ".jpeg")):
+            candidate = recipes.wallpaper_path(
+                recipes.load("classic").__class__(
+                    **{**recipes.load("classic").__dict__, "wallpaper": name, "theme": None}
+                )
+            )
+            assert candidate.is_file(), f"Bundled wallpaper {name} did not resolve to a file"
