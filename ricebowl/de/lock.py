@@ -328,6 +328,8 @@ def native_lock_argv(
             recipe_id = "xp-luna"
         elif window_chrome.session_shows_meridian(env):
             recipe_id = "meridian"
+        elif window_chrome.session_shows_phantom(env):
+            recipe_id = "phantom"
         elif window_chrome.session_shows_win10(env):
             recipe_id = "win10"
         else:
@@ -335,9 +337,9 @@ def native_lock_argv(
     except Exception:
         recipe_id = "neutral"
     argv = [native_bin, "--lock", "--recipe", recipe_id]
-    if recipe_id == "meridian":
+    if recipe_id in ("meridian", "phantom"):
         try:
-            recipe = recipes.load("meridian")
+            recipe = recipes.load(recipe_id)
             wp, _mode = wallpaper_prefs.for_recipe(recipe, env)
             if wp.is_file():
                 argv.extend(["--wallpaper", str(wp)])

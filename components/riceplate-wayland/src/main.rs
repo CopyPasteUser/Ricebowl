@@ -80,6 +80,7 @@ mod meridian_desktop_icons;
 mod meridian_dock;
 mod meridian_glyphs;
 mod meridian_lock;
+mod phantom_lock;
 mod meridian_menubar;
 mod meridian_notif_center;
 mod meridian_spotlight;
@@ -23830,6 +23831,25 @@ fn paint_menu_state(
                 }
             }
         }
+    } else if style
+        .composition
+        .as_ref()
+        .is_some_and(|c| c.widget_style == recipe::WidgetStyle::Comic)
+    {
+        fill_rect(canvas, width, height, 0, 0, width, 38, 0xff0a_0a0c);
+        fill_rect(canvas, width, height, 0, 36, width, 2, 0xffd9_0416);
+        for offset in [0u32, 18, 36] {
+            for y in 0..36u32 {
+                let x = offset + (36 - y) / 3;
+                if x < width {
+                    fill_rect(canvas, width, height, x, y, 7.min(width - x), 1, 0xffd9_0416);
+                }
+            }
+        }
+        fill_rect(canvas, width, height, 0, 0, width, 1, 0xffff_ffff);
+        fill_rect(canvas, width, height, 0, height - 1, width, 1, 0xffff_ffff);
+        fill_rect(canvas, width, height, 0, 0, 1, height, 0xffff_ffff);
+        fill_rect(canvas, width, height, width - 1, 0, 1, height, 0xffff_ffff);
     } else {
         fill_rect(canvas, width, height, 0, 0, width, 38, header);
     }

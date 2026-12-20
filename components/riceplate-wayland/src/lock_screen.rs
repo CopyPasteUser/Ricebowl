@@ -274,7 +274,9 @@ impl LockApp {
                 || surf.bg_cache.len() != (w * h * 4) as usize
                 || surf.bg_sign_in != self.sign_in
             {
-                if !self.pictures.contains_key(&(w, h)) && self.recipe == LockRecipe::Meridian {
+                if !self.pictures.contains_key(&(w, h))
+                    && matches!(self.recipe, LockRecipe::Meridian | LockRecipe::Phantom)
+                {
                     if let Some(path) = self.wallpaper_path.as_deref() {
                         let loaded = crate::wallpaper_layer::load_scaled_bgra(
                             path,
@@ -291,7 +293,10 @@ impl LockApp {
                     Some(picture) => picture.clone(),
                     None => render_background(self.recipe, w, h, self.wallpaper_path.as_deref()),
                 };
-                if picture_opt.is_some() && (self.sign_in || self.recipe == LockRecipe::Meridian) {
+                if picture_opt.is_some()
+                    && (self.sign_in
+                        || matches!(self.recipe, LockRecipe::Meridian | LockRecipe::Phantom))
+                {
                     // Meridian always shows the wallpaper blurred, like macOS.
                     crate::win10_lock::soften(&mut surf.bg_cache, w, h);
                 }
@@ -314,7 +319,7 @@ impl LockApp {
             canvas.copy_from_slice(&surf.bg_cache);
             if matches!(
                 self.recipe,
-                LockRecipe::Win10 | LockRecipe::XpLuna | LockRecipe::Meridian
+                LockRecipe::Win10 | LockRecipe::XpLuna | LockRecipe::Meridian | LockRecipe::Phantom
             ) {
                 let page = crate::win10_lock::Page {
                     size: (w, h),
@@ -329,6 +334,8 @@ impl LockApp {
                     crate::luna_lock::paint(canvas, &page, self.reader, now, &self.style);
                 } else if self.recipe == LockRecipe::Meridian {
                     crate::meridian_lock::paint(canvas, &page, self.reader, now, &self.style);
+                } else if self.recipe == LockRecipe::Phantom {
+                    crate::phantom_lock::paint(canvas, &page, now, &self.style);
                 } else if self.sign_in {
                     crate::win10_lock::paint_sign_in(canvas, &page, &self.style);
                 } else {

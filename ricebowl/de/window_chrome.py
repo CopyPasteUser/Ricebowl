@@ -722,6 +722,17 @@ def session_shows_meridian(env: Mapping[str, str]) -> bool:
     return _session_rc_theme_name(env) in (MERIDIAN_THEME_NAME, MERIDIAN_DARK_THEME_NAME)
 
 
+def session_shows_phantom(env: Mapping[str, str]) -> bool:
+    """True when the running rice is Phantom."""
+    try:
+        from . import wallpaper_prefs
+        if wallpaper_prefs.running_rice() == "phantom":
+            return True
+    except Exception:
+        pass
+    return env.get("RICEBOWL_DE_RECIPE") == "phantom"
+
+
 def private_data_dir(config: Path) -> Path:
     """Session-only XDG data dir inside the marked private labwc config."""
     return config / "share"

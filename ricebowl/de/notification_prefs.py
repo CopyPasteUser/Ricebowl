@@ -176,12 +176,23 @@ WIN10_TOAST_DARK = (
 )
 
 
+PHANTOM_TOAST = (
+    ("background-color", "#0a0a0cff"), ("text-color", "#ffffffff"),
+    ("border-color", "#d90416ff"), ("border-size", "3"), ("border-radius", "0"),
+    ("padding", "12"), ("margin", "14"), ("width", "340"), ("anchor", "top-right"),
+    ("format", r"<b>%s</b>\n%b"), ("layer", "top"), ("default-timeout", "5000"),
+    ("icons", "1"), ("icon-location", "left"), ("max-icon-size", "32"),
+    ("on-button-left", "dismiss"),
+)
+
+
 def for_recipe(recipe: PanelRecipe, env: Mapping[str, str],
                which: Callable[[str], str | None]) -> str:
     """Complete Mako config of ``recipe`` for this session, the plain style included."""
     from . import meridian_appearance, rice_sounds, session, ten_settings, window_chrome
     luna = window_chrome.uses_luna_theme(recipe)
     meridian = window_chrome.uses_meridian_theme(recipe)
+    phantom = window_chrome.uses_phantom_theme(recipe)
     full = env.get("RICEBOWL_DE_NESTED") == "0"
     try:
         values = load_optional() if full else None
@@ -190,12 +201,12 @@ def for_recipe(recipe: PanelRecipe, env: Mapping[str, str],
         print(f"RiceBowl: ignoring RicePop preferences: {exc}", file=sys.stderr)
         values = None
     rendered = render_session(
-        values, luna=luna, meridian=meridian,
+        values, luna=luna, meridian=meridian, phantom=phantom,
         meridian_dark=meridian and meridian_appearance.prefers_dark(recipe, env),
         win10_dark=(bool(ten_settings.load_win10_prefs(env).get("dark_mode", True))
                     if window_chrome.uses_win10_theme(recipe) else None),
         on_notify=(rice_sounds.mako_on_notify(
-            "luna" if luna else "meridian" if meridian
+            "luna" if luna else "meridian" if meridian else "phantom" if phantom
             else "win10" if window_chrome.uses_win10_theme(recipe) else None, which)
             if full else None))
     return rendered or (session.resources() / "mako.conf").read_text(encoding="utf-8")
@@ -225,6 +236,7 @@ def _on_notify_line(on_notify: str) -> str:
 def render_session(values: Mapping | None, *, luna: bool,
                    meridian: bool = False, meridian_dark: bool = False,
                    win10_dark: bool | None = None,
+                   phantom: bool = False,
                    on_notify: str | None = None) -> str | None:
     """The Mako config for one login, or ``None`` for the shipped default.
 
@@ -234,10 +246,13 @@ def render_session(values: Mapping | None, *, luna: bool,
     so it can hide every popup. Non-Luna/non-Meridian output is byte-identical
     to :func:`render` (or the shipped file).
     """
-    if not luna and not meridian and win10_dark is None:
+    if not luna and not meridian and not phantom and win10_dark is None:
         return None if values is None else render(values)
     if not luna:
-        if meridian:
+        if phantom:
+            lines = [_HEADER, "# Phantom Noir-Comic banners (session-only)\n"]
+            style = PHANTOM_TOAST
+        elif meridian:
             lines = [_HEADER, "# Meridian notification banners (session-only)\n"]
             style = (*(MERIDIAN_BANNER_DARK if meridian_dark else MERIDIAN_BANNER_LIGHT),
                      *MERIDIAN_BANNER_COMMON)

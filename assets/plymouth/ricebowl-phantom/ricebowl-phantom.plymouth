@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=RiceBowl Phantom
+Description=Original Noir-Comic crimson star boot splash for RiceBowl Phantom
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/ricebowl-phantom
+ScriptFile=/usr/share/plymouth/themes/ricebowl-phantom/ricebowl-phantom.script
