@@ -873,7 +873,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         recipe.native_art = Some(style_art::load(selection, recipe.font_scale)?);
     }
     let (initial_portal_scheme, initial_auto_deadline, initial_needs_portal) =
-        if let Some(theme) = recipe.theme.as_ref() {
+        if recipe.has(Feature::Win10Taskbar) {
+            let resolved = if win10_prefs.dark_mode {
+                recipe::ColorScheme::Dark
+            } else {
+                recipe::ColorScheme::Light
+            };
+            recipe.apply_color_scheme(resolved, Some(win10_prefs.accent_argb()));
+            (None, None, false)
+        } else if let Some(theme) = recipe.theme.as_ref() {
             let override_prefs = color_scheme::load_override();
             let needs_portal = color_scheme::needs_portal(theme.mode, &override_prefs);
             let portal = if needs_portal {
@@ -2436,8 +2444,22 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
                 let repinned = pins != app.win10_pins;
                 app.win10_pins = pins;
-                if win10_taskbar::sync_controls(&mut app.recipe, &prefs) || repinned {
+                let scheme = if prefs.dark_mode {
+                    recipe::ColorScheme::Dark
+                } else {
+                    recipe::ColorScheme::Light
+                };
+                let scheme_changed = app
+                    .recipe
+                    .apply_color_scheme(scheme, Some(prefs.accent_argb()));
+                if win10_taskbar::sync_controls(&mut app.recipe, &prefs)
+                    || repinned
+                    || scheme_changed
+                {
                     app.request_redraw(&qh);
+                }
+                if scheme_changed {
+                    app.redraw_widgets();
                 }
                 app.redraw_notif_drawer();
             }
@@ -10698,6 +10720,9 @@ impl RicePlate {
         portal: Option<recipe::ColorScheme>,
         qh: &QueueHandle<Self>,
     ) {
+        if self.recipe.has(Feature::Win10Taskbar) {
+            return;
+        }
         self.portal_scheme = portal;
         let Some(mode) = self.recipe.theme.as_ref().map(|theme| theme.mode) else {
             return;
