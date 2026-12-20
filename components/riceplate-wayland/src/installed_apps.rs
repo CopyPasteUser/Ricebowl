@@ -300,6 +300,15 @@ fn scan_roots(roots: &[PathBuf], current_desktop: &str, locale: &str) -> Vec<App
             .cmp(&b.name.to_lowercase())
             .then(a.action.cmp(&b.action))
     });
+    let mut seen_screenshots = HashSet::new();
+    apps.retain(|app| {
+        if let Some(args) = parse_launch_spec(&app.path)
+            .and_then(|spec| native_screenshot_args(&spec.exec_argv))
+        {
+            return seen_screenshots.insert(args);
+        }
+        true
+    });
     apps.truncate(MAX_APPS);
     apps
 }
@@ -1511,6 +1520,27 @@ mod tests {
         );
         assert_eq!(native_screenshot_args(&argv(&["foot"])), None);
         assert_eq!(native_screenshot_args(&[]), None);
+    }
+
+    #[test]
+    fn deduplicates_native_screenshot_wrappers() {
+        let base = std::env::temp_dir().join(format!("rb-shot-dedup-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let apps_dir = base.join("applications");
+        fs::create_dir_all(&apps_dir).unwrap();
+        fs::write(
+            apps_dir.join("org.gnome.Screenshot.desktop"),
+            "[Desktop Entry]\nType=Application\nName=Screenshot\nExec=gnome-screenshot --interactive\n",
+        )
+        .unwrap();
+        fs::write(
+            apps_dir.join("xfce4-screenshooter.desktop"),
+            "[Desktop Entry]\nType=Application\nName=Screenshot\nExec=xfce4-screenshooter\n",
+        )
+        .unwrap();
+        let apps = scan_roots(&[base.clone()], "", "C");
+        assert_eq!(apps.len(), 1);
+        fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

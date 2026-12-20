@@ -59,11 +59,11 @@ fn bubble(cx: f32, cy: f32) -> Vec<Shape> {
 }
 
 pub(crate) fn battery(cx: f32, cy: f32, power: &PowerStatus) -> Layers {
-    // While charging, the plug sits left of the body with a clear gap, so the
+    // While charging, the lightning bolt sits left of the body with a clear gap, so the
     // whole glyph moves right to stay centred and never touches the outline.
     let charging = matches!(power, PowerStatus::Battery { charging: true, .. });
-    let cx = if charging { cx + 2.5 } else { cx };
-    let (x, y) = (cx - 9.0, cy - 4.5);
+    let cx = if charging { cx + 3.0 } else { cx };
+    let (x, _y) = (cx - 9.0, cy - 4.5);
     let mut layers = Layers {
         ink: vec![
             Shape::RRectLine {
@@ -91,19 +91,16 @@ pub(crate) fn battery(cx: f32, cy: f32, power: &PowerStatus) -> Layers {
                 });
             }
             if *charging {
-                // Plug beside the battery, so it stays visible at 100 %.
-                layers.ink.push(Shape::RRect {
-                    c: (x - 3.4, y + 6.4),
-                    half: (1.6, 2.0),
-                    r: 0.4,
-                });
-                for dx in [-4.2, -2.6] {
-                    layers.ink.push(Shape::Seg {
-                        a: (x + dx, y + 2.4),
-                        b: (x + dx, y + 4.4),
-                        w: 0.9,
-                    });
-                }
+                // Crisp lightning bolt to the left of the battery with a clear gap.
+                let bx = x - 4.4;
+                layers.ink.push(Shape::Poly(vec![
+                    (bx + 1.4, cy - 5.2),
+                    (bx - 2.2, cy + 0.4),
+                    (bx + 0.1, cy + 0.4),
+                    (bx - 1.2, cy + 5.2),
+                    (bx + 2.4, cy - 0.6),
+                    (bx + 0.1, cy - 0.6),
+                ]));
             }
         }
         PowerStatus::NotPresent | PowerStatus::Unknown => {
@@ -508,6 +505,48 @@ mod tests {
             Widget::Notifications,
         ] {
             assert!(!layers(widget).unwrap().ink.is_empty(), "{widget:?}");
+        }
+    }
+
+    #[test]
+    fn charging_battery_bolt_stays_clear_of_body_and_fill_stays_inside() {
+        let base_cx = 14.0_f32;
+        let x = base_cx + 3.0 - 9.0;
+        for percent in [0, 50, 100] {
+            let layers = battery(
+                base_cx,
+                20.0,
+                &PowerStatus::Battery {
+                    percent,
+                    charging: true,
+                },
+            );
+            let mut saw_bolt = false;
+            for shape in &layers.ink {
+                match shape {
+                    Shape::Poly(verts) => {
+                        saw_bolt = true;
+                        for &(vx, _vy) in verts {
+                            assert!(
+                                vx <= x - 1.5,
+                                "bolt vertex {vx} too close to battery left edge {x}"
+                            );
+                        }
+                    }
+                    Shape::RRect { c, half, .. } if half.1 > 2.1 => {
+                        let left = c.0 - half.0;
+                        let right = c.0 + half.0;
+                        assert!(
+                            left >= x + 1.5 && right <= x + 14.5,
+                            "fill [{left}, {right}] escaped battery body [{}, {}]",
+                            x + 1.5,
+                            x + 14.5
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            assert!(saw_bolt, "missing lightning bolt for percent={percent}");
         }
     }
 }

@@ -59,6 +59,22 @@ def test_shortcut_list_names_every_keybind_in_german(manager):
         assert ui_catalog.translate(label, "de") != label
 
 
+def test_apply_win10_keybinds_replaces_silent_print_bind():
+    import xml.etree.ElementTree as ET
+
+    keyboard = ET.fromstring(
+        '<keyboard>'
+        '<keybind key="Print"><action name="Execute" command="ricebowl de shot --clipboard" /></keybind>'
+        '<keybind key="W-l"><action name="Execute" command="ricebowl de lock" /></keybind>'
+        '</keyboard>'
+    )
+    ten_hotkeys.apply_win10_keybinds(keyboard)
+    prints = [kb for kb in keyboard.findall("keybind") if kb.get("key") == "Print"]
+    assert len(prints) == 1
+    cmd = prints[0].find("action").findtext("command")
+    assert cmd == "ricebowl de screenshot --shot-ui"
+
+
 def test_cli_opens_the_windows_10_view():
     with mock.patch.object(settings, "launch") as launch:
         assert cli.main(["de", "settings", "--win10", "--page", "audio"]) == 0

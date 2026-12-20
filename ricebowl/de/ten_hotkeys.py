@@ -19,6 +19,7 @@ WIN10_KEYBINDS: tuple[tuple[str, str, str, bool], ...] = (
     ("W-Right", "SnapToEdge", "right", False),
     ("W-Up", "SnapToEdge", "up", False),
     ("W-Down", "SnapToEdge", "down", False),
+    ("Print", "Execute", "ricebowl de screenshot --shot-ui", False),
     ("W-S-s", "Execute", "ricebowl de screenshot --shot-ui", False),
     ("W-v", "Execute", "ricebowl de clip --clip-op gui", False),
     ("W-period", "Execute", "ricebowl de emoji", False),
@@ -68,12 +69,35 @@ def _keybinds() -> tuple[tuple[str, str, str, bool], ...]:
     return WIN10_KEYBINDS + (("C-S-Escape", "Execute", manager, False),)
 
 
+_REPLACED_COMMANDS = {"Print": "ricebowl de shot --clipboard"}
+
+
+def _keybind_command(kb: ET.Element) -> str | None:
+    action = kb.find("action")
+    if action is None or action.get("name") != "Execute":
+        return None
+    cmd = action.get("command")
+    if cmd is None:
+        cmd_el = action.find("command")
+        cmd = cmd_el.text if cmd_el is not None else None
+    return cmd.strip() if cmd else None
+
+
 def apply_win10_keybinds(keyboard: ET.Element) -> None:
     """Attach Windows 10 keybinds to a labwc <keyboard> element."""
-    existing = {kb.get("key") for kb in keyboard.findall("keybind")}
+    existing: dict[str, list[ET.Element]] = {}
+    for kb in list(keyboard.findall("keybind")):
+        key = kb.get("key")
+        if key:
+            existing.setdefault(key, []).append(kb)
     for key, action_name, command, on_release in _keybinds():
+        replaced = _REPLACED_COMMANDS.get(key)
         if key in existing:
-            continue
+            if replaced and all(_keybind_command(kb) == replaced for kb in existing[key]):
+                for kb in existing.pop(key):
+                    keyboard.remove(kb)
+            else:
+                continue
         attrs = {"key": key}
         if on_release:
             attrs["onRelease"] = "yes"
