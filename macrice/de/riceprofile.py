@@ -67,21 +67,21 @@ def render_ricefield(recipe: PanelRecipe, *, env: Mapping[str, str] | None = Non
     if len(name) > 64 or any(ord(char) < 32 for char in name):
         raise ProfileError("RicePlate name does not fit the RiceProfile v1 contract")
     surface, text, accent = recipe.colors
+    follows_scheme = base in ("win10", "macos")
     if recipe.theme is not None and (recipe.recipe_id in ("meridian", "win10") or base == "macos"):
-        from . import meridian_appearance
-        palette = recipe.theme.dark if meridian_appearance.prefers_dark(recipe, env) else recipe.theme.light
-        surface = palette.surface
-        text = palette.surface_foreground
         accent = recipe.theme.accent
+    appearance = [f"accent = {json.dumps(accent)}"]
+    if not follows_scheme:
+        # Only looks without a dark palette bake colours; win10/macos follow the
+        # live desktop colour scheme inside RiceField.
+        appearance += [f"surface = {json.dumps(surface)}", f"text = {json.dumps(text)}"]
     return ("\n".join((
         f"format_version = {FORMAT_VERSION}",
         f"name = {json.dumps(name, ensure_ascii=True)}",
         f"base_theme = {json.dumps(base)}",
         "",
         "[appearance]",
-        f"accent = {json.dumps(accent)}",
-        f"surface = {json.dumps(surface)}",
-        f"text = {json.dumps(text)}",
+        *appearance,
         "",
     ))).encode("utf-8")
 

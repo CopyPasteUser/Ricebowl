@@ -136,13 +136,14 @@ class MeridianM8RiceFieldTests(unittest.TestCase):
             os.chmod(app_file, 0o600)
             light_toml = riceprofile.render_ricefield(meridian, env={"XDG_CONFIG_HOME": tmp}).decode()
             self.assertIn('base_theme = "macos"', light_toml)
-            self.assertIn('surface = "#f5f7fa"', light_toml)
+            self.assertNotIn("surface", light_toml)
 
             app_file.write_text('{"version":1,"mode":"dark"}\n', encoding="utf-8")
             os.chmod(app_file, 0o600)
             dark_toml = riceprofile.render_ricefield(meridian, env={"XDG_CONFIG_HOME": tmp}).decode()
             self.assertIn('base_theme = "macos"', dark_toml)
-            self.assertIn('surface = "#252b36"', dark_toml)
+            self.assertNotIn("surface", dark_toml)
+            self.assertEqual(light_toml, dark_toml)  # app follows the live scheme
 
             if shutil.which("ricefield"):
                 target = Path(tmp) / "meridian.toml"
@@ -155,13 +156,14 @@ class MeridianM8RiceFieldTests(unittest.TestCase):
 
     def test_win10_gets_the_windows_10_file_manager_in_both_modes(self):
         win10 = recipes.load("win10")
-        for mode, surface in (("light", win10.theme.light.surface), ("dark", win10.theme.dark.surface)):
+        for mode in ("light", "dark"):
             with self.subTest(mode=mode), mock.patch(
                 "macrice.de.meridian_appearance.prefers_dark", return_value=mode == "dark",
             ):
                 toml = riceprofile.render_ricefield(win10, env={}).decode()
                 self.assertIn('base_theme = "win10"', toml)
-                self.assertIn(f'surface = "{surface}"', toml)
+                self.assertNotIn("surface", toml)
+                self.assertNotIn("text =", toml)
 
     def test_luna_ricefield_profile_unchanged(self):
         luna = recipes.parse((ROOT / "examples/wayland/xp-luna-columns.json").read_bytes())

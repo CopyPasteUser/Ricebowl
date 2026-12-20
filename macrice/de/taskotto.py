@@ -56,6 +56,13 @@ def color_mode(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> str
     return "light"
 
 
+# Looks that ship both a light and a dark palette in Taskotto. For these the
+# handoff must NOT bake surface/text/mode: the app follows the live desktop
+# colour scheme and picks its own palette (a baked light surface made the
+# window white on a dark desktop, and froze the mode at session start).
+FOLLOWS_SCHEME = frozenset({"macos", "windows10"})
+
+
 def render(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> bytes:
     """Return a deterministic Taskotto v1 TOML handoff; never embed commands."""
     base = WALLPAPER_THEME.get(recipe.wallpaper, "chromeos" if recipe.recipe_id == "chrome" else "system")
@@ -71,12 +78,16 @@ def render(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> bytes:
         "",
         "[appearance]",
         f"accent = {json.dumps(active)}",
-        f"surface = {json.dumps(background)}",
-        f"text = {json.dumps(foreground)}",
-        "navigation = \"auto\"",
-        f"mode = {json.dumps(color_mode(recipe, env))}",
-        "",
     ]
+    if base not in FOLLOWS_SCHEME:
+        lines += [
+            f"surface = {json.dumps(background)}",
+            f"text = {json.dumps(foreground)}",
+        ]
+    lines.append("navigation = \"auto\"")
+    if base not in FOLLOWS_SCHEME:
+        lines.append(f"mode = {json.dumps(color_mode(recipe, env))}")
+    lines.append("")
     return "\n".join(lines).encode("utf-8")
 
 

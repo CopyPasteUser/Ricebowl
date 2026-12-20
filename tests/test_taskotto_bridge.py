@@ -22,12 +22,22 @@ class TaskottoBridgeTests(unittest.TestCase):
         self.assertIn(b'surface = "#203c59"\n', content)
         self.assertIn(b'text = "#f3f7fa"\n', content)
 
+    def test_scheme_capable_looks_bake_no_colors_or_mode(self):
+        generic = recipes.load("classic")
+        for wallpaper in ("meridian-night", "meridian-day", "ten-blue", "ten-midnight"):
+            text = taskotto.render(dataclasses.replace(generic, wallpaper=wallpaper)).decode()
+            for key in ("surface", "text", "mode"):
+                self.assertNotIn(f"{key} =", text, wallpaper)
+            self.assertIn("accent =", text)
+        luna = taskotto.render(dataclasses.replace(generic, wallpaper="luna-hills")).decode()
+        self.assertIn("surface =", luna)
+
     def test_color_mode_follows_each_rices_own_setting(self):
         generic = recipes.load("classic")
         win10 = dataclasses.replace(generic, recipe_id="win10")
         with mock.patch("macrice.de.ten_settings.load_win10_prefs",
                         return_value={"dark_mode": True}):
-            self.assertIn(b'mode = "dark"\n', taskotto.render(win10, {}))
+            self.assertEqual(taskotto.color_mode(win10, {}), "dark")
         with mock.patch("macrice.de.ten_settings.load_win10_prefs",
                         return_value={"dark_mode": False}):
             self.assertEqual(taskotto.color_mode(win10, {}), "light")

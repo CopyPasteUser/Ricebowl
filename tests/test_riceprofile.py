@@ -101,7 +101,8 @@ class RiceProfileTests(unittest.TestCase):
             appearance.write_text(json.dumps({"version": 1, "mode": "dark"}))
             self.assertTrue(riceprofile.refresh_current(meridian, self.env, run=ok))
             dark = target.read_text()
-        self.assertNotEqual(light, dark)
+        # No baked colours: the app follows the live scheme, the file is stable.
+        self.assertEqual(light, dark)
         self.assertEqual(session.status()["ricefield"], "managed")
         self.assertFalse(riceprofile.refresh_current(meridian, {}, run=ok))
 
