@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice import display_guard as guard
-from macrice.de import wayland_displays
+from ricebowl import display_guard as guard
+from ricebowl.de import wayland_displays
 
 
 SAMPLE_DUP_EDID = """\

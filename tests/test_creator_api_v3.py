@@ -2,7 +2,7 @@
 
 import unittest
 
-from macrice.de import catalog, creator_contract, recipes
+from ricebowl.de import catalog, creator_contract, recipes
 
 
 class CreatorApiV3Tests(unittest.TestCase):

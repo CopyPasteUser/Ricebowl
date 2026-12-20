@@ -12,8 +12,8 @@ from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import live_recovery, recipes, session, staging, window_chrome
-from macrice.de.window_chrome import (
+from ricebowl.de import live_recovery, recipes, session, staging, window_chrome
+from ricebowl.de.window_chrome import (
     LABWC_071_THEMERC_KEYS, LABWC_072_ONLY_THEMERC_KEYS, LABWC_072_THEMERC_KEYS,
     LABWC_THEMERC_KEYS, LUNA_BUTTON_IMAGES, LUNA_THEME_SOURCE, labwc_chrome, labwc_rc,
     luna_themerc, themerc_keys)
@@ -128,7 +128,7 @@ class LunaButtonArtTests(unittest.TestCase):
 
 
 class LunaRcAndMenuTests(unittest.TestCase):
-    BASE = (ROOT / "macrice/de/resources/labwc/rc.xml").read_text(encoding="utf-8")
+    BASE = (ROOT / "ricebowl/de/resources/labwc/rc.xml").read_text(encoding="utf-8")
 
     def test_luna_rc_sets_theme_corner_fonts_and_switcher(self):
         root = ET.fromstring(labwc_rc(self.BASE, _luna()))
@@ -244,7 +244,7 @@ class LunaStartPathTests(unittest.TestCase):
                       (*session.REQUIRED_TOOLS, "dbus-run-session", "swayidle")}
 
     def _start(self, **kwargs):
-        with mock.patch("macrice.de.session._check_runtime_dir"), \
+        with mock.patch("ricebowl.de.session._check_runtime_dir"), \
                 self.assertRaises(_ExecCalled) as caught:
             session.start(environment=self.env, which=self.tools.get, execute=_record_exec,
                           **kwargs)
@@ -276,7 +276,7 @@ class LunaStartPathTests(unittest.TestCase):
     def test_full_login_with_saved_luna_selection(self):
         recipes.change_selection("xp-luna-columns", expected_active="classic",
                                  expected_semantic_sha256=staging._hash("xp-luna-columns"))
-        with mock.patch("macrice.de.session.os.geteuid", return_value=os.getuid() or 1000), \
+        with mock.patch("ricebowl.de.session.os.geteuid", return_value=os.getuid() or 1000), \
                 mock.patch.object(live_recovery, "_owner_running", return_value=False):
             call, config = self._start()
         self.assertEqual(call.env["RICEBOWL_DE_RECIPE"], "xp-luna-columns")
@@ -332,7 +332,7 @@ class LiveSwitchRollbackTests(unittest.TestCase):
         patch = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.config_home)})
         patch.start()
         self.addCleanup(patch.stop)
-        self.sleep = mock.patch("macrice.de.session.time.sleep")
+        self.sleep = mock.patch("ricebowl.de.session.time.sleep")
         self.sleep.start()
         self.addCleanup(self.sleep.stop)
 
@@ -402,7 +402,7 @@ class LiveSwitchRollbackTests(unittest.TestCase):
 
     def test_waybar_rescue_keeps_luna_chrome_but_drops_native_hotkeys(self):
         controller, config = self.controller("xp-luna-columns")
-        from macrice.de import luna_hotkeys
+        from ricebowl.de import luna_hotkeys
         self.assertIn("W-d", luna_hotkeys.commands((config / "rc.xml").read_text()))
         controller.rescue_panel()
         rc = (config / "rc.xml").read_text()

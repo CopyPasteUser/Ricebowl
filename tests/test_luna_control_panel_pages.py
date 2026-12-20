@@ -16,13 +16,13 @@ from pathlib import Path
 
 import pytest
 
-from macrice import hardware_status
-from macrice.de import (daily_settings, daily_tools, default_apps, luna_hotkeys,
+from ricebowl import hardware_status
+from ricebowl.de import (daily_settings, daily_tools, default_apps, luna_hotkeys,
                         notifications, settings, ui_catalog)
-from macrice.de import luna_control_panel as cpl
-from macrice.de import settings_backend as backend
+from ricebowl.de import luna_control_panel as cpl
+from ricebowl.de import settings_backend as backend
 from tests.test_de_settings_gui_controls import FakeAdapters
-from macrice.de import ricecooker
+from ricebowl.de import ricecooker
 
 ROOT = Path(__file__).resolve().parents[1]
 NEW_PAGES = ("network", "bluetooth", "notifications", "users", "updates", "printers",
@@ -159,7 +159,7 @@ def test_new_sheet_titles_tabs_and_headings_are_german():
 
 def test_notification_headings_map_in_both_languages():
     sections = cpl.PROPERTY_SHEETS["notifications"]["sections"]
-    from macrice.de import ricepop_i18n
+    from ricebowl.de import ricepop_i18n
     for catalog in (ricepop_i18n._EN, ricepop_i18n._DE):
         assert sections[catalog["inbox_title"]] == "general"
         assert sections[catalog["appearance_title"]] == "appearance"
@@ -573,7 +573,7 @@ def test_no_page_of_the_german_control_panel_shows_english_service_words(monkeyp
 
 
 def test_every_keyboard_shortcut_name_is_german():
-    from macrice.de import luna_hotkeys
+    from ricebowl.de import luna_hotkeys
     for _hid, label, *_rest in luna_hotkeys.CONFIGURABLE_HOTKEYS:
         assert ui_catalog.translate(label, "de") != label, label
 

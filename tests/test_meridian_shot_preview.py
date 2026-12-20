@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import capture, shot_preview
+from ricebowl.de import capture, shot_preview
 
 
 class ShotPreviewTests(unittest.TestCase):

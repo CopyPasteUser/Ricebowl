@@ -8,7 +8,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from macrice.de import session
+from ricebowl.de import session
 
 
 class FakeProcess:
@@ -49,8 +49,8 @@ class OptionalWaylandServiceTests(unittest.TestCase):
         # Polkit and Mako are owned only by a separately selected full login.
         env = {**self.nested, "RICEBOWL_DE_NESTED": "0",
                "RICEBOWL_DE_PANEL": "native"}
-        with mock.patch("macrice.de.session.signal.signal"), mock.patch("sys.stderr"), \
-             mock.patch("macrice.de.notification_prefs.load_optional", return_value=None):
+        with mock.patch("ricebowl.de.session.signal.signal"), mock.patch("sys.stderr"), \
+             mock.patch("ricebowl.de.notification_prefs.load_optional", return_value=None):
             result = session.shell(environment=env, which=self.tools.get, spawn=spawn)
         self.assertEqual(result, 0)
         self.assertIn("/usr/bin/mako", attempts)
@@ -102,9 +102,9 @@ class OptionalWaylandServiceTests(unittest.TestCase):
         tools = {**self.tools, "orca": "/usr/bin/orca"}
         env = {**self.nested, "RICEBOWL_DE_NESTED": "0",
                "RICEBOWL_DE_SCREEN_READER": "1"}
-        with (mock.patch("macrice.de.session.signal.signal"),
+        with (mock.patch("ricebowl.de.session.signal.signal"),
               mock.patch("sys.stderr"),
-              mock.patch("macrice.de.notification_prefs.load_optional", return_value=None)):
+              mock.patch("ricebowl.de.notification_prefs.load_optional", return_value=None)):
             self.assertEqual(session.shell(environment=env, which=tools.get, spawn=spawn), 0)
         self.assertEqual(attempts.count("/usr/bin/mako"), 2)
         self.assertEqual(attempts.count("/usr/bin/orca"), 2)
@@ -200,9 +200,9 @@ class OptionalWaylandServiceTests(unittest.TestCase):
             return FakeProcess()
 
         env = {**self.nested, "RICEBOWL_DE_NESTED": "0"}
-        with (mock.patch("macrice.de.session.signal.signal"),
+        with (mock.patch("ricebowl.de.session.signal.signal"),
               mock.patch("sys.stderr"),
-              mock.patch("macrice.de.notification_prefs.load_optional", return_value=None)):
+              mock.patch("ricebowl.de.notification_prefs.load_optional", return_value=None)):
             self.assertEqual(session.shell(environment=env, which=self.tools.get,
                                            spawn=spawn), 0)
         self.assertEqual(attempts.count("/usr/bin/lxpolkit"), 1)
@@ -234,8 +234,8 @@ class OptionalWaylandServiceTests(unittest.TestCase):
 
         choices = {"waybar": "/usr/bin/waybar", "mako": "/usr/bin/mako",
                    "swayidle": "/usr/bin/swayidle", "swaylock": "/usr/bin/swaylock"}
-        with mock.patch("macrice.de.session.signal.signal"), mock.patch("sys.stderr"), \
-             mock.patch("macrice.de.notification_prefs.load_optional", return_value=None):
+        with mock.patch("ricebowl.de.session.signal.signal"), mock.patch("sys.stderr"), \
+             mock.patch("ricebowl.de.notification_prefs.load_optional", return_value=None):
             self.assertEqual(session.shell(environment={**self.nested,
                                            "RICEBOWL_DE_NESTED": "0"},
                                            which=choices.get, spawn=spawn), 0)
@@ -254,8 +254,8 @@ class OptionalWaylandServiceTests(unittest.TestCase):
 
         choices = {"waybar": "/usr/bin/waybar", "mako": "/usr/bin/mako",
                    "swayidle": "/usr/bin/swayidle", "swaylock": "/usr/bin/swaylock"}
-        with mock.patch("macrice.de.session.signal.signal"), mock.patch("sys.stderr"), \
-             mock.patch("macrice.de.notification_prefs.load_optional", return_value=None):
+        with mock.patch("ricebowl.de.session.signal.signal"), mock.patch("sys.stderr"), \
+             mock.patch("ricebowl.de.notification_prefs.load_optional", return_value=None):
             self.assertEqual(session.shell(environment={**self.nested,
                                            "RICEBOWL_DE_NESTED": "0"},
                                            which=choices.get, spawn=spawn), 0)
@@ -269,7 +269,7 @@ class OptionalWaylandServiceTests(unittest.TestCase):
             attempts.append(command[0])
             return FakeProcess()
 
-        with mock.patch("macrice.de.session.signal.signal"):
+        with mock.patch("ricebowl.de.session.signal.signal"):
             self.assertEqual(session.shell(environment=self.nested,
                                            which=self.tools.get, spawn=spawn), 0)
         self.assertNotIn("/usr/bin/mako", attempts)
@@ -285,7 +285,7 @@ class OptionalWaylandServiceTests(unittest.TestCase):
             return FakeProcess()
         # Same marker the headless smoke sets only *inside* dbus-run-session.
         env = {**self.nested, "RICEBOWL_DE_PRIVATE_BUS": "1"}
-        with mock.patch("macrice.de.session.signal.signal"):
+        with mock.patch("ricebowl.de.session.signal.signal"):
             self.assertEqual(session.shell(environment=env, which=self.tools.get,
                                            spawn=spawn), 0)
         self.assertIn("/usr/bin/mako", attempts)
@@ -304,9 +304,9 @@ class OptionalWaylandServiceTests(unittest.TestCase):
         env = {**self.nested, "RICEBOWL_DE_NESTED": "0"}
         choices = {"waybar": "/usr/bin/waybar", "mako": "/usr/bin/mako",
                    "swayidle": "/usr/bin/swayidle", "swaylock": "/usr/bin/swaylock"}
-        with (mock.patch("macrice.de.session.signal.signal"),
-              mock.patch("macrice.de.notification_prefs.load_optional", return_value=None),
-              mock.patch("macrice.de.session._start_auto_monitor_trial", return_value=None)):
+        with (mock.patch("ricebowl.de.session.signal.signal"),
+              mock.patch("ricebowl.de.notification_prefs.load_optional", return_value=None),
+              mock.patch("ricebowl.de.session._start_auto_monitor_trial", return_value=None)):
             self.assertEqual(session.shell(environment=env,
                                            which=choices.get, spawn=spawn), 0)
         self.assertEqual(attempts[0], "/usr/bin/swayidle")

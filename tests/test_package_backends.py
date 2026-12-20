@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import app_uninstall as au, package_backends as pb, ricecooker, ui_catalog
+from ricebowl.de import app_uninstall as au, package_backends as pb, ricecooker, ui_catalog
 
 
 def tools(*names):

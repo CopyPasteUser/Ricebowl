@@ -22,7 +22,7 @@ from gi.repository import Gio, GLib
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from macrice.de.notification_watch import InboxSignals
+from ricebowl.de.notification_watch import InboxSignals
 
 NAME = "org.freedesktop.Notifications"
 MAKO = "/fr/emersion/Mako"

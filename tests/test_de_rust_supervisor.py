@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import recipes, rust_supervisor
+from ricebowl.de import recipes, rust_supervisor
 
 
 class RustSupervisorTests(unittest.TestCase):
@@ -20,7 +20,7 @@ class RustSupervisorTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(cfg)}):
                 meridian = recipes.load("meridian")
                 luna = recipes.load("xp-luna-columns")
-        with mock.patch("macrice.de.rust_supervisor.check_binary", return_value="/usr/bin/riceplate-native"):
+        with mock.patch("ricebowl.de.rust_supervisor.check_binary", return_value="/usr/bin/riceplate-native"):
             self.assertEqual(
                 rust_supervisor.should_use_rust({}, panel_mode="native", recipe=meridian),
                 "/usr/bin/riceplate-native",
@@ -70,7 +70,7 @@ class RustSupervisorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rt = Path(tmp) / "rt"
             rt.mkdir(mode=0o700)
-            with mock.patch("macrice.de.rust_supervisor.os.execvpe", side_effect=OSError("boom")):
+            with mock.patch("ricebowl.de.rust_supervisor.os.execvpe", side_effect=OSError("boom")):
                 rust_supervisor.handover("/nonexistent", {"version": 1}, {"XDG_RUNTIME_DIR": str(rt)})
             self.assertEqual(list(rt.iterdir()), [])
 

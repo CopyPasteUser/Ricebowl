@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de import meridian_appearance, recipes, ten_appearance, ten_settings, window_chrome
+from ricebowl.de import meridian_appearance, recipes, ten_appearance, ten_settings, window_chrome
 
 
 def nothing(_name):

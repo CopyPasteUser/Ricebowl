@@ -15,9 +15,9 @@ from unittest import mock
 
 from PIL import Image
 
-from macrice.cli import main as cli
-from macrice.de import catalog, creator_contract, render_matrix
-from macrice.de.render import RenderError
+from ricebowl.cli import main as cli
+from ricebowl.de import catalog, creator_contract, render_matrix
+from ricebowl.de.render import RenderError
 
 
 RECIPE = {"id": "classic", "schema_version": 11, "semantic_sha256": "1" * 64}
@@ -50,7 +50,7 @@ class RenderMatrixTests(unittest.TestCase):
     def test_four_real_render_receipts_publish_one_verified_private_archive(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "matrix.zip"
-            with mock.patch("macrice.de.render_matrix.render", side_effect=fake_render) as renderer:
+            with mock.patch("ricebowl.de.render_matrix.render", side_effect=fake_render) as renderer:
                 report = render_matrix.render_matrix("classic", output)
             self.assertEqual(renderer.call_count, 4)
             self.assertEqual([call.kwargs["scale"] for call in renderer.call_args_list],
@@ -82,7 +82,7 @@ class RenderMatrixTests(unittest.TestCase):
             link.symlink_to(existing)
             for path in (existing, link, Path("relative.zip"), root / "wrong.json",
                          root / "missing" / "matrix.zip"):
-                with self.subTest(path=path), mock.patch("macrice.de.render_matrix.render") as render:
+                with self.subTest(path=path), mock.patch("ricebowl.de.render_matrix.render") as render:
                     with self.assertRaises(render_matrix.MatrixError) as error:
                         render_matrix.render_matrix("classic", path)
                     self.assertEqual(error.exception.code, "invalid_matrix_request")
@@ -102,7 +102,7 @@ class RenderMatrixTests(unittest.TestCase):
                     raise RenderError("render_failed")
                 return fake_render(*args, **kwargs)
 
-            with mock.patch("macrice.de.render_matrix.render", side_effect=failed):
+            with mock.patch("ricebowl.de.render_matrix.render", side_effect=failed):
                 with self.assertRaises(RenderError):
                     render_matrix.render_matrix("classic", destination)
             self.assertFalse(destination.exists())
@@ -113,7 +113,7 @@ class RenderMatrixTests(unittest.TestCase):
                 result["output"]["sha256"] = "0" * 64
                 return result
 
-            with mock.patch("macrice.de.render_matrix.render", side_effect=wrong_receipt):
+            with mock.patch("ricebowl.de.render_matrix.render", side_effect=wrong_receipt):
                 with self.assertRaises(render_matrix.MatrixError):
                     render_matrix.render_matrix("classic", destination)
             self.assertFalse(destination.exists())
@@ -128,7 +128,7 @@ class RenderMatrixTests(unittest.TestCase):
                     dest.write_bytes(b"KEEP")
                 return fake_render(*args, **kwargs)
 
-            with mock.patch("macrice.de.render_matrix.render", side_effect=raced):
+            with mock.patch("ricebowl.de.render_matrix.render", side_effect=raced):
                 with self.assertRaises(render_matrix.MatrixError) as error:
                     render_matrix.render_matrix("classic", dest)
             self.assertEqual(error.exception.code, "invalid_matrix_request")
@@ -138,7 +138,7 @@ class RenderMatrixTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             original = root / "good.zip"
-            with mock.patch("macrice.de.render_matrix.render", side_effect=fake_render):
+            with mock.patch("ricebowl.de.render_matrix.render", side_effect=fake_render):
                 render_matrix.render_matrix("classic", original)
             with zipfile.ZipFile(original) as src:
                 values = {key: src.read(key) for key in src.namelist()}
@@ -184,7 +184,7 @@ class RenderMatrixTests(unittest.TestCase):
     def test_cli_json_success_invalid_input_and_inspection(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "matrix.zip"
-            with mock.patch("macrice.de.render_matrix.render", side_effect=fake_render), \
+            with mock.patch("ricebowl.de.render_matrix.render", side_effect=fake_render), \
                  mock.patch("builtins.print") as printer:
                 self.assertEqual(cli(["de", "render-matrix", "--recipe", "classic",
                                       "--output", str(target), "--json"]), 0)

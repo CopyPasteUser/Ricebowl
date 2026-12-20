@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import clip, preferences, window_chrome
+from ricebowl.de import clip, preferences, window_chrome
 
 
 class SensitiveTests(unittest.TestCase):

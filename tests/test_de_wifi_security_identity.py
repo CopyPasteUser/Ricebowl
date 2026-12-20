@@ -9,8 +9,8 @@ import unittest
 from contextlib import contextmanager
 from unittest import mock
 
-from macrice import hardware_status
-from macrice.de import settings_backend as backend
+from ricebowl import hardware_status
+from ricebowl.de import settings_backend as backend
 
 
 @contextmanager

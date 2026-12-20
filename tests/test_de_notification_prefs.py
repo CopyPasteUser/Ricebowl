@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import notification_prefs, notifications, session
+from ricebowl.de import notification_prefs, notifications, session
 
 
 class NotificationAppearanceTests(unittest.TestCase):

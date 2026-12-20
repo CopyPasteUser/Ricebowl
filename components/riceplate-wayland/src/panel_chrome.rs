@@ -920,7 +920,7 @@ mod tests {
     #[test]
     fn legacy_panel_stays_pixel_identical() {
         let style = recipe::parse(
-            include_str!("../../../macrice/de/resources/recipes/classic.json"),
+            include_str!("../../../ricebowl/de/resources/recipes/classic.json"),
             Some("classic"),
         )
         .unwrap();

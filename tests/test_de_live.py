@@ -11,9 +11,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import creator_contract, live, live_recovery, recipes, riceprofile, staging
-from macrice.de.session import _LiveSwitch, _refresh_changed_outputs, resources
+from ricebowl.cli import main as cli
+from ricebowl.de import creator_contract, live, live_recovery, recipes, riceprofile, staging
+from ricebowl.de.session import _LiveSwitch, _refresh_changed_outputs, resources
 
 
 class FakeProcess:
@@ -79,7 +79,7 @@ class LiveRiceTests(unittest.TestCase):
         self.reconfigure = mock.patch.object(self.controller, "_reconfigure")
         self.reconfigure.start()
         self.addCleanup(self.reconfigure.stop)
-        self.sleep = mock.patch("macrice.de.session.time.sleep")
+        self.sleep = mock.patch("ricebowl.de.session.time.sleep")
         self.sleep.start()
         self.addCleanup(self.sleep.stop)
 
@@ -249,7 +249,7 @@ class LiveRiceTests(unittest.TestCase):
         self.assertTrue(response["changed"])
         self.assertIn("#2259d6", override.read_text(encoding="utf-8"))
         self.assertEqual(override.stat().st_mode & 0o777, 0o600)
-        from macrice.de import luna_hotkeys
+        from ricebowl.de import luna_hotkeys
         bindings = luna_hotkeys.commands(self.rc.read_text())
         self.assertEqual(bindings["W-d"], "riceplate-native --desktop-command show-desktop")
         self.assertEqual(bindings["W-e"], "riceplate-native --desktop-command explorer")
@@ -274,7 +274,7 @@ class LiveRiceTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "selection_conflict")
         self.assertEqual(self.menu.read_bytes(), original_menu)
         self.assertFalse((self.menu_dir / "themerc-override").exists())
-        from macrice.de import luna_hotkeys
+        from ricebowl.de import luna_hotkeys
         self.assertFalse(any(value.startswith("riceplate-native --desktop-command ")
                              for value in luna_hotkeys.commands(self.rc.read_text()).values()))
         self.assertEqual(recipes.current_selection(), ("classic", None))
@@ -385,13 +385,13 @@ class LiveRiceTests(unittest.TestCase):
 
     def test_external_output_event_refreshes_only_when_compiled_layout_changes(self):
         self.controller.mode = "waybar"
-        with mock.patch("macrice.de.session._waybar_recipe_config",
+        with mock.patch("ricebowl.de.session._waybar_recipe_config",
                         return_value=("same", "style")):
             signature = _refresh_changed_outputs(
                 self.controller, ("classic", "same"), self.env, self.tools.get)
         self.assertEqual(signature, ("classic", "same"))
         self.assertEqual(self.processes, [])
-        with mock.patch("macrice.de.session._waybar_recipe_config",
+        with mock.patch("ricebowl.de.session._waybar_recipe_config",
                         return_value=("new-output-width", "style")):
             signature = _refresh_changed_outputs(
                 self.controller, signature, self.env, self.tools.get)
@@ -505,7 +505,7 @@ class LiveRiceTests(unittest.TestCase):
         self.controller.profile = profile
         before = {client: (self.menu_dir / client.filename).read_bytes() for client in profile.clients}
         old_menu = self.menu.read_bytes()
-        with mock.patch("macrice.de.recipes.change_selection",
+        with mock.patch("ricebowl.de.recipes.change_selection",
                         side_effect=recipes.SelectionConflict("concurrent update")):
             with self.assertRaises(live.LiveError) as caught:
                 self.change("apply", "chrome", staging._hash("chrome"))
@@ -651,7 +651,7 @@ class LiveRiceTests(unittest.TestCase):
                                      recipe_id="composable", name="Composable", schema_version=4)
         recipes.import_recipe(source)
         previous_menu = self.menu.read_text()
-        with mock.patch("macrice.de.recipes.change_selection",
+        with mock.patch("ricebowl.de.recipes.change_selection",
                         side_effect=recipes.SelectionConflict("concurrent stage")):
             with self.assertRaises(live.LiveError) as caught:
                 self.change("apply", "composable", staging._hash("composable"))
@@ -797,13 +797,13 @@ class LiveRiceTests(unittest.TestCase):
     def test_display_refresh_cli_calls_only_owner_session_without_recipe_options(self):
         response = {"version": 1, "ok": True, "active": "classic",
                     "previous": None, "changed": True}
-        with mock.patch("macrice.de.live.request", return_value=response) as request, \
+        with mock.patch("ricebowl.de.live.request", return_value=response) as request, \
                 mock.patch("builtins.print") as printed:
             self.assertEqual(cli(["de", "display-refresh", "--json"]), 0)
         request.assert_called_once_with("refresh-outputs", recipe=None, sha256=None,
                                         expected=None)
         self.assertEqual(json.loads(printed.call_args.args[0]), response)
-        with mock.patch("macrice.de.live.request") as request:
+        with mock.patch("ricebowl.de.live.request") as request:
             self.assertEqual(cli(["de", "display-refresh", "--recipe", "chrome"]), 1)
             request.assert_not_called()
 

@@ -1,4 +1,4 @@
-from macrice.de.meridian_settings import shortcut_glyphs
+from ricebowl.de.meridian_settings import shortcut_glyphs
 
 
 def test_modifiers_become_symbols_and_empty_is_off():

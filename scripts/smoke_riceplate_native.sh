@@ -21,7 +21,7 @@ fi
 
 runtime=$(mktemp -d)
 chmod 0700 "$runtime"
-cp "$source_root/macrice/de/resources/recipes/classic.json" "$runtime/custom.json"
+cp "$source_root/ricebowl/de/resources/recipes/classic.json" "$runtime/custom.json"
 cp "$source_root/tests/fixtures/riceplate-nested-v3.json" "$runtime/nested.json"
 cp "$source_root/tests/fixtures/riceplate-shell-v4.json" "$runtime/shell-v4.json"
 cp "$source_root/tests/fixtures/riceplate-desktop-v5.json" "$runtime/desktop-v5.json"
@@ -77,7 +77,7 @@ import sys
 
 root, runtime, fixture = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import style_assets
+from ricebowl.de import style_assets
 
 source = runtime / "font-fixture.ttf"
 source.write_bytes(fixture.read_bytes())
@@ -229,7 +229,7 @@ dbus-run-session -- sh -eu -s -- "$source_root" "$runtime" "$native" "$clicker" 
     runtime=$2
     native=$3
     clicker=$4
-    labwc --config-dir "$source_root/macrice/de/resources/labwc" \
+    labwc --config-dir "$source_root/ricebowl/de/resources/labwc" \
         --startup true >"$runtime/labwc.log" 2>&1 &
     compositor=$!
     plate=

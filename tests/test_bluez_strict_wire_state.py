@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from macrice import bluetooth_dbus as bluez
+from ricebowl import bluetooth_dbus as bluez
 
 ADDR = "AA:BB:CC:DD:EE:FF"
 HCI = "/org/bluez/hci0"

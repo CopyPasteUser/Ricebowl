@@ -6,8 +6,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from macrice.cli import main as cli
-from macrice.de import creator_contract, creator_schema, recipes, review
+from ricebowl.cli import main as cli
+from ricebowl.de import creator_contract, creator_schema, recipes, review
 
 
 def _paths(schema):
@@ -103,7 +103,7 @@ class CreatorPropertySchemaTests(unittest.TestCase):
         heritage = json.loads((root / "examples/wayland/heritage-modern-v10.json").read_text())
         latest = json.loads(json.dumps(heritage))
         latest["schema_version"] = 11
-        from macrice.de.style_assets import ICON_ACTIONS as ARTWORK_ICON_ACTIONS
+        from ricebowl.de.style_assets import ICON_ACTIONS as ARTWORK_ICON_ACTIONS
         latest["artwork"] = {"font": "builtin", "icons": {
             action: "builtin" for action in ARTWORK_ICON_ACTIONS}}
         luna = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())

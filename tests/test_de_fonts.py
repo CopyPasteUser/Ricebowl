@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from macrice.cli import main
-from macrice.de import fonts, pack, style_assets
+from ricebowl.cli import main
+from ricebowl.de import fonts, pack, style_assets
 
 
 class WaylandFontCatalogTests(unittest.TestCase):

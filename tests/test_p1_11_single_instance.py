@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import settings, settings_instance
+from ricebowl.de import settings, settings_instance
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -128,7 +128,7 @@ class SecondProcessTests(_Runtime):
             result = subprocess.run(
                 [sys.executable, "-I", "-c",
                  f"import sys; sys.path.insert(0, {str(ROOT)!r}); "
-                 "from macrice.de import settings; settings.launch(page='audio')"],
+                 "from ricebowl.de import settings; settings.launch(page='audio')"],
                 env=env, capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
         finally:
             stop.set()

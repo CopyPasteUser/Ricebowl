@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import capture, drive_view, luna_hotkeys, session_services, udisks_watch
-from macrice.de.capture import CaptureError
+from ricebowl.de import capture, drive_view, luna_hotkeys, session_services, udisks_watch
+from ricebowl.de.capture import CaptureError
 
 # The session language comes from LC_ALL > LC_MESSAGES > LANGUAGE > LANG; pin it so
 # the German balloon wording is asserted under a German session and the English

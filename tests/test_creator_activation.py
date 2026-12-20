@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import creator_activation as activation
-from macrice.de import creator_workspace as workspace, recipes
+from ricebowl.de import creator_activation as activation
+from ricebowl.de import creator_workspace as workspace, recipes
 
 
 class CreatorActivationTests(unittest.TestCase):

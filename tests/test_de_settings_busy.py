@@ -5,7 +5,7 @@ import unittest
 from concurrent.futures import Future
 from types import SimpleNamespace
 
-from macrice.de.settings import RiceSpiceWindow
+from ricebowl.de.settings import RiceSpiceWindow
 
 
 class RiceSpiceBusyActionTests(unittest.TestCase):
@@ -65,8 +65,8 @@ class RiceSpiceBusyActionTests(unittest.TestCase):
         page.worker_slots.release()
 
     def test_polkit_denial_and_generic_failure_have_distinct_visible_wording(self):
-        from macrice import authorization
-        from macrice.de import settings_backend as backend
+        from ricebowl import authorization
+        from ricebowl.de import settings_backend as backend
 
         for exc, expected in (
                 (backend.SettingsDenied(), authorization.DENIED_MESSAGE),

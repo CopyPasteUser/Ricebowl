@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import input_method, session
+from ricebowl.de import input_method, session
 
 
 def _which(*installed):
@@ -185,11 +185,11 @@ class SessionWiringTests(unittest.TestCase):
         self.runtime = tempfile.TemporaryDirectory()
         os.chmod(self.runtime.name, 0o700)
         self.addCleanup(self.runtime.cleanup)
-        for target, value in (("macrice.de.session.os.geteuid", 1000),):
+        for target, value in (("ricebowl.de.session.os.geteuid", 1000),):
             patcher = mock.patch(target, return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        for target in ("macrice.de.session._check_runtime_dir",):
+        for target in ("ricebowl.de.session._check_runtime_dir",):
             patcher = mock.patch(target)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -207,7 +207,7 @@ class SessionWiringTests(unittest.TestCase):
             calls.append(dict(environment))
             raise SystemExit
 
-        with mock.patch("macrice.de.session.check_nested_xwayland_display"), \
+        with mock.patch("ricebowl.de.session.check_nested_xwayland_display"), \
                 self.assertRaises(SystemExit):
             session.start(nested=nested, environment=env, which=tools.get, execute=record)
         self.addCleanup(session._cleanup_labwc_config,

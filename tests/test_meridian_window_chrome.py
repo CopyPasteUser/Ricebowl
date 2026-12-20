@@ -10,8 +10,8 @@ from unittest import mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from macrice.de import meridian_appearance, recipes, window_chrome
-from macrice.de.window_chrome import (
+from ricebowl.de import meridian_appearance, recipes, window_chrome
+from ricebowl.de.window_chrome import (
     LABWC_THEMERC_KEYS,
     MERIDIAN_CORNER_RADIUS,
     MERIDIAN_DARK_THEME_NAME,
@@ -25,7 +25,7 @@ from macrice.de.window_chrome import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_RC = (ROOT / "macrice/de/resources/labwc/rc.xml").read_text(encoding="utf-8")
+BASE_RC = (ROOT / "ricebowl/de/resources/labwc/rc.xml").read_text(encoding="utf-8")
 
 
 class MeridianWindowChromeTests(unittest.TestCase):
@@ -57,7 +57,7 @@ class MeridianWindowChromeTests(unittest.TestCase):
                 self.assertIn("window.label.text.justify: Center", text)
 
     def test_shadow_keys_only_for_labwc_072_or_newer(self):
-        from macrice.de.window_chrome import (
+        from ricebowl.de.window_chrome import (
             LABWC_072_ONLY_THEMERC_KEYS, labwc_has_shadows, parse_labwc_version)
         self.assertEqual(parse_labwc_version("labwc 0.7.2 (+xwayland +svg)"), (0, 7, 2))
         self.assertEqual(parse_labwc_version("labwc 0.8"), (0, 8, 0))
@@ -65,7 +65,7 @@ class MeridianWindowChromeTests(unittest.TestCase):
         self.assertFalse(labwc_has_shadows((0, 7, 1)))
         self.assertTrue(labwc_has_shadows((0, 7, 2)))
         self.assertTrue(labwc_has_shadows((0, 8, 0)))
-        with mock.patch("macrice.de.window_chrome.installed_labwc_version", return_value=None):
+        with mock.patch("ricebowl.de.window_chrome.installed_labwc_version", return_value=None):
             self.assertFalse(labwc_has_shadows(parse_labwc_version("")))
         meridian = self._meridian()
         for dark in (False, True):
@@ -137,7 +137,7 @@ class MeridianWindowChromeTests(unittest.TestCase):
             self.assertIn("S-Print", keys)
             self.assertIn("A-Print", keys)
             keyboard = ET.fromstring("<keyboard><default/></keyboard>")
-            with mock.patch("macrice.de.meridian_settings.load_shortcuts",
+            with mock.patch("ricebowl.de.meridian_settings.load_shortcuts",
                             return_value={"finder": "W-e", "spotlight": "Super_L"}):
                 window_chrome._apply_meridian_keybinds(keyboard, {})
             kb = keyboard.find("./keybind[@key='Super_L']")
@@ -147,7 +147,7 @@ class MeridianWindowChromeTests(unittest.TestCase):
         self.assertIn(("W-Return", "ToggleMaximize", {}), window_chrome.MERIDIAN_LABWC_KEYBINDS)
 
     def test_bare_super_tap_opens_spotlight_and_finder_is_super_e(self):
-        from macrice.de import meridian_settings
+        from ricebowl.de import meridian_settings
 
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / "ricebowl"
@@ -174,7 +174,7 @@ class MeridianWindowChromeTests(unittest.TestCase):
     def test_without_a_bare_super_no_cancel_step_is_added(self):
         keyboard = ET.fromstring("<keyboard><default/></keyboard>")
         no_super = {"HOME": "/nonexistent-ricebowl-home"}
-        with mock.patch("macrice.de.meridian_settings.load_shortcuts",
+        with mock.patch("ricebowl.de.meridian_settings.load_shortcuts",
                         return_value={"finder": "W-e", "spotlight": "W-space"}):
             window_chrome._apply_meridian_keybinds(keyboard, no_super)
         text = ET.tostring(keyboard, encoding="unicode")

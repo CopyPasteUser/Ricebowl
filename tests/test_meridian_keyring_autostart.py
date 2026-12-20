@@ -3,7 +3,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-AUTOSTART = Path(__file__).resolve().parents[1] / "macrice/de/resources/labwc/autostart"
+AUTOSTART = Path(__file__).resolve().parents[1] / "ricebowl/de/resources/labwc/autostart"
 
 
 class KeyringAutostartTests(unittest.TestCase):

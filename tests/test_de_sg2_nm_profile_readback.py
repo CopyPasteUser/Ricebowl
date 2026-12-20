@@ -7,7 +7,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from macrice.de import settings_backend as backend
+from ricebowl.de import settings_backend as backend
 
 
 UUID = "d2e49f0c-1a2b-43cd-8e7f-88e1f39c2052"

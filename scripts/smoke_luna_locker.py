@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import smoke_luna_window_chrome as chrome  # noqa: E402
 
-from macrice.de import recipes, session  # noqa: E402
+from ricebowl.de import recipes, session  # noqa: E402
 
 
 def log(message: str) -> None:
@@ -107,7 +107,7 @@ def main() -> int:
         client = {**env, "WAYLAND_DISPLAY": "wayland-0"}
         chrome.prepare_output(client)
         done = subprocess.run(
-            [sys.executable, "-c", "from macrice.de import lock; print(lock.lock_screen())"],
+            [sys.executable, "-c", "from ricebowl.de import lock; print(lock.lock_screen())"],
             env=client, cwd=ROOT, capture_output=True, text=True, timeout=30, check=False)
         assert done.returncode == 0, f"lock failed: {done.stderr[-600:]}"
         time.sleep(0.8)

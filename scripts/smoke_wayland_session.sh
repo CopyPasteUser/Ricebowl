@@ -168,7 +168,7 @@ dbus-run-session ${bus_config:+"$bus_config"} -- sh -eu -c '
         current=${recipe:-classic}
         target=chrome
         [ "$current" = chrome ] && target=classic
-        digest=$(PYTHONPATH="$project_root" /usr/bin/python3 -c "from macrice.de.staging import _hash; print(_hash(\"$target\"))")
+        digest=$(PYTHONPATH="$project_root" /usr/bin/python3 -c "from ricebowl.de.staging import _hash; print(_hash(\"$target\"))")
         /usr/bin/python3 "$project_root/launcher.py" de creator-live-apply \
             --recipe "$target" --expect-sha256 "$digest" --expect-active "$current" \
             --json >"$runtime/live-apply.json"

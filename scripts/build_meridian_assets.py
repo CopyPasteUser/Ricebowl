@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter  # noqa: E402
-from macrice.de.window_chrome import meridian_themerc  # noqa: E402
+from ricebowl.de.window_chrome import meridian_themerc  # noqa: E402
 
 WALLPAPER_DIR = ROOT / "assets/wallpapers"
 GLYPH_DIR = ROOT / "assets/status/meridian"

@@ -8,9 +8,9 @@ from types import SimpleNamespace
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main
-from macrice.de import notifications, session, settings
-from macrice.de.creator_contract import describe_creator_api
+from ricebowl.cli import main
+from ricebowl.de import notifications, session, settings
+from ricebowl.de.creator_contract import describe_creator_api
 
 
 def _legacy_busctl(records):
@@ -509,8 +509,8 @@ class WaylandRicePopReadTests(unittest.TestCase):
             self.assertTrue(options["capture_output"])
             return subprocess.CompletedProcess(args, 0,
                    _legacy_busctl(active if args[-1] == "ListNotifications" else finished), b"")
-        with mock.patch("macrice.de.notifications.shutil.which", return_value="/usr/bin/busctl"), \
-             mock.patch("macrice.de.notifications.subprocess.run", side_effect=fake_run):
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value="/usr/bin/busctl"), \
+             mock.patch("ricebowl.de.notifications.subprocess.run", side_effect=fake_run):
             result = notifications.inspect()
         self.assertTrue(result["read_only"])
         self.assertFalse(result["mutates_active_desktop"])
@@ -566,7 +566,7 @@ class WaylandRicePopReadTests(unittest.TestCase):
             notifications._busctl_records(b"x" * (128 * 1024 + 1))
 
     def test_missing_backend_invalid_reply_and_overlong_history_fail_closed(self):
-        with mock.patch("macrice.de.notifications.shutil.which", return_value=None):
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value=None):
             with self.assertRaises(notifications.NotificationBridgeError):
                 notifications.inspect()
         for payload in (b"[]junk", b'{}', b'[{"id": true}]', b'x' * (128 * 1024 + 1)):
@@ -579,7 +579,7 @@ class WaylandRicePopReadTests(unittest.TestCase):
         self.assertTrue(truncated)
 
     def test_machine_cli_returns_error_without_printing_private_paths(self):
-        with mock.patch("macrice.de.notifications.shutil.which", return_value=None), \
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value=None), \
              mock.patch("builtins.print") as printed:
             self.assertEqual(main(["de", "notifications", "--json"]), 2)
             output = json.loads(printed.call_args.args[0])
@@ -751,9 +751,9 @@ class WaylandRicePopReadTests(unittest.TestCase):
         def fake_run(args, **options):
             calls.append(args)
             return subprocess.CompletedProcess(args, 0, b"", b"")
-        with mock.patch("macrice.de.notifications.shutil.which", return_value="/usr/bin/makoctl"), \
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value="/usr/bin/makoctl"), \
              mock.patch.object(notifications, "_read_mako", return_value=([{"id": 12}], False)) as read, \
-             mock.patch("macrice.de.notifications.subprocess.run", side_effect=fake_run):
+             mock.patch("ricebowl.de.notifications.subprocess.run", side_effect=fake_run):
             result = notifications.dismiss(12)
         self.assertTrue(result["dismissed"])
         self.assertTrue(result["mutates_active_desktop"])
@@ -766,7 +766,7 @@ class WaylandRicePopReadTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(notifications.NotificationBridgeError):
                     notifications.dismiss(value)
-        with mock.patch("macrice.de.notifications.shutil.which", return_value="makoctl"), \
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value="makoctl"), \
              mock.patch.object(notifications, "_read_mako", return_value=([{"id": 12}], False)) as read:
             with self.assertRaises(notifications.NotificationBridgeError) as ctx:
                 notifications.dismiss(13)
@@ -774,13 +774,13 @@ class WaylandRicePopReadTests(unittest.TestCase):
         read.assert_called_once()
 
     def test_dismiss_fails_closed_on_truncation_backend_error_and_timeout(self):
-        with mock.patch("macrice.de.notifications.shutil.which", return_value="makoctl"), \
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value="makoctl"), \
              mock.patch.object(notifications, "_read_mako", return_value=([{"id": 5}], True)) as read:
             with self.assertRaises(notifications.NotificationBridgeError) as ctx:
                 notifications.dismiss(5)
         self.assertEqual(ctx.exception.code, "ambiguous_notification_id")
         read.assert_called_once()
-        with mock.patch("macrice.de.notifications.shutil.which", return_value="makoctl"), \
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value="makoctl"), \
              mock.patch.object(notifications, "_read_mako",
                                side_effect=notifications.NotificationBridgeError("timeout")):
             with self.assertRaises(notifications.NotificationBridgeError):
@@ -795,11 +795,11 @@ class WaylandRicePopReadTests(unittest.TestCase):
             calls.append(args)
             return subprocess.CompletedProcess(args, 0, b"", b"")
 
-        with mock.patch("macrice.de.notifications.shutil.which", return_value="makoctl"), \
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value="makoctl"), \
              mock.patch.object(notifications, "_read_mako", return_value=(
                  [{"id": 12, "actions": [{"key": "default", "label": "Open"},
                                           {"key": "reply", "label": "Reply"}]}], False)) as read, \
-             mock.patch("macrice.de.notifications.subprocess.run", side_effect=fake_run):
+             mock.patch("ricebowl.de.notifications.subprocess.run", side_effect=fake_run):
             result = notifications.invoke(12, "reply")
             self.assertTrue(result["invoked"])
             self.assertTrue(result["mutates_active_desktop"])
@@ -822,7 +822,7 @@ class WaylandRicePopReadTests(unittest.TestCase):
                 with self.assertRaises(notifications.NotificationBridgeError):
                     notifications._records(json.dumps([{"id": 1, "actions": actions}]).encode(),
                                            include_actions=True)
-        with mock.patch("macrice.de.notifications.shutil.which", return_value="makoctl"), \
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value="makoctl"), \
              mock.patch.object(notifications, "_read_mako", return_value=([
                  {"id": 7, "actions": [{"key": "reply", "label": "Reply"}]},
                  {"id": 7, "actions": [{"key": "reply", "label": "Reply"}]}], False)):
@@ -834,7 +834,7 @@ class WaylandRicePopReadTests(unittest.TestCase):
         with mock.patch("builtins.print") as printed:
             self.assertEqual(main(["de", "notification-invoke", "--notification-id", "3", "--json"]), 1)
             self.assertEqual(main(["de", "notifications", "--action-key", "reply", "--json"]), 1)
-        with mock.patch("macrice.de.notifications.shutil.which", return_value=None), \
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value=None), \
              mock.patch("builtins.print") as printed:
             self.assertEqual(main(["de", "notification-invoke", "--notification-id", "3",
                                    "--action-key", "reply", "--json"]), 2)
@@ -845,7 +845,7 @@ class WaylandRicePopReadTests(unittest.TestCase):
         with mock.patch("builtins.print") as printed:
             self.assertEqual(main(["de", "notification-dismiss", "--json"]), 1)
             self.assertEqual(main(["de", "notifications", "--notification-id", "10", "--json"]), 1)
-        with mock.patch("macrice.de.notifications.shutil.which", return_value=None), \
+        with mock.patch("ricebowl.de.notifications.shutil.which", return_value=None), \
              mock.patch("builtins.print") as printed:
             self.assertEqual(main(["de", "notification-dismiss", "--notification-id", "12", "--json"]), 2)
             output = json.loads(printed.call_args.args[0])

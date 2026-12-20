@@ -19,7 +19,7 @@ depends=(
   'pipewire' 'wireplumber' 'networkmanager' 'bluez'
   # fonts
   'noto-fonts'
-  # runtime of macrice/ (gi.require_version: Gtk 3, Gdk, GdkPixbuf, Gio, Pango,
+  # runtime of ricebowl/ (gi.require_version: Gtk 3, Gdk, GdkPixbuf, Gio, Pango,
   # GtkLayerShell; PIL; rsvg for SVG assets)
   'python' 'python-gobject' 'gtk3' 'gtk-layer-shell' 'python-pillow' 'librsvg'
 )
@@ -67,7 +67,7 @@ package() {
 
   # Python payload, same tracked-file set as build_wayland_core_deb.sh.
   local paths=(
-    launcher.py macrice assets/wallpapers assets/avatars
+    launcher.py ricebowl assets/wallpapers assets/avatars
     assets/icons/RiceHub-Luna-Icons assets/icons/RiceBowl-Meridian-Icons
     assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors
     assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds

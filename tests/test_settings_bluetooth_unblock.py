@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from macrice.de import settings_backend as backend
+from ricebowl.de import settings_backend as backend
 
 
 def rfkill_tree(root, soft, hard="0"):
@@ -32,7 +32,7 @@ class SettingsBluetoothUnblockTests(unittest.TestCase):
 
     def test_a_missing_adapter_with_a_soft_block_reads_as_off(self):
         with (
-            mock.patch("macrice.bluetooth_dbus.snapshot", side_effect=RuntimeError("none")),
+            mock.patch("ricebowl.bluetooth_dbus.snapshot", side_effect=RuntimeError("none")),
             mock.patch.object(backend, "bluetooth_soft_blocked", return_value=True),
         ):
             state = backend.bluetooth_snapshot()
@@ -47,7 +47,7 @@ class SettingsBluetoothUnblockTests(unittest.TestCase):
             mock.patch.object(backend, "bluetooth_snapshot", side_effect=[blocked, off, on]),
             mock.patch.object(backend.subprocess, "run") as run,
             mock.patch("time.sleep"),
-            mock.patch("macrice.bluetooth_dbus.set_power") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_power") as setter,
         ):
             result = backend.set_bluetooth_power(True, expected=False,
                                                  expected_adapter=backend.BLOCKED_ADAPTER)
@@ -60,7 +60,7 @@ class SettingsBluetoothUnblockTests(unittest.TestCase):
         with (
             mock.patch.object(backend, "bluetooth_snapshot", return_value=blocked),
             mock.patch.object(backend.subprocess, "run", side_effect=FileNotFoundError),
-            mock.patch("macrice.bluetooth_dbus.set_power") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_power") as setter,
         ):
             with self.assertRaisesRegex(backend.SettingsError, "rfkill is not installed"):
                 backend.set_bluetooth_power(True, expected=False)

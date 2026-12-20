@@ -128,7 +128,7 @@ if [ "$rice" = luna ]; then
     recipe_source="$root/examples/wayland/xp-luna-columns.json"
     plate_args="--recipe $runtime/luna.json"
 else
-    recipe_source="$root/macrice/de/resources/recipes/chrome.json"
+    recipe_source="$root/ricebowl/de/resources/recipes/chrome.json"
     plate_args="--recipe chrome"
 fi
 export SG3_RICE=$rice SG3_PLATE_ARGS="$plate_args"
@@ -137,7 +137,7 @@ from pathlib import Path
 import sys
 root, runtime, source = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import recipes, session
+from ricebowl.de import recipes, session
 # Bundled legacy panel recipes (Chrome) have no custom compositor menu.
 rice = None if source.name == "chrome.json" else recipes.parse(source.read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
@@ -196,6 +196,6 @@ dbus-run-session -- sh -eu -c '
 
     # The driver owns the scenario; it gets the PIDs it may kill/restart.
     SG3_NATIVE_PID=$plate SG3_RUNTIME=$runtime SG3_ROOT=$root \
-    SG3_CLICKER=$clicker SG3_MAKO_CONFIG="$root/macrice/de/resources/mako.conf" \
+    SG3_CLICKER=$clicker SG3_MAKO_CONFIG="$root/ricebowl/de/resources/mako.conf" \
         /usr/bin/python3 "${SG3_DRIVER:-$root/scripts/smoke_sg3_ricepop_native_driver.py}"
 ' sh "$root" "$runtime" "$native" "$clicker"

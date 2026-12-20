@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from macrice.de import acceptance, reliability
+from ricebowl.de import acceptance, reliability
 
 MAX_SAMPLE_BYTES = 65_536
 PROFILES = ("native", "waybar", "xfce")

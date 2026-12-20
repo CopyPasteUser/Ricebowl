@@ -11,7 +11,7 @@ import unittest
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
-from macrice import frutiger_tray_window as tray
+from ricebowl import frutiger_tray_window as tray
 
 
 class FakeWindow:

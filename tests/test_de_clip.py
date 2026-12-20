@@ -10,8 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import clip
+from ricebowl.cli import main as cli
+from ricebowl.de import clip
 
 
 class ClipHistoryTests(unittest.TestCase):

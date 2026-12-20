@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import creator_workspace as workspace
+from ricebowl.de import creator_workspace as workspace
 
 
 class CreatorDraftListingTests(unittest.TestCase):

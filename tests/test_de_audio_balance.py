@@ -4,7 +4,7 @@ import struct
 import unittest
 from unittest import mock
 
-from macrice.de import audio_devices
+from ricebowl.de import audio_devices
 
 SINK = "alsa_output.pci-0000_00_1b.0.analog-stereo"
 

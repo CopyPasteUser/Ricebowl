@@ -1,4 +1,4 @@
-"""schemas/rice-recipe.schema.json must stay in step with macrice/de/recipes.py.
+"""schemas/rice-recipe.schema.json must stay in step with ricebowl/de/recipes.py.
 
 recipes.py is authoritative. With the optional ``jsonschema`` package the
 shipped examples and a few negative cases are validated against the schema;
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from macrice.de import recipes
+from ricebowl.de import recipes
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "schemas" / "rice-recipe.schema.json"

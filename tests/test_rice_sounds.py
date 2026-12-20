@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import notification_prefs, preferences, rice_sounds as rs
+from ricebowl.de import notification_prefs, preferences, rice_sounds as rs
 
 
 def _which(found):
@@ -104,10 +104,10 @@ class SettingsTests(_Config):
             self.assertEqual(rs.load("luna"), {"enabled": False, "volume": 50})
 
     def test_legacy_luna_switch_is_migrated(self):
-        with mock.patch("macrice.de.luna_sounds.enabled", return_value=True):
+        with mock.patch("ricebowl.de.luna_sounds.enabled", return_value=True):
             self.assertTrue(rs.load("luna")["enabled"])
         rs.save("luna", enabled=False)
-        with mock.patch("macrice.de.luna_sounds.enabled", return_value=True):
+        with mock.patch("ricebowl.de.luna_sounds.enabled", return_value=True):
             self.assertFalse(rs.load("luna")["enabled"])
 
 
@@ -199,7 +199,7 @@ class NotifyHookTests(_Config):
 
 class DriveWatchSoundTests(unittest.TestCase):
     def test_plug_and_unplug_play_sounds(self):
-        from macrice.de import udisks_watch as uw
+        from ricebowl.de import udisks_watch as uw
         volume = uw.Volume if hasattr(uw, "Volume") else None
         self.assertIsNotNone(volume)
         events = []
@@ -221,7 +221,7 @@ class DriveWatchSoundTests(unittest.TestCase):
 
 class CliTests(_Config):
     def test_de_sound_is_silent_and_succeeds_without_a_rice(self):
-        from macrice import cli
+        from ricebowl import cli
         with mock.patch.dict(os.environ, {"RICEBOWL_DE_RECIPE": ""}), \
                 mock.patch("subprocess.Popen") as popen:
             self.assertEqual(cli.main(["de", "sound", "--event", "error"]), 0)

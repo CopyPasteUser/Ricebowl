@@ -1,7 +1,7 @@
 """Tests for RiceBowl's lightweight zero-dependency ricefetch greeter."""
 import pytest
 
-from macrice.de import ricefetch
+from ricebowl.de import ricefetch
 
 
 @pytest.mark.parametrize("look,expected_rice", [

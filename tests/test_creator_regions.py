@@ -4,7 +4,7 @@ import hashlib
 import io
 import unittest
 
-from macrice.de import creator_regions as regions
+from ricebowl.de import creator_regions as regions
 
 try:
     from PIL import Image

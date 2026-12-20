@@ -129,7 +129,7 @@ RICEBOWL_CLIP_TEST_ROOT="$source_root" /usr/bin/python3 -B - <<'PY'
 import os
 import sys
 sys.path.insert(0, os.environ["RICEBOWL_CLIP_TEST_ROOT"])
-from macrice.de import clip
+from ricebowl.de import clip
 
 before = clip.request("list")
 assert len(before["items"]) >= 1
@@ -296,8 +296,8 @@ import os
 import subprocess
 import sys
 sys.path.insert(0, os.environ["RICEBOWL_CLIP_TEST_ROOT"])
-from macrice.de import clip
-from macrice.de.lock import lock_screen
+from ricebowl.de import clip
+from ricebowl.de.lock import lock_screen
 
 assert clip.request("status")["count"] >= 1
 acknowledged = []

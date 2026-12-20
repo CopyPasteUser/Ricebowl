@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice import creator_gui
-from macrice.de import (catalog, creator_runtime_parity, creator_schema,
+from ricebowl import creator_gui
+from ricebowl.de import (catalog, creator_runtime_parity, creator_schema,
                         creator_workspace as workspace, drafts, pack, recipes, review)
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import trusted_source
+from ricebowl.de import trusted_source
 
 
 def _info(mode: int, gid: int | None = None) -> os.stat_result:
@@ -63,7 +63,7 @@ class WritableByOthersTests(unittest.TestCase):
         self.assertFalse(trusted_source.writable_by_others(_info(0o644)))
 
     def test_import_of_a_mint_style_0664_png_is_accepted(self):
-        from macrice.de import assets
+        from ricebowl.de import assets
         from tests.test_de_portable_wallpapers import png
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "mint.png"

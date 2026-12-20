@@ -14,8 +14,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import (assets, creator_assets, creator_workspace, pack,
+from ricebowl.cli import main as cli
+from ricebowl.de import (assets, creator_assets, creator_workspace, pack,
                         recipes, review, style_assets)
 from tests.test_de_portable_wallpapers import png
 from tests.test_creator_style_assets import icon_png

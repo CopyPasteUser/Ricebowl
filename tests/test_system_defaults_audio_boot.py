@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import rice_sounds as rs
+from ricebowl.de import rice_sounds as rs
 
 ROOT = Path(__file__).resolve().parents[1]
 BT = ROOT / "packaging" / "wayland" / "ricebowl-bluetooth-default"
@@ -39,7 +39,7 @@ class BluetoothDefaultTests(unittest.TestCase):
             self.assertEqual(conf.read_text(), original)
 
     def test_no_riceBowl_code_powers_bluetooth_at_session_start(self):
-        for rel in ("macrice/de/session.py", "macrice/de/rust_supervisor.py"):
+        for rel in ("ricebowl/de/session.py", "ricebowl/de/rust_supervisor.py"):
             text = (ROOT / rel).read_text(encoding="utf-8")
             self.assertNotRegex(text, r"set_bluetooth_power|bluetooth_power|power on")
 
@@ -79,7 +79,7 @@ class LoginSoundTests(unittest.TestCase):
             self.assertTrue(marker.exists())
 
     def test_login_callers_request_the_wait(self):
-        for rel in ("macrice/de/session.py", "macrice/de/rust_supervisor.py"):
+        for rel in ("ricebowl/de/session.py", "ricebowl/de/rust_supervisor.py"):
             text = (ROOT / rel).read_text(encoding="utf-8")
             self.assertRegex(text, r'rice_sounds\.play\("login",[^)]*wait_audio=True')
 

@@ -1,7 +1,7 @@
 //! The helper-program table: terminal, application launcher and opener.
 //!
-//! The same data file (`macrice/de/resources/helpers.json`) and the same strict
-//! rules as `macrice/de/helpers.py`; `tests/fixtures/helpers-conformance.json`
+//! The same data file (`ricebowl/de/resources/helpers.json`) and the same strict
+//! rules as `ricebowl/de/helpers.py`; `tests/fixtures/helpers-conformance.json`
 //! runs against both. A recipe never reaches this module: only the built-in
 //! candidate chain and the user's own `~/.config/ricebowl/helpers.json` do.
 //! Commands are argv arrays (never a shell), the only placeholders are the
@@ -22,7 +22,7 @@ use serde::{
     Deserialize, Deserializer,
 };
 
-const TABLE_JSON: &str = include_str!("../../../macrice/de/resources/helpers.json");
+const TABLE_JSON: &str = include_str!("../../../ricebowl/de/resources/helpers.json");
 const MAX_CONFIG_BYTES: u64 = 16 * 1024;
 const MAX_ARGV: usize = 24;
 const MAX_ELEMENT: usize = 256;

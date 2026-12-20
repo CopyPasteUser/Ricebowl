@@ -2,7 +2,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from macrice.de import meridian_appearance, ten_appearance
+from ricebowl.de import meridian_appearance, ten_appearance
 
 
 def _seed_session(root: Path, *, gtk_dir: str, dark: bool = True) -> None:

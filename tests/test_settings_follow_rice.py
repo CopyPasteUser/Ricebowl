@@ -7,7 +7,7 @@ import time
 import unittest
 from pathlib import Path
 
-from macrice.de import settings, window_chrome
+from ricebowl.de import settings, window_chrome
 
 
 def rc(theme: str) -> str:
@@ -57,7 +57,7 @@ class FollowRiceTests(unittest.TestCase):
         self.assertEqual(settings.session_flavour(self.env), "luna")
         self.write(window_chrome.MERIDIAN_DARK_THEME_NAME)
         self.assertEqual(settings.session_flavour(self.env), "meridian")
-        from macrice.de import ten_chrome
+        from ricebowl.de import ten_chrome
         self.write(ten_chrome.THEME_NAME)
         self.assertEqual(settings.session_flavour(self.env), "win10")
         self.assertEqual(settings.session_flavour({}), "")
@@ -78,7 +78,7 @@ class FollowRiceTests(unittest.TestCase):
         self.assertEqual(settings.reopen_arguments(None, "appearance"), ["de", "settings"])
 
     def test_every_look_accepts_its_rice_choice_page(self):
-        from macrice.de import meridian_settings, ten_settings
+        from ricebowl.de import meridian_settings, ten_settings
         self.assertIn("appearance", {s[0] for s in settings.LUNA_SECTIONS})
         self.assertIn("appearance", {s[0] for s in ten_settings.WIN10_SECTIONS})
         self.assertIn(meridian_settings.resolve_page("appearance"),

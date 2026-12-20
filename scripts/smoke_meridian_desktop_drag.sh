@@ -30,7 +30,7 @@ echo hello > "$WORK/home/Desktop/notes.txt"; echo hi > "$WORK/home/Desktop/todo.
 ENVV="XDG_RUNTIME_DIR=$WORK/runtime HOME=$WORK/home XDG_CONFIG_HOME=$WORK/config XDG_DATA_HOME=$WORK/data XDG_DATA_DIRS=$WORK/data:/usr/share LANG=C.UTF-8"
 # shellcheck disable=SC2086
 env -i PATH="$PATH" $ENVV WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
-    LABWC_UPDATE_ACTIVATION_ENV=0 labwc --config-dir "$ROOT/macrice/de/resources/labwc" --startup true \
+    LABWC_UPDATE_ACTIVATION_ENV=0 labwc --config-dir "$ROOT/ricebowl/de/resources/labwc" --startup true \
     >"$WORK/labwc.log" 2>&1 &
 LP=$!
 i=0; while [ ! -S "$WORK/runtime/wayland-0" ] && [ "$i" -lt 80 ]; do sleep 0.1; i=$((i + 1)); done

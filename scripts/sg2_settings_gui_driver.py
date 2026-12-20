@@ -135,9 +135,9 @@ def app(page: str, luna: bool, state: str) -> None:
     sys.path.insert(0, str(ROOT))
     from unittest import mock
 
-    from macrice.de import preferences, settings
-    from macrice.de import settings_backend as backend
-    from macrice.de.wayland_displays import Output
+    from ricebowl.de import preferences, settings
+    from ricebowl.de import settings_backend as backend
+    from ricebowl.de.wayland_displays import Output
     from tests.test_de_settings_gui_controls import FakeAdapters
     from tests.test_de_sg2_gap_gui import FakePreferences
 
@@ -262,7 +262,7 @@ def app(page: str, luna: bool, state: str) -> None:
                 mock.patch.object(settings, "appearance_model", appearance_model)]
 
     # --- taskbar (Luna) ----------------------------------------------------------
-    from macrice.de import luna_panel_settings, luna_taskbar_settings
+    from ricebowl.de import luna_panel_settings, luna_taskbar_settings
     taskbar = {"auto_hide": False, "quick_launch": True}
 
     def panel_load():

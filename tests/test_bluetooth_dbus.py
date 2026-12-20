@@ -3,11 +3,11 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from macrice import bluetooth_dbus
+from ricebowl import bluetooth_dbus
 
 
 class BluetoothDbusTests(unittest.TestCase):
-    @patch("macrice.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus._connection")
     def test_object_manager_uses_real_glib_variant_type(self, connection):
         from gi.repository import Gio
 
@@ -17,7 +17,7 @@ class BluetoothDbusTests(unittest.TestCase):
         self.assertEqual(bluetooth_dbus._objects(), {})
         self.assertEqual(bus.call_sync.call_args.args[3], "GetManagedObjects")
 
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_dbus_objects_are_scoped_to_selected_adapter(self, objects):
         objects.return_value = {
             "/org/bluez/hci0": {"org.bluez.Adapter1": {"Powered": True}},
@@ -32,7 +32,7 @@ class BluetoothDbusTests(unittest.TestCase):
         self.assertEqual(bluetooth_dbus.snapshot(), (
             True, "/org/bluez/hci0", (("AA:BB:CC:DD:EE:FF", "Keyboard", True, False),)))
 
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_battery_levels_only_for_devices_that_report_one(self, objects):
         objects.return_value = {
             "/org/bluez/hci0/dev_A": {
@@ -48,13 +48,13 @@ class BluetoothDbusTests(unittest.TestCase):
         }
         self.assertEqual(bluetooth_dbus.battery_levels(), {"AA:AA": 80})
 
-    @patch("macrice.bluetooth_dbus._objects", return_value={})
+    @patch("ricebowl.bluetooth_dbus._objects", return_value={})
     def test_no_adapter_is_not_powered_off(self, _objects):
         with self.assertRaisesRegex(RuntimeError, "No BlueZ adapter"):
             bluetooth_dbus.snapshot()
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_device_method_targets_only_live_paired_path(self, objects, connection):
         from gi.repository import Gio
 
@@ -71,8 +71,8 @@ class BluetoothDbusTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Pair"):
             bluetooth_dbus.set_connection("AA:BB:CC:DD:EE:FF", True)
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_same_device_address_on_two_adapters_must_not_cross_bind(self, objects, connection):
         from gi.repository import Gio
 
@@ -111,8 +111,8 @@ class BluetoothDbusTests(unittest.TestCase):
             bluetooth_dbus.set_connection(addr, True, expected_adapter="/org/bluez/hci1")
         bus.call_sync.assert_not_called()
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_connection_rejects_malformed_identity_before_mutation(self, objects, connection):
         objects.return_value = {"/org/bluez/hci0": {"org.bluez.Adapter1": {}}}
         for address, connected, adapter in (
@@ -126,8 +126,8 @@ class BluetoothDbusTests(unittest.TestCase):
                 bluetooth_dbus.set_connection(address, connected, expected_adapter=adapter)
         connection.assert_not_called()
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus.snapshot", return_value=(True, "/org/bluez/hci0", ()))
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus.snapshot", return_value=(True, "/org/bluez/hci0", ()))
     def test_scan_is_explicit_bounded_and_always_stopped(self, snapshot, connection):
         from gi.repository import Gio
 
@@ -147,8 +147,8 @@ class BluetoothDbusTests(unittest.TestCase):
             bluetooth_dbus.discover(duration=3, cancel=cancel)
         self.assertEqual(bus.call_sync.call_args_list[-1].args[3], "StopDiscovery")
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus.snapshot", return_value=(False, "/org/bluez/hci0", ()))
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus.snapshot", return_value=(False, "/org/bluez/hci0", ()))
     def test_scan_never_starts_without_power(self, _snapshot, connection):
         with self.assertRaisesRegex(RuntimeError, "Turn Bluetooth on"):
             bluetooth_dbus.discover(duration=3)
@@ -159,8 +159,8 @@ class BluetoothDbusTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "already running"):
                 bluetooth_dbus.discover(duration=3)
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_pair_uses_known_bluez_object_and_default_agent(self, objects, connection):
         from gi.repository import Gio
 
@@ -179,8 +179,8 @@ class BluetoothDbusTests(unittest.TestCase):
             bluetooth_dbus.pair_device("not-a-device")
 
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_pair_rejects_same_address_on_multiple_adapters(self, objects, connection):
         from gi.repository import Gio
 
@@ -208,8 +208,8 @@ class BluetoothDbusTests(unittest.TestCase):
         bluetooth_dbus.pair_device(address, expected_adapter="/org/bluez/hci0")
         connection.assert_not_called()  # Only the selected already-paired device.
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_pair_rejects_missing_adapter_and_duplicate_same_adapter(self, objects, connection):
         address = "AA:BB:CC:DD:EE:FF"
         objects.return_value = {
@@ -231,8 +231,8 @@ class BluetoothDbusTests(unittest.TestCase):
             bluetooth_dbus.pair_device(address, expected_adapter="/org/bluez/hci0")
         connection.assert_not_called()
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_pair_rejects_unknown_paired_state_without_dbus_mutation(self, objects, connection):
         address = "AA:BB:CC:DD:EE:FF"
         props = {"Address": address, "Paired": None}
@@ -246,8 +246,8 @@ class BluetoothDbusTests(unittest.TestCase):
                     bluetooth_dbus.pair_device(address)
         connection.assert_not_called()
 
-    @patch("macrice.bluetooth_dbus._connection")
-    @patch("macrice.bluetooth_dbus._objects")
+    @patch("ricebowl.bluetooth_dbus._connection")
+    @patch("ricebowl.bluetooth_dbus._objects")
     def test_pair_legacy_unique_device_and_idempotent_paired_state(self, objects, connection):
         from gi.repository import Gio
 

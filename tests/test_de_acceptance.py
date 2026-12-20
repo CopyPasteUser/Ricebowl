@@ -11,9 +11,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from macrice.cli import main
-from macrice.de.acceptance import MANUAL_CHECKS, _socket_state, inspect
-from macrice.de.session import DESKTOP_NAME
+from ricebowl.cli import main
+from ricebowl.de.acceptance import MANUAL_CHECKS, _socket_state, inspect
+from ricebowl.de.session import DESKTOP_NAME
 
 
 REQUIRED = {"labwc", "riceplate-native", "swaylock", "swayidle", "wlr-randr"}
@@ -174,7 +174,7 @@ class WaylandPhysicalAcceptanceTests(unittest.TestCase):
         report = inspect(environment=self.env, which=executable,
                          socket_probe=lambda _: "present", run=outputs)
         out = io.StringIO()
-        with patch("macrice.de.acceptance.inspect", return_value=report), patch("sys.stdout", out):
+        with patch("ricebowl.de.acceptance.inspect", return_value=report), patch("sys.stdout", out):
             self.assertEqual(main(["de", "acceptance", "--json"]), 0)
         public = json.loads(out.getvalue())
         self.assertTrue(public["ready_for_manual_checks"])
@@ -183,12 +183,12 @@ class WaylandPhysicalAcceptanceTests(unittest.TestCase):
         for check in public["manual_checks"]:
             self.assertEqual(check["status"], "pending")
         out = io.StringIO()
-        with patch("macrice.de.acceptance.inspect", return_value=report), patch("sys.stdout", out):
+        with patch("ricebowl.de.acceptance.inspect", return_value=report), patch("sys.stdout", out):
             self.assertEqual(main(["de", "acceptance"]), 0)
         self.assertIn("Hardware accepted: NO", out.getvalue())
         unready = inspect(environment=self.env | {"XDG_SESSION_TYPE": "x11"},
                           which=executable)
-        with patch("macrice.de.acceptance.inspect", return_value=unready), patch("sys.stdout", io.StringIO()):
+        with patch("ricebowl.de.acceptance.inspect", return_value=unready), patch("sys.stdout", io.StringIO()):
             self.assertEqual(main(["de", "acceptance", "--json"]), 1)
         with patch("sys.stderr", io.StringIO()) as errors:
             self.assertEqual(main(["de", "acceptance", "--nested"]), 1)

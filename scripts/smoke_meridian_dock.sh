@@ -117,7 +117,7 @@ env -i \
     WLR_HEADLESS_OUTPUTS=1 \
     WLR_RENDERER=pixman \
     LABWC_UPDATE_ACTIVATION_ENV=0 \
-    labwc --config-dir "$ROOT/macrice/de/resources/labwc" --startup true \
+    labwc --config-dir "$ROOT/ricebowl/de/resources/labwc" --startup true \
     >"$WORK/labwc.log" 2>&1 &
 LABWC_PID=$!
 

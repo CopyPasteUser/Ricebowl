@@ -14,7 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import (creator_release, creator_workspace, pack, recipes,
+from ricebowl.de import (creator_release, creator_workspace, pack, recipes,
                         style_assets)
 from tests.test_creator_style_assets import icon_png
 

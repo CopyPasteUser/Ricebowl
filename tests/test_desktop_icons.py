@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de import desktop_icons
+from ricebowl.de import desktop_icons
 
 
 class DesktopIconMapTests(unittest.TestCase):

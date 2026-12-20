@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from macrice.de import creator_structure as structure, creator_workspace, drafts, recipes, review
+from ricebowl.de import creator_structure as structure, creator_workspace, drafts, recipes, review
 
 
 def template():

@@ -6,9 +6,9 @@ import unittest
 from contextlib import redirect_stderr
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import clip
-from macrice.de import lock
+from ricebowl.cli import main as cli
+from ricebowl.de import clip
+from ricebowl.de import lock
 
 
 FULL_SESSION = {"RICEBOWL_DE_NESTED": "0",

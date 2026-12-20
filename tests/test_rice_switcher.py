@@ -4,7 +4,7 @@ import pytest
 pytest.importorskip("cairo")
 pytest.importorskip("gi")
 
-from macrice.de import recipes, rice_switcher, settings  # noqa: E402
+from ricebowl.de import recipes, rice_switcher, settings  # noqa: E402
 
 
 class View(rice_switcher.RiceSwitcherView):

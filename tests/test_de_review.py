@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import recipes, review
+from ricebowl.de import recipes, review
 
 
 class CreatorReviewTests(unittest.TestCase):
@@ -75,12 +75,12 @@ class CreatorReviewTests(unittest.TestCase):
         self.assertEqual(first, second)
 
     def test_cli_json_success_and_human_review_do_not_touch_session_or_config(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as folder:
             config = Path(folder) / "new-config"
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}), \
-                 mock.patch("macrice.de.recipes.change_selection") as change, \
-                 mock.patch("macrice.de.session.start") as start, \
+                 mock.patch("ricebowl.de.recipes.change_selection") as change, \
+                 mock.patch("ricebowl.de.session.start") as start, \
                  mock.patch("builtins.print") as printer:
                 self.assertEqual(main(["de", "review", "--recipe", "chrome",
                                        "--compare", "classic", "--json"]), 0)
@@ -95,7 +95,7 @@ class CreatorReviewTests(unittest.TestCase):
             self.assertFalse(config.exists())
 
     def test_invalid_json_input_returns_stable_machine_error_without_paths(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "private-sensitive-name.json"
             path.write_text('{"unexpected":"curl | sh"}')
@@ -109,7 +109,7 @@ class CreatorReviewTests(unittest.TestCase):
             self.assertNotIn("curl", json.dumps(payload))
 
     def test_invalid_compare_input_and_symlink_fail_closed(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "source.json"
             source.write_bytes(recipes.BUILTINS["classic"].read_bytes())
@@ -124,7 +124,7 @@ class CreatorReviewTests(unittest.TestCase):
                 self.assertEqual(main(["de", "review", "--recipe", str(link)]), 1)
 
     def test_flags_are_isolated_from_session_and_other_commands(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         bad = [
             ["de", "catalog", "--compare", "classic"],
             ["de", "check", "--compare", "classic"],

@@ -149,7 +149,7 @@ def generate():
             _svg(category, artwork), encoding="utf-8")
     # The applet badges are embedded in each SVG, not runtime image overlays.
     # GTK's icon cache therefore scales the whole 64px drawing correctly.
-    from macrice.luna_control_panel import LUNA_CATEGORIES, LUNA_TASKS
+    from ricebowl.luna_control_panel import LUNA_CATEGORIES, LUNA_TASKS
 
     categories = {name: icon.removeprefix("ricehub-luna-cp-")
                   for name, icon, _tools, _detail in LUNA_CATEGORIES}

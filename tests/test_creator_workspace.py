@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from macrice.de import creator_workspace as workspace, drafts, recipes, review
-from macrice import creator_gui
+from ricebowl.de import creator_workspace as workspace, drafts, recipes, review
+from ricebowl import creator_gui
 
 
 class CreatorWorkspaceTests(unittest.TestCase):

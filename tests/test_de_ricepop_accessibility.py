@@ -7,7 +7,7 @@ contract GTK3 exposes to AT-SPI and exercise the actual RiceSpice renderer.
 import unittest
 from types import SimpleNamespace
 
-from macrice.de import settings
+from ricebowl.de import settings
 
 
 class FakeButton:

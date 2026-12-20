@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 
 from PIL import Image, ImageChops, ImageDraw  # noqa: E402
 
-from macrice.de.window_chrome import (  # noqa: E402
+from ricebowl.de.window_chrome import (  # noqa: E402
     LUNA_BUTTON_IMAGES, LUNA_THEME_NAME, luna_themerc)
 
 OUT = ROOT / "assets/themes" / LUNA_THEME_NAME / "openbox-3"

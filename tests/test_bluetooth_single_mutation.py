@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from macrice import hardware_status as hw
+from ricebowl import hardware_status as hw
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 
@@ -26,7 +26,7 @@ class BluetoothSingleMutationTests(unittest.TestCase):
         with (
             mock.patch.object(hw, "read_bluetooth", return_value=state),
             mock.patch.object(hw.shutil, "which") as which,
-            mock.patch("macrice.bluetooth_dbus.set_power") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_power") as setter,
             mock.patch.object(hw.subprocess, "run") as run,
         ):
             self.assertIs(hw.set_bluetooth_power(True), state)
@@ -39,7 +39,7 @@ class BluetoothSingleMutationTests(unittest.TestCase):
         with (
             mock.patch.object(hw, "read_bluetooth", return_value=state),
             mock.patch.object(hw.shutil, "which") as which,
-            mock.patch("macrice.bluetooth_dbus.set_connection") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_connection") as setter,
             mock.patch.object(hw.subprocess, "run") as run,
         ):
             self.assertIs(hw.set_bluetooth_connection(ADDRESS.lower(), True), state)
@@ -55,7 +55,7 @@ class BluetoothSingleMutationTests(unittest.TestCase):
             mock.patch.object(hw.shutil, "which", return_value="/usr/bin/bluetoothctl"),
             mock.patch.object(hw.subprocess, "run",
                               return_value=subprocess.CompletedProcess([], 0)) as run,
-            mock.patch("macrice.bluetooth_dbus.set_power") as mutate,
+            mock.patch("ricebowl.bluetooth_dbus.set_power") as mutate,
         ):
             self.assertIs(hw.set_bluetooth_power(True), new)
             run.assert_called_once()
@@ -70,7 +70,7 @@ class BluetoothSingleMutationTests(unittest.TestCase):
             mock.patch.object(hw.shutil, "which", return_value="/usr/bin/bluetoothctl"),
             mock.patch.object(hw.subprocess, "run",
                               return_value=subprocess.CompletedProcess([], 0)) as run,
-            mock.patch("macrice.bluetooth_dbus.set_connection") as mutate,
+            mock.patch("ricebowl.bluetooth_dbus.set_connection") as mutate,
         ):
             self.assertIs(hw.set_bluetooth_connection(ADDRESS, True), new)
             run.assert_called_once()
@@ -84,7 +84,7 @@ class BluetoothSingleMutationTests(unittest.TestCase):
             mock.patch.object(hw.shutil, "which", return_value="/usr/bin/bluetoothctl"),
             mock.patch.object(hw.subprocess, "run",
                               return_value=subprocess.CompletedProcess([], 0)) as run,
-            mock.patch("macrice.bluetooth_dbus.set_connection") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_connection") as setter,
         ):
             with self.assertRaisesRegex(RuntimeError, "verification failed"):
                 hw.set_bluetooth_connection(ADDRESS, True)
@@ -103,8 +103,8 @@ class BluetoothSingleMutationTests(unittest.TestCase):
                     mock.patch.object(hw.subprocess, "run",
                                       side_effect=subprocess.TimeoutExpired(
                                           ["bluetoothctl", operation], 5)) as run,
-                    mock.patch("macrice.bluetooth_dbus.set_power") as power,
-                    mock.patch("macrice.bluetooth_dbus.set_connection") as connection,
+                    mock.patch("ricebowl.bluetooth_dbus.set_power") as power,
+                    mock.patch("ricebowl.bluetooth_dbus.set_connection") as connection,
                 ):
                     with self.assertRaisesRegex(RuntimeError, "outcome unknown"):
                         if operation == "power":
@@ -126,9 +126,9 @@ class BluetoothSingleMutationTests(unittest.TestCase):
                               return_value="/usr/bin/bluetoothctl"),
             mock.patch.object(hw.subprocess, "run",
                               return_value=subprocess.CompletedProcess([], 1)),
-            mock.patch("macrice.bluetooth_dbus.snapshot",
+            mock.patch("ricebowl.bluetooth_dbus.snapshot",
                        return_value=(False, "/org/bluez/hci0", ())),
-            mock.patch("macrice.bluetooth_dbus.set_power") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_power") as setter,
         ):
             self.assertIs(hw.set_bluetooth_power(True), new)
             setter.assert_called_once_with("/org/bluez/hci0", True)
@@ -144,7 +144,7 @@ class BluetoothSingleMutationTests(unittest.TestCase):
                               return_value="/usr/bin/bluetoothctl"),
             mock.patch.object(hw.subprocess, "run",
                               return_value=subprocess.CompletedProcess([], 1)),
-            mock.patch("macrice.bluetooth_dbus.set_connection") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_connection") as setter,
         ):
             self.assertIs(hw.set_bluetooth_connection(ADDRESS, True), new)
             setter.assert_called_once_with(ADDRESS, True)
@@ -156,7 +156,7 @@ class BluetoothSingleMutationTests(unittest.TestCase):
             mock.patch.object(hw, "read_bluetooth", return_value=state) as read,
             mock.patch.object(hw.shutil, "which") as which,
             mock.patch.object(hw.subprocess, "run") as run,
-            mock.patch("macrice.bluetooth_dbus.set_connection") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_connection") as setter,
         ):
             with self.assertRaisesRegex(ValueError, "ambiguous"):
                 hw.set_bluetooth_connection(ADDRESS, True)
@@ -176,7 +176,7 @@ class BluetoothSingleMutationTests(unittest.TestCase):
             mock.patch.object(hw.shutil, "which", return_value="/usr/bin/bluetoothctl"),
             mock.patch.object(hw.subprocess, "run",
                               return_value=subprocess.CompletedProcess([], 1)) as run,
-            mock.patch("macrice.bluetooth_dbus.set_connection") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_connection") as setter,
         ):
             with self.assertRaisesRegex(RuntimeError, "readback unavailable"):
                 hw.set_bluetooth_connection(ADDRESS, True)
@@ -191,7 +191,7 @@ class BluetoothSingleMutationTests(unittest.TestCase):
             mock.patch.object(hw.shutil, "which", return_value="/usr/bin/bluetoothctl"),
             mock.patch.object(hw.subprocess, "run",
                               return_value=subprocess.CompletedProcess([], 1)) as run,
-            mock.patch("macrice.bluetooth_dbus.set_power") as setter,
+            mock.patch("ricebowl.bluetooth_dbus.set_power") as setter,
         ):
             with self.assertRaisesRegex(RuntimeError, "readback unavailable"):
                 hw.set_bluetooth_power(True)

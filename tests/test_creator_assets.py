@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from macrice.de import assets, creator_assets, creator_workspace, drafts, pack, recipes
+from ricebowl.de import assets, creator_assets, creator_workspace, drafts, pack, recipes
 from tests.test_de_portable_wallpapers import png
 
 

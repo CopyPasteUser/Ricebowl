@@ -15,7 +15,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from macrice.de.visual_qa import compare
+from ricebowl.de.visual_qa import compare
 
 
 def main(argv: list[str] | None = None) -> int:

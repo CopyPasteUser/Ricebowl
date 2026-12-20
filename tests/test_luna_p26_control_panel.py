@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from macrice.de import energy_policy, settings, ui_catalog
-from macrice.de import luna_control_panel as cpl
+from ricebowl.de import energy_policy, settings, ui_catalog
+from ricebowl.de import luna_control_panel as cpl
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -187,7 +187,7 @@ def test_gtk_power_page_is_a_property_sheet_with_ac_and_battery_columns(monkeypa
 
 def test_header_subtitle_is_plain_xp_wording_in_both_languages():
     english = "Pick a task below. Changes are applied after you confirm them."
-    assert english in (ROOT / "macrice/de/settings.py").read_text()
+    assert english in (ROOT / "ricebowl/de/settings.py").read_text()
     german = ui_catalog.translate(english, "de")
     assert german != english and "Wählen Sie" in german
     for text in (english, german):

@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import creator_runtime_parity as parity, recipes, review
-from macrice.de.visual_qa import compare
+from ricebowl.de import creator_runtime_parity as parity, recipes, review
+from ricebowl.de.visual_qa import compare
 
 try:
     from PIL import Image
@@ -180,8 +180,8 @@ class CreatorRuntimeParityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             config = Path(folder) / "unused-config"
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}), \
-                 mock.patch("macrice.de.session.start") as start, \
-                 mock.patch("macrice.de.recipes.change_selection") as select:
+                 mock.patch("ricebowl.de.session.start") as start, \
+                 mock.patch("ricebowl.de.recipes.change_selection") as select:
                 for source in self.demos:
                     result = parity.describe(str(source))
                     self.assertEqual(result["recipe"]["semantic_sha256"],
@@ -295,11 +295,11 @@ class CreatorRuntimeParityTests(unittest.TestCase):
             self.assertEqual(list(output.iterdir()), [])
 
     def test_standard_de_cli_reports_parity_without_starting_wayland(self):
-        from macrice.cli import main as cli
+        from ricebowl.cli import main as cli
 
         source = str(self.demos[0])
-        with (mock.patch("macrice.de.session.start") as start,
-              mock.patch("macrice.de.recipes.change_selection") as selection,
+        with (mock.patch("ricebowl.de.session.start") as start,
+              mock.patch("ricebowl.de.recipes.change_selection") as selection,
               mock.patch("builtins.print") as printer):
             self.assertEqual(cli(["de", "creator-parity", "--recipe", source,
                                   "--json"]), 0)

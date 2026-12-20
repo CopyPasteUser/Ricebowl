@@ -8,8 +8,8 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from macrice import authorization, cli
-from macrice.de import settings_backend as backend
+from ricebowl import authorization, cli
+from ricebowl.de import settings_backend as backend
 
 SECRET = "SECRET-LOGIND-DETAIL"
 
@@ -190,7 +190,7 @@ class PowerBackendTests(unittest.TestCase):
             never.assert_not_called()
 
     def test_log_off_chime_respects_the_sounds_preference(self):
-        from macrice.de import luna_sounds
+        from ricebowl.de import luna_sounds
         spawn = mock.Mock()
         self.assertFalse(luna_sounds.play("logoff", which=lambda n: "/usr/bin/" + n,
                                           spawn=spawn, is_enabled=lambda: False))

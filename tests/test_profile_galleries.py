@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import profile_galleries, wallpaper_galleries
+from ricebowl.de import profile_galleries, wallpaper_galleries
 
 
 class ProfileGalleriesTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class ProfileGalleriesTests(unittest.TestCase):
         root = Path(self.tmp.name)
         self.config = root / "config"
         self.config.mkdir(mode=0o700)
-        patcher = mock.patch("macrice.de.preferences._directory", return_value=self.config)
+        patcher = mock.patch("ricebowl.de.preferences._directory", return_value=self.config)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.pictures = root / "faces"

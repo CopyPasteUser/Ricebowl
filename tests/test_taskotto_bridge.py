@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import recipes, taskotto
+from ricebowl.de import recipes, taskotto
 
 
 FIXTURE = Path(__file__).parent / "fixtures/taskotto-classic-v1.toml"
@@ -35,16 +35,16 @@ class TaskottoBridgeTests(unittest.TestCase):
     def test_color_mode_follows_each_rices_own_setting(self):
         generic = recipes.load("classic")
         win10 = dataclasses.replace(generic, recipe_id="win10")
-        with mock.patch("macrice.de.ten_settings.load_win10_prefs",
+        with mock.patch("ricebowl.de.ten_settings.load_win10_prefs",
                         return_value={"dark_mode": True}):
             self.assertEqual(taskotto.color_mode(win10, {}), "dark")
-        with mock.patch("macrice.de.ten_settings.load_win10_prefs",
+        with mock.patch("ricebowl.de.ten_settings.load_win10_prefs",
                         return_value={"dark_mode": False}):
             self.assertEqual(taskotto.color_mode(win10, {}), "light")
         meridian = dataclasses.replace(generic, wallpaper="meridian-night")
-        with mock.patch("macrice.de.meridian_appearance.prefers_dark", return_value=True):
+        with mock.patch("ricebowl.de.meridian_appearance.prefers_dark", return_value=True):
             self.assertEqual(taskotto.color_mode(meridian, {}), "dark")
-        with mock.patch("macrice.de.meridian_appearance.prefers_dark", side_effect=OSError):
+        with mock.patch("ricebowl.de.meridian_appearance.prefers_dark", side_effect=OSError):
             self.assertEqual(taskotto.color_mode(meridian, {}), "auto")
         luna = dataclasses.replace(generic, wallpaper="luna-hills")
         self.assertEqual(taskotto.color_mode(luna, {}), "light")
@@ -72,7 +72,7 @@ class TaskottoBridgeTests(unittest.TestCase):
                 taskotto.export("classic", Path("relative.toml"))
 
     def test_cli_exports_and_rejects_incompatible_options(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "test.toml"
             with mock.patch("builtins.print"):

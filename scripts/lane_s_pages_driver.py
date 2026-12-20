@@ -16,9 +16,9 @@ from unittest import mock
 ROOT = Path(os.environ.get("LANES_ROOT") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(ROOT))
 
-from macrice.de import daily_settings as ds, settings  # noqa: E402
-from macrice.de import ricecooker  # noqa: E402
-from macrice.de import settings_backend as backend  # noqa: E402
+from ricebowl.de import daily_settings as ds, settings  # noqa: E402
+from ricebowl.de import ricecooker  # noqa: E402
+from ricebowl.de import settings_backend as backend  # noqa: E402
 from tests.test_de_settings_gui_controls import FakeAdapters  # noqa: E402
 
 UNAVAILABLE = os.environ.get("LANES_STATE") == "unavailable"

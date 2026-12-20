@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import capture, screenshot_panel, window_chrome
-from macrice.de.capture import CaptureError
+from ricebowl.de import capture, screenshot_panel, window_chrome
+from ricebowl.de.capture import CaptureError
 
 ENGLISH = {"LC_ALL": "en_US.UTF-8"}
 

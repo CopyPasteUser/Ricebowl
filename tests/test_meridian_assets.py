@@ -7,7 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from macrice.de.window_chrome import LABWC_THEMERC_KEYS, LUNA_BUTTON_IMAGES, themerc_keys
+from ricebowl.de.window_chrome import LABWC_THEMERC_KEYS, LUNA_BUTTON_IMAGES, themerc_keys
 
 ROOT = Path(__file__).resolve().parents[1]
 WALLPAPER_DIR = ROOT / "assets/wallpapers"

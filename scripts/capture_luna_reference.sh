@@ -205,7 +205,7 @@ import sys
 from pathlib import Path
 root, runtime = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import recipes, session
+from ricebowl.de import recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
 (runtime / "config-path").write_text(str(config), encoding="utf-8")
@@ -423,7 +423,7 @@ import os, shutil, sys
 from pathlib import Path
 root, dest = Path(sys.argv[1]), Path(sys.argv[2])
 sys.path.insert(0, str(root))
-from macrice.de import lock_scene
+from ricebowl.de import lock_scene
 scene = lock_scene.prepare(os.environ)
 assert scene is not None and len(scene.images) == 1, f"lock_scene.prepare returned {scene!r}"
 shutil.copyfile(scene.images[0][1], dest)

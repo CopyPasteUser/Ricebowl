@@ -74,7 +74,7 @@ export RICEBOWL_DE_NESTED=1
 
 dbus-run-session -- sh -eu -c '
     root=$1 runtime=$2 native=$3 clicker=$4 provider=$5 probe=$6
-    labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+    labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
         >"$runtime/labwc.log" 2>&1 &
     compositor=$!
     plate= provider_pid= keyboard_keeper= thief=

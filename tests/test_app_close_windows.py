@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import app_close, settings_backend
+from ricebowl.de import app_close, settings_backend
 
 
 class FakePanel:

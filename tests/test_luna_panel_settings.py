@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import luna_panel_settings as luna
+from ricebowl.de import luna_panel_settings as luna
 
 
 class LunaPanelPreferencesTests(unittest.TestCase):

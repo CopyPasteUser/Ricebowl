@@ -41,7 +41,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import smoke_luna_window_chrome as chrome  # noqa: E402
 
-from macrice.de import notification_prefs, recipes, session  # noqa: E402
+from ricebowl.de import notification_prefs, recipes, session  # noqa: E402
 
 BALLOON = (0xff, 0xff, 0xe1)
 LUNA_LOCK = (0x5a, 0x7e, 0xdc)
@@ -150,8 +150,8 @@ def lock(base: Path, artifacts: Path, name: str, recipe: object | None, caller: 
         compositor.wait_socket(process, runtime / "wayland-0")
         client = {**env, "WAYLAND_DISPLAY": "wayland-0"}
         chrome.prepare_output(client)
-        code = ("from macrice.de import lock; print(lock.lock_screen())" if caller == "lock.py"
-                else "from macrice.de import settings_backend as b; b.power_action('lock')")
+        code = ("from ricebowl.de import lock; print(lock.lock_screen())" if caller == "lock.py"
+                else "from ricebowl.de import settings_backend as b; b.power_action('lock')")
         locked = subprocess.run([sys.executable, "-c", code], env=client, cwd=ROOT,
                                 capture_output=True, text=True, timeout=30, check=False)
         assert locked.returncode == 0, f"{caller} did not lock: {locked.stderr[-800:]}"
@@ -213,7 +213,7 @@ def scene_png(argv: list[str]) -> Path:
 
 def welcome(base: Path, artifacts: Path, name: str, width: int, height: int,
             avatar: bool, typing: bool) -> dict:
-    from macrice.de import lock_scene
+    from ricebowl.de import lock_scene
 
     runtime = chrome.fresh_runtime(base, f"welcome-{name}")
     env = chrome.session_env(runtime)
@@ -240,7 +240,7 @@ def welcome(base: Path, artifacts: Path, name: str, width: int, height: int,
         time.sleep(0.5)
         started = time.monotonic()
         locked = subprocess.run(
-            [sys.executable, "-c", "from macrice.de import lock; print(lock.lock_screen())"],
+            [sys.executable, "-c", "from ricebowl.de import lock; print(lock.lock_screen())"],
             env=client, cwd=ROOT, capture_output=True, text=True, timeout=30, check=False)
         took = time.monotonic() - started
         assert locked.returncode == 0, f"did not lock: {locked.stderr[-800:]}"

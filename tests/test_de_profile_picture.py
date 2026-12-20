@@ -1,7 +1,7 @@
 """Tests for bundled user avatar presets and native lockscreen argv."""
 from __future__ import annotations
 
-from macrice.de import lock, profile_picture
+from ricebowl.de import lock, profile_picture
 
 
 def test_list_presets_returns_twelve_avatars():
@@ -32,7 +32,7 @@ def test_shared_pixbuf_loader_reads_the_users_face(tmp_path):
     import pytest
     pytest.importorskip("gi")
     pytest.importorskip("PIL")
-    from macrice.de import lock_scene
+    from ricebowl.de import lock_scene
     env = {"HOME": str(tmp_path), "RICEBOWL_TEST_NO_DBUS": "1"}
     assert profile_picture.pixbuf(env, "nobody-here", 38) is None
     profile_picture.set_preset(env, "avatar-01")
@@ -49,7 +49,7 @@ def test_shared_pixbuf_loader_uses_accountsservice_icon(tmp_path):
     pytest.importorskip("gi")
     pytest.importorskip("PIL")
     from unittest import mock
-    from macrice.de import lock_scene
+    from ricebowl.de import lock_scene
     home = tmp_path / "home"
     home.mkdir()
     icons = tmp_path / "icons"

@@ -147,8 +147,8 @@ class ReleaseWorkflowGateTests(unittest.TestCase):
         push = push.split("  push:\n", 1)[1]
         pr = pr.split("\npermissions:", 1)[0]
         for source in (
-            "macrice/de/pack.py", "macrice/de/style_assets.py",
-            "macrice/de/creator_contract.py", "tests/test_de_ricepack.py",
+            "ricebowl/de/pack.py", "ricebowl/de/style_assets.py",
+            "ricebowl/de/creator_contract.py", "tests/test_de_ricepack.py",
             "tests/test_creator_style_assets.py",
             "scripts/verify_wayland_payload.py",
             "tests/test_wayland_payload_safety.py",

@@ -22,7 +22,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from macrice.de import visual_tolerances as vt
+from ricebowl.de import visual_tolerances as vt
 
 MARGINS = {
     # Layout comes from one deterministic native function; 1 px covers the

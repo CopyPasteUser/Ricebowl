@@ -6,7 +6,7 @@ import sys
 import types
 from pathlib import Path
 from unittest import mock
-from macrice import shell_session as s
+from ricebowl import shell_session as s
 
 class SessionTests(unittest.TestCase):
     def setUp(self):
@@ -284,7 +284,7 @@ class SessionTests(unittest.TestCase):
     @mock.patch.object(s, "_start", return_value=[])
     @mock.patch.object(s.shutil, "which", return_value="/usr/bin/xfce4-panel")
     def test_failure_recovers_stock_panel_and_saved_shortcuts(self, which, start):
-        with mock.patch("macrice.session_shortcuts.restore_bindings", return_value=()) as restore:
+        with mock.patch("ricebowl.session_shortcuts.restore_bindings", return_value=()) as restore:
             self.assertEqual(s._recover_xfce_panel(), [])
         start.assert_called_once_with("xfce4-panel", ["/usr/bin/xfce4-panel"])
         restore.assert_called_once_with()
@@ -396,14 +396,14 @@ class PanelAndShortcutTests(unittest.TestCase):
 
     @mock.patch.object(s, "_stop_xfce_panel", return_value=[])
     def test_shortcuts_are_installed_before_panel_shutdown(self, panel):
-        with mock.patch("macrice.session_shortcuts.install_bindings", return_value=()) as shortcuts:
+        with mock.patch("ricebowl.session_shortcuts.install_bindings", return_value=()) as shortcuts:
             self.assertEqual(s._activate_session_controls("WhiteSur-Dark"), [])
         shortcuts.assert_called_once_with("WhiteSur-Dark")
         panel.assert_called_once_with()
 
     @mock.patch.object(s, "_stop_xfce_panel")
     def test_shortcut_failure_keeps_original_panel_running(self, panel):
-        with mock.patch("macrice.session_shortcuts.install_bindings", side_effect=RuntimeError("write rejected")):
+        with mock.patch("ricebowl.session_shortcuts.install_bindings", side_effect=RuntimeError("write rejected")):
             errors = s._activate_session_controls("WhiteSur-Dark")
         self.assertIn("write rejected", errors[0])
         panel.assert_not_called()

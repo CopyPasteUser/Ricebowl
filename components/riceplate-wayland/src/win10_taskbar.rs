@@ -19,7 +19,7 @@ pub struct Win10Tile {
     pub accent_override: Option<String>,
 }
 
-/// Shared with `macrice/de/ten_settings.py`, which writes only its own keys:
+/// Shared with `ricebowl/de/ten_settings.py`, which writes only its own keys:
 /// missing fields take their default and unknown keys survive a save.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
@@ -980,7 +980,7 @@ mod tests {
 
     #[test]
     fn prefs_written_by_settings_load_without_pins_and_tiles() {
-        // Exactly the keys macrice/de/ten_settings.py writes.
+        // Exactly the keys ricebowl/de/ten_settings.py writes.
         let raw = r##"{"dark_mode": false, "accent": "#e81123", "search_bar_mode": true,
             "taskbar_labels": true, "titlebar_accent": true}"##;
         let prefs: Win10Prefs = serde_json::from_str(raw).expect("settings file must load");

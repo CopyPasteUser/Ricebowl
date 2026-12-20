@@ -26,7 +26,7 @@ export GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland RICEBOWL_DE_NESTED=1
 dbus-run-session -- sh -eu -c '
     root=$1; runtime=$2; output=$3
     export WAYLAND_DISPLAY=wayland-0
-    labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+    labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
         >"$runtime/labwc.log" 2>&1 &
     compositor=$!
     keyboard_keeper= creator=
@@ -122,7 +122,7 @@ dbus-run-session -- sh -eu -c '
 /usr/bin/python3 - "$output" <<'PY'
 from pathlib import Path
 from PIL import Image
-from macrice.de import creator_workspace, recipes
+from ricebowl.de import creator_workspace, recipes
 import hashlib
 import json
 import os

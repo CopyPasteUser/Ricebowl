@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from macrice.de import creator_workspace, pack, recipes  # noqa: E402
+from ricebowl.de import creator_workspace, pack, recipes  # noqa: E402
 
 TEMPLATES = ("heritage-composer", "orbit-composer")
 

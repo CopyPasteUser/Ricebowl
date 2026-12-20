@@ -6,7 +6,7 @@ from unittest import mock
 
 import pytest
 
-from macrice.de import touch_settings as ts
+from ricebowl.de import touch_settings as ts
 
 
 @pytest.fixture(autouse=True)

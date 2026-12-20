@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from macrice import display_layout
+from ricebowl import display_layout
 
 
 XRANDR = """Screen 0: minimum 8 x 8, current 3840 x 1080, maximum 32767 x 32767

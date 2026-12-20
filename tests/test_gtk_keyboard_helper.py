@@ -29,7 +29,7 @@ class PadKey(unittest.TestCase):
         wtype.assert_called_once_with("-k", "space")
 
     def test_the_pad_key_is_unbound_in_the_shipped_labwc_config(self):
-        rc = (Path(__file__).resolve().parents[1] / "macrice/de/resources/labwc/rc.xml").read_text()
+        rc = (Path(__file__).resolve().parents[1] / "ricebowl/de/resources/labwc/rc.xml").read_text()
         self.assertNotIn(gk.GTK_PAD_KEY, rc)
 
 

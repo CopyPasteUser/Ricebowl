@@ -9,7 +9,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from macrice.de import catalog, creator_schema, recipes
+from ricebowl.de import catalog, creator_schema, recipes
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/riceplate-clip-actions-v6.json"

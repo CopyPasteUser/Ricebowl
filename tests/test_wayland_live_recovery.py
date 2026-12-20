@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import live_recovery, recipes, staging
+from ricebowl.cli import main as cli
+from ricebowl.de import live_recovery, recipes, staging
 
 
 class LiveRecoveryTests(unittest.TestCase):
@@ -85,7 +85,7 @@ class LiveRecoveryTests(unittest.TestCase):
         child = subprocess.run([sys.executable, "-c", """
 import os
 import signal
-from macrice.de import live_recovery, recipes, staging
+from ricebowl.de import live_recovery, recipes, staging
 original = recipes._selection_snapshot()
 live_recovery.begin('classic', staging._hash('classic'), original)
 recipes.change_selection('classic', expected_active='chrome',

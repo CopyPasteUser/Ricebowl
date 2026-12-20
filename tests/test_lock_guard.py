@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from macrice.de import lock
+from ricebowl.de import lock
 
 KILLED = signal.SIGKILL  # raw wait status of a signal death is the signal number
 CLEAN = 0

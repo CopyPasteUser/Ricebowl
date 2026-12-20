@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import creator_interactive as interactive
-from macrice.de import creator_workspace as workspace, recipes
+from ricebowl.de import creator_interactive as interactive
+from ricebowl.de import creator_workspace as workspace, recipes
 
 
 class CreatorInteractiveTests(unittest.TestCase):

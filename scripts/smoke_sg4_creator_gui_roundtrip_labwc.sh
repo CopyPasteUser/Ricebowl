@@ -48,7 +48,7 @@ done
 # One labwc config for the whole run: the stock RiceBowl one plus a rule that
 # puts every window at 0,0 without server decoration, so a widget's AT-SPI
 # window coordinates map onto output pixels deterministically.
-cp -r "$root/macrice/de/resources/labwc" "$runtime/labwc-config"
+cp -r "$root/ricebowl/de/resources/labwc" "$runtime/labwc-config"
 RUNTIME=$runtime /usr/bin/python3 - <<'PY'
 import os
 path = os.environ["RUNTIME"] + "/labwc-config/rc.xml"

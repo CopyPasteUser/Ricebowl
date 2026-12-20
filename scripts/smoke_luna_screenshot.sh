@@ -20,7 +20,7 @@ export HOME="$runtime/home" XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime
 export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
 export RICEBOWL_DE_NESTED=0
 # The folder, file and balloon wording follow the session language
-# (macrice/de/session_text.py); this smoke asserts the German session.
+# (ricebowl/de/session_text.py); this smoke asserts the German session.
 unset LC_ALL LC_MESSAGES
 export LANGUAGE=de
 printf 'XDG_PICTURES_DIR="$HOME/Bilder"\n' > "$runtime/config/user-dirs.dirs"
@@ -41,7 +41,7 @@ import sys
 from pathlib import Path
 root, runtime = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import luna_hotkeys, recipes, session
+from ricebowl.de import luna_hotkeys, recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
 commands = luna_hotkeys.commands((config / "rc.xml").read_text())

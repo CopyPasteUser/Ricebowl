@@ -22,7 +22,7 @@ dbus-run-session -- sh -eu -c '
     source_root=$1
     runtime=$2
     native=$3
-    labwc --config-dir "$source_root/macrice/de/resources/labwc" \
+    labwc --config-dir "$source_root/ricebowl/de/resources/labwc" \
         --startup true >"$runtime/labwc.log" 2>&1 &
     compositor=$!
     plate=

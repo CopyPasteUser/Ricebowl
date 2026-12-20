@@ -1,7 +1,7 @@
 """Tests for smart GPU / Nvidia / Low-RAM renderer preferences."""
 from __future__ import annotations
 
-from macrice.de import renderer_prefs
+from ricebowl.de import renderer_prefs
 
 
 def test_detect_nvidia_checks_sys_and_dev(tmp_path):

@@ -10,8 +10,8 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from macrice import authorization, bluetooth_dbus
-from macrice.de import settings_backend as backend
+from ricebowl import authorization, bluetooth_dbus
+from ricebowl.de import settings_backend as backend
 
 ADAPTER = "/org/bluez/hci0"
 ADDR = "AA:BB:CC:DD:EE:FF"

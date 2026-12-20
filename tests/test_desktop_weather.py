@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from macrice.de import weather
+from ricebowl.de import weather
 
 
 def env(tmp_path):

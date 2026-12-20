@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from macrice.de import notification_prefs
+from ricebowl.de import notification_prefs
 
 
 class MeridianNotificationConfigTests(unittest.TestCase):

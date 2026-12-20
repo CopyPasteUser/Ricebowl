@@ -12,8 +12,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import diagnostics, luna_appearance, recipes, session, staging, window_chrome
-from macrice.de.luna_appearance import BASE_KEY, MANAGED, Host
+from ricebowl.de import diagnostics, luna_appearance, recipes, session, staging, window_chrome
+from ricebowl.de.luna_appearance import BASE_KEY, MANAGED, Host
 
 ROOT = Path(__file__).resolve().parents[1]
 FULL = Host(gtk_theme=True, icon_theme=True, tahoma=True, liberation=True,
@@ -334,7 +334,7 @@ class SessionGlueTests(unittest.TestCase):
                        "riceplate-native")}
         if REAL_DCONF:
             self.tools["dconf"] = REAL_DCONF
-        detect = mock.patch("macrice.de.luna_appearance.detect",
+        detect = mock.patch("ricebowl.de.luna_appearance.detect",
                             side_effect=lambda which: dataclasses.replace(
                                 FULL, dconf=which("dconf")))
         detect.start()
@@ -349,8 +349,8 @@ class SessionGlueTests(unittest.TestCase):
         def record(program, argv, environment):
             calls.append((argv, environment))
             raise SystemExit(0)
-        with mock.patch("macrice.de.session.os.geteuid", return_value=os.getuid()), \
-                mock.patch("macrice.de.session._check_runtime_dir"), \
+        with mock.patch("ricebowl.de.session.os.geteuid", return_value=os.getuid()), \
+                mock.patch("ricebowl.de.session._check_runtime_dir"), \
                 self.assertRaises(SystemExit):
             session.start(nested=True, panel="native", recipe=recipe, environment=env,
                           which=self.tools.get, execute=record)
@@ -383,8 +383,8 @@ class SessionGlueTests(unittest.TestCase):
         def record(program, argv, environment):
             calls.append(environment)
             raise SystemExit(0)
-        with mock.patch("macrice.de.session.os.geteuid", return_value=os.getuid()), \
-                mock.patch("macrice.de.session._check_runtime_dir"), \
+        with mock.patch("ricebowl.de.session.os.geteuid", return_value=os.getuid()), \
+                mock.patch("ricebowl.de.session._check_runtime_dir"), \
                 self.assertRaises(SystemExit):
             session.start(nested=True, recipe="classic", environment=inherited,
                           which=self.tools.get, execute=record)
@@ -417,11 +417,11 @@ class LiveSwitchPanelEnvironmentTests(unittest.TestCase):
         patch = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(root / "state")})
         patch.start()
         self.addCleanup(patch.stop)
-        for target in ("macrice.de.session.time.sleep",):
+        for target in ("ricebowl.de.session.time.sleep",):
             sleeper = mock.patch(target)
             sleeper.start()
             self.addCleanup(sleeper.stop)
-        detect = mock.patch("macrice.de.luna_appearance.detect",
+        detect = mock.patch("ricebowl.de.luna_appearance.detect",
                             side_effect=lambda which: dataclasses.replace(FULL, dconf=None))
         detect.start()
         self.addCleanup(detect.stop)

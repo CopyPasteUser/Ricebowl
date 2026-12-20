@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de import catalog, creator_contract, drafts, pack, recipes, review
+from ricebowl.de import catalog, creator_contract, drafts, pack, recipes, review
 
 
 FIXTURE = Path(__file__).parent / "fixtures/riceplate-components-v9.json"

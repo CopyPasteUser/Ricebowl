@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from macrice.de import ten_settings
+from ricebowl.de import ten_settings
 
 
 def _env(tmp_path):

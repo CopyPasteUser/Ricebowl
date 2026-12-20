@@ -39,7 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 from PIL import Image  # noqa: E402
 
-from macrice.de import window_chrome  # noqa: E402
+from ricebowl.de import window_chrome  # noqa: E402
 
 WIDTH, HEIGHT = 1024, 768
 PANEL_GUARD = 90  # ignore the bottom panel area
@@ -309,7 +309,7 @@ def login_start(base: Path, artifacts: Path, labwc: str) -> dict:
 import json, os, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from macrice.de import recipes, session, staging
+from ricebowl.de import recipes, session, staging
 recipes.change_selection("xp-luna-columns", expected_active="classic",
                          expected_semantic_sha256=staging._hash("xp-luna-columns"))
 def record(program, argv, env):
@@ -370,7 +370,7 @@ def live_switch(base: Path, artifacts: Path, labwc: str) -> dict:
         # Hash with the session's private XDG_CONFIG_HOME, as Creator would.
         digest = subprocess.run(
             [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]);"
-             "from macrice.de.staging import _hash; print(_hash('xp-luna-columns'))", str(ROOT)],
+             "from ricebowl.de.staging import _hash; print(_hash('xp-luna-columns'))", str(ROOT)],
             env=env, check=True, capture_output=True, text=True, timeout=20).stdout.strip()
         applied = subprocess.run(
             [sys.executable, str(ROOT / "launcher.py"), "de", "creator-live-apply",

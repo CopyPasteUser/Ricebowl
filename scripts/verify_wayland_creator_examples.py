@@ -18,7 +18,7 @@ import tempfile
 
 from PIL import Image
 
-from macrice.de import recipes, review
+from ricebowl.de import recipes, review
 from scripts.compare_wayland_captures import compare
 
 

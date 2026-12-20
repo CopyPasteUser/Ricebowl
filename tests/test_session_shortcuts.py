@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice import session_shortcuts as shortcuts
-from macrice.cli import main
+from ricebowl import session_shortcuts as shortcuts
+from ricebowl.cli import main
 
 
 class ShortcutTests(unittest.TestCase):
@@ -17,13 +17,13 @@ class ShortcutTests(unittest.TestCase):
         self.assertEqual(dispatch.call_args_list, [mock.call("menu"), mock.call("control")])
 
     def test_cli_can_toggle_windows_taskbar_or_action_center(self):
-        with mock.patch("macrice.aero_shell.run", return_value=0) as aero:
+        with mock.patch("ricebowl.aero_shell.run", return_value=0) as aero:
             self.assertEqual(main(["aero-shell", "--toggle-menu"]), 0)
         aero.assert_called_once_with(["ricehub-aero-shell", "--toggle-menu"])
-        with mock.patch("macrice.aero_shell.run", return_value=0) as aero:
+        with mock.patch("ricebowl.aero_shell.run", return_value=0) as aero:
             self.assertEqual(main(["aero-shell", "--control"]), 0)
         aero.assert_called_once_with(["ricehub-aero-shell", "--control"])
-        with mock.patch("macrice.ten_shell.run", return_value=0) as ten:
+        with mock.patch("ricebowl.ten_shell.run", return_value=0) as ten:
             self.assertEqual(main(["windows10-shell", "--actions"]), 0)
         ten.assert_called_once_with(["ricehub-ten-shell", "--actions"])
 

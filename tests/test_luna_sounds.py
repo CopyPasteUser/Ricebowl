@@ -11,7 +11,7 @@ import wave
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import luna_sounds, notification_prefs, session
+from ricebowl.de import luna_sounds, notification_prefs, session
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("build_luna_sounds",
@@ -169,7 +169,7 @@ class LunaSoundSessionTests(_Config):
         luna_sounds.save(True)
         mako, played = self._shell("xp-luna-columns")
         # Luna's own set (rice_sounds), at the default volume.
-        from macrice.de import rice_sounds
+        from ricebowl.de import rice_sounds
         self.assertEqual(played, [rice_sounds.wait_for_audio(
             ["/usr/bin/pw-play", "--volume=0.50",
              str(rice_sounds.sound_path("luna", "login"))])])
@@ -186,7 +186,7 @@ class LunaSoundSessionTests(_Config):
 
 class LunaSoundCliTests(_Config):
     def test_cli_toggle(self):
-        from macrice.cli import main as cli
+        from ricebowl.cli import main as cli
         with mock.patch("sys.stdout"):
             self.assertEqual(cli(["de", "luna-sounds-on"]), 0)
         self.assertTrue(luna_sounds.enabled())

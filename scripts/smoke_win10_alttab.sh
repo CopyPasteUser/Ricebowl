@@ -11,7 +11,7 @@ command -v foot >/dev/null || { echo 'foot is required' >&2; exit 1; }
 prepare() {
     PYTHONPATH="$root" python3 - "${DARK:-true}" > "$runtime/labwc/themerc-override" <<'PY'
 import sys
-from macrice.de.ten_chrome import themerc
+from ricebowl.de.ten_chrome import themerc
 print(themerc(dark=sys.argv[1] == "true"))
 PY
     cat > "$runtime/labwc/rc.xml" <<'XML'

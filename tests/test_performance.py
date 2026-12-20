@@ -9,8 +9,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main
-from macrice.performance import (PROFILES, _component, _desktop_component, apply_profile,
+from ricebowl.cli import main
+from ricebowl.performance import (PROFILES, _component, _desktop_component, apply_profile,
                                 desktop_session_report, measure_processes, summarize_samples)
 
 
@@ -198,7 +198,7 @@ class PerformanceTests(unittest.TestCase):
                "XDG_SESSION_TYPE": "wayland",
                "RICEBOWL_DE_SESSION_CONFIG": "/run/user/1000/ricebowl-current"}
         with mock.patch.dict(os.environ, env):
-            with mock.patch("macrice.performance.measure_processes", return_value=[]) as measure:
+            with mock.patch("ricebowl.performance.measure_processes", return_value=[]) as measure:
                 output = io.StringIO()
                 with redirect_stdout(output):
                     self.assertEqual(main(["performance", "desktop", "--wayland-session",
@@ -209,7 +209,7 @@ class PerformanceTests(unittest.TestCase):
                                                     session_config=env["RICEBOWL_DE_SESSION_CONFIG"])] * 2)
 
             with mock.patch.dict(os.environ, {"RICEBOWL_DE_NESTED": "1"}):
-                with mock.patch("macrice.performance.measure_processes") as measure:
+                with mock.patch("ricebowl.performance.measure_processes") as measure:
                     self.assertEqual(main(["performance", "desktop", "--wayland-session"]), 1)
                     measure.assert_not_called()
             self.assertEqual(main(["performance", "report", "--wayland-session"]), 1)
@@ -231,7 +231,7 @@ class PerformanceTests(unittest.TestCase):
 
     def test_cli_desktop_json_is_read_only_and_keeps_plain_report_separate(self):
         empty = []
-        with mock.patch("macrice.performance.measure_processes", return_value=empty) as measure:
+        with mock.patch("ricebowl.performance.measure_processes", return_value=empty) as measure:
             output = io.StringIO()
             with redirect_stdout(output):
                 self.assertEqual(main(["performance", "desktop", "--samples", "2", "--json"]), 0)

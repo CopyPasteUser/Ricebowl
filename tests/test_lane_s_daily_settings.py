@@ -3,8 +3,8 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from macrice.de import audio_devices, daily_settings as ds, settings
-from macrice.de.settings_backend import SettingsDenied, SettingsError
+from ricebowl.de import audio_devices, daily_settings as ds, settings
+from ricebowl.de.settings_backend import SettingsDenied, SettingsError
 
 
 def completed(out="", err="", code=0):

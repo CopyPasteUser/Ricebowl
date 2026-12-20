@@ -10,8 +10,8 @@ docs/sg4-asset-rights-audit.md.  The result is docs/evidence/sg4/asset-inventory
 
 The owner sign-off (docs/sg4-asset-rights-audit.md) covers RiceBowl's own bundled assets at the
 hashes listed here.  It is not a verification of any user-supplied or imported RicePack: the
-per-pack ``rights_independently_verified`` field in macrice/de/pack.py and
-macrice/de/creator_release.py stays False (see the audit's sign-off section).
+per-pack ``rights_independently_verified`` field in ricebowl/de/pack.py and
+ricebowl/de/creator_release.py stays False (see the audit's sign-off section).
 """
 from __future__ import annotations
 
@@ -341,8 +341,8 @@ def _is_asset(rel: str) -> bool:
         return True
     if rel.startswith("assets/") and (name in ("themerc", "gtk.css") or suffix == ".theme"):
         return True
-    return rel in ("macrice/de/resources/waybar/style.css", "assets/fonts/LiberationSans-LICENSE.txt") or (
-        rel.startswith(("examples/wayland/", "macrice/de/resources/recipes/")) and suffix == ".json")
+    return rel in ("ricebowl/de/resources/waybar/style.css", "assets/fonts/LiberationSans-LICENSE.txt") or (
+        rel.startswith(("examples/wayland/", "ricebowl/de/resources/recipes/")) and suffix == ".json")
 
 
 def discover(root: Path = ROOT) -> list[str]:
@@ -472,9 +472,9 @@ def classify(rel: str, root: Path, repro: dict[str, dict]) -> dict:
         info.update(category="documentation-capture",
                     origin="captured: real GTK/X11 or labwc+RicePlate screenshot of the running desktop")
         flags.append("RF10")
-    elif rel == "macrice/de/resources/waybar/style.css":
+    elif rel == "ricebowl/de/resources/waybar/style.css":
         info.update(category="theme-config", rices=["legacy waybar session"], origin=own)
-    elif rel.startswith(("examples/wayland/", "macrice/de/resources/recipes/")):
+    elif rel.startswith(("examples/wayland/", "ricebowl/de/resources/recipes/")):
         info.update(category="recipe-pack", origin="original project-authored recipe JSON")
         flags.append("RF14")
         text = (root / rel).read_text(encoding="utf-8", errors="ignore")
@@ -643,7 +643,7 @@ EXTERNAL_REFERENCES = [
      "shipped_as_file": False, "note": "Loaded from /usr/share/fonts only when present; not redistributed."},
     {"name": "Tahoma / Tahoma Bold from Wine (Debian/Ubuntu fonts-wine)", "kind": "system fonts read at runtime",
      "licence": "LGPL-2.1-or-later (Wine project's own Tahoma-metric font, not Microsoft's)",
-     "source": "components/riceplate-wayland/src/start_fonts.rs, style_art.rs; macrice/de/luna_appearance.py",
+     "source": "components/riceplate-wayland/src/start_fonts.rs, style_art.rs; ricebowl/de/luna_appearance.py",
      "shipped_as_file": False,
      "note": "P2-1/O-5: the one XP Luna UI face when installed (Recommends); read from /usr/share/wine/fonts "
              "only, never embedded or redistributed; Liberation Sans is the single fallback."},

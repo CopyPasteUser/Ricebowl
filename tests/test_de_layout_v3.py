@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de import catalog, drafts, recipes, review
+from ricebowl.de import catalog, drafts, recipes, review
 
 FIXTURE = Path(__file__).parent / "fixtures/riceplate-nested-v3.json"
 
@@ -67,7 +67,7 @@ class NestedPanelTests(unittest.TestCase):
         self.assertEqual(config["spacing"], 0)
 
     def test_init_v3_and_creator_edit_preserve_identity_and_runtime_schema(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as folder:
             original = Path(folder) / "base.json"
             patch = Path(folder) / "patch.json"

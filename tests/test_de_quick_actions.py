@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from macrice.de import recipes
+from ricebowl.de import recipes
 
 
 RECIPE = Path(__file__).parents[1] / "examples/wayland/quick-controls.json"

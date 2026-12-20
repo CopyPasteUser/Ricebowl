@@ -20,14 +20,14 @@ cat > "$runtime/mock-bin/ricebowl" <<SH
 exec env PYTHONPATH="$root" python3 -m macrice "\$@"
 SH
 chmod 0700 "$runtime/mock-bin/ricebowl"
-cp "$root/macrice/de/resources/labwc/rc.xml" "$runtime/hostcfg/rc.xml"
+cp "$root/ricebowl/de/resources/labwc/rc.xml" "$runtime/hostcfg/rc.xml"
 
 python3 - "$root" "$runtime" <<'PY'
 from pathlib import Path
 import sys
 root, runtime = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import keyboard_layout, recipes, session
+from ricebowl.de import keyboard_layout, recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 built = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
 assert keyboard_layout.init_state(built, {"XKB_DEFAULT_LAYOUT": "de"})

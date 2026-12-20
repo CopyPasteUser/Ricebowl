@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from macrice import cli
-from macrice.de import support_bundle as sb
+from ricebowl import cli
+from ricebowl.de import support_bundle as sb
 
 HOME = "/home/alice"
 JOURNAL = "\n".join([
@@ -105,7 +105,7 @@ def test_missing_journal_is_stated_not_faked():
 
 
 def test_selection_error_is_reported_without_its_message(monkeypatch):
-    from macrice.de import recipes
+    from ricebowl.de import recipes
 
     def boom():
         raise RuntimeError("/home/alice/secret-path")
@@ -155,7 +155,7 @@ def test_cli_writes_the_bundle_and_rejects_misuse(tmp_path, monkeypatch, capsys)
 
 
 def test_module_reads_nothing_under_home_and_is_stdlib_only():
-    source = (Path(__file__).resolve().parents[1] / "macrice/de/support_bundle.py").read_text()
+    source = (Path(__file__).resolve().parents[1] / "ricebowl/de/support_bundle.py").read_text()
     for forbidden in ("expanduser", "system-connections", "wpa_supplicant.conf", "listdir",
                       "iterdir", "glob(", "import requests", "import gi", "shell=True"):
         assert forbidden not in source, forbidden

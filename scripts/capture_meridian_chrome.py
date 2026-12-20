@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from macrice.de import meridian_appearance, recipes, session, window_chrome  # noqa: E402
+from ricebowl.de import meridian_appearance, recipes, session, window_chrome  # noqa: E402
 
 
 def _wait_socket(path: Path, process: subprocess.Popen, timeout: float = 10.0) -> None:

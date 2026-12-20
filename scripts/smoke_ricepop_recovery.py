@@ -20,8 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from macrice.de import notifications
-from macrice.de.settings import RiceSpiceWindow, _gtk_modules
+from ricebowl.de import notifications
+from ricebowl.de.settings import RiceSpiceWindow, _gtk_modules
 
 MARKER = "RicePop recovery same-message identity"
 BODY = "Same message, new Mako owner — no stale action"

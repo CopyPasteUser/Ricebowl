@@ -16,7 +16,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from macrice.de.reliability import ProcessSample, scan_processes
+from ricebowl.de.reliability import ProcessSample, scan_processes
 
 PROFILES = {
     "native": ("compositor", "native-panel", "fallback-panel", "lock-guard",

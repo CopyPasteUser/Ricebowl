@@ -225,7 +225,7 @@ renew_keyboard_seat() {
     kill -0 "$keyboard_keeper" || fail "virtual keyboard did not attach"
 }
 start_compositor() {
-    labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+    labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
         >"$runtime/labwc.log" 2>&1 &
     compositor=$!
     wait_socket "$XDG_RUNTIME_DIR/wayland-0" "$compositor"
@@ -395,7 +395,7 @@ PY
     after=$(profile_digest)
     [ "$before" = "$after" ] || fail "session left residue in the private HOME/XDG profile"
     PYTHONPATH="$root" /usr/bin/python3 - <<'PY' || fail "saved selection is not classic"
-from macrice.de import recipes
+from ricebowl.de import recipes
 assert recipes.current_selection() == ("classic", None), recipes.current_selection()
 PY
     stray=$(ls -A "$XDG_RUNTIME_DIR" | grep -E '^(ricebowl|labwc)' || :)

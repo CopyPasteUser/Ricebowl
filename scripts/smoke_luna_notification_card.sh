@@ -101,7 +101,7 @@ from pathlib import Path
 import sys
 root, runtime = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import recipes, session
+from ricebowl.de import recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
 (runtime / "config-path").write_text(str(config))
@@ -158,6 +158,6 @@ dbus-run-session -- sh -eu -c '
     fi
     sleep 1.5
     CARD_ROOT=$root CARD_RUNTIME=$runtime CARD_CLICKER=$clicker CARD_OUT=$out \
-    CARD_MAKO_CONFIG="$root/macrice/de/resources/mako.conf" \
+    CARD_MAKO_CONFIG="$root/ricebowl/de/resources/mako.conf" \
         /usr/bin/python3 "$root/scripts/smoke_luna_notification_card_driver.py"
 ' sh "$root" "$runtime" "$native" "$clicker" "$out"

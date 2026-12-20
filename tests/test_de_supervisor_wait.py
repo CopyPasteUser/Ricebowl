@@ -19,8 +19,8 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from macrice.de import live, session, supervisor_wait
-from macrice.de.supervisor_wait import SupervisorWait
+from ricebowl.de import live, session, supervisor_wait
+from ricebowl.de.supervisor_wait import SupervisorWait
 
 
 def _sleeper(seconds):
@@ -309,9 +309,9 @@ class LiveLoopTests(unittest.TestCase):
         self.runtime = tempfile.TemporaryDirectory(prefix="rbw")
         os.chmod(self.runtime.name, 0o700)
         self.addCleanup(self.runtime.cleanup)
-        for patcher in (mock.patch("macrice.de.autostart.plan", return_value=([], [])),
-                        mock.patch("macrice.de.session_services.POLKIT_DIRS", ()),
-                        mock.patch("macrice.de.energy_policy.on_battery",
+        for patcher in (mock.patch("ricebowl.de.autostart.plan", return_value=([], [])),
+                        mock.patch("ricebowl.de.session_services.POLKIT_DIRS", ()),
+                        mock.patch("ricebowl.de.energy_policy.on_battery",
                                    return_value=False)):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -363,7 +363,7 @@ class LiveLoopTests(unittest.TestCase):
                 return {"version": live.LIVE_VERSION, "ok": True}
             return SimpleNamespace(panel=kwargs["initial_panel"], handle=handle,
                                    active="classic", fallback=False, previous=None)
-        return mock.patch("macrice.de.session._LiveSwitch", side_effect=controller)
+        return mock.patch("ricebowl.de.session._LiveSwitch", side_effect=controller)
 
     def _run(self, env, spawn, *, scenario=None):
         outcome = {}
@@ -453,7 +453,7 @@ class LiveLoopTests(unittest.TestCase):
         spawn = self._spawn(panel_script="sleep 2.6",
                             watcher_script="sleep 0.5; echo changed; exec sleep 30")
         started = time.monotonic()
-        with mock.patch("macrice.de.session._refresh_changed_outputs", refresh):
+        with mock.patch("ricebowl.de.session._refresh_changed_outputs", refresh):
             code, _elapsed = self._run(self._env(), spawn)
         self.assertEqual(code, 0)
         self.assertEqual(len(refreshed), 1)
@@ -493,8 +493,8 @@ class LiveLoopTests(unittest.TestCase):
             state["at"] = time.monotonic()
             os.write(write_end, b"x")
 
-        with mock.patch("macrice.de.session._refresh_changed_outputs", refresh), \
-                mock.patch("macrice.de.session._ResumeGap", Gap), \
+        with mock.patch("ricebowl.de.session._refresh_changed_outputs", refresh), \
+                mock.patch("ricebowl.de.session._ResumeGap", Gap), \
                 mock.patch.object(supervisor_wait, "_ClockWatch", FakeClock):
             code, _elapsed = self._run(self._env(RICEBOWL_DE_NESTED="0"),
                                        self._spawn(panel_script="sleep 3"),
@@ -514,7 +514,7 @@ class LiveLoopTests(unittest.TestCase):
             return real(listener, handler, timeout)
 
         with mock.patch.dict(os.environ, {supervisor_wait.POLL_ENV: "1"}), \
-                mock.patch("macrice.de.live.serve_once", counting):
+                mock.patch("ricebowl.de.live.serve_once", counting):
             code, _elapsed = self._run(self._env(), self._spawn("sleep 1.2"))
         self.assertEqual(code, 0)
         self.assertGreaterEqual(len(served), 4)       # the 0.2 s tick

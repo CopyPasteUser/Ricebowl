@@ -41,7 +41,7 @@ git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/ricebowl-wayland-command \
     packaging/wayland/ricebowl-fingerprint-pam packaging/wayland/ricebowl-plymouth packaging/wayland/ricebowl-bluetooth-default \
     packaging/wayland/ricebowl-settings.desktop \
-    launcher.py macrice assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
+    launcher.py ricebowl assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
@@ -83,7 +83,7 @@ install -D -m 0644 "$snapshot/assets/icons/RiceBowl-Meridian-Icons/scalable/apps
 # point to a real tree so recipes, wallpapers and Creator work.
 manifest="$work/tracked-files"
 git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
-    launcher.py macrice assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
+    launcher.py ricebowl assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
@@ -120,9 +120,9 @@ while IFS= read -r -d '' relative; do
     install -D -m "$mode" "$source" "$payload/$relative"
     count=$((count + 1))
 done < "$manifest"
-if (( count < 40 )) || [[ ! -f "$payload/macrice/de/session.py" ||
-    ! -f "$payload/macrice/de/resources/labwc/rc.xml" ||
-    ! -f "$payload/macrice/creator_gui.py" ||
+if (( count < 40 )) || [[ ! -f "$payload/ricebowl/de/session.py" ||
+    ! -f "$payload/ricebowl/de/resources/labwc/rc.xml" ||
+    ! -f "$payload/ricebowl/creator_gui.py" ||
     ! -f "$payload/examples/wayland/heritage-modern-v10.json" ||
     ! -f "$payload/launcher.py" ]]; then
     echo "Incomplete tracked Wayland application payload" >&2

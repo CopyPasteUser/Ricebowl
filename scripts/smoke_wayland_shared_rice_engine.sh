@@ -39,7 +39,7 @@ chmod 0600 "$runtime/luna.json"
 luna=$(PYTHONPATH="$source_root" /usr/bin/python3 - "$runtime/luna.json" <<'PY'
 import sys
 from pathlib import Path
-from macrice.de import recipes
+from ricebowl.de import recipes
 recipe, _ = recipes.import_recipe(Path(sys.argv[1]))
 print(recipe.recipe_id)
 PY
@@ -111,7 +111,7 @@ grim "$runtime/classic.png"
 
 review_hash() {
     PYTHONPATH="$source_root" /usr/bin/python3 - "$1" <<'PY'
-from macrice.de import staging
+from ricebowl.de import staging
 import sys
 print(staging._hash(sys.argv[1]))
 PY
@@ -638,7 +638,7 @@ wlr-randr --output "$output" --custom-mode 1024x768@60Hz --scale 1
 
 # Nested preview must never update a real saved selection.
 PYTHONPATH="$source_root" /usr/bin/python3 - <<'PY'
-from macrice.de import recipes
+from ricebowl.de import recipes
 assert recipes.current_selection() == ("classic", None)
 PY
 echo "Verified composited Classic → Chrome → XP Luna → Chrome live apply/restore without host mutation"

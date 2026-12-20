@@ -45,7 +45,7 @@ from pathlib import Path
 import sys
 root, runtime = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import luna_hotkeys, recipes, session
+from ricebowl.de import luna_hotkeys, recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
 commands = luna_hotkeys.commands((config / "rc.xml").read_text())

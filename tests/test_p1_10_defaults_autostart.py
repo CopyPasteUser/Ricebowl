@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import autostart, default_apps, settings
-from macrice.de.settings_backend import SettingsError
+from ricebowl.de import autostart, default_apps, settings
+from ricebowl.de.settings_backend import SettingsError
 
 
 def desktop(path: Path, **keys):
@@ -232,7 +232,7 @@ class AutostartTests(Env):
         self.assertIsNone(autostart.exec_argv('tool "unterminated'))
 
     def test_session_starts_only_planned_entries_and_survives_spawn_errors(self):
-        from macrice.de import session
+        from ricebowl.de import session
         self.put("cfg", "ok.desktop", Name="ok", Exec="tool", Path=str(self.root))
         self.put("cfg", "x.desktop", Name="x", Exec="tool", OnlyShowIn="XFCE;")
         calls, background = [], []

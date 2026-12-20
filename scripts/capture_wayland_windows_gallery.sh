@@ -55,7 +55,7 @@ import sys
 from pathlib import Path
 root, runtime, rice = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 sys.path.insert(0, str(root))
-from macrice.de import recipes, session
+from ricebowl.de import recipes, session
 recipe = (recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
           if rice == "luna" else recipes.load("chrome"))
 print(session._custom_labwc_config(recipe if recipe.menu is not None else None, runtime))

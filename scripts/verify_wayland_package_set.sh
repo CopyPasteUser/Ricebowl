@@ -201,7 +201,7 @@ done
 
 for required in \
     "$work/package-0/usr/lib/ricebowl-wayland/launcher.py" \
-    "$work/package-0/usr/lib/ricebowl-wayland/macrice/de/session.py" \
+    "$work/package-0/usr/lib/ricebowl-wayland/ricebowl/de/session.py" \
     "$work/package-1/usr/share/wayland-sessions/ricebowl.desktop" \
     "$work/package-2/usr/bin/riceplate-native" \
     "$work/package-2/usr/share/doc/ricebowl-riceplate-native/copyright" \

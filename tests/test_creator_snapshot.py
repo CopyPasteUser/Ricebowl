@@ -8,9 +8,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from macrice.cli import main as cli
-from macrice.de import creator_snapshot as snapshots, creator_workspace as workspace
-from macrice.de import drafts, recipes, review
+from ricebowl.cli import main as cli
+from ricebowl.de import creator_snapshot as snapshots, creator_workspace as workspace
+from ricebowl.de import drafts, recipes, review
 
 
 class CreatorSnapshotTests(unittest.TestCase):

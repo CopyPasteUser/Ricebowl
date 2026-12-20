@@ -51,7 +51,7 @@ trap cleanup EXIT INT TERM
 mkdir -p "$WORK/runtime/ricebowl-labwc-m8" "$WORK/home/Desktop" "$WORK/config/ricebowl" \
          "$WORK/data" "$WORK/bin" "$WORK/labwc"
 chmod 0700 "$WORK/runtime" "$WORK/runtime/ricebowl-labwc-m8" "$WORK/home" "$WORK/config" "$WORK/config/ricebowl"
-cp "$ROOT/macrice/de/resources/labwc/rc.xml" "$WORK/labwc/rc.xml"
+cp "$ROOT/ricebowl/de/resources/labwc/rc.xml" "$WORK/labwc/rc.xml"
 
 cat > "$WORK/config/user-dirs.dirs" <<EOF
 XDG_DESKTOP_DIR="$WORK/home/Desktop"
@@ -84,7 +84,7 @@ work = Path(sys.argv[2])
 capture_dir = Path(sys.argv[3]) if sys.argv[3] else None
 sys.path.insert(0, str(root))
 
-from macrice.de import lock_scene, recipes, riceprofile, wayland_displays
+from ricebowl.de import lock_scene, recipes, riceprofile, wayland_displays
 
 meridian = recipes.parse((root / "examples/wayland/meridian.json").read_bytes())
 toml_bytes = riceprofile.render_ricefield(meridian, env={"XDG_CONFIG_HOME": str(work / "config")})

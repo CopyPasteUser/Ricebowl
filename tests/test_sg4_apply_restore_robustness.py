@@ -24,9 +24,9 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import (creator_activation as activation, creator_workspace as workspace,
+from ricebowl.de import (creator_activation as activation, creator_workspace as workspace,
                         live, live_recovery, pack, recipes, staging)
-from macrice.de.session import _LiveSwitch, resources
+from ricebowl.de.session import _LiveSwitch, resources
 from tests.test_de_live import FakeProcess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,8 +37,8 @@ SUPERVISOR = r"""
 import os, signal, sys
 from contextlib import ExitStack
 from unittest import mock
-from macrice.de import live, live_recovery, recipes
-from macrice.de.session import _LiveSwitch
+from ricebowl.de import live, live_recovery, recipes
+from ricebowl.de.session import _LiveSwitch
 
 def die():
     os.kill(os.getpid(), signal.SIGKILL)
@@ -85,7 +85,7 @@ controller = _LiveSwitch(env=env, mode="native", which=lambda name: "/usr/bin/" 
                          initial_panel=P(), initial_wallpaper=wallpaper,
                          background=[wallpaper], frame_readiness=False)
 controller._reconfigure = lambda: None
-with mock.patch("macrice.de.session.time.sleep"), live.listen(env) as listener:
+with mock.patch("ricebowl.de.session.time.sleep"), live.listen(env) as listener:
     print("ready", flush=True)
     while True:
         live.serve_once(listener, controller.handle)
@@ -96,7 +96,7 @@ with mock.patch("macrice.de.session.time.sleep"), live.listen(env) as listener:
 CREATOR = r"""
 import os, signal, sys
 from pathlib import Path
-from macrice.de import creator_activation as activation, creator_workspace as workspace, live
+from ricebowl.de import creator_activation as activation, creator_workspace as workspace, live
 
 def die(client):
     os.kill(os.getpid(), signal.SIGKILL)
@@ -113,7 +113,7 @@ else:
 
 READ_LOGIN = r"""
 import json
-from macrice.de import live_recovery, recipes, staging
+from ricebowl.de import live_recovery, recipes, staging
 report = live_recovery.reconcile()
 try:
     selected = recipes.selected_recipe()
@@ -172,7 +172,7 @@ class DisposableSession(unittest.TestCase):
         self.addCleanup(patch.stop)
         # Run from inside a live RiceBowl session, the child supervisor would inherit that
         # session's RiceProfile file paths and reject them as foreign to the temp session.
-        from macrice.de import riceprofile
+        from ricebowl.de import riceprofile
         inherited = mock.patch.dict(os.environ)
         inherited.start()
         self.addCleanup(inherited.stop)
@@ -414,7 +414,7 @@ class MalformedConfigurationTests(DisposableSession):
             initial_wallpaper=self.initial[1], background=[self.initial[1]],
             frame_readiness=False)
         patches = [mock.patch.object(self.controller, "_reconfigure"),
-                   mock.patch("macrice.de.session.time.sleep")]
+                   mock.patch("ricebowl.de.session.time.sleep")]
         for item in patches:
             item.start()
             self.addCleanup(item.stop)
@@ -546,7 +546,7 @@ class MalformedConfigurationTests(DisposableSession):
         target = self.installed()
         self.handle("apply", "chrome", staging._hash("chrome"), "classic")
         directory = recipes._private_recipe_dir(create=False)
-        snippet = ("import sys; from macrice.de import recipes\n"
+        snippet = ("import sys; from ricebowl.de import recipes\n"
                    "calls = {'load': lambda: recipes.load('pack-rice'),\n"
                    "         'current': recipes.current_selection,\n"
                    "         'selected': recipes.selected_recipe,\n"
@@ -625,7 +625,7 @@ class MalformedConfigurationTests(DisposableSession):
 class NextLoginPersistenceTests(DisposableSession):
     def relaunch(self):
         result = self.child(READ_LOGIN + """
-from macrice.de import staging
+from ricebowl.de import staging
 print(json.dumps(staging.status()))
 """)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -670,7 +670,7 @@ print(json.dumps(staging.status()))
             cleanup=stack, initial_panel=FakeProcess(), initial_wallpaper=FakeProcess(),
             background=[], frame_readiness=False)
         with (mock.patch.object(controller, "_reconfigure"),
-              mock.patch("macrice.de.session.time.sleep"),
+              mock.patch("ricebowl.de.session.time.sleep"),
               self.assertRaises(live.LiveError)):
             controller.handle({"action": "apply", "recipe": draft.recipe_id,
                                "sha256": draft.semantic_sha256, "expected": "classic"})
@@ -700,7 +700,7 @@ print(json.dumps(staging.status()))
 PACK_CRASH = r"""
 import os, signal, sys
 from pathlib import Path
-from macrice.de import pack, recipes
+from ricebowl.de import pack, recipes
 
 point = os.environ["SG4_PACK_CRASH"]
 real = recipes._write_private_new

@@ -11,8 +11,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import catalog, creator_contract, pack, recipes, review
+from ricebowl.cli import main as cli
+from ricebowl.de import catalog, creator_contract, pack, recipes, review
 
 
 def _zip_files(items, *, compressed=False, symlink=False):
@@ -286,7 +286,7 @@ class PortableRicePackTests(unittest.TestCase):
             config.mkdir(mode=0o700)
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}):
                 pack.import_pack(archive)
-                with mock.patch("macrice.de.pack._bundled_wallpaper",
+                with mock.patch("ricebowl.de.pack._bundled_wallpaper",
                                 return_value=("aero-seven-blue", "0" * 64)):
                     with self.assertRaises(pack.PackError) as caught:
                         pack.export_pack("artwork-guard", root / "wrong-artwork.ricepack")

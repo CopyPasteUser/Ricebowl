@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate macrice/de/emoji_data.py for the Meridian Emoji & Symbols picker.
+"""Generate ricebowl/de/emoji_data.py for the Meridian Emoji & Symbols picker.
 
 Names come from the Unicode Character Database that ships with Python
 (``unicodedata``, Unicode License). The list is restricted to single code points

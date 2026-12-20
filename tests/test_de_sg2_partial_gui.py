@@ -8,10 +8,10 @@ module boundary. GTK tests skip without the typelib or a display.
 import unittest
 from unittest import mock
 
-from macrice import authorization
-from macrice.de import settings
-from macrice.de import settings_backend as backend
-from macrice.de.audio_devices import AudioDeviceError
+from ricebowl import authorization
+from ricebowl.de import settings
+from ricebowl.de import settings_backend as backend
+from ricebowl.de.audio_devices import AudioDeviceError
 from tests.test_de_sg2_gap_gui import _EnrollmentAudioBase
 from tests.test_de_settings_gui_controls import _GuiCase
 

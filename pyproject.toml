@@ -1,7 +1,7 @@
 [project]
-name = "ricebowl-xfce"
+name = "ricebowl"
 version = "0.9.1"
-description = "RiceBowl: a lightweight, reversible GTK3 hub for OS-inspired XFCE desktops"
+description = "RiceBowl: a lightweight, modular floating Wayland desktop environment built on labwc"
 requires-python = ">=3.10"
 dependencies = []
 license = "MIT"

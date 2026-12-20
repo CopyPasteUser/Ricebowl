@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import daily_tools
+from ricebowl.de import daily_tools
 
 
 class Milestone4DailyToolsTests(unittest.TestCase):

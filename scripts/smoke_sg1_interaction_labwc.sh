@@ -79,7 +79,7 @@ fail() {
     exit 1
 }
 
-labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
     >"$runtime/labwc.log" 2>&1 &
 compositor=$!
 n=0
@@ -1416,7 +1416,7 @@ stage_outputs() {
     stop_plate
     kill "$compositor" 2>/dev/null || :; wait "$compositor" 2>/dev/null || :
     rm -f "$runtime/wayland-0" "$runtime/wayland-0.lock"
-    WLR_HEADLESS_OUTPUTS=2 labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+    WLR_HEADLESS_OUTPUTS=2 labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
         >"$runtime/labwc-2.log" 2>&1 &
     compositor=$!
     n=0; while [ ! -S "$runtime/wayland-0" ] && [ "$n" -lt 60 ]; do n=$((n + 1)); sleep .2; done

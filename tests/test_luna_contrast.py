@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from macrice.de import notification_prefs, window_chrome
+from ricebowl.de import notification_prefs, window_chrome
 
 ROOT = Path(__file__).resolve().parents[1]
 RECIPE = json.loads((ROOT / "examples/wayland/xp-luna-columns.json").read_text())

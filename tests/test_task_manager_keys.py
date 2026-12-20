@@ -3,7 +3,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from unittest import mock
 
-from macrice.de import luna_hotkeys, ten_hotkeys, window_chrome
+from ricebowl.de import luna_hotkeys, ten_hotkeys, window_chrome
 
 
 def _which(*present):

@@ -20,20 +20,20 @@ from unittest import mock
 
 import pytest
 
-from macrice.de import (battery_watch, energy_policy, first_run, session, session_services,
+from ricebowl.de import (battery_watch, energy_policy, first_run, session, session_services,
                         session_text)
 
 ROOT = Path(__file__).resolve().parents[1]
 DE = {"LC_ALL": "de_DE.UTF-8"}
 EN = {"LC_ALL": "en_US.UTF-8"}
 SESSION_SOURCES = (
-    "macrice/de/session.py",
-    "macrice/de/session_services.py",
-    "macrice/de/battery_watch.py",
-    "macrice/de/udisks_watch.py",
-    "macrice/de/capture.py",
-    "macrice/de/energy_policy.py",
-    "macrice/de/helpers.py",
+    "ricebowl/de/session.py",
+    "ricebowl/de/session_services.py",
+    "ricebowl/de/battery_watch.py",
+    "ricebowl/de/udisks_watch.py",
+    "ricebowl/de/capture.py",
+    "ricebowl/de/energy_policy.py",
+    "ricebowl/de/helpers.py",
 )
 UI_LOOKING = re.compile(r"^[A-Z][A-Za-z'\-]*[a-z]")
 HOLE = re.compile(r"\{[A-Za-z0-9_]*\}")
@@ -125,7 +125,7 @@ def test_every_user_visible_literal_in_the_session_modules_is_catalogued():
                     and not text.startswith("{")):
                 missing.append(f"{relative}:{line}: {text!r}")
     assert not missing, ("user-visible session text without a German entry in "
-                         "macrice/de/session_text.py (or add a reviewed NOT_UI entry):\n"
+                         "ricebowl/de/session_text.py (or add a reviewed NOT_UI entry):\n"
                          + "\n".join(missing))
 
 
@@ -243,7 +243,7 @@ def test_low_battery_balloons_follow_the_language():
 
 
 def test_scale_hint_balloon_follows_the_language():
-    from macrice.de import display_presets, wayland_displays
+    from ricebowl.de import display_presets, wayland_displays
 
     for env, title, fragment in ((DE, "Text auf diesem Bildschirm zu klein?", "Systemsteuerung"),
                                  (EN, "Small text on this screen?", "Control Panel")):

@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import display_presets, notification_prefs, preferences
+from ricebowl.de import display_presets, notification_prefs, preferences
 
 
 class PrivateSettingsJSONTests(unittest.TestCase):

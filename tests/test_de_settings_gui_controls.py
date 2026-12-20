@@ -14,10 +14,10 @@ import unittest
 from contextlib import ExitStack
 from unittest import mock
 
-from macrice import authorization
-from macrice.de import settings
-from macrice.de import settings_backend as backend
-from macrice.de.wayland_displays import Output
+from ricebowl import authorization
+from ricebowl.de import settings
+from ricebowl.de import settings_backend as backend
+from ricebowl.de.wayland_displays import Output
 
 UNKNOWN = "Automatic time may have changed; outcome unknown; refresh before retrying"
 

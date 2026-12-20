@@ -23,7 +23,7 @@ from unittest import mock
 
 from PIL import Image
 
-from macrice.de import (creator_workspace, pack, recipes, render, staging, style_assets,
+from ricebowl.de import (creator_workspace, pack, recipes, render, staging, style_assets,
                         visual_tolerances)
 
 

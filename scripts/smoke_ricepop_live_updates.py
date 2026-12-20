@@ -16,8 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from macrice.de import notifications
-from macrice.de.settings import RiceSpiceWindow, _gtk_modules
+from ricebowl.de import notifications
+from ricebowl.de.settings import RiceSpiceWindow, _gtk_modules
 
 APP = "RiceBowl SG3 private CI"
 FIRST = "RicePop live first"

@@ -50,9 +50,9 @@ class WaylandBundleTests(unittest.TestCase):
             extracted = root / "extracted"
             self.assertEqual(run("dpkg-deb", "-x", str(first), str(extracted)).returncode, 0)
             application = extracted / "usr/lib/ricebowl-wayland"
-            for path in ("launcher.py", "macrice/cli.py", "macrice/de/session.py",
-                         "macrice/de/resources/labwc/rc.xml",
-                         "macrice/creator_gui.py", "assets/wallpapers/aurora-night.jpg",
+            for path in ("launcher.py", "ricebowl/cli.py", "ricebowl/de/session.py",
+                         "ricebowl/de/resources/labwc/rc.xml",
+                         "ricebowl/creator_gui.py", "assets/wallpapers/aurora-night.jpg",
                          "assets/icons/RiceHub-Luna-Icons/scalable/apps/ricehub-luna-cp-appearance.svg",
                          "assets/themes/RiceBowl-Luna/openbox-3/themerc",
                          "assets/themes/RiceBowl-Luna/openbox-3/close-active.png",

@@ -3,7 +3,7 @@
 # Mirrors: wayland-session.yml / session-smoke / Validate and test isolated session runtime
 # Local adaptation: the disposable PulseAudio smoke is its own step (ricespice-pulse)
 # Environment (set by scripts/local_ci.py): RUNNER_TEMP, GITHUB_SHA, TMPDIR, LCI_* ; cwd = fresh clone.
-/usr/bin/python3 -m compileall -q macrice/de macrice/cli.py
+/usr/bin/python3 -m compileall -q macrice/de ricebowl/cli.py
 /usr/bin/python3 -m unittest discover -s tests -p 'test_de_*.py' -v
 /usr/bin/python3 -m unittest tests.test_wayland_creator_e2e tests.test_wayland_creator_handoff -v
 # Session-specific DesktopNames is valid for display managers but

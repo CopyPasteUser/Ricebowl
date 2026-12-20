@@ -5,7 +5,7 @@ import hashlib
 import io
 import unittest
 
-from macrice.de import creator_iteration, creator_regions
+from ricebowl.de import creator_iteration, creator_regions
 
 try:
     from PIL import Image

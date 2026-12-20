@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import luna_hotkeys, preferences, settings
+from ricebowl.de import luna_hotkeys, preferences, settings
 
 RC = """<?xml version="1.0"?>
 <labwc_config>
@@ -219,7 +219,7 @@ class ApplyLiveTests(unittest.TestCase):
 
 class SessionBaselineHandoffTests(unittest.TestCase):
     def test_live_switch_recompiles_from_the_rewritten_baseline(self):
-        from macrice.de import session
+        from ricebowl.de import session
         with tempfile.TemporaryDirectory() as tmp:
             os.chmod(tmp, 0o700)
             directory = session_dir(tmp)

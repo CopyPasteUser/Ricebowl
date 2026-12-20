@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de import share_nearby
+from ricebowl.de import share_nearby
 
 
 def _which(*present):

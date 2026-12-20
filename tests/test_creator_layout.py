@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from macrice.de import creator_layout as layout, creator_workspace as workspace, recipes, review
+from ricebowl.de import creator_layout as layout, creator_workspace as workspace, recipes, review
 
 
 class CreatorLayoutTests(unittest.TestCase):

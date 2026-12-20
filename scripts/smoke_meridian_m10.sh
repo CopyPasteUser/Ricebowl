@@ -84,7 +84,7 @@ start_session() {
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from macrice.de import recipes, session
+from ricebowl.de import recipes, session
 recipe = recipes.parse((Path(sys.argv[1]) / "examples/wayland/meridian.json").read_bytes())
 session._custom_labwc_config(recipe, Path(sys.argv[2]), native_luna_hotkeys=True)
 PY

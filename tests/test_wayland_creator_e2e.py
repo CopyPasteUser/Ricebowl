@@ -15,10 +15,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from macrice.de import creator_activation as activation
-from macrice.de import creator_workspace as workspace, live, recipes, staging
-from macrice.de import live_recovery, riceprofile
-from macrice.de.session import _LiveSwitch, resources
+from ricebowl.de import creator_activation as activation
+from ricebowl.de import creator_workspace as workspace, live, recipes, staging
+from ricebowl.de import live_recovery, riceprofile
+from ricebowl.de.session import _LiveSwitch, resources
 
 
 class Process:
@@ -85,7 +85,7 @@ class WaylandCreatorEndToEndTests(unittest.TestCase):
             initial_wallpaper=self.old_wallpaper, background=self.background,
             frame_readiness=False,  # Processes here are explicit test doubles.
         )
-        sleep = mock.patch("macrice.de.session.time.sleep", return_value=None)
+        sleep = mock.patch("ricebowl.de.session.time.sleep", return_value=None)
         reconfigure = mock.patch.object(self.supervisor, "_reconfigure")
         for patch in (sleep, reconfigure):
             patch.start()

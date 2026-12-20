@@ -159,7 +159,7 @@ for tool in fuzzel gio; do
     chmod 0700 "$runtime/bin/$tool"
 done
 
-labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
     >"$runtime/labwc-$rice.log" 2>&1 &
 compositor=$!
 n=0
@@ -191,12 +191,12 @@ esac
 
 # Session helpers, as the supervisor starts them: real Mako with the shipped
 # config, and the wallpaper process when the rice has a wallpaper.
-mako --config "$root/macrice/de/resources/mako.conf" >"$runtime/mako-$rice.log" 2>&1 &
+mako --config "$root/ricebowl/de/resources/mako.conf" >"$runtime/mako-$rice.log" 2>&1 &
 mako_pid=$!
 if command -v swaybg >/dev/null 2>&1; then
     wallpaper=$(PYTHONPATH="$root" /usr/bin/python3 - "$recipe" <<'PY' 2>/dev/null || :
 import sys
-from macrice.de import recipes
+from ricebowl.de import recipes
 print(recipes.wallpaper_path(recipes.load(sys.argv[1])))
 PY
 )

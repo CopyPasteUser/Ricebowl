@@ -9,8 +9,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import display_presets, preferences, session, wayland_displays
-from macrice import display_guard
+from ricebowl.de import display_presets, preferences, session, wayland_displays
+from ricebowl import display_guard
 
 
 SAMPLE_MONITORS = '''eDP-1 "Laptop panel"
@@ -173,7 +173,7 @@ class RiceSpicePreferenceTests(unittest.TestCase):
                 calls.append((program, argv, spawned_env))
                 raise OSError("simulate failed exec")
 
-            with mock.patch("macrice.de.session._check_runtime_dir"):
+            with mock.patch("ricebowl.de.session._check_runtime_dir"):
                 with self.assertRaises(OSError):
                     session.start(nested=True, environment=env, which=tools.get,
                                   execute=fake_exec)
@@ -199,7 +199,7 @@ class RiceSpicePreferenceTests(unittest.TestCase):
                 calls.append(dict(child_env))
                 raise OSError("simulate failed exec")
 
-            with mock.patch("macrice.de.session._check_runtime_dir"):
+            with mock.patch("ricebowl.de.session._check_runtime_dir"):
                 with self.assertRaises(OSError):
                     session.start(environment=env, which=tools.get, execute=fake_exec)
                 self.assertEqual(calls[-1]["RICEBOWL_DE_SCREEN_READER"], "1")
@@ -232,7 +232,7 @@ class WaylandMonitorTests(unittest.TestCase):
     def test_outside_ricebowl_no_monitor_query_or_write(self):
         with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "XFCE",
                                              "RICEBOWL_DE_SHELL_CHILD": "0"}), \
-                mock.patch("macrice.de.wayland_displays._run") as run:
+                mock.patch("ricebowl.de.wayland_displays._run") as run:
             with self.assertRaisesRegex(RuntimeError, "restricted"):
                 wayland_displays.inventory()
             run.assert_not_called()
@@ -257,9 +257,9 @@ class WaylandMonitorTests(unittest.TestCase):
                         ("1920x1080@60.000000Hz", "1280x720@60.000000Hz"),
                         state["scale"]),)
 
-            with mock.patch("macrice.de.wayland_displays.inventory", side_effect=current), \
-                    mock.patch("macrice.de.wayland_displays._set", side_effect=apply), \
-                    mock.patch("macrice.de.wayland_displays.time.monotonic",
+            with mock.patch("ricebowl.de.wayland_displays.inventory", side_effect=current), \
+                    mock.patch("ricebowl.de.wayland_displays._set", side_effect=apply), \
+                    mock.patch("ricebowl.de.wayland_displays.time.monotonic",
                                side_effect=(0, 19)):
                 self.assertEqual(wayland_displays.run_worker(change), 1)
             self.assertEqual(operations[-1], ("eDP-1", "1920x1080@60.000000Hz", 1.0))
@@ -283,9 +283,9 @@ class WaylandMonitorTests(unittest.TestCase):
                 return (mode, scale) == applied[-1]
 
             original = wayland_displays.parse(SAMPLE_MONITORS)
-            with mock.patch("macrice.de.wayland_displays.inventory", return_value=original), \
-                    mock.patch("macrice.de.wayland_displays._set", side_effect=apply), \
-                    mock.patch("macrice.de.wayland_displays._matches", side_effect=matched):
+            with mock.patch("ricebowl.de.wayland_displays.inventory", return_value=original), \
+                    mock.patch("ricebowl.de.wayland_displays._set", side_effect=apply), \
+                    mock.patch("ricebowl.de.wayland_displays._matches", side_effect=matched):
                 self.assertEqual(wayland_displays.run_worker(change), 0)
             self.assertEqual(applied, [("1280x720@60.000000Hz", 1.5)])
             self.assertEqual(display_guard.read_status(change)[0], "kept")
@@ -301,12 +301,12 @@ class WaylandMonitorTests(unittest.TestCase):
             def apply(_name, _mode, _scale, *_a, **_kw):
                 display_guard._write_new(display_guard._keep_path(change), {"keep": True})
 
-            with mock.patch("macrice.de.wayland_displays.inventory",
+            with mock.patch("ricebowl.de.wayland_displays.inventory",
                             return_value=wayland_displays.parse(SAMPLE_MONITORS)), \
-                    mock.patch("macrice.de.wayland_displays._set", side_effect=apply), \
-                    mock.patch("macrice.de.wayland_displays._matches", return_value=True), \
+                    mock.patch("ricebowl.de.wayland_displays._set", side_effect=apply), \
+                    mock.patch("ricebowl.de.wayland_displays._matches", return_value=True), \
                     mock.patch.dict(os.environ, {"RICEBOWL_DE_LIVE": "1"}), \
-                    mock.patch("macrice.de.live.request", return_value={"ok": True}) as refresh:
+                    mock.patch("ricebowl.de.live.request", return_value={"ok": True}) as refresh:
                 self.assertEqual(wayland_displays.run_worker(change), 0)
             refresh.assert_called_once_with("refresh-outputs")
             self.assertEqual(display_guard.read_status(change)[0], "kept")
@@ -318,9 +318,9 @@ class WaylandMonitorTests(unittest.TestCase):
                 "name": "eDP-1", "mode": "1280x720@60.000000Hz", "scale": 1.5,
                 "old_mode": "1920x1080@60.000000Hz", "old_scale": 2.0,
             })
-            with mock.patch("macrice.de.wayland_displays.inventory",
+            with mock.patch("ricebowl.de.wayland_displays.inventory",
                             return_value=wayland_displays.parse(SAMPLE_MONITORS)), \
-                    mock.patch("macrice.de.wayland_displays._set") as apply:
+                    mock.patch("ricebowl.de.wayland_displays._set") as apply:
                 self.assertEqual(wayland_displays.run_worker(change), 1)
             apply.assert_not_called()
             self.assertEqual(display_guard.read_status(change)[0], "failed")
@@ -344,9 +344,9 @@ class WaylandMonitorTests(unittest.TestCase):
                 return (wayland_displays.Output("eDP-1", "1920x1080@60.000000Hz",
                         ("1920x1080@60.000000Hz",), 1.0, tuple(position)),)
 
-            with mock.patch("macrice.de.wayland_displays.inventory", side_effect=snapshot), \
-                    mock.patch("macrice.de.wayland_displays._set", side_effect=apply), \
-                    mock.patch("macrice.de.wayland_displays.time.monotonic",
+            with mock.patch("ricebowl.de.wayland_displays.inventory", side_effect=snapshot), \
+                    mock.patch("ricebowl.de.wayland_displays._set", side_effect=apply), \
+                    mock.patch("ricebowl.de.wayland_displays.time.monotonic",
                                side_effect=(0, 19)):
                 self.assertEqual(wayland_displays.run_worker(change), 1)
             self.assertEqual(position, [0, 0])

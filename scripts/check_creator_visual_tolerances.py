@@ -21,7 +21,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from macrice.de import visual_tolerances
+from ricebowl.de import visual_tolerances
 
 
 def main(argv: list[str] | None = None) -> int:

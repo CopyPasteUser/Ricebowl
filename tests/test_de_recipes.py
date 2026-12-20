@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import recipes, session
-from macrice.de import review
+from ricebowl.de import recipes, session
+from ricebowl.de import review
 
 
 class _Panel:
@@ -129,14 +129,14 @@ class RecipeTests(unittest.TestCase):
             recipes.load("relative.json")
 
     def test_cli_exposes_read_only_recipe_discovery(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with mock.patch("builtins.print") as printed:
             self.assertEqual(main(["de", "recipes"]), 0)
             self.assertTrue(any("classic" in str(call) for call in printed.call_args_list))
             self.assertTrue(any("chrome" in str(call) for call in printed.call_args_list))
 
     def test_cli_validates_an_authored_recipe_without_starting_wayland(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / "authored.json"
             file.write_bytes(recipes.BUILTINS["classic"].read_bytes())
@@ -150,7 +150,7 @@ class RecipeTests(unittest.TestCase):
                 self.assertEqual(main(["de", "recipes", "--recipe", str(file)]), 1)
 
     def test_recipe_init_creates_private_editable_template_without_overwrite(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as directory:
             destination = Path(directory) / "my chrome rice.json"
             command = ["de", "recipe-init", "--base", "chrome", "--id", "my-rice",
@@ -216,7 +216,7 @@ class RecipeTests(unittest.TestCase):
             recipes.parse(json.dumps(source).encode())
 
     def test_cli_schema_v2_template_roundtrip_and_flag_scope(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as directory:
             destination = Path(directory) / "v2.json"
             command = ["de", "recipe-init", "--schema-version", "2", "--base", "chrome",
@@ -266,7 +266,7 @@ class RecipeTests(unittest.TestCase):
             self.assertTrue(destination.is_symlink())
 
     def test_offline_import_export_and_named_preview_are_round_trippable(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config = root / "config"
@@ -351,7 +351,7 @@ class RecipeTests(unittest.TestCase):
                     recipes.import_recipe(source)
 
     def test_recipe_portability_does_not_accept_irrelevant_cli_flags(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with mock.patch("sys.stderr"):
             for arguments in (["de", "recipe-import", "--recipe", "/tmp/unused.json", "--nested"],
                               ["de", "recipe-export", "--recipe", "classic"],
@@ -380,7 +380,7 @@ class RecipeTests(unittest.TestCase):
             env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "1",
                    "WAYLAND_DISPLAY": "wayland-0", "XDG_RUNTIME_DIR": directory,
                    "RICEBOWL_DE_RECIPE": "chrome"}
-            with mock.patch("macrice.de.session.signal.signal"):
+            with mock.patch("ricebowl.de.session.signal.signal"):
                 self.assertEqual(session.shell(environment=env,
                                  which=lambda name: "/usr/bin/waybar" if name == "waybar" else None,
                                  spawn=spawn), 0)

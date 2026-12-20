@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import emoji_data, emoji_picker, window_chrome
+from ricebowl.de import emoji_data, emoji_picker, window_chrome
 
 THUMBS = "\U0001F44D"
 GRIN = "\U0001F600"

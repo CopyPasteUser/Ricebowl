@@ -6,9 +6,9 @@ import unittest
 from unittest import mock
 from types import SimpleNamespace
 
-from macrice.cli import main
-from macrice.de import audio_devices, settings
-from macrice.de.creator_contract import describe_creator_api
+from ricebowl.cli import main
+from ricebowl.de import audio_devices, settings
+from ricebowl.de.creator_contract import describe_creator_api
 
 
 SINK = "alsa_output.pci-0000_00_1b.0.analog-stereo"
@@ -32,7 +32,7 @@ def sample_response(*args):
 
 class AudioDeviceTests(unittest.TestCase):
     def test_inventory_uses_real_names_without_claiming_control(self):
-        with mock.patch("macrice.de.audio_devices._run", side_effect=sample_response) as run:
+        with mock.patch("ricebowl.de.audio_devices._run", side_effect=sample_response) as run:
             result = audio_devices.inspect()
         self.assertTrue(result["read_only"])
         self.assertFalse(result["mutates_active_desktop"])
@@ -45,7 +45,7 @@ class AudioDeviceTests(unittest.TestCase):
             if args == ("--format=json", "list", "sources"):
                 return "[]"
             return sample_response(*args)
-        with mock.patch("macrice.de.audio_devices._run", side_effect=no_inputs) as run:
+        with mock.patch("ricebowl.de.audio_devices._run", side_effect=no_inputs) as run:
             result = audio_devices.inspect()
         self.assertEqual(result["inputs"], [])
         self.assertEqual(len(result["outputs"]), 2)
@@ -58,7 +58,7 @@ class AudioDeviceTests(unittest.TestCase):
             if args[0] == "get-default-sink" and calls.count(("get-default-sink",)) == 2:
                 return USB
             return sample_response(*args)
-        with mock.patch("macrice.de.audio_devices._run", side_effect=changing):
+        with mock.patch("ricebowl.de.audio_devices._run", side_effect=changing):
             result = audio_devices.set_default("sink", USB, expected_current=SINK)
         self.assertTrue(result["changed"])
         self.assertEqual(result["previous"], SINK)
@@ -87,7 +87,7 @@ class AudioDeviceTests(unittest.TestCase):
         self.assertTrue(applied)
 
     def test_noop_does_not_mutate_and_conflict_fails_before_switch(self):
-        with mock.patch("macrice.de.audio_devices._run", side_effect=sample_response) as run:
+        with mock.patch("ricebowl.de.audio_devices._run", side_effect=sample_response) as run:
             result = audio_devices.set_default("sink", SINK)
             self.assertFalse(result["changed"])
             with self.assertRaises(audio_devices.AudioDeviceError) as ctx:
@@ -98,11 +98,11 @@ class AudioDeviceTests(unittest.TestCase):
     def test_reject_missing_or_injection_like_names_without_running_commands(self):
         for candidate in ("; rm -rf /", "--help", "../../run", "", "a" * 161, 1, None):
             with self.subTest(candidate=candidate):
-                with mock.patch("macrice.de.audio_devices._run") as run:
+                with mock.patch("ricebowl.de.audio_devices._run") as run:
                     with self.assertRaises(audio_devices.AudioDeviceError):
                         audio_devices.set_default("sink", candidate)
                     run.assert_not_called()
-        with mock.patch("macrice.de.audio_devices._run", side_effect=sample_response):
+        with mock.patch("ricebowl.de.audio_devices._run", side_effect=sample_response):
             with self.assertRaises(audio_devices.AudioDeviceError) as ctx:
                 audio_devices.set_default("sink", "missing-output")
         self.assertEqual(ctx.exception.code, "audio_device_missing")
@@ -121,7 +121,7 @@ class AudioDeviceTests(unittest.TestCase):
                     audio_devices._devices("sink", value)
 
     def test_failed_verification_reports_possible_active_mutation(self):
-        with mock.patch("macrice.de.audio_devices._run", side_effect=sample_response):
+        with mock.patch("ricebowl.de.audio_devices._run", side_effect=sample_response):
             with self.assertRaises(audio_devices.AudioDeviceError) as ctx:
                 audio_devices.set_default("sink", USB)
         self.assertTrue(ctx.exception.may_have_changed)
@@ -135,12 +135,12 @@ class AudioDeviceTests(unittest.TestCase):
             self.assertTrue(options["capture_output"])
             self.assertFalse(options["check"])
             return subprocess.CompletedProcess(args, 0, SINK.encode() + b"\n", b"")
-        with mock.patch("macrice.de.audio_devices.shutil.which", return_value="/usr/bin/pactl"), \
-             mock.patch("macrice.de.audio_devices.subprocess.run", side_effect=fake_run):
+        with mock.patch("ricebowl.de.audio_devices.shutil.which", return_value="/usr/bin/pactl"), \
+             mock.patch("ricebowl.de.audio_devices.subprocess.run", side_effect=fake_run):
             self.assertEqual(audio_devices._run("get-default-sink"), SINK + "\n")
 
     def test_cli_and_creator_contract_declare_real_mutation(self):
-        with mock.patch("macrice.de.audio_devices._run", side_effect=sample_response), \
+        with mock.patch("ricebowl.de.audio_devices._run", side_effect=sample_response), \
              mock.patch("builtins.print") as printed:
             self.assertEqual(main(["de", "audio-devices", "--json"]), 0)
             self.assertTrue(json.loads(printed.call_args.args[0])["read_only"])
@@ -293,7 +293,7 @@ class AudioDeviceTests(unittest.TestCase):
                  "outputs": [], "streams": [{"index": 9, "client": None,
                      "sink": 1, "mute": False, "volume": 100,
                      "label": "Unknown stream"}]}), \
-             mock.patch("macrice.de.settings.media.read_media_players", return_value=()):
+             mock.patch("ricebowl.de.settings.media.read_media_players", return_value=()):
             settings.RiceSpiceWindow._audio(panel)
         self.assertTrue(any("no verifiable audio client" in note for note in notes))
         self.assertFalse(any("Unknown stream" in label for label in actions))
@@ -342,7 +342,7 @@ class AudioDeviceTests(unittest.TestCase):
                  "outputs": [{"index": 1, "name": SINK,
                               "description": "Internal Speakers"}],
                  "streams": [stream]}), \
-             mock.patch("macrice.de.settings.media.read_media_players", return_value=()), \
+             mock.patch("ricebowl.de.settings.media.read_media_players", return_value=()), \
              mock.patch.object(audio_devices, "set_stream_output", return_value=stream) as move, \
              mock.patch.object(audio_devices, "set_stream_volume", return_value=stream) as volume, \
              mock.patch.object(audio_devices, "set_stream_mute", return_value=stream) as mute:

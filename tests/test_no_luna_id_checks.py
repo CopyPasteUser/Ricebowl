@@ -25,14 +25,14 @@ RUST_RUNTIME_ALLOWLIST: dict[str, tuple[str, ...]] = {
 }
 
 PYTHON_RUNTIME_ALLOWLIST: dict[str, tuple[str, ...]] = {
-    "macrice/de/recipes.py": (
+    "ricebowl/de/recipes.py": (
         '"xp-luna-columns": Path(',
         'if self.schema_version <= 13 and self.recipe_id == "xp-luna-columns":',
     ),
-    "macrice/de/session.py": (
+    "ricebowl/de/session.py": (
         'FIRST_LOGIN_RECIPE = "xp-luna-columns"',
     ),
-    "macrice/de/settings.py": (
+    "ricebowl/de/settings.py": (
         'RICE_NAMES = {"classic": "Classic", "chrome": "Chrome", "xp-luna-columns": "Luna", "win10": "Cobalt"}',
         'recipes.change_selection("xp-luna-columns", expected_active="classic")',
         'recipes.change_selection("classic", expected_active="xp-luna-columns")',

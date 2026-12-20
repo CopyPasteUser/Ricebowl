@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from macrice.de import wallpaper_tint as wt
+from ricebowl.de import wallpaper_tint as wt
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -83,7 +83,7 @@ def test_compute_decodes_in_a_child_and_loads_no_image_library_here():
     # and PIL must not stay mapped in it after a wallpaper change.
     import subprocess
     import sys
-    probe = ("import sys; from macrice.de import wallpaper_tint as wt; "
+    probe = ("import sys; from ricebowl.de import wallpaper_tint as wt; "
              "t = wt.compute(sys.argv[1]); assert t and set(t) == {'top', 'bottom'}, t; "
              "loaded = sorted(m for m in ('gi', 'PIL', 'cairo') if m in sys.modules); "
              "assert not loaded, loaded")

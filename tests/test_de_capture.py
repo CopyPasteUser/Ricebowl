@@ -11,8 +11,8 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import capture, catalog, creator_contract
+from ricebowl.cli import main as cli
+from ricebowl.de import capture, catalog, creator_contract
 
 
 def png() -> bytes:
@@ -47,10 +47,10 @@ class WaylandCaptureTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0)
 
             with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-                 mock.patch("macrice.de.capture.shutil.which", return_value="/usr/bin/grim"), \
-                 mock.patch("macrice.de.capture.subprocess.run", side_effect=fake_grim) as run, \
-                 mock.patch("macrice.de.session.start") as session, \
-                 mock.patch("macrice.de.recipes.change_selection") as selection, \
+                 mock.patch("ricebowl.de.capture.shutil.which", return_value="/usr/bin/grim"), \
+                 mock.patch("ricebowl.de.capture.subprocess.run", side_effect=fake_grim) as run, \
+                 mock.patch("ricebowl.de.session.start") as session, \
+                 mock.patch("ricebowl.de.recipes.change_selection") as selection, \
                  mock.patch("builtins.print") as printer:
                 self.assertEqual(cli(["de", "capture", "--output", str(destination), "--json"]), 0)
             result = json.loads(printer.call_args.args[0])
@@ -73,8 +73,8 @@ class WaylandCaptureTests(unittest.TestCase):
             alias = Path(folder) / "link.png"
             alias.symlink_to(dest)
             with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-                 mock.patch("macrice.de.capture.shutil.which", return_value="/usr/bin/grim"), \
-                 mock.patch("macrice.de.capture.subprocess.run") as run:
+                 mock.patch("ricebowl.de.capture.shutil.which", return_value="/usr/bin/grim"), \
+                 mock.patch("ricebowl.de.capture.subprocess.run") as run:
                 for path in (dest, alias):
                     with self.subTest(path=path):
                         with self.assertRaises(capture.CaptureError) as raised:
@@ -99,8 +99,8 @@ class WaylandCaptureTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0)
 
             with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-                 mock.patch("macrice.de.capture.shutil.which", return_value="/usr/bin/grim"), \
-                 mock.patch("macrice.de.capture.subprocess.run", side_effect=bad_grim), \
+                 mock.patch("ricebowl.de.capture.shutil.which", return_value="/usr/bin/grim"), \
+                 mock.patch("ricebowl.de.capture.subprocess.run", side_effect=bad_grim), \
                  mock.patch("builtins.print") as printer:
                 self.assertEqual(cli(["de", "capture", "--output", str(destination), "--json"]), 2)
             failure = json.loads(printer.call_args.args[0])
@@ -122,8 +122,8 @@ class WaylandCaptureTests(unittest.TestCase):
             for fake in (interrupted, hung):
                 with self.subTest(fake=fake.__name__), \
                      mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-                     mock.patch("macrice.de.capture.shutil.which", return_value="/usr/bin/grim"), \
-                     mock.patch("macrice.de.capture.subprocess.run", side_effect=fake):
+                     mock.patch("ricebowl.de.capture.shutil.which", return_value="/usr/bin/grim"), \
+                     mock.patch("ricebowl.de.capture.subprocess.run", side_effect=fake):
                     with self.assertRaises(capture.CaptureError) as raised:
                         capture.capture(destination)
                     self.assertEqual(raised.exception.code, "capture_failed")
@@ -157,8 +157,8 @@ class WaylandCaptureTests(unittest.TestCase):
 
                 with self.subTest(mode=mode), \
                      mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-                     mock.patch("macrice.de.capture.shutil.which", return_value="/usr/bin/grim"), \
-                     mock.patch("macrice.de.capture.subprocess.run", side_effect=fake_grim), \
+                     mock.patch("ricebowl.de.capture.shutil.which", return_value="/usr/bin/grim"), \
+                     mock.patch("ricebowl.de.capture.subprocess.run", side_effect=fake_grim), \
                      mock.patch("builtins.print") as printer:
                     result = cli(["de", "shot", "--shot-mode", mode, *extra,
                                   "--output", str(destination), "--json"])
@@ -183,9 +183,9 @@ class WaylandCaptureTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0)
 
             with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-                 mock.patch("macrice.de.capture.shutil.which",
+                 mock.patch("ricebowl.de.capture.shutil.which",
                             side_effect=lambda name: f"/usr/bin/{name}"), \
-                 mock.patch("macrice.de.capture.subprocess.run", side_effect=fake_run):
+                 mock.patch("ricebowl.de.capture.subprocess.run", side_effect=fake_run):
                 result = capture.capture(destination, mode="region")
             self.assertEqual(result["mode"], "region")
             self.assertEqual([command[0] for command in commands],
@@ -196,27 +196,27 @@ class WaylandCaptureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             destination = Path(folder) / "never.png"
             with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-                 mock.patch("macrice.de.capture.shutil.which",
+                 mock.patch("ricebowl.de.capture.shutil.which",
                             side_effect=lambda name: "/usr/bin/grim" if name == "grim" else None), \
-                 mock.patch("macrice.de.capture.subprocess.run") as run:
+                 mock.patch("ricebowl.de.capture.subprocess.run") as run:
                 with self.assertRaisesRegex(capture.CaptureError, "requires slurp"):
                     capture.capture(destination, mode="region")
                 run.assert_not_called()
             for invalid in ("-fake", "with spaces", "x" * 81):
                 with self.subTest(invalid=invalid), \
                      mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-                     mock.patch("macrice.de.capture.shutil.which",
+                     mock.patch("ricebowl.de.capture.shutil.which",
                                 return_value="/usr/bin/grim"), \
-                     mock.patch("macrice.de.capture.subprocess.run") as run:
+                     mock.patch("ricebowl.de.capture.subprocess.run") as run:
                     with self.assertRaisesRegex(capture.CaptureError, "valid screenshot"):
                         capture.capture(destination, mode="output", monitor=invalid)
                     run.assert_not_called()
             for response in (subprocess.CompletedProcess([], 1, stdout=""),
                              subprocess.CompletedProcess([], 0, stdout="1,2 9000x2")):
                 with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-                     mock.patch("macrice.de.capture.shutil.which",
+                     mock.patch("ricebowl.de.capture.shutil.which",
                                 side_effect=lambda name: f"/usr/bin/{name}"), \
-                     mock.patch("macrice.de.capture.subprocess.run", return_value=response) as run:
+                     mock.patch("ricebowl.de.capture.subprocess.run", return_value=response) as run:
                     with self.assertRaises(capture.CaptureError):
                         capture.capture(destination, mode="region")
                     self.assertEqual(run.call_count, 1)
@@ -255,9 +255,9 @@ class WaylandCaptureTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0)
 
         with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-             mock.patch("macrice.de.capture.shutil.which",
+             mock.patch("ricebowl.de.capture.shutil.which",
                         side_effect=lambda name: f"/usr/bin/{name}"), \
-             mock.patch("macrice.de.capture.subprocess.run", side_effect=fake_run) as runner, \
+             mock.patch("ricebowl.de.capture.subprocess.run", side_effect=fake_run) as runner, \
              mock.patch("builtins.print") as printer:
             self.assertEqual(cli(["de", "shot", "--clipboard", "--json"]), 0)
 
@@ -281,9 +281,9 @@ class WaylandCaptureTests(unittest.TestCase):
             raise subprocess.CalledProcessError(1, command)
 
         with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-             mock.patch("macrice.de.capture.shutil.which",
+             mock.patch("ricebowl.de.capture.shutil.which",
                         side_effect=lambda name: f"/usr/bin/{name}"), \
-             mock.patch("macrice.de.capture.subprocess.run", side_effect=fake_run), \
+             mock.patch("ricebowl.de.capture.subprocess.run", side_effect=fake_run), \
              mock.patch("builtins.print") as printer:
             self.assertEqual(cli(["de", "shot", "--clipboard", "--json"]), 2)
         report = json.loads(printer.call_args.args[0])
@@ -292,9 +292,9 @@ class WaylandCaptureTests(unittest.TestCase):
         self.assertNotIn("riceshot-", json.dumps(report))
 
         with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-test"}), \
-             mock.patch("macrice.de.capture.shutil.which",
+             mock.patch("ricebowl.de.capture.shutil.which",
                         side_effect=lambda name: None if name == "wl-copy" else "/usr/bin/grim"), \
-             mock.patch("macrice.de.capture.subprocess.run") as runner:
+             mock.patch("ricebowl.de.capture.subprocess.run") as runner:
             with self.assertRaisesRegex(capture.CaptureError, "requires wl-copy"):
                 capture.copy_to_clipboard()
             runner.assert_not_called()

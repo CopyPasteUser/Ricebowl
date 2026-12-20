@@ -7,7 +7,7 @@ from unittest import mock
 
 import pytest
 
-from macrice.de import language_prefs, live, meridian_settings, settings, ui_catalog
+from ricebowl.de import language_prefs, live, meridian_settings, settings, ui_catalog
 
 
 def test_language_prefs_round_trip_and_apply(tmp_path):
@@ -52,7 +52,7 @@ def test_live_rice_switcher_helpers():
     with mock.patch.object(live, "request", side_effect=live.LiveError("no socket")):
         assert settings.live_rice_status() is None
 
-    with mock.patch("macrice.de.staging._hash", return_value="a" * 64), \
+    with mock.patch("ricebowl.de.staging._hash", return_value="a" * 64), \
             mock.patch.object(live, "request", return_value={"ok": True, "active": "xp-luna-columns"}) as req:
         res = settings.switch_rice_live("xp-luna-columns", expected_active="meridian")
         assert res["active"] == "xp-luna-columns"
@@ -73,14 +73,14 @@ def test_meridian_defaults_section_wired():
 
 
 def test_default_apps_has_expanded_macos_categories():
-    from macrice.de import default_apps
+    from ricebowl.de import default_apps
     for role in ("browser", "mail", "files", "terminal", "editor", "pdf", "image", "audio", "video", "archive", "calendar"):
         assert role in default_apps.ROLES
         assert role in default_apps._PROBE
 
 
 def test_luna_quick_launch_round_trip_and_validation(tmp_path):
-    from macrice.de import luna_quick_launch
+    from ricebowl.de import luna_quick_launch
     env = {"XDG_CONFIG_HOME": str(tmp_path)}
     assert luna_quick_launch.load(env) == ["files", "terminal", "show-desktop"]
     saved = luna_quick_launch.save(["terminal", "desktop:waterfox.desktop"], env)
@@ -99,7 +99,7 @@ def test_luna_sections_default_programs_is_english_msgid():
 
 def test_users_uses_real_fingerprint_api():
     from pathlib import Path
-    from macrice.de import fingerprint
+    from ricebowl.de import fingerprint
     assert callable(fingerprint.status)
     assert callable(fingerprint.enroll)
     assert callable(fingerprint.remove_all)

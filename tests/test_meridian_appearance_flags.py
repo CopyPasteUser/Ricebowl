@@ -5,7 +5,7 @@ import stat
 
 import pytest
 
-from macrice.de import meridian_settings as ms
+from ricebowl.de import meridian_settings as ms
 
 
 @pytest.fixture()

@@ -18,8 +18,8 @@ import time
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from macrice.de.settings import RiceSpiceWindow, _gtk_modules
-from macrice import luna_help
+from ricebowl.de.settings import RiceSpiceWindow, _gtk_modules
+from ricebowl import luna_help
 
 EXPECTED = ("home", "category", "classic", "input", "taskbar", "search",
             "help", "properties", "confirmation")

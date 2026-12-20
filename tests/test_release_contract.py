@@ -29,7 +29,7 @@ class ReleaseContractTests(unittest.TestCase):
             f'__version__ = "{module}"\n', encoding="utf-8")
 
     def test_repository_version_metadata_matches(self):
-        from macrice import __version__
+        from ricebowl import __version__
         self.assertEqual(read_version(Path(__file__).resolve().parents[1]), __version__)
 
     def test_mismatched_metadata_and_tags_are_blocked(self):

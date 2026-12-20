@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import unittest
 
-from macrice.de import recipes, review, pack, creator_workspace, creator_structure
+from ricebowl.de import recipes, review, pack, creator_workspace, creator_structure
 from unittest import mock
 import os
 

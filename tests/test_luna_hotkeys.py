@@ -7,7 +7,7 @@ import unittest
 import unittest.mock
 import xml.etree.ElementTree as ET
 
-from macrice.de import luna_hotkeys, recipes, session
+from ricebowl.de import luna_hotkeys, recipes, session
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -327,7 +327,7 @@ class LunaHotkeyTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(root / "xdg"),
                 "RICEBOWL_DE_SESSION_CONFIG": str(cfg),
             }
-            with unittest.mock.patch("macrice.de.luna_hotkeys.subprocess.run") as run_mock:
+            with unittest.mock.patch("ricebowl.de.luna_hotkeys.subprocess.run") as run_mock:
                 reconfigured = luna_hotkeys.apply_overrides(
                     {"explorer": "C-A-x", "run": ""},
                     env=env,

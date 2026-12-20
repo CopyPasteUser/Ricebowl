@@ -3,7 +3,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from macrice.de import recipes
+from ricebowl.de import recipes
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,7 +43,7 @@ class LunaDesktopRootMenuTest(unittest.TestCase):
         # No unsupported XP entries (no selection-dependent or fake actions).
         labels = {node.get("label") for node in group.iter("item")}
         self.assertFalse(labels & {"Type", "Size", "Modified", "Shortcut", "Paste"})
-        generic = recipes.parse((ROOT / "macrice/de/resources/recipes/classic.json").read_bytes())
+        generic = recipes.parse((ROOT / "ricebowl/de/resources/recipes/classic.json").read_bytes())
         if generic.menu is not None:
             plain = ET.fromstring(recipes.labwc_menu(generic))
             self.assertFalse(plain.findall(".//menu[@label='Arrange Icons By']"))

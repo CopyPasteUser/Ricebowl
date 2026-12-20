@@ -8,10 +8,10 @@ replaced. GTK tests skip without the typelib or a display.
 import unittest
 from unittest import mock
 
-from macrice import authorization
-from macrice.de import preferences, settings
-from macrice.de import settings_backend as backend
-from macrice.de.display_presets import auto_trial_enabled  # noqa: F401  (import check)
+from ricebowl import authorization
+from ricebowl.de import preferences, settings
+from ricebowl.de import settings_backend as backend
+from ricebowl.de.display_presets import auto_trial_enabled  # noqa: F401  (import check)
 from tests.test_de_settings_gui_controls import _GuiCase
 
 SAVE = "Save for next RiceBowl login"

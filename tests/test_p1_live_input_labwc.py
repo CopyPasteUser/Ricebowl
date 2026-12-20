@@ -53,7 +53,7 @@ def _gi_ok() -> bool:
                      "labwc, wtype, wayland-info, dbus-run-session or PyGObject unavailable")
 class LiveInputUnderLabwcTests(unittest.TestCase):
     def test_repeat_rate_changes_without_relogin_and_second_launch_repoints(self):
-        from macrice.de import preferences, session
+        from ricebowl.de import preferences, session
         with tempfile.TemporaryDirectory(prefix="ricebowl-p1-") as tmp:
             os.chmod(tmp, 0o700)
             for name in ("run", "home", "hostcfg"):

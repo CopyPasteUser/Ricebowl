@@ -25,7 +25,7 @@ for rice in chrome luna; do
         dbus-run-session -- sh -eu -c '
             root=$1; runtime=$2; native=$3; clicker=$4; rice=$5
             export WAYLAND_DISPLAY=wayland-0
-            labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+            labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
                 >"$runtime/labwc.log" 2>&1 &
             compositor=$!
             plate=; window=; keyboard=

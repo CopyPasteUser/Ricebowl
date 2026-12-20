@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from macrice.de import recipes, riceprofile
+from ricebowl.de import recipes, riceprofile
 
 
 class RiceProfileTests(unittest.TestCase):

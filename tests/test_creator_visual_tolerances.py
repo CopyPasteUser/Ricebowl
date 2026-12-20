@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from macrice.de import visual_tolerances as vt
+from ricebowl.de import visual_tolerances as vt
 from scripts import check_creator_visual_tolerances as cli
 
 DATA = json.loads(vt.TOLERANCE_FILE.read_text())

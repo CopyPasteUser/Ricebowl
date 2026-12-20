@@ -18,8 +18,8 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from macrice import authorization, hardware_status
-from macrice.de import network_enrollment, settings, settings_backend as backend
+from ricebowl import authorization, hardware_status
+from ricebowl.de import network_enrollment, settings, settings_backend as backend
 
 DENY_STDERR = "Error: Not authorized to control networking. SECRET-STDERR-TOKEN"
 UUID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"

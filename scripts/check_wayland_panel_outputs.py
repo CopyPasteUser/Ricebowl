@@ -17,7 +17,7 @@ from PIL import Image
 def validate(paths: list[Path]) -> None:
     if not 1 <= len(paths) <= 2:
         raise ValueError("Expected one or two genuine Wayland output captures")
-    # `macrice/de/resources/recipes/classic.json`: background #203c59.
+    # `ricebowl/de/resources/recipes/classic.json`: background #203c59.
     expected = (0x20, 0x3C, 0x59)
     for path in paths:
         # Pillow's load() decodes pixels but can accept a PNG missing its

@@ -40,7 +40,7 @@ import json, os, sys
 from pathlib import Path
 root, dest = Path(sys.argv[1]), Path(sys.argv[2])
 sys.path.insert(0, str(root))
-from macrice.de import recipes
+from ricebowl.de import recipes
 base = json.loads((root / "examples/wayland/xp-luna-columns.json").read_text(encoding="utf-8"))
 base["schema_version"] = 14
 base["id"] = "multi-bar-smoke"

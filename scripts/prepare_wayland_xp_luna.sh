@@ -26,7 +26,7 @@ CARGO_BUILD_JOBS=2 cargo build --locked --release --manifest-path \
     "$project_root/components/riceplate-wayland/Cargo.toml"
 
 echo "Validating XP Luna without changing your selected desktop..."
-python3 -c 'from pathlib import Path; from macrice.de import recipes; recipes.parse(Path("examples/wayland/xp-luna-columns.json").read_bytes())'
+python3 -c 'from pathlib import Path; from ricebowl.de import recipes; recipes.parse(Path("examples/wayland/xp-luna-columns.json").read_bytes())'
 if python3 launcher.py de review --recipe xp-luna-columns --json >/dev/null 2>&1; then
     echo "XP Luna already imported. If you changed the recipe, inspect it before replacing your copy."
 else

@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de import keyboard_layout as kl
+from ricebowl.de import keyboard_layout as kl
 
 DE = 'XKBMODEL="pc105"\nXKBLAYOUT="de"\nXKBVARIANT="nodeadkeys"\nXKBOPTIONS="caps:escape"\n'
 

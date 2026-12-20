@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import (app_close, battery_watch, energy_policy, luna_hotkeys, recipes,
+from ricebowl.de import (app_close, battery_watch, energy_policy, luna_hotkeys, recipes,
                         session, session_services, settings_backend)
 
 
@@ -108,8 +108,8 @@ class EnergyPolicyTests(_Home):
             return _Proc()
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                "WAYLAND_DISPLAY": "wayland-0"}
-        with mock.patch("macrice.de.session.signal.signal"), \
-                mock.patch("macrice.de.session._wait_with_idle_guard", return_value=(0, False)):
+        with mock.patch("ricebowl.de.session.signal.signal"), \
+                mock.patch("ricebowl.de.session._wait_with_idle_guard", return_value=(0, False)):
             session.shell(environment=env, which=lambda name: f"/usr/bin/{name}", spawn=spawn)
         idle = next(c for c in commands if c[0] == "/usr/bin/swayidle")
         self.assertIn("/usr/bin/wlopm --off '*'", idle)
@@ -286,7 +286,7 @@ class FirstLoginTests(_Home):
             calls.append(1)
             return real() or 1000 if len(calls) == 1 else real()
         with mock.patch("os.geteuid", side_effect=euid), \
-                mock.patch("macrice.de.session._check_runtime_dir"), \
+                mock.patch("ricebowl.de.session._check_runtime_dir"), \
                 self.assertRaises(Done) as caught:
             session.start(panel="native", environment=env, execute=capture,
                           which=lambda n: f"/usr/bin/{n}")

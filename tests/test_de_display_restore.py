@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice import display_guard
-from macrice.de import display_presets, display_restore, session, wayland_displays
-from macrice.cli import main
+from ricebowl import display_guard
+from ricebowl.de import display_presets, display_restore, session, wayland_displays
+from ricebowl.cli import main
 
 
 MODE = "1920x1080@60.000000Hz"
@@ -123,7 +123,7 @@ class DisplayRestoreTests(unittest.TestCase):
             with mock.patch.object(wayland_displays, "inventory", side_effect=lambda: layout(state)), \
                  mock.patch.object(wayland_displays, "_set", side_effect=set_output), \
                  mock.patch.dict("os.environ", {"RICEBOWL_DE_LIVE": "1"}), \
-                 mock.patch("macrice.de.live.request", return_value={"ok": True}) as refreshed:
+                 mock.patch("ricebowl.de.live.request", return_value={"ok": True}) as refreshed:
                 self.assertEqual(display_restore.run_worker(change), 0)
             self.assertEqual(state, self.target)
             self.assertEqual(display_guard.read_status(change)[0], "kept")
@@ -159,7 +159,7 @@ class DisplayRestoreTests(unittest.TestCase):
                          mock.patch.object(wayland_displays, "_set",
                                            side_effect=apply), \
                          mock.patch.dict("os.environ", {"RICEBOWL_DE_LIVE": "1"}), \
-                         mock.patch("macrice.de.live.request",
+                         mock.patch("ricebowl.de.live.request",
                                     side_effect=refresh) as request:
                         self.assertEqual(display_restore.run_worker(change), 0)
                     request.assert_called_once_with("refresh-outputs")
@@ -237,7 +237,7 @@ class DisplayRestoreTests(unittest.TestCase):
     def test_session_autotrial_is_full_session_only_and_requires_gui(self):
         env = {"RICEBOWL_DE_NESTED": "0", "RICEBOWL_DE_SHELL_CHILD": "1"}
         with mock.patch.object(display_presets, "auto_trial_enabled", return_value=True), \
-             mock.patch("macrice.de.settings._gtk_modules", return_value=(1, 2, 3)), \
+             mock.patch("ricebowl.de.settings._gtk_modules", return_value=(1, 2, 3)), \
              mock.patch.object(display_presets, "load", return_value=self.saved), \
              mock.patch.object(display_restore, "begin", return_value=
                                display_guard.DisplayChange("b" * 32, Path("/private"))) as begin, \
@@ -258,7 +258,7 @@ class DisplayRestoreTests(unittest.TestCase):
             self.assertIsNone(session._start_auto_monitor_trial(env, mock.Mock()))
             begin.assert_not_called()
         with mock.patch.object(display_presets, "auto_trial_enabled", return_value=True), \
-             mock.patch("macrice.de.settings._gtk_modules", side_effect=ImportError("GI absent")), \
+             mock.patch("ricebowl.de.settings._gtk_modules", side_effect=ImportError("GI absent")), \
              mock.patch.object(display_restore, "begin") as begin:
             self.assertIsNone(session._start_auto_monitor_trial(env, mock.Mock()))
             begin.assert_not_called()
@@ -268,19 +268,19 @@ class DisplayRestoreTests(unittest.TestCase):
         import subprocess
         import sys
         probe = ("import sys; from unittest import mock; "
-                 "from macrice.de import display_presets, session; "
+                 "from ricebowl.de import display_presets, session; "
                  "env = {'RICEBOWL_DE_NESTED': '0', 'RICEBOWL_DE_SHELL_CHILD': '1'}; "
                  "p = mock.patch.object(display_presets, 'auto_trial_enabled', return_value=False); "
                  "p.start(); assert session._start_auto_monitor_trial(env, None) is None; "
-                 "assert 'macrice.de.settings' not in sys.modules")
+                 "assert 'ricebowl.de.settings' not in sys.modules")
         subprocess.run([sys.executable, "-c", probe], cwd=Path(__file__).resolve().parents[1],
                        check=True, timeout=60)
 
     def test_confirmation_requires_wayland_and_explicit_token(self):
         with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "XFCE",
                                               "RICEBOWL_DE_SHELL_CHILD": "0"}), \
-             mock.patch("macrice.de.settings._gtk_modules") as gtk:
-            from macrice.de.settings import launch_display_confirmation
+             mock.patch("ricebowl.de.settings._gtk_modules") as gtk:
+            from ricebowl.de.settings import launch_display_confirmation
             with self.assertRaisesRegex(ValueError, "full RiceBowl login"):
                 launch_display_confirmation("a" * 32)
             gtk.assert_not_called()

@@ -5,7 +5,7 @@ import socket
 import unittest
 from unittest import mock
 
-from macrice.de import clip
+from ricebowl.de import clip
 
 
 def insert(history, text):

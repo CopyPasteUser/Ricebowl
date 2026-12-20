@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import network_enrollment, settings_backend
+from ricebowl.de import network_enrollment, settings_backend
 
 
 UUID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"

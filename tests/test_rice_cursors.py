@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de import rice_cursors, window_chrome
+from ricebowl.de import rice_cursors, window_chrome
 
 ROOT = Path(__file__).resolve().parents[1] / "assets/cursors"
 REQUIRED = ("left_ptr", "text", "pointer", "grab", "grabbing", "wait", "progress",
@@ -130,7 +130,7 @@ class SessionCursors(unittest.TestCase):
 
 
     def test_live_switch_hands_labwc_the_new_pointer(self):
-        from macrice.de import rust_supervisor
+        from ricebowl.de import rust_supervisor
         (self.config / "environment").write_text("XKB_DEFAULT_LAYOUT=de\nXCURSOR_THEME=RiceBowl-Win10-Cursors\n")
         rust_supervisor._switch_cursor(self.config, {"XCURSOR_THEME": "RiceBowl-Luna-Cursors",
                                                      "XCURSOR_PATH": "/p"})

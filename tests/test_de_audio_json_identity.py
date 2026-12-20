@@ -9,7 +9,7 @@ import json
 import unittest
 from unittest import mock
 
-from macrice.de import audio_devices
+from ricebowl.de import audio_devices
 
 
 SINK = "alsa_output.demo"

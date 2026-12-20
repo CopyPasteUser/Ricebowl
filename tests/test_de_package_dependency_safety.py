@@ -4,7 +4,7 @@ from email.parser import Parser
 from pathlib import Path
 import unittest
 
-from macrice.de.session import project_root
+from ricebowl.de.session import project_root
 
 
 ROOT = project_root()

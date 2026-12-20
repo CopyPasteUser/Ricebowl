@@ -13,8 +13,8 @@ from contextlib import nullcontext
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import session
-from macrice.de import live_recovery, recipes, staging
+from ricebowl.de import session
+from ricebowl.de import live_recovery, recipes, staging
 
 
 class _ExecCalled(Exception):
@@ -73,11 +73,11 @@ class WaylandSessionTests(unittest.TestCase):
         os.chmod(self.runtime.name, 0o700)
         self.addCleanup(self.runtime.cleanup)
         # Never start the host's real XDG autostart entries from a unit test.
-        patcher = mock.patch("macrice.de.autostart.plan", return_value=([], []))
+        patcher = mock.patch("ricebowl.de.autostart.plan", return_value=([], []))
         patcher.start()
         self.addCleanup(patcher.stop)
         # Nor let the host's installed polkit agents (libexec fallback) leak in.
-        patcher = mock.patch("macrice.de.session_services.POLKIT_DIRS", ())
+        patcher = mock.patch("ricebowl.de.session_services.POLKIT_DIRS", ())
         patcher.start()
         self.addCleanup(patcher.stop)
         self.env = {"XDG_RUNTIME_DIR": self.runtime.name, "DBUS_SESSION_BUS_ADDRESS": "unix:path=test"}
@@ -98,7 +98,7 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(override.stat().st_uid, os.geteuid())
         self.assertEqual(override.stat().st_mode & 0o777, 0o600)
         text = override.read_text(encoding="utf-8")
-        from macrice.de import window_chrome
+        from ricebowl.de import window_chrome
         self.assertEqual(text, window_chrome.luna_themerc())
         self.assertNotIn("Gradient", text)
         self.assertIn("window.active.title.bg.color: #2259d6", text)
@@ -142,8 +142,8 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertIn("riceplate-native --desktop-command new-folder",
                       commands[False])
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=1000)
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=1000)
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_nested_exec_uses_isolated_config_and_preserves_parent_bus(self, _runtime, _uid):
         env = {**self.env, "DISPLAY": ":0", "XDG_CURRENT_DESKTOP": "XFCE"}
         with self.assertRaises(_ExecCalled) as caught:
@@ -168,8 +168,8 @@ class WaylandSessionTests(unittest.TestCase):
             session.start(environment={**self.env, "DISPLAY": ":0"}, which=self.which,
                           execute=_record_exec)
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=1000)
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=1000)
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_login_manager_does_not_inherit_greeter_display(self, _runtime, _uid):
         env = {**self.env, "RICEBOWL_DM_SESSION": "1", "DISPLAY": ":10",
                "WAYLAND_DISPLAY": "wayland-greeter", "LABWC_UPDATE_ACTIVATION_ENV": "0"}
@@ -179,18 +179,18 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertNotIn("WAYLAND_DISPLAY", caught.exception.env)
         self.assertNotIn("LABWC_UPDATE_ACTIVATION_ENV", caught.exception.env)
 
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_start_works_with_mint_22_labwc_071_options(self, _runtime):
         with self.assertRaises(_ExecCalled) as caught:
             session.start(environment=self.env, which=self.which, execute=_record_exec)
         self.assertIn("--startup", caught.exception.argv)
         self.assertNotIn("--session", caught.exception.argv)
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=1000)
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=1000)
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_unsafe_interrupted_switch_uses_classic_for_next_login(self, _runtime, _uid):
         warnings = io.StringIO()
-        with mock.patch("macrice.de.live_recovery.reconcile", return_value={
+        with mock.patch("ricebowl.de.live_recovery.reconcile", return_value={
                 "status": "unsafe", "use_saved_selection": False}), \
                 mock.patch("sys.stderr", warnings):
             with self.assertRaises(_ExecCalled) as caught:
@@ -199,7 +199,7 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(caught.exception.env["RICEBOWL_DE_RECIPE"], "classic")
         self.assertEqual(caught.exception.program, "/usr/bin/labwc")
 
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_full_login_recovers_just_the_interrupted_next_login_selection(self, _runtime):
         config = Path(self.runtime.name) / "config"
         config.mkdir(mode=0o700)
@@ -277,8 +277,8 @@ class WaylandSessionTests(unittest.TestCase):
             session.start(environment={**env, "RICEBOWL_DE_BUS_REEXEC": "1"},
                           which=self.which, execute=_record_exec)
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=1000)
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=1000)
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_selected_recipe_survives_one_time_dbus_reexec(self, _runtime, _uid):
         with self.assertRaises(_ExecCalled) as caught:
             session.start(nested=True, recipe="chrome",
@@ -287,8 +287,8 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(caught.exception.program, "/usr/bin/dbus-run-session")
         self.assertEqual(caught.exception.argv[-2:], ["--recipe", "chrome"])
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=os.getuid())
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=os.getuid())
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_named_luna_recipe_can_start_native_nested_with_isolated_config(
             self, _runtime, _uid):
         tools = {**self.tools, "riceplate-native": "/usr/bin/riceplate-native"}
@@ -311,10 +311,10 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(call.env["XDG_DATA_DIRS"].split(":")[0], str(directory / "share"))
         self.assertTrue((directory / "share/themes/RiceBowl-Luna/openbox-3/themerc").is_file())
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=os.getuid())
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=os.getuid())
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_imported_recipe_id_is_resolved_for_native_and_dbus_reexec(self, _runtime, _uid):
-        from macrice.de import recipes
+        from ricebowl.de import recipes
         with tempfile.TemporaryDirectory() as folder:
             config = Path(folder) / "config"
             config.mkdir(mode=0o700)
@@ -335,8 +335,8 @@ class WaylandSessionTests(unittest.TestCase):
             self.assertEqual(call.argv[-4:], ["--recipe", str(installed), "--panel", "native"])
             self.assertEqual(call.env["RICEBOWL_DE_RECIPE"], str(installed))
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=1000)
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=1000)
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_native_panel_requires_installed_binary_and_survives_dbus_reexec(self, _runtime, _uid):
         with self.assertRaisesRegex(session.SessionError, "not installed"):
             session.start(nested=True, panel="native", environment=self.env,
@@ -349,16 +349,16 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(caught.exception.argv[-4:], ["--recipe", "chrome", "--panel", "native"])
         self.assertEqual(caught.exception.env["RICEBOWL_DE_PANEL"], "native")
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=1000)
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=1000)
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_native_panel_opt_in_not_inherited_from_parent(self, _runtime, _uid):
         with self.assertRaises(_ExecCalled) as caught:
             session.start(nested=True, environment={**self.env, "RICEBOWL_DE_PANEL": "native"},
                           which=self.which, execute=_record_exec)
         self.assertEqual(caught.exception.env["RICEBOWL_DE_PANEL"], "waybar")
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=os.getuid())
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=os.getuid())
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_bad_recipe_fails_before_labwc_exec(self, _runtime, _uid):
         # Bare imported IDs are now valid tokens, but an unknown ID must be
         # rejected before the compositor is launched.
@@ -381,7 +381,7 @@ class WaylandSessionTests(unittest.TestCase):
         with self.assertRaisesRegex(session.SessionError, "owner-only"):
             session._check_runtime_dir({**self.env, "XDG_RUNTIME_DIR": str(alias)})
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=0)
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=0)
     def test_no_root_session(self, _uid):
         with self.assertRaisesRegex(session.SessionError, "unprivileged"):
             session.start(environment=self.env, which=self.which, execute=_record_exec)
@@ -442,7 +442,7 @@ class WaylandSessionTests(unittest.TestCase):
             return CrashedIdle() if command[0] == "/usr/bin/swayidle" else panel
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                "RICEBOWL_DE_LIVE": "0", "WAYLAND_DISPLAY": "wayland-0"}
-        with mock.patch("macrice.de.session.signal.signal"), \
+        with mock.patch("ricebowl.de.session.signal.signal"), \
              mock.patch("sys.stderr"):
             self.assertEqual(session.shell(environment=env, which=self.which,
                                            spawn=spawn), 1)
@@ -540,7 +540,7 @@ class WaylandSessionTests(unittest.TestCase):
                "RICEBOWL_DE_SCREEN_READER": "1",
                "RICEBOWL_DE_MAKO_CONFIG": "/tmp/untrusted-parent-config",
                "WAYLAND_DISPLAY": "wayland-0", "DBUS_SESSION_BUS_ADDRESS": "unix:path=parent"}
-        with mock.patch("macrice.de.session.signal.signal"):
+        with mock.patch("ricebowl.de.session.signal.signal"):
             result = session.shell(environment=env, which=choices.get, spawn=spawn)
         self.assertEqual(result, 0)
         self.assertTrue(any(cmd[0] == "/usr/bin/waybar" for cmd in commands))
@@ -562,7 +562,7 @@ class WaylandSessionTests(unittest.TestCase):
         choices = {**self.tools, "swaybg": "/usr/bin/swaybg"}
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "1",
                "WAYLAND_DISPLAY": "wayland-0", "DBUS_SESSION_BUS_ADDRESS": "unix:path=parent"}
-        with mock.patch("macrice.de.session.signal.signal"):
+        with mock.patch("ricebowl.de.session.signal.signal"):
             self.assertEqual(session.shell(environment=env, which=choices.get, spawn=spawn), 0)
         wallpaper = [kw for command, kw in calls if command[0] == "/usr/bin/swaybg"]
         self.assertEqual(len(wallpaper), 1)
@@ -586,8 +586,8 @@ class WaylandSessionTests(unittest.TestCase):
                    "lxpolkit": "/usr/bin/lxpolkit", "swayidle": "/usr/bin/swayidle"}
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                "WAYLAND_DISPLAY": "wayland-0", "XDG_RUNTIME_DIR": self.runtime.name}
-        with mock.patch("macrice.de.session.signal.signal"), \
-             mock.patch("macrice.de.notification_prefs.load_optional", return_value=None):
+        with mock.patch("ricebowl.de.session.signal.signal"), \
+             mock.patch("ricebowl.de.notification_prefs.load_optional", return_value=None):
             self.assertEqual(session.shell(environment=env, which=choices.get,
                                            spawn=spawn), 0)
         self.assertEqual(commands[0][0], "/usr/bin/swayidle")
@@ -614,10 +614,10 @@ class WaylandSessionTests(unittest.TestCase):
                    "DBUS_SESSION_BUS_ADDRESS": "unix:path=parent"}
             if recipe:
                 env["RICEBOWL_DE_RECIPE"] = recipe
-            with mock.patch("macrice.de.session.signal.signal"), \
-                 mock.patch("macrice.de.session_services._is_exec",
+            with mock.patch("ricebowl.de.session.signal.signal"), \
+                 mock.patch("ricebowl.de.session_services._is_exec",
                             side_effect=lambda path: path == registry), \
-                 mock.patch("macrice.de.notification_prefs.load_optional", return_value=None):
+                 mock.patch("ricebowl.de.notification_prefs.load_optional", return_value=None):
                 self.assertEqual(session.shell(environment=env, which=choices.get,
                                                spawn=spawn), 0)
             commands = [command for command, _env in calls]
@@ -631,7 +631,7 @@ class WaylandSessionTests(unittest.TestCase):
                 self.assertEqual(calls[index][1].get("WAYLAND_DISPLAY"), "wayland-0")
 
     def test_accessibility_registry_needs_wayland_and_an_installed_daemon(self):
-        from macrice.de import session_services
+        from ricebowl.de import session_services
         found = session_services.wayland_accessibility_registry(
             {"WAYLAND_DISPLAY": "wayland-0"},
             is_exec=lambda path: path == "/usr/libexec/at-spi2-registryd")
@@ -653,7 +653,7 @@ class WaylandSessionTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, "b true\n" if owned else "b false\n", "")
 
         which = {"busctl": "/usr/bin/busctl"}.get
-        with mock.patch("macrice.de.session.time.sleep"):
+        with mock.patch("ricebowl.de.session.time.sleep"):
             self.assertTrue(session._await_accessibility_registry({}, which, run=run))
             self.assertIn("--address=unix:path=/run/user/1000/at-spi/bus_0,guid=ab", replies[1])
             replies.clear()
@@ -665,7 +665,7 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertFalse(session._await_accessibility_registry({}, which, run=failing))
 
     def test_full_session_starts_the_input_method_daemon_only_when_planned(self):
-        from macrice.de import input_method
+        from ricebowl.de import input_method
         for marker, expect in (({input_method.MARKER: "ibus",
                                  input_method.MARKER_START: "1"}, True),
                                ({input_method.MARKER: "ibus"}, False), ({}, False)):
@@ -680,8 +680,8 @@ class WaylandSessionTests(unittest.TestCase):
             env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                    "WAYLAND_DISPLAY": "wayland-0", "XDG_RUNTIME_DIR": self.runtime.name,
                    **marker}
-            with mock.patch("macrice.de.session.signal.signal"), \
-                 mock.patch("macrice.de.notification_prefs.load_optional", return_value=None):
+            with mock.patch("ricebowl.de.session.signal.signal"), \
+                 mock.patch("ricebowl.de.notification_prefs.load_optional", return_value=None):
                 self.assertEqual(session.shell(environment=env, which=choices.get,
                                                spawn=spawn), 0)
             self.assertEqual(["/usr/bin/ibus-daemon", "--xim"] in commands, expect, marker)
@@ -694,9 +694,9 @@ class WaylandSessionTests(unittest.TestCase):
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                "WAYLAND_DISPLAY": "wayland-0"}
         # The default policy is asserted, so never read the host's saved energy.json.
-        with mock.patch("macrice.de.session.signal.signal"), \
+        with mock.patch("ricebowl.de.session.signal.signal"), \
              mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.runtime.name}), \
-             mock.patch("macrice.de.energy_policy.on_battery", return_value=False):
+             mock.patch("ricebowl.de.energy_policy.on_battery", return_value=False):
             self.assertEqual(session.shell(environment=env, which=self.which,
                                            spawn=spawn), 0)
         idle = next(command for command in commands if command[0] == "/usr/bin/swayidle")
@@ -724,9 +724,9 @@ class WaylandSessionTests(unittest.TestCase):
             return DeadIdle() if command[0] == "/usr/bin/swayidle" else panel
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                "RICEBOWL_DE_LIVE": "1", "WAYLAND_DISPLAY": "wayland-0"}
-        with mock.patch("macrice.de.session.signal.signal"), \
-             mock.patch("macrice.de.live.listen", return_value=nullcontext(object())), \
-             mock.patch("macrice.de.session._LiveSwitch") as live, \
+        with mock.patch("ricebowl.de.session.signal.signal"), \
+             mock.patch("ricebowl.de.live.listen", return_value=nullcontext(object())), \
+             mock.patch("ricebowl.de.session._LiveSwitch") as live, \
              mock.patch("sys.stderr"):
             live.return_value.panel = panel
             self.assertEqual(session.shell(environment=env, which=self.which,
@@ -749,9 +749,9 @@ class WaylandSessionTests(unittest.TestCase):
                "RICEBOWL_DE_PANEL": "native", "RICEBOWL_DE_LIVE": "1",
                "WAYLAND_DISPLAY": "wayland-0"}
         tools = {**self.tools, "riceplate-native": "/usr/bin/riceplate-native"}
-        with mock.patch("macrice.de.session.signal.signal"), \
-             mock.patch("macrice.de.live.listen", return_value=nullcontext(object())), \
-             mock.patch("macrice.de.session._LiveSwitch") as live, \
+        with mock.patch("ricebowl.de.session.signal.signal"), \
+             mock.patch("ricebowl.de.live.listen", return_value=nullcontext(object())), \
+             mock.patch("ricebowl.de.session._LiveSwitch") as live, \
              mock.patch("sys.stderr"):
             live.return_value.panel = panel
             self.assertEqual(session.shell(environment=env, which=tools.get,
@@ -774,14 +774,14 @@ class WaylandSessionTests(unittest.TestCase):
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                "RICEBOWL_DE_LIVE": "1", "WAYLAND_DISPLAY": "wayland-0"}
         times = iter([float(t) for t in range(20)])
-        with mock.patch("macrice.de.session.signal.signal"), \
-             mock.patch("macrice.de.live.listen", return_value=nullcontext(object())), \
-             mock.patch("macrice.de.live.serve_once"), \
-             mock.patch("macrice.de.session._LiveSwitch") as live, \
-             mock.patch("macrice.de.session._ResumeGap") as gap, \
-             mock.patch("macrice.de.session._refresh_changed_outputs",
+        with mock.patch("ricebowl.de.session.signal.signal"), \
+             mock.patch("ricebowl.de.live.listen", return_value=nullcontext(object())), \
+             mock.patch("ricebowl.de.live.serve_once"), \
+             mock.patch("ricebowl.de.session._LiveSwitch") as live, \
+             mock.patch("ricebowl.de.session._ResumeGap") as gap, \
+             mock.patch("ricebowl.de.session._refresh_changed_outputs",
                         return_value=("classic", "new-layout")) as refresh, \
-             mock.patch("macrice.de.session.time.monotonic",
+             mock.patch("ricebowl.de.session.time.monotonic",
                         side_effect=lambda: next(times)):
             live.return_value.panel = panel
             live.return_value.active = "classic"
@@ -803,11 +803,11 @@ class WaylandSessionTests(unittest.TestCase):
         tools = {**self.tools, "orca": "/usr/bin/orca"}
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "WAYLAND_DISPLAY": "wayland-0",
                "RICEBOWL_DE_SCREEN_READER": "1", "RICEBOWL_DE_NESTED": "0"}
-        with mock.patch("macrice.de.session.signal.signal"):
+        with mock.patch("ricebowl.de.session.signal.signal"):
             self.assertEqual(session.shell(environment=env, which=tools.get, spawn=spawn), 0)
         self.assertIn(["/usr/bin/orca"], commands)
         commands.clear()
-        with mock.patch("macrice.de.session.signal.signal"):
+        with mock.patch("ricebowl.de.session.signal.signal"):
             self.assertEqual(session.shell(environment={**env, "RICEBOWL_DE_NESTED": "1"},
                                            which=tools.get, spawn=spawn), 0)
         self.assertNotIn(["/usr/bin/orca"], commands)
@@ -823,7 +823,7 @@ class WaylandSessionTests(unittest.TestCase):
                "RICEBOWL_DE_PANEL": "native", "RICEBOWL_DE_RECIPE": "chrome",
                "WAYLAND_DISPLAY": "wayland-0", "XDG_RUNTIME_DIR": self.runtime.name}
         tools = {**self.tools, "riceplate-native": "/usr/bin/riceplate-native"}
-        with mock.patch("macrice.de.session.signal.signal"):
+        with mock.patch("ricebowl.de.session.signal.signal"):
             self.assertEqual(session.shell(environment=env, which=tools.get, spawn=spawn), 0)
         self.assertEqual(commands, [["/usr/bin/riceplate-native", "--recipe", "chrome"]])
 
@@ -846,7 +846,7 @@ class WaylandSessionTests(unittest.TestCase):
                "RICEBOWL_DE_PANEL": "native", "WAYLAND_DISPLAY": "wayland-0",
                "GDK_BACKEND": "x11"}
         tools = {**self.tools, "riceplate-native": "/usr/bin/riceplate-native"}
-        with mock.patch("macrice.de.session.signal.signal"), \
+        with mock.patch("ricebowl.de.session.signal.signal"), \
              mock.patch("sys.stderr"):
             self.assertEqual(session.shell(environment=env, which=tools.get, spawn=spawn), 0)
         self.assertEqual(commands[0], ["/usr/bin/riceplate-native", "--recipe", "classic"])
@@ -856,7 +856,7 @@ class WaylandSessionTests(unittest.TestCase):
         self.assertEqual(env["GDK_BACKEND"], "x11")
 
     def test_live_waybar_crash_rescues_once_without_touching_saved_selection(self):
-        from macrice.de import recipes
+        from ricebowl.de import recipes
 
         commands = []
         child_envs = []
@@ -888,11 +888,11 @@ class WaylandSessionTests(unittest.TestCase):
                "XDG_RUNTIME_DIR": self.runtime.name,
                "RICEBOWL_DE_SESSION_CONFIG": self.runtime.name,
                "GDK_BACKEND": "x11"}
-        with mock.patch("macrice.de.session.signal.signal", side_effect=handlers.__setitem__), \
-             mock.patch("macrice.de.live.listen", return_value=nullcontext(object())), \
-             mock.patch("macrice.de.live.serve_once", side_effect=stop_after_rescue), \
+        with mock.patch("ricebowl.de.session.signal.signal", side_effect=handlers.__setitem__), \
+             mock.patch("ricebowl.de.live.listen", return_value=nullcontext(object())), \
+             mock.patch("ricebowl.de.live.serve_once", side_effect=stop_after_rescue), \
              mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.runtime.name}), \
-             mock.patch("macrice.de.session.time.sleep"):
+             mock.patch("ricebowl.de.session.time.sleep"):
             self.assertEqual(session.shell(environment=env, which=self.which, spawn=spawn), 0)
             self.assertEqual(recipes.current_selection()[0], "classic")
         self.assertEqual(panels, 2)
@@ -920,10 +920,10 @@ class WaylandSessionTests(unittest.TestCase):
                "RICEBOWL_DE_RECIPE": "classic", "WAYLAND_DISPLAY": "wayland-0",
                "XDG_RUNTIME_DIR": self.runtime.name,
                "RICEBOWL_DE_SESSION_CONFIG": self.runtime.name}
-        with mock.patch("macrice.de.live.listen", return_value=nullcontext(object())), \
-             mock.patch("macrice.de.session.signal.signal"), \
+        with mock.patch("ricebowl.de.live.listen", return_value=nullcontext(object())), \
+             mock.patch("ricebowl.de.session.signal.signal"), \
              mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.runtime.name}), \
-             mock.patch("macrice.de.session.time.sleep"):
+             mock.patch("ricebowl.de.session.time.sleep"):
             self.assertEqual(session.shell(environment=env, which=self.which, spawn=spawn), 9)
         self.assertEqual(len([cmd for cmd in commands if cmd[0] == "/usr/bin/waybar"]), 2)
 
@@ -950,10 +950,10 @@ class WaylandSessionTests(unittest.TestCase):
                "RICEBOWL_DE_SESSION_CONFIG": self.runtime.name,
                "GDK_BACKEND": "x11"}
         tools = {**self.tools, "riceplate-native": "/usr/bin/riceplate-native"}
-        with mock.patch("macrice.de.live.listen", return_value=nullcontext(object())), \
-             mock.patch("macrice.de.session.signal.signal"), \
+        with mock.patch("ricebowl.de.live.listen", return_value=nullcontext(object())), \
+             mock.patch("ricebowl.de.session.signal.signal"), \
              mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.runtime.name}), \
-             mock.patch("macrice.de.session.time.sleep"):
+             mock.patch("ricebowl.de.session.time.sleep"):
             self.assertEqual(session.shell(environment=env, which=tools.get, spawn=spawn), 9)
         self.assertEqual([command[0] for command in commands],
                          ["/usr/bin/riceplate-native", "/usr/bin/waybar"])
@@ -973,7 +973,7 @@ class WaylandSessionTests(unittest.TestCase):
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "1",
                "RICEBOWL_DE_PANEL": "native", "WAYLAND_DISPLAY": "wayland-0"}
         tools = {**self.tools, "riceplate-native": "/usr/bin/riceplate-native"}
-        with mock.patch("macrice.de.session.signal.signal"), \
+        with mock.patch("ricebowl.de.session.signal.signal"), \
              mock.patch("sys.stderr"):
             self.assertEqual(session.shell(environment=env, which=tools.get, spawn=spawn), 0)
         self.assertEqual(commands[-1][0], "/usr/bin/waybar")
@@ -996,7 +996,7 @@ class WaylandSessionTests(unittest.TestCase):
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "1",
                "RICEBOWL_DE_PANEL": "native", "WAYLAND_DISPLAY": "wayland-0"}
         tools = {**self.tools, "riceplate-native": "/usr/bin/riceplate-native"}
-        with mock.patch("macrice.de.session.signal.signal", side_effect=handlers.__setitem__):
+        with mock.patch("ricebowl.de.session.signal.signal", side_effect=handlers.__setitem__):
             self.assertEqual(session.shell(environment=env, which=tools.get, spawn=spawn), -15)
         self.assertEqual(len(commands), 1)
 
@@ -1013,7 +1013,7 @@ class WaylandSessionTests(unittest.TestCase):
         env = {"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "1",
                "RICEBOWL_DE_PANEL": "native", "WAYLAND_DISPLAY": "wayland-0"}
         tools = {**self.tools, "riceplate-native": "/usr/bin/riceplate-native"}
-        with mock.patch("macrice.de.session.signal.signal", side_effect=handlers.__setitem__):
+        with mock.patch("ricebowl.de.session.signal.signal", side_effect=handlers.__setitem__):
             self.assertEqual(session.shell(environment=env, which=tools.get, spawn=spawn), 130)
         self.assertEqual(len(commands), 1)
         self.assertTrue(process.terminated)
@@ -1099,8 +1099,8 @@ class LogoutThenLoginTests(unittest.TestCase):
         def euid():  # Only start()'s "not root" guard sees an unprivileged user.
             return real_euid() if first else (first.append(1) or 1000)
 
-        with mock.patch("macrice.de.session._check_runtime_dir"), \
-                mock.patch("macrice.de.session.os.geteuid", side_effect=euid), \
+        with mock.patch("ricebowl.de.session._check_runtime_dir"), \
+                mock.patch("ricebowl.de.session.os.geteuid", side_effect=euid), \
                 self.assertRaises(_ExecCalled) as caught:
             session.start(panel="native", environment=env, which=self.tools.get,
                           execute=_record_exec)
@@ -1136,10 +1136,10 @@ class LogoutThenLoginTests(unittest.TestCase):
                "RICEBOWL_DE_RECIPE": "xp-luna-columns", "WAYLAND_DISPLAY": "wayland-0",
                "XDG_RUNTIME_DIR": self.runtime.name,
                "RICEBOWL_DE_SESSION_CONFIG": self.runtime.name}
-        with mock.patch("macrice.de.session.signal.signal", side_effect=handlers.__setitem__), \
-                mock.patch("macrice.de.live.listen", return_value=nullcontext(object())), \
-                mock.patch("macrice.de.session.time.sleep", side_effect=sigterm_arrives), \
-                mock.patch("macrice.de.session._LiveSwitch._reconfigure"), \
+        with mock.patch("ricebowl.de.session.signal.signal", side_effect=handlers.__setitem__), \
+                mock.patch("ricebowl.de.live.listen", return_value=nullcontext(object())), \
+                mock.patch("ricebowl.de.session.time.sleep", side_effect=sigterm_arrives), \
+                mock.patch("ricebowl.de.session._LiveSwitch._reconfigure"), \
                 mock.patch("sys.stderr"):
             code = session.shell(environment=env, which=self.tools.get, spawn=spawn)
         return code, commands
@@ -1164,8 +1164,8 @@ class LogoutThenLoginTests(unittest.TestCase):
                        {"status": "in_progress", "use_saved_selection": False},
                        {"status": "clean", "use_saved_selection": True}])
         sleeps = []
-        with mock.patch("macrice.de.live_recovery.reconcile", side_effect=lambda: next(states)), \
-                mock.patch("macrice.de.session.time.sleep", side_effect=sleeps.append):
+        with mock.patch("ricebowl.de.live_recovery.reconcile", side_effect=lambda: next(states)), \
+                mock.patch("ricebowl.de.session.time.sleep", side_effect=sleeps.append):
             call = self._login()
         self.assertEqual(call.env["RICEBOWL_DE_RECIPE"], "xp-luna-columns")
         # Only the recovery wait is under test; the supervisor loop also sleeps in

@@ -9,7 +9,7 @@ import json
 import unittest
 from unittest import mock
 
-from macrice.de import notifications
+from ricebowl.de import notifications
 
 
 def record(identifier: int, summary: str) -> dict:

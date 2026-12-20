@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice import display_guard, display_layout
+from ricebowl import display_guard, display_layout
 
 
 OUTPUT = display_layout.DisplayOutput("eDP-1", "1920x1080", (0, 0), True,

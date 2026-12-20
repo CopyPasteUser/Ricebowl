@@ -15,8 +15,8 @@ from unittest import mock
 
 from PIL import Image
 
-from macrice import cli
-from macrice.de import (
+from ricebowl import cli
+from ricebowl.de import (
     lock,
     lock_scene,
     meridian_settings,
@@ -158,7 +158,7 @@ class MeridianM8RiceFieldTests(unittest.TestCase):
         win10 = recipes.load("win10")
         for mode in ("light", "dark"):
             with self.subTest(mode=mode), mock.patch(
-                "macrice.de.meridian_appearance.prefers_dark", return_value=mode == "dark",
+                "ricebowl.de.meridian_appearance.prefers_dark", return_value=mode == "dark",
             ):
                 toml = riceprofile.render_ricefield(win10, env={}).decode()
                 self.assertIn('base_theme = "win10"', toml)
@@ -193,7 +193,7 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
         self.assertEqual(meridian_settings.resolve_page("taskbar"), "dock")
 
     def test_accessibility_pane_is_real_and_translated(self):
-        from macrice.de import ui_catalog
+        from ricebowl.de import ui_catalog
         sections = {k: (t, d) for k, t, d in meridian_settings.MERIDIAN_SECTIONS}
         self.assertIn("accessibility", sections)
         self.assertNotIn("accessibility", meridian_settings.PAGE_ALIASES)
@@ -293,7 +293,7 @@ class MeridianM8SystemSettingsTests(unittest.TestCase):
         self.assertNotIn("Turn off Do Not Disturb", probe.buttons)
 
     def test_cli_meridian_settings_and_mutex(self):
-        with mock.patch("macrice.de.settings.launch") as fake_launch:
+        with mock.patch("ricebowl.de.settings.launch") as fake_launch:
             self.assertEqual(cli.main(["de", "settings", "--meridian", "--page", "dock"]), 0)
             fake_launch.assert_called_once_with(page="dock", meridian=True)
         self.assertNotEqual(cli.main(["de", "settings", "--luna", "--meridian"]), 0)
@@ -318,7 +318,7 @@ class MeridianM8LockScreenTests(unittest.TestCase):
             self.assertTrue(window_chrome.session_shows_meridian(env))
             self.assertFalse(window_chrome.session_shows_luna(env))
 
-            from macrice.de import wayland_displays
+            from ricebowl.de import wayland_displays
             parsed_outputs = wayland_displays.parse(
                 "HEADLESS-1 \"Headless\"\n  Enabled: yes\n  Modes:\n"
                 "    1024x768 px, 60.000000 Hz (current)\n  Position: 0,0\n"
@@ -408,7 +408,7 @@ class AccentTests(unittest.TestCase):
                 meridian_settings.save_appearance_mode("auto", env=self.env, auto=bad)
 
     def test_gtk_side_resolves_auto_once(self):
-        from macrice.de import meridian_appearance
+        from ricebowl.de import meridian_appearance
         import datetime
         data = {"mode": "auto", "auto_from": "00:00", "auto_to": "23:59"}
         with mock.patch.object(meridian_appearance, "_read_appearance_json", return_value=data):

@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import catalog, drafts, recipes, review, session
+from ricebowl.de import catalog, drafts, recipes, review, session
 
 
 FIXTURE = Path(__file__).parent / "fixtures/riceplate-shell-v4.json"
@@ -244,8 +244,8 @@ class ShellV4Tests(unittest.TestCase):
         with self.assertRaises(recipes.RecipeError):
             recipes.parse(json.dumps(sample).encode())
 
-    @mock.patch("macrice.de.session.os.geteuid", return_value=os.getuid())
-    @mock.patch("macrice.de.session._check_runtime_dir")
+    @mock.patch("ricebowl.de.session.os.geteuid", return_value=os.getuid())
+    @mock.patch("ricebowl.de.session._check_runtime_dir")
     def test_session_generates_isolated_menu_and_cleans_only_own_config(self, _check, _uid):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "shell.json"
@@ -301,7 +301,7 @@ class ShellV4Tests(unittest.TestCase):
                    "RICEBOWL_DE_NESTED": "1", "RICEBOWL_DE_RECIPE": str(recipe_file),
                    "XDG_RUNTIME_DIR": folder}
             tools = {"waybar": "/usr/bin/waybar", "swaybg": "/usr/bin/swaybg"}
-            with mock.patch("macrice.de.session.signal.signal"):
+            with mock.patch("ricebowl.de.session.signal.signal"):
                 self.assertEqual(session.shell(environment=env, which=tools.get,
                                                spawn=spawn), 0)
         self.assertEqual(commands[0], ["/usr/bin/swaybg", "--image",

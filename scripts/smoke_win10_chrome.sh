@@ -33,7 +33,7 @@ prefs() { printf '%s\n' "$1" > "$runtime/config/ricebowl/win10_prefs.json"; }
 prefs '{"dark_mode": true, "accent": "#0078d7", "titlebar_accent": false}'
 config=$(python3 -c '
 import os
-from macrice.de import recipes, session
+from ricebowl.de import recipes, session
 print(session._custom_labwc_config(recipes.load("win10"), os.environ["XDG_RUNTIME_DIR"]))')
 : > "$config/autostart"
 export RICEBOWL_DE_SESSION_CONFIG="$config" XDG_DATA_DIRS="$config/share:/usr/share"
@@ -88,7 +88,7 @@ image = Image.open(sys.argv[1]).convert("RGB")
 sys.exit(0 if image.getpixel((int(sys.argv[2]), int(sys.argv[3]))) == (0xe8, 0x11, 0x23) else 1)
 PY
 "$clicker" --move-only 5 590 1000 600
-refresh() { python3 -c 'from macrice.de import ten_chrome; import sys; sys.exit(not ten_chrome.refresh())' || fail 'live refresh did nothing'; }
+refresh() { python3 -c 'from ricebowl.de import ten_chrome; import sys; sys.exit(not ten_chrome.refresh())' || fail 'live refresh did nothing'; }
 prefs '{"dark_mode": false, "accent": "#0078d7", "titlebar_accent": false}'; refresh; shot light
 set -- $(title light); [ "$2" = '#ffffff' ] || fail "light title bar is $2"
 prefs '{"dark_mode": true, "accent": "#107c10", "titlebar_accent": true}'; refresh; shot accent

@@ -28,7 +28,7 @@ for look in win10 luna meridian; do
 import sys
 from pathlib import Path
 sys.path.insert(0, "$root")
-from macrice.de import rice_cursors
+from ricebowl.de import rice_cursors
 look = sys.argv[1]
 rice_cursors.write_environment(Path("$cfg"), {
     "XCURSOR_THEME": rice_cursors.THEMES[look],

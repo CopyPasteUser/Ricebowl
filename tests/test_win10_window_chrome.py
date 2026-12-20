@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import lock, recipes, rust_supervisor, session, ten_chrome, window_chrome
+from ricebowl.de import lock, recipes, rust_supervisor, session, ten_chrome, window_chrome
 
 
 class Win10ChromeTests(unittest.TestCase):
@@ -95,7 +95,7 @@ class Win10ChromeTests(unittest.TestCase):
         self.assertEqual(argv[:4], ["riceplate-native", "--lock", "--recipe", "win10"])
         self.assertEqual(Path(argv[argv.index("--wallpaper") + 1]), recipes.wallpaper_path(self.recipe))
         chosen = recipes.wallpaper_path(self.recipe).with_name("ten-blue.jpg")
-        with mock.patch("macrice.de.wallpaper_prefs.resolve", return_value=(chosen, "fill")):
+        with mock.patch("ricebowl.de.wallpaper_prefs.resolve", return_value=(chosen, "fill")):
             self.assertIn(str(chosen), lock.native_lock_argv("riceplate-native", env))
 
 

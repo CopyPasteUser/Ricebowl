@@ -29,7 +29,7 @@ unset DISPLAY LC_ALL LC_MESSAGES LANGUAGE
 export RT="$runtime" ROOT="$root" OUT="$output" MODE="$mode" SCALE="$scale"
 export FRAMES="$frames" UNDERLINE="$underline"
 dbus-run-session -- sh -eu -c '
-  labwc --config-dir "$ROOT/macrice/de/resources/labwc" --startup true \
+  labwc --config-dir "$ROOT/ricebowl/de/resources/labwc" --startup true \
       >"$RT/labwc.log" 2>&1 &
   lp=$!
   trap "kill $lp 2>/dev/null || :; wait $lp 2>/dev/null || :; rm -rf $RT" EXIT

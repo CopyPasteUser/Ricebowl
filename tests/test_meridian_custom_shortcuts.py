@@ -8,7 +8,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from macrice.de import meridian_settings, window_chrome
+from ricebowl.de import meridian_settings, window_chrome
 
 
 class CustomShortcutTests(unittest.TestCase):

@@ -241,7 +241,7 @@ click() { WAYLAND_DISPLAY=wayland-0 "$clicker" "$1" "$2" 1366 768 >/dev/null; }
 keys() { WAYLAND_DISPLAY=wayland-0 wtype "$@"; }
 
 start_compositor() {
-    labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+    labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
         >"$runtime/labwc.log" 2>&1 &
     compositor=$!
     n=0
@@ -839,7 +839,7 @@ run_rice() {
 }
 
 chrome_phase() {
-    # Chrome (macrice/de/resources/recipes/chrome.json) shows network, audio and
+    # Chrome (ricebowl/de/resources/recipes/chrome.json) shows network, audio and
     # battery as read-only labels. It exposes NO mutating control, so clicks
     # on them must not reach any provider and must not change anything.
     rice=chrome

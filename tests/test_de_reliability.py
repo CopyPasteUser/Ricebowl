@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from macrice.cli import main
-from macrice.de import reliability
+from ricebowl.cli import main
+from ricebowl.de import reliability
 from scripts.measure_wayland_resources import actual_profile, measure
 
 
@@ -178,7 +178,7 @@ class ReadOnlySessionReliabilityTests(unittest.TestCase):
                                    which=lambda _: None,
                                    recovery={"ok": True, "pending": False})
         stdout = io.StringIO()
-        with patch("macrice.de.reliability.inspect", return_value=stub), patch("sys.stdout", stdout):
+        with patch("ricebowl.de.reliability.inspect", return_value=stub), patch("sys.stdout", stdout):
             self.assertEqual(main(["de", "reliability", "--json"]), 0)
         self.assertEqual(json.loads(stdout.getvalue())["schema_version"], 1)
         with patch("sys.stderr", io.StringIO()):

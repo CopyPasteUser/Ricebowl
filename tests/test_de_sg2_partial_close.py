@@ -16,10 +16,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice import authorization, bluetooth_dbus
-from macrice.de import network_enrollment as enrollment
-from macrice.de import preferences
-from macrice.de import settings_backend as backend
+from ricebowl import authorization, bluetooth_dbus
+from ricebowl.de import network_enrollment as enrollment
+from ricebowl.de import preferences
+from ricebowl.de import settings_backend as backend
 
 SECRET = "SECRET-STDERR-TOKEN"
 PASSWORD = "private-secret"

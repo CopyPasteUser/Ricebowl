@@ -4,8 +4,8 @@ import json
 import unittest
 from unittest import mock
 
-from macrice.de import catalog, recipes
-from macrice.de import creator_contract
+from ricebowl.de import catalog, recipes
+from ricebowl.de import creator_contract
 
 
 class ComponentCatalogTests(unittest.TestCase):
@@ -100,7 +100,7 @@ class ComponentCatalogTests(unittest.TestCase):
                          dict(zip(recipes.METRIC_FIELDS, recipes.METRIC_DEFAULTS)))
 
     def test_agent_json_catalog_is_deterministic_read_only_and_flag_scoped(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
 
         with mock.patch("builtins.print") as printer:
             self.assertEqual(main(["de", "catalog", "--json"]), 0)

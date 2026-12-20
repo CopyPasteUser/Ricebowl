@@ -14,7 +14,7 @@ except ImportError:
     Image = None
 
 from scripts.compare_wayland_captures import compare, main
-from macrice.de.visual_qa import compare as installed_compare, create_baseline
+from ricebowl.de.visual_qa import compare as installed_compare, create_baseline
 
 
 @unittest.skipIf(Image is None, "Optional Pillow is not installed in this runtime")
@@ -126,7 +126,7 @@ class WaylandVisualQaTests(unittest.TestCase):
                 compare(reference, actual, tolerance_radius=3)
 
     def test_explicit_baseline_is_private_pinned_and_rejects_real_regressions(self):
-        from macrice.cli import main as cli
+        from ricebowl.cli import main as cli
 
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -309,8 +309,8 @@ class WaylandVisualQaTests(unittest.TestCase):
             self.assertEqual(report["layout_issues"], [])
 
     def test_installed_creator_cli_reports_versioned_real_capture_diagnostics(self):
-        from macrice.cli import main as cli
-        from macrice.de.creator_contract import describe_visual_qa
+        from ricebowl.cli import main as cli
+        from ricebowl.de.creator_contract import describe_visual_qa
 
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)
@@ -323,8 +323,8 @@ class WaylandVisualQaTests(unittest.TestCase):
             args = ["de", "visual-compare", "--reference", str(ref),
                     "--actual", str(actual), "--recipe", str(source),
                     "--overlay", str(overlay), "--heatmap", str(heatmap), "--json"]
-            with mock.patch("macrice.de.session.start") as start, \
-                 mock.patch("macrice.de.recipes.change_selection") as selection, \
+            with mock.patch("ricebowl.de.session.start") as start, \
+                 mock.patch("ricebowl.de.recipes.change_selection") as selection, \
                  mock.patch("builtins.print") as printer:
                 self.assertEqual(cli(args), 0)
             payload = json.loads(printer.call_args.args[0])
@@ -342,7 +342,7 @@ class WaylandVisualQaTests(unittest.TestCase):
             selection.assert_not_called()
 
     def test_installed_creator_cli_fails_closed_without_leaking_private_paths(self):
-        from macrice.cli import main as cli
+        from ricebowl.cli import main as cli
 
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)
@@ -369,7 +369,7 @@ class WaylandVisualQaTests(unittest.TestCase):
                                      "invalid_visual_input")
 
     def test_visual_flags_are_isolated_from_other_de_actions(self):
-        from macrice.cli import main as cli
+        from ricebowl.cli import main as cli
 
         for arguments in (["de", "catalog", "--reference", "/tmp/not-used.png"],
                           ["de", "check", "--heatmap", "/tmp/not-used.png"],

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from macrice.de import ricecooker
+from ricebowl.de import ricecooker
 
 
 class RiceCookerTests(unittest.TestCase):

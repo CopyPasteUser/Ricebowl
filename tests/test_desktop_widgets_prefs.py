@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from macrice.de import desktop_widgets_prefs as prefs
+from ricebowl.de import desktop_widgets_prefs as prefs
 
 
 @pytest.fixture(autouse=True)
@@ -86,7 +86,7 @@ def test_disabled_junk_is_ignored(tmp_path):
 
 
 def test_recipe_widgets_lists_meridian_media_widget():
-    from macrice.de import recipes
+    from ricebowl.de import recipes
     with mock.patch.object(recipes, "selected_recipe", return_value="meridian"):
         widgets = dict(prefs.recipe_widgets("meridian"))
     assert widgets.get("music") == "media"
@@ -94,7 +94,7 @@ def test_recipe_widgets_lists_meridian_media_widget():
 
 
 def test_every_shipped_rice_declares_weather_and_media_and_weather_starts_off():
-    from macrice.de import recipes
+    from ricebowl.de import recipes
     for look, token in (("meridian", "meridian"), ("win10", "win10"),
                         ("luna", "xp-luna-columns")):
         with mock.patch.object(recipes, "selected_recipe", return_value=token):

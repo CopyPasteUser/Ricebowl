@@ -62,7 +62,7 @@ WDISP=${SOCK##*ricebowl-live-}
 WDISP=${WDISP%.sock}
 export WAYLAND_DISPLAY="$WDISP"
 
-STATUS=$(python3 -c "import json; from macrice.de import live; print(json.dumps(live.request(\"status\")))")
+STATUS=$(python3 -c "import json; from ricebowl.de import live; print(json.dumps(live.request(\"status\")))")
 echo "[$MODE] initial status: $STATUS"
 python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert d[\"ok\"] and d[\"active\"]==\"meridian\"" "$STATUS"
 
@@ -75,12 +75,12 @@ if [ "$MODE" = "rust" ]; then
     echo "[$MODE] supervisor PSS=${SUP_PSS} KiB (PID=$SUP_PID)"
 
     # Live switch -> reload-wallpaper -> restore
-    python3 -c "from macrice.de import live, staging; h=staging._hash(\"xp-luna-columns\"); r=live.request(\"apply\", recipe=\"xp-luna-columns\", sha256=h); assert r[\"ok\"], r"
-    ST2=$(python3 -c "import json; from macrice.de import live; print(json.dumps(live.request(\"status\")))")
+    python3 -c "from ricebowl.de import live, staging; h=staging._hash(\"xp-luna-columns\"); r=live.request(\"apply\", recipe=\"xp-luna-columns\", sha256=h); assert r[\"ok\"], r"
+    ST2=$(python3 -c "import json; from ricebowl.de import live; print(json.dumps(live.request(\"status\")))")
     python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert d[\"active\"]==\"xp-luna-columns\" and d[\"previous\"]==\"meridian\"" "$ST2"
-    python3 -c "from macrice.de import live; r=live.request(\"reload-wallpaper\"); assert r[\"ok\"], r"
-    python3 -c "from macrice.de import live; r=live.request(\"restore\"); assert r[\"ok\"], r"
-    ST3=$(python3 -c "import json; from macrice.de import live; print(json.dumps(live.request(\"status\")))")
+    python3 -c "from ricebowl.de import live; r=live.request(\"reload-wallpaper\"); assert r[\"ok\"], r"
+    python3 -c "from ricebowl.de import live; r=live.request(\"restore\"); assert r[\"ok\"], r"
+    ST3=$(python3 -c "import json; from ricebowl.de import live; print(json.dumps(live.request(\"status\")))")
     python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert d[\"active\"]==\"meridian\"" "$ST3"
     echo "[$MODE] live apply/reload-wallpaper/restore: OK"
 
@@ -91,7 +91,7 @@ if [ "$MODE" = "rust" ]; then
     PANEL_PID2=$(pgrep -P "$SUP_PID" -f "riceplate-native --recipe" | head -n 1)
     kill -9 "$PANEL_PID2"
     for _ in $(seq 1 30); do
-        ST4=$(python3 -c "import json; from macrice.de import live; print(json.dumps(live.request(\"status\")))" 2>/dev/null || true)
+        ST4=$(python3 -c "import json; from ricebowl.de import live; print(json.dumps(live.request(\"status\")))" 2>/dev/null || true)
         if echo "$ST4" | grep -q "waybar-fallback"; then
             break
         fi

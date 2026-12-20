@@ -19,8 +19,8 @@ from unittest import mock
 
 from PIL import Image
 
-from macrice.de import lock, lock_scene, recipes, session, ui_catalog
-from macrice.de.wayland_displays import Output
+from ricebowl.de import lock, lock_scene, recipes, session, ui_catalog
+from ricebowl.de.wayland_displays import Output
 
 ROOT = Path(__file__).resolve().parents[1]
 LUNA = recipes.parse((ROOT / "examples/wayland/xp-luna-columns.json").read_bytes())
@@ -471,7 +471,7 @@ class UnavailableLockerTests(unittest.TestCase):
             run=mock.Mock(side_effect=subprocess.TimeoutExpired("n", 5))))
 
     def test_cli_announces_and_still_fails_when_the_locker_is_missing(self):
-        from macrice.cli import main as cli
+        from ricebowl.cli import main as cli
         error = lock.ScreenLockError("swaylock is unavailable; screen not locked")
         with mock.patch.object(lock, "lock_screen", side_effect=error), \
                 mock.patch.object(lock, "announce_failure") as announce, \

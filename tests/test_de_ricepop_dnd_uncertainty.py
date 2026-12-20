@@ -9,7 +9,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from macrice.de import notifications
+from ricebowl.de import notifications
 
 
 class RicePopDndUnknownOutcomeTests(unittest.TestCase):

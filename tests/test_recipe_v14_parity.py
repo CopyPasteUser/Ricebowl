@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import (catalog, creator_contract, creator_runtime_parity,
+from ricebowl.de import (catalog, creator_contract, creator_runtime_parity,
                         creator_schema, creator_workspace, drafts, pack,
                         recipes, review)
 

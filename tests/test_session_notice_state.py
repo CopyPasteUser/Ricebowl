@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import session_services
+from ricebowl.de import session_services
 
 
 class SetupNoticeStateTests(unittest.TestCase):

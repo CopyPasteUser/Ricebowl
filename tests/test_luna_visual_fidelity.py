@@ -3,8 +3,8 @@
 from pathlib import Path
 import unittest
 
-from macrice.de import recipes
-from macrice.de.window_chrome import labwc_chrome
+from ricebowl.de import recipes
+from ricebowl.de.window_chrome import labwc_chrome
 
 
 ROOT = Path(__file__).resolve().parents[1] / "examples" / "wayland"

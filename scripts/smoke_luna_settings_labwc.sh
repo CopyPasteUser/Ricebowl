@@ -33,7 +33,7 @@ dbus-run-session -- sh -eu -c '
     root=$1
     runtime=$2
     output=$3
-    labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+    labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
         >"$runtime/labwc.log" 2>&1 &
     compositor=$!
     trap "kill $compositor 2>/dev/null || :; wait $compositor 2>/dev/null || :" EXIT

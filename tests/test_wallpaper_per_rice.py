@@ -4,7 +4,7 @@ from unittest import mock
 
 import pytest
 
-from macrice.de import notification_prefs, recipes, wallpaper_prefs
+from ricebowl.de import notification_prefs, recipes, wallpaper_prefs
 
 
 @pytest.fixture
@@ -75,7 +75,7 @@ def test_notifications_have_the_look_of_each_rice(config):
 
 
 def test_a_live_switch_restyles_the_private_notification_file_only(config, tmp_path):
-    from macrice.de import rust_supervisor
+    from ricebowl.de import rust_supervisor
     target = tmp_path / "mako.conf"
     target.write_text("old")
     env = {"XDG_CONFIG_HOME": str(tmp_path), "RICEBOWL_DE_MAKO_CONFIG": str(target)}

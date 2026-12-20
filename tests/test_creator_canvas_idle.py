@@ -9,7 +9,7 @@ import re
 import unittest
 from pathlib import Path
 
-import macrice.creator_gui as creator_gui
+import ricebowl.creator_gui as creator_gui
 
 SOURCE = Path(creator_gui.__file__).read_text(encoding="utf-8")
 

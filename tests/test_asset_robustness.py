@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import assets, pack, style_assets
+from ricebowl.de import assets, pack, style_assets
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PER_CASE_SECONDS = 2.0
@@ -395,7 +395,7 @@ class HostileFilePathTests(unittest.TestCase):
                     assets.import_png(path)
 
     def test_creator_reference_screenshot_rejects_hostile_paths_without_hanging(self):
-        from macrice.de import creator_reference
+        from ricebowl.de import creator_reference
         for label, path in self.hostile_files(".png", make_png()).items():
             if label in ("relative", "missing", "directory", "wrong suffix", "oversized"):
                 continue  # name checks, or within this reader's larger limit; open() must not block

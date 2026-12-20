@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice import display_guard
-from macrice.de import display_restore, wayland_displays
+from ricebowl import display_guard
+from ricebowl.de import display_restore, wayland_displays
 
 
 class DisplayTransactionJSONTests(unittest.TestCase):
@@ -122,7 +122,7 @@ class DisplayTransactionJSONTests(unittest.TestCase):
         self.request('{"name":"eDP-1","mode":"1600x900","x":10,"y":0,'
                      '"old_mode":"1920x1080","old_x":0,"old_y":0}')
         display_guard._keep_path(self.change).write_text('{"keep":false}')
-        from macrice import display_layout
+        from ricebowl import display_layout
         output = display_layout.DisplayOutput(
             "eDP-1", "1920x1080", (0, 0), True,
             ("1920x1080", "1600x900"))

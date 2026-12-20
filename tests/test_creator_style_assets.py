@@ -15,7 +15,7 @@ from unittest.mock import patch
 import zlib
 import zipfile
 
-from macrice.de import assets, creator_workspace, drafts, pack, recipes, style_assets
+from ricebowl.de import assets, creator_workspace, drafts, pack, recipes, style_assets
 from tests.test_de_portable_wallpapers import png
 
 
@@ -423,7 +423,7 @@ class CreatorStyleAssetsTests(unittest.TestCase):
         config.mkdir(mode=0o700)
         script = (
             "import os,sys\n"
-            "from macrice.de import pack,style_assets\n"
+            "from ricebowl.de import pack,style_assets\n"
             "from pathlib import Path\n"
             "original=style_assets.store_pack_asset\n"
             "def stop_after_first(*args,**kwargs):\n"

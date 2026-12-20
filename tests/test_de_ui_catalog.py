@@ -8,28 +8,28 @@ from pathlib import Path
 
 import pytest
 
-from macrice.de import settings, ui_catalog
-from macrice.de.ui_catalog import GERMAN, NOT_UI, translate
+from ricebowl.de import settings, ui_catalog
+from ricebowl.de.ui_catalog import GERMAN, NOT_UI, translate
 
 ROOT = Path(__file__).resolve().parents[1]
 # Control Panel UI paths: the window and the backends whose messages it shows.
 CONTROL_PANEL_SOURCES = (
-    "macrice/de/settings.py",
-    "macrice/de/daily_settings.py",
-    "macrice/de/display_presets.py",
-    "macrice/de/display_restore.py",
-    "macrice/de/default_apps.py",
-    "macrice/de/luna_panel_settings.py",
-    "macrice/de/luna_taskbar_settings.py",
-    "macrice/de/touch_settings.py",
-    "macrice/de/luna_control_panel.py",
-    "macrice/de/meridian_settings.py",
-    "macrice/de/ten_settings.py",
-    "macrice/de/ten_settings_view.py",
-    "macrice/de/wallpaper_gallery_view.py",
+    "ricebowl/de/settings.py",
+    "ricebowl/de/daily_settings.py",
+    "ricebowl/de/display_presets.py",
+    "ricebowl/de/display_restore.py",
+    "ricebowl/de/default_apps.py",
+    "ricebowl/de/luna_panel_settings.py",
+    "ricebowl/de/luna_taskbar_settings.py",
+    "ricebowl/de/touch_settings.py",
+    "ricebowl/de/luna_control_panel.py",
+    "ricebowl/de/meridian_settings.py",
+    "ricebowl/de/ten_settings.py",
+    "ricebowl/de/ten_settings_view.py",
+    "ricebowl/de/wallpaper_gallery_view.py",
     # The service layers whose messages and state words the pages show (6 Dec 2026).
-    "macrice/de/settings_backend.py",
-    "macrice/de/energy_policy.py",
+    "ricebowl/de/settings_backend.py",
+    "ricebowl/de/energy_policy.py",
     "macrice/hardware_status.py",
 )
 UI_LOOKING = re.compile(r"^[A-Z][A-Za-z'\-]*[a-z]")

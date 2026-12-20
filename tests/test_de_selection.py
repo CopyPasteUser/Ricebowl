@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import recipes, session
+from ricebowl.de import recipes, session
 
 
 class _Executed(Exception):
@@ -88,7 +88,7 @@ class RecipeSelectionTests(unittest.TestCase):
         self.assertEqual(source.read_text(), "keep me")
 
     def test_cli_selection_is_explicit_and_reversible(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         self._import()
         with mock.patch("builtins.print") as printed:
             self.assertEqual(main(["de", "recipe-select", "--recipe", "user-rice"]), 0)

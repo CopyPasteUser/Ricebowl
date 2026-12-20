@@ -7,7 +7,7 @@ from pathlib import Path
 
 from unittest import mock
 
-from macrice.de import catalog, creator_contract, drafts, pack, recipes, review, session
+from ricebowl.de import catalog, creator_contract, drafts, pack, recipes, review, session
 
 
 class AppearanceV10Tests(unittest.TestCase):
@@ -98,7 +98,7 @@ class AppearanceV10Tests(unittest.TestCase):
         self.assertIn('rice-output-0', css)
         self.assertIn('rice-output-1', css)
         self.assertIn('rice-output-fallback', css)
-        with mock.patch('macrice.de.session.subprocess.run') as run:
+        with mock.patch('ricebowl.de.session.subprocess.run') as run:
             run.return_value.stdout = json.dumps([
                 {'name': 'eDP-1', 'enabled': True, 'scale': 2.0,
                  'modes': [{'width': 1280, 'height': 800, 'current': True}]},

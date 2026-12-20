@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 os.environ.update({"RICEBOWL_DE_SHELL_CHILD": "1", "RICEBOWL_DE_NESTED": "0",
                    "XDG_CURRENT_DESKTOP": "RiceBowl:labwc:wlroots"})
 
-from macrice.de import display_presets, session, wayland_displays  # noqa: E402
+from ricebowl.de import display_presets, session, wayland_displays  # noqa: E402
 
 MODE = "2560x1440@60.000000Hz"
 failures: list[str] = []

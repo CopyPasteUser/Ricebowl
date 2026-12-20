@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from macrice.de import terminal_skins as ts
+from ricebowl.de import terminal_skins as ts
 
 
 def env_for(tmp_path, **extra):
@@ -174,7 +174,7 @@ def test_missing_foot_falls_back_to_helper_table(tmp_path):
 class BannerTests(unittest.TestCase):
     def test_greeters_muted_only_while_rc_loads_then_banner(self):
         from pathlib import Path
-        from macrice.de import terminal_skins as t
+        from ricebowl.de import terminal_skins as t
         text = t._bash_wrapper("win10", Path("/x"))
         mute, rc, unmute = (text.index("neofetch() { :; }"), text.index('. "$HOME/.bashrc"'),
                             text.index("unset -f neofetch"))

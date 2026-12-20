@@ -6,7 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from macrice.de import ricepop_i18n, settings
+from ricebowl.de import ricepop_i18n, settings
 
 
 class FakeButton:

@@ -108,7 +108,7 @@ if [[ "$apply_defaults" -eq 1 ]]; then
     python3 - "$repo_root" <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1])
-from macrice.de import default_apps
+from ricebowl.de import default_apps
 print("Applied XDG defaults:", default_apps.apply_riceware_defaults())
 PY
   fi

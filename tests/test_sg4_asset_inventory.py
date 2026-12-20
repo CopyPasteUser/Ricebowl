@@ -83,7 +83,7 @@ class AssetInventoryTests(unittest.TestCase):
     def test_audit_never_claims_independent_verification(self):
         # The per-pack field describes user-supplied/imported content; the sign-off above can never set it.
         self.assertNotIn("rights_independently_verified", self.data)
-        for rel in ("macrice/de/pack.py", "macrice/de/creator_release.py"):
+        for rel in ("ricebowl/de/pack.py", "ricebowl/de/creator_release.py"):
             source = (ROOT / rel).read_text(encoding="utf-8")
             self.assertNotRegex(source, r'"rights_independently_verified"\s*:\s*True', rel)
             self.assertRegex(source, r'"rights_independently_verified"\s*:\s*False', rel)

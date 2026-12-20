@@ -11,7 +11,7 @@ from unittest import mock
 
 from PIL import Image
 
-from macrice.de import recipes, review
+from ricebowl.de import recipes, review
 from scripts import verify_wayland_creator_handoff as runner
 
 

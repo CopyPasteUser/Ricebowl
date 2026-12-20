@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de import catalog, creator_schema, drafts, recipes, review
+from ricebowl.de import catalog, creator_schema, drafts, recipes, review
 
 
 LUNA = Path(__file__).resolve().parents[1] / "examples/wayland/xp-luna.json"

@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from macrice import creator_gui
-from macrice.de import creator_assets, creator_workspace as workspace, pack, recipes, review
+from ricebowl import creator_gui
+from ricebowl.de import creator_assets, creator_workspace as workspace, pack, recipes, review
 
 
 class CreatorImportedTests(unittest.TestCase):
@@ -52,7 +52,7 @@ class CreatorImportedTests(unittest.TestCase):
         self.assertEqual(recipes.current_selection(), ("classic", None))
 
     def test_legacy_v1_through_v9_are_migrated_as_private_editable_v11_versions(self):
-        from macrice.de import creator_history
+        from ricebowl.de import creator_history
         for version in range(1, 10):
             with self.subTest(schema=version):
                 original, payload = recipes._prepare_template(

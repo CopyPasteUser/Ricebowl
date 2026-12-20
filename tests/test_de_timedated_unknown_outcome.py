@@ -7,7 +7,7 @@ from datetime import datetime
 import unittest
 from unittest import mock
 
-from macrice.de import settings_backend as backend
+from ricebowl.de import settings_backend as backend
 
 
 class TimedatedUnknownOutcomeTests(unittest.TestCase):

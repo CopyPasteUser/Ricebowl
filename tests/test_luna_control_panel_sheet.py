@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from macrice.de import energy_policy, preferences, settings, ui_catalog
-from macrice.de import luna_control_panel as cpl
+from ricebowl.de import energy_policy, preferences, settings, ui_catalog
+from ricebowl.de import luna_control_panel as cpl
 
 ROOT = Path(__file__).resolve().parents[1]
 

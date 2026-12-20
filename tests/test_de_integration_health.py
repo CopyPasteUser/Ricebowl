@@ -5,8 +5,8 @@ import subprocess
 import unittest
 from unittest import mock
 
-from macrice.de import integration_health as health
-from macrice.de.session import DESKTOP_NAME
+from ricebowl.de import integration_health as health
+from ricebowl.de.session import DESKTOP_NAME
 
 
 class IntegrationHealthTests(unittest.TestCase):
@@ -117,10 +117,10 @@ class IntegrationHealthTests(unittest.TestCase):
                           run=lambda *_a, **_kw: self.fail("invalid name dispatched"))
 
     def test_cli_is_on_demand_and_keeps_an_honest_json_contract(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         report = health.inspect(environment={"XDG_SESSION_TYPE": "x11"},
                                 which=lambda _: None)
-        with mock.patch("macrice.de.integration_health.inspect", return_value=report), \
+        with mock.patch("ricebowl.de.integration_health.inspect", return_value=report), \
              mock.patch("builtins.print") as printed:
             self.assertEqual(main(["de", "integration-health", "--json"]), 0)
             self.assertEqual(json.loads(printed.call_args.args[0]), report)

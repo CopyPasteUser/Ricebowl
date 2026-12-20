@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import notification_prefs
+from ricebowl.de import notification_prefs
 
 
 class RicePopAppearanceDurabilityTests(unittest.TestCase):

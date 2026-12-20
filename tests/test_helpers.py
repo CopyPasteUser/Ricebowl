@@ -15,7 +15,7 @@ from unittest import mock
 
 import pytest
 
-from macrice.de import (daily_settings, diagnostics, helpers, luna_hotkeys, recipes,
+from ricebowl.de import (daily_settings, diagnostics, helpers, luna_hotkeys, recipes,
                         session_text, udisks_watch)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -250,7 +250,7 @@ def test_rice_suggestions_accept_only_builtin_candidate_ids(bad):
 
 
 def test_a_recipe_still_cannot_carry_a_helper_command():
-    data = json.loads((ROOT / "macrice/de/resources/recipes/classic.json").read_text())
+    data = json.loads((ROOT / "ricebowl/de/resources/recipes/classic.json").read_text())
     for key in ("helpers", "terminal", "launcher", "exec"):
         mutated = dict(data, **{key: {"terminal": "foot"}})
         with pytest.raises(recipes.RecipeError):
@@ -353,8 +353,8 @@ def test_luna_rekeys_whatever_program_the_base_rc_holds_and_restores_it(tmp_path
 
 def test_packaged_labwc_files_take_the_resolved_program(tmp_path):
     env = {"XDG_CONFIG_HOME": str(tmp_path), "HOME": str(tmp_path)}
-    rc = (ROOT / "macrice/de/resources/labwc/rc.xml").read_text()
-    menu = (ROOT / "macrice/de/resources/labwc/menu.xml").read_text()
+    rc = (ROOT / "ricebowl/de/resources/labwc/rc.xml").read_text()
+    menu = (ROOT / "ricebowl/de/resources/labwc/menu.xml").read_text()
     same = helpers.labwc_xml_commands(rc, which=finder("foot", "fuzzel"), env=env)
     assert same == rc, "defaults must leave the packaged files byte-identical"
     swapped = helpers.labwc_xml_commands(menu, which=finder("alacritty", "rofi"), env=env)
@@ -427,11 +427,11 @@ def test_removable_drive_opener_uses_the_table(tmp_path):
 HARD_WIRED = re.compile(r"""["'](foot|fuzzel)["']""")
 ALLOWED = {
     # data and tests of the table itself, and the free-text catalogue
-    "macrice/de/helpers.py", "macrice/de/session_text.py", "macrice/de/terminal_skins.py",
+    "ricebowl/de/helpers.py", "ricebowl/de/session_text.py", "ricebowl/de/terminal_skins.py",
     # a process-name list used to recognise (not start) programs
-    "macrice/de/app_close.py", "macrice/performance.py",
+    "ricebowl/de/app_close.py", "macrice/performance.py",
     # emoji picker search data: the word "foot" names the foot emoji, not the terminal
-    "macrice/de/emoji_data.py",
+    "ricebowl/de/emoji_data.py",
 }
 
 
@@ -444,4 +444,4 @@ def test_no_session_module_binds_foot_or_fuzzel_directly():
         for number, line in enumerate(path.read_text().splitlines(), 1):
             if HARD_WIRED.search(line):
                 offenders.append(f"{relative}:{number}: {line.strip()}")
-    assert not offenders, "foot/fuzzel must come from macrice/de/helpers.py:\n" + "\n".join(offenders)
+    assert not offenders, "foot/fuzzel must come from ricebowl/de/helpers.py:\n" + "\n".join(offenders)

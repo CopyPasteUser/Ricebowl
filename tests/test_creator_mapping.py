@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from macrice.de import (creator_mapping as mapping, creator_reference as reference,
+from ricebowl.de import (creator_mapping as mapping, creator_reference as reference,
                         creator_workspace as workspace, review)
 
 try:

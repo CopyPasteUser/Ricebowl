@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from macrice.de import first_run, session
+from ricebowl.de import first_run, session
 
 LOGIN = {"RICEBOWL_DE_NESTED": "0", "RICEBOWL_DE_SHELL_CHILD": "1", "LANG": "en_US.UTF-8"}
 

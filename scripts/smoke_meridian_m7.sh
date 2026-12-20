@@ -41,7 +41,7 @@ trap 'rm -rf "$WORK"' EXIT INT TERM
 mkdir -p "$WORK/runtime/ricebowl-pop-m7" "$WORK/home" "$WORK/config/ricebowl" \
          "$WORK/data/applications" "$WORK/deploy" "$WORK/home/Desktop" "$WORK/bin" "$WORK/labwc" "$WORK/empty-dbus"
 chmod 0700 "$WORK/runtime" "$WORK/runtime/ricebowl-pop-m7" "$WORK/home" "$WORK/config" "$WORK/config/ricebowl"
-cp "$ROOT/macrice/de/resources/labwc/rc.xml" "$WORK/labwc/rc.xml"
+cp "$ROOT/ricebowl/de/resources/labwc/rc.xml" "$WORK/labwc/rc.xml"
 
 cat > "$WORK/bin/ricebowl" <<EOF
 #!/bin/sh
@@ -54,7 +54,7 @@ MAKO_CONF="$WORK/runtime/ricebowl-pop-m7/mako.conf"
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from macrice.de import notification_prefs
+from ricebowl.de import notification_prefs
 Path(sys.argv[2]).write_text(
     notification_prefs.render_session(
         notification_prefs.DEFAULTS, luna=False, meridian=True, meridian_dark=False

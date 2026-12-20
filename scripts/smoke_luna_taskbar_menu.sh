@@ -36,7 +36,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 root, runtime = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import recipes, session
+from ricebowl.de import recipes, session
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 config = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
 menu = ET.parse(config / "menu.xml").getroot().find(".//menu[@id='root-menu']")

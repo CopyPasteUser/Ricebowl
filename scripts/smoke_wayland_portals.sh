@@ -228,7 +228,7 @@ dbus-run-session -- sh -eu -c '
     fi
     # The compositor and client are sibling processes owned by this wrapper.
     # Avoid labwc --startup orphaning the client when the compositor crashes.
-    labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+    labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
         >"$runtime/labwc.log" 2>&1 &
     compositor=$!
     display=

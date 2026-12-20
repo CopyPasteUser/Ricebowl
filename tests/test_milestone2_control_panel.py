@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import luna_control_panel as cpl
-from macrice.de import settings_backend as backend
-from macrice.de import wallpaper_prefs
+from ricebowl.de import luna_control_panel as cpl
+from ricebowl.de import settings_backend as backend
+from ricebowl.de import wallpaper_prefs
 
 
 class Milestone2ControlPanelTests(unittest.TestCase):

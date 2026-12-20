@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from macrice.de import settings  # noqa: E402
+from ricebowl.de import settings  # noqa: E402
 
 FRAMES = (
     ("power", 0), ("power", 1), ("input", 0), ("input", 1), ("input", 2),
@@ -154,7 +154,7 @@ def main() -> int:
 
 
 def sheet_tab_key(page: str, index: int) -> str:
-    from macrice.de import luna_control_panel as cpl
+    from ricebowl.de import luna_control_panel as cpl
     return cpl.PROPERTY_SHEETS[page]["tabs"][index][0]
 
 

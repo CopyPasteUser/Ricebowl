@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de import autostart, login_items
+from ricebowl.de import autostart, login_items
 
 
 class LoginItemTests(unittest.TestCase):

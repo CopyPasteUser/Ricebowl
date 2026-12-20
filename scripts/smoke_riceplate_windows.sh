@@ -43,12 +43,12 @@ dbus-run-session -- sh -eu -c '
     clicker=$4
     mode=$5
     if [ "$mode" = "--xwayland" ]; then
-        labwc --config-dir "$source_root/macrice/de/resources/labwc" \
+        labwc --config-dir "$source_root/ricebowl/de/resources/labwc" \
             --startup "sh \"$source_root/scripts/wayland_xwayland_smoke_client.sh\" \"$runtime\"" \
             >"$runtime/labwc.log" 2>&1 &
         app_id=RiceBowlXwaylandSmoke
     else
-        labwc --config-dir "$source_root/macrice/de/resources/labwc" \
+        labwc --config-dir "$source_root/ricebowl/de/resources/labwc" \
             --startup true >"$runtime/labwc.log" 2>&1 &
         app_id=ricebowl-wayland-smoke
     fi

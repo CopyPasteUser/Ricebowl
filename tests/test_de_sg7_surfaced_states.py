@@ -4,8 +4,8 @@ import unittest
 from contextlib import redirect_stderr
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import lock, notifications, recipes, settings
+from ricebowl.cli import main as cli
+from ricebowl.de import lock, notifications, recipes, settings
 
 
 class LockActionProviderAbsentTests(unittest.TestCase):

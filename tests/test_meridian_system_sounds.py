@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import system_sounds as ss
-from macrice.de import preferences
+from ricebowl.de import system_sounds as ss
+from ricebowl.de import preferences
 
 
 def _which(found):

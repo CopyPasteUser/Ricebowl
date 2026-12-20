@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
-from macrice.de import luna_taskbar_settings as options
+from ricebowl.de import luna_taskbar_settings as options
 
 
 class NativeLunaTaskbarOptionsTest(unittest.TestCase):

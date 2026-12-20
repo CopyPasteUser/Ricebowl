@@ -18,7 +18,7 @@ export RICEBOWL_DE_NESTED=1
 dbus-run-session -- sh -eu -c '
     source_root=$1
     runtime=$2
-    labwc --config-dir "$source_root/macrice/de/resources/labwc" \
+    labwc --config-dir "$source_root/ricebowl/de/resources/labwc" \
         --startup "sh \"$source_root/scripts/wayland_clipboard_smoke_client.sh\" \"$runtime\" >\"$runtime/client.log\" 2>&1" \
         >"$runtime/labwc.log" 2>&1 &
     compositor=$!

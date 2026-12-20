@@ -10,8 +10,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import clip, clip_ui
+from ricebowl.cli import main as cli
+from ricebowl.de import clip, clip_ui
 
 
 class ClipRevisionTests(unittest.TestCase):

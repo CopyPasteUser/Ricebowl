@@ -4,8 +4,8 @@ from unittest import mock
 
 import pytest
 
-from macrice import cli
-from macrice.de import settings, ten_hotkeys, ten_settings, ui_catalog
+from ricebowl import cli
+from ricebowl.de import settings, ten_hotkeys, ten_settings, ui_catalog
 
 PAGES = [key for key, _title, _description in ten_settings.WIN10_SECTIONS]
 
@@ -48,7 +48,7 @@ def test_malformed_accent_falls_back_to_the_default():
 def test_shortcut_list_names_every_keybind_in_german(manager):
     # Ctrl+Shift+Esc is listed only when a task manager is installed, so pin
     # that to keep the count independent of the machine running the test.
-    with mock.patch("macrice.de.luna_hotkeys.task_manager", return_value=manager):
+    with mock.patch("ricebowl.de.luna_hotkeys.task_manager", return_value=manager):
         rows = ten_hotkeys.shortcut_list()
     assert len(rows) == len(ten_hotkeys.WIN10_KEYBINDS) + (1 if manager else 0)
     assert (("Open Task Manager", "Ctrl + Shift + Esc") in rows) == bool(manager)
@@ -141,7 +141,7 @@ def test_default_apps_keep_the_apply_button_beside_its_choice(gtk, layout):
 
 def test_meridian_profile_header_shows_real_picture_and_opens_profile(gtk, tmp_path, monkeypatch):
     """The sidebar header uses the user's ~/.face and is a button to the users page."""
-    from macrice.de import profile_picture
+    from ricebowl.de import profile_picture
     env = {"HOME": str(tmp_path), "RICEBOWL_TEST_NO_DBUS": "1"}
     profile_picture.set_preset(env, "avatar-01")
     monkeypatch.setenv("HOME", str(tmp_path))
@@ -159,7 +159,7 @@ def test_meridian_profile_header_shows_real_picture_and_opens_profile(gtk, tmp_p
 
 
 def test_meridian_profile_header_falls_back_to_initial_without_picture(gtk, tmp_path, monkeypatch):
-    from macrice.de import lock_scene
+    from ricebowl.de import lock_scene
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(lock_scene, "ACCOUNTS_ICONS", tmp_path / "none")
     window = settings.RiceSpiceWindow(*gtk, page="home", meridian=True)

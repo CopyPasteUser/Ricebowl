@@ -31,7 +31,7 @@ from pathlib import Path
 import sys
 root, runtime = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-from macrice.de import luna_hotkeys, recipes, session
+from ricebowl.de import luna_hotkeys, recipes, session
 # The exact rc the session writes (generator end to end), single keyboard section.
 rice = recipes.parse((root / "examples/wayland/xp-luna-columns.json").read_bytes())
 built = session._custom_labwc_config(rice, str(runtime), native_luna_hotkeys=True)
@@ -96,7 +96,7 @@ dbus-run-session -- sh -eu -c '
     kill -0 "$app" || { cat "$runtime/foot.log" >&2; echo "test client did not start" >&2; exit 1; }
     sleep 300 & bystander=$!
     left=$(cd "$root" && python3 - <<PY
-from macrice.de import app_close
+from ricebowl.de import app_close
 apps = app_close.open_apps()
 assert any(pid == $app for pid, _name in apps), apps
 assert all(pid != $bystander for pid, _name in apps), apps

@@ -9,8 +9,8 @@ Both defects were found by the real-labwc GUI pass (scripts/sg2_settings_gui_dri
 import threading
 import unittest
 
-from macrice.de import settings
-from macrice.de import settings_backend as backend
+from ricebowl.de import settings
+from ricebowl.de import settings_backend as backend
 from tests.test_de_settings_gui_controls import _GuiCase
 
 

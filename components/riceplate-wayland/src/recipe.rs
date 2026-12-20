@@ -30,7 +30,7 @@ pub const DESKTOP_WIDGET_HEIGHT: u32 = 96;
 const MAX_DESKTOP_WIDGETS: usize = 6;
 const MAX_COMPONENT_DEFINITIONS: usize = 8;
 
-/// Fixed menu action identifiers through schema v12. `macrice/de/recipes.py`
+/// Fixed menu action identifiers through schema v12. `ricebowl/de/recipes.py`
 /// keeps the identical vocabulary; tests/test_recipe_v13_parity.py checks it.
 pub const MENU_ACTIONS: &[&str] = &[
     "applications",
@@ -151,7 +151,7 @@ pub struct BarSpec {
 }
 
 /// Known shell profiles for schema v14 `"shell": {"profile": ..., "features": [...]}`.
-/// `macrice/de/recipes.py` keeps the identical vocabulary; `tests/test_recipe_v14_parity.py`
+/// `ricebowl/de/recipes.py` keeps the identical vocabulary; `tests/test_recipe_v14_parity.py`
 /// checks both validators stay in sync.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShellProfileKind {
@@ -1487,7 +1487,7 @@ fn is_start_menu(menu: &Menu, version: u32) -> bool {
     version >= 13 && menu.presentation.as_deref() == Some("columns") && menu.colors.is_some()
 }
 
-/// Mirrors `_parse_start_menu` in macrice/de/recipes.py rule for rule.
+/// Mirrors `_parse_start_menu` in ricebowl/de/recipes.py rule for rule.
 fn validate_start_menu(menu: &Menu) -> Result<StartMenu, Box<dyn Error>> {
     if !safe_label(&menu.title, 32) || !(3..=MAX_START_GROUPS).contains(&menu.groups.len()) {
         return Err("Start menu needs a safe title and 3-6 groups".into());
@@ -2354,11 +2354,11 @@ pub fn parse(raw: &str, expected_id: Option<&str>) -> Result<PanelStyle, Box<dyn
 pub fn load(name_or_path: &str) -> Result<PanelStyle, Box<dyn Error>> {
     let (raw, expected): (String, Option<&str>) = match name_or_path {
         "classic" => (
-            include_str!("../../../macrice/de/resources/recipes/classic.json").into(),
+            include_str!("../../../ricebowl/de/resources/recipes/classic.json").into(),
             Some("classic"),
         ),
         "chrome" => (
-            include_str!("../../../macrice/de/resources/recipes/chrome.json").into(),
+            include_str!("../../../ricebowl/de/resources/recipes/chrome.json").into(),
             Some("chrome"),
         ),
         "xp-luna-columns" => (
@@ -3691,7 +3691,7 @@ mod tests {
 
     #[test]
     fn custom_composition_repositions_all_supported_widgets() {
-        let sample = include_str!("../../../macrice/de/resources/recipes/classic.json");
+        let sample = include_str!("../../../ricebowl/de/resources/recipes/classic.json");
         let reordered = sample
             .replace(
                 "\"start\": [\"launcher\", \"tasks\"],",
@@ -3762,7 +3762,7 @@ mod tests {
 
     #[test]
     fn denies_unknown_actions_and_oversized_recipes() {
-        let sample = include_str!("../../../macrice/de/resources/recipes/classic.json");
+        let sample = include_str!("../../../ricebowl/de/resources/recipes/classic.json");
         assert!(parse(&sample.replace("\"launcher\"", "\"exec-shell\""), None).is_err());
         assert!(parse(
             &sample.replace(
@@ -3778,7 +3778,7 @@ mod tests {
 
     #[test]
     fn v2_metrics_resize_real_widget_geometry_and_hit_testing() {
-        let original = include_str!("../../../macrice/de/resources/recipes/classic.json");
+        let original = include_str!("../../../ricebowl/de/resources/recipes/classic.json");
         let v2 = original.replace("\"schema_version\": 1", "\"schema_version\": 2")
             .replace("\"height\": 36,",
                      "\"height\": 36, \"metrics\": {\"launcher_width\": 120, \"task_width\": 196, \"clock_width\": 80},");
@@ -3841,7 +3841,7 @@ mod tests {
 
     #[test]
     fn v2_requires_exact_bounded_metrics_and_v1_stays_strict() {
-        let original = include_str!("../../../macrice/de/resources/recipes/classic.json");
+        let original = include_str!("../../../ricebowl/de/resources/recipes/classic.json");
         let v2_without_metrics = original.replace("\"schema_version\": 1", "\"schema_version\": 2");
         assert!(parse(&v2_without_metrics, None).is_err());
         let with_metrics = original.replace("\"height\": 36,",

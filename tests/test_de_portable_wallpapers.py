@@ -13,8 +13,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main
-from macrice.de import assets, pack, recipes
+from ricebowl.cli import main
+from ricebowl.de import assets, pack, recipes
 
 
 def png() -> bytes:

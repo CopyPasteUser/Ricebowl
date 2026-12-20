@@ -13,7 +13,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from macrice.de import settings
+from ricebowl.de import settings
 
 ROOT = Path(__file__).resolve().parents[1]
 SG2_SMOKE = ROOT / "scripts/smoke_sg2_settings_gui_labwc.sh"
@@ -70,7 +70,7 @@ class SettingsGuiSmokeContract(unittest.TestCase):
                        "visible=False", "pairwise-different"):
             self.assertTrue(needle in driver, needle)
         self.assertIn("wayland_pointer_click", SG2_SMOKE.read_text(encoding="utf-8"))
-        from macrice import authorization
+        from ricebowl import authorization
         self.assertIn(authorization.DENIED_MESSAGE, driver)
 
     def test_smoke_uses_a_disposable_profile_and_no_real_provider(self):
@@ -140,7 +140,7 @@ class SettingsGuiSmokeContract(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         for script in ("smoke_sg2_settings_gui_labwc.sh", "sg2_settings_gui_driver.py",
                        "smoke_sg4_creator_gui_roundtrip_labwc.sh",
-                       "sg4_creator_gui_roundtrip_driver.py", "macrice/de/settings.py"):
+                       "sg4_creator_gui_roundtrip_driver.py", "ricebowl/de/settings.py"):
             self.assertGreaterEqual(len(re.findall(re.escape(script) + "'", workflow)), 2,
                                     f"{script}: both pull_request and push path filters")
         for script in ("smoke_sg4_creator_full_login_labwc.sh", "gtk_keyboard.py"):

@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(os.environ.get("LANES_ROOT") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(ROOT))
 
-from macrice.de import preferences, settings  # noqa: E402
+from ricebowl.de import preferences, settings  # noqa: E402
 
 
 def main() -> int:
@@ -86,7 +86,7 @@ def main() -> int:
         env["PYTHONPATH"] = str(ROOT)
         second = subprocess.Popen(
             [sys.executable, "-I", "-c",
-             "import sys; sys.path.insert(0, %r); from macrice.de import settings; "
+             "import sys; sys.path.insert(0, %r); from ricebowl.de import settings; "
              "settings.launch(page='audio', luna=True)" % str(ROOT)],
             env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         finished = spin(lambda: second.poll() is not None, 10)

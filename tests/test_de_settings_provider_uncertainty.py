@@ -6,7 +6,7 @@ not apply before the reply was lost. This suite only calls mock adapters.
 import unittest
 from unittest import mock
 
-from macrice.de import settings_backend as backend
+from ricebowl.de import settings_backend as backend
 
 
 class DeviceMutationUncertaintyTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class DeviceMutationUncertaintyTests(unittest.TestCase):
         failure = TimeoutError("reply dropped after BlueZ action")
         with (
             mock.patch.object(backend, "bluetooth_snapshot", return_value=snapshot) as read,
-            mock.patch("macrice.bluetooth_dbus.set_power", side_effect=failure) as write,
+            mock.patch("ricebowl.bluetooth_dbus.set_power", side_effect=failure) as write,
         ):
             with self.assertRaisesRegex(
                     backend.SettingsError, "power may have changed; outcome unknown") as raised:
@@ -48,7 +48,7 @@ class DeviceMutationUncertaintyTests(unittest.TestCase):
         failure = OSError("system bus disconnected")
         with (
             mock.patch.object(backend, "bluetooth_snapshot", return_value=snapshot) as read,
-            mock.patch("macrice.bluetooth_dbus.set_connection", side_effect=failure) as write,
+            mock.patch("ricebowl.bluetooth_dbus.set_connection", side_effect=failure) as write,
         ):
             with self.assertRaisesRegex(
                     backend.SettingsError, "connection may have changed; outcome unknown") as raised:
@@ -60,7 +60,7 @@ class DeviceMutationUncertaintyTests(unittest.TestCase):
                 addr, True, expected_adapter="/org/bluez/hci0")
 
     def test_power_profile_write_reply_loss_is_indeterminate(self):
-        from macrice import hardware_status
+        from ricebowl import hardware_status
 
         failure = RuntimeError("power-profiles-daemon reply lost")
         with (
@@ -88,7 +88,7 @@ class DeviceMutationUncertaintyTests(unittest.TestCase):
                               return_value={"powered": True,
                                             "adapter": "/org/bluez/hci0",
                                             "devices": []}),
-            mock.patch("macrice.bluetooth_dbus.set_power") as bluetooth,
+            mock.patch("ricebowl.bluetooth_dbus.set_power") as bluetooth,
         ):
             self.assertTrue(backend.set_bluetooth_power(
                 True, expected=True)["powered"])

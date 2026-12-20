@@ -6,7 +6,7 @@ from concurrent.futures import Future
 from types import SimpleNamespace
 from unittest import mock
 
-from macrice.de import notification_watch, notifications, settings
+from ricebowl.de import notification_watch, notifications, settings
 
 
 class FakeConnection:

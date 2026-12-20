@@ -12,8 +12,8 @@ import time
 import unittest
 from unittest import mock
 
-from macrice import creator_gui
-from macrice.de import creator_activation, creator_interactive, creator_reference
+from ricebowl import creator_gui
+from ricebowl.de import creator_activation, creator_interactive, creator_reference
 
 
 class CreatorWordingTests(unittest.TestCase):

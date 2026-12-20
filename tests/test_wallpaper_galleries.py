@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from macrice.de import wallpaper_galleries
+from ricebowl.de import wallpaper_galleries
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from macrice import chrome_notification_backend as notifications
+from ricebowl import chrome_notification_backend as notifications
 
 
 def row(identifier="abc", *, read=False, app="Browser", summary="New message",

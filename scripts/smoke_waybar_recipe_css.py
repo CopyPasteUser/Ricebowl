@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import smoke_luna_window_chrome as chrome  # noqa: E402
 
-from macrice.de import luna_appearance, recipes, session, window_chrome  # noqa: E402
+from ricebowl.de import luna_appearance, recipes, session, window_chrome  # noqa: E402
 
 CSS_ERRORS = ("Expected a valid selector", "style.css:", "Error parsing", "Junk at end")
 

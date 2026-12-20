@@ -239,7 +239,7 @@ check_version ricebowl-wayland-session '0.1.0~preview3'
 test "$(sha256sum /usr/bin/riceplate-native | cut -d ' ' -f 1)" = \
      "$(cat /tmp/ricebowl-new-native.sha256)"
 grep -Fxq 'version=0.1.0~preview2' /usr/lib/ricebowl-wayland/BUILDINFO
-test -f /usr/lib/ricebowl-wayland/macrice/de/session.py
+test -f /usr/lib/ricebowl-wayland/ricebowl/de/session.py
 test -e /usr/share/wayland-sessions/ricebowl.desktop
 /usr/bin/ricebowl-wayland-app de --help >/dev/null
 assert_review "$legacy" heritage-modern-v10 10

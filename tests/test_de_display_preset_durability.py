@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import display_presets
+from ricebowl.de import display_presets
 
 
 class MonitorPresetDurabilityTests(unittest.TestCase):

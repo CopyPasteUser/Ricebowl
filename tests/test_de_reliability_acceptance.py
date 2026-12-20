@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from macrice.de import acceptance
+from ricebowl.de import acceptance
 from scripts.wayland_acceptance_report import create_report, load_sample, METRICS
 
 

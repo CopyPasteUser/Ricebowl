@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import catalog, creator_contract, drafts, recipes, review
+from ricebowl.de import catalog, creator_contract, drafts, recipes, review
 
 
 def _edit(path, *changes):
@@ -68,7 +68,7 @@ class DraftEditorTests(unittest.TestCase):
             self.assertFalse(output.exists())
 
     def test_cli_preflight_is_read_only_and_flags_do_not_leak(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as folder:
             patch = Path(folder) / "edit.json"
             output = Path(folder) / "candidate.json"
@@ -253,13 +253,13 @@ class DraftEditorTests(unittest.TestCase):
                                    destination=Path("relative.json"))
 
     def test_cli_json_success_error_and_flag_isolation(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as folder:
             patch = Path(folder) / "patch.json"
             output = Path(folder) / "draft.json"
             _edit(patch, ("/colors/active", "#abcdef"))
-            with mock.patch("macrice.de.session.start") as session, \
-                 mock.patch("macrice.de.recipes.change_selection") as selection, \
+            with mock.patch("ricebowl.de.session.start") as session, \
+                 mock.patch("ricebowl.de.recipes.change_selection") as selection, \
                  mock.patch("builtins.print") as printer:
                 self.assertEqual(main(["de", "draft-edit", "--recipe", "classic",
                                        "--edit", str(patch), "--output", str(output),
@@ -291,7 +291,7 @@ class DraftEditorTests(unittest.TestCase):
                     self.assertEqual(main(command), 1)
 
     def test_agent_errors_point_to_supported_fields_without_private_paths(self):
-        from macrice.cli import main
+        from ricebowl.cli import main
         with tempfile.TemporaryDirectory() as folder:
             patch = Path(folder) / "secret-edit.json"
             output = Path(folder) / "out.json"

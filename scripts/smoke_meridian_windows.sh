@@ -78,15 +78,15 @@ chmod 0600 "$WORK/meridian.json"
 PYTHONPATH="$ROOT" python3 - "$ROOT" "$WORK/labwc" <<'PY'
 import shutil, sys
 from pathlib import Path
-from macrice.de import recipes, window_chrome
+from ricebowl.de import recipes, window_chrome
 
 root = Path(sys.argv[1])
 out = Path(sys.argv[2])
-base = (root / "macrice/de/resources/labwc/rc.xml").read_text(encoding="utf-8")
+base = (root / "ricebowl/de/resources/labwc/rc.xml").read_text(encoding="utf-8")
 meridian = recipes.load("meridian")
 (out / "rc.xml").write_text(window_chrome.labwc_rc(base, meridian, dark=False), encoding="utf-8")
 for extra in ("autostart", "shutdown", "menu.xml"):
-    src = root / "macrice/de/resources/labwc" / extra
+    src = root / "ricebowl/de/resources/labwc" / extra
     if src.exists():
         shutil.copy2(src, out / extra)
 window_chrome.install_private_meridian_theme(out, dark=False)

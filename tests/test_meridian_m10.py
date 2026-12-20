@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from macrice import cli  # noqa: E402
-from macrice.de import meridian_appearance, recipes, session  # noqa: E402
+from ricebowl import cli  # noqa: E402
+from ricebowl.de import meridian_appearance, recipes, session  # noqa: E402
 
 
 class MeridianM10QualityTests(unittest.TestCase):

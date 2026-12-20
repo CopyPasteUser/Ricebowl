@@ -12,7 +12,7 @@ import time
 import unittest
 from unittest import mock
 
-from macrice import creator_gui
+from ricebowl import creator_gui
 
 
 class InitialSizeTests(unittest.TestCase):

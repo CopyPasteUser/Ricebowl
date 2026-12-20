@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import pack
+from ricebowl.de import pack
 
 
 class RicePackPublishDurabilityTests(unittest.TestCase):

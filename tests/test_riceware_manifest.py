@@ -3,7 +3,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from macrice.de import default_apps
+from ricebowl.de import default_apps
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "riceware.json"

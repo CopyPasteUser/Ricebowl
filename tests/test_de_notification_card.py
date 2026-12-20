@@ -5,9 +5,9 @@ import subprocess
 import unittest
 from unittest import mock
 
-from macrice.cli import main
-from macrice.de import notifications
-from macrice.de.creator_contract import describe_creator_api
+from ricebowl.cli import main
+from ricebowl.de import notifications
+from ricebowl.de.creator_contract import describe_creator_api
 
 ROW = {"id": 12, "summary": "Build done", "body": "ok", "app_name": "make", "urgency": "normal"}
 

@@ -14,7 +14,7 @@ from unittest import mock
 ROOT = Path(os.environ.get("LANES_ROOT") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(ROOT))
 
-from macrice.de import energy_policy, recipes, settings  # noqa: E402
+from ricebowl.de import energy_policy, recipes, settings  # noqa: E402
 
 WLOPM = os.environ.get("LANEC_WLOPM") == "1"
 real_which = settings.shutil.which

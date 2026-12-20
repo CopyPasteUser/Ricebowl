@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import app_uninstall as au, ui_catalog
+from ricebowl.de import app_uninstall as au, ui_catalog
 
 
 def fake_run(owner=None, info=None, removes=(), apt_fail=False):

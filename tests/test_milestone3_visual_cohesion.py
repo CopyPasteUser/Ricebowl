@@ -7,7 +7,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from macrice.de import lock, luna_appearance, recipes, window_chrome
+from ricebowl.de import lock, luna_appearance, recipes, window_chrome
 
 
 class Milestone3VisualCohesionTests(unittest.TestCase):

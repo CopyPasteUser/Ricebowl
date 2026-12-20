@@ -8,9 +8,9 @@ import json
 import unittest
 from unittest import mock
 
-from macrice.de import audio_devices as audio
-from macrice.de import network_enrollment as enrollment
-from macrice.de import settings_backend as backend
+from ricebowl.de import audio_devices as audio
+from ricebowl.de import network_enrollment as enrollment
+from ricebowl.de import settings_backend as backend
 
 
 UUID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"

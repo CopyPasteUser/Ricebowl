@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from macrice.de import compositor_library
+from ricebowl.de import compositor_library
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import daily_tools, night_shift, preferences
+from ricebowl.de import daily_tools, night_shift, preferences
 
 
 class ArgvTests(unittest.TestCase):

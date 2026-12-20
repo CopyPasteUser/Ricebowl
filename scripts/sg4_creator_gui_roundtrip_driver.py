@@ -84,7 +84,7 @@ def profile_env(name: str) -> dict:
 def backend(name: str, code: str):
     """Run backend code in a profile (Creator's own modules, no GUI); JSON on stdout."""
     wrapped = ("import json, sys\nsys.path.insert(0, %r)\n" % str(ROOT)
-               + "from macrice.de import creator_workspace, pack, recipes\n" + code)
+               + "from ricebowl.de import creator_workspace, pack, recipes\n" + code)
     result = subprocess.run([sys.executable, "-I", "-c", wrapped], env=profile_env(name),
                             capture_output=True, text=True, timeout=60, cwd=str(RUNTIME))
     require(result.returncode == 0, "backend failed in %s: %s" % (name, result.stderr[-400:]))

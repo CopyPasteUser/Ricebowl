@@ -12,8 +12,8 @@ import time
 import unittest
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import catalog, creator_contract, render
+from ricebowl.cli import main as cli
+from ricebowl.de import catalog, creator_contract, render
 
 
 class HeadlessRenderTests(unittest.TestCase):
@@ -42,7 +42,7 @@ class HeadlessRenderTests(unittest.TestCase):
                 (dest, 1366, 768, 1.1),
             ):
                 with self.subTest(output=output, width=width, height=height, scale=scale), \
-                     mock.patch("macrice.de.render.subprocess.Popen") as spawn:
+                     mock.patch("ricebowl.de.render.subprocess.Popen") as spawn:
                     with self.assertRaises(render.RenderError) as error:
                         render.render("classic", output, width=width, height=height, scale=scale)
                     self.assertEqual(error.exception.code, "invalid_render_request")
@@ -52,14 +52,14 @@ class HeadlessRenderTests(unittest.TestCase):
     def test_missing_recipe_and_native_dependencies_fail_closed(self):
         with tempfile.TemporaryDirectory() as folder:
             dest = Path(folder) / "new.png"
-            with mock.patch("macrice.de.render.subprocess.Popen") as spawn:
+            with mock.patch("ricebowl.de.render.subprocess.Popen") as spawn:
                 with self.assertRaises(render.RenderError) as raised:
                     render.render("../../../invalid", dest)
                 self.assertEqual(raised.exception.code, "invalid_render_request")
                 spawn.assert_not_called()
-            with mock.patch("macrice.de.render.os.geteuid", return_value=1000), \
-                 mock.patch("macrice.de.render.shutil.which", return_value=None), \
-                 mock.patch("macrice.de.render.subprocess.Popen") as spawn:
+            with mock.patch("ricebowl.de.render.os.geteuid", return_value=1000), \
+                 mock.patch("ricebowl.de.render.shutil.which", return_value=None), \
+                 mock.patch("ricebowl.de.render.subprocess.Popen") as spawn:
                 with self.assertRaises(render.RenderError) as raised:
                     render.render("classic", dest)
                 self.assertEqual(raised.exception.code, "render_unavailable")
@@ -68,10 +68,10 @@ class HeadlessRenderTests(unittest.TestCase):
 
     def test_output_detection_parses_only_one_safe_compositor_name(self):
         good = subprocess.CompletedProcess([], 0, stdout="HEADLESS-1 1920x1080\n  1920x1080\n")
-        with mock.patch("macrice.de.render.subprocess.run", return_value=good):
+        with mock.patch("ricebowl.de.render.subprocess.run", return_value=good):
             self.assertEqual(render._output_name("/usr/bin/wlr-randr", dict(os.environ)), "HEADLESS-1")
         bad = subprocess.CompletedProcess([], 0, stdout="bad/name\n")
-        with mock.patch("macrice.de.render.subprocess.run", return_value=bad):
+        with mock.patch("ricebowl.de.render.subprocess.run", return_value=bad):
             with self.assertRaises(render.RenderError):
                 render._output_name("/usr/bin/wlr-randr", dict(os.environ))
 
@@ -80,7 +80,7 @@ class HeadlessRenderTests(unittest.TestCase):
         process.pid = 12345
         process.poll.return_value = None
         process.wait.return_value = 0
-        with mock.patch("macrice.de.render.os.killpg") as kill:
+        with mock.patch("ricebowl.de.render.os.killpg") as kill:
             render._stop(process)
         kill.assert_called_once_with(12345, render.signal.SIGTERM)
         process.wait.assert_called_once_with(timeout=3)
@@ -90,7 +90,7 @@ class HeadlessRenderTests(unittest.TestCase):
         process.pid = 12345
         process.poll.return_value = None
         process.wait.side_effect = [subprocess.TimeoutExpired("labwc", 3), 0]
-        with mock.patch("macrice.de.render.os.killpg") as kill:
+        with mock.patch("ricebowl.de.render.os.killpg") as kill:
             render._stop(process)
         self.assertEqual(kill.call_args_list, [
             mock.call(12345, render.signal.SIGTERM),
@@ -100,7 +100,7 @@ class HeadlessRenderTests(unittest.TestCase):
 
     def test_cleanup_continues_after_child_failure(self):
         children = [mock.Mock(), mock.Mock(), mock.Mock()]
-        with mock.patch("macrice.de.render._stop",
+        with mock.patch("ricebowl.de.render._stop",
                         side_effect=[OSError("injected"), None, None]) as stop:
             with self.assertRaises(render.RenderError) as raised:
                 render._cleanup_children(children)
@@ -111,7 +111,7 @@ class HeadlessRenderTests(unittest.TestCase):
     def test_stop_does_not_signal_reaped_pid(self):
         process = mock.Mock()
         process.poll.return_value = 0
-        with mock.patch("macrice.de.render.os.killpg") as kill:
+        with mock.patch("ricebowl.de.render.os.killpg") as kill:
             render._stop(process)
         kill.assert_not_called()
         process.wait.assert_called_once_with()
@@ -217,14 +217,14 @@ class HeadlessRenderTests(unittest.TestCase):
                     if failure == "cleanup":
                         raise render.RenderError("render_failed")
 
-                with (mock.patch("macrice.de.render.os.geteuid", return_value=1000),
-                      mock.patch("macrice.de.render.shutil.which", side_effect=lambda name: "/bin/" + name),
-                      mock.patch("macrice.de.render.Path.is_socket", return_value=True),
-                      mock.patch("macrice.de.render._output_name", return_value="HEADLESS-1"),
-                      mock.patch("macrice.de.render.subprocess.run"),
-                      mock.patch("macrice.de.render.subprocess.Popen", side_effect=fake_spawn),
-                      mock.patch("macrice.de.render._cleanup_children", side_effect=fake_cleanup),
-                      mock.patch("macrice.de.render.time.sleep")):
+                with (mock.patch("ricebowl.de.render.os.geteuid", return_value=1000),
+                      mock.patch("ricebowl.de.render.shutil.which", side_effect=lambda name: "/bin/" + name),
+                      mock.patch("ricebowl.de.render.Path.is_socket", return_value=True),
+                      mock.patch("ricebowl.de.render._output_name", return_value="HEADLESS-1"),
+                      mock.patch("ricebowl.de.render.subprocess.run"),
+                      mock.patch("ricebowl.de.render.subprocess.Popen", side_effect=fake_spawn),
+                      mock.patch("ricebowl.de.render._cleanup_children", side_effect=fake_cleanup),
+                      mock.patch("ricebowl.de.render.time.sleep")):
                     if failure == "success":
                         result = render.render("classic", target, width=1024, height=768)
                         self.assertEqual(result["geometry"]["width"], 1024)

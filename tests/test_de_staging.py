@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main as cli
-from macrice.de import catalog, creator_contract, recipes, review, staging
+from ricebowl.cli import main as cli
+from ricebowl.de import catalog, creator_contract, recipes, review, staging
 
 
 def _private_recipe(path: Path, recipe_id: str = "author-made") -> Path:
@@ -25,7 +25,7 @@ class CreatorStagingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "unused"
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}), \
-                 mock.patch("macrice.de.session.start") as startup:
+                 mock.patch("ricebowl.de.session.start") as startup:
                 result = staging.status()
             self.assertEqual(result["next_session"], "classic")
             self.assertFalse(result["can_restore"])
@@ -41,7 +41,7 @@ class CreatorStagingTests(unittest.TestCase):
             config.mkdir(mode=0o700)
             source = _private_recipe(root / "owner.json")
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}), \
-                 mock.patch("macrice.de.session.start") as startup:
+                 mock.patch("ricebowl.de.session.start") as startup:
                 recipes.import_recipe(source)
                 digest = review.review("author-made")["summary"]["semantic_sha256"]
                 staged = staging.stage("author-made", digest, expected_active="classic")

@@ -2,7 +2,7 @@ import io
 import subprocess
 import unittest
 
-from macrice.de import fingerprint
+from ricebowl.de import fingerprint
 
 
 def _which(*names):

@@ -8,8 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from macrice.cli import main
-from macrice.de import recipes, settings, settings_backend as backend
+from ricebowl.cli import main
+from ricebowl.de import recipes, settings, settings_backend as backend
 
 
 EXAMPLE = Path(__file__).parents[1] / "examples/wayland/quick-controls.json"
@@ -124,19 +124,19 @@ class RiceSpiceSettingsTests(unittest.TestCase):
             backend.set_wifi(1, expected=True)
 
     def test_network_inventory_is_bounded_by_existing_networkmanager_reader(self):
-        from macrice.hardware_status import WifiNetwork
+        from ricebowl.hardware_status import WifiNetwork
 
         rows = (WifiNetwork("Home", 90, "WPA2", True),
                 WifiNetwork("Guest", 62, "", False))
         with mock.patch.object(backend, "wifi_state", return_value=True), \
-                mock.patch("macrice.hardware_status.read_wifi_networks", return_value=rows) as scan:
+                mock.patch("ricebowl.hardware_status.read_wifi_networks", return_value=rows) as scan:
             self.assertEqual(backend.wifi_snapshot(rescan=True)["networks"], [
                 {"ssid": "Home", "signal": 90, "security": "WPA2", "connected": True},
                 {"ssid": "Guest", "signal": 62, "security": "", "connected": False},
             ])
             scan.assert_called_once_with(rescan=True, fail_on_error=True)
         with mock.patch.object(backend, "wifi_state", return_value=False), \
-                mock.patch("macrice.hardware_status.read_wifi_networks") as scan:
+                mock.patch("ricebowl.hardware_status.read_wifi_networks") as scan:
             self.assertEqual(backend.wifi_snapshot(), {"enabled": False, "networks": []})
             scan.assert_not_called()
         with self.assertRaises(backend.SettingsError):
@@ -144,7 +144,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
 
     def test_wifi_scan_real_adapter_distinguishes_outage_from_no_access_points(self):
         """No mock of the adapter: verify the RiceSpice -> shared reader boundary."""
-        from macrice import hardware_status
+        from ricebowl import hardware_status
 
         with mock.patch.object(backend, "wifi_state", return_value=True):
             with mock.patch.object(hardware_status.shutil, "which", return_value=None), \
@@ -167,7 +167,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
                 self.assertEqual(backend.wifi_snapshot(), {"enabled": True, "networks": []})
 
     def test_wifi_scan_options_reject_non_boolean_before_touching_networkmanager(self):
-        from macrice import hardware_status
+        from ricebowl import hardware_status
 
         with mock.patch.object(hardware_status.shutil, "which") as lookup:
             with self.assertRaises(ValueError):
@@ -184,7 +184,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
                         subprocess.TimeoutExpired("nmcli", 3)):
             with self.subTest(failure=type(failure).__name__), \
                  mock.patch.object(backend, "wifi_state", return_value=True), \
-                 mock.patch("macrice.hardware_status.read_wifi_networks",
+                 mock.patch("ricebowl.hardware_status.read_wifi_networks",
                             side_effect=failure) as scan:
                 with self.assertRaisesRegex(backend.SettingsError, "scan unavailable") as raised:
                     backend.wifi_snapshot(rescan=True)
@@ -195,7 +195,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         network = {"enabled": True, "networks": [
             {"ssid": "Guest", "signal": 62, "security": "", "connected": False}]}
         with mock.patch.object(backend, "wifi_snapshot", return_value=network), \
-                mock.patch("macrice.hardware_status.connect_wifi", return_value=True) as join:
+                mock.patch("ricebowl.hardware_status.connect_wifi", return_value=True) as join:
             self.assertTrue(backend.connect_visible_wifi("Guest"))
             join.assert_called_once_with("Guest")
             with self.assertRaisesRegex(backend.SettingsError, "scan again"):
@@ -204,7 +204,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
                 backend.connect_visible_wifi("bad\x00ssid")
             join.assert_called_once()
         with mock.patch.object(backend, "wifi_snapshot", return_value=network), \
-                mock.patch("macrice.hardware_status.connect_wifi", return_value=False):
+                mock.patch("ricebowl.hardware_status.connect_wifi", return_value=False):
             with self.assertRaisesRegex(backend.SettingsError, "verified"):
                 backend.connect_visible_wifi("Guest")
 
@@ -212,7 +212,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         personal = {"enabled": True, "networks": [
             {"ssid": "Home", "signal": 78, "security": "WPA2", "connected": False}]}
         with mock.patch.object(backend, "wifi_snapshot", return_value=personal), \
-                mock.patch("macrice.hardware_status.connect_wifi_secured",
+                mock.patch("ricebowl.hardware_status.connect_wifi_secured",
                            return_value=True) as join:
             self.assertTrue(backend.connect_secure_visible_wifi("Home", "correct-passphrase"))
             join.assert_called_once_with("Home", "correct-passphrase")
@@ -226,7 +226,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         unsupported = {"enabled": True, "networks": [
             {"ssid": "Office", "signal": 70, "security": "WPA2 802.1X", "connected": False}]}
         with mock.patch.object(backend, "wifi_snapshot", return_value=unsupported), \
-                mock.patch("macrice.hardware_status.connect_wifi_secured") as join:
+                mock.patch("ricebowl.hardware_status.connect_wifi_secured") as join:
             with self.assertRaisesRegex(backend.SettingsError, "external authentication"):
                 backend.connect_secure_visible_wifi("Office", "correct-passphrase")
             join.assert_not_called()
@@ -236,7 +236,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
             {"address": "AA:BB:CC:DD:EE:FF", "paired": False,
              "connected": False, "label": "Phone"}]}
         with mock.patch.object(backend, "bluetooth_snapshot", return_value=fixture), \
-                mock.patch("macrice.bluetooth_dbus.set_connection") as connect:
+                mock.patch("ricebowl.bluetooth_dbus.set_connection") as connect:
             with self.assertRaisesRegex(backend.SettingsError, "Pair"):
                 backend.set_bluetooth_connection("AA:BB:CC:DD:EE:FF", True, expected=False)
             with self.assertRaisesRegex(backend.SettingsError, "changed"):
@@ -247,11 +247,11 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         before = {"powered": False, "adapter": "/org/bluez/hci0", "devices": []}
         after = {**before, "powered": True}
         with mock.patch.object(backend, "bluetooth_snapshot", side_effect=[before, after]), \
-                mock.patch("macrice.bluetooth_dbus.set_power") as change:
+                mock.patch("ricebowl.bluetooth_dbus.set_power") as change:
             self.assertEqual(backend.set_bluetooth_power(True, expected=False), after)
             change.assert_called_once_with("/org/bluez/hci0", True)
         with mock.patch.object(backend, "bluetooth_snapshot", return_value=after), \
-                mock.patch("macrice.bluetooth_dbus.set_power") as change:
+                mock.patch("ricebowl.bluetooth_dbus.set_power") as change:
             with self.assertRaisesRegex(backend.SettingsError, "changed"):
                 backend.set_bluetooth_power(False, expected=False)
             change.assert_not_called()
@@ -262,7 +262,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
             {"address": address, "paired": True, "connected": False, "label": "Phone"}]}
         after = {**before, "devices": [{**before["devices"][0], "connected": True}]}
         with mock.patch.object(backend, "bluetooth_snapshot", side_effect=[before, after]), \
-             mock.patch("macrice.bluetooth_dbus.set_connection") as connect:
+             mock.patch("ricebowl.bluetooth_dbus.set_connection") as connect:
             self.assertEqual(backend.set_bluetooth_connection(
                 address, True, expected=False,
                 expected_adapter="/org/bluez/hci0"), after)
@@ -272,7 +272,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         replaced = {**after, "adapter": "/org/bluez/hci1"}
         with mock.patch.object(backend, "bluetooth_snapshot",
                                side_effect=[before, replaced]), \
-             mock.patch("macrice.bluetooth_dbus.set_connection") as connect:
+             mock.patch("ricebowl.bluetooth_dbus.set_connection") as connect:
             with self.assertRaisesRegex(backend.SettingsError, "adapter changed"):
                 backend.set_bluetooth_connection(
                     address, True, expected=False,
@@ -285,8 +285,8 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         current = {"powered": True, "adapter": "/org/bluez/hci1", "devices": [
             {"address": addr, "paired": True, "connected": False, "label": "Phone"}]}
         with mock.patch.object(backend, "bluetooth_snapshot", return_value=current), \
-             mock.patch("macrice.bluetooth_dbus.set_connection") as connect, \
-             mock.patch("macrice.bluetooth_dbus.set_power") as power:
+             mock.patch("ricebowl.bluetooth_dbus.set_connection") as connect, \
+             mock.patch("ricebowl.bluetooth_dbus.set_power") as power:
             with self.assertRaisesRegex(backend.SettingsError, "adapter changed"):
                 backend.set_bluetooth_connection(
                     addr, True, expected=False, expected_adapter="/org/bluez/hci0")
@@ -346,7 +346,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         replacement = {"powered": True, "adapter": "/org/bluez/hci1", "devices": []}
         with mock.patch.object(backend, "bluetooth_snapshot",
                                side_effect=[before, replacement]), \
-             mock.patch("macrice.bluetooth_dbus.set_power") as change:
+             mock.patch("ricebowl.bluetooth_dbus.set_power") as change:
             with self.assertRaisesRegex(backend.SettingsError, "adapter changed"):
                 backend.set_bluetooth_power(True, expected=False)
             change.assert_called_once_with("/org/bluez/hci0", True)
@@ -371,7 +371,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         before = {"powered": False, "adapter": "/org/bluez/hci0", "devices": []}
         with mock.patch.object(backend, "bluetooth_snapshot",
                                side_effect=[before, backend.SettingsError("BlueZ gone")]), \
-             mock.patch("macrice.bluetooth_dbus.set_power") as change:
+             mock.patch("ricebowl.bluetooth_dbus.set_power") as change:
             with self.assertRaisesRegex(backend.SettingsError,
                                         "power may have changed; verification unavailable"):
                 backend.set_bluetooth_power(True, expected=False)
@@ -384,7 +384,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         with mock.patch.object(backend, "bluetooth_snapshot",
                                side_effect=[connected_before,
                                             backend.SettingsError("BlueZ gone")]), \
-             mock.patch("macrice.bluetooth_dbus.set_connection") as connect:
+             mock.patch("ricebowl.bluetooth_dbus.set_connection") as connect:
             with self.assertRaisesRegex(backend.SettingsError,
                                         "connection may have changed; verification unavailable"):
                 backend.set_bluetooth_connection(
@@ -396,7 +396,7 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         before = {"powered": False, "adapter": "/org/bluez/hci0", "devices": []}
         with mock.patch.object(backend, "bluetooth_snapshot",
                                side_effect=[before, backend.SettingsError("BlueZ gone")]), \
-             mock.patch("macrice.bluetooth_dbus.set_power") as change:
+             mock.patch("ricebowl.bluetooth_dbus.set_power") as change:
             with self.assertRaisesRegex(backend.SettingsError, "BlueZ gone"):
                 backend.set_bluetooth_power(False, expected=False)
             change.assert_not_called()
@@ -463,35 +463,35 @@ class RiceSpiceSettingsTests(unittest.TestCase):
             self.assertEqual(run.call_count, 2)
 
     def test_power_snapshot_shows_real_battery_and_missing_profile_service(self):
-        from macrice.hardware_status import BatteryState
+        from ricebowl.hardware_status import BatteryState
 
-        with mock.patch("macrice.hardware_status.read_power_profiles",
+        with mock.patch("ricebowl.hardware_status.read_power_profiles",
                         return_value=(None, ())), \
-                mock.patch("macrice.hardware_status.read_battery",
+                mock.patch("ricebowl.hardware_status.read_battery",
                            return_value=BatteryState(71, True, "Charging")):
             self.assertEqual(backend.power_snapshot(), {
                 "current": None, "supported": (),
                 "battery": {"percent": 71, "charging": True, "label": "Charging"},
             })
-        with mock.patch("macrice.hardware_status.read_power_profiles",
+        with mock.patch("ricebowl.hardware_status.read_power_profiles",
                         return_value=("balanced", ("balanced",))), \
-                mock.patch("macrice.hardware_status.read_battery", return_value=None):
+                mock.patch("ricebowl.hardware_status.read_battery", return_value=None):
             self.assertIsNone(backend.power_snapshot()["battery"])
 
     def test_power_provider_loss_is_typed_and_never_claims_success(self):
         import subprocess
 
-        with mock.patch("macrice.hardware_status.read_power_profiles",
+        with mock.patch("ricebowl.hardware_status.read_power_profiles",
                         side_effect=OSError("provider offline")), \
-             mock.patch("macrice.hardware_status.read_battery") as battery:
+             mock.patch("ricebowl.hardware_status.read_battery") as battery:
             with self.assertRaisesRegex(backend.SettingsError,
                                         "Power profile provider unavailable"):
                 backend.power_snapshot()
             battery.assert_not_called()
 
-        with mock.patch("macrice.hardware_status.read_power_profiles",
+        with mock.patch("ricebowl.hardware_status.read_power_profiles",
                         return_value=("balanced", ("balanced",))), \
-             mock.patch("macrice.hardware_status.read_battery",
+             mock.patch("ricebowl.hardware_status.read_battery",
                         side_effect=RuntimeError("battery provider lost")):
             with self.assertRaisesRegex(backend.SettingsError,
                                         "Battery provider unavailable"):
@@ -500,19 +500,19 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         for failure in (OSError("power daemon gone"), RuntimeError("no bus"),
                         subprocess.TimeoutExpired("powerprofilesctl", 3)):
             with self.subTest(failure=type(failure).__name__), \
-                 mock.patch("macrice.hardware_status.read_power_profiles",
+                 mock.patch("ricebowl.hardware_status.read_power_profiles",
                             side_effect=failure), \
-                 mock.patch("macrice.hardware_status.set_power_profile") as change:
+                 mock.patch("ricebowl.hardware_status.set_power_profile") as change:
                 with self.assertRaisesRegex(backend.SettingsError,
                                             "unavailable; refresh before applying") as raised:
                     backend.set_power_profile("power-saver", expected="balanced")
                 self.assertIs(raised.exception.__cause__, failure)
                 change.assert_not_called()
 
-        with mock.patch("macrice.hardware_status.read_power_profiles",
+        with mock.patch("ricebowl.hardware_status.read_power_profiles",
                         side_effect=[("balanced", ("balanced", "power-saver")),
                                      OSError("provider disappeared after mutation")]) as read, \
-             mock.patch("macrice.hardware_status.set_power_profile") as change:
+             mock.patch("ricebowl.hardware_status.set_power_profile") as change:
             with self.assertRaisesRegex(backend.SettingsError,
                                         "may have changed; verification unavailable") as raised:
                 backend.set_power_profile("power-saver", expected="balanced")
@@ -521,16 +521,16 @@ class RiceSpiceSettingsTests(unittest.TestCase):
             change.assert_called_once_with("power-saver")
 
     def test_power_profile_change_requires_fresh_supported_state_and_readback(self):
-        with mock.patch("macrice.hardware_status.read_power_profiles",
+        with mock.patch("ricebowl.hardware_status.read_power_profiles",
                         side_effect=[("balanced", ("balanced", "power-saver")),
                                      ("power-saver", ("balanced", "power-saver"))]), \
-                mock.patch("macrice.hardware_status.set_power_profile") as change:
+                mock.patch("ricebowl.hardware_status.set_power_profile") as change:
             self.assertEqual(backend.set_power_profile("power-saver", expected="balanced"),
                              "power-saver")
             change.assert_called_once_with("power-saver")
-        with mock.patch("macrice.hardware_status.read_power_profiles",
+        with mock.patch("ricebowl.hardware_status.read_power_profiles",
                         return_value=("balanced", ("balanced", "power-saver"))), \
-                mock.patch("macrice.hardware_status.set_power_profile") as change:
+                mock.patch("ricebowl.hardware_status.set_power_profile") as change:
             with self.assertRaisesRegex(backend.SettingsError, "changed"):
                 backend.set_power_profile("power-saver", expected="performance")
             with self.assertRaisesRegex(backend.SettingsError, "not supported"):
@@ -538,10 +538,10 @@ class RiceSpiceSettingsTests(unittest.TestCase):
             with self.assertRaises(backend.SettingsError):
                 backend.set_power_profile(1, expected="balanced")
             change.assert_not_called()
-        with mock.patch("macrice.hardware_status.read_power_profiles",
+        with mock.patch("ricebowl.hardware_status.read_power_profiles",
                         side_effect=[("balanced", ("balanced", "power-saver")),
                                      ("balanced", ("balanced", "power-saver"))]), \
-                mock.patch("macrice.hardware_status.set_power_profile"):
+                mock.patch("ricebowl.hardware_status.set_power_profile"):
             with self.assertRaisesRegex(backend.SettingsError, "verified"):
                 backend.set_power_profile("power-saver", expected="balanced")
 
@@ -655,13 +655,13 @@ class RiceSpiceSettingsTests(unittest.TestCase):
         with self.assertRaises(recipes.RecipeError):
             recipes.parse(json.dumps(original).encode())
         # A live host session exports its rice; the default launch must not follow it.
-        with mock.patch.dict(os.environ), mock.patch("macrice.de.settings.launch") as launch:
+        with mock.patch.dict(os.environ), mock.patch("ricebowl.de.settings.launch") as launch:
             os.environ.pop("RICEBOWL_DE_RECIPE", None)
             self.assertEqual(main(["de", "settings"]), 0)
             launch.assert_called_once_with()
         with mock.patch("sys.stderr"):
             self.assertEqual(main(["de", "settings", "--nested"]), 1)
-        with mock.patch("macrice.de.settings._gtk_modules", side_effect=ValueError("missing Gtk")), \
+        with mock.patch("ricebowl.de.settings._gtk_modules", side_effect=ValueError("missing Gtk")), \
                 mock.patch("sys.stderr"):
             self.assertEqual(main(["de", "settings"]), 1)
 

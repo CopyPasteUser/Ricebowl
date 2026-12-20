@@ -35,7 +35,7 @@ python3 "$runtime/write_pref.py" luna-panel.json '{"clock_format": "24h"}'
 
 timeout 120 dbus-run-session -- sh -eu -c '
     root=$1; runtime=$2; native=$3
-    labwc --config-dir "$root/macrice/de/resources/labwc" --startup true \
+    labwc --config-dir "$root/ricebowl/de/resources/labwc" --startup true \
         > "$runtime/labwc.log" 2>&1 &
     wm=$!
     plate=

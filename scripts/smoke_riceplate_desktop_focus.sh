@@ -55,7 +55,7 @@ dbus-run-session -- sh -eu -c '
     runtime=$2
     target=$3
     output=$4
-    labwc --config-dir "$root/macrice/de/resources/labwc" \
+    labwc --config-dir "$root/ricebowl/de/resources/labwc" \
         --startup true > "$output/labwc.log" 2>&1 &
     compositor=$!
     child=

@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from macrice import window_geometry as geometry
+from ricebowl import window_geometry as geometry
 
 
 class WindowGeometryTests(unittest.TestCase):

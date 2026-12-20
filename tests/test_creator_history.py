@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from macrice.cli import main as cli
-from macrice.de import creator_history, creator_workspace as workspace
+from ricebowl.cli import main as cli
+from ricebowl.de import creator_history, creator_workspace as workspace
 
 
 class CreatorHistoryTests(unittest.TestCase):

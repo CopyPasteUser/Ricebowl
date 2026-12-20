@@ -40,7 +40,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import smoke_luna_window_chrome as chrome  # noqa: E402
 
-from macrice.de import luna_appearance  # noqa: E402
+from ricebowl.de import luna_appearance  # noqa: E402
 
 PROBE = ROOT / "scripts/luna_appearance_probe.py"
 LUNA = {"gtk-theme-name": "RiceHub-Luna", "gtk-icon-theme-name": "RiceHub-Luna-Icons",
@@ -148,7 +148,7 @@ def recorded_login(runtime: Path, env: dict[str, str], recipe: str) -> dict:
 import json, os, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from macrice.de import recipes, session, staging
+from ricebowl.de import recipes, session, staging
 if sys.argv[3] != "classic":
     recipes.change_selection(sys.argv[3], expected_active="classic",
                              expected_semantic_sha256=staging._hash(sys.argv[3]))
@@ -239,7 +239,7 @@ def live_phase(base: Path, home: Path, config: Path) -> dict:
         assert_clean(environ(first), "classic RicePlate")
         digest_cmd = subprocess.run(
             [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]);"
-             "from macrice.de.staging import _hash; print(_hash('xp-luna-columns'))", str(ROOT)],
+             "from ricebowl.de.staging import _hash; print(_hash('xp-luna-columns'))", str(ROOT)],
             env=env, check=True, capture_output=True, text=True, timeout=20).stdout.strip()
         applied = subprocess.run(
             [sys.executable, str(ROOT / "launcher.py"), "de", "creator-live-apply",
@@ -290,7 +290,7 @@ def main() -> int:
             # The Luna phase saved a Luna selection; go back to classic.
             subprocess.run([sys.executable, "-c",
                             "import sys; sys.path.insert(0, sys.argv[1]);"
-                            "from macrice.de import recipes, staging;"
+                            "from ricebowl.de import recipes, staging;"
                             "recipes.change_selection('classic', expected_active='xp-luna-columns',"
                             "expected_semantic_sha256=staging._hash('classic'))", str(ROOT)],
                            env=session_env(base, home, config), check=True, timeout=30)

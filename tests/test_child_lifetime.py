@@ -11,7 +11,7 @@ import subprocess
 import time
 import unittest
 
-from macrice.de import battery_watch, child_lifetime, udisks_watch
+from ricebowl.de import battery_watch, child_lifetime, udisks_watch
 
 
 def _gone(pid: int, timeout: float = 3.0) -> bool:

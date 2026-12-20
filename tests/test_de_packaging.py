@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macrice.de.session import project_root
+from ricebowl.de.session import project_root
 
 
 class SessionPackageTests(unittest.TestCase):
@@ -31,9 +31,9 @@ class SessionPackageTests(unittest.TestCase):
 
     def test_file_chooser_follows_the_rice(self):
         # The session config and the autostart import both feed RiceField's chooser.
-        session_py = (project_root() / "macrice/de/session.py").read_text(encoding="utf-8")
+        session_py = (project_root() / "ricebowl/de/session.py").read_text(encoding="utf-8")
         self.assertIn("org.freedesktop.impl.portal.FileChooser=ricefield;gtk", session_py)
-        autostart = (project_root() / "macrice/de/resources/labwc/autostart").read_text(encoding="utf-8")
+        autostart = (project_root() / "ricebowl/de/resources/labwc/autostart").read_text(encoding="utf-8")
         self.assertIn("RICEBOWL_RICEFIELD_THEME_FILE", autostart)
 
     @unittest.skipIf(os.access("/usr/bin/ricebowl-wayland-app", os.X_OK),

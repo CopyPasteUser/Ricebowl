@@ -4,8 +4,8 @@ import os
 import unittest
 from unittest import mock
 
-from macrice.cli import main
-from macrice.de import settings
+from ricebowl.cli import main
+from ricebowl.de import settings
 
 
 class WaylandLunaSettingsTests(unittest.TestCase):
@@ -96,7 +96,7 @@ class WaylandLunaSettingsTests(unittest.TestCase):
     def test_start_menu_deep_links_include_help_printers_and_daily_pages(self):
         # Start > Settings / Help and Support open these pages with --luna --page.
         for page in ("help", "printers", "network", "taskbar", "region"):
-            with mock.patch("macrice.de.settings.launch") as launch:
+            with mock.patch("ricebowl.de.settings.launch") as launch:
                 self.assertEqual(main(["de", "settings", "--luna", "--page", page]), 0)
                 launch.assert_called_once_with(page=page, luna=True)
         self.assertIn("help", settings.luna_search_matches("support"))
@@ -117,31 +117,31 @@ class WaylandLunaSettingsTests(unittest.TestCase):
         self.assertEqual(settings.luna_search_matches("unavailable_fake_page"), ())
 
     def test_luna_without_page_opens_overview(self):
-        with mock.patch("macrice.de.settings.launch") as launch:
+        with mock.patch("ricebowl.de.settings.launch") as launch:
             self.assertEqual(main(["de", "settings", "--luna"]), 0)
             launch.assert_called_once_with(page="home", luna=True)
 
     def test_luna_settings_page_routes_to_real_on_demand_window(self):
-        with mock.patch("macrice.de.settings.launch") as launch:
+        with mock.patch("ricebowl.de.settings.launch") as launch:
             self.assertEqual(main(["de", "settings", "--luna", "--page", "audio"]), 0)
             launch.assert_called_once_with(page="audio", luna=True)
 
     def test_default_settings_keep_existing_presentation(self):
         # A live host session exports its rice; the default launch must not follow it.
-        with mock.patch.dict(os.environ), mock.patch("macrice.de.settings.launch") as launch:
+        with mock.patch.dict(os.environ), mock.patch("ricebowl.de.settings.launch") as launch:
             os.environ.pop("RICEBOWL_DE_RECIPE", None)
             self.assertEqual(main(["de", "settings"]), 0)
             launch.assert_called_once_with()
 
     def test_luna_flags_do_not_leak_into_other_de_commands(self):
-        with mock.patch("macrice.de.settings.launch") as launch:
+        with mock.patch("ricebowl.de.settings.launch") as launch:
             self.assertNotEqual(main(["de", "check", "--luna"]), 0)
             self.assertNotEqual(main(["de", "check", "--page", "audio"]), 0)
             launch.assert_not_called()
 
     def test_luna_home_is_a_real_control_panel_route(self):
         # The selector still rejects unsupported external pages.
-        with mock.patch("macrice.de.settings._gtk_modules", side_effect=ImportError):
+        with mock.patch("ricebowl.de.settings._gtk_modules", side_effect=ImportError):
             with self.assertRaises(settings.backend.SettingsError) as error:
                 settings.launch(page="home", luna=True)
         self.assertIn("GTK3", str(error.exception))
@@ -219,9 +219,9 @@ class WaylandLunaSettingsTests(unittest.TestCase):
         if not Gtk.init_check([])[0]:
             self.skipTest("GTK display unavailable")
 
-        with mock.patch("macrice.de.luna_panel_settings.load",
+        with mock.patch("ricebowl.de.luna_panel_settings.load",
                         return_value={"clock_format": "24h"}), \
-             mock.patch("macrice.de.luna_panel_settings.save",
+             mock.patch("ricebowl.de.luna_panel_settings.save",
                         return_value={"clock_format": "12h"}) as saved:
             window = settings.RiceSpiceWindow(Gtk, Gdk, GLib, page="taskbar", luna=True)
             window._background = lambda work, done: done(work())

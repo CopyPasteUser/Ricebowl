@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import lock, notification_prefs, notifications, recipes, session
-from macrice.de import settings_backend, window_chrome
+from ricebowl.de import lock, notification_prefs, notifications, recipes, session
+from ricebowl.de import settings_backend, window_chrome
 
 ROOT = Path(__file__).resolve().parents[1]
 LUNA = recipes.parse((ROOT / "examples/wayland/xp-luna-columns.json").read_bytes())

@@ -5,8 +5,8 @@ import json
 import unittest
 from unittest.mock import patch
 
-from macrice.cli import main
-from macrice.de.diagnostics import inspect
+from ricebowl.cli import main
+from ricebowl.de.diagnostics import inspect
 
 
 class DesktopEnvironmentPreflightTests(unittest.TestCase):
@@ -98,7 +98,7 @@ class DesktopEnvironmentPreflightTests(unittest.TestCase):
                 report = inspect(environment={},
                                  which=lambda name: f"/usr/bin/{name}" if name in tools else None)
                 output = io.StringIO()
-                with patch("macrice.de.diagnostics.inspect", return_value=report), \
+                with patch("ricebowl.de.diagnostics.inspect", return_value=report), \
                      patch("sys.stdout", output):
                     self.assertEqual(main(["de", "check"]), expected)
                 self.assertIn("Wayland login prerequisites:", output.getvalue())
@@ -116,7 +116,7 @@ class DesktopEnvironmentPreflightTests(unittest.TestCase):
 
     def test_cli_json_read_only_and_exit_status(self):
         output = io.StringIO()
-        with patch("macrice.de.diagnostics.inspect", return_value=inspect(
+        with patch("ricebowl.de.diagnostics.inspect", return_value=inspect(
             environment={"XDG_SESSION_TYPE": "x11"}, which=lambda _: None,
         )), patch("sys.stdout", output):
             self.assertEqual(main(["de", "check", "--json"]), 1)

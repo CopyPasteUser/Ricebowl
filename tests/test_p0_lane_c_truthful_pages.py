@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from macrice.de import (display_presets, display_restore, energy_policy, recipes, session,
+from ricebowl.de import (display_presets, display_restore, energy_policy, recipes, session,
                         settings, wayland_displays)
 
 MODE = "2560x1440@60.000000Hz"

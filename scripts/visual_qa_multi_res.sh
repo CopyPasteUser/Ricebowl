@@ -41,7 +41,7 @@ fi
 python3 - "$repo_root" "$recipe" <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1])
-from macrice.de import recipes
+from ricebowl.de import recipes
 loaded = recipes.load(sys.argv[2])
 print(f"Validated recipe: {loaded.recipe_id} ({loaded.name})")
 PY
