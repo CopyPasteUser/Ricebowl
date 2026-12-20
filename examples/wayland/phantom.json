@@ -96,8 +96,8 @@
     {
       "id": "topbar",
       "edge": "top",
-      "height": 68,
-      "exclusive_zone": 44,
+      "height": 54,
+      "exclusive_zone": 54,
       "outputs": "all",
       "layout": {
         "start": [

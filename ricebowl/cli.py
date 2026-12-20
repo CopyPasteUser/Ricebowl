@@ -92,6 +92,8 @@ def parser() -> argparse.ArgumentParser:
                     help="Use Meridian System Settings sidebar view (de settings only)")
     de.add_argument("--win10", action="store_true",
                     help="Use the Windows 10 settings layout (de settings only)")
+    de.add_argument("--phantom", action="store_true",
+                    help="Use the Phantom Noir-Comic settings layout (de settings only)")
     de.add_argument("--compare", help="Base recipe ID or owner-private absolute path for read-only de review")
     de.add_argument("--reference", type=Path, help="Reference PNG for de visual-compare")
     de.add_argument("--actual", type=Path, help="Real Wayland PNG capture for de visual-compare")
@@ -181,8 +183,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         if args.command == "de":
-            if args.action != "settings" and (args.page is not None or args.luna or args.meridian or args.win10):
-                raise ValueError("--page, --luna, --meridian and --win10 only apply to de settings")
+            if args.action != "settings" and (args.page is not None or args.luna or args.meridian or args.win10 or args.phantom):
+                raise ValueError("--page, --luna, --meridian, --win10 and --phantom only apply to de settings")
             if args.action != "drive-eject" and args.drive_path is not None:
                 raise ValueError("--drive-path only applies to de drive-eject")
             if args.action != "support-bundle" and args.out is not None:
@@ -432,11 +434,11 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             if args.action == "settings":
                 if args.json or args.nested or args.recipe or args.panel != "waybar":
-                    raise ValueError("de settings accepts only --page, --luna, --meridian and --win10")
-                if sum((args.luna, args.meridian, args.win10)) > 1:
-                    raise ValueError("--luna, --meridian and --win10 cannot be combined")
+                    raise ValueError("de settings accepts only --page, --luna, --meridian, --win10 and --phantom")
+                if sum((args.luna, args.meridian, args.win10, args.phantom)) > 1:
+                    raise ValueError("--luna, --meridian, --win10 and --phantom cannot be combined")
                 from .de.settings import launch
-                if args.page is None and not (args.luna or args.meridian or args.win10):
+                if args.page is None and not (args.luna or args.meridian or args.win10 or args.phantom):
                     active_rice = ""
                     try:
                         from .de import live
@@ -453,12 +455,16 @@ def main(argv: list[str] | None = None) -> int:
                         launch(page="home", luna=True)
                     elif "win10" in active_rice:
                         launch(page="home", win10=True)
+                    elif "phantom" in active_rice:
+                        launch(phantom=True)
                     else:
                         launch()  # Keep the stable generic RiceSpice entrypoint contract.
                 elif args.meridian:
                     launch(page=args.page or "home", meridian=True)
                 elif args.win10:
                     launch(page=args.page or "home", win10=True)
+                elif args.phantom:
+                    launch(page=args.page or "network", phantom=True)
                 else:
                     launch(page=args.page or ("home" if args.luna else "network"), luna=args.luna)
                 return 0

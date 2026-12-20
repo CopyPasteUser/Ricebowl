@@ -552,10 +552,11 @@ def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
         "Print": "ricebowl de shot --clipboard",
     }
     binds: list[tuple[str, str, str, bool]] = [
-        ("Super_L", "Execute", "riceplate-native --desktop-command start-menu", True),
         ("W-space", "Execute", "riceplate-native --desktop-command start-menu", False),
         ("W-s", "Execute", "riceplate-native --desktop-command start-menu", False),
         ("W-a", "Execute", "riceplate-native --desktop-command control-center", False),
+        ("ISO_Level3_Shift", "Execute", "riceplate-native --desktop-command control-center", False),
+        ("Control_R", "Execute", "riceplate-native --desktop-command control-center", False),
         ("W-e", "Execute", "riceplate-native --desktop-command finder", False),
         ("W-i", "Execute", f"{cli} de settings", False),
         ("W-l", "Execute", f"{cli} de lock", False),
@@ -571,6 +572,12 @@ def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
         ("W-S-s", "Execute", f"{cli} de screenshot --shot-ui", False),
         ("W-v", "Execute", f"{cli} de clip --clip-op gui", False),
     ]
+    use_on_release = labwc_has_on_release()
+    if use_on_release:
+        binds.insert(0, ("Super_L", "Execute", "riceplate-native --desktop-command start-menu", True))
+    else:
+        binds.insert(0, ("Super_L", "Execute", SUPER_TAP_COMMAND, False))
+        binds.insert(1, ("Super_R", "Execute", SUPER_TAP_COMMAND, False))
     manager = luna_hotkeys.task_manager()
     if manager:
         binds.append(("C-S-Escape", "Execute", manager, False))
@@ -598,6 +605,9 @@ def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
             ET.SubElement(action, "command").text = target
         elif action_name == "SnapToEdge":
             ET.SubElement(action, "direction").text = target
+
+    if not use_on_release:
+        _add_super_cancel(keyboard)
 
 
 def _ricebowl_cli() -> str:

@@ -286,9 +286,23 @@ CSS = b"""
 
 # Applied only to Phantom (Noir-Comic). Other rices retain their existing appearance.
 PHANTOM_CSS = b"""
-.ricespice-phantom.ricespice-window {
+.ricespice-phantom.ricespice-window,
+.ricespice-phantom.ricespice-window > box {
   background: #0a0a0c; color: #ffffff;
   font-family: "Inter", "Liberation Sans", sans-serif; font-size: 12px;
+}
+.ricespice-phantom headerbar {
+  background: #0a0a0c; color: #ffffff;
+  border-bottom: 3px solid #d90416; box-shadow: none;
+}
+.ricespice-phantom headerbar button {
+  background: #141418; color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0;
+}
+.ricespice-phantom scrolledwindow,
+.ricespice-phantom viewport,
+.ricespice-phantom stack {
+  background: #0d0d0d; color: #ffffff;
 }
 .ricespice-phantom .ricespice-nav {
   background: linear-gradient(180deg, #4a0000 0%, #140000 100%);
@@ -314,6 +328,7 @@ PHANTOM_CSS = b"""
 .ricespice-phantom .ricespice-content {
   background: #0d0d0d; color: #ffffff; padding: 20px 24px;
 }
+.ricespice-phantom label { color: #ffffff; }
 .ricespice-phantom .ricespice-title {
   background: #0a0a0c; color: #ffffff; font-size: 20px; font-weight: 800;
   border-left: 5px solid #d90416; border-bottom: 2px solid #ffffff;
@@ -325,27 +340,97 @@ PHANTOM_CSS = b"""
   padding: 4px 10px; margin: 14px 0 8px;
 }
 .ricespice-phantom .ricespice-desc,
-.ricespice-phantom .ricespice-note { color: #b8b8c0; }
-.ricespice-phantom .ricespice-card {
+.ricespice-phantom .ricespice-note,
+.ricespice-phantom .dim-label { color: #b8b8c0; }
+.ricespice-phantom .ricespice-card,
+.ricespice-phantom frame > border {
   background: #141418; color: #ffffff;
   border: 2px solid #ffffff; border-radius: 0; padding: 12px;
+}
+.ricespice-phantom separator {
+  background: #d90416; min-height: 2px; min-width: 2px;
+}
+.ricespice-phantom list,
+.ricespice-phantom listbox {
+  background: #141418; color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0;
+}
+.ricespice-phantom list row,
+.ricespice-phantom listbox row {
+  background: #141418; color: #ffffff;
+  border-bottom: 1px solid #2b2b32; padding: 6px 10px;
+}
+.ricespice-phantom list row:hover,
+.ricespice-phantom listbox row:hover {
+  background: #2e070b; color: #ffffff;
+}
+.ricespice-phantom list row:selected,
+.ricespice-phantom listbox row:selected {
+  background: #d90416; color: #ffffff;
 }
 .ricespice-phantom button,
 .ricespice-phantom .ricespice-action {
   background: #0a0a0c; color: #ffffff;
   border: 2px solid #ffffff; border-radius: 0;
   font-weight: 700; padding: 8px 14px; text-shadow: none;
+  box-shadow: none;
 }
 .ricespice-phantom button:hover,
 .ricespice-phantom .ricespice-action:hover,
 .ricespice-phantom button.suggested-action {
   background: #d90416; color: #ffffff; border-color: #ffffff;
 }
+.ricespice-phantom button:disabled {
+  background: #18181d; color: #6e6e78; border-color: #44444c;
+}
 .ricespice-phantom entry {
-  background: #141418; color: #ffffff;
+  background: #141418; color: #ffffff; caret-color: #d90416;
   border: 2px solid #ffffff; border-radius: 0;
 }
 .ricespice-phantom entry:focus { border-color: #d90416; }
+.ricespice-phantom switch {
+  background: #2b2b32; color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0;
+}
+.ricespice-phantom switch:checked {
+  background: #d90416; border-color: #ffffff;
+}
+.ricespice-phantom switch slider {
+  background: #ffffff; border: 1px solid #0a0a0c; border-radius: 0;
+}
+.ricespice-phantom checkbutton check,
+.ricespice-phantom radiobutton radio {
+  background: #141418; border: 2px solid #ffffff; border-radius: 0;
+}
+.ricespice-phantom checkbutton:checked check,
+.ricespice-phantom radiobutton:checked radio {
+  background: #d90416; color: #ffffff; border-color: #ffffff;
+}
+.ricespice-phantom combobox button.combo {
+  background: #141418; color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0;
+}
+.ricespice-phantom popover,
+.ricespice-phantom menu {
+  background: #0a0a0c; color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0;
+}
+.ricespice-phantom menuitem {
+  background: #0a0a0c; color: #ffffff; padding: 6px 12px;
+}
+.ricespice-phantom menuitem:hover {
+  background: #d90416; color: #ffffff;
+}
+.ricespice-phantom notebook header {
+  background: #0a0a0c; border-bottom: 2px solid #d90416;
+}
+.ricespice-phantom notebook tab {
+  background: #141418; color: #b8b8c0;
+  border: 1px solid #44444c; border-radius: 0; padding: 6px 12px;
+}
+.ricespice-phantom notebook tab:checked {
+  background: #d90416; color: #ffffff; border-color: #ffffff;
+}
 .ricespice-phantom scale trough {
   background: #2b2b32; border: 1px solid #ffffff; border-radius: 0;
 }
@@ -659,15 +744,20 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         return getattr(self, "meridian", False) or getattr(self, "win10", False)
 
     def __init__(self, Gtk, Gdk, GLib, *, page: str = "network",
-                 luna: bool = False, meridian: bool = False, win10: bool = False):
-        if sum((bool(luna), bool(meridian), bool(win10))) > 1:
-            raise backend.SettingsError("Choose either Luna, Meridian, or Windows 10 settings view")
+                 luna: bool = False, meridian: bool = False, win10: bool = False,
+                 phantom: bool = False):
+        if sum((bool(luna), bool(meridian), bool(win10), bool(phantom))) > 1:
+            raise backend.SettingsError("Choose either Luna, Meridian, Windows 10, or Phantom settings view")
         self.Gtk, self.Gdk, self.GLib = Gtk, Gdk, GLib
         self.luna = luna
         self.meridian = meridian
         self.win10 = win10
-        self.phantom = (not luna and not meridian and not win10
-                        and os.environ.get("RICEBOWL_DE_RECIPE") == "phantom")
+        from . import window_chrome
+        self.phantom = bool(phantom) or (
+            not luna and not meridian and not win10
+            and (os.environ.get("RICEBOWL_DE_RECIPE") == "phantom"
+                 or window_chrome.session_shows_phantom(os.environ))
+        )
         if meridian:
             self.sections = meridian_settings.MERIDIAN_SECTIONS
             page = meridian_settings.resolve_page(page)
@@ -7533,9 +7623,10 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
 VPN_PROFILE_KINDS = frozenset(("vpn", "wireguard"))
 
 
-def launch(*, page: str = "network", luna: bool = False, meridian: bool = False, win10: bool = False) -> None:
-    if sum((bool(luna), bool(meridian), bool(win10))) > 1:
-        raise backend.SettingsError("Choose either Luna, Meridian, or Windows 10 settings view")
+def launch(*, page: str = "network", luna: bool = False, meridian: bool = False,
+           win10: bool = False, phantom: bool = False) -> None:
+    if sum((bool(luna), bool(meridian), bool(win10), bool(phantom))) > 1:
+        raise backend.SettingsError("Choose either Luna, Meridian, Windows 10, or Phantom settings view")
     if meridian:
         page = meridian_settings.resolve_page(page)
         valid_pages = {section[0] for section in meridian_settings.MERIDIAN_SECTIONS} | {"home"}
@@ -7571,7 +7662,8 @@ def launch(*, page: str = "network", luna: bool = False, meridian: bool = False,
         raise backend.SettingsError("A working graphical display is required for RiceSpice")
     window = None
     try:
-        window = RiceSpiceWindow(Gtk, Gdk, GLib, page=page, luna=luna, meridian=meridian, win10=win10)
+        window = RiceSpiceWindow(Gtk, Gdk, GLib, page=page, luna=luna, meridian=meridian,
+                                 win10=win10, phantom=phantom)
         if guard is not None and guard.server is not None:
             GLib.io_add_watch(guard.server.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN,
                               lambda _fd, _cond: (guard.handle_ready(window.open_page), True)[1])
@@ -7595,17 +7687,17 @@ def reopen_arguments(look: str | None, page: str | None) -> list[str]:
 
     Without a known look the CLI picks the rice on screen and its home page.
     """
-    if look not in ("meridian", "luna", "win10"):
+    if look not in ("meridian", "luna", "win10", "phantom"):
         return ["de", "settings"]
     if page == RICE_CHOICE_PAGE:
         target = meridian_settings.resolve_page(page) if look == "meridian" else page
     else:
-        target = "home"
+        target = "network" if look == "phantom" else "home"
     return ["de", "settings", f"--{look}", "--page", target]
 
 
 def session_flavour(env) -> str:
-    """The settings look that matches the rice on screen: meridian, luna, win10 or ''."""
+    """The settings look that matches the rice on screen: meridian, luna, win10, phantom or ''."""
     from . import window_chrome
     if window_chrome.session_shows_meridian(env):
         return "meridian"
@@ -7613,11 +7705,14 @@ def session_flavour(env) -> str:
         return "luna"
     if window_chrome.session_shows_win10(env):
         return "win10"
+    if env.get("RICEBOWL_DE_SESSION_CONFIG") and window_chrome.session_shows_phantom(env):
+        return "phantom"
     return ""
 
 
-def window_flavour(*, luna: bool, meridian: bool, win10: bool) -> str:
-    return "meridian" if meridian else "luna" if luna else "win10" if win10 else ""
+def window_flavour(*, luna: bool, meridian: bool, win10: bool, phantom: bool = False) -> str:
+    return ("meridian" if meridian else "luna" if luna else "win10" if win10
+            else "phantom" if phantom else "")
 
 
 def rice_left_window(window_look: str, screen_look: str) -> bool:
@@ -7639,7 +7734,8 @@ def _follow_rice_switches(window, GLib, env) -> None:
     config = env.get("RICEBOWL_DE_SESSION_CONFIG")
     if not config:
         return
-    look = window_flavour(luna=window.luna, meridian=window.meridian, win10=window.win10)
+    look = window_flavour(luna=window.luna, meridian=window.meridian,
+                          win10=window.win10, phantom=getattr(window, "phantom", False))
     if not look:
         return
     try:

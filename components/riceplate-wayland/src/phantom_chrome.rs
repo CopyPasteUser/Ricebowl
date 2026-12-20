@@ -76,61 +76,93 @@ fn draw_star(
     fill_poly(canvas, width, height, &pts, color);
 }
 
-/// Slanted Noir-Comic top bar background with transparent lower triangle,
-/// crisp diagonal white edge, and B&W alternating star pattern strip.
+/// Full-height Noir-Comic top bar with bold diagonal crimson/white slash
+/// wedges, sharp bottom frame, and B&W comic star pattern strip.
 pub fn paint_topbar_bg(canvas: &mut [u8], width: u32, height: u32) {
     canvas.fill(0);
     let wf = width as f32;
     let hf = height as f32;
-    let left_h = (hf - 4.0).max(16.0);
-    let right_h = (hf * 0.64).max(16.0).min(left_h);
-    // Thick white outer diagonal border.
+    let bar_h = hf.max(24.0);
+    let bottom = (bar_h - 3.0).max(20.0);
+
+    // Obsidian full-width bar (never overlaps maximized windows when exclusive_zone == height).
     fill_poly(
         canvas,
         width,
         height,
-        &[(0.0, 0.0), (wf, 0.0), (wf, right_h + 4.0), (0.0, left_h + 4.0)],
+        &[(0.0, 0.0), (wf, 0.0), (wf, bottom), (0.0, bottom)],
+        INK,
+    );
+    // Bold diagonal crimson & white slash wedges sweeping behind the left HUD.
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[(0.0, 0.0), (228.0, 0.0), (190.0, bottom), (0.0, bottom)],
+        CRIMSON,
+    );
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[(218.0, 0.0), (232.0, 0.0), (194.0, bottom), (180.0, bottom)],
         WHITE,
     );
-    // Obsidian main sloping bar.
     fill_poly(
         canvas,
         width,
         height,
-        &[(0.0, 0.0), (wf, 0.0), (wf, right_h), (0.0, left_h)],
-        INK,
+        &[(238.0, 0.0), (246.0, 0.0), (208.0, bottom), (200.0, bottom)],
+        CRIMSON,
     );
     // Bold B&W comic star pattern strip bridging the left HUD and the first slanted tab.
     let total_tabs = 5.0 * TOPBAR_TAB_W + 4.0 * TOPBAR_TAB_GAP;
-    let first_tab_x = (wf - 118.0 - total_tabs - 16.0).max(228.0);
-    let strip_end = (first_tab_x - 16.0).max(220.0);
-    let mut sx = 192.0f32;
+    let first_tab_x = (wf - 122.0 - total_tabs - 18.0).max(258.0);
+    let strip_end = (first_tab_x - 24.0).max(258.0);
+    let mut sx = 248.0f32;
     let mut idx = 0usize;
     while sx < strip_end {
-        let t = sx / wf.max(1.0);
-        let slope_y = left_h + (right_h - left_h) * t;
         let cy = if idx % 2 == 0 {
-            slope_y * 0.36
+            bottom * 0.34
         } else {
-            slope_y * 0.64
+            bottom * 0.66
         };
-        let col = if idx % 2 == 0 { WHITE } else { 0xff2b_2b32 };
-        draw_star(canvas, width, height, (sx, cy), (14.5, 5.8), -18.0 + (idx as f32 * 14.0), col);
-        draw_star(canvas, width, height, (sx, cy), (7.0, 2.8), -18.0 + (idx as f32 * 14.0), INK);
-        sx += 32.0;
+        let col = if idx % 2 == 0 { WHITE } else { 0xff34_343c };
+        draw_star(canvas, width, height, (sx, cy), (13.5, 5.2), -18.0 + (idx as f32 * 16.0), col);
+        draw_star(canvas, width, height, (sx, cy), (6.5, 2.5), -18.0 + (idx as f32 * 16.0), INK);
+        sx += 34.0;
         idx += 1;
     }
-    // Red corner slash accent on bottom-left edge.
+    // Right diagonal crimson/white slash backing the Quick Menu wedge.
+    let rx_cut = (wf - 152.0).max(260.0);
     fill_poly(
         canvas,
         width,
         height,
-        &[
-            (0.0, left_h - 4.0),
-            (180.0f32.min(wf * 0.28), left_h - 4.0 - (left_h - right_h) * 0.14),
-            (168.0f32.min(wf * 0.26), left_h + 1.0 - (left_h - right_h) * 0.13),
-            (0.0, left_h + 1.0),
-        ],
+        &[(rx_cut + 22.0, 0.0), (wf, 0.0), (wf, bottom), (rx_cut - 10.0, bottom)],
+        CRIMSON,
+    );
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[(rx_cut + 12.0, 0.0), (rx_cut + 22.0, 0.0), (rx_cut - 10.0, bottom), (rx_cut - 20.0, bottom)],
+        WHITE,
+    );
+    // Crisp white bottom rail so windows terminate cleanly beneath the bar.
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[(0.0, bottom), (wf, bottom), (wf, bar_h), (0.0, bar_h)],
+        WHITE,
+    );
+    // Subtle crimson accent stripe on the bottom-left rail.
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[(0.0, bottom), (192.0f32.min(wf * 0.3), bottom), (182.0f32.min(wf * 0.28), bar_h), (0.0, bar_h)],
         CRIMSON,
     );
 }
@@ -533,26 +565,25 @@ pub const TOPBAR_TABS: [(TopbarTab, &str); 5] = [
 ];
 
 const TOPBAR_TAB_W: f32 = 128.0;
-const TOPBAR_TAB_GAP: f32 = 10.0;
+const TOPBAR_TAB_GAP: f32 = 16.0;
 
 fn topbar_tab_rect(index: usize, (width, height): (u32, u32)) -> (f32, f32, f32, f32) {
     let wf = width as f32;
     let hf = height as f32;
-    let right_wedge = 118.0f32;
+    let right_wedge = 126.0f32;
     let total_tabs = 5.0 * TOPBAR_TAB_W + 4.0 * TOPBAR_TAB_GAP;
-    let start_x = (wf - right_wedge - total_tabs - 14.0).max(228.0);
+    let start_x = (wf - right_wedge - total_tabs - 22.0).max(258.0);
     let x = start_x + index as f32 * (TOPBAR_TAB_W + TOPBAR_TAB_GAP);
-    let t = (x / wf.max(1.0)).clamp(0.0, 1.0);
-    let slope_y = (hf - 4.0) + (hf * 0.64 - (hf - 4.0)) * t;
-    let bh = 26.0f32.min((slope_y - 10.0).max(18.0));
-    let by = (slope_y - bh) * 0.45;
-    (x, by.max(4.0), TOPBAR_TAB_W, bh)
+    let bh = 32.0f32.min((hf - 16.0).max(20.0));
+    let by = ((hf - 3.0 - bh) * 0.5).max(4.0);
+    (x, by, TOPBAR_TAB_W, bh)
 }
 
 fn topbar_cc_rect((width, height): (u32, u32)) -> (f32, f32, f32, f32) {
-    let w = 104.0f32;
-    let h = 28.0f32.min((height as f32 * 0.64 - 8.0).max(18.0));
-    (width as f32 - w - 10.0, 6.0, w, h)
+    let w = 112.0f32;
+    let h = 34.0f32.min((height as f32 - 14.0).max(22.0));
+    let y = ((height as f32 - 3.0 - h) * 0.5).max(4.0);
+    (width as f32 - w - 16.0, y, w, h)
 }
 
 pub fn current_date_str() -> String {
@@ -571,7 +602,7 @@ pub fn current_date_str() -> String {
     format!("{:02}/{:02} [{wday}]", tm.tm_mon + 1, tm.tm_mday)
 }
 
-/// Oversized slanted Date/Clock HUD + 5 bracketed slope tabs + top-right signal/star wedge.
+/// Oversized slanted Date/Clock HUD + 5 steeply skewed tabs + top-right signal/star wedge.
 pub fn paint_topbar_hud(
     canvas: &mut [u8],
     (width, height): (u32, u32),
@@ -580,32 +611,46 @@ pub fn paint_topbar_hud(
     time_str: &str,
     hovered_tab: Option<TopbarTab>,
 ) {
-    // Left oversized Date/Weekday comic badge.
+    // Left oversized Date/Weekday comic badge inside the diagonal crimson slash.
     let hx = 10.0f32;
-    let hy = 6.0f32;
-    let hw = 148.0f32;
-    let hh = 26.0f32;
-    fill_slant_rect(canvas, width, height, (hx + 2.0, hy + 2.0, hw, hh), 7.0, CRIMSON);
-    fill_slant_rect(canvas, width, height, (hx - 1.5, hy - 1.5, hw + 3.0, hh + 3.0), 7.0, WHITE);
-    fill_slant_rect(canvas, width, height, (hx, hy, hw, hh), 7.0, INK);
-    crate::draw_rice_text(canvas, width, height, (hx + 12.0) as u32, (hy + 6.0) as u32, date_str, WHITE, style);
+    let hy = 4.0f32;
+    let hw = 152.0f32;
+    let hh = 22.0f32;
+    let h_skew = 12.0f32;
+    fill_slant_rect(canvas, width, height, (hx + 2.5, hy + 2.5, hw, hh), h_skew, INK);
+    fill_slant_rect(canvas, width, height, (hx - 1.5, hy - 1.5, hw + 3.0, hh + 3.0), h_skew, WHITE);
+    fill_slant_rect(canvas, width, height, (hx, hy, hw, hh), h_skew, INK);
+    crate::draw_rice_text(canvas, width, height, (hx + 16.0) as u32, (hy + 4.0) as u32, date_str, WHITE, style);
 
-    // Tilted white-bordered black clock box tucked below/right of the date badge.
+    // Tilted white-bordered black clock box tucked cleanly below/right inside height=54.
     let cx = 24.0f32;
-    let cy = (hy + hh + 3.0).min(height.saturating_sub(24) as f32);
-    let cw = 76.0f32;
-    let ch = 22.0f32;
-    fill_slant_rect(canvas, width, height, (cx - 1.5, cy - 1.5, cw + 3.0, ch + 3.0), 6.0, WHITE);
-    fill_slant_rect(canvas, width, height, (cx, cy, cw, ch), 6.0, INK);
-    crate::draw_rice_text(canvas, width, height, (cx + 14.0) as u32, (cy + 5.0) as u32, time_str, WHITE, style);
-    draw_star(canvas, width, height, (cx + cw + 14.0, cy + 10.0), (8.0, 3.2), -14.0, CRIMSON_HI);
+    let cy = (hy + hh + 2.0).min(height.saturating_sub(24) as f32);
+    let cw = 84.0f32;
+    let ch = 20.0f32;
+    fill_slant_rect(canvas, width, height, (cx - 1.5, cy - 1.5, cw + 3.0, ch + 3.0), 11.0, WHITE);
+    fill_slant_rect(canvas, width, height, (cx, cy, cw, ch), 11.0, INK);
+    crate::draw_rice_text(canvas, width, height, (cx + 16.0) as u32, (cy + 3.0) as u32, time_str, WHITE, style);
+    draw_star(canvas, width, height, (cx + cw + 20.0, cy + 9.0), (8.5, 3.4), -14.0, WHITE);
+    draw_star(canvas, width, height, (cx + cw + 20.0, cy + 9.0), (5.0, 2.0), -14.0, CRIMSON);
 
-    // 5 slanted parallelogram tabs along the top slope.
-    let max_right = width.saturating_sub(122) as f32;
+    // 5 steeply slanted parallelogram tabs with diagonal speed-slash dividers.
+    let max_right = width.saturating_sub(128) as f32;
+    let t_skew = 16.0f32;
     for (i, (tab, label)) in TOPBAR_TABS.iter().enumerate() {
         let (tx, ty, tw, th) = topbar_tab_rect(i, (width, height));
         if tx + tw > max_right {
             continue;
+        }
+        if i > 0 {
+            let sx = tx - 9.0;
+            fill_slant_rect(
+                canvas,
+                width,
+                height,
+                (sx, ty + 3.0, 3.0, th - 6.0),
+                t_skew * 0.85,
+                CRIMSON,
+            );
         }
         let active = hovered_tab == Some(*tab);
         let lift = if active { 2.0 } else { 0.0 };
@@ -613,8 +658,8 @@ pub fn paint_topbar_hud(
             canvas,
             width,
             height,
-            (tx + 2.5, ty + 2.5 - lift, tw, th),
-            8.0,
+            (tx + 3.0, ty + 3.0 - lift, tw, th),
+            t_skew,
             if active { WHITE } else { CRIMSON },
         );
         fill_slant_rect(
@@ -622,7 +667,7 @@ pub fn paint_topbar_hud(
             width,
             height,
             (tx - 1.5, ty - 1.5 - lift, tw + 3.0, th + 3.0),
-            8.0,
+            t_skew,
             WHITE,
         );
         fill_slant_rect(
@@ -630,42 +675,44 @@ pub fn paint_topbar_hud(
             width,
             height,
             (tx, ty - lift, tw, th),
-            8.0,
+            t_skew,
             if active { CRIMSON } else { INK },
         );
         let label_y = (ty - lift + (th - 13.0) * 0.5).max(0.0) as u32;
-        crate::draw_rice_text(canvas, width, height, (tx + 12.0) as u32, label_y, label, WHITE, style);
+        crate::draw_rice_text(canvas, width, height, (tx + 18.0) as u32, label_y, label, WHITE, style);
     }
 
     // Far-right slanted signal-bars + crimson star wedge (opens Control Center).
     let (rx, ry, rw, rh) = topbar_cc_rect((width, height));
     let cc_hover = hovered_tab == Some(TopbarTab::ControlCenter);
-    fill_slant_rect(canvas, width, height, (rx - 1.5, ry - 1.5, rw + 3.0, rh + 3.0), 7.0, WHITE);
+    fill_slant_rect(canvas, width, height, (rx + 2.5, ry + 2.5, rw, rh), t_skew, INK);
+    fill_slant_rect(canvas, width, height, (rx - 1.5, ry - 1.5, rw + 3.0, rh + 3.0), t_skew, WHITE);
     fill_slant_rect(
         canvas,
         width,
         height,
         (rx, ry, rw, rh),
-        7.0,
-        if cc_hover { CRIMSON } else { INK },
+        t_skew,
+        if cc_hover { WHITE } else { INK },
     );
-    // 4 ascending white signal bars.
+    // 4 ascending signal bars.
+    let bar_col = if cc_hover { INK } else { WHITE };
     for b in 0..4u32 {
         let bh = 5 + b * 4;
-        let bx = (rx + 18.0) as u32 + b * 8;
-        let by = (ry + rh - 5.0) as u32 - bh;
-        raster::fill_rect(canvas, width, height, bx, by, 5, bh, WHITE);
+        let bx = (rx + 22.0) as u32 + b * 8;
+        let by = (ry + rh - 7.0) as u32 - bh;
+        raster::fill_rect(canvas, width, height, bx, by, 5, bh, bar_col);
     }
     // Crimson/white 5-point star badge.
-    draw_star(canvas, width, height, (rx + 74.0, ry + rh * 0.5), (10.5, 4.2), -14.0, WHITE);
+    draw_star(canvas, width, height, (rx + 82.0, ry + rh * 0.5), (10.5, 4.2), -14.0, if cc_hover { INK } else { WHITE });
     draw_star(
         canvas,
         width,
         height,
-        (rx + 74.0, ry + rh * 0.5),
+        (rx + 82.0, ry + rh * 0.5),
         (6.8, 2.7),
         -14.0,
-        if cc_hover { INK } else { CRIMSON },
+        CRIMSON,
     );
 }
 
@@ -677,13 +724,13 @@ pub fn hit_topbar_tab((width, height): (u32, u32), (x, y): (f64, f64)) -> Option
     if x >= rx as f64 && x <= (rx + rw + 8.0) as f64 {
         return Some(TopbarTab::ControlCenter);
     }
-    let max_right = width.saturating_sub(122) as f64;
+    let max_right = width.saturating_sub(128) as f64;
     for (i, (tab, _)) in TOPBAR_TABS.iter().enumerate() {
         let (tx, _ty, tw, _th) = topbar_tab_rect(i, (width, height));
         if (tx + tw) as f64 > max_right {
             continue;
         }
-        if x >= tx as f64 && x <= (tx + tw + 8.0) as f64 {
+        if x >= tx as f64 && x <= (tx + tw + 16.0) as f64 {
             return Some(*tab);
         }
     }
@@ -1069,6 +1116,7 @@ pub enum StartHit {
     SearchBox,
     App(usize),
     PowerLock,
+    PowerLogout,
     PowerReboot,
     PowerShutdown,
 }
@@ -1086,7 +1134,7 @@ fn start_app_rect(index: usize) -> (f32, f32, f32, f32) {
 }
 
 fn start_power_rect(index: usize) -> (f32, f32, f32, f32) {
-    (468.0, 290.0 + index as f32 * 48.0, 152.0, 36.0)
+    (468.0, 246.0 + index as f32 * 46.0, 152.0, 36.0)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1277,9 +1325,10 @@ pub fn paint_start_menu(
         );
     }
 
-    // 3 STACKED vertical slanted power buttons straddling the right angled edge.
+    // 4 STACKED vertical slanted power/session buttons straddling the right angled edge.
     for (i, (hit, label)) in [
         (StartHit::PowerLock, "[ LOCK ]"),
+        (StartHit::PowerLogout, "[ LOGOUT ]"),
         (StartHit::PowerReboot, "[ REBOOT ]"),
         (StartHit::PowerShutdown, "[ SHUTDOWN ]"),
     ]
@@ -1297,7 +1346,7 @@ pub fn paint_start_menu(
             8.0,
             if active { CRIMSON } else { INK },
         );
-        if i == 2 && !active {
+        if i == 3 && !active {
             fill_slant_rect(canvas, w, h, (px, py, 6.0, ph), 2.0, CRIMSON);
         }
         crate::draw_rice_text(
@@ -1339,6 +1388,7 @@ pub fn hit_start_menu(
     }
     for (i, hit) in [
         StartHit::PowerLock,
+        StartHit::PowerLogout,
         StartHit::PowerReboot,
         StartHit::PowerShutdown,
     ]
@@ -1719,16 +1769,16 @@ mod tests {
 
     #[test]
     fn paints_phantom_topbar_with_crimson_slash() {
-        let (w, h) = (640u32, 68u32);
+        let (w, h) = (640u32, 54u32);
         let mut buf = vec![0u8; (w * h * 4) as usize];
         paint_topbar_bg(&mut buf, w, h);
         let has_crimson = buf.chunks_exact(4).any(|px| {
             px[2] > 180 && px[1] < 60 && px[0] < 60 && px[3] == 0xff
         });
         assert!(has_crimson, "phantom topbar should draw crimson slash accent");
-        // Bottom-right corner under the slanted slope must be transparent.
+        // Full-height topbar matches exclusive_zone so maximized windows never clip beneath it.
         let br = &buf[((h - 1) * w * 4 + (w - 1) * 4) as usize..((h - 1) * w * 4 + w * 4) as usize];
-        assert_eq!(br[3], 0, "slanted topbar bottom-right must stay transparent");
+        assert_eq!(br[3], 0xff, "full-height topbar bottom rail must be opaque");
     }
 
     #[test]
@@ -1878,7 +1928,17 @@ mod tests {
             hit_start_menu((START_W, START_H), apps.len(), ((ax + aw * 0.5) as f64, (ay + ah * 0.5) as f64)),
             Some(StartHit::App(0))
         );
+        let (px, py, pw, ph) = start_power_rect(1);
+        assert_eq!(
+            hit_start_menu((START_W, START_H), apps.len(), ((px + pw * 0.5) as f64, (py + ph * 0.5) as f64)),
+            Some(StartHit::PowerLogout)
+        );
         let (px, py, pw, ph) = start_power_rect(2);
+        assert_eq!(
+            hit_start_menu((START_W, START_H), apps.len(), ((px + pw * 0.5) as f64, (py + ph * 0.5) as f64)),
+            Some(StartHit::PowerReboot)
+        );
+        let (px, py, pw, ph) = start_power_rect(3);
         assert_eq!(
             hit_start_menu((START_W, START_H), apps.len(), ((px + pw * 0.5) as f64, (py + ph * 0.5) as f64)),
             Some(StartHit::PowerShutdown)

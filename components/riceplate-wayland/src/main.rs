@@ -2408,7 +2408,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             .is_some_and(|at| Instant::now() >= at)
         {
             app.super_tap_deadline = None;
-            app.toggle_spotlight(&qh);
+            if app.recipe.has(Feature::PhantomTopbar) {
+                app.toggle_menu_for_panel(None, &qh);
+                app.arm_menu_focus_check();
+            } else {
+                app.toggle_spotlight(&qh);
+            }
         }
         if app.overlay_fading(Instant::now()) {
             app.redraw_spotlight();
@@ -16977,6 +16982,8 @@ impl RicePlate {
             // Strict, fixed argv: opens only the GTK browser, no watcher.
             "clip-history" => ("ricebowl", vec!["de", "clip", "--clip-op", "gui"]),
             "lock" => ("ricebowl", vec!["de", "lock"]),
+            "reboot" => (ricebowl_cli_program(), vec!["de", "power", "--action", "reboot"]),
+            "poweroff" => (ricebowl_cli_program(), vec!["de", "power", "--action", "poweroff"]),
             "logout" => {
                 // The sound child is detached; labwc ends the session right after.
                 play_system_sound("logout");
@@ -31807,6 +31814,10 @@ impl RicePlate {
                                     phantom_chrome::StartHit::PowerLock => {
                                         self.set_menu_visible(false, qh);
                                         self.activate_action("lock", qh);
+                                    }
+                                    phantom_chrome::StartHit::PowerLogout => {
+                                        self.set_menu_visible(false, qh);
+                                        self.activate_action("logout", qh);
                                     }
                                     phantom_chrome::StartHit::PowerReboot => {
                                         self.set_menu_visible(false, qh);
