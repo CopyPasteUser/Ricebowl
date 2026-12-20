@@ -2,7 +2,7 @@
 """Generate original geometric assets for the RiceBowl Cobalt (Win10-style) Plymouth theme.
 
 Draws:
-- logo.png: 4-tile RiceBowl geometric emblem (rounded blue-white tiles, original artwork)
+- logo.png: the original RiceBowl bowl-of-light mark (same design as assets/ten-start.svg)
 - dot.png: soft glowing orbiting spinner dot (12x12 RGBA)
 - PROVENANCE.md: origin note
 """
@@ -16,29 +16,33 @@ OUT = Path(__file__).resolve().parents[1] / "assets" / "plymouth" / "ricebowl-wi
 
 
 def make_logo() -> Image.Image:
-    size = 160
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    gap = 12
-    tile = 62
-    left = (size - (2 * tile + gap)) // 2
-    top = (size - (2 * tile + gap)) // 2
-    colors = [
-        (0, 120, 215, 255),
-        (24, 144, 240, 255),
-        (0, 108, 200, 255),
-        (36, 156, 250, 255),
-    ]
-    positions = [
-        (left, top),
-        (left + tile + gap, top),
-        (left, top + tile + gap),
-        (left + tile + gap, top + tile + gap),
-    ]
-    for (x, y), color in zip(positions, colors):
-        draw.rounded_rectangle((x, y, x + tile, y + tile), radius=8, fill=color)
-    # Subtle soft highlight on top-left corner of each tile
-    return img
+    """The original RiceBowl Cobalt mark: a shallow bowl with three rising light rays.
+
+    Same geometry and palette as ``assets/ten-start.svg`` (scripts/build_original_artwork.py,
+    64-unit grid), drawn 4x supersampled and reduced for smooth edges. Deliberately no
+    window/pane or four-tile motif (SG4 RF01).
+    """
+    size, factor = 160, 4
+    unit = size * factor / 64  # SVG units -> supersampled pixels
+    big = Image.new("RGBA", (size * factor, size * factor), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(big)
+
+    def pt(x: float, y: float) -> tuple[float, float]:
+        return x * unit, y * unit
+
+    def stroke(a: tuple[float, float], b: tuple[float, float], width: float, color) -> None:
+        radius = width * unit / 2
+        draw.line((pt(*a), pt(*b)), fill=color, width=round(width * unit))
+        for x, y in (pt(*a), pt(*b)):
+            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=color)
+
+    light, rim, foot = (166, 224, 255, 255), (234, 250, 255, 255), (20, 108, 184, 255)
+    for a, b in (((32, 27), (32, 8)), ((23, 29), (12, 13)), ((41, 29), (52, 13))):
+        stroke(a, b, 5, light)
+    draw.chord((*pt(6, 8), *pt(58, 56)), 0, 180, fill=light)          # bowl body
+    draw.rounded_rectangle((*pt(4, 29), *pt(60, 35)), radius=3 * unit, fill=rim)
+    stroke((23, 57), (41, 57), 4, foot)
+    return big.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def make_dot() -> Image.Image:
@@ -57,7 +61,8 @@ def main() -> int:
     (OUT / "PROVENANCE.md").write_text(
         "# Provenance\n\n"
         "Original geometric artwork generated in-repo by `scripts/gen_win10_plymouth.py` "
-        "(plain 4-tile RiceBowl mark and orbiting dot sprite). No copied Microsoft assets.\n",
+        "(the original RiceBowl bowl-of-light mark, as in `assets/ten-start.svg`, and an orbiting "
+        "dot sprite). No window/pane motif and no copied Microsoft assets.\n",
         encoding="utf-8",
     )
     print(f"Generated Win10 Plymouth assets in {OUT}")

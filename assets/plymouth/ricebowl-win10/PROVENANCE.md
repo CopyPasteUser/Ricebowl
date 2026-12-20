@@ -1,3 +1,3 @@
 # Provenance
 
-Original geometric artwork generated in-repo by `scripts/gen_win10_plymouth.py` (plain 4-tile RiceBowl mark and orbiting dot sprite). No copied Microsoft assets.
+Original geometric artwork generated in-repo by `scripts/gen_win10_plymouth.py` (the original RiceBowl bowl-of-light mark, as in `assets/ten-start.svg`, and an orbiting dot sprite). No window/pane motif and no copied Microsoft assets.
