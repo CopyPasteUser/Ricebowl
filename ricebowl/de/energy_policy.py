@@ -160,7 +160,8 @@ def screen_power_command(state: str, *, wlopm: str | None,
 
 def idle_arguments(policy: dict, *, wlopm: str | None, suspend_command: str,
                    lock_command: str | None = None,
-                   battery: bool = False, wlr_randr: str | None = None) -> tuple[list[str], list[str]]:
+                   battery: bool = False, wlr_randr: str | None = None,
+                   restore_command: str | None = None) -> tuple[list[str], list[str]]:
     """Extra swayidle arguments and honest notices for the policy.
 
     ``battery`` selects the on-battery timeouts. With ``lock_command`` the
@@ -178,12 +179,18 @@ def idle_arguments(policy: dict, *, wlopm: str | None, suspend_command: str,
     if screen_off:
         off = screen_power_command("--off", wlopm=wlopm, wlr_randr=wlr_randr)
         if off:
-            args += ["timeout", str(screen_off), off, "resume",
-                     screen_power_command("--on", wlopm=wlopm, wlr_randr=wlr_randr)]
+            on = screen_power_command("--on", wlopm=wlopm, wlr_randr=wlr_randr)
+            if restore_command:
+                # Re-applying the saved preset after wlr-randr --on / wlopm --on
+                # prevents compositors from falling back to default scale/mode.
+                on = shlex.join(["sh", "-c", f"{on}; {restore_command}"])
+            args += ["timeout", str(screen_off), off, "resume", on]
         else:
             notices.append("Screen-off timeout is unavailable: wlopm is not installed.")
     if suspend_idle:
         args += ["timeout", str(suspend_idle), suspend_command]
+    if restore_command:
+        args += ["after-resume", restore_command]
     return args, notices
 
 

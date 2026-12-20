@@ -1558,7 +1558,12 @@ def shell(
                     suspend_command=shlex.join(
                         [sys.executable, str(project_root() / "launcher.py"),
                          "de", "power", "--action", "suspend"]),
-                    lock_command=lock_command, battery=energy_policy.on_battery())
+                    lock_command=lock_command, battery=energy_policy.on_battery(),
+                    restore_command=shlex.join([
+                        sys.executable,
+                        str(project_root() / "ricebowl" / "de" / "display_restore.py"),
+                        "--apply", "--delay", "1",
+                    ]))
                 energy_notices += more
                 idle_process = spawn(
                     [idle, "-w",
@@ -1942,6 +1947,11 @@ def shell(
                                 resume_refresh_at = now + 1.5
                             if resume_refresh_at is not None and now >= resume_refresh_at:
                                 resume_refresh_at = None
+                                try:
+                                    from . import display_restore
+                                    display_restore.apply_at_login(env)
+                                except Exception:  # noqa: BLE001 - best-effort wake restore
+                                    pass
                                 if mode == "waybar" or live_controller.fallback:
                                     try:
                                         last_output_config = _refresh_changed_outputs(

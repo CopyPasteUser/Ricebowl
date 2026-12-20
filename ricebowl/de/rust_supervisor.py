@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -145,6 +146,11 @@ def _idle_guard_spec(which: Callable[[str], str | None], env: Mapping[str, str])
         suspend_command=f"{sys.executable} {session.project_root() / 'launcher.py'} de power --action suspend",
         lock_command=lock_cmd,
         battery=energy_policy.on_battery(),
+        restore_command=shlex.join([
+            sys.executable,
+            str(session.project_root() / "ricebowl" / "de" / "display_restore.py"),
+            "--apply", "--delay", "1",
+        ]),
     )
     energy_notices += more
     spec = {

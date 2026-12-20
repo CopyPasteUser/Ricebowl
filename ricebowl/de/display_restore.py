@@ -252,6 +252,21 @@ def run_worker(change: guard.DisplayChange) -> int:
 
 
 def main(args: list[str]) -> int:
+    if args and args[0] == "--apply":
+        delay = 0.0
+        if len(args) == 3 and args[1] == "--delay":
+            try:
+                delay = float(args[2])
+            except ValueError:
+                return 2
+            if not 0.0 <= delay <= 5.0:
+                return 2
+        elif len(args) != 1:
+            return 2
+        if delay > 0.0:
+            time.sleep(delay)
+        apply_at_login()
+        return 0
     if len(args) != 3 or args[0] != "--worker" or not wayland_displays._in_session():
         return 2
     try:

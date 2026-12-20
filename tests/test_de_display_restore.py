@@ -288,6 +288,39 @@ class DisplayRestoreTests(unittest.TestCase):
             self.assertEqual(main(["de", "display-confirm"]), 1)
             self.assertEqual(main(["de", "settings", "--display-token", "a" * 32]), 1)
 
+    def test_apply_cli_calls_apply_at_login_and_validates_delay(self):
+        with mock.patch.object(display_restore, "apply_at_login") as apply_fn, \
+             mock.patch.object(display_restore.time, "sleep") as sleep_fn:
+            self.assertEqual(display_restore.main(["--apply"]), 0)
+            apply_fn.assert_called_once()
+            sleep_fn.assert_not_called()
+            apply_fn.reset_mock()
+            self.assertEqual(display_restore.main(["--apply", "--delay", "0.5"]), 0)
+            sleep_fn.assert_called_once_with(0.5)
+            apply_fn.assert_called_once()
+            for bad in (["--apply", "--delay", "-1"], ["--apply", "--delay", "10"],
+                        ["--apply", "--delay", "abc"], ["--apply", "--extra"]):
+                with self.subTest(bad=bad):
+                    self.assertEqual(display_restore.main(bad), 2)
+
+    def test_energy_policy_chains_restore_on_screen_on_and_after_resume(self):
+        from ricebowl.de import energy_policy
+        policy = {"lock_s": 0, "screen_off_s": 300, "suspend_idle_s": 0,
+                  "battery_screen_off_s": 300, "battery_suspend_idle_s": 0}
+        restore_cmd = "python3 display_restore.py --apply --delay 1"
+        args_plain, _ = energy_policy.idle_arguments(
+            policy, wlopm=None, wlr_randr="/usr/bin/wlr-randr", suspend_command="true"
+        )
+        self.assertNotIn("after-resume", args_plain)
+        args_restore, _ = energy_policy.idle_arguments(
+            policy, wlopm=None, wlr_randr="/usr/bin/wlr-randr", suspend_command="true",
+            restore_command=restore_cmd,
+        )
+        resume_idx = args_restore.index("resume")
+        self.assertIn(restore_cmd, args_restore[resume_idx + 1])
+        after_idx = args_restore.index("after-resume")
+        self.assertEqual(args_restore[after_idx + 1], restore_cmd)
+
 
 if __name__ == "__main__":
     unittest.main()
