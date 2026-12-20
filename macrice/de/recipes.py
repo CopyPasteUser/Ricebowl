@@ -37,7 +37,7 @@ MAX_LAYOUT_DEPTH = 3
 MAX_LAYOUT_ROOTS = 8
 MAX_LAYOUT_CHILDREN = 6
 MAX_DESKTOP_ICONS = 8
-MAX_DESKTOP_WIDGETS = 4
+MAX_DESKTOP_WIDGETS = 6
 # Look of the rich desktop widgets (clock, calendar, vitals, media, weather).
 DESKTOP_WIDGET_STYLES = ("meridian", "luna", "cobalt")
 MAX_COMPONENT_DEFINITIONS = 8
@@ -339,6 +339,8 @@ class DesktopComposition:
     window_region: WindowRegion
     compact_hide_widgets: tuple[str, ...]
     widget_style: str = "meridian"
+    # Widgets that start switched off; Settings turns them on (desktop-widgets.json "enabled").
+    default_off_widgets: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -646,11 +648,17 @@ def _parse_composition(raw: Any, *, components: dict[str, ComponentDefinition] |
             raise RecipeError("Unknown or unsupported desktop widget style")
         style = raw["widget_style"]
         raw = {key: value for key, value in raw.items() if key != "widget_style"}
+    default_off = ()
+    if type(raw) is dict and "default_off_widgets" in raw:
+        if schema_version < 9 or type(raw["default_off_widgets"]) is not list:
+            raise RecipeError("Unsupported default-off widget list")
+        default_off = tuple(raw["default_off_widgets"])
+        raw = {key: value for key, value in raw.items() if key != "default_off_widgets"}
     data = _strict_keys(raw, {"widgets", "window_region", "compact_hide_widgets"},
                         "Desktop composition")
     raw_widgets = data["widgets"]
     if not isinstance(raw_widgets, list) or len(raw_widgets) > MAX_DESKTOP_WIDGETS:
-        raise RecipeError("Desktop composition supports at most four widgets")
+        raise RecipeError("Desktop composition supports at most six widgets")
     widgets: list[DesktopWidget] = []
     for item in raw_widgets:
         component = type(item) is dict and item.get("kind") == "component"
@@ -690,7 +698,11 @@ def _parse_composition(raw: Any, *, components: dict[str, ComponentDefinition] |
             any(type(item) is not str or item not in ids for item in hidden) or
             len(set(hidden)) != len(hidden)):
         raise RecipeError("Compact widget IDs must be unique members of the layout")
-    return DesktopComposition(tuple(widgets), WindowRegion(**region), tuple(hidden), style)
+    if (len(default_off) > MAX_DESKTOP_WIDGETS or len(set(default_off)) != len(default_off) or
+            any(type(item) is not str or item not in ids for item in default_off)):
+        raise RecipeError("Default-off widget IDs must be unique members of the layout")
+    return DesktopComposition(tuple(widgets), WindowRegion(**region), tuple(hidden), style,
+                              default_off)
 
 
 def _safe_label(value: Any, limit: int = 24) -> bool:

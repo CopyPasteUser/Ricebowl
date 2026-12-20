@@ -283,7 +283,8 @@
       {"id": "time-tile", "kind": "digital-clock", "x": 1696, "y": 24},
       {"id": "date-tile", "kind": "calendar", "x": 1696, "y": 128},
       {"id": "vitals-tile", "kind": "vitals", "x": 1696, "y": 320},
-      {"id": "media-tile", "kind": "media", "x": 1636, "y": 424}
+      {"id": "media-tile", "kind": "media", "x": 1636, "y": 424},
+      {"id": "weather-tile", "kind": "weather", "x": 1696, "y": 528}
     ],
     "window_region": {
       "x": 6,
@@ -291,7 +292,8 @@
       "width": 74,
       "height": 84
     },
-    "compact_hide_widgets": ["vitals-tile", "media-tile"]
+    "compact_hide_widgets": ["vitals-tile", "media-tile", "weather-tile"],
+    "default_off_widgets": ["weather-tile"]
   },
   "artwork": {
     "font": "builtin-meridian-ui",

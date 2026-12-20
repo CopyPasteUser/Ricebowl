@@ -91,3 +91,27 @@ def test_recipe_widgets_lists_meridian_media_widget():
         widgets = dict(prefs.recipe_widgets("meridian"))
     assert widgets.get("music") == "media"
     assert widgets.get("clock") == "analog-clock"
+
+
+def test_every_shipped_rice_declares_weather_and_media_and_weather_starts_off():
+    from macrice.de import recipes
+    for look, token in (("meridian", "meridian"), ("win10", "win10"),
+                        ("luna", "xp-luna-columns")):
+        with mock.patch.object(recipes, "selected_recipe", return_value=token):
+            kinds = [kind for _id, kind in prefs.recipe_widgets(look)]
+            off = prefs.recipe_default_off(look)
+        assert "weather" in kinds and "media" in kinds
+        weather = {i for i, k in prefs.recipe_widgets_for(token) if k == "weather"}
+        assert weather and weather <= off
+
+
+def test_set_choices_stores_enabled_and_disabled_with_one_notify(tmp_path, no_notify):
+    e = env(tmp_path)
+    prefs.set_choices(e, "win10", ["vitals-tile"], ["weather-tile", 3])
+    assert prefs.load_disabled(e, "win10") == ["vitals-tile"]
+    assert prefs.load_enabled(e, "win10") == ["weather-tile"]
+    assert no_notify.call_count == 1
+    prefs.set_choices(e, "win10", [], [])
+    assert prefs.load_enabled(e, "win10") == [] == prefs.load_disabled(e, "win10")
+    with pytest.raises(ValueError):
+        prefs.set_choices(e, "bogus", [], [])

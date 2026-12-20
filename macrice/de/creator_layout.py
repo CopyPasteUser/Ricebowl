@@ -170,7 +170,7 @@ def add_layer(manifest: dict[str, Any], kind: str, *,
         raise LayoutError("No free desktop shortcut position")
     widgets = result["composition"]["widgets"]
     if len(widgets) >= recipes.MAX_DESKTOP_WIDGETS:
-        raise LayoutError("This rice already has four desktop widgets")
+        raise LayoutError("This rice already has the maximum number of desktop widgets")
     if kind.startswith("component:"):
         ref = kind.partition(":")[2]
         definitions = {item["id"]: item for item in result.get("components", [])}

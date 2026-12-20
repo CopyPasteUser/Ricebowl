@@ -108,6 +108,55 @@ def set_disabled(env: dict | None, look: str, ids, notify: bool = True) -> None:
         notify_shell()
 
 
+def load_enabled(env: dict | None, look: str) -> list[str]:
+    """Default-off widgets the owner switched on for ``look``."""
+    raw = _read(env).get(look, {}).get("enabled")
+    if not isinstance(raw, list):
+        return []
+    return [i for i in raw if isinstance(i, str) and 2 <= len(i) <= 24][:MAX_DISABLED]
+
+
+def set_choices(env: dict | None, look: str, disabled, enabled, notify: bool = True) -> None:
+    """Store one coherent on/off choice: ``disabled`` (default-on widgets switched off) and
+    ``enabled`` (default-off widgets switched on) in a single write and a single notify."""
+    _check(look)
+    looks = _read(env)
+    entry = looks.setdefault(look, {})
+    for key, ids in (("disabled", disabled), ("enabled", enabled)):
+        clean = sorted({i for i in ids if isinstance(i, str) and 2 <= len(i) <= 24})[:MAX_DISABLED]
+        if clean:
+            entry[key] = clean
+        else:
+            entry.pop(key, None)
+    _write(env, looks)
+    if notify:
+        notify_shell()
+
+
+def _recipe(look: str):
+    from . import recipes
+    try:
+        token = recipes.selected_recipe()
+        if token is None and look in recipes.SHIPPED_PRESETS:
+            token = look
+        return recipes.load(token) if token else None
+    except Exception:  # noqa: BLE001 - settings must open even with a broken recipe
+        return None
+
+
+def recipe_default_off(look: str) -> set[str]:
+    """Ids of the widgets the look's recipe ships switched off."""
+    composition = getattr(_recipe(look), "composition", None)
+    return set(composition.default_off_widgets) if composition is not None else set()
+
+
+def recipe_widgets_for(token: str) -> list[tuple[str, str]]:
+    """``(id, kind)`` of a shipped/selected recipe's widgets, by token."""
+    from . import recipes
+    composition = getattr(recipes.load(token), "composition", None)
+    return [(w.widget_id, w.kind) for w in composition.widgets] if composition else []
+
+
 def recipe_widgets(look: str) -> list[tuple[str, str]]:
     """``(id, kind)`` of the widgets the look's recipe declares (may be empty)."""
     from . import recipes

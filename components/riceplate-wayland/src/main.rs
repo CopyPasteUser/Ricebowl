@@ -647,6 +647,15 @@ fn trim_glibc_heap() {
 #[cfg(not(target_env = "gnu"))]
 fn trim_glibc_heap() {}
 
+/// True when the owner (or the recipe default) has this widget switched off.
+fn widget_is_off(recipe: &recipe::PanelStyle, index: usize, off: &[String]) -> bool {
+    recipe
+        .composition
+        .as_ref()
+        .and_then(|c| c.widgets.get(index))
+        .is_some_and(|widget| off.contains(&widget.id))
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // Explicit test entrypoint for CI and packagers; no Wayland connection.
@@ -10959,8 +10968,21 @@ impl RicePlate {
                     layer.surface.commit();
                 }
             } else {
+                // `placed = None` forces a re-place below, but a widget the owner
+                // just switched off also plans `None`, which would then look
+                // unchanged and stay on screen: park those here, right now.
+                let off = self
+                    .recipe
+                    .composition
+                    .as_ref()
+                    .map(|c| c.disabled_widgets.clone())
+                    .unwrap_or_default();
                 for layer in &mut self.widget_layers {
                     layer.placed = None;
+                    if widget_is_off(&self.recipe, layer.recipe_index, &off) {
+                        layer.surface.set_margin(-10_000, 0, 0, -10_000);
+                        layer.surface.commit();
+                    }
                 }
                 self.reflow_icons();
             }
@@ -18538,31 +18560,33 @@ impl RicePlate {
             let Some(composition) = self.recipe.composition.as_ref() else {
                 break;
             };
-            let name = output
-                .and_then(|o| self.outputs.info(o))
-                .and_then(|info| info.name);
-            let mut local_icons = self.recipe.desktop_icons.clone();
-            if let Some(positions) = name
-                .as_deref()
-                .and_then(|name| self.icon_outputs.for_output(name, local_icons.len()))
-            {
-                for (icon, position) in local_icons.iter_mut().zip(positions) {
-                    (icon.x, icon.y) = (position.x, position.y);
-                }
-            }
-            let visible: Vec<_> = (0..local_icons.len())
-                .map(|icon| {
-                    self.icon_outputs.visible_on(
-                        icon,
-                        name.as_deref(),
-                        layer.bound_output.is_none(),
-                        &connected,
-                    )
-                })
-                .collect();
-            let placement = desktop_layout::compose_visible(
-                &local_icons,
-                &visible,
+            // Reserve the icons that are really drawn on this output, not the
+            // positions the recipe-only composer would give them (grid
+            // desktops arrange the shortcuts themselves).
+            let bound = layer.bound_output.as_ref();
+            let right_desktop = self.recipe.has(Feature::MeridianDesktop);
+            let drawn = self
+                .icon_layers
+                .iter()
+                .filter(|icon| icon.bound_output.as_ref() == bound)
+                .filter_map(|icon| icon.placed)
+                .chain(
+                    self.file_layers
+                        .iter()
+                        .filter(|file| file.bound_output.as_ref() == bound)
+                        .filter_map(|file| file.placed),
+                )
+                // Meridian anchors its icons to the right edge: `x` is the
+                // inset from that edge.
+                .map(|(x, y)| {
+                    if right_desktop {
+                        (width.saturating_sub(x + recipe::ICON_WIDTH), y)
+                    } else {
+                        (x, y)
+                    }
+                });
+            let placement = desktop_layout::place_widgets(
+                drawn,
                 composition,
                 width,
                 height,
@@ -18572,8 +18596,7 @@ impl RicePlate {
                     .compact
                     .as_ref()
                     .map_or(720, |(threshold, _)| *threshold),
-            )
-            .1[layer.recipe_index]
+            )[layer.recipe_index]
                 .filter(|_| !self.widgets_hidden);
             let restored = {
                 let layer = &mut self.widget_layers[index];
@@ -18621,7 +18644,15 @@ impl RicePlate {
                 .map(|layer| (layer.recipe_index, layer.placed))
                 .collect();
             let files: Vec<_> = self.file_layers.iter().map(|layer| layer.placed).collect();
-            trace_desktop(format_args!("layout icons={icons:?} files={files:?}"));
+            let widgets: Vec<_> = self
+                .widget_layers
+                .iter()
+                .filter(|layer| layer.bound_output.is_none())
+                .map(|layer| (layer.recipe_index, layer.placed))
+                .collect();
+            trace_desktop(format_args!(
+                "layout icons={icons:?} files={files:?} widgets={widgets:?}"
+            ));
         }
     }
 
@@ -33628,6 +33659,31 @@ smithay_client_toolkit::delegate_dispatch2!(RicePlate);
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn switched_off_widgets_are_recognised_by_recipe_slot() {
+        use crate::recipe;
+        let style = recipe::load("win10").unwrap();
+        let weather = style
+            .composition
+            .as_ref()
+            .unwrap()
+            .widgets
+            .iter()
+            .position(|w| w.kind == recipe::DesktopWidgetKind::Weather)
+            .unwrap();
+        assert!(super::widget_is_off(
+            &style,
+            weather,
+            &["weather-tile".into()]
+        ));
+        assert!(!super::widget_is_off(
+            &style,
+            weather,
+            &["date-tile".into()]
+        ));
+        assert!(!super::widget_is_off(&style, 99, &["weather-tile".into()]));
+    }
+
     #[test]
     fn hidpi_protocols_enabled_for_luna_and_meridian() {
         assert!(!hidpi_protocols_enabled(false, false));

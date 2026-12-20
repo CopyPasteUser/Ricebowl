@@ -455,7 +455,7 @@ EDITABLE_PATHS = frozenset((
     "/menu/title", "/menu/groups", "/menu/presentation", "/desktop/wallpaper",
     "/desktop/icons",
     "/composition/widgets", "/composition/window_region", "/composition/compact_hide_widgets",
-    "/composition/widget_style",
+    "/composition/widget_style", "/composition/default_off_widgets",
     "/components",
     "/artwork/font", "/artwork/icons",
     "/artwork/icons/applications", "/artwork/icons/terminal", "/artwork/icons/lock",

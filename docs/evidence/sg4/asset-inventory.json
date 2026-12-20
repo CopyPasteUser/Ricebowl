@@ -24442,8 +24442,8 @@
   },
   {
    "path": "examples/wayland/meridian.json",
-   "sha256": "3b86a8069be5d2e375dc936e8de11638263fb6e689070697d557577a4c2198bb",
-   "size": 6390,
+   "sha256": "014e145f3338f7185345ad7d95850be2c1abf25a9d97d4179dd0f206bc78c9d8",
+   "size": 6493,
    "category": "recipe-pack",
    "rices": [
     "meridian"
@@ -24532,8 +24532,8 @@
   },
   {
    "path": "examples/wayland/win10.json",
-   "sha256": "7b3b4d111e77fc7cab9bba067bc9171e0751b9bd9db3c037de33df43fb7a6584",
-   "size": 6221,
+   "sha256": "16f9e95227650e2582b5f7824005ca965650abb89a24727470789d8dcd720dbd",
+   "size": 6352,
    "category": "recipe-pack",
    "rices": [
     "windows10"
@@ -24550,8 +24550,8 @@
   },
   {
    "path": "examples/wayland/xp-luna-columns.json",
-   "sha256": "c4b78f6feccc02c9d01f63d30a4705674b4f9adc881bec47c0d6c67b3cdfe702",
-   "size": 5979,
+   "sha256": "e4b1acea72ef81542e9d6bed2b2be3878c9190582a22e0d580d9205586005d67",
+   "size": 6216,
    "category": "recipe-pack",
    "rices": [
     "winxp"
