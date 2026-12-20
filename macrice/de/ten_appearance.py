@@ -219,6 +219,13 @@ def refresh(prefs: Mapping[str, Any], env: Mapping[str, str]) -> bool:
     except OSError as error:
         meridian_appearance._warn(f"program colours unchanged: {error}")
         return False
+    dark = bool(prefs.get("dark_mode", True))
+    meridian_appearance.refresh_session_scheme(dark, env)
+    try:
+        from . import recipes, riceprofile
+        riceprofile.refresh_current(recipes.load("win10"))
+    except Exception:  # noqa: BLE001 - appearance saving must never fail because of this
+        pass
     return True
 
 

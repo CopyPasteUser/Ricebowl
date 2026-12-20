@@ -339,6 +339,82 @@ def _write_dconf(config: Path, *, dark: bool, theme_name: str | None,
     return profile
 
 
+def refresh_session_scheme(
+    dark: bool,
+    env: Mapping[str, str],
+    *,
+    which: Callable[[str], str | None] = shutil.which,
+    run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+) -> bool:
+    """Update existing session-private GTK ``settings.ini`` and dconf ``color-scheme``.
+
+    Never touches the user's global ``~/.config/dconf/user``. Returns ``True``
+    if at least one session file was updated.
+    """
+    raw = env.get("RICEBOWL_DE_SESSION_CONFIG")
+    if not raw:
+        return False
+    config = Path(raw)
+    if not config.is_dir():
+        return False
+    updated = False
+    prefer_val = "1" if dark else "0"
+    for dir_name in ("meridian-gtk", "ten-gtk"):
+        for sub in ("gtk-3.0", "gtk-4.0"):
+            ini = config / dir_name / sub / "settings.ini"
+            if not ini.is_file() or ini.is_symlink():
+                continue
+            try:
+                old = ini.read_text(encoding="utf-8")
+                new = re.sub(
+                    r"^gtk-application-prefer-dark-theme=[01]$",
+                    f"gtk-application-prefer-dark-theme={prefer_val}",
+                    old,
+                    flags=re.MULTILINE,
+                )
+                if new != old:
+                    _write(ini, new)
+                    updated = True
+            except OSError as error:
+                _warn(f"session GTK settings unchanged: {error}")
+
+    directory = config / "meridian-dconf"
+    source = directory / "ricebowl-meridian.d"
+    conf = source / "00-ricebowl-meridian"
+    database = directory / "ricebowl-meridian"
+    dconf = which("dconf")
+    if conf.is_file() and not conf.is_symlink() and dconf:
+        scheme = "'prefer-dark'" if dark else "'prefer-light'"
+        try:
+            old = conf.read_text(encoding="utf-8")
+            new = re.sub(
+                r"^color-scheme='prefer-(?:dark|light)'$",
+                f"color-scheme={scheme}",
+                old,
+                flags=re.MULTILINE,
+            )
+            if new != old:
+                _write(conf, new)
+                temporary = directory / ".ricebowl-meridian.tmp"
+                temporary.unlink(missing_ok=True)
+                run(
+                    [dconf, "compile", str(temporary), str(source)],
+                    check=True,
+                    timeout=10,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                    env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                )
+                if temporary.is_file() and not temporary.is_symlink():
+                    os.chmod(temporary, 0o600)
+                    os.replace(temporary, database)
+                    updated = True
+        except (OSError, subprocess.SubprocessError) as error:
+            _warn(f"session dconf color-scheme unchanged: {error}")
+    return updated
+
+
 def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             dark: bool | None = None,
             which: Callable[[str], str | None] = shutil.which,

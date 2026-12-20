@@ -650,6 +650,15 @@ def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | Non
         body["auto_from"], body["auto_to"] = start, end
     _write_private_json(cfg / "meridian-appearance.json", body)
     _refresh_ricefield()
+    try:
+        from . import meridian_appearance, recipes
+        run_env = os.environ if env is None else env
+        dark = mode == "dark" if mode in ("dark", "light") else meridian_appearance.prefers_dark(
+            recipes.load("meridian"), run_env
+        )
+        meridian_appearance.refresh_session_scheme(dark, run_env)
+    except Exception:  # noqa: BLE001 - appearance saving must never fail because of this
+        pass
 
 
 def _refresh_ricefield() -> None:
