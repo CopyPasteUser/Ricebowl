@@ -406,6 +406,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         LockRecipe::Win10 => rice_style("win10"),
         LockRecipe::XpLuna => rice_style(crate::recipe::LEGACY_LUNA_RECIPE_ID),
         LockRecipe::Meridian => rice_style("meridian"),
+        LockRecipe::Phantom => rice_style("phantom"),
         _ => crate::recipe::load("classic").expect("builtin classic"),
     };
 

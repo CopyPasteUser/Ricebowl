@@ -2377,11 +2377,15 @@ pub fn load(name_or_path: &str) -> Result<PanelStyle, Box<dyn Error>> {
             include_str!("../../../examples/wayland/win10.json").into(),
             Some("win10"),
         ),
+        "phantom" => (
+            include_str!("../../../examples/wayland/phantom.json").into(),
+            Some("phantom"),
+        ),
         path => {
             let path = Path::new(path);
             if !path.is_absolute() {
                 return Err(
-                    "Choose classic, chrome, xp-luna-columns, meridian, win10 or an absolute private JSON path"
+                    "Choose classic, chrome, xp-luna-columns, meridian, win10, phantom or an absolute private JSON path"
                         .into(),
                 );
             }
@@ -4041,5 +4045,14 @@ mod tests {
             accent_btn >= 4.5,
             "white on meridian accent contrast {accent_btn:.2} < 4.5"
         );
+    }
+
+    #[test]
+    fn phantom_recipe_loads_with_comic_widgets() {
+        let style = load("phantom").expect("phantom recipe");
+        assert_eq!(style.id, "phantom");
+        let composition = style.composition.as_ref().expect("phantom composition");
+        assert_eq!(composition.widget_style, WidgetStyle::Comic);
+        assert!(!composition.widgets.is_empty());
     }
 }
