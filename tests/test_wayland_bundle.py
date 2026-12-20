@@ -430,8 +430,9 @@ class WaylandBundleTests(unittest.TestCase):
         self.assertIn("app=/usr/bin/ricebowl-wayland-app", contents)
         self.assertIn('PATH="/usr/lib/ricebowl-wayland/bin:', contents)
         self.assertIn('app="$HOME/.local/bin/ricebowl"', contents)
-        self.assertIn('exec "$app" de start --panel native', contents)
-        self.assertIn('exec "$app" de start', contents)
+        # Safe Mode intentionally runs without exec so non-zero exits enter run_rescue.
+        self.assertIn('"$app" de start --panel native', contents)
+        self.assertIn('"$app" de start', contents)
         self.assertNotIn("xfce4-panel", contents)
 
     def test_installed_package_smoke_is_isolated_and_gated_in_ci(self):

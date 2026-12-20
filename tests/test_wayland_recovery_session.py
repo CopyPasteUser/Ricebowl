@@ -69,20 +69,36 @@ def test_rescue_mode_generates_valid_xml_and_autostart(tmp_path):
 def test_auto_fallback_on_session_crash(tmp_path):
     bin_dir = tmp_path / "bin"
     out_dir = tmp_path / "captured"
+    home_dir = tmp_path / "home"
+    fallback_dir = home_dir / ".local" / "bin"
     bin_dir.mkdir()
     out_dir.mkdir()
+    fallback_dir.mkdir(parents=True)
     _make_fake_labwc(bin_dir, out_dir)
-    failing_app = bin_dir / "fake-app"
+    failing_app = fallback_dir / "ricebowl"
     failing_app.write_text("#!/bin/sh\necho 'simulated crash' >&2\nexit 1\n", encoding="utf-8")
     failing_app.chmod(0o755)
 
+    test_session = tmp_path / "ricebowl-wayland-session"
+    session_text = SESSION.read_text(encoding="utf-8")
+    assert "app=/usr/bin/ricebowl-wayland-app" in session_text
+    test_session.write_text(
+        session_text.replace(
+            "app=/usr/bin/ricebowl-wayland-app",
+            "app=/nonexistent/ricebowl-wayland-app",
+            1,
+        ),
+        encoding="utf-8",
+    )
+    test_session.chmod(0o755)
+
     env = {
         **os.environ,
+        "HOME": str(home_dir),
         "PATH": f"{bin_dir}:/usr/bin:/bin",
         "XDG_RUNTIME_DIR": str(tmp_path),
-        "RICEBOWL_WAYLAND_APP": str(failing_app),
     }
-    res = subprocess.run([str(SESSION)], env=env, capture_output=True, text=True)
+    res = subprocess.run([str(test_session)], env=env, capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
     assert (out_dir / "rc.xml").is_file(), "rescue labwc should have been launched"
     errlog = tmp_path / "ricebowl-session-error.log"

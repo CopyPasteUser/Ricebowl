@@ -159,7 +159,7 @@ if [ "$mode" = "rescue" ]; then
     exit $?
 fi
 
-app="${RICEBOWL_WAYLAND_APP:-/usr/bin/ricebowl-wayland-app}"
+app=/usr/bin/ricebowl-wayland-app
 if [ -x "$app" ]; then
     PATH="/usr/lib/ricebowl-wayland/bin:${PATH:-/usr/bin:/bin}"
     export PATH
