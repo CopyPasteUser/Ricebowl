@@ -935,6 +935,17 @@ fn sleep_interruptible(stop: &AtomicBool, total_ms: u64) {
     }
 }
 
+fn fprintd_verify_path() -> Option<&'static Path> {
+    [
+        "/usr/bin/fprintd-verify",
+        "/usr/local/bin/fprintd-verify",
+        "/bin/fprintd-verify",
+    ]
+    .into_iter()
+    .map(Path::new)
+    .find(|path| path.is_file())
+}
+
 fn spawn_fprint_worker(
     username: String,
     stop: Arc<AtomicBool>,
@@ -942,9 +953,10 @@ fn spawn_fprint_worker(
     tx: mpsc::Sender<AuthMsg>,
     wake_fd: RawFd,
 ) {
-    if !Path::new("/usr/bin/fprintd-verify").is_file()
-        || env::var("RICEBOWL_LOCK_NO_FPRINT").as_deref() == Ok("1")
-    {
+    let Some(verify_bin) = fprintd_verify_path() else {
+        return;
+    };
+    if env::var("RICEBOWL_LOCK_NO_FPRINT").as_deref() == Ok("1") {
         return;
     }
     thread::spawn(move || {
@@ -954,7 +966,7 @@ fn spawn_fprint_worker(
             wake_pipe(wake_fd);
         };
         while !stop.load(Ordering::Relaxed) {
-            let child = Command::new("/usr/bin/fprintd-verify")
+            let child = Command::new(verify_bin)
                 .arg(&username)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())

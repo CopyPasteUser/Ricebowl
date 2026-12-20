@@ -38,20 +38,28 @@ pub(crate) enum ScriptGroup {
 }
 
 /// Ordered, trusted candidates. The index is the cache slot.
-pub(crate) const CANDIDATES: [&str; 5] = [
+pub(crate) const CANDIDATES: [&str; 12] = [
     "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
     "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
     "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    // Arch Linux and Fedora standard system font paths:
+    "/usr/share/fonts/noto/NotoSansDevanagari-Regular.ttf",
+    "/usr/share/fonts/google-noto/NotoSansDevanagari-Regular.ttf",
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+    "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
 ];
 
 fn slots(group: ScriptGroup) -> &'static [u8] {
     match group {
-        ScriptGroup::Devanagari => &[0, 1],
+        ScriptGroup::Devanagari => &[0, 1, 5, 6],
         // Han/Kana and Hangul share the CJK collections (face 0).
-        ScriptGroup::Cjk | ScriptGroup::Hangul => &[2, 3],
-        ScriptGroup::ArabicHebrew => &[4],
+        ScriptGroup::Cjk | ScriptGroup::Hangul => &[2, 3, 7, 8],
+        ScriptGroup::ArabicHebrew => &[4, 9, 10, 11],
     }
 }
 

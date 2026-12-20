@@ -1,0 +1,68 @@
+{
+  "format_version": 1,
+  "apps": [
+    {
+      "id": "ricefield",
+      "name": "RiceField",
+      "role": "File manager",
+      "repo": "https://github.com/CopyPasteUser/Ricefield.git",
+      "binary": "ricefield",
+      "desktop_id": "ricefield.desktop",
+      "default_role": "files"
+    },
+    {
+      "id": "taskotto",
+      "name": "Taskotto",
+      "role": "Task manager",
+      "repo": "https://github.com/CopyPasteUser/Taskotto.git",
+      "binary": "taskotto",
+      "desktop_id": "io.github.copypasteuser.taskotto.desktop",
+      "default_role": null
+    },
+    {
+      "id": "ricepaper",
+      "name": "Ricepaper",
+      "role": "Text editor",
+      "repo": "https://github.com/CopyPasteUser/Ricepaper.git",
+      "binary": "ricepaper",
+      "desktop_id": "ricepaper.desktop",
+      "default_role": "editor"
+    },
+    {
+      "id": "riceview",
+      "name": "RiceView",
+      "role": "Image viewer",
+      "repo": "https://github.com/CopyPasteUser/Riceview.git",
+      "binary": "riceview",
+      "desktop_id": "riceview.desktop",
+      "default_role": "image"
+    },
+    {
+      "id": "ricecalc",
+      "name": "RiceCalc",
+      "role": "Calculator",
+      "repo": "https://github.com/CopyPasteUser/Ricecalc.git",
+      "binary": "ricecalc",
+      "desktop_id": "ricecalc.desktop",
+      "default_role": null
+    },
+    {
+      "id": "ricebale",
+      "name": "RiceBale",
+      "role": "Archive manager",
+      "repo": "https://github.com/CopyPasteUser/Ricebale.git",
+      "binary": "ricebale",
+      "desktop_id": "ricebale.desktop",
+      "default_role": "archive"
+    },
+    {
+      "id": "ricesack",
+      "name": "RiceSack",
+      "role": "Disk usage analyzer",
+      "repo": "https://github.com/CopyPasteUser/Ricesack.git",
+      "binary": "ricesack",
+      "desktop_id": "ricesack.desktop",
+      "default_role": null
+    }
+  ]
+}
