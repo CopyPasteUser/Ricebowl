@@ -594,9 +594,9 @@ def plan_and_handover(
     if not nested:
         wallpaper_prefs.adopt(recipe.recipe_id)
     wp, wp_mode = wallpaper_prefs.for_recipe(recipe, env)
+    from . import rice_sounds
     if recipe.recipe_id and rice_sounds.look_from_token(recipe.recipe_id) is not None:
-        from . import rice_sounds as _rs
-        _rs.play("login", recipe.recipe_id, wait_audio=True)
+        rice_sounds.play("login", recipe.recipe_id, wait_audio=True)
     wp_spec = None
     wp_argv = wallpaper_command(which, wp, wp_mode, env) if wp.is_file() else None
     if wp_argv:
