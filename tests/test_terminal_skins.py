@@ -139,7 +139,7 @@ def test_plan_skinned_and_off(tmp_path):
     assert ["--working-directory", "/tmp"] == argv[5:7]
     assert argv[3:5] == ["--title", ts.window_title("win10")]
     assert argv[-3:] == ["--rcfile", str(d / "bashrc-win10"), "-i"]
-    assert extra == {"RICEBOWL_TERMINAL_LOOK": "win10"}
+    assert extra == {"RICEBOWL_TERMINAL_LOOK": "win10", "RICEBOWL_TERMINAL_NAME": "foot"}
     ts.set_enabled(False, env)
     assert ts.plan("/tmp", "win10", env, which, set()) == (["foot", "--working-directory", "/tmp"], {})
     assert ts.plan(None, "win10", env, which, set()) == (["foot"], {})
@@ -187,3 +187,36 @@ class BannerTests(unittest.TestCase):
         self.assertIn("All rights reserved", t.banner_snippet("win10", "en"))
         self.assertIn("Alle Rechte vorbehalten", t.banner_snippet("win10", "de"))
         self.assertIn("All rights reserved", t.banner_snippet("win10", "fr"))
+
+
+@pytest.mark.parametrize("look", ts.LOOKS)
+def test_kitty_and_alacritty_configs_have_full_palette(look):
+    kitty = ts.kitty_conf(look, {"dejavu sans mono"})
+    assert f"background #{ts.SKINS[look]['bg']}" in kitty
+    assert f"foreground #{ts.SKINS[look]['fg']}" in kitty
+    for i in range(16):
+        assert f"color{i} #" in kitty
+    alac = ts.alacritty_toml(look, {"dejavu sans mono"})
+    assert f'background = "#{ts.SKINS[look]["bg"]}"' in alac
+    assert "[colors.normal]" in alac and "[colors.bright]" in alac
+    if "alpha" in ts.SKINS[look]:
+        assert f"background_opacity {ts.SKINS[look]['alpha']}" in kitty
+        assert f"opacity = {ts.SKINS[look]['alpha']}" in alac
+
+
+def test_choose_terminal_and_plan_for_kitty_and_alacritty(tmp_path):
+    only_kitty = lambda name: "/usr/bin/kitty" if name == "kitty" else None
+    env = env_for(tmp_path)
+    argv, extra = ts.plan("/tmp", "meridian", env, only_kitty, set())
+    assert argv[0] == "kitty" and "--config" in argv and "--directory" in argv
+    assert extra["RICEBOWL_TERMINAL_NAME"] == "kitty"
+    assert (tmp_path / "cfg/ricebowl/terminal/meridian.kitty.conf").exists()
+
+    only_alac = lambda name: "/usr/bin/alacritty" if name == "alacritty" else None
+    argv2, extra2 = ts.plan("/tmp", "win10", env, only_alac, set())
+    assert argv2[0] == "alacritty" and "--config-file" in argv2 and "-e" in argv2
+    assert extra2["RICEBOWL_TERMINAL_NAME"] == "alacritty"
+    assert (tmp_path / "cfg/ricebowl/terminal/win10.alacritty.toml").exists()
+
+    both = lambda name: f"/usr/bin/{name}" if name in ("foot", "kitty") else None
+    assert ts.choose_terminal(env_for(tmp_path, RICEBOWL_TERMINAL="kitty"), both) == "kitty"
