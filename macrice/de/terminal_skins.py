@@ -314,11 +314,18 @@ def banner_snippet(look: str, lang: str | None = None) -> str:
 
 def _greeting_snippet(look: str) -> str:
     return (
-        f'if [ -z "$RICEBOWL_NO_FETCH" ] && command -v ricebowl >/dev/null 2>&1; then\n'
-        f'  ricebowl de fetch --look {look}\n'
-        f'else\n'
+        '__rb_fetch() {\n'
+        '  if [ -x /usr/bin/ricebowl-wayland-app ]; then\n'
+        f'    /usr/bin/ricebowl-wayland-app de fetch --look {look} 2>/dev/null\n'
+        '  elif command -v ricebowl >/dev/null 2>&1; then\n'
+        f'    ricebowl de fetch --look {look} 2>/dev/null\n'
+        '  else\n'
+        '    return 1\n'
+        '  fi\n'
+        '}\n'
+        'if [ -n "$RICEBOWL_NO_FETCH" ] || ! __rb_fetch; then\n'
         + "".join(f"  {line}\n" for line in banner_snippet(look).splitlines())
-        + "fi\n"
+        + 'fi\nunset -f __rb_fetch 2>/dev/null\n'
     )
 
 
