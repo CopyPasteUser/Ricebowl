@@ -61,6 +61,13 @@ SECTIONS = (
 )
 
 
+PHANTOM_GROUPS = (
+    ("LOOK & IDENTITY", ("appearance", "displays", "timezone", "region", "defaults")),
+    ("NETWORK & COMMS", ("network", "bluetooth", "notifications")),
+    ("SYSTEM & INPUT", ("audio", "input", "keybinds", "accessibility", "printers")),
+    ("SECURITY & CORE", ("power", "users", "updates")),
+)
+
 # Same native Linux backends, but Luna's familiar Control Panel category
 # organization and layout. No XFCE configuration is changed from this view.
 LUNA_SECTIONS = (
@@ -329,8 +336,15 @@ PHANTOM_CSS = b"""
   background: transparent; color: #ffffff;
   text-shadow: -1px -1px 0 #0a0a0c, 1px -1px 0 #0a0a0c, -1px 1px 0 #0a0a0c, 1px 1px 0 #0a0a0c;
 }
+.ricespice-phantom .ricespice-cat-header {
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  font-size: 11px; letter-spacing: 0.09em; color: #ffebec;
+  background: #0a0a0c; border-left: 5px solid #d90416;
+  border-bottom: 1px solid #d90416;
+  padding: 2px 8px; margin: 8px 6px 3px 2px;
+}
 .ricespice-phantom .ricespice-content {
-  background: transparent; color: #ffffff; padding: 20px 26px;
+  background: transparent; color: #ffffff; padding: 20px 26px 40px 26px;
 }
 .ricespice-phantom label { color: #ffffff; }
 .ricespice-phantom .ricespice-title {
@@ -1028,6 +1042,15 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 for key in names:
                     title = next(item[1] for item in LUNA_SECTIONS if item[0] == key)
                     add_nav(key, title, taskbox)
+        elif self.phantom:
+            by_key = {key: title for key, title, _desc in self.sections}
+            for group_title, keys in PHANTOM_GROUPS:
+                hdr = Gtk.Label(label=f"★  {group_title}", xalign=0)
+                hdr.get_style_context().add_class("ricespice-cat-header")
+                navigation.pack_start(hdr, False, False, 0)
+                for key in keys:
+                    if key in by_key:
+                        add_nav(key, by_key[key])
         else:
             for key, title, _description in self.sections:
                 if self.meridian and key in meridian_settings.SUBPAGES:

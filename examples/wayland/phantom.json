@@ -96,7 +96,7 @@
     {
       "id": "topbar",
       "edge": "top",
-      "height": 112,
+      "height": 124,
       "exclusive_zone": 48,
       "outputs": "all",
       "layout": {

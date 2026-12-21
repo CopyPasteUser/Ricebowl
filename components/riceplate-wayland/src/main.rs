@@ -1774,6 +1774,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         || app.recipe.has(Feature::MeridianDock)
         || app.recipe.has(Feature::MeridianMenubar)
         || app.recipe.has(Feature::Win10Taskbar)
+        || app.recipe.has(Feature::PhantomTopbar)
     {
         let attach_listener = |handle: &LoopHandle<'static, RicePlate>,
                                listener: &luna_desktop_ipc::Listener,
@@ -11381,7 +11382,10 @@ impl RicePlate {
             }
             return;
         }
-        if !self.recipe.has(Feature::DialogsXpSession) && !self.recipe.has(Feature::Win10Taskbar) {
+        if !self.recipe.has(Feature::DialogsXpSession)
+            && !self.recipe.has(Feature::Win10Taskbar)
+            && !self.recipe.has(Feature::PhantomTopbar)
+        {
             return;
         }
         if std::env::var("RICEBOWL_DE_TRACE_SHORTCUTS").as_deref() == Ok("1") {
@@ -21500,10 +21504,11 @@ impl RicePlate {
         }
         if phantom_date.is_some() {
             if let Ok(region) = Region::new(&self.compositor) {
-                // Upper diagonal tab bar + right burning star wedge.
+                // Diagonal tab bar & burning star wedge (taller on left, higher on right).
                 region.add(0, 0, width as i32, (height as i32).min(56));
+                region.add(0, 0, (width * 3 / 4) as i32, (height as i32).min(88));
                 // Left oversized clock/date diagonal wedge.
-                region.add(0, 0, 270.min(width as i32), height as i32);
+                region.add(0, 0, 276.min(width as i32), height as i32);
                 surface.set_input_region(Some(region.wl_region()));
             }
         }

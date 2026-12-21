@@ -59,6 +59,29 @@ fn fill_slant_rect(
     );
 }
 
+fn fill_tilted_rect(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    (x, y, w, h): (f32, f32, f32, f32),
+    skew_x: f32,
+    tilt_y: f32,
+    color: u32,
+) {
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[
+            (x + skew_x, y),
+            (x + w + skew_x, y - tilt_y),
+            (x + w, y + h - tilt_y),
+            (x, y + h),
+        ],
+        color,
+    );
+}
+
 fn draw_star(
     canvas: &mut [u8],
     width: u32,
@@ -214,54 +237,63 @@ fn fill_gradient_v(
     }
 }
 
-/// Diagonal Noir-Comic top bar: oversized left halftone clock/date wedge
-/// overhanging beneath the 48px exclusive zone, bold B&W star strip, and
-/// diagonal crimson/white right wedge. Empty transparent area is click-through
-/// via `wl_region`.
+/// Truly diagonal Noir-Comic top bar sweeping upward left-to-right:
+/// oversized left halftone clock/date wedge overhanging beneath the 48px
+/// exclusive zone, bold B&W star strip, and steeply angled white+black bottom
+/// border. Empty transparent area below the diagonal is click-through via `wl_region`.
 pub fn paint_topbar_bg(canvas: &mut [u8], width: u32, height: u32) {
     canvas.fill(0);
     let wf = width as f32;
     let hf = height as f32;
-    let bar_h = hf.min(54.0).max(24.0);
-    let bottom = (bar_h - 3.0).max(20.0);
+    // Bottom edge sweeps steeply upward left-to-right (y=left_bot -> y=right_bot).
+    let left_bot = if hf >= 72.0 { 92.0f32 } else { (hf - 8.0).max(24.0) };
+    let right_bot = if hf >= 72.0 { 46.0f32 } else { (hf - 16.0).max(18.0) };
 
-    // Main upper obsidian strip (slightly angled bottom edge rising left-to-right).
+    // Outer 5px BLACK comic border underneath the diagonal edge.
     fill_poly(
         canvas,
         width,
         height,
-        &[(0.0, 0.0), (wf, 0.0), (wf, bottom - 6.0), (0.0, bottom + 6.0)],
+        &[(0.0, 0.0), (wf, 0.0), (wf, right_bot + 10.0), (0.0, left_bot + 10.0)],
         INK,
     );
-    // Bold diagonal bottom edge: crisp WHITE inner stripe + heavy BLACK outer border.
+    // Crisp 5px WHITE paper-cut diagonal stripe.
     fill_poly(
         canvas,
         width,
         height,
-        &[(0.0, bottom + 6.0), (wf, bottom - 6.0), (wf, bottom + 1.0), (0.0, bottom + 13.0)],
-        INK,
-    );
-    fill_poly(
-        canvas,
-        width,
-        height,
-        &[(0.0, bottom + 4.0), (wf, bottom - 8.0), (wf, bottom - 3.0), (0.0, bottom + 9.0)],
+        &[(0.0, 0.0), (wf, 0.0), (wf, right_bot + 5.0), (0.0, left_bot + 5.0)],
         WHITE,
     );
-    // Oversized left dark halftone clock/date wedge overhanging down to hf.
+    // Obsidian main diagonal bar fill.
+    fill_poly(
+        canvas,
+        width,
+        height,
+        &[(0.0, 0.0), (wf, 0.0), (wf, right_bot), (0.0, left_bot)],
+        INK,
+    );
+    // Oversized left dark halftone clock/date wedge hanging lower on the left.
     if hf >= 72.0 {
         fill_poly(
             canvas,
             width,
             height,
-            &[(0.0, 0.0), (266.0, 0.0), (218.0, hf - 6.0), (0.0, hf - 14.0)],
+            &[(0.0, 0.0), (274.0, 0.0), (222.0, hf - 2.0), (0.0, hf - 10.0)],
+            INK,
+        );
+        fill_poly(
+            canvas,
+            width,
+            height,
+            &[(0.0, 0.0), (266.0, 0.0), (216.0, hf - 6.0), (0.0, hf - 14.0)],
             WHITE,
         );
         fill_poly(
             canvas,
             width,
             height,
-            &[(0.0, 0.0), (258.0, 0.0), (212.0, hf - 10.0), (0.0, hf - 18.0)],
+            &[(0.0, 0.0), (258.0, 0.0), (210.0, hf - 10.0), (0.0, hf - 18.0)],
             INK,
         );
         fill_poly(
@@ -271,7 +303,7 @@ pub fn paint_topbar_bg(canvas: &mut [u8], width: u32, height: u32) {
             &[(0.0, 0.0), (192.0, 0.0), (142.0, hf - 14.0), (0.0, hf - 18.0)],
             CRIMSON,
         );
-        draw_halftone_dots(canvas, (width, height), (0, 8, 224, (hf - 20.0) as u32), 11, 1.8, 0x5500_0000);
+        draw_halftone_dots(canvas, (width, height), (0, 8, 224, (hf - 20.0) as u32), 11, 1.8, 0x4500_0000);
         // Diagonal white speed slash accent across the wedge.
         fill_poly(
             canvas,
@@ -285,27 +317,29 @@ pub fn paint_topbar_bg(canvas: &mut [u8], width: u32, height: u32) {
             canvas,
             width,
             height,
-            &[(0.0, 0.0), (228.0, 0.0), (190.0, bottom), (0.0, bottom)],
+            &[(0.0, 0.0), (228.0, 0.0), (190.0, left_bot), (0.0, left_bot)],
             CRIMSON,
         );
         fill_poly(
             canvas,
             width,
             height,
-            &[(218.0, 0.0), (232.0, 0.0), (194.0, bottom), (180.0, bottom)],
+            &[(218.0, 0.0), (232.0, 0.0), (194.0, left_bot), (180.0, left_bot)],
             WHITE,
         );
     }
 
-    // Dynamic bold B&W comic star pattern strip spanning behind the slanted tabs too.
+    // Dynamic bold B&W comic star pattern strip following the diagonal.
     let mut sx = 266.0f32;
     let mut idx = 0usize;
     let strip_end = (wf - 150.0).max(268.0);
     while sx < strip_end {
+        let t = (sx / wf).clamp(0.0, 1.0);
+        let diag_bot = left_bot + (right_bot - left_bot) * t;
         let cy = if idx % 2 == 0 {
-            bottom * 0.34
+            diag_bot * 0.34
         } else {
-            bottom * 0.68
+            diag_bot * 0.68
         };
         let r_out = if idx % 3 == 0 { 19.0 } else { 13.5 };
         let col = if idx % 2 == 0 { 0xff3b_3b45 } else { 0xff24_242b };
@@ -316,19 +350,19 @@ pub fn paint_topbar_bg(canvas: &mut [u8], width: u32, height: u32) {
     }
 
     // Right diagonal crimson/white wedge backing the Quick Menu + burning star.
-    let rx_cut = (wf - 160.0).max(260.0);
+    let rx_cut = (wf - 164.0).max(260.0);
     fill_poly(
         canvas,
         width,
         height,
-        &[(rx_cut + 24.0, 0.0), (wf, 0.0), (wf, bottom - 4.0), (rx_cut - 10.0, bottom - 2.0)],
+        &[(rx_cut + 24.0, 0.0), (wf, 0.0), (wf, right_bot), (rx_cut - 10.0, right_bot + 6.0)],
         CRIMSON,
     );
     fill_poly(
         canvas,
         width,
         height,
-        &[(rx_cut + 12.0, 0.0), (rx_cut + 24.0, 0.0), (rx_cut - 10.0, bottom - 2.0), (rx_cut - 22.0, bottom - 2.0)],
+        &[(rx_cut + 12.0, 0.0), (rx_cut + 24.0, 0.0), (rx_cut - 10.0, right_bot + 6.0), (rx_cut - 22.0, right_bot + 6.0)],
         WHITE,
     );
 }
@@ -740,10 +774,14 @@ fn topbar_tab_rect(index: usize, (width, height): (u32, u32)) -> (f32, f32, f32,
     let total_tabs = 5.0 * TOPBAR_TAB_W + 4.0 * TOPBAR_TAB_GAP;
     let start_x = (wf - right_wedge - total_tabs - 22.0).max(258.0);
     let x = start_x + index as f32 * (TOPBAR_TAB_W + TOPBAR_TAB_GAP);
-    let bh = 28.0f32.min((hf - 18.0).max(20.0));
+    let bh = 30.0f32.min((hf - 18.0).max(20.0));
     // Steeply step diagonally upward left-to-right to match Mockup #1.
-    let step = (4usize.saturating_sub(index)) as f32 * 5.0;
-    let base_y = 6.0f32;
+    let step = if hf >= 72.0 {
+        (4usize.saturating_sub(index)) as f32 * 9.0
+    } else {
+        (4usize.saturating_sub(index)) as f32 * 4.0
+    };
+    let base_y = if hf >= 72.0 { 11.0f32 } else { 6.0f32 };
     (x, (base_y + step).min(hf - bh - 4.0), TOPBAR_TAB_W, bh)
 }
 
@@ -823,58 +861,63 @@ pub fn paint_topbar_hud(
         draw_burning_star(canvas, width, height, (cx + 116.0, cy + 8.0), 12.0);
     }
 
-    // 5 steeply slanted parallelogram tabs with diagonal speed-slash dividers.
+    // 5 steeply diagonal tilted parallelogram tabs with thick BLACK outer border + Anton text.
     let max_right = width.saturating_sub(128) as f32;
     let t_skew = 16.0f32;
+    let t_tilt = if height >= 72 { 7.0f32 } else { 3.0f32 };
     for (i, (tab, label)) in TOPBAR_TABS.iter().enumerate() {
         let (tx, ty, tw, th) = topbar_tab_rect(i, (width, height));
         if tx + tw > max_right {
             continue;
         }
-        if i > 0 {
-            let sx = tx - 9.0;
-            fill_slant_rect(
-                canvas,
-                width,
-                height,
-                (sx, ty + 3.0, 3.0, th - 6.0),
-                t_skew * 0.85,
-                CRIMSON,
-            );
-        }
         let active = hovered_tab == Some(*tab);
-        let lift = if active { 2.0 } else { 0.0 };
-        fill_slant_rect(
+        let lift = if active { 3.0 } else { 0.0 };
+        // Hard offset shadow.
+        fill_tilted_rect(
             canvas,
             width,
             height,
-            (tx + 3.0, ty + 3.0 - lift, tw, th),
+            (tx + 4.0, ty + 4.0 - lift, tw, th),
             t_skew,
+            t_tilt,
             if active { WHITE } else { CRIMSON },
         );
-        fill_slant_rect(
+        // Thick outer BLACK comic border.
+        fill_tilted_rect(
+            canvas,
+            width,
+            height,
+            (tx - 3.5, ty - 3.5 - lift, tw + 7.0, th + 7.0),
+            t_skew,
+            t_tilt,
+            INK,
+        );
+        // Crisp WHITE inner border.
+        fill_tilted_rect(
             canvas,
             width,
             height,
             (tx - 1.5, ty - 1.5 - lift, tw + 3.0, th + 3.0),
             t_skew,
+            t_tilt,
             WHITE,
         );
-        fill_slant_rect(
+        fill_tilted_rect(
             canvas,
             width,
             height,
             (tx, ty - lift, tw, th),
             t_skew,
+            t_tilt,
             if active { CRIMSON } else { INK },
         );
-        let label_y = (ty - lift + 3.0).max(0.0) as i32;
+        let label_y = (ty - lift - t_tilt * 0.35 + 4.0).max(0.0) as i32;
         if phantom_assets::draw_outlined_text(
             canvas,
             (width, height),
-            ((tx + 18.0) as i32, label_y),
+            ((tx + 20.0) as i32, label_y),
             label,
-            17.0,
+            17.5,
             WHITE,
             2,
             INK,
@@ -1327,7 +1370,7 @@ fn start_app_rect(index: usize) -> (f32, f32, f32, f32) {
 }
 
 fn start_power_rect(index: usize) -> (f32, f32, f32, f32) {
-    (468.0, 246.0 + index as f32 * 46.0, 152.0, 36.0)
+    (448.0, 244.0 + index as f32 * 44.0, 146.0, 35.0)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1350,27 +1393,23 @@ pub fn paint_start_menu(
         &[(20.0, 64.0), (546.0, 24.0), (500.0, 444.0), (50.0, 434.0)],
         0xb800_0000,
     );
-    // Outer 4px BLACK comic stroke around the entire trapezoid & 4-spike tail.
+    // Outer 6px BLACK comic stroke around the entire trapezoid & ONE sharp speech-bubble tail!
     fill_poly(
         canvas,
         w,
         h,
         &[
-            (2.0, 52.0),
-            (540.0, 10.0),
-            (496.0, 442.0),
-            (170.0, 434.0),
-            (150.0, 462.0),
-            (132.0, 432.0),
-            (108.0, 469.0),
-            (91.0, 430.0),
-            (56.0, 470.0),
-            (69.0, 428.0),
-            (32.0, 426.0),
+            (0.0, 50.0),
+            (542.0, 8.0),
+            (498.0, 444.0),
+            (114.0, 434.0),
+            (56.0, 468.0),
+            (70.0, 430.0),
+            (30.0, 428.0),
         ],
         INK,
     );
-    // Thick crisp white paper-cut outer silhouette + 4-SPIKE jagged speech-bubble tail!
+    // Thick crisp 5px WHITE paper-cut silhouette + ONE sharp speech-bubble tail pointing down-left.
     fill_poly(
         canvas,
         w,
@@ -1379,18 +1418,14 @@ pub fn paint_start_menu(
             (6.0, 56.0),
             (536.0, 14.0),
             (492.0, 438.0),
-            (168.0, 430.0),
-            (150.0, 456.0),
-            (132.0, 428.0),
-            (108.0, 464.0),
-            (92.0, 426.0),
-            (60.0, 468.0),
-            (72.0, 424.0),
+            (110.0, 428.0),
+            (64.0, 460.0),
+            (74.0, 424.0),
             (36.0, 422.0),
         ],
         WHITE,
     );
-    // Obsidian inner comic body with crimson-to-black gradient & halftone dots.
+    // Obsidian inner comic body with crimson-to-black gradient & smooth circular halftone dots.
     fill_poly(
         canvas,
         w,
@@ -1399,13 +1434,9 @@ pub fn paint_start_menu(
             (12.0, 62.0),
             (528.0, 22.0),
             (485.0, 432.0),
-            (165.0, 424.0),
-            (148.0, 446.0),
-            (134.0, 422.0),
-            (108.0, 454.0),
-            (96.0, 420.0),
-            (68.0, 456.0),
-            (78.0, 418.0),
+            (108.0, 422.0),
+            (74.0, 448.0),
+            (80.0, 418.0),
             (42.0, 416.0),
         ],
         INK,
@@ -1417,8 +1448,9 @@ pub fn paint_start_menu(
     fill_poly(canvas, w, h, &[(366.0, 30.0), (382.0, 29.0), (350.0, 70.0), (336.0, 70.0)], CRIMSON_HI);
     fill_poly(canvas, w, h, &[(484.0, 24.0), (524.0, 22.0), (498.0, 122.0), (470.0, 122.0)], 0x99d9_0416);
 
-    // Top-left diamond profile picture (~/.face or stylized Phantom star portrait) overlapping border!
-    let (fx, fy, fr) = (44.0f32, 72.0f32, 34.0f32);
+    // Top-left diamond profile picture (~/.face or stylized Phantom star portrait) with BLACK outer frame!
+    let (fx, fy, fr) = (46.0f32, 72.0f32, 34.0f32);
+    fill_poly(canvas, w, h, &[(fx, fy - fr - 10.0), (fx + fr + 10.0, fy), (fx, fy + fr + 10.0), (fx - fr - 10.0, fy)], INK);
     fill_poly(canvas, w, h, &[(fx, fy - fr - 5.0), (fx + fr + 5.0, fy), (fx, fy + fr + 5.0), (fx - fr - 5.0, fy)], WHITE);
     fill_poly(canvas, w, h, &[(fx, fy - fr - 1.0), (fx + fr + 1.0, fy), (fx, fy + fr + 1.0), (fx - fr - 1.0, fy)], CRIMSON);
     fill_poly(canvas, w, h, &[(fx, fy - fr + 3.0), (fx + fr - 3.0, fy), (fx, fy + fr - 3.0), (fx - fr + 3.0, fy)], INK);
@@ -1428,14 +1460,18 @@ pub fn paint_start_menu(
         draw_star(canvas, w, h, (fx, fy), (18.0, 7.2), -18.0, WHITE);
         draw_star(canvas, w, h, (fx, fy), (11.0, 4.4), -18.0, CRIMSON);
     }
-    fill_slant_rect(canvas, w, h, (72.0, 68.0, 134.0, 38.0), 6.0, WHITE);
-    fill_slant_rect(canvas, w, h, (75.0, 71.0, 128.0, 32.0), 6.0, INK);
+    fill_tilted_rect(canvas, w, h, (72.0, 68.0, 136.0, 38.0), 6.0, 2.0, INK);
+    fill_tilted_rect(canvas, w, h, (74.0, 70.0, 132.0, 34.0), 6.0, 2.0, WHITE);
+    fill_tilted_rect(canvas, w, h, (77.0, 73.0, 126.0, 28.0), 6.0, 2.0, INK);
     let user_line = format!("USER: {}", user.to_uppercase());
-    crate::draw_rice_text(canvas, w, h, 84, 80, &compact_title(&user_line, 13), WHITE, style);
+    if phantom_assets::draw_outlined_text(canvas, (w, h), (86, 77), &compact_title(&user_line, 14), 15.0, WHITE, 1, INK) == 0 {
+        crate::draw_rice_text(canvas, w, h, 84, 80, &compact_title(&user_line, 13), WHITE, style);
+    }
 
-    // Straddling top-right title ribbon with Anton outlined display font.
-    fill_slant_rect(canvas, w, h, (216.0, 22.0, 298.0, 40.0), 8.0, WHITE);
-    fill_slant_rect(canvas, w, h, (220.0, 26.0, 290.0, 32.0), 8.0, INK);
+    // Straddling top-right title ribbon with thick BLACK outer border + Anton outlined display font.
+    fill_tilted_rect(canvas, w, h, (212.0, 19.0, 306.0, 46.0), 8.0, 2.5, INK);
+    fill_tilted_rect(canvas, w, h, (216.0, 23.0, 298.0, 38.0), 8.0, 2.5, WHITE);
+    fill_tilted_rect(canvas, w, h, (220.0, 27.0, 290.0, 30.0), 8.0, 2.5, INK);
     if phantom_assets::draw_outlined_text(
         canvas,
         (w, h),
@@ -1459,18 +1495,20 @@ pub fn paint_start_menu(
         );
     }
 
-    // Left 5 slanted category pills.
+    // Left 5 dynamically tilted category pills with BLACK outer border + Anton font.
     for (i, (cat, label)) in START_CATEGORIES.iter().enumerate() {
         let (cx, cy, cw, ch) = start_cat_rect(i);
         let active = *cat == category;
         let is_hover = hovered == Some(StartHit::Category(*cat));
-        fill_slant_rect(canvas, w, h, (cx - 2.0, cy - 2.0, cw + 4.0, ch + 4.0), 8.0, WHITE);
-        fill_slant_rect(
+        fill_tilted_rect(canvas, w, h, (cx - 4.5, cy - 4.5, cw + 9.0, ch + 9.0), 9.0, 2.5, INK);
+        fill_tilted_rect(canvas, w, h, (cx - 2.0, cy - 2.0, cw + 4.0, ch + 4.0), 9.0, 2.5, WHITE);
+        fill_tilted_rect(
             canvas,
             w,
             h,
             (cx, cy, cw, ch),
-            8.0,
+            9.0,
+            2.5,
             if active {
                 CRIMSON
             } else if is_hover {
@@ -1479,41 +1517,56 @@ pub fn paint_start_menu(
                 INK
             },
         );
-        crate::draw_rice_text(
+        if phantom_assets::draw_outlined_text(
             canvas,
-            w,
-            h,
-            (cx + 14.0) as u32,
-            (cy + 12.0) as u32,
+            (w, h),
+            ((cx + 16.0) as i32, (cy + 7.0) as i32),
             label,
+            15.5,
             WHITE,
-            style,
-        );
+            1,
+            INK,
+        ) == 0
+        {
+            crate::draw_rice_text(
+                canvas,
+                w,
+                h,
+                (cx + 14.0) as u32,
+                (cy + 12.0) as u32,
+                label,
+                WHITE,
+                style,
+            );
+        }
         if active {
-            draw_star(canvas, w, h, (cx + cw - 18.0, cy + ch * 0.5), (7.5, 3.0), -18.0, WHITE);
+            draw_star(canvas, w, h, (cx + cw - 18.0, cy + ch * 0.45), (8.0, 3.2), -18.0, WHITE);
         }
     }
 
-    // Slanted WHITE search box with crimson corner star badge.
+    // Slanted WHITE search box with thick BLACK outer border + Anton font + crimson corner star.
     let (sx, sy, sw, sh) = start_search_rect();
-    fill_slant_rect(canvas, w, h, (sx - 2.0, sy - 2.0, sw + 4.0, sh + 4.0), 8.0, WHITE);
-    fill_slant_rect(canvas, w, h, (sx + 1.0, sy + 1.0, sw - 2.0, sh - 2.0), 8.0, INK);
-    fill_slant_rect(canvas, w, h, (sx + 3.0, sy + 3.0, sw - 6.0, sh - 6.0), 8.0, WHITE);
+    fill_tilted_rect(canvas, w, h, (sx - 5.0, sy - 5.0, sw + 10.0, sh + 10.0), 8.0, 2.0, INK);
+    fill_tilted_rect(canvas, w, h, (sx - 2.0, sy - 2.0, sw + 4.0, sh + 4.0), 8.0, 2.0, WHITE);
+    fill_tilted_rect(canvas, w, h, (sx + 1.0, sy + 1.0, sw - 2.0, sh - 2.0), 8.0, 2.0, INK);
+    fill_tilted_rect(canvas, w, h, (sx + 3.0, sy + 3.0, sw - 6.0, sh - 6.0), 8.0, 2.0, WHITE);
     let (stext, scol) = if search_query.is_empty() {
         ("SEARCH APPS...", 0xff5a_5a64)
     } else {
         (search_query, INK)
     };
-    crate::draw_rice_text(
-        canvas,
-        w,
-        h,
-        (sx + 16.0) as u32,
-        (sy + 12.0) as u32,
-        &compact_title(stext, 26),
-        scol,
-        style,
-    );
+    if phantom_assets::draw_outlined_text(canvas, (w, h), ((sx + 16.0) as i32, (sy + 7.0) as i32), &compact_title(stext, 24), 16.0, scol, 0, INK) == 0 {
+        crate::draw_rice_text(
+            canvas,
+            w,
+            h,
+            (sx + 16.0) as u32,
+            (sy + 12.0) as u32,
+            &compact_title(stext, 26),
+            scol,
+            style,
+        );
+    }
     // Crisp magnifying glass icon on the right side of the white search bar.
     let mg_x = (sx + sw - 24.0) as u32;
     let mg_y = (sy + 12.0) as u32;
@@ -1589,7 +1642,7 @@ pub fn paint_start_menu(
         );
     }
 
-    // 4 STACKED vertical slanted power/session buttons straddling the right angled edge.
+    // 4 STACKED power buttons tucked cleanly straddling the right border with thick BLACK outer border!
     for (i, (hit, label, icon_name)) in [
         (StartHit::PowerLock, "LOCK", "sys_lock.png"),
         (StartHit::PowerLogout, "LOGOUT", "asset_baton_pass.png"),
@@ -1601,13 +1654,15 @@ pub fn paint_start_menu(
     {
         let (px, py, pw, ph) = start_power_rect(i);
         let active = hovered == Some(hit);
-        fill_slant_rect(canvas, w, h, (px - 2.5, py - 2.5, pw + 5.0, ph + 5.0), 8.0, WHITE);
-        fill_slant_rect(
+        fill_tilted_rect(canvas, w, h, (px - 5.0, py - 5.0, pw + 10.0, ph + 10.0), 8.0, 2.0, INK);
+        fill_tilted_rect(canvas, w, h, (px - 2.5, py - 2.5, pw + 5.0, ph + 5.0), 8.0, 2.0, WHITE);
+        fill_tilted_rect(
             canvas,
             w,
             h,
             (px, py, pw, ph),
             8.0,
+            2.0,
             if active { CRIMSON } else { INK },
         );
         if i == 3 && !active {
