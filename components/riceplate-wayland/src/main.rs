@@ -5324,57 +5324,9 @@ impl RicePlate {
                 &layer.entry,
                 look,
                 &self.recipe,
-                custom.is_some() || self.recipe.has(Feature::PhantomDesktop),
+                custom.is_some(),
                 |canvas| match custom.as_deref() {
                     Some(picture) => paint_picture_icon(canvas, width, picture),
-                    None if self.recipe.has(Feature::PhantomDesktop) => {
-                        let name_str = layer.entry.key.name.to_string_lossy();
-                        let lower = name_str.to_ascii_lowercase();
-                        let pname = match layer.entry.kind {
-                            desktop_layout::inventory::Kind::Directory => {
-                                if lower.contains("doc") {
-                                    "folder_documents.png"
-                                } else if lower.contains("down") {
-                                    "folder_downloads.png"
-                                } else if lower.contains("music") {
-                                    "folder_music.png"
-                                } else if lower.contains("pic") || lower.contains("image") {
-                                    "folder_pictures.png"
-                                } else if lower.contains("vid") {
-                                    "folder_videos.png"
-                                } else if lower.contains("game") {
-                                    "folder_games.png"
-                                } else if lower.contains("code") || lower.contains("src") || lower.contains("dev") {
-                                    "folder_code.png"
-                                } else {
-                                    "folder_default.png"
-                                }
-                            }
-                            _ => {
-                                if lower.ends_with(".sh") {
-                                    "file_sh.png"
-                                } else if lower.ends_with(".txt") || lower.ends_with(".md") {
-                                    "file_txt.png"
-                                } else if lower.ends_with(".png") || lower.ends_with(".jpg") || lower.ends_with(".jpeg") || lower.ends_with(".webp") {
-                                    "file_png.png"
-                                } else if lower.ends_with(".mp3") || lower.ends_with(".flac") || lower.ends_with(".ogg") {
-                                    "file_mp3.png"
-                                } else if lower.ends_with(".mp4") || lower.ends_with(".mkv") || lower.ends_with(".webm") {
-                                    "file_mp4.png"
-                                } else if lower.ends_with(".zip") || lower.ends_with(".tar") || lower.ends_with(".gz") || lower.ends_with(".7z") {
-                                    "file_zip.png"
-                                } else if lower.ends_with(".pdf") {
-                                    "file_pdf.png"
-                                } else if lower.ends_with(".conf") || lower.ends_with(".toml") || lower.ends_with(".json") || lower.ends_with(".yaml") {
-                                    "file_conf.png"
-                                } else {
-                                    phantom_assets::icon_name_for_app(&name_str)
-                                }
-                            }
-                        };
-                        canvas.fill(0);
-                        phantom_assets::blit_icon(canvas, (width, width), (4, 4), width.saturating_sub(8), pname)
-                    }
                     None => paint_launcher_icon(canvas, width, &layer.entry),
                 },
             ) {
@@ -25036,7 +24988,7 @@ fn paint_menu_state(
 
 // Keep Run text hit-testing pixel-aligned with its actual painter, including
 // the selected private proportional font rather than assuming 8px cells.
-fn luna_dialog_text_width(style: &PanelStyle, text: &str) -> u32 {
+pub(crate) fn luna_dialog_text_width(style: &PanelStyle, text: &str) -> u32 {
     style
         .native_art
         .as_ref()
@@ -25049,7 +25001,7 @@ fn luna_dialog_text_width(style: &PanelStyle, text: &str) -> u32 {
 
 /// The painted line geometry of the Run/Rename field: identical glyph
 /// advances, run order and paragraph direction as `draw_rice_text_dir`.
-fn luna_dialog_layout(
+pub(crate) fn luna_dialog_layout(
     style: &PanelStyle,
     text: &str,
     base: bidi_layout::BaseDirection,
@@ -25057,7 +25009,7 @@ fn luna_dialog_layout(
     text_render::rice_line_layout(text, base, style)
 }
 
-fn luna_dialog_primary_label(kind: luna_dialog::Kind) -> &'static str {
+pub(crate) fn luna_dialog_primary_label(kind: luna_dialog::Kind) -> &'static str {
     match kind {
         luna_dialog::Kind::Run => "OK",
         luna_dialog::Kind::Help => ui_language::t("Close"),
@@ -25548,6 +25500,10 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
 }
 
 fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog::State) {
+    if style.has(Feature::PhantomDesktop) || style.has(Feature::PhantomTopbar) {
+        phantom_chrome::paint_dialog(canvas, style, state);
+        return;
+    }
     let flat = match state.kind {
         luna_dialog::Kind::FileRename
         | luna_dialog::Kind::FileTrash
@@ -26798,6 +26754,100 @@ fn paint_file_icon(
         if !selected {
             draw_rice_text(canvas, w, h, left + 1, 68, &label, 0xdd0c_284c, style);
         }
+        draw_rice_text(canvas, w, h, left, 67, &label, 0xffff_ffff, style);
+        return;
+    }
+    if style.has(Feature::PhantomDesktop) {
+        let custom_painted = custom.is_some_and(|picture| paint_picture_icon(canvas, w, picture));
+        if !custom_painted {
+            let painted = match entry.kind {
+                desktop_layout::inventory::Kind::DesktopFile => {
+                    if paint_launcher_icon(canvas, w, entry) {
+                        true
+                    } else {
+                        let pname = phantom_assets::icon_name_for_app(&entry.label);
+                        phantom_assets::blit_icon(canvas, (w, h), (28, 4), 48, pname)
+                    }
+                }
+                desktop_layout::inventory::Kind::Directory => {
+                    let lower = entry.key.name.to_string_lossy().to_ascii_lowercase();
+                    let pname = if lower.contains("doc") {
+                        "folder_documents.png"
+                    } else if lower.contains("down") {
+                        "folder_downloads.png"
+                    } else if lower.contains("music") {
+                        "folder_music.png"
+                    } else if lower.contains("pic") || lower.contains("image") {
+                        "folder_pictures.png"
+                    } else if lower.contains("vid") {
+                        "folder_videos.png"
+                    } else if lower.contains("game") {
+                        "folder_games.png"
+                    } else if lower.contains("code") || lower.contains("src") || lower.contains("dev") {
+                        "folder_code.png"
+                    } else {
+                        "folder_default.png"
+                    };
+                    phantom_assets::blit_icon(canvas, (w, h), (28, 4), 48, pname)
+                }
+                _ => {
+                    let name_str = entry.key.name.to_string_lossy();
+                    let lower = name_str.to_ascii_lowercase();
+                    let pname = if lower.ends_with(".sh") {
+                        "file_sh.png"
+                    } else if lower.ends_with(".txt") || lower.ends_with(".md") {
+                        "file_txt.png"
+                    } else if lower.ends_with(".png")
+                        || lower.ends_with(".jpg")
+                        || lower.ends_with(".jpeg")
+                        || lower.ends_with(".webp")
+                    {
+                        "file_png.png"
+                    } else if lower.ends_with(".mp3")
+                        || lower.ends_with(".flac")
+                        || lower.ends_with(".ogg")
+                    {
+                        "file_mp3.png"
+                    } else if lower.ends_with(".mp4")
+                        || lower.ends_with(".mkv")
+                        || lower.ends_with(".webm")
+                    {
+                        "file_mp4.png"
+                    } else if lower.ends_with(".zip")
+                        || lower.ends_with(".tar")
+                        || lower.ends_with(".gz")
+                        || lower.ends_with(".7z")
+                    {
+                        "file_zip.png"
+                    } else if lower.ends_with(".pdf") {
+                        "file_pdf.png"
+                    } else if lower.ends_with(".conf")
+                        || lower.ends_with(".toml")
+                        || lower.ends_with(".json")
+                        || lower.ends_with(".yaml")
+                    {
+                        "file_conf.png"
+                    } else {
+                        phantom_assets::icon_name_for_app(&name_str)
+                    };
+                    phantom_assets::blit_icon(canvas, (w, h), (28, 4), 48, pname)
+                }
+            };
+            if !painted {
+                // Clean Phantom fallback badge (never the grey "App?" rectangle).
+                fill_rect(canvas, w, h, 28, 4, 48, 48, 0xffff_ffff);
+                fill_rect(canvas, w, h, 30, 6, 44, 44, 0xff10_1014);
+                fill_rect(canvas, w, h, 30, 6, 44, 8, 0xffd9_0416);
+                draw_rice_text(canvas, w, h, 46, 24, "*", 0xffff_ffff, style);
+            }
+        }
+        if selected {
+            fill_rect(canvas, w, h, 2, 59, w - 4, 25, 0xffff_ffff);
+            fill_rect(canvas, w, h, 3, 60, w - 6, 23, 0xeed9_0416);
+        }
+        let label = fit_rice_text(&entry.label, w.saturating_sub(9), style);
+        let left = w.saturating_sub(rice_text_width(&label, style)) / 2;
+        draw_rice_text(canvas, w, h, left + 1, 68, &label, 0xff0a_0a0c, style);
         draw_rice_text(canvas, w, h, left, 67, &label, 0xffff_ffff, style);
         return;
     }

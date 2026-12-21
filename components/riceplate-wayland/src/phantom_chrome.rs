@@ -9,6 +9,7 @@ use std::{
 
 use crate::{
     app_icons,
+    fill_rect,
     meridian_dock::{DockEntry, DockLayout, DockPosition},
     panel_chrome::ButtonVisual,
     phantom_assets,
@@ -2525,6 +2526,359 @@ pub fn paint_app_switcher(
     }
 }
 
+/// Phantom Noir-Comic chrome for FileTrash, EmptyBin, FileRename, Run, Help,
+/// and session dialogs (`TurnOff`, `LogOff`, `CloseApps`). Matches all exact
+/// `crate::luna_dialog::hit` rectangles.
+pub fn paint_dialog(
+    canvas: &mut [u8],
+    style: &PanelStyle,
+    state: &crate::luna_dialog::State,
+) {
+    use crate::luna_dialog::{self, Hit, Kind};
+    let (w, h) = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
+    canvas.fill(0);
+
+    // Outer obsidian body with crisp white border and inner crimson accent frame.
+    fill_rect(canvas, w, h, 0, 0, w, h, WHITE);
+    fill_rect(canvas, w, h, 2, 2, w - 4, h - 4, INK);
+    fill_rect(canvas, w, h, 3, 3, w - 6, h - 6, CRIMSON);
+    fill_rect(canvas, w, h, 4, 4, w - 8, h - 8, 0xff10_1014);
+
+    // Crimson slanted header strip.
+    fill_rect(canvas, w, h, 4, 4, w - 8, 36, CRIMSON);
+    fill_poly(
+        canvas,
+        w,
+        h,
+        &[
+            ((w - 64) as f32, 4.0),
+            ((w - 4) as f32, 4.0),
+            ((w - 4) as f32, 40.0),
+            ((w - 86) as f32, 40.0),
+        ],
+        INK,
+    );
+    fill_rect(canvas, w, h, 4, 40, w - 8, 2, WHITE);
+
+    let title = match state.kind {
+        Kind::Run => crate::ui_language::t("Run"),
+        Kind::Help => crate::ui_language::t("Help and Support"),
+        Kind::FileRename => crate::ui_language::t("Rename File"),
+        Kind::FileTrash => crate::ui_language::t("Move to Recycle Bin"),
+        Kind::EmptyBin => crate::ui_language::t("Empty Recycle Bin"),
+        Kind::TurnOff => crate::ui_language::t("Turn Off Computer"),
+        Kind::LogOff => crate::ui_language::t("Log Off"),
+        Kind::CloseApps => crate::ui_language::t("Waiting for programs"),
+    };
+    let title_upper = title.to_uppercase();
+    if phantom_assets::draw_outlined_text(
+        canvas,
+        (w, h),
+        (16, 10),
+        &title_upper,
+        17.0,
+        WHITE,
+        1,
+        INK,
+    ) == 0
+    {
+        crate::draw_rice_text(canvas, w, h, 16, 15, title, WHITE, style);
+    }
+
+    // Close button (exact Hit::Close rect: 414..438, 9..32).
+    let close_bg = if state.hover == Some(Hit::Close) {
+        CRIMSON_HI
+    } else {
+        CARD
+    };
+    fill_rect(canvas, w, h, 414, 9, 24, 23, WHITE);
+    fill_rect(canvas, w, h, 416, 11, 20, 19, close_bg);
+    crate::draw_rice_text(canvas, w, h, 422, 13, "x", WHITE, style);
+
+    let paint_btn = |canvas: &mut [u8],
+                     x: u32,
+                     bw: u32,
+                     label: &str,
+                     hit: Hit,
+                     primary: bool,
+                     enabled: bool| {
+        let hovered = state.hover == Some(hit) && enabled;
+        let bg = if !enabled {
+            0xff22_2228
+        } else if primary {
+            if hovered {
+                CRIMSON_HI
+            } else {
+                CRIMSON
+            }
+        } else if hovered {
+            0xff2a_2a34
+        } else {
+            CARD
+        };
+        let border = if !enabled { MUTED } else { WHITE };
+        let fg = if !enabled { MUTED } else { WHITE };
+        fill_rect(canvas, w, h, x + 2, 190, bw, 30, INK);
+        fill_rect(canvas, w, h, x, 188, bw, 30, border);
+        fill_rect(canvas, w, h, x + 2, 190, bw - 4, 26, bg);
+        let tw = crate::luna_dialog_text_width(style, label);
+        let tx = x + bw.saturating_sub(tw) / 2;
+        crate::draw_rice_text(canvas, w, h, tx, 196, label, fg, style);
+    };
+
+    if state.is_session() {
+        let choices = state.choices();
+        let non_cancel = choices.len().saturating_sub(1);
+        for (index, &choice) in choices.iter().take(non_cancel).enumerate() {
+            let center = luna_dialog::choice_center(state.kind, index);
+            let x = center.saturating_sub(44);
+            let hovered = state.hover == Some(Hit::Choice(index as u8))
+                || state.focus == index;
+            let usable = state.availability(choice).usable();
+            let bg = if !usable {
+                0xff1e_1e24
+            } else if hovered {
+                CRIMSON
+            } else {
+                CARD
+            };
+            fill_rect(canvas, w, h, x + 2, 64, 88, 88, INK);
+            fill_rect(canvas, w, h, x, 62, 88, 88, if hovered { WHITE } else { CRIMSON });
+            fill_rect(canvas, w, h, x + 2, 64, 84, 84, bg);
+            let label = choice.label();
+            let tw = crate::luna_dialog_text_width(style, label);
+            let tx = x + 88u32.saturating_sub(tw) / 2;
+            crate::draw_rice_text(
+                canvas,
+                w,
+                h,
+                tx,
+                98,
+                label,
+                if usable { WHITE } else { MUTED },
+                style,
+            );
+        }
+        let status = state.session_status();
+        crate::draw_rice_text(canvas, w, h, 24, 160, &status, MUTED, style);
+        if state.kind == Kind::CloseApps {
+            paint_btn(
+                canvas,
+                luna_dialog::END_NOW_X as u32,
+                82,
+                choices[0].label(),
+                Hit::Choice(0),
+                true,
+                state.availability(choices[0]).usable(),
+            );
+        }
+        paint_btn(
+            canvas,
+            346,
+            78,
+            crate::ui_language::t("Cancel"),
+            Hit::Cancel,
+            false,
+            true,
+        );
+        return;
+    }
+
+    match state.kind {
+        Kind::FileTrash | Kind::EmptyBin => {
+            crate::draw_rice_text(
+                canvas,
+                w,
+                h,
+                24,
+                60,
+                crate::ui_language::t("Move this item to the Recycle Bin?"),
+                WHITE,
+                style,
+            );
+            // Dark card with crimson left stripe for the target item name.
+            fill_rect(canvas, w, h, 26, 94, w - 48, 34, INK);
+            fill_rect(canvas, w, h, 24, 92, w - 48, 34, WHITE);
+            fill_rect(canvas, w, h, 26, 94, w - 52, 30, CARD);
+            fill_rect(canvas, w, h, 26, 94, 4, 30, CRIMSON);
+            let label: String = state.input.chars().take(48).collect();
+            crate::draw_rice_text(canvas, w, h, 38, 102, &label, WHITE, style);
+            crate::draw_rice_text(
+                canvas,
+                w,
+                h,
+                24,
+                142,
+                crate::ui_language::t(
+                    state
+                        .notice
+                        .unwrap_or("Gio manages Trash. Cancel leaves the item intact."),
+                ),
+                if state.notice.is_some() {
+                    CRIMSON_HI
+                } else {
+                    MUTED
+                },
+                style,
+            );
+        }
+        Kind::Run | Kind::FileRename => {
+            if state.kind == Kind::Run {
+                phantom_assets::blit_icon(canvas, (w, h), (28, 68), 64, "app_terminal.png");
+            } else {
+                phantom_assets::blit_icon(canvas, (w, h), (28, 68), 64, "file_txt.png");
+            }
+            crate::draw_rice_text(
+                canvas,
+                w,
+                h,
+                118,
+                62,
+                if state.kind == Kind::Run {
+                    crate::ui_language::t("Type a program name, or a folder or document path,")
+                } else {
+                    crate::ui_language::t("Edit the file name below.")
+                },
+                WHITE,
+                style,
+            );
+            crate::draw_rice_text(
+                canvas,
+                w,
+                h,
+                118,
+                79,
+                if state.kind == Kind::Run {
+                    crate::ui_language::t("and RiceBowl will open it for you.")
+                } else {
+                    crate::ui_language::t("Existing files are protected.")
+                },
+                MUTED,
+                style,
+            );
+            crate::draw_rice_text(
+                canvas,
+                w,
+                h,
+                118,
+                96,
+                if state.kind == Kind::Run {
+                    crate::ui_language::t("Open:")
+                } else {
+                    crate::ui_language::t("Name:")
+                },
+                WHITE,
+                style,
+            );
+            fill_rect(canvas, w, h, 118, 111, 306, 32, WHITE);
+            fill_rect(canvas, w, h, 120, 113, 302, 28, CARD);
+            let view = state.view(
+                282,
+                |value| crate::luna_dialog_text_width(style, value),
+                |text, base| crate::luna_dialog_layout(style, text, base),
+            );
+            for (left, right) in state.selection_pixels(
+                282,
+                |value| crate::luna_dialog_text_width(style, value),
+                |text, base| crate::luna_dialog_layout(style, text, base),
+            ) {
+                if right > left {
+                    fill_rect(canvas, w, h, 128 + left, 118, right - left, 20, CRIMSON);
+                }
+            }
+            crate::text_render::draw_rice_text_dir(
+                canvas,
+                w,
+                h,
+                128 + view.text_x,
+                122,
+                &view.text,
+                view.base,
+                WHITE,
+                style,
+            );
+            for &(a, b) in &view.underline {
+                fill_rect(canvas, w, h, 128 + a, 138, (b - a).max(1), 1, CRIMSON_HI);
+            }
+            fill_rect(canvas, w, h, 128 + view.caret_x, 120, 2, 16, WHITE);
+            let browse_reason = (state.hover == Some(Hit::Browse))
+                .then(|| state.browse_reason())
+                .flatten();
+            let notice = crate::ui_language::t(state.notice.or(browse_reason).unwrap_or(
+                if state.kind == Kind::Run {
+                    crate::ui_language::t("Up/Down recalls earlier entries; no shell is used.")
+                } else {
+                    crate::ui_language::t("Rename stays within the Desktop; no overwrite.")
+                },
+            ));
+            crate::draw_rice_text(
+                canvas,
+                w,
+                h,
+                22,
+                163,
+                &notice.chars().take(50).collect::<String>(),
+                if state.notice.is_some() || browse_reason.is_some() {
+                    CRIMSON_HI
+                } else {
+                    MUTED
+                },
+                style,
+            );
+        }
+        Kind::Help => {
+            for (line, text) in [
+                crate::ui_language::t("Start menu: All Programs lists installed apps."),
+                crate::ui_language::t("Find searches real desktop entries and actions."),
+                crate::ui_language::t("F2 pins an action; F3 opens Saved."),
+                crate::ui_language::t("Double-click a shortcut to open it."),
+                crate::ui_language::t("Right-click a shortcut for display options."),
+                crate::ui_language::t("Run starts typed commands without a shell."),
+            ]
+            .iter()
+            .enumerate()
+            {
+                crate::draw_rice_text(
+                    canvas,
+                    w,
+                    h,
+                    23,
+                    54 + line as u32 * 22,
+                    text,
+                    WHITE,
+                    style,
+                );
+            }
+        }
+        Kind::TurnOff | Kind::LogOff | Kind::CloseApps => {}
+    }
+
+    if state.kind == Kind::Run {
+        paint_btn(
+            canvas,
+            luna_dialog::BROWSE_X as u32,
+            78,
+            crate::ui_language::t("Browse..."),
+            Hit::Browse,
+            false,
+            state.browse_reason().is_none(),
+        );
+    }
+    let primary = crate::luna_dialog_primary_label(state.kind);
+    paint_btn(canvas, 260, 78, primary, Hit::Accept, true, true);
+    if state.kind != Kind::Help {
+        paint_btn(
+            canvas,
+            346,
+            78,
+            crate::ui_language::t("Cancel"),
+            Hit::Cancel,
+            false,
+            true,
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2879,5 +3233,31 @@ mod tests {
         };
         paint_app_switcher(&mut sw_buf, (1280, 720), &state, &style);
         save("alt_tab.png", 1280, 720, &sw_buf);
+    }
+
+    #[test]
+    fn dialog_paints_phantom_noir_comic_style() {
+        let style = crate::recipe::load("phantom").unwrap();
+        let (w, h) = (crate::luna_dialog::WIDTH, crate::luna_dialog::HEIGHT);
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        let mut state = crate::luna_dialog::State::new(crate::luna_dialog::Kind::FileTrash);
+        state.input = "example.desktop".into();
+        paint_dialog(&mut buf, &style, &state);
+        let has_crimson = buf
+            .chunks_exact(4)
+            .any(|px| px[2] > 180 && px[1] < 40 && px[0] < 40 && px[3] == 0xff);
+        let has_obsidian = buf
+            .chunks_exact(4)
+            .any(|px| px[0] < 32 && px[1] < 32 && px[2] < 32 && px[3] == 0xff);
+        let has_luna_beige = buf
+            .chunks_exact(4)
+            .any(|px| px[0] == 0xe9 && px[1] == 0xf3 && px[2] == 0xf6 && px[3] == 0xff);
+        let has_luna_blue = buf
+            .chunks_exact(4)
+            .any(|px| px[0] == 0xc3 && px[1] == 0x57 && px[2] == 0x1c && px[3] == 0xff);
+        assert!(has_crimson, "Phantom trash dialog should include crimson accents");
+        assert!(has_obsidian, "Phantom trash dialog should include obsidian body");
+        assert!(!has_luna_beige, "Phantom trash dialog must not paint XP Luna beige");
+        assert!(!has_luna_blue, "Phantom trash dialog must not paint XP Luna blue");
     }
 }
