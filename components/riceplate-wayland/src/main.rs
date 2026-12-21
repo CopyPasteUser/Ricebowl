@@ -25712,6 +25712,10 @@ fn paint_task_menu(
     selected: usize,
     hovered: Option<usize>,
 ) {
+    if style.has(Feature::PhantomDock) {
+        phantom_chrome::paint_task_menu(canvas, style, rows, selected, hovered);
+        return;
+    }
     if style.has(Feature::Win10Taskbar) {
         win10_taskbar::paint_menu(canvas, style, rows, selected, hovered);
         return;

@@ -2122,6 +2122,82 @@ pub fn hit_control_center(
 
 // --- Phantom Right-Click Desktop Context Menu (Mockup d576d3e79f930816(1)) ---
 
+/// Noir-Comic taskbar right-click context menu for Phantom.
+pub fn paint_task_menu(
+    canvas: &mut [u8],
+    style: &PanelStyle,
+    rows: &[crate::task_menu::Row],
+    selected: usize,
+    hovered: Option<usize>,
+) {
+    let metrics = crate::task_menu::metrics(style);
+    let (w, h) = (metrics.width(), metrics.height(rows));
+    let bw = metrics.body_width.min(w);
+    let bh = metrics.body_height(rows).min(h);
+    canvas.fill(0);
+
+    // Hard offset drop shadow.
+    raster::fill_rect(
+        canvas,
+        w,
+        h,
+        3.min(w),
+        3.min(h),
+        bw.min(w.saturating_sub(3)),
+        bh.min(h.saturating_sub(3)),
+        0xb800_0000,
+    );
+    // Crisp white outer border + obsidian body + crimson left accent stripe.
+    raster::fill_rect(canvas, w, h, 0, 0, bw, bh, WHITE);
+    if bw > 4 && bh > 4 {
+        raster::fill_rect(canvas, w, h, 2, 2, bw - 4, bh - 4, INK);
+        raster::fill_rect(canvas, w, h, 2, 2, 4, bh - 4, CRIMSON);
+    }
+
+    for (index, row) in rows.iter().enumerate() {
+        let y = metrics.row_y(rows, index);
+        if row.separator && y >= metrics.separator {
+            let sep_y = y - metrics.separator / 2;
+            raster::fill_rect(canvas, w, h, 10, sep_y, bw.saturating_sub(18), 1, CRIMSON);
+        }
+        let active = row.enabled && (hovered == Some(index) || (hovered.is_none() && selected == index));
+        if active {
+            let rh = metrics.row.saturating_sub(2);
+            raster::fill_rect(canvas, w, h, 7, y + 1, bw.saturating_sub(12), rh, WHITE);
+            raster::fill_rect(canvas, w, h, 9, y + 2, bw.saturating_sub(16), rh.saturating_sub(2), CRIMSON_HI);
+            draw_star(
+                canvas,
+                w,
+                h,
+                (bw.saturating_sub(17) as f32, (y + metrics.row / 2) as f32),
+                (6.0, 2.4),
+                -18.0,
+                WHITE,
+            );
+        }
+        let (plain, _mnemonic) = crate::xp_menu::split_mnemonic(row.item.marked_label());
+        let label = plain.to_uppercase();
+        let fg = if !row.enabled {
+            0xff6a_6a78
+        } else {
+            WHITE
+        };
+        let text_y = (y + metrics.row.saturating_sub(15) / 2) as i32;
+        if phantom_assets::draw_outlined_text(canvas, (w, h), (15, text_y), &label, 14.0, fg, 1, INK) == 0 {
+            crate::draw_rice_text(
+                canvas,
+                w,
+                h,
+                15,
+                y + metrics.row.saturating_sub(8 * style.font_scale) / 2,
+                &label,
+                fg,
+                style,
+            );
+        }
+    }
+}
+
 /// Noir-Comic desktop context menu reusing `meridian_desktop`'s exact row geometry.
 pub fn paint_desktop_menu(
     canvas: &mut [u8],
@@ -2690,6 +2766,26 @@ mod tests {
             hit_control_center((CC_W, CC_H), false, ((br.0 + br.2 * 0.5) as f64, (br.1 + 8.0) as f64)),
             None
         );
+    }
+
+    #[test]
+    fn task_menu_paints_phantom_noir_comic_style() {
+        let style = crate::recipe::load("phantom").expect("phantom recipe");
+        let rows = crate::task_menu::task_rows(
+            crate::task_menu::WindowState {
+                minimized: false,
+                maximized: false,
+            },
+            Some(false),
+        );
+        let metrics = crate::task_menu::metrics(&style);
+        let (w, h) = (metrics.width(), metrics.height(&rows));
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        paint_task_menu(&mut buf, &style, &rows, 0, Some(0));
+        // Must contain obsidian body, white border, and bright crimson hover.
+        assert!(buf.chunks_exact(4).any(|p| p == [0x0c, 0x0a, 0x0a, 0xff]));
+        assert!(buf.chunks_exact(4).any(|p| p == [0xff, 0xff, 0xff, 0xff]));
+        assert!(buf.chunks_exact(4).any(|p| p == CRIMSON_HI.to_le_bytes()));
     }
 
     #[test]
