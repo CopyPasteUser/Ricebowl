@@ -1449,11 +1449,11 @@ fn start_search_rect() -> (f32, f32, f32, f32) {
 }
 
 fn start_app_rect(index: usize) -> (f32, f32, f32, f32) {
-    (226.0, 134.0 + index as f32 * 40.0, 212.0, 34.0)
+    (226.0, 130.0 + index as f32 * 38.0, 210.0, 33.0)
 }
 
 fn start_power_rect(index: usize) -> (f32, f32, f32, f32) {
-    (448.0, 244.0 + index as f32 * 44.0, 146.0, 35.0)
+    (472.0, 244.0 + index as f32 * 44.0, 148.0, 35.0)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1467,6 +1467,7 @@ pub fn paint_start_menu(
     apps: &[(&str, &str)],
     hovered: Option<StartHit>,
     selected_app: Option<usize>,
+    scroll_info: (usize, usize),
 ) {
     canvas.fill(0);
     // Seamless speech-bubble panel = 2 overlapping CONVEX polygons (trapezoid + tail triangle)
@@ -1697,7 +1698,23 @@ pub fn paint_start_menu(
         );
     }
 
-    // 4 STACKED power buttons tucked cleanly straddling the right border with thick BLACK outer border!
+    // Crisp crimson scrollbar track + thumb when there are more apps than visible rows.
+    let (scroll_off, total_apps) = scroll_info;
+    if total_apps > START_MAX_APPS {
+        let tx = 446.0f32;
+        let ty = 132.0f32;
+        let tw = 6.0f32;
+        let th = 260.0f32;
+        fill_slant_rect(canvas, w, h, (tx, ty, tw, th), 2.0, 0x9926_2630);
+        let max_scroll = total_apps - START_MAX_APPS;
+        let thumb_h = (th * START_MAX_APPS as f32 / total_apps as f32).clamp(24.0, th);
+        let frac = (scroll_off.min(max_scroll)) as f32 / max_scroll as f32;
+        let thumb_y = ty + (th - thumb_h) * frac;
+        fill_slant_rect(canvas, w, h, (tx - 1.0, thumb_y, tw + 2.0, thumb_h), 2.0, WHITE);
+        fill_slant_rect(canvas, w, h, (tx, thumb_y + 1.0, tw, thumb_h - 2.0), 2.0, CRIMSON_HI);
+    }
+
+    // 4 STACKED power buttons tucked cleanly on the right with thick BLACK outer border!
     for (i, (hit, label, icon_name)) in [
         (StartHit::PowerLock, "LOCK", "sys_lock.png"),
         (StartHit::PowerLogout, "LOGOUT", "asset_baton_pass.png"),
@@ -1788,10 +1805,10 @@ pub fn hit_start_menu(
     if in_slant(start_search_rect(), 8.0) {
         return Some(StartHit::SearchBox);
     }
-    // Contiguous 40px vertical hit bands for apps prevent 6px dead-gap flickering.
+    // Contiguous 38px vertical hit bands for apps prevent dead-gap flickering.
     for i in 0..visible_apps.min(START_MAX_APPS) {
         let (ax, ay, aw, _ah) = start_app_rect(i);
-        if in_slant((ax, ay - 3.0, aw, 40.0), 7.0) {
+        if in_slant((ax, ay - 2.5, aw, 38.0), 7.0) {
             return Some(StartHit::App(i));
         }
     }
@@ -2710,6 +2727,7 @@ mod tests {
             &apps,
             Some(StartHit::App(0)),
             Some(0),
+            (0, apps.len()),
         );
         let (cx, cy, cw, ch) = start_cat_rect(0);
         assert_eq!(
@@ -2875,7 +2893,7 @@ mod tests {
             ("Firefox", "desktop:firefox.desktop"),
             ("RicePaper", "desktop:ricepaper.desktop"),
         ];
-        paint_start_menu(&mut st, (START_W, START_H), &style, "SIMON", StartCategory::Favorites, "", &apps, Some(StartHit::App(0)), Some(0));
+        paint_start_menu(&mut st, (START_W, START_H), &style, "SIMON", StartCategory::Favorites, "", &apps, Some(StartHit::App(0)), Some(0), (0, apps.len()));
         save("launcher.png", START_W, START_H, &st);
         // 4. Control Center (396x400)
         let mut cc_buf = vec![0u8; (CC_W * CC_H * 4) as usize];

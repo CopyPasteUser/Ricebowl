@@ -1512,6 +1512,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         phantom_start_category: phantom_chrome::StartCategory::default(),
         phantom_start_hover: None,
         phantom_start_selected: 0,
+        phantom_start_scroll: 0,
         phantom_cc_hover: None,
         phantom_cc_drag: None,
         desktop_keyboard_focus_layer: None,
@@ -3428,6 +3429,7 @@ struct RicePlate {
     phantom_start_category: phantom_chrome::StartCategory,
     phantom_start_hover: Option<phantom_chrome::StartHit>,
     phantom_start_selected: usize,
+    phantom_start_scroll: usize,
     phantom_cc_hover: Option<phantom_chrome::CcHit>,
     phantom_cc_drag: Option<u8>,
     desktop_keyboard_focus_layer: Option<DesktopKeyboardFocusLayer>,
@@ -7436,7 +7438,8 @@ impl RicePlate {
     fn phantom_start_apps(&self) -> Vec<(String, String)> {
         let q = self.menu_state.displayed_query().trim().to_ascii_lowercase();
         let cat = self.phantom_start_category;
-        self.menu_state
+        let mut items: Vec<(u8, String, String)> = self
+            .menu_state
             .apps
             .iter()
             .filter(|app| {
@@ -7457,9 +7460,37 @@ impl RicePlate {
                     | phantom_chrome::StartCategory::AllApps => true,
                 }
             })
-            .take(phantom_chrome::START_MAX_APPS)
-            .map(|app| (app.name.clone(), app.action.clone()))
-            .collect()
+            .map(|app| {
+                let rank = if cat == phantom_chrome::StartCategory::Favorites {
+                    let s = app.search_text.as_str();
+                    if s.contains("ricefield")
+                        || s.contains("taskotto")
+                        || s.contains("ricepaper")
+                        || s.contains("riceview")
+                        || s.contains("ricecalc")
+                        || s.contains("ricebale")
+                        || s.contains("ricesack")
+                        || s.contains("ricespice")
+                        || s.contains("foot")
+                        || s.contains("waterfox")
+                        || s.contains("firefox")
+                        || s.contains("antigravity")
+                        || s.contains("code")
+                    {
+                        0u8
+                    } else {
+                        1u8
+                    }
+                } else {
+                    0u8
+                };
+                (rank, app.name.clone(), app.action.clone())
+            })
+            .collect();
+        if cat == phantom_chrome::StartCategory::Favorites {
+            items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase())));
+        }
+        items.into_iter().map(|(_, n, a)| (n, a)).collect()
     }
 
     fn phantom_topbar_compact(&self) -> bool {
@@ -9096,6 +9127,9 @@ impl RicePlate {
         if self.control_center.is_some() {
             self.close_control_center();
             return;
+        }
+        if self.recipe.has(Feature::PhantomTopbar) {
+            phantom_chrome::play_ui_sound("menu-open");
         }
         self.close_meridian_menubar_dropdown(qh);
         self.set_tray_popup_visible(false, qh);
@@ -16673,6 +16707,7 @@ impl RicePlate {
         self.menu_state.open();
         if self.recipe.has(Feature::PhantomTopbar) {
             self.phantom_start_selected = 0;
+            self.phantom_start_scroll = 0;
             self.menu_state.start_search();
         }
         self.notification_state.close();
@@ -17652,10 +17687,19 @@ impl RicePlate {
             }
         };
         if phantom_start {
-            let refs: Vec<(&str, &str)> = phantom_apps
+            let total = phantom_apps.len();
+            let max_scroll = total.saturating_sub(phantom_chrome::START_MAX_APPS);
+            let scroll = self.phantom_start_scroll.min(max_scroll);
+            self.phantom_start_scroll = scroll;
+            let end = (scroll + phantom_chrome::START_MAX_APPS).min(total);
+            let refs: Vec<(&str, &str)> = phantom_apps[scroll..end]
                 .iter()
                 .map(|(n, a)| (n.as_str(), a.as_str()))
                 .collect();
+            let vis_selected = self
+                .phantom_start_selected
+                .checked_sub(scroll)
+                .filter(|&i| i < phantom_chrome::START_MAX_APPS);
             let q = self.menu_state.displayed_query();
             let logical_size = layer.size;
             raster::with_paint_scale(state_scale, || {
@@ -17668,7 +17712,8 @@ impl RicePlate {
                     q.as_ref(),
                     &refs,
                     self.phantom_start_hover,
-                    Some(self.phantom_start_selected),
+                    vis_selected,
+                    (scroll, total),
                 );
             });
         } else if let Some(size) = win10_start {
@@ -30217,6 +30262,15 @@ impl KeyboardHandler for RicePlate {
                         } else {
                             self.phantom_start_selected - 1
                         };
+                        if self.phantom_start_selected < self.phantom_start_scroll {
+                            self.phantom_start_scroll = self.phantom_start_selected;
+                        } else if self.phantom_start_selected
+                            >= self.phantom_start_scroll + phantom_chrome::START_MAX_APPS
+                        {
+                            self.phantom_start_scroll = self
+                                .phantom_start_selected
+                                .saturating_sub(phantom_chrome::START_MAX_APPS - 1);
+                        }
                     }
                     self.phantom_start_hover = None;
                     self.redraw_menu(qh);
@@ -30225,6 +30279,15 @@ impl KeyboardHandler for RicePlate {
                     if !apps.is_empty() {
                         self.phantom_start_selected =
                             (self.phantom_start_selected + 1) % apps.len();
+                        if self.phantom_start_selected < self.phantom_start_scroll {
+                            self.phantom_start_scroll = self.phantom_start_selected;
+                        } else if self.phantom_start_selected
+                            >= self.phantom_start_scroll + phantom_chrome::START_MAX_APPS
+                        {
+                            self.phantom_start_scroll = self
+                                .phantom_start_selected
+                                .saturating_sub(phantom_chrome::START_MAX_APPS - 1);
+                        }
                     }
                     self.phantom_start_hover = None;
                     self.redraw_menu(qh);
@@ -30238,6 +30301,7 @@ impl KeyboardHandler for RicePlate {
                     let prev = if cur == 0 { len - 1 } else { cur - 1 };
                     self.phantom_start_category = phantom_chrome::START_CATEGORIES[prev].0;
                     self.phantom_start_selected = 0;
+                    self.phantom_start_scroll = 0;
                     self.phantom_start_hover = None;
                     self.redraw_menu(qh);
                 }
@@ -30249,6 +30313,7 @@ impl KeyboardHandler for RicePlate {
                     let next = (cur + 1) % phantom_chrome::START_CATEGORIES.len();
                     self.phantom_start_category = phantom_chrome::START_CATEGORIES[next].0;
                     self.phantom_start_selected = 0;
+                    self.phantom_start_scroll = 0;
                     self.phantom_start_hover = None;
                     self.redraw_menu(qh);
                 }
@@ -30262,6 +30327,7 @@ impl KeyboardHandler for RicePlate {
                 Keysym::BackSpace => {
                     self.menu_state.backspace();
                     self.phantom_start_selected = 0;
+                    self.phantom_start_scroll = 0;
                     self.redraw_menu(qh);
                 }
                 _ => {
@@ -30272,6 +30338,7 @@ impl KeyboardHandler for RicePlate {
                             self.selection_modifiers.alt,
                         ) {
                             self.phantom_start_selected = 0;
+                            self.phantom_start_scroll = 0;
                             self.redraw_menu(qh);
                         }
                     }
@@ -31141,6 +31208,9 @@ impl RicePlate {
                                     _ => {}
                                 }
                             } else if self.phantom_cc_hover != phit {
+                                if phit.is_some() {
+                                    phantom_chrome::play_ui_sound("focus");
+                                }
                                 self.phantom_cc_hover = phit;
                                 self.redraw_control_center();
                             }
@@ -32038,19 +32108,40 @@ impl RicePlate {
                             layer.size
                         });
                     let apps = self.phantom_start_apps();
+                    let max_scroll = apps.len().saturating_sub(phantom_chrome::START_MAX_APPS);
+                    let scroll = self.phantom_start_scroll.min(max_scroll);
+                    let visible_len = apps.len().saturating_sub(scroll).min(phantom_chrome::START_MAX_APPS);
                     let phit = phantom_chrome::hit_start_menu(
                         menu_size,
-                        apps.len(),
+                        visible_len,
                         event.position,
                     );
                     match event.kind {
+                        PointerEventKind::Axis { vertical, .. } => {
+                            let step = if vertical.discrete != 0 {
+                                vertical.discrete.signum()
+                            } else if vertical.absolute > 0.5 {
+                                1
+                            } else if vertical.absolute < -0.5 {
+                                -1
+                            } else {
+                                0
+                            };
+                            if step != 0 {
+                                let next_scroll = (scroll as i32 + step).clamp(0, max_scroll as i32) as usize;
+                                if next_scroll != self.phantom_start_scroll {
+                                    self.phantom_start_scroll = next_scroll;
+                                    self.redraw_menu(qh);
+                                }
+                            }
+                        }
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                             if self.phantom_start_hover != phit {
                                 if phit.is_some() {
                                     phantom_chrome::play_ui_sound("focus");
                                 }
-                                if let Some(phantom_chrome::StartHit::App(idx)) = phit {
-                                    self.phantom_start_selected = idx;
+                                if let Some(phantom_chrome::StartHit::App(vis_idx)) = phit {
+                                    self.phantom_start_selected = scroll + vis_idx;
                                 }
                                 self.phantom_start_hover = phit;
                                 self.redraw_menu(qh);
@@ -32069,11 +32160,13 @@ impl RicePlate {
                                 match h {
                                     phantom_chrome::StartHit::Category(cat) => {
                                         self.phantom_start_category = cat;
+                                        self.phantom_start_selected = 0;
+                                        self.phantom_start_scroll = 0;
                                         self.redraw_menu(qh);
                                     }
                                     phantom_chrome::StartHit::SearchBox => {}
-                                    phantom_chrome::StartHit::App(idx) => {
-                                        if let Some((_name, action)) = apps.get(idx) {
+                                    phantom_chrome::StartHit::App(vis_idx) => {
+                                        if let Some((_name, action)) = apps.get(scroll + vis_idx) {
                                             let act = action.clone();
                                             if !self.arm_app_press(
                                                 &act,
@@ -32108,9 +32201,8 @@ impl RicePlate {
                         PointerEventKind::Press {
                             button: BTN_RIGHT, ..
                         } => {
-                            let apps = self.phantom_start_apps();
-                            if let Some(phantom_chrome::StartHit::App(idx)) = phit {
-                                if let Some((_name, action)) = apps.get(idx) {
+                            if let Some(phantom_chrome::StartHit::App(vis_idx)) = phit {
+                                if let Some((_name, action)) = apps.get(scroll + vis_idx) {
                                     let act = action.clone();
                                     self.open_start_app_menu(&act, event.position, qh);
                                 }
