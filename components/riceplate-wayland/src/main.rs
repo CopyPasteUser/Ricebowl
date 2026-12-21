@@ -3198,6 +3198,7 @@ struct MeridianAppSwitcherLayer {
     pool: Option<SlotPool>,
     configured: bool,
     state: meridian_windows::AppSwitcherState,
+    phantom_size: Option<(u32, u32)>,
 }
 
 struct MeridianMissionControlLayer {
@@ -8755,7 +8756,8 @@ impl RicePlate {
         } else if self.recipe.has(Feature::DialogsXpSession) {
             state.show_classic(screen.0);
         }
-        let (sw, sh) = state.size();
+        let phantom_size = self.recipe.has(Feature::PhantomTopbar).then_some(screen);
+        let (sw, sh) = phantom_size.unwrap_or_else(|| state.size());
         let x = screen.0.saturating_sub(sw) / 2;
         let y = screen.1.saturating_sub(sh) / 2;
         let surface = self.layer_shell.create_layer_surface(
@@ -8776,6 +8778,7 @@ impl RicePlate {
             pool: None,
             configured: false,
             state,
+            phantom_size,
         });
         self.app_switcher_focused = false;
     }
@@ -8821,7 +8824,7 @@ impl RicePlate {
         if !layer.configured {
             return;
         }
-        let (width, height) = layer.state.size();
+        let (width, height) = layer.phantom_size.unwrap_or_else(|| layer.state.size());
         let surface = layer.surface.wl_surface();
         let plan = self.surface_scales.prepare(surface, (width, height));
         let Some(pool) = layer.pool.as_mut() else {
@@ -8837,7 +8840,7 @@ impl RicePlate {
         };
         raster::with_paint_scale(plan.scale120, || {
             if self.recipe.has(Feature::PhantomTopbar) {
-                phantom_chrome::paint_app_switcher(canvas, &layer.state, &self.recipe);
+                phantom_chrome::paint_app_switcher(canvas, (width, height), &layer.state, &self.recipe);
             } else {
                 meridian_windows::paint_app_switcher(canvas, &layer.state, &self.recipe);
             }
@@ -21290,7 +21293,17 @@ impl RicePlate {
                     cc_open,
                 );
             });
-            wl_surface.set_input_region(None);
+            if let Ok(region) = Region::new(&self.compositor) {
+                let main_h = (height as i32).min(52);
+                let top_y = (height as i32 - main_h).max(0);
+                // Main lower bar strip.
+                region.add(0, top_y, width as i32, main_h);
+                // Overhanging bottom-left Phantom Menu wedge.
+                region.add(0, 0, 224, height as i32);
+                wl_surface.set_input_region(Some(region.wl_region()));
+            } else {
+                wl_surface.set_input_region(None);
+            }
         } else {
             let tray_state = &self.tray_state;
             self.recipe.with_bar(bar_index, |bar_style| {
@@ -21484,6 +21497,15 @@ impl RicePlate {
                     );
                 }
             });
+        }
+        if phantom_date.is_some() {
+            if let Ok(region) = Region::new(&self.compositor) {
+                // Upper diagonal tab bar + right burning star wedge.
+                region.add(0, 0, width as i32, (height as i32).min(56));
+                // Left oversized clock/date diagonal wedge.
+                region.add(0, 0, 270.min(width as i32), height as i32);
+                surface.set_input_region(Some(region.wl_region()));
+            }
         }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -30952,19 +30974,21 @@ impl RicePlate {
                     match event.kind {
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                             if let Some(kind) = self.phantom_cc_drag {
-                                match (kind, phit) {
-                                    (0, Some(phantom_chrome::CcHit::VolumeSlider(pct))) => {
+                                let pct = phantom_chrome::cc_slider_value(kind, event.position.0);
+                                match kind {
+                                    0 => {
                                         if let Some(cc) = self.control_center.as_mut() {
                                             cc.state.volume_override = Some(pct.into());
                                         }
                                         self.set_volume_from_card(pct.into());
                                         self.redraw_control_center();
                                     }
-                                    (1, Some(phantom_chrome::CcHit::BrightnessSlider(pct))) => {
+                                    1 => {
+                                        let bpct = u16::from(pct.max(5));
                                         if let Some(cc) = self.control_center.as_mut() {
-                                            cc.state.display_override = Some(pct);
+                                            cc.state.display_override = Some(bpct);
                                         }
-                                        self.set_brightness_from_card(pct.into());
+                                        self.set_brightness_from_card(bpct.into());
                                         self.redraw_control_center();
                                     }
                                     _ => {}
@@ -32871,6 +32895,14 @@ impl RicePlate {
                         PointerEventKind::Leave { .. } => {
                             if self.phantom_taskbar_hover.take().is_some() {
                                 self.redraw_phantom_taskbar(qh);
+                            }
+                        }
+                        PointerEventKind::Press {
+                            button: BTN_RIGHT, ..
+                        } => {
+                            if let Some(phantom_chrome::TaskbarHit::Window(i)) = phit {
+                                phantom_chrome::play_ui_sound("click");
+                                self.open_task_menu(i, event.position.0, None, qh);
                             }
                         }
                         PointerEventKind::Press {

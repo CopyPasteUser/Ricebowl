@@ -319,8 +319,8 @@ PHANTOM_CSS = b"""
   background: transparent; color: #ffffff;
   border: none; border-radius: 0; box-shadow: none;
   font-family: "Anton", "Inter Display", "Inter", sans-serif;
-  font-size: 14px; letter-spacing: 0.06em;
-  padding: 9px 14px; margin-bottom: 6px;
+  font-size: 13px; letter-spacing: 0.05em;
+  padding: 5px 12px; margin-bottom: 2px;
 }
 .ricespice-phantom .ricespice-nav button:hover {
   background: transparent; color: #ff2838;
@@ -1054,6 +1054,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         page_column.pack_end(self.status, False, False, 0)
         self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=13)
         self.content.get_style_context().add_class("ricespice-content")
+        if self.phantom:
+            self.content.connect("draw", self._phantom_draw_starry_bg)
         viewport.add(self.content)
         self._meridian_narrow = False
         if meridian:
@@ -1190,7 +1192,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         if w <= 8 or h <= 8:
             return False
         active = bool(widget.get_active())
-        hovered = bool(widget.get_state_flags() & Gtk.StateFlags.PRELIGHT)
+        hovered = bool(widget.get_state_flags() & self.Gtk.StateFlags.PRELIGHT)
         skew = 9.0
         # Offset hard shadow.
         cr.new_path()
