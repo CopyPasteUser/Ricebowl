@@ -21,13 +21,15 @@ def _star(draw: ImageDraw.ImageDraw, cx: float, cy: float, r_out: float, r_in: f
 
 
 def make_logo() -> Image.Image:
-    size = 180
+    # Render at 2x supersampling then downsample with Lanczos for razor-sharp edges.
+    ss = 2
+    size = 180 * ss
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    _star(draw, size / 2, size / 2, 82, 32, -18, (255, 255, 255, 255))
-    _star(draw, size / 2, size / 2, 72, 27, -18, (10, 10, 12, 255))
-    _star(draw, size / 2, size / 2, 54, 20, -18, (217, 4, 22, 255))
-    return img
+    _star(draw, size / 2, size / 2, 82 * ss, 32 * ss, -18, (255, 255, 255, 255))
+    _star(draw, size / 2, size / 2, 72 * ss, 27 * ss, -18, (10, 10, 12, 255))
+    _star(draw, size / 2, size / 2, 54 * ss, 20 * ss, -18, (217, 4, 22, 255))
+    return img.resize((180, 180), Image.Resampling.LANCZOS)
 
 
 def make_track() -> Image.Image:

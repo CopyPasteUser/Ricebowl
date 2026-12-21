@@ -9141,7 +9141,7 @@ impl RicePlate {
             fade: anim::Tween::new(
                 Instant::now(),
                 anim::FADE_IN,
-                self.recipe.look.reduce_motion,
+                self.recipe.look.reduce_motion || self.recipe.has(Feature::PhantomTopbar),
             ),
         });
         self.control_center_focused = false;
@@ -17586,7 +17586,7 @@ impl RicePlate {
         let logical_state = native_menu::compact_layout(layer.size)
             || layer.size == (native_menu::WIDTH, native_menu::HEIGHT);
         let plan = self.surface_scales.prepare(surface, layer.size);
-        let scaled = native_start || logical_state || win10_start.is_some();
+        let scaled = native_start || logical_state || win10_start.is_some() || phantom_start;
         let state_scale = if scaled && !native_start {
             plan.scale120
         } else {
@@ -17616,16 +17616,18 @@ impl RicePlate {
                 .map(|(n, a)| (n.as_str(), a.as_str()))
                 .collect();
             let q = self.menu_state.displayed_query();
+            let logical_size = layer.size;
             raster::with_paint_scale(state_scale, || {
                 phantom_chrome::paint_start_menu(
                     canvas,
-                    (width, height),
+                    logical_size,
                     &self.recipe,
                     &start_user_name(),
                     self.phantom_start_category,
                     q.as_ref(),
                     &refs,
                     self.phantom_start_hover,
+                    Some(self.phantom_start_selected),
                 );
             });
         } else if let Some(size) = win10_start {
@@ -21561,7 +21563,7 @@ impl RicePlate {
                 );
                 if let Some(ref date_str) = phantom_date {
                     let eff_h = if phantom_compact {
-                        46.min(height)
+                        44.min(height)
                     } else {
                         height
                     };
@@ -21584,7 +21586,7 @@ impl RicePlate {
             if let Ok(region) = Region::new(&self.compositor) {
                 if self.phantom_topbar_compact() {
                     // Slim straight strip so maximized windows' titlebars/close buttons are 100% clickable.
-                    region.add(0, 0, width as i32, (height as i32).min(46));
+                    region.add(0, 0, width as i32, (height as i32).min(44));
                 } else {
                     // Diagonal tab bar & burning star wedge (taller on left, higher on right).
                     region.add(0, 0, width as i32, (height as i32).min(56));
@@ -30182,7 +30184,19 @@ impl KeyboardHandler for RicePlate {
                     self.phantom_start_hover = None;
                     self.redraw_menu(qh);
                 }
-                Keysym::Tab => {
+                Keysym::Left => {
+                    let cur = phantom_chrome::START_CATEGORIES
+                        .iter()
+                        .position(|(c, _)| *c == self.phantom_start_category)
+                        .unwrap_or(0);
+                    let len = phantom_chrome::START_CATEGORIES.len();
+                    let prev = if cur == 0 { len - 1 } else { cur - 1 };
+                    self.phantom_start_category = phantom_chrome::START_CATEGORIES[prev].0;
+                    self.phantom_start_selected = 0;
+                    self.phantom_start_hover = None;
+                    self.redraw_menu(qh);
+                }
+                Keysym::Right | Keysym::Tab => {
                     let cur = phantom_chrome::START_CATEGORIES
                         .iter()
                         .position(|(c, _)| *c == self.phantom_start_category)
@@ -33476,21 +33490,21 @@ impl RicePlate {
                 }) {
                     self.request_redraw(qh);
                 }
-                if self.recipe.has(Feature::PhantomTopbar) {
-                    let eff_h = if self.phantom_topbar_compact() {
-                        46.min(panel_height)
-                    } else {
-                        panel_height
-                    };
-                    let next_tab = if matches!(event.kind, PointerEventKind::Leave { .. }) {
-                        None
-                    } else {
-                        phantom_chrome::hit_topbar_tab((panel_width, eff_h), event.position)
-                    };
-                    if self.phantom_topbar_hover != next_tab {
-                        self.phantom_topbar_hover = next_tab;
-                        self.request_redraw(qh);
-                    }
+            }
+            if self.recipe.has(Feature::PhantomTopbar) {
+                let eff_h = if self.phantom_topbar_compact() {
+                    44.min(panel_height)
+                } else {
+                    panel_height
+                };
+                let next_tab = if matches!(event.kind, PointerEventKind::Leave { .. }) {
+                    None
+                } else {
+                    phantom_chrome::hit_topbar_tab((panel_width, eff_h), event.position)
+                };
+                if self.phantom_topbar_hover != next_tab {
+                    self.phantom_topbar_hover = next_tab;
+                    self.request_redraw(qh);
                 }
             }
             // XP: the wheel over the tray volume icon steps the volume.
@@ -33577,7 +33591,7 @@ impl RicePlate {
                     }
                     if self.recipe.has(Feature::PhantomTopbar) && button == BTN_LEFT {
                         let eff_h = if self.phantom_topbar_compact() {
-                            46.min(panel_height)
+                            44.min(panel_height)
                         } else {
                             panel_height
                         };

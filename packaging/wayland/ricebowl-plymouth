@@ -1,16 +1,15 @@
 #!/bin/sh
-# Opt-in switch for the RiceBowl Meridian boot splash. Nothing runs this automatically.
+# Opt-in switch for RiceBowl boot splash themes (meridian, xp-luna, win10, phantom).
 #
-#   ricebowl-plymouth status
-#   sudo ricebowl-plymouth enable [--dry-run]    install the theme and make it the default
-#   sudo ricebowl-plymouth disable [--dry-run]   put back the theme that was active before
+#   ricebowl-plymouth status [meridian|xp-luna|win10|phantom]
+#   sudo ricebowl-plymouth enable [meridian|xp-luna|win10|phantom] [--dry-run]
+#   sudo ricebowl-plymouth disable [meridian|xp-luna|win10|phantom] [--dry-run]
 #
-# Uses Debian's update-alternatives for default.plymouth and update-initramfs, the same
-# steps as doing it by hand. enable remembers the previous theme in
-# /var/lib/ricebowl/plymouth-previous so disable can restore it exactly.
+# Supports Debian/Ubuntu/Mint (update-alternatives + update-initramfs) and
+# Arch/Fedora/openSUSE (plymouth-set-default-theme + mkinitcpio/dracut).
 #
-# If the boot splash ever misbehaves: press Esc at boot, or add "plymouth.enable=0" to the
-# kernel command line in GRUB, then run "sudo ricebowl-plymouth disable".
+# If the boot splash ever misbehaves: press Esc at boot, or add "plymouth.enable=0"
+# to the kernel command line in GRUB, then run "sudo ricebowl-plymouth disable".
 set -eu
 
 THEME_ARG=meridian
@@ -35,49 +34,87 @@ run() {
     if [ "$DRY" -eq 1 ]; then echo "would run: $*"; else "$@"; fi
 }
 
-current() { readlink -f "$LINK" 2>/dev/null || true; }
+current() {
+    if [ -L "$LINK" ] || [ -e "$LINK" ]; then
+        readlink -f "$LINK" 2>/dev/null || true
+    elif command -v plymouth-set-default-theme >/dev/null 2>&1; then
+        plymouth-set-default-theme 2>/dev/null || true
+    fi
+}
+
+rebuild_initramfs() {
+    if command -v update-initramfs >/dev/null 2>&1; then
+        run update-initramfs -u
+    elif command -v mkinitcpio >/dev/null 2>&1; then
+        run mkinitcpio -P
+    elif command -v dracut >/dev/null 2>&1; then
+        run dracut -f
+    else
+        echo "No supported initramfs generator found (update-initramfs/mkinitcpio/dracut)." >&2
+        return 1
+    fi
+}
 
 case "$action" in
 status)
-    echo "default.plymouth -> $(current)"
-    if [ "$(current)" = "$DEST/$NAME.plymouth" ]; then echo "RiceBowl Meridian boot splash: ON"
-    else echo "RiceBowl Meridian boot splash: OFF"; fi
+    cur=$(current)
+    echo "default.plymouth -> ${cur:-none}"
+    if [ "$cur" = "$DEST/$NAME.plymouth" ] || [ "$cur" = "$NAME" ]; then
+        echo "RiceBowl $THEME_ARG boot splash: ON"
+    else
+        echo "RiceBowl $THEME_ARG boot splash: OFF"
+    fi
     ;;
 enable)
     [ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || { echo "Run with sudo." >&2; exit 1; }
     [ -f "$SRC/$NAME.plymouth" ] || { echo "Theme files missing under $SRC" >&2; exit 1; }
-    command -v update-alternatives >/dev/null 2>&1 || { echo "update-alternatives not found." >&2; exit 1; }
-    command -v update-initramfs >/dev/null 2>&1 || { echo "update-initramfs not found." >&2; exit 1; }
     previous=$(current)
-    [ -n "$previous" ] || { echo "Cannot read the current default.plymouth." >&2; exit 1; }
     run mkdir -p /var/lib/ricebowl
-    if [ "$previous" != "$DEST/$NAME.plymouth" ]; then
-        if [ "$DRY" -eq 1 ]; then echo "would record previous theme: $previous"
-        else printf '%s\n' "$previous" > "$STATE"; fi
+    if [ -n "$previous" ] && [ "$previous" != "$DEST/$NAME.plymouth" ] && [ "$previous" != "$NAME" ]; then
+        case "$previous" in
+            /usr/share/plymouth/themes/ricebowl-*) ;;
+            ricebowl-*) ;;
+            *)
+                if [ "$DRY" -eq 1 ]; then echo "would record previous theme: $previous"
+                else printf '%s\n' "$previous" > "$STATE"; fi
+                ;;
+        esac
     fi
     run mkdir -p "$DEST"
     run cp -a "$SRC/." "$DEST/"
-    run update-alternatives --install "$LINK" default.plymouth "$DEST/$NAME.plymouth" 200
-    run update-alternatives --set default.plymouth "$DEST/$NAME.plymouth"
-    run update-initramfs -u
+    if command -v update-alternatives >/dev/null 2>&1 && [ -e "$LINK" ]; then
+        run update-alternatives --install "$LINK" default.plymouth "$DEST/$NAME.plymouth" 200
+        run update-alternatives --set default.plymouth "$DEST/$NAME.plymouth"
+        rebuild_initramfs
+    elif command -v plymouth-set-default-theme >/dev/null 2>&1; then
+        run plymouth-set-default-theme -R "$NAME"
+    else
+        echo "Neither update-alternatives nor plymouth-set-default-theme found." >&2
+        exit 1
+    fi
     if [ "$DRY" -eq 1 ]; then echo "Dry run only: nothing was changed."
-    else echo "Enabled. Reboot to see it. Undo: sudo $0 disable"; fi
+    else echo "Enabled $NAME. Reboot to see it. Undo: sudo $0 disable"; fi
     ;;
 disable)
     [ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || { echo "Run with sudo." >&2; exit 1; }
     [ -f "$STATE" ] || { echo "No recorded previous theme ($STATE); nothing to restore." >&2; exit 1; }
     previous=$(cat "$STATE")
-    case "$previous" in /usr/share/plymouth/themes/*.plymouth) ;; *) echo "Recorded theme looks wrong: $previous" >&2; exit 1 ;; esac
-    [ -f "$previous" ] || { echo "Previous theme file is gone: $previous" >&2; exit 1; }
-    run update-alternatives --set default.plymouth "$previous"
-    run update-alternatives --remove default.plymouth "$DEST/$NAME.plymouth"
-    run rm -rf "$DEST"
-    run update-initramfs -u
+    if command -v update-alternatives >/dev/null 2>&1 && [ -f "$previous" ]; then
+        run update-alternatives --set default.plymouth "$previous"
+        run update-alternatives --remove default.plymouth "$DEST/$NAME.plymouth" || true
+        run rm -rf "$DEST"
+        rebuild_initramfs
+    elif command -v plymouth-set-default-theme >/dev/null 2>&1; then
+        run plymouth-set-default-theme -R "$previous"
+    else
+        echo "Cannot restore previous theme: $previous" >&2
+        exit 1
+    fi
     if [ "$DRY" -eq 1 ]; then echo "Dry run only: nothing was changed."
     else echo "Disabled; restored $previous."; fi
     ;;
 *)
-    echo "Usage: $0 status|enable|disable [--dry-run]" >&2
+    echo "Usage: $0 status|enable [meridian|xp-luna|win10|phantom] [--dry-run]|disable [--dry-run]" >&2
     exit 2
     ;;
 esac

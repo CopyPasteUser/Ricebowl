@@ -738,11 +738,21 @@ def main(argv: list[str] | None = None) -> int:
                     if not args.recipe:
                         raise ValueError("de recipe-select requires --recipe ID")
                     active, previous = change_selection(args.recipe)
+                    try:
+                        from .de import plymouth_sync
+                        plymouth_sync.sync_plymouth_for_recipe(active, background=True)
+                    except Exception:
+                        pass
                     print(f"Next Wayland rice: {active} (was: {previous}); current session unchanged")
                 else:
                     if args.recipe:
                         raise ValueError("de recipe-restore accepts no --recipe")
                     active, previous = change_selection(restore=True)
+                    try:
+                        from .de import plymouth_sync
+                        plymouth_sync.sync_plymouth_for_recipe(active, background=True)
+                    except Exception:
+                        pass
                     print(f"Restored next Wayland rice: {active} (was: {previous})")
                 return 0
             if args.action == "start":

@@ -399,17 +399,41 @@ PHANTOM_CSS = b"""
   padding: 8px 14px; margin-bottom: 12px;
 }
 .ricespice-phantom .ricespice-section {
-  background: #0a0a0c; color: #ffffff;
+  background: transparent; color: #ffffff;
   font-family: "Anton", "Inter Display", "Inter", sans-serif;
-  font-size: 16px; letter-spacing: 0.06em;
+  font-size: 16px; letter-spacing: 0.08em;
   text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;
-  border: 1px solid #ffffff; border-left: 6px solid #d90416;
-  box-shadow: 3px 3px 0 #d90416;
-  padding: 5px 12px; margin: 16px 0 8px;
+  border: none; border-bottom: 2px solid #d90416;
+  padding: 2px 4px 6px 2px; margin: 0 0 8px;
+}
+.ricespice-phantom .phantom-card {
+  background: rgba(14, 14, 18, 0.92); color: #ffffff;
+  border: 2px solid #ffffff; border-left: 6px solid #d90416; border-radius: 0;
+  box-shadow: 5px 5px 0 #000000, 8px 8px 0 rgba(217, 4, 22, 0.55);
+  padding: 14px 16px; margin: 8px 0 12px;
+}
+.ricespice-phantom .phantom-cmd-strip {
+  margin: 4px 0 10px;
+}
+.ricespice-phantom .phantom-item-row {
+  background: rgba(24, 24, 30, 0.88);
+  border: 1px solid #353540; border-left: 4px solid #d90416;
+  padding: 9px 12px; margin: 4px 0;
+}
+.ricespice-phantom .phantom-item-row:hover {
+  background: rgba(46, 7, 11, 0.92);
+  border-color: #ffffff; border-left-color: #ff1e2d;
+}
+.ricespice-phantom .phantom-row-label {
+  font-family: "Inter", "Liberation Sans", sans-serif;
+  font-size: 13px; color: #f2f2f6;
+}
+.ricespice-phantom .phantom-row-actions button {
+  padding: 6px 12px; font-size: 12px;
 }
 .ricespice-phantom .ricespice-desc,
 .ricespice-phantom .ricespice-note,
-.ricespice-phantom .dim-label { color: #c8c8d2; }
+.ricespice-phantom .dim-label { color: #c8c8d2; font-size: 12px; }
 .ricespice-phantom .ricespice-card,
 .ricespice-phantom frame > border {
   background: rgba(16, 16, 20, 0.94); color: #ffffff;
@@ -443,15 +467,15 @@ PHANTOM_CSS = b"""
 .ricespice-phantom .ricespice-action {
   background: #0a0a0c; color: #ffffff;
   font-family: "Anton", "Inter Display", "Inter", sans-serif;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.05em; font-size: 13px;
   border: 2px solid #ffffff; border-radius: 0;
-  padding: 8px 16px; text-shadow: none;
+  padding: 7px 14px; text-shadow: none;
   box-shadow: 3px 3px 0 #d90416;
 }
 .ricespice-phantom button:hover,
 .ricespice-phantom .ricespice-action:hover,
 .ricespice-phantom button.suggested-action {
-  background: #d90416; color: #ffffff; border-color: #ffffff;
+  background: #ff1e2d; color: #ffffff; border-color: #ffffff;
   box-shadow: 4px 4px 0 #000000;
 }
 .ricespice-phantom button:disabled {
@@ -794,6 +818,11 @@ def save_next_login(selected: str, saved: str | None) -> None:
         recipes.change_selection("classic", expected_active="xp-luna-columns")
     else:
         recipes.change_selection(selected, expected_active=saved or "classic")
+    try:
+        from . import plymouth_sync
+        plymouth_sync.sync_plymouth_for_recipe(selected, background=True)
+    except Exception:
+        pass
 
 
 def live_rice_status(env=None) -> dict | None:
@@ -819,6 +848,11 @@ def switch_rice_live(selected: str, *, expected_active: str | None = None, env=N
     if not resp.get("ok"):
         err = resp.get("error", {})
         raise backend.SettingsError(err.get("message", "Live rice switch failed"))
+    try:
+        from . import plymouth_sync
+        plymouth_sync.sync_plymouth_for_recipe(selected, background=True)
+    except Exception:
+        pass
     return resp
 
 
@@ -1904,6 +1938,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             # not stretched into a full-width bar.
             self._meridian_regroup()
             self._meridian_natural_buttons(self.content)
+        if self.phantom:
+            self._phantom_enhance_content()
         self.content.show_all()
         # P1-1: one translation pass over everything the view shows.
         ui_catalog.translate_widget_tree(self.window, self.Gtk)
@@ -1918,6 +1954,143 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self.window.queue_resize()
         if self._focus_return is not None:
             self._restore_focus()
+
+    def _phantom_is_class(self, widget, cls: str) -> bool:
+        try:
+            return widget.get_style_context().has_class(cls)
+        except Exception:
+            return False
+
+    def _phantom_enhance_content(self) -> None:
+        """Transform plain stacked Phantom settings pages into Persona 5 cards,
+        compact command strips, and horizontal label+action item rows without
+        breaking existing GTK signal handlers."""
+        Gtk = self.Gtk
+        if getattr(self.content, "_phantom_enhanced", False):
+            return
+        children = list(self.content.get_children())
+        if not children:
+            return
+        # Avoid re-wrapping if already converted on this content snapshot.
+        if any(self._phantom_is_class(c, "phantom-card") or self._phantom_is_class(c, "phantom-cmd-strip") for c in children):
+            return
+
+        # Detach all children safely (keep references alive until repacked).
+        for w in children:
+            self.content.remove(w)
+
+        def is_section_label(w) -> bool:
+            return isinstance(w, Gtk.Label) and self._phantom_is_class(w, "ricespice-section")
+
+        def is_plain_info_label(w) -> bool:
+            if not isinstance(w, Gtk.Label):
+                return False
+            for cls in ("ricespice-section", "ricespice-title", "ricespice-desc", "ricespice-note"):
+                if self._phantom_is_class(w, cls):
+                    return False
+            text = (w.get_text() or "").strip()
+            return bool(text)
+
+        def is_action_button(w) -> bool:
+            return isinstance(w, Gtk.Button)
+
+        def pack_items_into(container, items: list) -> None:
+            i = 0
+            n = len(items)
+            while i < n:
+                w = items[i]
+                # Pair a plain descriptive label with 1-2 following action buttons into a sleek row.
+                if is_plain_info_label(w) and i + 1 < n and is_action_button(items[i + 1]):
+                    btns = []
+                    j = i + 1
+                    while j < n and is_action_button(items[j]) and len(btns) < 2:
+                        btns.append(items[j])
+                        j += 1
+                    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                    row.get_style_context().add_class("phantom-item-row")
+                    w.get_style_context().add_class("phantom-row-label")
+                    w.set_xalign(0.0)
+                    w.set_hexpand(True)
+                    w.set_line_wrap(True)
+                    row.pack_start(w, True, True, 0)
+                    acts = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                    acts.get_style_context().add_class("phantom-row-actions")
+                    acts.set_halign(Gtk.Align.END)
+                    acts.set_valign(Gtk.Align.CENTER)
+                    for b in btns:
+                        b.set_hexpand(False)
+                        b.set_halign(Gtk.Align.END)
+                        acts.pack_start(b, False, False, 0)
+                    row.pack_start(acts, False, False, 0)
+                    container.pack_start(row, False, False, 0)
+                    i = j
+                    continue
+
+                # Group consecutive standalone buttons into a compact horizontal command strip.
+                if is_action_button(w):
+                    btns = []
+                    j = i
+                    while j < n and is_action_button(items[j]):
+                        btns.append(items[j])
+                        j += 1
+                    if len(btns) >= 2:
+                        strip = Gtk.FlowBox()
+                        strip.set_selection_mode(Gtk.SelectionMode.NONE)
+                        strip.set_column_spacing(10)
+                        strip.set_row_spacing(8)
+                        strip.set_homogeneous(False)
+                        strip.set_halign(Gtk.Align.START)
+                        strip.get_style_context().add_class("phantom-cmd-strip")
+                        for b in btns:
+                            b.set_hexpand(False)
+                            b.set_halign(Gtk.Align.START)
+                            strip.insert(b, -1)
+                        container.pack_start(strip, False, False, 0)
+                    else:
+                        w.set_hexpand(False)
+                        w.set_halign(Gtk.Align.START)
+                        container.pack_start(w, False, False, 0)
+                    i = j
+                    continue
+
+                container.pack_start(w, False, False, 0)
+                i += 1
+
+        # Partition top-level children into pre-section items + (section, body_items) cards.
+        pre_items: list = []
+        sections: list[tuple[object, list]] = []
+        cur_head = None
+        cur_body: list = []
+        for idx, w in enumerate(children):
+            # Keep the top [X] TITLE Cairo banner untouched at index 0.
+            if idx == 0 and isinstance(w, Gtk.DrawingArea):
+                self.content.pack_start(w, False, False, 0)
+                continue
+            if is_section_label(w):
+                if cur_head is not None:
+                    sections.append((cur_head, cur_body))
+                cur_head = w
+                cur_body = []
+            elif cur_head is not None:
+                cur_body.append(w)
+            else:
+                pre_items.append(w)
+        if cur_head is not None:
+            sections.append((cur_head, cur_body))
+
+        if pre_items:
+            pack_items_into(self.content, pre_items)
+
+        for head, body in sections:
+            txt = (head.get_text() or "").strip()
+            if txt and not txt.startswith("★"):
+                head.set_text(f"★ {txt.upper()}")
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            card.get_style_context().add_class("phantom-card")
+            card.pack_start(head, False, False, 0)
+            if body:
+                pack_items_into(card, body)
+            self.content.pack_start(card, False, False, 0)
 
     def _profile_galleries_widget(self, env) -> object:
         """The user's own profile-picture folders: add or forget a folder and

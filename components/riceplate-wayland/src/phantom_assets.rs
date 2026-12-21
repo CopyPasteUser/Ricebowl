@@ -128,6 +128,8 @@ pub fn icon_name_for_app(id_or_name: &str) -> &'static str {
 }
 
 /// Alpha-blend a scaled `RgbaIcon` onto a BGRA canvas (clamped to bounds).
+/// Uses premultiplied-alpha area-box downsampling when shrinking and bilinear
+/// interpolation when enlarging, and honors `crate::raster::paint_scale()`.
 pub fn blit_rgba_scaled(
     canvas: &mut [u8],
     (cw, ch): (u32, u32),
@@ -138,31 +140,90 @@ pub fn blit_rgba_scaled(
     if dw == 0 || dh == 0 || icon.w == 0 || icon.h == 0 || cw == 0 || ch == 0 {
         return;
     }
-    for py in 0..dh {
-        let ty = dy + py as i32;
-        if ty < 0 || ty >= ch as i32 {
+    let scale = crate::raster::paint_scale();
+    let sf = crate::raster::paint_factor();
+    let (bw, bh) = crate::raster::buffer_size((cw, ch), scale);
+    let pdx = (dx as f32 * sf).round() as i32;
+    let pdy = (dy as f32 * sf).round() as i32;
+    let pdw = ((dw as f32 * sf).round() as u32).max(1);
+    let pdh = ((dh as f32 * sf).round() as u32).max(1);
+    let sw = icon.w as f32;
+    let sh = icon.h as f32;
+    let down_x = pdw < icon.w;
+    let down_y = pdh < icon.h;
+
+    for py in 0..pdh {
+        let ty = pdy + py as i32;
+        if ty < 0 || ty >= bh as i32 {
             continue;
         }
-        let sy = ((py as u64 * icon.h as u64) / dh as u64) as u32;
-        for px in 0..dw {
-            let tx = dx + px as i32;
-            if tx < 0 || tx >= cw as i32 {
+        let fy0 = py as f32 * sh / pdh as f32;
+        let fy1 = (py + 1) as f32 * sh / pdh as f32;
+        for px in 0..pdw {
+            let tx = pdx + px as i32;
+            if tx < 0 || tx >= bw as i32 {
                 continue;
             }
-            let sx = ((px as u64 * icon.w as u64) / dw as u64) as u32;
-            let si = ((sy * icon.w + sx) * 4) as usize;
-            let sa = icon.data[si + 3] as u32;
+            let fx0 = px as f32 * sw / pdw as f32;
+            let fx1 = (px + 1) as f32 * sw / pdw as f32;
+
+            let (sr_f, sg_f, sb_f, sa_f) = if down_x || down_y {
+                let sy0 = (fy0.floor() as i32).clamp(0, icon.h as i32 - 1) as u32;
+                let sy1 = (fy1.ceil() as i32).clamp(sy0 as i32 + 1, icon.h as i32) as u32;
+                let sx0 = (fx0.floor() as i32).clamp(0, icon.w as i32 - 1) as u32;
+                let sx1 = (fx1.ceil() as i32).clamp(sx0 as i32 + 1, icon.w as i32) as u32;
+                let mut r_acc = 0.0f32;
+                let mut g_acc = 0.0f32;
+                let mut b_acc = 0.0f32;
+                let mut a_acc = 0.0f32;
+                let mut w_sum = 0.0f32;
+                for sy in sy0..sy1 {
+                    let wy = (fy1.min((sy + 1) as f32) - fy0.max(sy as f32)).max(0.0);
+                    if wy <= 0.0 {
+                        continue;
+                    }
+                    for sx in sx0..sx1 {
+                        let wx = (fx1.min((sx + 1) as f32) - fx0.max(sx as f32)).max(0.0);
+                        let wt = wx * wy;
+                        if wt <= 0.0 {
+                            continue;
+                        }
+                        let si = ((sy * icon.w + sx) * 4) as usize;
+                        let a = icon.data[si + 3] as f32 / 255.0;
+                        r_acc += icon.data[si] as f32 * a * wt;
+                        g_acc += icon.data[si + 1] as f32 * a * wt;
+                        b_acc += icon.data[si + 2] as f32 * a * wt;
+                        a_acc += a * wt;
+                        w_sum += wt;
+                    }
+                }
+                if w_sum <= 0.0 || a_acc <= 0.0 {
+                    continue;
+                }
+                let sa = (a_acc / w_sum).clamp(0.0, 1.0);
+                let inv_a = 1.0 / a_acc;
+                (
+                    (r_acc * inv_a).clamp(0.0, 255.0),
+                    (g_acc * inv_a).clamp(0.0, 255.0),
+                    (b_acc * inv_a).clamp(0.0, 255.0),
+                    sa * 255.0,
+                )
+            } else {
+                sample_bilinear_rgba(icon, (fx0 + fx1) * 0.5 - 0.5, (fy0 + fy1) * 0.5 - 0.5)
+            };
+
+            let sa = sa_f.round() as u32;
             if sa == 0 {
                 continue;
             }
-            let di = ((ty as u32 * cw + tx as u32) * 4) as usize;
+            let di = ((ty as u32 * bw + tx as u32) * 4) as usize;
             if di + 3 >= canvas.len() {
                 continue;
             }
-            let sr = icon.data[si] as u32;
-            let sg = icon.data[si + 1] as u32;
-            let sb = icon.data[si + 2] as u32;
-            if sa == 255 {
+            let sr = sr_f.round() as u32;
+            let sg = sg_f.round() as u32;
+            let sb = sb_f.round() as u32;
+            if sa >= 255 {
                 canvas[di] = sb as u8;
                 canvas[di + 1] = sg as u8;
                 canvas[di + 2] = sr as u8;
@@ -180,6 +241,42 @@ pub fn blit_rgba_scaled(
             }
         }
     }
+}
+
+fn sample_bilinear_rgba(icon: &RgbaIcon, x: f32, y: f32) -> (f32, f32, f32, f32) {
+    let x = x.clamp(0.0, (icon.w.saturating_sub(1)) as f32);
+    let y = y.clamp(0.0, (icon.h.saturating_sub(1)) as f32);
+    let x0 = x.floor() as u32;
+    let y0 = y.floor() as u32;
+    let x1 = (x0 + 1).min(icon.w - 1);
+    let y1 = (y0 + 1).min(icon.h - 1);
+    let tx = x - x0 as f32;
+    let ty = y - y0 as f32;
+    let mut r = 0.0f32;
+    let mut g = 0.0f32;
+    let mut b = 0.0f32;
+    let mut a = 0.0f32;
+    for (sx, wx) in [(x0, 1.0 - tx), (x1, tx)] {
+        for (sy, wy) in [(y0, 1.0 - ty), (y1, ty)] {
+            let wt = wx * wy;
+            let si = ((sy * icon.w + sx) * 4) as usize;
+            let pa = icon.data[si + 3] as f32 / 255.0;
+            r += icon.data[si] as f32 * pa * wt;
+            g += icon.data[si + 1] as f32 * pa * wt;
+            b += icon.data[si + 2] as f32 * pa * wt;
+            a += pa * wt;
+        }
+    }
+    if a <= 0.0 {
+        return (0.0, 0.0, 0.0, 0.0);
+    }
+    let inv_a = 1.0 / a;
+    (
+        (r * inv_a).clamp(0.0, 255.0),
+        (g * inv_a).clamp(0.0, 255.0),
+        (b * inv_a).clamp(0.0, 255.0),
+        (a * 255.0).clamp(0.0, 255.0),
+    )
 }
 
 pub fn blit_icon(
@@ -208,6 +305,7 @@ pub fn load_profile_face() -> Option<RgbaIcon> {
 }
 
 /// Blit an avatar clipped into a diamond/parallelogram frame centered at `(cx, cy)`.
+/// Honors `crate::raster::paint_scale()` and anti-aliases edges with bilinear sampling.
 pub fn blit_face_diamond(
     canvas: &mut [u8],
     (cw, ch): (u32, u32),
@@ -215,32 +313,51 @@ pub fn blit_face_diamond(
     half: f32,
     icon: &RgbaIcon,
 ) {
-    let min_x = (cx - half).floor().max(0.0) as i32;
-    let max_x = (cx + half).ceil().min(cw as f32 - 1.0) as i32;
-    let min_y = (cy - half).floor().max(0.0) as i32;
-    let max_y = (cy + half).ceil().min(ch as f32 - 1.0) as i32;
-    let d = half * 2.0;
+    if icon.w == 0 || icon.h == 0 || half <= 0.0 {
+        return;
+    }
+    let scale = crate::raster::paint_scale();
+    let sf = crate::raster::paint_factor();
+    let (bw, bh) = crate::raster::buffer_size((cw, ch), scale);
+    let pcx = cx * sf;
+    let pcy = cy * sf;
+    let phalf = half * sf;
+    let min_x = (pcx - phalf - 1.0).floor().max(0.0) as i32;
+    let max_x = (pcx + phalf + 1.0).ceil().min(bw as f32 - 1.0) as i32;
+    let min_y = (pcy - phalf - 1.0).floor().max(0.0) as i32;
+    let max_y = (pcy + phalf + 1.0).ceil().min(bh as f32 - 1.0) as i32;
+    let d = phalf * 2.0;
     for ty in min_y..=max_y {
-        let ry = ty as f32 - cy;
+        let ry = ty as f32 - pcy;
         for tx in min_x..=max_x {
-            let rx = tx as f32 - cx;
-            if rx.abs() + ry.abs() > half {
+            let rx = tx as f32 - pcx;
+            let dist = rx.abs() + ry.abs();
+            let edge = (phalf + 0.7 - dist).clamp(0.0, 1.0);
+            if edge <= 0.0 {
                 continue;
             }
-            let u = ((rx + half) / d).clamp(0.0, 0.999);
-            let v = ((ry + half) / d).clamp(0.0, 0.999);
-            let sx = (u * icon.w as f32) as u32;
-            let sy = (v * icon.h as f32) as u32;
-            let si = ((sy * icon.w + sx) * 4) as usize;
-            let sa = icon.data[si + 3] as u32;
+            let u = ((rx + phalf) / d).clamp(0.0, 1.0);
+            let v = ((ry + phalf) / d).clamp(0.0, 1.0);
+            let (sr_f, sg_f, sb_f, sa_f) = sample_bilinear_rgba(
+                icon,
+                u * (icon.w.saturating_sub(1)) as f32,
+                v * (icon.h.saturating_sub(1)) as f32,
+            );
+            let sa = (sa_f * edge).round() as u32;
             if sa == 0 {
                 continue;
             }
-            let di = ((ty as u32 * cw + tx as u32) * 4) as usize;
+            let di = ((ty as u32 * bw + tx as u32) * 4) as usize;
+            if di + 3 >= canvas.len() {
+                continue;
+            }
+            let sr = sr_f.round() as u32;
+            let sg = sg_f.round() as u32;
+            let sb = sb_f.round() as u32;
             let inv = 255 - sa;
-            canvas[di] = ((icon.data[si + 2] as u32 * sa + canvas[di] as u32 * inv) / 255) as u8;
-            canvas[di + 1] = ((icon.data[si + 1] as u32 * sa + canvas[di + 1] as u32 * inv) / 255) as u8;
-            canvas[di + 2] = ((icon.data[si] as u32 * sa + canvas[di + 2] as u32 * inv) / 255) as u8;
+            canvas[di] = ((sb * sa + canvas[di] as u32 * inv) / 255) as u8;
+            canvas[di + 1] = ((sg * sa + canvas[di + 1] as u32 * inv) / 255) as u8;
+            canvas[di + 2] = ((sr * sa + canvas[di + 2] as u32 * inv) / 255) as u8;
             canvas[di + 3] = 255;
         }
     }
@@ -288,7 +405,29 @@ fn blend_pixel(canvas: &mut [u8], (cw, ch): (u32, u32), x: i32, y: i32, color: u
     canvas[idx + 3] = (sa + (canvas[idx + 3] as u32 * inv) / 255).min(255) as u8;
 }
 
+type GlyphCache = HashMap<(char, u32), (fontdue::Metrics, Vec<u8>)>;
+
+fn rasterize_cached(font: &fontdue::Font, ch: char, phys_size: f32) -> (fontdue::Metrics, Vec<u8>) {
+    static CACHE: OnceLock<Mutex<GlyphCache>> = OnceLock::new();
+    let key = (ch, (phys_size * 4.0).round() as u32);
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock() {
+        if let Some(entry) = guard.get(&key) {
+            return entry.clone();
+        }
+    }
+    let rasterized = font.rasterize(ch, phys_size);
+    if let Ok(mut guard) = cache.lock() {
+        if guard.len() > 2048 {
+            guard.clear();
+        }
+        guard.insert(key, rasterized.clone());
+    }
+    rasterized
+}
+
 /// Draw bold condensed Anton display text with a crisp 8-way comic outline.
+/// Honors `crate::raster::paint_scale()` and caches rasterized glyphs.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_outlined_text(
     canvas: &mut [u8],
@@ -303,12 +442,21 @@ pub fn draw_outlined_text(
     let Some(font) = display_font() else {
         return 0;
     };
-    let mut pen_x = x as f32;
-    let baseline = y + (size * 0.88).round() as i32;
+    let scale = crate::raster::paint_scale();
+    let sf = crate::raster::paint_factor();
+    let (bw, bh) = crate::raster::buffer_size((cw, ch), scale);
+    let phys_size = (size * sf).max(1.0);
+    let phys_outline = if outline_px > 0 {
+        ((outline_px as f32 * sf).round() as i32).max(1)
+    } else {
+        0
+    };
+    let mut pen_x = x as f32 * sf;
+    let baseline = (y as f32 * sf + phys_size * 0.88).round() as i32;
     let glyphs: Vec<(i32, i32, fontdue::Metrics, Vec<u8>)> = text
         .chars()
         .map(|c| {
-            let (metrics, bitmap) = font.rasterize(c, size);
+            let (metrics, bitmap) = rasterize_cached(font, c, phys_size);
             let gx = pen_x.round() as i32 + metrics.xmin;
             let gy = baseline - metrics.height as i32 - metrics.ymin;
             pen_x += metrics.advance_width;
@@ -316,16 +464,16 @@ pub fn draw_outlined_text(
         })
         .collect();
 
-    if outline_px > 0 {
+    if phys_outline > 0 {
         let offsets = [
-            (-outline_px, 0),
-            (outline_px, 0),
-            (0, -outline_px),
-            (0, outline_px),
-            (-outline_px, -outline_px),
-            (outline_px, -outline_px),
-            (-outline_px, outline_px),
-            (outline_px, outline_px),
+            (-phys_outline, 0),
+            (phys_outline, 0),
+            (0, -phys_outline),
+            (0, phys_outline),
+            (-phys_outline, -phys_outline),
+            (phys_outline, -phys_outline),
+            (-phys_outline, phys_outline),
+            (phys_outline, phys_outline),
         ];
         for (gx, gy, metrics, bitmap) in &glyphs {
             for row in 0..metrics.height {
@@ -337,7 +485,7 @@ pub fn draw_outlined_text(
                     for (ox, oy) in offsets {
                         blend_pixel(
                             canvas,
-                            (cw, ch),
+                            (bw, bh),
                             gx + col as i32 + ox,
                             gy + row as i32 + oy,
                             outline,
@@ -354,12 +502,12 @@ pub fn draw_outlined_text(
             for col in 0..metrics.width {
                 let cov = bitmap[row * metrics.width + col];
                 if cov > 0 {
-                    blend_pixel(canvas, (cw, ch), gx + col as i32, gy + row as i32, fg, cov);
+                    blend_pixel(canvas, (bw, bh), gx + col as i32, gy + row as i32, fg, cov);
                 }
             }
         }
     }
-    (pen_x - x as f32).round() as i32
+    ((pen_x - x as f32 * sf) / sf).round() as i32
 }
 
 pub fn measure_display_text(text: &str, size: f32) -> i32 {
