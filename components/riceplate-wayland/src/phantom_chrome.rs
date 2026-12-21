@@ -1385,63 +1385,31 @@ pub fn paint_start_menu(
     hovered: Option<StartHit>,
 ) {
     canvas.fill(0);
-    // Hard offset drop shadow.
-    fill_poly(
-        canvas,
-        w,
-        h,
-        &[(20.0, 64.0), (546.0, 24.0), (500.0, 444.0), (50.0, 434.0)],
-        0xb800_0000,
-    );
-    // Outer 6px BLACK comic stroke around the entire trapezoid & ONE sharp speech-bubble tail!
-    fill_poly(
-        canvas,
-        w,
-        h,
-        &[
-            (0.0, 50.0),
-            (542.0, 8.0),
-            (498.0, 444.0),
-            (114.0, 434.0),
-            (56.0, 468.0),
-            (70.0, 430.0),
-            (30.0, 428.0),
-        ],
-        INK,
-    );
-    // Thick crisp 5px WHITE paper-cut silhouette + ONE sharp speech-bubble tail pointing down-left.
-    fill_poly(
-        canvas,
-        w,
-        h,
-        &[
-            (6.0, 56.0),
-            (536.0, 14.0),
-            (492.0, 438.0),
-            (110.0, 428.0),
-            (64.0, 460.0),
-            (74.0, 424.0),
-            (36.0, 422.0),
-        ],
-        WHITE,
-    );
-    // Obsidian inner comic body with crimson-to-black gradient & smooth circular halftone dots.
-    fill_poly(
-        canvas,
-        w,
-        h,
-        &[
-            (12.0, 62.0),
-            (528.0, 22.0),
-            (485.0, 432.0),
-            (108.0, 422.0),
-            (74.0, 448.0),
-            (80.0, 418.0),
-            (42.0, 416.0),
-        ],
-        INK,
-    );
-    fill_gradient_v(canvas, (w, h), (14, 24, 514, 410), 0xff4a_060c, INK);
+    // Seamless speech-bubble panel = 2 overlapping CONVEX polygons (trapezoid + tail triangle)
+    // drawn in 4 Z-layers so the dark gradient flows cleanly into the tail with ZERO seam!
+    let trap_outer = [(0.0, 50.0), (542.0, 8.0), (498.0, 444.0), (30.0, 428.0)];
+    let tail_outer = [(64.0, 412.0), (124.0, 414.0), (54.0, 470.0)];
+    let trap_white = [(6.0, 56.0), (536.0, 14.0), (492.0, 438.0), (36.0, 422.0)];
+    let tail_white = [(70.0, 408.0), (118.0, 410.0), (62.0, 462.0)];
+    let trap_inner = [(12.0, 62.0), (528.0, 22.0), (485.0, 432.0), (42.0, 416.0)];
+    let tail_inner = [(76.0, 400.0), (111.0, 402.0), (70.0, 448.0)];
+
+    // 1. Hard offset drop shadow.
+    let shift = |pts: &[(f32, f32)], dx: f32, dy: f32| -> Vec<(f32, f32)> {
+        pts.iter().map(|&(x, y)| (x + dx, y + dy)).collect()
+    };
+    fill_poly(canvas, w, h, &shift(&trap_outer, 10.0, 8.0), 0xb800_0000);
+    fill_poly(canvas, w, h, &shift(&tail_outer, 10.0, 8.0), 0xb800_0000);
+    // 2. Thick 6px outer BLACK comic border.
+    fill_poly(canvas, w, h, &trap_outer, INK);
+    fill_poly(canvas, w, h, &tail_outer, INK);
+    // 3. Thick 5px crisp WHITE paper-cut silhouette.
+    fill_poly(canvas, w, h, &trap_white, WHITE);
+    fill_poly(canvas, w, h, &tail_white, WHITE);
+    // 4. Seamless obsidian inner body + gradient covering both trapezoid AND tail!
+    fill_poly(canvas, w, h, &trap_inner, INK);
+    fill_poly(canvas, w, h, &tail_inner, INK);
+    fill_gradient_v(canvas, (w, h), (14, 24, 514, 428), 0xff4a_060c, INK);
     draw_halftone_dots(canvas, (w, h), (22, 70, 510, 420), 14, 1.8, 0x5500_0000);
     // Top-right bold crimson accent lines & diagonal slashes (Mockup #2).
     fill_poly(canvas, w, h, &[(412.0, 26.0), (528.0, 22.0), (518.0, 74.0), (390.0, 34.0)], CRIMSON);

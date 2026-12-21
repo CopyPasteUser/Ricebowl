@@ -62,11 +62,30 @@ SECTIONS = (
 
 
 PHANTOM_GROUPS = (
-    ("LOOK & IDENTITY", ("appearance", "displays", "timezone", "region", "defaults")),
-    ("NETWORK & COMMS", ("network", "bluetooth", "notifications")),
-    ("SYSTEM & INPUT", ("audio", "input", "keybinds", "accessibility", "printers")),
-    ("SECURITY & CORE", ("power", "users", "updates")),
+    ("01 // LOOK", ("appearance", "displays", "timezone", "region", "defaults")),
+    ("02 // COMMS", ("network", "bluetooth", "notifications")),
+    ("03 // GEAR", ("audio", "input", "keybinds", "accessibility", "printers")),
+    ("04 // CORE", ("power", "users", "updates")),
 )
+
+PHANTOM_PAGE_ICONS = {
+    "appearance": "app_settings.png",
+    "displays": "asset_workspace_1.png",
+    "timezone": "tray_clock.png",
+    "region": "app_browser.png",
+    "defaults": "app_home.png",
+    "network": "tray_wifi.png",
+    "bluetooth": "tray_bluetooth.png",
+    "notifications": "app_chat_messenger.png",
+    "audio": "tray_volume.png",
+    "input": "folder_games.png",
+    "keybinds": "app_terminal.png",
+    "accessibility": "app_sys_monitor.png",
+    "printers": "file_pdf.png",
+    "power": "sys_power.png",
+    "users": "app_security.png",
+    "updates": "sys_updates.png",
+}
 
 # Same native Linux backends, but Luna's familiar Control Panel category
 # organization and layout. No XFCE configuration is changed from this view.
@@ -322,12 +341,35 @@ PHANTOM_CSS = b"""
   text-shadow: -2px -2px 0 #0a0a0c, 2px -2px 0 #0a0a0c, -2px 2px 0 #0a0a0c, 2px 2px 0 #0a0a0c;
   border-bottom: 3px solid #d90416; padding-bottom: 8px; margin-bottom: 12px;
 }
+.ricespice-phantom .phantom-headerbar {
+  background: #0a0a0c; color: #ffffff;
+  border-bottom: 3px solid #d90416; box-shadow: none;
+  min-height: 48px; padding: 0 10px;
+}
+.ricespice-phantom .phantom-headerbar button.titlebutton {
+  background: #141418; color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0;
+  min-width: 28px; min-height: 28px; margin: 4px 2px;
+}
+.ricespice-phantom .phantom-headerbar button.titlebutton:hover {
+  background: #d90416; color: #ffffff;
+}
+.ricespice-phantom .phantom-topbar {
+  background: #0a0a0c; padding: 8px 16px;
+}
+.ricespice-phantom .phantom-top-cat {
+  background: transparent; color: #ffffff;
+  border: none; border-radius: 0; box-shadow: none;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  font-size: 16px; letter-spacing: 0.08em;
+  min-height: 42px; padding: 6px 20px; margin: 0 4px;
+}
 .ricespice-phantom .ricespice-nav button {
   background: transparent; color: #ffffff;
   border: none; border-radius: 0; box-shadow: none;
   font-family: "Anton", "Inter Display", "Inter", sans-serif;
-  font-size: 13px; letter-spacing: 0.05em;
-  padding: 5px 12px; margin-bottom: 2px;
+  font-size: 15px; letter-spacing: 0.06em;
+  min-height: 48px; padding: 10px 18px 10px 44px; margin: 6px 4px;
 }
 .ricespice-phantom .ricespice-nav button:hover {
   background: transparent; color: #ff2838;
@@ -344,7 +386,7 @@ PHANTOM_CSS = b"""
   padding: 2px 8px; margin: 8px 6px 3px 2px;
 }
 .ricespice-phantom .ricespice-content {
-  background: transparent; color: #ffffff; padding: 20px 26px 40px 26px;
+  background: transparent; color: #ffffff; padding: 16px 28px 54px 28px;
 }
 .ricespice-phantom label { color: #ffffff; }
 .ricespice-phantom .ricespice-title {
@@ -841,8 +883,10 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         GLib.set_prgname("ricebowl-settings")
         self.window = Gtk.Window(title=win_title)
         self.window.set_icon_name("ricebowl-settings")
-        self.window.set_default_size(960 if luna else (920 if meridian else (1000 if win10 else 810)),
-                                     660 if (luna or meridian or win10) else 580)
+        self.window.set_default_size(
+            960 if luna else (920 if meridian else (1000 if win10 else (1080 if self.phantom else 810))),
+            660 if (luna or meridian or win10) else (760 if self.phantom else 580),
+        )
         self.window.set_size_request(580 if luna else 570, 450 if luna else 400)
         self.window.get_style_context().add_class("ricespice-window")
         if luna:
@@ -853,13 +897,44 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self.window.get_style_context().add_class("ricespice-win10")
         if self.phantom:
             self.window.get_style_context().add_class("ricespice-phantom")
+            hb = Gtk.HeaderBar()
+            hb.set_show_close_button(True)
+            hb.set_title("")
+            hb.set_vexpand(False)
+            hb.get_style_context().add_class("phantom-headerbar")
+            title_area = Gtk.DrawingArea()
+            title_area.set_size_request(460, 44)
+            title_area.connect("draw", self._phantom_draw_headerbar)
+            hb.pack_start(title_area)
+            self.window.set_titlebar(hb)
         self.window.connect("destroy", self._close)
         if luna:
             self.window.connect("key-press-event", self._luna_key_press)
 
-        root = Gtk.Box(orientation=(Gtk.Orientation.VERTICAL if luna
+        root = Gtk.Box(orientation=(Gtk.Orientation.VERTICAL if (luna or self.phantom)
                                      else Gtk.Orientation.HORIZONTAL))
         self.window.add(root)
+        self._phantom_cat_buttons = {}
+        self._phantom_active_cat = PHANTOM_GROUPS[0][0]
+        self._phantom_icon_cache = {}
+        self._phantom_stamp = None
+        if self.phantom:
+            topbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            topbar.get_style_context().add_class("phantom-topbar")
+            topbar.set_app_paintable(True)
+            topbar.connect("draw", self._phantom_draw_topbar)
+            for cat_title, cat_keys in PHANTOM_GROUPS:
+                tbtn = Gtk.ToggleButton(label=cat_title)
+                tbtn.get_style_context().add_class("phantom-top-cat")
+                tbtn.set_app_paintable(True)
+                tbtn.connect("draw", self._phantom_draw_top_cat_button)
+                tbtn.connect("clicked", lambda _b, ct=cat_title, ck=cat_keys:
+                             None if self._selecting_nav else self._phantom_select_category(ct, ck))
+                topbar.pack_start(tbtn, True, True, 0)
+                self._phantom_cat_buttons[cat_title] = tbtn
+            root.pack_start(topbar, False, False, 0)
+            body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+            root.pack_start(body, True, True, 0)
         self.search_entry = None
         self.breadcrumb = None
         self.nav_groups = []
@@ -927,7 +1002,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
 
             body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
             root.pack_start(body, True, True, 0)
-        else:
+        elif not self.phantom:
             body = root
 
         navigation = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -943,7 +1018,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         else:
             navigation.set_vexpand(True)  # keep the dark column full height when short
         if self.phantom:
-            nav_scroll.set_size_request(228, -1)
+            nav_scroll.set_size_request(254, -1)
             nav_scroll.connect("draw", self._phantom_draw_sidebar)
         nav_scroll.add(navigation)
         body.pack_start(nav_scroll, False, False, 0)
@@ -972,6 +1047,11 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             navigation.pack_start(self._meridian_profile_card(), False, False, 0)
         elif win10:
             self._win10_build_nav_header(navigation)
+        elif self.phantom:
+            brand = Gtk.Label(label="★ CONFIG STAGE")
+            brand.set_xalign(0)
+            brand.get_style_context().add_class("ricespice-brand")
+            navigation.pack_start(brand, False, False, 0)
         else:
             brand = Gtk.Label(label="RiceSpice")
             brand.set_xalign(0)
@@ -1016,9 +1096,10 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             elif win10:
                 button = self._win10_nav_button(key, title)
             elif self.phantom:
-                button = Gtk.ToggleButton(label=f"  {title.upper()}")
+                button = Gtk.ToggleButton(label=title.upper())
                 button.get_child().set_xalign(0)
                 button.set_app_paintable(True)
+                button._phantom_key = key  # type: ignore[attr-defined]
                 button.connect("draw", self._phantom_draw_nav_button)
             else:
                 button = Gtk.ToggleButton(label=title)
@@ -1044,13 +1125,15 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                     add_nav(key, title, taskbox)
         elif self.phantom:
             by_key = {key: title for key, title, _desc in self.sections}
-            for group_title, keys in PHANTOM_GROUPS:
-                hdr = Gtk.Label(label=f"★  {group_title}", xalign=0)
-                hdr.get_style_context().add_class("ricespice-cat-header")
-                navigation.pack_start(hdr, False, False, 0)
+            for _group_title, keys in PHANTOM_GROUPS:
                 for key in keys:
                     if key in by_key:
                         add_nav(key, by_key[key])
+            stamp = Gtk.DrawingArea()
+            stamp.set_size_request(220, 112)
+            stamp.connect("draw", self._phantom_draw_stage_stamp)
+            navigation.pack_end(stamp, False, False, 2)
+            self._phantom_stamp = stamp
         else:
             for key, title, _description in self.sections:
                 if self.meridian and key in meridian_settings.SUBPAGES:
@@ -1103,6 +1186,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         if win10:
             self._win10_sync_nav(self.page)
         ui_catalog.translate_widget_tree(self.window, Gtk)
+        if self.phantom:
+            self._phantom_sync_category(self.page)
         if luna:
             self._luna_wrap_view_switch()
             self._luna_filter_sidebar("")  # show_all() revealed every task box
@@ -1209,6 +1294,320 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         cr.stroke()
         return False
 
+    def _phantom_icon_surface(self, page_key: str):
+        name = PHANTOM_PAGE_ICONS.get(page_key, "app_settings.png")
+        if name in self._phantom_icon_cache:
+            return self._phantom_icon_cache[name]
+        import cairo
+        surf = None
+        for base in ("/usr/lib/ricebowl-wayland/assets/icons/phantom",
+                     str(Path(__file__).resolve().parents[2] / "assets" / "icons" / "phantom")):
+            p = Path(base) / name
+            if p.is_file():
+                try:
+                    surf = cairo.ImageSurface.create_from_png(str(p))
+                except Exception:
+                    surf = None
+                break
+        self._phantom_icon_cache[name] = surf
+        return surf
+
+    def _phantom_draw_headerbar(self, widget, cr) -> bool:
+        alloc = widget.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w <= 2 or h <= 2:
+            return False
+        # Full obsidian backdrop.
+        cr.set_source_rgb(0.04, 0.04, 0.05)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+        # Dramatic diagonal crimson slash sweeping across left half.
+        cr.new_path()
+        cr.move_to(0, 0)
+        cr.line_to(290, 0)
+        cr.line_to(245, h)
+        cr.line_to(0, h)
+        cr.close_path()
+        cr.set_source_rgb(0.85, 0.02, 0.09)
+        cr.fill()
+        # Angled white speed slash.
+        cr.new_path()
+        cr.move_to(278, 0)
+        cr.line_to(294, 0)
+        cr.line_to(249, h)
+        cr.line_to(233, h)
+        cr.close_path()
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.fill()
+        # Flaming star badge on far left.
+        self._phantom_star(cr, 28.0, h * 0.5, 16.0, 6.5, -0.35)
+        cr.set_source_rgb(0.04, 0.04, 0.05)
+        cr.fill_preserve()
+        cr.set_line_width(2.0)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.stroke()
+        self._phantom_star(cr, 28.0, h * 0.5, 8.0, 3.2, -0.35)
+        cr.set_source_rgb(1.0, 0.85, 0.25)
+        cr.fill()
+        # Persona Ransom-Note Cutout Title: [R] ICE [S] PICE // SYSTEM CONFIG
+        cr.select_font_face("Anton", 0, 0)
+        # Tilted white-bordered black box for 'R'
+        cr.save()
+        cr.translate(58.0, h * 0.5)
+        cr.rotate(-0.10)
+        cr.rectangle(-12, -15, 24, 30)
+        cr.set_source_rgb(0.04, 0.04, 0.05)
+        cr.fill_preserve()
+        cr.set_line_width(2.2)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.stroke()
+        cr.set_font_size(22)
+        cr.move_to(-6.5, 8)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.show_text("R")
+        cr.restore()
+        # ICE
+        cr.set_font_size(24)
+        cr.move_to(75, h * 0.5 + 9)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.show_text("ICE")
+        # Tilted crimson box for 'S'
+        cr.save()
+        cr.translate(122.0, h * 0.5)
+        cr.rotate(0.08)
+        cr.rectangle(-12, -15, 24, 30)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.fill_preserve()
+        cr.set_line_width(2.2)
+        cr.set_source_rgb(0.04, 0.04, 0.05)
+        cr.stroke()
+        cr.set_font_size(22)
+        cr.move_to(-6.0, 8)
+        cr.set_source_rgb(0.85, 0.02, 0.09)
+        cr.show_text("S")
+        cr.restore()
+        # PICE
+        cr.set_font_size(24)
+        cr.move_to(139, h * 0.5 + 9)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.show_text("PICE")
+        # // SYSTEM CONFIG
+        cr.set_font_size(14)
+        cr.move_to(306, h * 0.5 + 6)
+        cr.set_source_rgb(0.85, 0.85, 0.9)
+        cr.show_text("//  SYSTEM CONFIG")
+        return False
+
+    def _phantom_draw_topbar(self, widget, cr) -> bool:
+        alloc = widget.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w <= 2 or h <= 2:
+            return False
+        cr.set_source_rgb(0.04, 0.04, 0.05)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+        # Subtle repeating diagonal charcoal stripes across the top category strip.
+        cr.set_source_rgba(0.16, 0.16, 0.20, 0.5)
+        sx = -40.0
+        while sx < w + 60.0:
+            cr.new_path()
+            cr.move_to(sx + 18, 0)
+            cr.line_to(sx + 32, 0)
+            cr.line_to(sx + 14, h)
+            cr.line_to(sx, h)
+            cr.close_path()
+            cr.fill()
+            sx += 64.0
+        # Bottom white + crimson comic rail.
+        cr.set_source_rgb(0.85, 0.02, 0.09)
+        cr.rectangle(0, h - 5, w, 5)
+        cr.fill()
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.rectangle(0, h - 2, w, 2)
+        cr.fill()
+        return False
+
+    def _phantom_draw_top_cat_button(self, widget, cr) -> bool:
+        alloc = widget.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w <= 8 or h <= 8:
+            return False
+        active = bool(widget.get_active())
+        hovered = bool(widget.get_state_flags() & self.Gtk.StateFlags.PRELIGHT)
+        skew = 16.0
+        # Offset hard crimson/black shadow.
+        cr.new_path()
+        cr.move_to(skew + 5, 6)
+        cr.line_to(w - 1, 3)
+        cr.line_to(w - skew - 1, h - 1)
+        cr.line_to(5, h + 2)
+        cr.close_path()
+        cr.set_source_rgb(1.0, 1.0, 1.0) if active else cr.set_source_rgb(0.85, 0.02, 0.09)
+        cr.fill()
+        # Slightly tilted skewed parallelogram body.
+        cr.new_path()
+        cr.move_to(skew, 4)
+        cr.line_to(w - 5, 1)
+        cr.line_to(w - skew - 5, h - 3)
+        cr.line_to(0, h)
+        cr.close_path()
+        if active:
+            cr.set_source_rgb(0.85, 0.02, 0.09)
+        elif hovered:
+            cr.set_source_rgb(0.28, 0.04, 0.07)
+        else:
+            cr.set_source_rgb(0.08, 0.08, 0.11)
+        cr.fill_preserve()
+        cr.set_line_width(3.0 if active else 2.0)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.stroke()
+        if active:
+            self._phantom_star(cr, 26.0, h * 0.5, 10.0, 4.0, -0.35)
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+            cr.fill_preserve()
+            cr.set_line_width(1.5)
+            cr.set_source_rgb(0.04, 0.04, 0.05)
+            cr.stroke()
+        return False
+
+    def _phantom_select_category(self, cat_title: str, cat_keys: tuple[str, ...]) -> None:
+        self._phantom_active_cat = cat_title
+        target = self.page if self.page in cat_keys else cat_keys[0]
+        self.show_page(target)
+
+    def _phantom_sync_category(self, page_key: str) -> None:
+        active_group = PHANTOM_GROUPS[0]
+        for grp in PHANTOM_GROUPS:
+            if page_key in grp[1]:
+                active_group = grp
+                break
+        self._phantom_active_cat = active_group[0]
+        prev = self._selecting_nav
+        self._selecting_nav = True
+        try:
+            for ct, tbtn in self._phantom_cat_buttons.items():
+                want = ct == active_group[0]
+                if tbtn.get_active() != want:
+                    tbtn.set_active(want)
+                tbtn.queue_draw()
+            allowed = set(active_group[1])
+            for key, btn in self.nav_buttons.items():
+                btn.set_visible(key in allowed)
+                btn.queue_draw()
+        finally:
+            self._selecting_nav = prev
+        if self._phantom_stamp is not None:
+            self._phantom_stamp.queue_draw()
+
+    def _phantom_draw_stage_stamp(self, widget, cr) -> bool:
+        alloc = widget.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w <= 10 or h <= 10:
+            return False
+        # Giant tilted dark crimson star watermark at bottom of sidebar.
+        self._phantom_star(cr, w * 0.45, h * 0.56, 62.0, 25.0, -0.45)
+        cr.set_source_rgba(0.85, 0.02, 0.09, 0.25)
+        cr.fill_preserve()
+        cr.set_line_width(2.0)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.16)
+        cr.stroke()
+        # Tilted stage label badge.
+        cr.save()
+        cr.translate(w * 0.46, h * 0.56)
+        cr.rotate(-0.14)
+        cr.rectangle(-76, -18, 152, 36)
+        cr.set_source_rgb(0.04, 0.04, 0.05)
+        cr.fill_preserve()
+        cr.set_line_width(2.0)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.stroke()
+        cr.select_font_face("Anton", 0, 0)
+        cr.set_font_size(18)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        label = getattr(self, "_phantom_active_cat", "01 // LOOK")
+        ext = cr.text_extents(label)
+        cr.move_to(-ext.width / 2.0, 7)
+        cr.show_text(label)
+        cr.restore()
+        return False
+
+    def _phantom_make_page_banner(self, title: str, description: str):
+        area = self.Gtk.DrawingArea()
+        area.set_size_request(-1, 84)
+        up = title.upper()
+        sub = description.upper()
+
+        def draw(widget, cr):
+            alloc = widget.get_allocation()
+            w, h = float(alloc.width), float(alloc.height)
+            if w < 60 or h < 20:
+                return False
+            # Offset crimson slash backing polygon.
+            cr.new_path()
+            cr.move_to(12, 6)
+            cr.line_to(w - 16, 2)
+            cr.line_to(w - 38, h - 6)
+            cr.line_to(2, h - 1)
+            cr.close_path()
+            cr.set_source_rgb(0.85, 0.02, 0.09)
+            cr.fill()
+            # Main black comic banner with crisp white outer stroke.
+            cr.new_path()
+            cr.move_to(22, 10)
+            cr.line_to(w - 26, 6)
+            cr.line_to(w - 46, h - 10)
+            cr.line_to(12, h - 6)
+            cr.close_path()
+            cr.set_source_rgb(0.04, 0.04, 0.05)
+            cr.fill_preserve()
+            cr.set_line_width(3.0)
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+            cr.stroke()
+            # Ransom-Note Cutout first letter box.
+            first = up[:1]
+            rest = up[1:]
+            cr.save()
+            cr.translate(46.0, h * 0.44)
+            cr.rotate(-0.11)
+            cr.rectangle(-18, -22, 36, 44)
+            cr.set_source_rgb(0.85, 0.02, 0.09)
+            cr.fill_preserve()
+            cr.set_line_width(2.5)
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+            cr.stroke()
+            cr.select_font_face("Anton", 0, 0)
+            cr.set_font_size(32)
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+            ext = cr.text_extents(first)
+            cr.move_to(-ext.width / 2.0 - ext.x_bearing, 12)
+            cr.show_text(first)
+            cr.restore()
+            # Rest of title in giant Anton with thick black outline.
+            cr.select_font_face("Anton", 0, 0)
+            cr.set_font_size(30)
+            cr.move_to(72, h * 0.44 + 11)
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+            cr.show_text(rest)
+            # Subtitle line.
+            cr.set_font_size(12)
+            cr.move_to(74, h - 18)
+            cr.set_source_rgb(0.84, 0.84, 0.90)
+            cr.show_text(f"//  {sub}")
+            # Right starburst badge.
+            self._phantom_star(cr, w - 76.0, h * 0.48, 22.0, 8.8, -0.3)
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+            cr.fill_preserve()
+            cr.set_line_width(2.0)
+            cr.set_source_rgb(0.04, 0.04, 0.05)
+            cr.stroke()
+            self._phantom_star(cr, w - 76.0, h * 0.48, 12.0, 4.8, -0.3)
+            cr.set_source_rgb(0.85, 0.02, 0.09)
+            cr.fill()
+            return False
+
+        area.connect("draw", draw)
+        return area
+
     def _phantom_draw_nav_button(self, widget, cr) -> bool:
         alloc = widget.get_allocation()
         w, h = float(alloc.width), float(alloc.height)
@@ -1216,45 +1615,57 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             return False
         active = bool(widget.get_active())
         hovered = bool(widget.get_state_flags() & self.Gtk.StateFlags.PRELIGHT)
-        skew = 9.0
-        # Offset hard shadow.
+        skew = 12.0
+        # Offset hard black shadow.
         cr.new_path()
-        cr.move_to(skew + 3.0, 4.0)
-        cr.line_to(w - 2.0, 4.0)
+        cr.move_to(skew + 4.0, 6.0)
+        cr.line_to(w - 2.0, 3.0)
         cr.line_to(w - skew - 2.0, h - 1.0)
-        cr.line_to(3.0, h - 1.0)
+        cr.line_to(4.0, h + 1.0)
         cr.close_path()
         cr.set_source_rgb(0.02, 0.02, 0.03)
         cr.fill()
-        # Skewed pill body.
+        # Skewed, slightly upward-tilted Persona pill body.
         cr.new_path()
-        cr.move_to(skew, 1.5)
-        cr.line_to(w - 5.0, 1.5)
-        cr.line_to(w - skew - 5.0, h - 3.5)
-        cr.line_to(0.5, h - 3.5)
+        cr.move_to(skew, 3.0)
+        cr.line_to(w - 6.0, 0.5)
+        cr.line_to(w - skew - 6.0, h - 4.0)
+        cr.line_to(1.0, h - 1.5)
         cr.close_path()
         if active:
             cr.set_source_rgb(0.85, 0.02, 0.09)
         elif hovered:
-            cr.set_source_rgb(0.24, 0.04, 0.06)
+            cr.set_source_rgb(0.28, 0.04, 0.07)
         else:
-            cr.set_source_rgb(0.06, 0.06, 0.08)
+            cr.set_source_rgb(0.07, 0.07, 0.09)
         cr.fill_preserve()
-        cr.set_line_width(2.0 if (active or hovered) else 1.2)
-        if active or hovered:
-            cr.set_source_rgb(1.0, 1.0, 1.0)
-        else:
-            cr.set_source_rgb(0.32, 0.32, 0.38)
+        cr.set_line_width(2.8 if (active or hovered) else 1.8)
+        cr.set_source_rgb(1.0, 1.0, 1.0) if (active or hovered) else cr.set_source_rgb(0.55, 0.55, 0.62)
         cr.stroke()
-        # Active pill: protruding white & crimson 5-point star across the right edge!
+        # Real Phantom 48-icon pack PNG on the left of every nav button!
+        pkey = getattr(widget, "_phantom_key", "")
+        surf = self._phantom_icon_surface(pkey)
+        if surf is not None:
+            iw = float(surf.get_width())
+            ih = float(surf.get_height())
+            if iw > 0 and ih > 0:
+                target = 26.0
+                scale = target / max(iw, ih)
+                cr.save()
+                cr.translate(15.0, (h - target) * 0.5 - 1.0)
+                cr.scale(scale, scale)
+                cr.set_source_surface(surf, 0, 0)
+                cr.paint()
+                cr.restore()
+        # Active pill: protruding white & crimson 5-point star across the jagged divider!
         if active:
-            self._phantom_star(cr, w - 12.0, h * 0.5, 11.5, 4.6, -0.35)
+            self._phantom_star(cr, w - 12.0, h * 0.46, 13.5, 5.4, -0.35)
             cr.set_source_rgb(1.0, 1.0, 1.0)
             cr.fill_preserve()
-            cr.set_line_width(1.6)
+            cr.set_line_width(1.8)
             cr.set_source_rgb(0.04, 0.04, 0.05)
             cr.stroke()
-            self._phantom_star(cr, w - 12.0, h * 0.5, 6.4, 2.6, -0.35)
+            self._phantom_star(cr, w - 12.0, h * 0.46, 7.5, 3.0, -0.35)
             cr.set_source_rgb(0.85, 0.02, 0.09)
             cr.fill()
         return False
@@ -2431,6 +2842,9 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self._meridian_pane_header(name, title, description)
         elif self.win10:
             self._win10_page_header(name, title)
+        elif self.phantom:
+            self._phantom_sync_category(name)
+            self.content.pack_start(self._phantom_make_page_banner(title, description), False, False, 4)
         else:
             self._text(title, css="ricespice-title")
             self._text(description, css="ricespice-desc")
