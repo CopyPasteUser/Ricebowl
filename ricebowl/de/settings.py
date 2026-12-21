@@ -61,31 +61,63 @@ SECTIONS = (
 )
 
 
+PHANTOM_SECTIONS = (
+    ("appearance", "Rice & appearance", "Theme, desktop icons and terminal style"),
+    ("wallpaper", "Wallpaper", "Desktop background and daily image"),
+    ("widgets", "Desktop widgets", "Show, hide and reset desktop widgets"),
+    ("taskbar", "Taskbar & panel", "Bar layout, clock format and launcher options"),
+    ("displays", "Displays", "Monitors, scaling and arrangement"),
+    ("lockscreen", "Lock screen", "Lock screen timeout and wallpaper"),
+    ("network", "Network", "NetworkManager connectivity and Wi-Fi radio"),
+    ("bluetooth", "Bluetooth", "Adapter and paired devices"),
+    ("notifications", "Notifications", "RicePop alerts and Do Not Disturb"),
+    ("focus", "Focus & DND", "Silence interruptions and alert rules"),
+    ("audio", "Sound", "Audio devices, effects and media playback"),
+    ("input", "Input", "Pointer, touchpad and keyboard preferences"),
+    ("keybinds", "Keyboard shortcuts", "View, customize or disable session keybinds"),
+    ("accessibility", "Accessibility", "Assistive preferences"),
+    ("printers", "Printers", "CUPS print queues and default printer"),
+    ("power", "Power & security", "Lock and suspend via system services"),
+    ("fingerprint", "Fingerprint", "Biometric unlock sensor enrollment"),
+    ("users", "User accounts", "Current user, avatar and password"),
+    ("timezone", "Date & time", "System clock and timezone preferences"),
+    ("region", "Language & region", "System locale and keyboard layout"),
+    ("defaults", "Default programs", "Browser, mail, file manager and terminal"),
+    ("updates", "Updates", "Pending package updates"),
+    ("about", "About system", "Device, kernel and RiceBowl version"),
+)
+
 PHANTOM_GROUPS = (
-    ("01 // LOOK", ("appearance", "widgets", "displays", "timezone", "region", "defaults")),
-    ("02 // COMMS", ("network", "bluetooth", "notifications")),
+    ("01 // LOOK", ("appearance", "wallpaper", "widgets", "taskbar", "displays", "lockscreen")),
+    ("02 // COMMS", ("network", "bluetooth", "notifications", "focus")),
     ("03 // GEAR", ("audio", "input", "keybinds", "accessibility", "printers")),
-    ("04 // CORE", ("power", "users", "updates")),
+    ("04 // CORE", ("power", "fingerprint", "users", "timezone", "region", "defaults", "updates", "about")),
 )
 
 PHANTOM_PAGE_ICONS = {
     "appearance": "app_settings.png",
+    "wallpaper": "app_photo_gallery.png",
     "widgets": "asset_workspace_2.png",
+    "taskbar": "tray_start_menu.png",
     "displays": "asset_workspace_1.png",
+    "lockscreen": "sys_lock.png",
     "timezone": "tray_clock.png",
     "region": "app_browser.png",
     "defaults": "app_home.png",
     "network": "tray_wifi.png",
     "bluetooth": "tray_bluetooth.png",
     "notifications": "app_chat_messenger.png",
+    "focus": "asset_baton_pass.png",
     "audio": "tray_volume.png",
     "input": "folder_games.png",
     "keybinds": "app_terminal.png",
     "accessibility": "app_sys_monitor.png",
     "printers": "file_pdf.png",
     "power": "sys_power.png",
+    "fingerprint": "app_security.png",
     "users": "app_security.png",
     "updates": "sys_updates.png",
+    "about": "file_conf.png",
 }
 
 # Same native Linux backends, but Luna's familiar Control Panel category
@@ -570,6 +602,27 @@ PHANTOM_CSS = b"""
 .ricespice-phantom scale slider {
   background: #ffffff; border: 2px solid #d90416; border-radius: 0;
 }
+.ricespice-phantom .meridian-group-title {
+  background: #ffffff; color: #0a0a0c;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  font-size: 14px; letter-spacing: 0.08em;
+  border-left: 7px solid #d90416;
+  padding: 5px 12px; margin: 14px 0 6px;
+}
+.ricespice-phantom .meridian-row {
+  padding: 8px 6px;
+}
+.ricespice-phantom .meridian-row-label {
+  font-family: "Inter", "Liberation Sans", sans-serif;
+  font-size: 13px; color: #f4f4f8;
+}
+.ricespice-phantom .meridian-row-sub {
+  font-family: "Inter", "Liberation Sans", sans-serif;
+  font-size: 12px; color: #b4b4c6;
+}
+.ricespice-phantom .meridian-row-sep {
+  background: #383848; min-height: 1px; margin: 2px 4px;
+}
 .ricespice-phantom .ricespice-state {
   background: #0a0a0c; color: #ffffff;
   border-top: 2px solid #d90416; padding: 8px 24px;
@@ -904,6 +957,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         elif win10:
             self.sections = ten_settings.WIN10_SECTIONS
             page = ten_settings.resolve_page(page)
+        elif self.phantom:
+            self.sections = PHANTOM_SECTIONS
         else:
             self.sections = LUNA_SECTIONS if luna else SECTIONS
         valid_pages = {section[0] for section in self.sections}
@@ -3097,7 +3152,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             if self.meridian:
                 self._meridian_clock_format()
             self._region()
-        elif name == "fingerprint" and self.cards:
+        elif name == "fingerprint" and (self.cards or self.phantom):
             self._meridian_fingerprint()
         elif name == "users" and self.cards:
             self._meridian_users()
@@ -7115,6 +7170,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                     row.pack_start(lbl, True, True, 0)
                     row.pack_start(sw, False, False, 0)
                     self.content.pack_start(row, False, False, 0)
+                self._terminal_style_section()
             self._desktop_app_shortcuts_section()
             self._text("Desktop background", css="ricespice-section")
             self._text("Wallpapers belong to Rice recipes. The installed Rice Creator "
