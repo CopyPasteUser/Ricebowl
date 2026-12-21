@@ -7496,7 +7496,8 @@ impl RicePlate {
     }
 
     fn phantom_topbar_compact(&self) -> bool {
-        self.tasks.iter().any(|t| !t.minimized)
+        // Option 1: permanent compact-slanted topbar (68px height, 66px exclusive zone).
+        false
     }
 
     fn redraw_phantom_taskbar(&mut self, qh: &QueueHandle<Self>) {
@@ -16504,7 +16505,7 @@ impl RicePlate {
                 return;
             }
         };
-        let phantom_compact = self.tasks.iter().any(|t| !t.minimized);
+        let phantom_compact = false;
         if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
             let snap = meridian_menubar::MenubarSnapshot {
                 active_app_name: &ctx.display_name,
@@ -21617,7 +21618,7 @@ impl RicePlate {
                 return;
             }
         };
-        let phantom_compact = self.tasks.iter().any(|t| !t.minimized);
+        let phantom_compact = false;
         if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
             let snap = meridian_menubar::MenubarSnapshot {
                 active_app_name: &ctx.display_name,
@@ -21680,11 +21681,9 @@ impl RicePlate {
                     // Slim straight strip so maximized windows' titlebars/close buttons are 100% clickable.
                     region.add(0, 0, width as i32, (height as i32).min(44));
                 } else {
-                    // Diagonal tab bar & burning star wedge (taller on left, higher on right).
-                    region.add(0, 0, width as i32, (height as i32).min(56));
-                    region.add(0, 0, (width * 3 / 4) as i32, (height as i32).min(88));
-                    // Left oversized clock/date diagonal wedge.
-                    region.add(0, 0, 276.min(width as i32), height as i32);
+                    // Permanent compact-slanted bar (68px height, 66px exclusive zone).
+                    region.add(0, 0, width as i32, (height as i32).min(48));
+                    region.add(0, 0, 230.min(width as i32), height as i32);
                 }
                 surface.set_input_region(Some(region.wl_region()));
             }
@@ -31218,9 +31217,6 @@ impl RicePlate {
                                     _ => {}
                                 }
                             } else if self.phantom_cc_hover != phit {
-                                if phit.is_some() {
-                                    phantom_chrome::play_ui_sound("focus");
-                                }
                                 self.phantom_cc_hover = phit;
                                 self.redraw_control_center();
                             }
