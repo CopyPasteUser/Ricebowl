@@ -309,11 +309,11 @@ class DisplayRestoreTests(unittest.TestCase):
                   "battery_screen_off_s": 300, "battery_suspend_idle_s": 0}
         restore_cmd = "python3 display_restore.py --apply --delay 1"
         args_plain, _ = energy_policy.idle_arguments(
-            policy, wlopm=None, wlr_randr="/usr/bin/wlr-randr", suspend_command="true"
+            policy, wlopm="/usr/bin/wlopm", wlr_randr="/usr/bin/wlr-randr", suspend_command="true"
         )
         self.assertNotIn("after-resume", args_plain)
         args_restore, _ = energy_policy.idle_arguments(
-            policy, wlopm=None, wlr_randr="/usr/bin/wlr-randr", suspend_command="true",
+            policy, wlopm="/usr/bin/wlopm", wlr_randr="/usr/bin/wlr-randr", suspend_command="true",
             restore_command=restore_cmd,
         )
         resume_idx = args_restore.index("resume")

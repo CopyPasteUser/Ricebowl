@@ -96,14 +96,12 @@ class EnergyMigrationTests(_Home):
             never_lock, wlopm=None, suspend_command="S", lock_command="L")
         self.assertEqual(args, [])
 
-    def test_screen_off_falls_back_to_wlr_randr(self):
+    def test_screen_off_never_uses_wlr_randr_without_wlopm(self):
         policy = dict(energy_policy.DEFAULTS)
         args, notices = energy_policy.idle_arguments(
             policy, wlopm=None, wlr_randr="/usr/bin/wlr-randr", suspend_command="S")
-        self.assertEqual(notices, [])
-        self.assertEqual(args[0:2], ["timeout", "900"])
-        self.assertIn("/usr/bin/wlr-randr --off", args[2])
-        self.assertIn("/usr/bin/wlr-randr --on", args[4])
+        self.assertEqual(args, [])
+        self.assertTrue(notices)
         args, notices = energy_policy.idle_arguments(
             policy, wlopm=None, wlr_randr=None, suspend_command="S")
         self.assertEqual(args, [])

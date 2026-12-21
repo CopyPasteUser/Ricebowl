@@ -145,16 +145,16 @@ _WLR_RANDR_LOOP = ('for o in $("$1" | sed -n "s/^\\([^ ]\\+\\) .*/\\1/p"); '
 
 
 def screen_power_command(state: str, *, wlopm: str | None,
-                         wlr_randr: str | None) -> str | None:
-    """Shell command turning every output ``--on``/``--off``.
+                         wlr_randr: str | None = None) -> str | None:
+    """Command turning every output ``--on``/``--off`` via ``wlopm``.
 
-    ``wlopm`` (output-power-management) is preferred; ``wlr-randr`` is a real
-    fallback that works on labwc. None when neither tool exists.
+    ``wlr_randr`` is kept only for call-signature compatibility: disabling the
+    sole output via ``wlr-randr --off`` removes all outputs from the layout and
+    segfaults labwc 0.7.4. Return ``None`` when ``wlopm`` is unavailable.
     """
+    _ = wlr_randr
     if wlopm:
         return shlex.join([wlopm, state, "*"])
-    if wlr_randr:
-        return shlex.join(["sh", "-c", _WLR_RANDR_LOOP, "sh", wlr_randr, state])
     return None
 
 
@@ -177,9 +177,9 @@ def idle_arguments(policy: dict, *, wlopm: str | None, suspend_command: str,
     if lock_command and policy["lock_s"]:
         args += ["timeout", str(policy["lock_s"]), lock_command]
     if screen_off:
-        off = screen_power_command("--off", wlopm=wlopm, wlr_randr=wlr_randr)
+        off = screen_power_command("--off", wlopm=wlopm, wlr_randr=None)
         if off:
-            on = screen_power_command("--on", wlopm=wlopm, wlr_randr=wlr_randr)
+            on = screen_power_command("--on", wlopm=wlopm, wlr_randr=None)
             if restore_command:
                 # Re-applying the saved preset after wlr-randr --on / wlopm --on
                 # prevents compositors from falling back to default scale/mode.
