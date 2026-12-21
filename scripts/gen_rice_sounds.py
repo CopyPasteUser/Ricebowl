@@ -399,16 +399,24 @@ def phantom() -> dict[str, list[float]]:
     fm_pluck(buf, 0.0, hz("C6"), 0.09, 55.0, 0.85, ratio=3.0, index=2.0, bend=0.1)
     out["volume"] = buf
     out["alert"] = stab(0.55, [(0.0, "Ab4", 0.95), (0.08, "F4", 0.9)], decay=8.2)
-    # Crisp Noir-Comic UI sounds (short <120ms stabs & vinyl-snap ticks)
-    out["menu-open"] = stab(0.22, [(0.0, "F4", 0.8), (0.04, "Ab4", 0.9), (0.08, "C5", 0.95)],
-                            decay=15.0, gain=0.68)
-    buf = blank(0.085)
-    noise(buf, 0.0, 0.014, 150.0, 0.65, 0.48, 88)
-    fm_pluck(buf, 0.0, hz("F5"), 0.065, 58.0, 0.82, ratio=3.0, index=2.1, bend=0.12)
-    out["click"] = buf
-    buf = blank(0.095)
-    fm_pluck(buf, 0.0, hz("C5"), 0.075, 44.0, 0.62, ratio=2.0, index=1.8, bend=0.08)
-    out["focus"] = buf
+    # Crisp Noir-Comic UI sounds (diagonal slash + acid-jazz chord + tactile card-flick hover)
+    slash = blank(0.21)
+    noise(slash, 0.0, 0.085, 22.0, 0.42, 0.52, 91, sweep=0.65)
+    for at, name, g in [(0.015, "F4", 0.72), (0.045, "Ab4", 0.80), (0.075, "C5", 0.88), (0.105, "Eb5", 0.92)]:
+        wave_tone(slash, at, hz(name), 0.21 - at, 14.5, 0.38 * g, harmonics=6, rolloff=1.18, attack=0.0012)
+        note(slash, at, hz(name), 0.21 - at, 12.0, 0.42 * g, PLUCK, attack=0.0012, detune=0.003)
+    out["menu-open"] = echo(slash, ((0.045, 0.14),))
+    # Punchy comic-stamp click (tight sub-thump + crisp high rimshot snap + harmonic glint)
+    clk = blank(0.078)
+    noise(clk, 0.0, 0.012, 165.0, 0.72, 0.52, 88)
+    fm_pluck(clk, 0.0, hz("F3"), 0.048, 72.0, 0.55, ratio=1.5, index=1.4, bend=0.35)
+    fm_pluck(clk, 0.0, hz("C6"), 0.060, 62.0, 0.72, ratio=2.5, index=1.9, bend=0.10)
+    out["click"] = clk
+    # Crisp 52ms card-flick hover tick (airy transient + clean harmonic ping)
+    hov = blank(0.056)
+    noise(hov, 0.0, 0.011, 210.0, 0.44, 0.62, 94)
+    fm_pluck(hov, 0.002, hz("Eb6"), 0.046, 78.0, 0.58, ratio=2.0, index=1.3, bend=0.06)
+    out["focus"] = hov
     return out
 
 

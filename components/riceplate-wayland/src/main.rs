@@ -32037,14 +32037,21 @@ impl RicePlate {
                         .map_or((phantom_chrome::START_W, phantom_chrome::START_H), |layer| {
                             layer.size
                         });
+                    let apps = self.phantom_start_apps();
                     let phit = phantom_chrome::hit_start_menu(
                         menu_size,
-                        phantom_chrome::START_MAX_APPS,
+                        apps.len(),
                         event.position,
                     );
                     match event.kind {
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                             if self.phantom_start_hover != phit {
+                                if phit.is_some() {
+                                    phantom_chrome::play_ui_sound("focus");
+                                }
+                                if let Some(phantom_chrome::StartHit::App(idx)) = phit {
+                                    self.phantom_start_selected = idx;
+                                }
                                 self.phantom_start_hover = phit;
                                 self.redraw_menu(qh);
                             }
@@ -32057,7 +32064,6 @@ impl RicePlate {
                         PointerEventKind::Press {
                             button: BTN_LEFT, ..
                         } => {
-                            let apps = self.phantom_start_apps();
                             if let Some(h) = phit {
                                 phantom_chrome::play_ui_sound("click");
                                 match h {
@@ -33569,6 +33575,9 @@ impl RicePlate {
                     phantom_chrome::hit_topbar_tab((panel_width, eff_h), event.position)
                 };
                 if self.phantom_topbar_hover != next_tab {
+                    if next_tab.is_some() {
+                        phantom_chrome::play_ui_sound("focus");
+                    }
                     self.phantom_topbar_hover = next_tab;
                     self.request_redraw(qh);
                 }

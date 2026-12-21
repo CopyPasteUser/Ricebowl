@@ -706,9 +706,9 @@ static LAST_UI_SOUND: Mutex<Option<Instant>> = Mutex::new(None);
 /// avoid spam and silently skipped when disabled in `rice-sounds.json`.
 pub fn play_ui_sound(event: &str) {
     let min_gap = if event == "focus" {
-        Duration::from_millis(80)
+        Duration::from_millis(45)
     } else {
-        Duration::from_millis(35)
+        Duration::from_millis(30)
     };
     if let Ok(mut guard) = LAST_UI_SOUND.lock() {
         let now = Instant::now();
@@ -1449,7 +1449,7 @@ fn start_search_rect() -> (f32, f32, f32, f32) {
 }
 
 fn start_app_rect(index: usize) -> (f32, f32, f32, f32) {
-    (226.0, 134.0 + index as f32 * 40.0, 262.0, 34.0)
+    (226.0, 134.0 + index as f32 * 40.0, 212.0, 34.0)
 }
 
 fn start_power_rect(index: usize) -> (f32, f32, f32, f32) {
@@ -1659,15 +1659,15 @@ pub fn paint_start_menu(
         let pname = phantom_assets::icon_name_for_app(icon_key);
         phantom_assets::blit_icon(canvas, (w, h), (ix, iy), 24, pname);
         let subtitle = if icon_key.eq_ignore_ascii_case(name) {
-            "LAUNCH APPLICATION".to_owned()
+            "LAUNCH APP".to_owned()
         } else {
-            compact_title(icon_key, 26).to_uppercase()
+            compact_title(icon_key, 20).to_uppercase()
         };
         if phantom_assets::draw_outlined_text(
             canvas,
             (w, h),
             (ix + 34, (ay + 1.0) as i32),
-            &compact_title(name, 22),
+            &compact_title(name, 17),
             16.0,
             WHITE,
             2,
@@ -1680,7 +1680,7 @@ pub fn paint_start_menu(
                 h,
                 (ix + 34) as u32,
                 (ay + 5.0) as u32,
-                &compact_title(name, 24),
+                &compact_title(name, 18),
                 WHITE,
                 style,
             );
@@ -1757,22 +1757,15 @@ pub fn hit_start_menu(
     if !x.is_finite() || !y.is_finite() {
         return None;
     }
-    let in_rect = |(rx, ry, rw, rh): (f32, f32, f32, f32)| {
-        x >= rx as f64 && x <= (rx + rw + 8.0) as f64 && y >= ry as f64 && y <= (ry + rh) as f64
+    let in_slant = |(rx, ry, rw, rh): (f32, f32, f32, f32), skew: f32| {
+        if y < ry as f64 || y > (ry + rh) as f64 {
+            return false;
+        }
+        let t = ((y as f32 - ry) / rh.max(1.0)).clamp(0.0, 1.0);
+        let shift = (1.0 - t) * skew;
+        x >= (rx + shift) as f64 && x <= (rx + rw + shift) as f64
     };
-    for (i, (cat, _)) in START_CATEGORIES.iter().enumerate() {
-        if in_rect(start_cat_rect(i)) {
-            return Some(StartHit::Category(*cat));
-        }
-    }
-    if in_rect(start_search_rect()) {
-        return Some(StartHit::SearchBox);
-    }
-    for i in 0..visible_apps.min(START_MAX_APPS) {
-        if in_rect(start_app_rect(i)) {
-            return Some(StartHit::App(i));
-        }
-    }
+    // Check skewed power buttons first so they always win cleanly on the right edge.
     for (i, hit) in [
         StartHit::PowerLock,
         StartHit::PowerLogout,
@@ -1782,8 +1775,24 @@ pub fn hit_start_menu(
     .into_iter()
     .enumerate()
     {
-        if in_rect(start_power_rect(i)) {
+        if in_slant(start_power_rect(i), 8.0) {
             return Some(hit);
+        }
+    }
+    for (i, (cat, _)) in START_CATEGORIES.iter().enumerate() {
+        let (cx, cy, cw, ch) = start_cat_rect(i);
+        if in_slant((cx, cy - 4.0, cw, ch + 8.0), 8.0) {
+            return Some(StartHit::Category(*cat));
+        }
+    }
+    if in_slant(start_search_rect(), 8.0) {
+        return Some(StartHit::SearchBox);
+    }
+    // Contiguous 40px vertical hit bands for apps prevent 6px dead-gap flickering.
+    for i in 0..visible_apps.min(START_MAX_APPS) {
+        let (ax, ay, aw, _ah) = start_app_rect(i);
+        if in_slant((ax, ay - 3.0, aw, 40.0), 7.0) {
+            return Some(StartHit::App(i));
         }
     }
     None

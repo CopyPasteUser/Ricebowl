@@ -6600,7 +6600,54 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self._meridian_row(actions, "Put the computer to sleep", suspend_btn)
 
     def _taskbar(self):
-        """Real Luna-only taskbar preferences and actual service deep links."""
+        """Taskbar & panel preferences (Phantom-native view when running Phantom, Luna otherwise)."""
+        if self.phantom:
+            self._text("Topbar & taskbar", css="ricespice-section")
+            self._text(
+                "The Phantom topbar switches automatically to the slim 44 px strip whenever any "
+                "window is open so titlebar buttons stay clickable. The bottom taskbar lists your "
+                "running windows with Noir-Comic right-click actions.",
+                css="ricespice-note",
+            )
+            self._text("Clock", css="ricespice-section")
+            try:
+                current = luna_panel_settings.load()
+            except luna_panel_settings.LunaPanelError as exc:
+                self._text(f"Clock preferences unavailable: {exc}", css="ricespice-note")
+                self._button("Retry clock preferences", lambda: self.show_page("taskbar"))
+            else:
+                current_format = current["clock_format"]
+                live = self._live_input()
+                self._text(
+                    "Choose the time format shown in the Phantom topbar clock."
+                    + (" Changes apply immediately." if live else " Applies on next Phantom login."),
+                    css="ricespice-note",
+                )
+                formats = self.Gtk.ComboBoxText()
+                formats.get_accessible().set_name("Clock format")
+                formats.append("24h", _("24-hour  ·  14:05"))
+                formats.append("12h", _("12-hour  ·  2:05 PM"))
+                formats.set_active_id(current_format)
+                self.content.pack_start(formats, False, False, 0)
+
+                def save_clock():
+                    chosen = formats.get_active_id() or current_format
+                    self._background(
+                        lambda: luna_panel_settings.save(chosen),
+                        lambda _v: self.show_page("taskbar"),
+                    )
+
+                save_btn = self._button("Apply clock format", save_clock, primary=True)
+                formats.connect(
+                    "changed",
+                    lambda w: save_btn.set_sensitive((w.get_active_id() or current_format) != current_format),
+                )
+                save_btn.set_sensitive(False)
+            self._text("Quick links", css="ricespice-section")
+            self._button("Desktop widgets…", lambda: self.show_page("widgets"))
+            self._button("Wallpaper…", lambda: self.show_page("wallpaper"))
+            self._button("Keyboard shortcuts…", lambda: self.show_page("keybinds"))
+            return
         self._text("The native XP taskbar shows your running windows, "
                    "application tray and live system indicators.", css="ricespice-note")
         self._text("Taskbar behavior", css="ricespice-section")
