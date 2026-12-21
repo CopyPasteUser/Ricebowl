@@ -17086,8 +17086,8 @@ impl RicePlate {
             // Strict, fixed argv: opens only the GTK browser, no watcher.
             "clip-history" => ("ricebowl", vec!["de", "clip", "--clip-op", "gui"]),
             "lock" => ("ricebowl", vec!["de", "lock"]),
-            "reboot" => (ricebowl_cli_program(), vec!["de", "power", "--action", "reboot"]),
-            "poweroff" => (ricebowl_cli_program(), vec!["de", "power", "--action", "poweroff"]),
+            "reboot" => (ricebowl_cli_program(), vec!["de", "power", "--action", "reboot", "--force"]),
+            "poweroff" => (ricebowl_cli_program(), vec!["de", "power", "--action", "poweroff", "--force"]),
             "logout" => {
                 // The sound child is detached; labwc ends the session right after.
                 play_system_sound("logout");

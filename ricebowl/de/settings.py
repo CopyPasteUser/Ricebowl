@@ -399,65 +399,65 @@ PHANTOM_CSS = b"""
   padding: 8px 14px; margin-bottom: 12px;
 }
 .ricespice-phantom .ricespice-section {
-  background: transparent; color: #ffffff;
+  background: #ffffff; color: #0a0a0c;
   font-family: "Anton", "Inter Display", "Inter", sans-serif;
-  font-size: 16px; letter-spacing: 0.08em;
-  text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;
-  border: none; border-bottom: 2px solid #d90416;
-  padding: 2px 4px 6px 2px; margin: 0 0 8px;
+  font-size: 15px; letter-spacing: 0.08em;
+  text-shadow: none;
+  border: none; border-left: 7px solid #d90416;
+  padding: 5px 12px; margin: 0 0 12px;
 }
 .ricespice-phantom .phantom-card {
-  background: rgba(14, 14, 18, 0.92); color: #ffffff;
-  border: 2px solid #ffffff; border-left: 6px solid #d90416; border-radius: 0;
-  box-shadow: 5px 5px 0 #000000, 8px 8px 0 rgba(217, 4, 22, 0.55);
-  padding: 14px 16px; margin: 8px 0 12px;
+  background: rgba(26, 26, 35, 0.96); color: #f4f4f8;
+  border: 1px solid #444456; border-left: 5px solid #d90416; border-radius: 0;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.75);
+  padding: 16px 18px; margin: 10px 0 16px;
 }
 .ricespice-phantom .phantom-cmd-strip {
   margin: 4px 0 10px;
 }
 .ricespice-phantom .phantom-item-row {
-  background: rgba(24, 24, 30, 0.88);
-  border: 1px solid #353540; border-left: 4px solid #d90416;
-  padding: 9px 12px; margin: 4px 0;
+  background: #232330;
+  border: 1px solid #383848; border-left: 3px solid #6a6a7d;
+  padding: 10px 14px; margin: 5px 0;
 }
 .ricespice-phantom .phantom-item-row:hover {
-  background: rgba(46, 7, 11, 0.92);
+  background: #2d1419;
   border-color: #ffffff; border-left-color: #ff1e2d;
 }
 .ricespice-phantom .phantom-row-label {
   font-family: "Inter", "Liberation Sans", sans-serif;
-  font-size: 13px; color: #f2f2f6;
+  font-size: 13px; color: #f4f4f8;
 }
 .ricespice-phantom .phantom-row-actions button {
   padding: 6px 12px; font-size: 12px;
 }
 .ricespice-phantom .ricespice-desc,
 .ricespice-phantom .ricespice-note,
-.ricespice-phantom .dim-label { color: #c8c8d2; font-size: 12px; }
+.ricespice-phantom .dim-label { color: #b4b4c6; font-size: 12px; }
 .ricespice-phantom .ricespice-card,
 .ricespice-phantom frame > border {
-  background: rgba(16, 16, 20, 0.94); color: #ffffff;
-  border: 2px solid #ffffff; border-left: 6px solid #d90416; border-radius: 0;
-  box-shadow: 4px 4px 0 #000000, 7px 7px 0 #d90416;
-  padding: 12px 14px;
+  background: rgba(26, 26, 35, 0.96); color: #f4f4f8;
+  border: 1px solid #444456; border-left: 5px solid #d90416; border-radius: 0;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.75);
+  padding: 14px 16px;
 }
 .ricespice-phantom separator {
-  background: #d90416; min-height: 2px; min-width: 2px;
+  background: #3d3d4e; min-height: 1px; min-width: 1px;
 }
 .ricespice-phantom list,
 .ricespice-phantom listbox {
-  background: #101014; color: #ffffff;
-  border: 2px solid #ffffff; border-left: 5px solid #d90416; border-radius: 0;
-  box-shadow: 4px 4px 0 #000000, 6px 6px 0 #d90416;
+  background: #1b1b24; color: #f4f4f8;
+  border: 1px solid #444456; border-left: 4px solid #d90416; border-radius: 0;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.7);
 }
 .ricespice-phantom list row,
 .ricespice-phantom listbox row {
-  background: #101014; color: #ffffff;
-  border-bottom: 1px solid #2b2b34; padding: 8px 12px;
+  background: #1b1b24; color: #f4f4f8;
+  border-bottom: 1px solid #2f2f3d; padding: 9px 14px;
 }
 .ricespice-phantom list row:hover,
 .ricespice-phantom listbox row:hover {
-  background: #2e070b; color: #ffffff;
+  background: #2d1419; color: #ffffff;
 }
 .ricespice-phantom list row:selected,
 .ricespice-phantom listbox row:selected {
@@ -465,21 +465,21 @@ PHANTOM_CSS = b"""
 }
 .ricespice-phantom button,
 .ricespice-phantom .ricespice-action {
-  background: #0a0a0c; color: #ffffff;
+  background: #2a2a38; color: #ffffff;
   font-family: "Anton", "Inter Display", "Inter", sans-serif;
   letter-spacing: 0.05em; font-size: 13px;
-  border: 2px solid #ffffff; border-radius: 0;
+  border: 1.5px solid #c8c8d8; border-radius: 0;
   padding: 7px 14px; text-shadow: none;
-  box-shadow: 3px 3px 0 #d90416;
+  box-shadow: 2px 2px 0 #0a0a0c;
 }
 .ricespice-phantom button:hover,
 .ricespice-phantom .ricespice-action:hover,
 .ricespice-phantom button.suggested-action {
-  background: #ff1e2d; color: #ffffff; border-color: #ffffff;
-  box-shadow: 4px 4px 0 #000000;
+  background: #e60012; color: #ffffff; border-color: #ffffff;
+  box-shadow: 3px 3px 0 #0a0a0c;
 }
 .ricespice-phantom button:disabled {
-  background: #18181d; color: #6e6e78; border-color: #44444c;
+  background: #1c1c24; color: #6e6e7e; border-color: #3d3d4a;
   box-shadow: none;
 }
 .ricespice-phantom scale trough {
@@ -2085,7 +2085,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             txt = (head.get_text() or "").strip()
             if txt and not txt.startswith("★"):
                 head.set_text(f"★ {txt.upper()}")
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            head.set_xalign(0.0)
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
             card.get_style_context().add_class("phantom-card")
             card.pack_start(head, False, False, 0)
             if body:
