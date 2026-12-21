@@ -6008,7 +6008,9 @@ impl RicePlate {
             self.open_win10_task_menu(group_index, pointer_x, mirror, qh);
             return;
         }
-        if !self.recipe.has(Feature::MenuXpContextMenus) {
+        if !self.recipe.has(Feature::MenuXpContextMenus)
+            && !self.recipe.has(Feature::PhantomDock)
+        {
             return;
         }
         let groups = self.grouped_tasks();
@@ -6653,7 +6655,12 @@ impl RicePlate {
             return;
         };
         let height = task_menu::metrics(&self.recipe).height(&rows);
-        let Some(room) = output_height.checked_sub(height + self.recipe.height) else {
+        let bar_edge = if self.recipe.has(Feature::PhantomDock) {
+            54
+        } else {
+            self.recipe.height
+        };
+        let Some(room) = output_height.checked_sub(height + bar_edge) else {
             return;
         };
         let over_start = over_start.is_some();
@@ -6677,10 +6684,10 @@ impl RicePlate {
             Some("riceplate-luna-task-menu"),
             Some(&output),
         );
-        let top = self.recipe.top;
+        let top = self.recipe.top && !self.recipe.has(Feature::PhantomDock);
         surface.set_anchor(if top { Anchor::TOP } else { Anchor::BOTTOM } | Anchor::LEFT);
         surface.set_size(task_menu::metrics(&self.recipe).width(), height);
-        let edge = (self.recipe.height + lift.min(room)) as i32;
+        let edge = (bar_edge + lift.min(room)) as i32;
         surface.set_margin(
             if top { edge } else { 0 },
             0,
@@ -18029,7 +18036,54 @@ impl RicePlate {
                 || self.recipe.has(Feature::Win10Taskbar))
                 && self.desktop_selection.is_selected(index));
         raster::with_paint_scale(plan.scale120, || {
-            if !desktop_art::paint_shortcut(
+            if self.recipe.has(Feature::PhantomDesktop) {
+                canvas.fill(0);
+                if focused || hovered {
+                    let border = if focused { 0xffd9_1e2b } else { 0xcc0d_0d10 };
+                    let fill = if focused { 0xbb0d_0d10 } else { 0x770d_0d10 };
+                    raster::fill_rect(canvas, width, height, 6, 0, width - 12, height, border);
+                    raster::fill_rect(canvas, width, height, 9, 3, width - 18, height - 6, fill);
+                }
+                let pname = match icon.action.as_str() {
+                    "applications" => "tray_start_menu.png",
+                    "terminal" => "app_terminal.png",
+                    "lock" => "sys_lock.png",
+                    "trash" => "app_trash_empty.png",
+                    "computer" => "app_sys_monitor.png",
+                    "documents" => "folder_documents.png",
+                    "files" | "home" => "app_home.png",
+                    "downloads" => "folder_downloads.png",
+                    "pictures" => "folder_pictures.png",
+                    "music" => "folder_music.png",
+                    "network" => "tray_wifi.png",
+                    "internet" => "app_browser.png",
+                    "settings" => "app_settings.png",
+                    _ => phantom_assets::icon_name_for_app(&icon.label),
+                };
+                if !phantom_assets::blit_icon(canvas, (width, height), (28, 4), 48, pname) {
+                    phantom_assets::blit_icon(
+                        canvas,
+                        (width, height),
+                        (28, 4),
+                        48,
+                        "folder_default.png",
+                    );
+                }
+                let label = ui_language::t(&icon.label).to_uppercase();
+                let tw = phantom_assets::measure_display_text(&label, 13.0);
+                let tx = (width as i32 - tw).max(4) / 2;
+                let fg = if focused { 0xffff_f5f0 } else { 0xffff_ffff };
+                phantom_assets::draw_outlined_text(
+                    canvas,
+                    (width, height),
+                    (tx, 58),
+                    &label,
+                    13.0,
+                    fg,
+                    2,
+                    0xff0d_0d10,
+                );
+            } else if !desktop_art::paint_shortcut(
                 canvas,
                 icon,
                 desktop_art::Look {
@@ -21284,9 +21338,9 @@ impl RicePlate {
                 wl_surface.set_input_region(Some(region.wl_region()));
             }
         } else if is_phantom_taskbar {
-            let tb_wins: Vec<phantom_chrome::TaskbarWindow<'_>> = self
-                .tasks
+            let tb_wins: Vec<phantom_chrome::TaskbarWindow<'_>> = groups
                 .iter()
+                .filter_map(|g| self.tasks.get(g.representative))
                 .filter(|t| t.ready)
                 .map(|t| phantom_chrome::TaskbarWindow {
                     title: t.title.as_str(),
@@ -32917,7 +32971,7 @@ impl RicePlate {
                 {
                     let ew = self.extra_bars[extra_idx].width;
                     let eh = self.extra_bars[extra_idx].height;
-                    let win_count = self.tasks.iter().filter(|t| t.ready).count();
+                    let win_count = self.grouped_tasks().len();
                     let phit = phantom_chrome::hit_taskbar((ew, eh), win_count, event.position);
                     match event.kind {
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
