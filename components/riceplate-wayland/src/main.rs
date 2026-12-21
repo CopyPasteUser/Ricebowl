@@ -7463,7 +7463,7 @@ impl RicePlate {
     }
 
     fn phantom_topbar_compact(&self) -> bool {
-        self.tasks.iter().any(|t| t.maximized && !t.minimized)
+        self.tasks.iter().any(|t| !t.minimized)
     }
 
     fn redraw_phantom_taskbar(&mut self, qh: &QueueHandle<Self>) {
@@ -16468,7 +16468,7 @@ impl RicePlate {
                 return;
             }
         };
-        let phantom_compact = self.tasks.iter().any(|t| t.maximized && !t.minimized);
+        let phantom_compact = self.tasks.iter().any(|t| !t.minimized);
         if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
             let snap = meridian_menubar::MenubarSnapshot {
                 active_app_name: &ctx.display_name,
@@ -21566,7 +21566,7 @@ impl RicePlate {
                 return;
             }
         };
-        let phantom_compact = self.tasks.iter().any(|t| t.maximized && !t.minimized);
+        let phantom_compact = self.tasks.iter().any(|t| !t.minimized);
         if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
             let snap = meridian_menubar::MenubarSnapshot {
                 active_app_name: &ctx.display_name,
