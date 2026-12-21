@@ -1513,6 +1513,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         phantom_start_hover: None,
         phantom_start_selected: 0,
         phantom_start_scroll: 0,
+        phantom_start_kb_active: false,
         phantom_cc_hover: None,
         phantom_cc_drag: None,
         desktop_keyboard_focus_layer: None,
@@ -3430,6 +3431,7 @@ struct RicePlate {
     phantom_start_hover: Option<phantom_chrome::StartHit>,
     phantom_start_selected: usize,
     phantom_start_scroll: usize,
+    phantom_start_kb_active: bool,
     phantom_cc_hover: Option<phantom_chrome::CcHit>,
     phantom_cc_drag: Option<u8>,
     desktop_keyboard_focus_layer: Option<DesktopKeyboardFocusLayer>,
@@ -16708,6 +16710,7 @@ impl RicePlate {
         if self.recipe.has(Feature::PhantomTopbar) {
             self.phantom_start_selected = 0;
             self.phantom_start_scroll = 0;
+            self.phantom_start_kb_active = false;
             self.menu_state.start_search();
         }
         self.notification_state.close();
@@ -17696,10 +17699,13 @@ impl RicePlate {
                 .iter()
                 .map(|(n, a)| (n.as_str(), a.as_str()))
                 .collect();
-            let vis_selected = self
-                .phantom_start_selected
-                .checked_sub(scroll)
-                .filter(|&i| i < phantom_chrome::START_MAX_APPS);
+            let vis_selected = if self.phantom_start_kb_active {
+                self.phantom_start_selected
+                    .checked_sub(scroll)
+                    .filter(|&i| i < phantom_chrome::START_MAX_APPS)
+            } else {
+                None
+            };
             let q = self.menu_state.displayed_query();
             let logical_size = layer.size;
             raster::with_paint_scale(state_scale, || {
@@ -30273,6 +30279,7 @@ impl KeyboardHandler for RicePlate {
                         }
                     }
                     self.phantom_start_hover = None;
+                    self.phantom_start_kb_active = true;
                     self.redraw_menu(qh);
                 }
                 Keysym::Down => {
@@ -30290,6 +30297,7 @@ impl KeyboardHandler for RicePlate {
                         }
                     }
                     self.phantom_start_hover = None;
+                    self.phantom_start_kb_active = true;
                     self.redraw_menu(qh);
                 }
                 Keysym::Left => {
@@ -30328,6 +30336,7 @@ impl KeyboardHandler for RicePlate {
                     self.menu_state.backspace();
                     self.phantom_start_selected = 0;
                     self.phantom_start_scroll = 0;
+                    self.phantom_start_kb_active = true;
                     self.redraw_menu(qh);
                 }
                 _ => {
@@ -30339,6 +30348,7 @@ impl KeyboardHandler for RicePlate {
                         ) {
                             self.phantom_start_selected = 0;
                             self.phantom_start_scroll = 0;
+                            self.phantom_start_kb_active = true;
                             self.redraw_menu(qh);
                         }
                     }
@@ -32136,8 +32146,9 @@ impl RicePlate {
                             }
                         }
                         PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
-                            if self.phantom_start_hover != phit {
-                                if phit.is_some() {
+                            let cleared_kb = std::mem::take(&mut self.phantom_start_kb_active);
+                            if self.phantom_start_hover != phit || cleared_kb {
+                                if phit.is_some() && self.phantom_start_hover != phit {
                                     phantom_chrome::play_ui_sound("focus");
                                 }
                                 if let Some(phantom_chrome::StartHit::App(vis_idx)) = phit {
@@ -32148,7 +32159,8 @@ impl RicePlate {
                             }
                         }
                         PointerEventKind::Leave { .. } => {
-                            if self.phantom_start_hover.take().is_some() {
+                            let cleared_kb = std::mem::take(&mut self.phantom_start_kb_active);
+                            if self.phantom_start_hover.take().is_some() || cleared_kb {
                                 self.redraw_menu(qh);
                             }
                         }

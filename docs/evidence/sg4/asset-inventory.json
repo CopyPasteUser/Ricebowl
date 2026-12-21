@@ -17474,7 +17474,7 @@
   },
   {
    "path": "examples/wayland/phantom.json",
-   "sha256": "a3a7ed14886237f407bc4f492d1a54c3bc319964adcc7ab93d9e7911951a5b90",
+   "sha256": "54e0661a06a2ef1d707bef125c8ed164d19f1be5324525aab08350dab673568b",
    "size": 6142,
    "category": "recipe-pack",
    "rices": [

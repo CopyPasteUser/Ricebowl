@@ -515,14 +515,18 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
         ten_hotkeys.apply_win10_keybinds(keyboard)
     elif uses_phantom_theme(recipe):
         for child in list(root):
-            if child.tag in ("placement", "desktops"):
+            if child.tag in ("placement", "desktops", "resistance"):
                 root.remove(child)
         placement = ET.Element("placement")
         ET.SubElement(placement, "policy").text = "center"
         desktops = ET.Element("desktops", number="4")
         ET.SubElement(desktops, "popupTime").text = "600"
+        resistance = ET.Element("resistance")
+        ET.SubElement(resistance, "screenEdgeStrength").text = "120"
+        ET.SubElement(resistance, "windowEdgeStrength").text = "20"
         root.insert(3, placement)
         root.insert(4, desktops)
+        root.insert(5, resistance)
         keyboard = root.find("keyboard")
         if keyboard is None:
             keyboard = ET.SubElement(root, "keyboard")
