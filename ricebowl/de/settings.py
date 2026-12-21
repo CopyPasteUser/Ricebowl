@@ -412,23 +412,24 @@ PHANTOM_CSS = b"""
 .ricespice-phantom .dim-label { color: #c8c8d2; }
 .ricespice-phantom .ricespice-card,
 .ricespice-phantom frame > border {
-  background: rgba(18, 18, 22, 0.92); color: #ffffff;
-  border: 2px solid #ffffff; border-radius: 0;
-  box-shadow: 4px 4px 0 #000000, 6px 6px 0 #d90416;
-  padding: 12px;
+  background: rgba(16, 16, 20, 0.94); color: #ffffff;
+  border: 2px solid #ffffff; border-left: 6px solid #d90416; border-radius: 0;
+  box-shadow: 4px 4px 0 #000000, 7px 7px 0 #d90416;
+  padding: 12px 14px;
 }
 .ricespice-phantom separator {
   background: #d90416; min-height: 2px; min-width: 2px;
 }
 .ricespice-phantom list,
 .ricespice-phantom listbox {
-  background: #141418; color: #ffffff;
-  border: 2px solid #ffffff; border-radius: 0;
+  background: #101014; color: #ffffff;
+  border: 2px solid #ffffff; border-left: 5px solid #d90416; border-radius: 0;
+  box-shadow: 4px 4px 0 #000000, 6px 6px 0 #d90416;
 }
 .ricespice-phantom list row,
 .ricespice-phantom listbox row {
-  background: #141418; color: #ffffff;
-  border-bottom: 1px solid #2b2b32; padding: 6px 10px;
+  background: #101014; color: #ffffff;
+  border-bottom: 1px solid #2b2b34; padding: 8px 12px;
 }
 .ricespice-phantom list row:hover,
 .ricespice-phantom listbox row:hover {
@@ -441,17 +442,51 @@ PHANTOM_CSS = b"""
 .ricespice-phantom button,
 .ricespice-phantom .ricespice-action {
   background: #0a0a0c; color: #ffffff;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  letter-spacing: 0.05em;
   border: 2px solid #ffffff; border-radius: 0;
-  font-weight: 700; padding: 8px 14px; text-shadow: none;
-  box-shadow: none;
+  padding: 8px 16px; text-shadow: none;
+  box-shadow: 3px 3px 0 #d90416;
 }
 .ricespice-phantom button:hover,
 .ricespice-phantom .ricespice-action:hover,
 .ricespice-phantom button.suggested-action {
   background: #d90416; color: #ffffff; border-color: #ffffff;
+  box-shadow: 4px 4px 0 #000000;
 }
 .ricespice-phantom button:disabled {
   background: #18181d; color: #6e6e78; border-color: #44444c;
+  box-shadow: none;
+}
+.ricespice-phantom scale trough {
+  background: #1a1a22; border: 2px solid #ffffff; border-radius: 0;
+  min-height: 10px;
+}
+.ricespice-phantom scale highlight {
+  background: #d90416; border-radius: 0;
+}
+.ricespice-phantom scale slider {
+  background: #ffffff; border: 2px solid #0a0a0c; border-radius: 0;
+  min-width: 16px; min-height: 18px;
+}
+.ricespice-phantom checkbutton check,
+.ricespice-phantom radiobutton radio {
+  background: #0a0a0c; border: 2px solid #ffffff; border-radius: 0;
+  min-width: 16px; min-height: 16px;
+}
+.ricespice-phantom checkbutton check:checked,
+.ricespice-phantom radiobutton radio:checked {
+  background: #d90416; border-color: #ffffff;
+}
+.ricespice-phantom combobox button.combo {
+  background: #101014; color: #ffffff;
+  border: 2px solid #ffffff; border-left: 5px solid #d90416; border-radius: 0;
+}
+.ricespice-phantom .ricespice-state {
+  background: #0a0a0c; color: #ffffff;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  letter-spacing: 0.05em;
+  border-top: 2px solid #d90416; padding: 6px 14px;
 }
 .ricespice-phantom entry {
   background: #141418; color: #ffffff; caret-color: #d90416;

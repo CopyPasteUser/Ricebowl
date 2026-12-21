@@ -7450,6 +7450,10 @@ impl RicePlate {
             .collect()
     }
 
+    fn phantom_topbar_compact(&self) -> bool {
+        self.tasks.iter().any(|t| t.maximized && !t.minimized)
+    }
+
     fn redraw_phantom_taskbar(&mut self, qh: &QueueHandle<Self>) {
         if let Some(idx) = self.phantom_taskbar_bar_index() {
             self.redraw_extra_bar(idx, None, qh);
@@ -16416,6 +16420,7 @@ impl RicePlate {
                 return;
             }
         };
+        let phantom_compact = self.tasks.iter().any(|t| t.maximized && !t.minimized);
         if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
             let snap = meridian_menubar::MenubarSnapshot {
                 active_app_name: &ctx.display_name,
@@ -16458,9 +16463,18 @@ impl RicePlate {
                     visual,
                 );
                 if let Some(ref date_str) = phantom_date {
+                    let eff_h = if phantom_compact {
+                        46.min(mirror.height)
+                    } else {
+                        mirror.height
+                    };
+                    if eff_h < mirror.height {
+                        canvas.fill(0);
+                        phantom_chrome::paint_topbar_bg(canvas, mirror.width, eff_h);
+                    }
                     phantom_chrome::paint_topbar_hud(
                         canvas,
-                        (mirror.width, mirror.height),
+                        (mirror.width, eff_h),
                         &self.recipe,
                         date_str,
                         &self.clock,
@@ -21455,6 +21469,7 @@ impl RicePlate {
                 return;
             }
         };
+        let phantom_compact = self.tasks.iter().any(|t| t.maximized && !t.minimized);
         if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
             let snap = meridian_menubar::MenubarSnapshot {
                 active_app_name: &ctx.display_name,
@@ -21491,9 +21506,18 @@ impl RicePlate {
                     visual,
                 );
                 if let Some(ref date_str) = phantom_date {
+                    let eff_h = if phantom_compact {
+                        46.min(height)
+                    } else {
+                        height
+                    };
+                    if eff_h < height {
+                        canvas.fill(0);
+                        phantom_chrome::paint_topbar_bg(canvas, width, eff_h);
+                    }
                     phantom_chrome::paint_topbar_hud(
                         canvas,
-                        (width, height),
+                        (width, eff_h),
                         &self.recipe,
                         date_str,
                         &self.clock,
@@ -21504,11 +21528,16 @@ impl RicePlate {
         }
         if phantom_date.is_some() {
             if let Ok(region) = Region::new(&self.compositor) {
-                // Diagonal tab bar & burning star wedge (taller on left, higher on right).
-                region.add(0, 0, width as i32, (height as i32).min(56));
-                region.add(0, 0, (width * 3 / 4) as i32, (height as i32).min(88));
-                // Left oversized clock/date diagonal wedge.
-                region.add(0, 0, 276.min(width as i32), height as i32);
+                if self.phantom_topbar_compact() {
+                    // Slim straight strip so maximized windows' titlebars/close buttons are 100% clickable.
+                    region.add(0, 0, width as i32, (height as i32).min(46));
+                } else {
+                    // Diagonal tab bar & burning star wedge (taller on left, higher on right).
+                    region.add(0, 0, width as i32, (height as i32).min(56));
+                    region.add(0, 0, (width * 3 / 4) as i32, (height as i32).min(88));
+                    // Left oversized clock/date diagonal wedge.
+                    region.add(0, 0, 276.min(width as i32), height as i32);
+                }
                 surface.set_input_region(Some(region.wl_region()));
             }
         }
@@ -33394,10 +33423,15 @@ impl RicePlate {
                     self.request_redraw(qh);
                 }
                 if self.recipe.has(Feature::PhantomTopbar) {
+                    let eff_h = if self.phantom_topbar_compact() {
+                        46.min(panel_height)
+                    } else {
+                        panel_height
+                    };
                     let next_tab = if matches!(event.kind, PointerEventKind::Leave { .. }) {
                         None
                     } else {
-                        phantom_chrome::hit_topbar_tab((panel_width, panel_height), event.position)
+                        phantom_chrome::hit_topbar_tab((panel_width, eff_h), event.position)
                     };
                     if self.phantom_topbar_hover != next_tab {
                         self.phantom_topbar_hover = next_tab;
@@ -33488,8 +33522,13 @@ impl RicePlate {
                         continue;
                     }
                     if self.recipe.has(Feature::PhantomTopbar) && button == BTN_LEFT {
+                        let eff_h = if self.phantom_topbar_compact() {
+                            46.min(panel_height)
+                        } else {
+                            panel_height
+                        };
                         if let Some(tab) = phantom_chrome::hit_topbar_tab(
-                            (panel_width, panel_height),
+                            (panel_width, eff_h),
                             event.position,
                         ) {
                             phantom_chrome::play_ui_sound("click");

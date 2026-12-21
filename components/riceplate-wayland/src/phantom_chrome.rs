@@ -1124,7 +1124,7 @@ pub fn paint_taskbar(
         width,
         height,
         &[(0.0, 4.0), (TB_START_W - 1.0, 4.0), (TB_START_W - 27.0, hf), (0.0, hf)],
-        if start_active { WHITE } else { CRIMSON },
+        if start_active { CRIMSON_HI } else { CRIMSON },
     );
     // Subtle dark-crimson circular halftone dots across left & right red wedges (never over text).
     draw_halftone_dots(canvas, (width, height), (0, 8, 190, height.saturating_sub(4)), 10, 1.8, 0x380a_0a0c);
@@ -1139,7 +1139,8 @@ pub fn paint_taskbar(
     ) {
         draw_burning_star(canvas, width, height, (28.0, hf * 0.54), 16.0);
     }
-    let fg = if start_active { INK } else { WHITE };
+    // Keep text WHITE with crisp INK outline even when active/open (never black-on-black).
+    let fg = WHITE;
     if phantom_assets::draw_outlined_text(
         canvas,
         (width, height),
@@ -1175,7 +1176,7 @@ pub fn paint_taskbar(
             width,
             height,
             &[(cx, cy - 10.0), (cx + 8.0, cy), (cx, cy + 10.0), (cx - 4.0, cy + 10.0), (cx + 4.0, cy), (cx - 4.0, cy - 10.0)],
-            if start_active { CRIMSON } else { WHITE },
+            WHITE,
         );
     }
 
