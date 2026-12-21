@@ -1523,19 +1523,6 @@ def shell(
         config = base / "waybar/config.jsonc"
         style = base / "waybar/style.css"
         selected = env.get("RICEBOWL_DE_RECIPE")
-        if selected:
-            from .recipes import load, waybar_config
-            _check_runtime_dir(env)
-            recipe = load(selected)
-            directory = Path(cleanup.enter_context(tempfile.TemporaryDirectory(
-                prefix="ricebowl-plate-", dir=env["XDG_RUNTIME_DIR"])))
-            config = directory / "config.jsonc"
-            style = directory / "style.css"
-            generated_config, generated_style = _waybar_recipe_config(recipe, env, which)
-            for path, content in ((config, generated_config), (style, generated_style)):
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-                with os.fdopen(fd, "w", encoding="utf-8") as output:
-                    output.write(content)
         wallpaper_process: subprocess.Popen[bytes] | None = None
         try:
             if panel_mode == "native":
@@ -1548,8 +1535,21 @@ def shell(
                     rust_supervisor.plan_and_handover(
                         rust_bin, env=env, selected=selected, recipe=_sup_recipe,
                         nested=nested, private_bus=private_bus, which=which,
-                        base=base, plate_config_dir=(config.parent if config.parent != base else None),
+                        base=base, plate_config_dir=None,
                     )
+            if selected:
+                from .recipes import load, waybar_config
+                _check_runtime_dir(env)
+                recipe = load(selected)
+                directory = Path(cleanup.enter_context(tempfile.TemporaryDirectory(
+                    prefix="ricebowl-plate-", dir=env["XDG_RUNTIME_DIR"])))
+                config = directory / "config.jsonc"
+                style = directory / "style.css"
+                generated_config, generated_style = _waybar_recipe_config(recipe, env, which)
+                for path, content in ((config, generated_config), (style, generated_style)):
+                    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                    with os.fdopen(fd, "w", encoding="utf-8") as output:
+                        output.write(content)
             # Establish full-session lock supervision before optional clients.
             idle_process: subprocess.Popen[bytes] | None = None
             if env.get("RICEBOWL_DE_NESTED") != "1":

@@ -37,6 +37,22 @@ const READY_MARKER: &[u8] = b"RICEPLATE_READY_V1\n";
 const NATIVE_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
 const SHUTDOWN_GRACE_TICKS: usize = 6;
 const SHUTDOWN_GRACE_STEP: Duration = Duration::from_millis(50);
+const PANEL_RESTART_MAX: u32 = 3;
+const PANEL_RESTART_WINDOW: Duration = Duration::from_secs(15);
+const PANEL_RESTART_BACKOFF: Duration = Duration::from_millis(200);
+
+fn should_restart_same_panel(restarts: u32, uptime: Duration) -> (bool, u32) {
+    let base = if uptime >= PANEL_RESTART_WINDOW {
+        0
+    } else {
+        restarts
+    };
+    if base < PANEL_RESTART_MAX {
+        (true, base + 1)
+    } else {
+        (false, base)
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct CommandSpec {
@@ -923,6 +939,13 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
     }
 
     let wallpaper = plan.wallpaper.as_ref().and_then(|s| spawn_spec(s).ok());
+    let live_socket = plan
+        .live
+        .as_ref()
+        .and_then(|l| LiveSocket::bind(Path::new(&l.socket_path)).ok());
+    let panel = spawn_spec(&plan.panel)?;
+    let mut panel_started_at = Instant::now();
+    let mut panel_restarts: u32 = 0;
 
     let mut services = Vec::new();
     for spec in plan.optional_services.clone() {
@@ -962,12 +985,6 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
         supervisor_watchers::spawn_udisks_watch(ucfg, Arc::clone(&watcher_pids));
     }
 
-    let panel = spawn_spec(&plan.panel)?;
-    let live_socket = plan
-        .live
-        .as_ref()
-        .and_then(|l| LiveSocket::bind(Path::new(&l.socket_path)).ok());
-
     let live_clone = plan.live.clone();
     let mut state = SupervisorState {
         plan,
@@ -999,10 +1016,6 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
         }
         if let Ok(Some(status)) = state.panel.try_wait() {
             let code = status.code().unwrap_or(1);
-            if code == 0 {
-                exit_code = 0;
-                break;
-            }
             for _ in 0..SHUTDOWN_GRACE_TICKS {
                 if state.shutting_down || compositor_gone(state.live.as_ref()) {
                     break;
@@ -1031,6 +1044,22 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
                 exit_code = code;
                 break;
             }
+            eprintln!(
+                "RiceBowl supervisor: panel exited unexpectedly ({status}) while compositor is alive"
+            );
+            if !state.fallback {
+                let (retry, next_restarts) =
+                    should_restart_same_panel(panel_restarts, panel_started_at.elapsed());
+                if retry {
+                    thread::sleep(PANEL_RESTART_BACKOFF);
+                    if let Ok(respawned) = spawn_spec(&state.plan.panel) {
+                        state.panel = respawned;
+                        panel_started_at = Instant::now();
+                        panel_restarts = next_restarts;
+                        continue;
+                    }
+                }
+            }
             if !auto_restore_attempted && state.live.as_ref().is_some_and(|l| l.previous.is_some())
             {
                 auto_restore_attempted = true;
@@ -1041,12 +1070,14 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
                     expected: state.live.as_ref().map(|l| l.active.clone()),
                 });
                 if res.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    panel_started_at = Instant::now();
                     continue;
                 }
             }
             if !rescue_attempted {
                 rescue_attempted = true;
                 if state.rescue_panel() {
+                    panel_started_at = Instant::now();
                     continue;
                 }
             }
@@ -1201,5 +1232,29 @@ mod tests {
         );
         assert!(!d1.exists());
         let _ = fs::remove_dir_all(&rt);
+    }
+
+    #[test]
+    fn should_restart_same_panel_bounds_crash_loops_and_resets_after_window() {
+        assert_eq!(
+            should_restart_same_panel(0, Duration::from_secs(1)),
+            (true, 1)
+        );
+        assert_eq!(
+            should_restart_same_panel(1, Duration::from_secs(2)),
+            (true, 2)
+        );
+        assert_eq!(
+            should_restart_same_panel(2, Duration::from_secs(3)),
+            (true, 3)
+        );
+        assert_eq!(
+            should_restart_same_panel(3, Duration::from_secs(3)),
+            (false, 3)
+        );
+        assert_eq!(
+            should_restart_same_panel(3, Duration::from_secs(15)),
+            (true, 1)
+        );
     }
 }

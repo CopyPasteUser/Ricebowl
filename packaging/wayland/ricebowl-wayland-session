@@ -186,6 +186,9 @@ if [ -n "${RICEBOWL_LABWC_RENDERER:-}" ]; then
 fi
 
 errlog="${XDG_RUNTIME_DIR:-/tmp}/ricebowl-session-error.log"
+if [ -s "$errlog" ]; then
+    mv -f "$errlog" "${errlog%.log}.prev.log" 2>/dev/null || true
+fi
 : > "$errlog" 2>/dev/null || true
 chmod 600 "$errlog" 2>/dev/null || true
 

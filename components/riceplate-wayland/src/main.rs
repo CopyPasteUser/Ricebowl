@@ -1208,8 +1208,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     } else {
         meridian_desktop_icons::Prefs::default()
     };
+    let desktop_menu_prefs = desktop_arrange::Prefs::load();
     let mut icon_layers = Vec::new();
     for (recipe_index, icon) in recipe.desktop_icons.iter().enumerate() {
+        let wanted = if recipe.has(Feature::Win10Taskbar) {
+            win10_desktop.shows(&icon.action)
+        } else if recipe.has(Feature::DesktopXpIcons) && !desktop_menu_prefs.icons_shown {
+            false
+        } else {
+            (!recipe.has(Feature::MeridianDesktop)
+                && !recipe.has(Feature::DesktopXpIcons)
+                && !recipe.has(Feature::PhantomDesktop))
+                || meridian_desktop_icons::action_visible(&meridian_icon_prefs, &icon.action)
+        };
         let surface = layer_shell.create_layer_surface(
             &qh,
             compositor.create_surface(&qh),
@@ -1224,7 +1235,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             Anchor::TOP | Anchor::LEFT
         });
         surface.set_size(recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
-        if right_desktop {
+        if !wanted {
+            surface.set_margin(-10_000, 0, 0, -10_000);
+        } else if right_desktop {
             surface.set_margin(icon.y as i32, icon.x as i32, 0, 0);
         } else {
             surface.set_margin(icon.y as i32, 0, 0, icon.x as i32);
@@ -1239,7 +1252,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             configured: false,
             output: None,
             bound_output: None,
-            placed: Some((icon.x, icon.y)),
+            placed: wanted.then_some((icon.x, icon.y)),
         });
     }
     // File surfaces are independent of the seven virtual recipe shortcuts.
@@ -1498,7 +1511,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         file_pressed: None,
         file_drag: None,
         file_positions_dirty: false,
-        desktop_menu_prefs: desktop_arrange::Prefs::load(),
+        desktop_menu_prefs,
         file_last_click: None,
         clock_last_click: None,
         file_launches: Vec::new(),
@@ -17813,7 +17826,7 @@ impl RicePlate {
         surface.damage_buffer(0, 0, width as i32, height as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: native menu attach failed: {error}");
-            self.closed = true;
+            self.set_menu_visible(false, qh);
             return;
         }
         layer.surface.commit();
@@ -18001,7 +18014,6 @@ impl RicePlate {
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: calendar attach failed: {error}");
-            self.closed = true;
             return;
         }
         layer.surface.commit();
@@ -18086,7 +18098,6 @@ impl RicePlate {
                 Ok(pool) => self.desktop_icon_pool = Some(pool),
                 Err(error) => {
                     eprintln!("RicePlate: cannot allocate icon memory: {error}");
-                    self.closed = true;
                     return;
                 }
             }
@@ -18195,7 +18206,6 @@ impl RicePlate {
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePlate: desktop icon attach failed: {error}");
-            self.closed = true;
             return;
         }
         layer.surface.commit();
@@ -28209,7 +28219,10 @@ impl LayerShellHandler for RicePlate {
         }
         let width = config.new_size.0;
         let height = config.new_size.1;
-        if width == 0 || width > MAX_WIDTH || height == 0 || height > MAX_HEIGHT {
+        if width == 0 || height == 0 {
+            return;
+        }
+        if width > MAX_WIDTH || height > MAX_HEIGHT {
             eprintln!("RicePlate: compositor proposed unsupported surface dimensions");
             self.closed = true;
             return;
