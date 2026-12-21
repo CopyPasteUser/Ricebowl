@@ -12,16 +12,16 @@
  },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
-  "total": 1002,
+  "total": 1051,
   "by_category": {
    "avatar": 12,
    "boot-splash": 13,
    "cursor-theme": 4,
    "documentation-capture": 68,
-   "font": 1,
+   "font": 2,
    "font-licence": 1,
    "gtk-theme": 7,
-   "icon": 627,
+   "icon": 675,
    "icon-theme-config": 8,
    "logo-or-mark": 12,
    "preview-image": 6,
@@ -661,6 +661,24 @@
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
    "first_commit": "b3c1bd8d 2026-11-11"
+  },
+  {
+   "path": "assets/fonts/phantom/Anton-Regular.ttf",
+   "sha256": "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab",
+   "size": 170812,
+   "category": "font",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "docs/sg4-asset-rights-audit.md"
+   ],
+   "declared_licence": "SIL OFL 1.1 (assets/fonts/phantom/OFL.txt)",
+   "origin": "upstream Google Fonts Anton (SIL Open Font License 1.1; OFL.txt included)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
   },
   {
    "path": "assets/hub-previews/aero.jpg",
@@ -1929,7 +1947,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/alacritty.svg",
@@ -1945,7 +1963,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/application-x-executable.svg",
@@ -1961,7 +1979,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/applications.svg",
@@ -2009,7 +2027,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/calculator.svg",
@@ -2041,7 +2059,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/code.svg",
@@ -2057,7 +2075,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/discord.svg",
@@ -2073,7 +2091,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/disk-usage.svg",
@@ -2124,7 +2142,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/foot.svg",
@@ -2140,7 +2158,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/gimp.svg",
@@ -2156,7 +2174,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/google-chrome.svg",
@@ -2172,7 +2190,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/image-viewer.svg",
@@ -2204,7 +2222,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/internet-chat.svg",
@@ -2220,7 +2238,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/internet-mail.svg",
@@ -2236,7 +2254,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/kitty.svg",
@@ -2252,7 +2270,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/lock.svg",
@@ -2300,7 +2318,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/package-x-generic.svg",
@@ -2316,7 +2334,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/preferences-system.svg",
@@ -2335,7 +2353,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/ricebale.svg",
@@ -2370,7 +2388,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/ricecalc.svg",
@@ -2485,7 +2503,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/system-file-manager.svg",
@@ -2505,7 +2523,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/system-monitor.svg",
@@ -2585,7 +2603,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/user-desktop.svg",
@@ -2603,7 +2621,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/utilities-system-monitor.svg",
@@ -2619,7 +2637,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/utilities-terminal.svg",
@@ -2639,7 +2657,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/video-x-generic.svg",
@@ -2655,7 +2673,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/vlc.svg",
@@ -2671,7 +2689,7 @@
    "generated_by": "scripts/gen_phantom_icons.py",
    "generator_reproduces_tracked_bytes": true,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aecd244f 2026-12-20"
   },
   {
    "path": "assets/icons/RiceBowl-Phantom-Icons/scalable/apps/web-browser.svg",
@@ -11185,6 +11203,870 @@
    "first_commit": null
   },
   {
+   "path": "assets/icons/phantom/app_browser.png",
+   "sha256": "cfc137d64ee26a059afda5b03512a51c1fb432dd887ad571baf9208720a22c39",
+   "size": 15016,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_calendar.png",
+   "sha256": "07b10465a7f570f7b1e5e946a39599d8a2cb72d8f4b64f2ea913d97b1649b5fe",
+   "size": 20303,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_chat_messenger.png",
+   "sha256": "49d231910684b8233b8322868647f1ed7fe33d6bffd0c7cfac58ad301bbe3f94",
+   "size": 18370,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_file_manager.png",
+   "sha256": "df4c8a89f1938463038c83bbe692b8bc00bb19c9ad598454d5405ff0ff485d8a",
+   "size": 21421,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_home.png",
+   "sha256": "01b7189ad6ca23c0b9c8782dc4ea02065f783c0d8e012ff3586aca7067fa271a",
+   "size": 6997,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_mail_client.png",
+   "sha256": "79800b29ca626a4f7c592f23039e07064b9262a55eb0203334ad77476e7726cc",
+   "size": 21763,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_music_player.png",
+   "sha256": "3c6f10012fb83ec5ed626212df925ad3c50be98c1002507d80c37d9946d7e314",
+   "size": 22032,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_photo_gallery.png",
+   "sha256": "3f37626754e727f2757a61d8a22ae49aa5a8f6529fe29e62b22655b0257476f9",
+   "size": 18914,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_security.png",
+   "sha256": "4a80c89b2d8de0f1ffaa187a056411a297fefe68dc16546500a179bf5c95f945",
+   "size": 10389,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_settings.png",
+   "sha256": "9a6bf9b4cb8cccb98ceb8437380f5ede14c333bae907c926437f18077a42ac17",
+   "size": 30943,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_store.png",
+   "sha256": "b4291f3902e63c4601730e282d37164a703753d69a01f5192beed68a17684895",
+   "size": 25381,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_sys_monitor.png",
+   "sha256": "84ab2a0618fc2eb577a25163113f305d8e358d1a8eb1089417e2785c616b5143",
+   "size": 24973,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_terminal.png",
+   "sha256": "4a90592b254d68a6b5afad0bcbe26d49a37a9b0cd5410f525038716218dcb3c2",
+   "size": 18401,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_text_editor.png",
+   "sha256": "f61ca18607dd9106f9fa97944ff7473df8906edd5a45c60a27f960cc400effd1",
+   "size": 20956,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_trash_empty.png",
+   "sha256": "39bff922545d613c0e4ffa77f9fb61192940ace0ce3364fc0ce04b2852f9c38b",
+   "size": 25449,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/app_video_player.png",
+   "sha256": "0c8b0a183ed81d518b79f940d2aba0ecfecc90bdf6760ef4f1bfddc83ee04a4a",
+   "size": 24496,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/asset_baton_pass.png",
+   "sha256": "6ac75e492178114b93b3fd26aceb4c7efecb325094741aaa1e2e2509a1ab9610",
+   "size": 18001,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/asset_workspace_1.png",
+   "sha256": "d255bab6edde192a6f16bd648f0e05836cd53ffa7fd19b51412b45e4f596505f",
+   "size": 17021,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/asset_workspace_2.png",
+   "sha256": "23256772b25ac39e73bb40ed0863bae631778f19004c6937e4884c8687ea1ebc",
+   "size": 17795,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/file_conf.png",
+   "sha256": "ac64cbb6e7e1c3dcfc670b6be34d5df5605f5f3ea7169833419146108415af31",
+   "size": 18164,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/file_mp3.png",
+   "sha256": "a29b9b665eb439af6a45b212aef0ab6a53cf7b78159519e70690bee5832014eb",
+   "size": 20875,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/file_mp4.png",
+   "sha256": "7b703e57a1a6fe6b3c980fd302f9d62b4c3b47fecc99ef94f7d8fe333e0e7e65",
+   "size": 21294,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/file_pdf.png",
+   "sha256": "51c59a321486307200f6a98212ac487c26f6cfe54b769e3cbda7053898bb4132",
+   "size": 17275,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/file_png.png",
+   "sha256": "512c59dac8d06edb8911f605a86d9354d323bd1627b57ea69c7f9ae47cd9aafd",
+   "size": 19930,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/file_sh.png",
+   "sha256": "aa2c03b8e52bddf659d2d21cf08766a5a872508f27969677e405a472110caaed",
+   "size": 19252,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/file_txt.png",
+   "sha256": "61a8c7acd8e2835b59c0df3a7de2adf60559d4517a882d70064dcb7d07537f98",
+   "size": 21225,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/file_zip.png",
+   "sha256": "93d44bc99defa160140d75c3e95eaf6acacde54aaaf31a25650a91c96734205c",
+   "size": 18246,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/folder_code.png",
+   "sha256": "f770e3bc736d2ea004cb8466df809ffd2f3e7041f0e87cc4f823bd672dca4d56",
+   "size": 18332,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/folder_default.png",
+   "sha256": "4111e7997509e15520b4a273012e717d603c622e21504b1fe870148292d9ba1f",
+   "size": 17649,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/folder_documents.png",
+   "sha256": "14f87f5e4b7e87e778994937905d85a06c087054b3f54571e8e78e52994604b4",
+   "size": 20151,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/folder_downloads.png",
+   "sha256": "4494927c5f8021dc0c39ea0c8b97483d1e9f4f98acadeb1b9ea76dba49a202ad",
+   "size": 15906,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/folder_games.png",
+   "sha256": "e7a1db48ee9ee64cb319b16ad905003d99c05dec0be3d495b602104f8dcd8d8d",
+   "size": 20437,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/folder_music.png",
+   "sha256": "97ebf0bb565659f31d580843365a3fd944804e237d8f3494b1dab060143e2a74",
+   "size": 17803,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/folder_pictures.png",
+   "sha256": "7b4d40576745ae70f9196d7f9a1a40da14c4b844747142030a3d433ae2357e14",
+   "size": 20070,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/folder_videos.png",
+   "sha256": "9b2ab6714ab417e5e5ee08257fd4631d169ef3d74aee358ba34a6db5abc8cbd3",
+   "size": 17289,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/sys_lock.png",
+   "sha256": "5d3a1b07c7886cf7cf6b70f93b9c08d249c8427f936cc352d151121041590e1f",
+   "size": 5114,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/sys_power.png",
+   "sha256": "2b4e80117ac46b112b612f6af0e3e27c2c4fd37bc4750402c4d7543c00e52868",
+   "size": 21522,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/sys_reboot.png",
+   "sha256": "07b8ccc60334505406b9e6048cf73150db7348e697e994be7c6bd2ab3d3a3a4f",
+   "size": 21499,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/sys_search.png",
+   "sha256": "dd7036d15656b78b2ce1af5c13caf87feafb14733004e189af87480106fab1f8",
+   "size": 21822,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/sys_updates.png",
+   "sha256": "b280dc90ffe7069396da359de738eb8aa5e046b5a4e4893666f37079e842c3a5",
+   "size": 22768,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/tray_battery_full.png",
+   "sha256": "42ab7ca6b08fa5b44fc92863f33b398a647ef6700d5930266655dfca67022a6d",
+   "size": 12428,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/tray_battery_low.png",
+   "sha256": "5f7933cefc7ce67951ab935b22aac31c62b7c13d7171ef8b52ad283f5181db83",
+   "size": 14831,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/tray_bluetooth.png",
+   "sha256": "cc2d5e30e263fb7bd384d07520f10373b29e89f971cca7ad0a8a5cca3c5d97c9",
+   "size": 17063,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/tray_clock.png",
+   "sha256": "b1f9061eb458a97df6af2d2ca2e84ccac4275b51b92980a9dd1d6f146493d241",
+   "size": 25540,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/tray_start_menu.png",
+   "sha256": "060bf9f3c5b1298f2466e368120448cba2e7c91f5b40aee5358f7f59a6e05a58",
+   "size": 14208,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/tray_volume.png",
+   "sha256": "2be93006e1a6bf1a29f11348162ad9f7dd565c240a2a1ded431eb71fcd1afc99",
+   "size": 19658,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/tray_volume_mute.png",
+   "sha256": "49d379067995e1f316ef8353b830bd90ded5ce9e9df7443c46b9549c6f407326",
+   "size": 23184,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
+   "path": "assets/icons/phantom/tray_wifi.png",
+   "sha256": "38aa74e070aece107f5f621bcf99acb3860b34e61f5c5d60257d395250b55757",
+   "size": 21441,
+   "category": "icon",
+   "rices": [
+    "phantom (Wayland/labwc)"
+   ],
+   "users": [
+    "scripts/extract_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE); generated by scripts/extract_phantom_icons.py",
+   "origin": "Noir-Comic 48-icon pack extracted from the owner's mockup sheet by scripts/extract_phantom_icons.py, with trademark-adjacent cells (app_home, app_browser, tray_start_menu, app_security, sys_lock) synthesized as original geometric artwork",
+   "generated_by": "scripts/extract_phantom_icons.py",
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
    "path": "assets/macrice-symbolic.svg",
    "sha256": "c94d0c064b1bea703f5ea92bbf57c4e430d0c05a7c775214ccd682c2ded68f1c",
    "size": 896,
@@ -16512,7 +17394,7 @@
   },
   {
    "path": "examples/wayland/phantom.json",
-   "sha256": "544730819821c917b2b5c21cae4e63e4c1296474d5dca524d8f19962915c2133",
+   "sha256": "c46c7cc4b55b7fd0e69273ac7041b88b4475ccf13f3f3501a6c85f46193472e9",
    "size": 6141,
    "category": "recipe-pack",
    "rices": [

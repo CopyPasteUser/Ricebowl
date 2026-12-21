@@ -302,50 +302,64 @@ PHANTOM_CSS = b"""
 .ricespice-phantom scrolledwindow,
 .ricespice-phantom viewport,
 .ricespice-phantom stack {
-  background: #0d0d0d; color: #ffffff;
+  background: transparent; color: #ffffff;
 }
 .ricespice-phantom .ricespice-nav {
-  background: linear-gradient(180deg, #4a0000 0%, #140000 100%);
-  border-right: 3px solid #ffffff;
-  padding: 12px 10px;
+  background: transparent;
+  border-right: none;
+  padding: 14px 16px 14px 10px;
 }
 .ricespice-phantom .ricespice-brand {
-  color: #ffffff; font-weight: 800; letter-spacing: 0.08em;
-  border-bottom: 2px solid #d90416; padding-bottom: 6px; margin-bottom: 10px;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  font-size: 20px; color: #ffffff; letter-spacing: 0.08em;
+  text-shadow: -2px -2px 0 #0a0a0c, 2px -2px 0 #0a0a0c, -2px 2px 0 #0a0a0c, 2px 2px 0 #0a0a0c;
+  border-bottom: 3px solid #d90416; padding-bottom: 8px; margin-bottom: 12px;
 }
 .ricespice-phantom .ricespice-nav button {
-  background: #0d0d0d; color: #ffffff;
-  border: 1px solid #44444c; border-radius: 0;
-  font-weight: 700; padding: 8px 10px; margin-bottom: 4px;
+  background: transparent; color: #ffffff;
+  border: none; border-radius: 0; box-shadow: none;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  font-size: 14px; letter-spacing: 0.06em;
+  padding: 9px 14px; margin-bottom: 6px;
 }
 .ricespice-phantom .ricespice-nav button:hover {
-  background: #2e070b; border-color: #d90416; color: #ffffff;
+  background: transparent; color: #ff2838;
 }
 .ricespice-phantom .ricespice-nav button:checked {
-  background: #d90416; color: #ffffff;
-  border: 2px solid #ffffff; font-weight: 800;
+  background: transparent; color: #ffffff;
+  text-shadow: -1px -1px 0 #0a0a0c, 1px -1px 0 #0a0a0c, -1px 1px 0 #0a0a0c, 1px 1px 0 #0a0a0c;
 }
 .ricespice-phantom .ricespice-content {
-  background: #0d0d0d; color: #ffffff; padding: 20px 24px;
+  background: transparent; color: #ffffff; padding: 20px 26px;
 }
 .ricespice-phantom label { color: #ffffff; }
 .ricespice-phantom .ricespice-title {
-  background: #0a0a0c; color: #ffffff; font-size: 20px; font-weight: 800;
-  border-left: 5px solid #d90416; border-bottom: 2px solid #ffffff;
-  padding: 6px 12px; margin-bottom: 10px;
+  background: #0a0a0c; color: #ffffff;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  font-size: 24px; letter-spacing: 0.05em;
+  text-shadow: -2px -2px 0 #000000, 2px -2px 0 #000000, -2px 2px 0 #000000, 2px 2px 0 #000000;
+  border: 2px solid #ffffff; border-left: 8px solid #d90416;
+  box-shadow: 4px 4px 0 #d90416;
+  padding: 8px 14px; margin-bottom: 12px;
 }
 .ricespice-phantom .ricespice-section {
-  background: #0a0a0c; color: #ffffff; font-weight: 800;
-  border-left: 5px solid #d90416; border-bottom: 2px solid #ffffff;
-  padding: 4px 10px; margin: 14px 0 8px;
+  background: #0a0a0c; color: #ffffff;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  font-size: 16px; letter-spacing: 0.06em;
+  text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;
+  border: 1px solid #ffffff; border-left: 6px solid #d90416;
+  box-shadow: 3px 3px 0 #d90416;
+  padding: 5px 12px; margin: 16px 0 8px;
 }
 .ricespice-phantom .ricespice-desc,
 .ricespice-phantom .ricespice-note,
-.ricespice-phantom .dim-label { color: #b8b8c0; }
+.ricespice-phantom .dim-label { color: #c8c8d2; }
 .ricespice-phantom .ricespice-card,
 .ricespice-phantom frame > border {
-  background: #141418; color: #ffffff;
-  border: 2px solid #ffffff; border-radius: 0; padding: 12px;
+  background: rgba(18, 18, 22, 0.92); color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0;
+  box-shadow: 4px 4px 0 #000000, 6px 6px 0 #d90416;
+  padding: 12px;
 }
 .ricespice-phantom separator {
   background: #d90416; min-height: 2px; min-width: 2px;
@@ -914,6 +928,9 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             nav_scroll.get_style_context().add_class("luna-side-scroll")
         else:
             navigation.set_vexpand(True)  # keep the dark column full height when short
+        if self.phantom:
+            nav_scroll.set_size_request(228, -1)
+            nav_scroll.connect("draw", self._phantom_draw_sidebar)
         nav_scroll.add(navigation)
         body.pack_start(nav_scroll, False, False, 0)
 
@@ -984,6 +1001,11 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 button.add(row_box)
             elif win10:
                 button = self._win10_nav_button(key, title)
+            elif self.phantom:
+                button = Gtk.ToggleButton(label=f"  {title.upper()}")
+                button.get_child().set_xalign(0)
+                button.set_app_paintable(True)
+                button.connect("draw", self._phantom_draw_nav_button)
             else:
                 button = Gtk.ToggleButton(label=title)
                 button.get_child().set_xalign(0)
@@ -1024,6 +1046,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self._meridian_build_toolbar(page_column, nav_scroll, navigation)
         viewport = Gtk.ScrolledWindow()
         viewport.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        if self.phantom:
+            viewport.connect("draw", self._phantom_draw_starry_bg)
         page_column.pack_start(viewport, True, True, 0)
         self.status = self._label("", css="ricespice-state")
         self.status.set_no_show_all(True)
@@ -1080,6 +1104,174 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         if not self.closed:
             self.window.present()
         return shown
+
+    @staticmethod
+    def _phantom_star(cr, cx: float, cy: float, r_out: float, r_in: float, angle: float = -0.32) -> None:
+        import math
+        cr.new_path()
+        for i in range(10):
+            r = r_out if i % 2 == 0 else r_in
+            a = angle + i * math.pi / 5.0
+            px = cx + r * math.cos(a)
+            py = cy + r * math.sin(a)
+            if i == 0:
+                cr.move_to(px, py)
+            else:
+                cr.line_to(px, py)
+        cr.close_path()
+
+    def _phantom_draw_sidebar(self, widget, cr) -> bool:
+        alloc = widget.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w <= 2 or h <= 2:
+            return False
+        import cairo
+        grad = cairo.LinearGradient(0, 0, 0, h)
+        grad.add_color_stop_rgb(0.0, 0.36, 0.02, 0.04)
+        grad.add_color_stop_rgb(0.55, 0.14, 0.01, 0.02)
+        grad.add_color_stop_rgb(1.0, 0.04, 0.04, 0.05)
+        cr.set_source(grad)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+        # Subtle halftone dots along left crimson gradient.
+        cr.set_source_rgba(0.02, 0.02, 0.03, 0.42)
+        step = 14.0
+        y = 7.0
+        row = 0
+        while y < h:
+            x = 7.0 + (step / 2.0 if row % 2 else 0.0)
+            while x < w - 16.0:
+                cr.arc(x, y, 2.0, 0, 6.283185)
+                cr.fill()
+                x += step
+            y += step
+            row += 1
+        # Thick white jagged/angled vertical polygonal divider on right edge (Mockup #4).
+        jagged = [
+            (w - 10.0, 0.0),
+            (w - 3.0, h * 0.16),
+            (w - 14.0, h * 0.33),
+            (w - 4.0, h * 0.50),
+            (w - 15.0, h * 0.68),
+            (w - 5.0, h * 0.84),
+            (w - 11.0, h),
+        ]
+        # Dark right backing wedge so the right starry pane cuts cleanly under the jagged edge.
+        cr.new_path()
+        cr.move_to(w, 0.0)
+        for px, py in jagged:
+            cr.line_to(px, py)
+        cr.line_to(w, h)
+        cr.close_path()
+        cr.set_source_rgb(0.04, 0.04, 0.05)
+        cr.fill()
+        # Crisp thick crimson + white jagged line.
+        cr.set_line_width(9.0)
+        cr.set_source_rgb(0.85, 0.02, 0.09)
+        for idx, (px, py) in enumerate(jagged):
+            if idx == 0:
+                cr.move_to(px - 2.0, py)
+            else:
+                cr.line_to(px - 2.0, py)
+        cr.stroke()
+        cr.set_line_width(4.5)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        for idx, (px, py) in enumerate(jagged):
+            if idx == 0:
+                cr.move_to(px, py)
+            else:
+                cr.line_to(px, py)
+        cr.stroke()
+        return False
+
+    def _phantom_draw_nav_button(self, widget, cr) -> bool:
+        alloc = widget.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w <= 8 or h <= 8:
+            return False
+        active = bool(widget.get_active())
+        hovered = bool(widget.get_state_flags() & Gtk.StateFlags.PRELIGHT)
+        skew = 9.0
+        # Offset hard shadow.
+        cr.new_path()
+        cr.move_to(skew + 3.0, 4.0)
+        cr.line_to(w - 2.0, 4.0)
+        cr.line_to(w - skew - 2.0, h - 1.0)
+        cr.line_to(3.0, h - 1.0)
+        cr.close_path()
+        cr.set_source_rgb(0.02, 0.02, 0.03)
+        cr.fill()
+        # Skewed pill body.
+        cr.new_path()
+        cr.move_to(skew, 1.5)
+        cr.line_to(w - 5.0, 1.5)
+        cr.line_to(w - skew - 5.0, h - 3.5)
+        cr.line_to(0.5, h - 3.5)
+        cr.close_path()
+        if active:
+            cr.set_source_rgb(0.85, 0.02, 0.09)
+        elif hovered:
+            cr.set_source_rgb(0.24, 0.04, 0.06)
+        else:
+            cr.set_source_rgb(0.06, 0.06, 0.08)
+        cr.fill_preserve()
+        cr.set_line_width(2.0 if (active or hovered) else 1.2)
+        if active or hovered:
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+        else:
+            cr.set_source_rgb(0.32, 0.32, 0.38)
+        cr.stroke()
+        # Active pill: protruding white & crimson 5-point star across the right edge!
+        if active:
+            self._phantom_star(cr, w - 12.0, h * 0.5, 11.5, 4.6, -0.35)
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+            cr.fill_preserve()
+            cr.set_line_width(1.6)
+            cr.set_source_rgb(0.04, 0.04, 0.05)
+            cr.stroke()
+            self._phantom_star(cr, w - 12.0, h * 0.5, 6.4, 2.6, -0.35)
+            cr.set_source_rgb(0.85, 0.02, 0.09)
+            cr.fill()
+        return False
+
+    def _phantom_draw_starry_bg(self, widget, cr) -> bool:
+        alloc = widget.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w <= 2 or h <= 2:
+            return False
+        # Deep obsidian right-pane backdrop (Mockup #4).
+        cr.set_source_rgb(0.04, 0.04, 0.05)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+        # Faint halftone crimson diagonal shading in the bottom-right corner.
+        cr.set_source_rgba(0.55, 0.02, 0.06, 0.16)
+        cr.new_path()
+        cr.move_to(w * 0.55, h)
+        cr.line_to(w, h * 0.25)
+        cr.line_to(w, h)
+        cr.close_path()
+        cr.fill()
+        # Subtle repeating dark-grey 5-point stars across the right pane.
+        sp = 74.0
+        row = 0
+        y = 32.0
+        while y < h + 40.0:
+            x = 34.0 + (sp * 0.5 if row % 2 else 0.0)
+            col = 0
+            while x < w + 40.0:
+                ang = -0.38 + ((row + col) % 3) * 0.18
+                r_out = 21.0 if (row + col) % 2 == 0 else 15.0
+                self._phantom_star(cr, x, y, r_out, r_out * 0.4, ang)
+                cr.set_source_rgba(0.14, 0.14, 0.17, 0.55)
+                cr.fill()
+                self._phantom_star(cr, x, y, r_out * 0.52, r_out * 0.21, ang)
+                cr.set_source_rgba(0.04, 0.04, 0.05, 0.85)
+                cr.fill()
+                x += sp
+                col += 1
+            y += sp * 0.88
+            row += 1
+        return False
 
     def _close(self, _window):
         self.closed = True

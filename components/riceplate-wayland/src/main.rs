@@ -80,6 +80,7 @@ mod meridian_desktop_icons;
 mod meridian_dock;
 mod meridian_glyphs;
 mod meridian_lock;
+mod phantom_assets;
 mod phantom_chrome;
 mod phantom_lock;
 mod meridian_menubar;
@@ -1376,7 +1377,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // A single lazily painted Overlay surface belongs to RicePlate itself.
     // An EMPTY wl_region is essential: unlike a notification, an OSD must not
     // steal pointer/touch input from the window underneath it.
-    let osd_layer = poll_audio
+    let osd_layer = (poll_audio && !recipe.has(Feature::PhantomTopbar))
         .then(|| -> Result<OsdLayer, Box<dyn Error>> {
             let surface = layer_shell.create_layer_surface(
                 &qh,
@@ -5303,9 +5304,57 @@ impl RicePlate {
                 &layer.entry,
                 look,
                 &self.recipe,
-                custom.is_some(),
+                custom.is_some() || self.recipe.has(Feature::PhantomDesktop),
                 |canvas| match custom.as_deref() {
                     Some(picture) => paint_picture_icon(canvas, width, picture),
+                    None if self.recipe.has(Feature::PhantomDesktop) => {
+                        let name_str = layer.entry.key.name.to_string_lossy();
+                        let lower = name_str.to_ascii_lowercase();
+                        let pname = match layer.entry.kind {
+                            desktop_layout::inventory::Kind::Directory => {
+                                if lower.contains("doc") {
+                                    "folder_documents.png"
+                                } else if lower.contains("down") {
+                                    "folder_downloads.png"
+                                } else if lower.contains("music") {
+                                    "folder_music.png"
+                                } else if lower.contains("pic") || lower.contains("image") {
+                                    "folder_pictures.png"
+                                } else if lower.contains("vid") {
+                                    "folder_videos.png"
+                                } else if lower.contains("game") {
+                                    "folder_games.png"
+                                } else if lower.contains("code") || lower.contains("src") || lower.contains("dev") {
+                                    "folder_code.png"
+                                } else {
+                                    "folder_default.png"
+                                }
+                            }
+                            _ => {
+                                if lower.ends_with(".sh") {
+                                    "file_sh.png"
+                                } else if lower.ends_with(".txt") || lower.ends_with(".md") {
+                                    "file_txt.png"
+                                } else if lower.ends_with(".png") || lower.ends_with(".jpg") || lower.ends_with(".jpeg") || lower.ends_with(".webp") {
+                                    "file_png.png"
+                                } else if lower.ends_with(".mp3") || lower.ends_with(".flac") || lower.ends_with(".ogg") {
+                                    "file_mp3.png"
+                                } else if lower.ends_with(".mp4") || lower.ends_with(".mkv") || lower.ends_with(".webm") {
+                                    "file_mp4.png"
+                                } else if lower.ends_with(".zip") || lower.ends_with(".tar") || lower.ends_with(".gz") || lower.ends_with(".7z") {
+                                    "file_zip.png"
+                                } else if lower.ends_with(".pdf") {
+                                    "file_pdf.png"
+                                } else if lower.ends_with(".conf") || lower.ends_with(".toml") || lower.ends_with(".json") || lower.ends_with(".yaml") {
+                                    "file_conf.png"
+                                } else {
+                                    phantom_assets::icon_name_for_app(&name_str)
+                                }
+                            }
+                        };
+                        canvas.fill(0);
+                        phantom_assets::blit_icon(canvas, (width, width), (4, 4), width.saturating_sub(8), pname)
+                    }
                     None => paint_launcher_icon(canvas, width, &layer.entry),
                 },
             ) {
@@ -8787,7 +8836,11 @@ impl RicePlate {
             return;
         };
         raster::with_paint_scale(plan.scale120, || {
-            meridian_windows::paint_app_switcher(canvas, &layer.state, &self.recipe);
+            if self.recipe.has(Feature::PhantomTopbar) {
+                phantom_chrome::paint_app_switcher(canvas, &layer.state, &self.recipe);
+            } else {
+                meridian_windows::paint_app_switcher(canvas, &layer.state, &self.recipe);
+            }
         });
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -10344,16 +10397,39 @@ impl RicePlate {
                 self.handle_luna_desktop_request(luna_desktop_ipc::Request::NewFolder, qh);
             }
             (MenuTarget::EmptyDesktop, MenuItem::ChangeDesktopBackground)
+                if self.recipe.has(Feature::PhantomDesktop) =>
+            {
+                self.watch_helper(
+                    osd::Failure::Settings,
+                    Some(HELPER_START_WINDOW),
+                    Command::new(ricebowl_cli_program())
+                        .args(["de", "settings", "--phantom", "--page", "appearance"])
+                        .spawn(),
+                    "open phantom appearance settings",
+                );
+            }
+            (MenuTarget::EmptyDesktop, MenuItem::ChangeDesktopBackground)
                 if self.recipe.has(Feature::Win10Taskbar) =>
             {
                 self.launch_luna_settings("wallpaper");
             }
             (MenuTarget::EmptyDesktop, MenuItem::ChangeDesign) => {
-                self.launch_luna_settings(if self.recipe.has(Feature::Win10Taskbar) {
-                    "appearance"
+                if self.recipe.has(Feature::PhantomDesktop) {
+                    self.watch_helper(
+                        osd::Failure::Settings,
+                        Some(HELPER_START_WINDOW),
+                        Command::new(ricebowl_cli_program())
+                            .args(["de", "settings", "--phantom", "--page", "appearance"])
+                            .spawn(),
+                        "open phantom appearance settings",
+                    );
                 } else {
-                    "wallpaper"
-                });
+                    self.launch_luna_settings(if self.recipe.has(Feature::Win10Taskbar) {
+                        "appearance"
+                    } else {
+                        "wallpaper"
+                    });
+                }
             }
             (_, MenuItem::EmptyTrash) => {
                 self.close_desktop_keyboard_focus();
@@ -16987,7 +17063,12 @@ impl RicePlate {
             "logout" => {
                 // The sound child is detached; labwc ends the session right after.
                 play_system_sound("logout");
-                ("labwc", vec!["--exit"])
+                let labwc_bin = if std::path::Path::new("/usr/local/bin/labwc").is_file() {
+                    "/usr/local/bin/labwc"
+                } else {
+                    "labwc"
+                };
+                (labwc_bin, vec!["--exit"])
             }
             _ => return, // Validated recipe contract disallows other IDs.
         };
@@ -17516,8 +17597,7 @@ impl RicePlate {
                     self.phantom_start_category,
                     q.as_ref(),
                     &refs,
-                    self.phantom_start_hover
-                        .or_else(|| (!phantom_apps.is_empty()).then(|| phantom_chrome::StartHit::App(self.phantom_start_selected.min(phantom_apps.len() - 1)))),
+                    self.phantom_start_hover,
                 );
             });
         } else if let Some(size) = win10_start {
@@ -31775,10 +31855,17 @@ impl RicePlate {
                     continue;
                 }
                 if self.recipe.has(Feature::PhantomTopbar) && !self.notification_state.open {
-                    let apps = self.phantom_start_apps();
+                    let menu_size = self
+                        .menu_layer
+                        .iter()
+                        .chain(self.menu_mirrors.iter())
+                        .find(|layer| layer.surface.wl_surface() == &event.surface)
+                        .map_or((phantom_chrome::START_W, phantom_chrome::START_H), |layer| {
+                            layer.size
+                        });
                     let phit = phantom_chrome::hit_start_menu(
-                        (phantom_chrome::START_W, phantom_chrome::START_H),
-                        apps.len(),
+                        menu_size,
+                        phantom_chrome::START_MAX_APPS,
                         event.position,
                     );
                     match event.kind {
@@ -31796,6 +31883,7 @@ impl RicePlate {
                         PointerEventKind::Press {
                             button: BTN_LEFT, ..
                         } => {
+                            let apps = self.phantom_start_apps();
                             if let Some(h) = phit {
                                 phantom_chrome::play_ui_sound("click");
                                 match h {
@@ -33434,7 +33522,8 @@ impl RicePlate {
                         Some(Hit::Task(index))
                             if button == BTN_RIGHT
                                 && (self.recipe.has(Feature::MenuXpContextMenus)
-                                    || self.recipe.has(Feature::Win10Taskbar)) =>
+                                    || self.recipe.has(Feature::Win10Taskbar)
+                                    || self.recipe.has(Feature::PhantomDock)) =>
                         {
                             // LX5: the XP task button menu (Minimize/Restore,
                             // Close) replaces the settings shortcut here.

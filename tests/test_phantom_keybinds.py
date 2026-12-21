@@ -6,8 +6,9 @@ from ricebowl.de import recipes, ricefetch, terminal_skins, window_chrome
 
 
 def _cmd(kb: ET.Element) -> str:
-    action = kb.find("action")
-    assert action is not None
+    actions = kb.findall("action")
+    assert actions
+    action = actions[-1]
     return (action.get("command") or action.findtext("command") or "").strip()
 
 
@@ -20,13 +21,17 @@ def test_patch_labwc_rc_installs_phantom_keybinds_and_replaces_base():
     root = ET.fromstring(patched)
     by_key = {kb.get("key"): kb for kb in root.findall("./keyboard/keybind")}
 
-    assert "start-menu" in _cmd(by_key["Super_L"])
-    assert by_key["Super_L"].get("onRelease") == "yes"
+    assert "Super_L" in by_key
+    assert "ISO_Level3_Shift" not in by_key
+    assert _cmd(by_key["Control_R"]) == "riceplate-native --desktop-command control-center"
     assert _cmd(by_key["W-space"]) == "riceplate-native --desktop-command start-menu"
     assert _cmd(by_key["W-a"]) == "riceplate-native --desktop-command control-center"
-    assert _cmd(by_key["W-e"]) == "riceplate-native --desktop-command finder"
+    assert _cmd(by_key["W-e"]).endswith("ricefield")
     assert _cmd(by_key["W-Return"]).endswith("de terminal --look phantom")
     assert _cmd(by_key["Print"]).endswith("de screenshot --shot-ui")
+    assert _cmd(by_key["Super_L"]) == window_chrome.SUPER_TAP_COMMAND
+    assert _cmd(by_key["Super_R"]) == window_chrome.SUPER_TAP_COMMAND
+    assert by_key["Super_L"].get("onRelease") is None
 
 
 def test_phantom_ricefetch_and_prompt():
