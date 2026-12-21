@@ -4,14 +4,15 @@
 //! atomic rename) and reloaded live via `luna_live_prefs`.
 
 use std::{
+    collections::BTreeSet,
     env,
     fs::{self, OpenOptions},
-    io::Read,
+    io::{Read, Write},
     os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
     path::Path,
 };
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{recipe::DesktopIcon, ui_language::t};
 
@@ -29,6 +30,7 @@ pub struct Prefs {
     pub drives: bool,
     pub removable_drives: bool,
     pub network: bool,
+    pub hidden_actions: BTreeSet<String>,
 }
 
 impl Default for Prefs {
@@ -43,11 +45,12 @@ impl Default for Prefs {
             drives: false,
             removable_drives: true,
             network: true,
+            hidden_actions: BTreeSet::new(),
         }
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct RawPrefs {
     version: u8,
@@ -69,6 +72,8 @@ struct RawPrefs {
     removable_drives: bool,
     #[serde(default = "default_true")]
     network: bool,
+    #[serde(default)]
+    hidden_actions: Vec<String>,
 }
 
 fn default_true() -> bool {
@@ -136,10 +141,75 @@ pub fn load_at(path: &Path) -> Prefs {
         drives: parsed.drives,
         removable_drives: parsed.removable_drives,
         network: parsed.network,
+        hidden_actions: parsed.hidden_actions.into_iter().collect(),
     }
 }
 
+pub fn hide_action(prefs: &mut Prefs, action: &str) {
+    let key = action.trim();
+    if key.is_empty() || key.len() > 64 {
+        return;
+    }
+    prefs.hidden_actions.insert(key.to_owned());
+    match key {
+        "documents" => prefs.files = false,
+        "trash" => prefs.trash = false,
+        "files" => prefs.home = false,
+        "downloads" => prefs.downloads = false,
+        "pictures" => prefs.pictures = false,
+        "music" => prefs.music = false,
+        "computer" => prefs.drives = false,
+        "network" => prefs.network = false,
+        _ => {}
+    }
+    if env::var("RICEBOWL_DE_NESTED").as_deref() == Ok("1") {
+        return;
+    }
+    let Some(dir) = crate::luna_live_prefs::directory() else {
+        return;
+    };
+    let _ = save_at(&dir.join(FILE_NAME), prefs);
+}
+
+fn save_at(path: &Path, prefs: &Prefs) -> std::io::Result<()> {
+    let Some(parent) = path.parent() else {
+        return Ok(());
+    };
+    fs::create_dir_all(parent)?;
+    let _ = fs::set_permissions(parent, fs::Permissions::from_mode(0o700));
+    let raw = RawPrefs {
+        version: 1,
+        files: prefs.files,
+        trash: prefs.trash,
+        home: prefs.home,
+        downloads: prefs.downloads,
+        pictures: prefs.pictures,
+        music: prefs.music,
+        drives: prefs.drives,
+        removable_drives: prefs.removable_drives,
+        network: prefs.network,
+        hidden_actions: prefs.hidden_actions.iter().cloned().collect(),
+    };
+    let bytes = serde_json::to_vec(&raw).map_err(std::io::Error::other)?;
+    let tmp = parent.join(".meridian-desktop-icons.json.tmp");
+    {
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .open(&tmp)?;
+        f.write_all(&bytes)?;
+        f.sync_all()?;
+    }
+    fs::rename(&tmp, path)
+}
+
 pub fn action_visible(prefs: &Prefs, action: &str) -> bool {
+    if prefs.hidden_actions.contains(action) {
+        return false;
+    }
     match action {
         "documents" => prefs.files,
         "trash" => prefs.trash,
@@ -241,6 +311,7 @@ mod tests {
                 drives: true,
                 removable_drives: false,
                 network: true,
+                hidden_actions: BTreeSet::new(),
             }
         );
 

@@ -1200,7 +1200,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let meridian_icon_prefs = if (recipe.has(Feature::MeridianDesktop)
         || recipe.has(Feature::DesktopXpIcons)
-        || recipe.has(Feature::Win10Taskbar))
+        || recipe.has(Feature::Win10Taskbar)
+        || recipe.has(Feature::PhantomDesktop))
         && full_session
     {
         meridian_desktop_icons::load()
@@ -6786,6 +6787,10 @@ impl RicePlate {
         let target = target.unwrap_or_default();
         match item {
             Item::Open => self.activate_action(&target, qh),
+            Item::RemoveFromDesktop => {
+                meridian_desktop_icons::hide_action(&mut self.meridian_icon_prefs, &target);
+                self.reflow_icons();
+            }
             Item::AddQuickLaunch => {
                 self.edit_quick_launch(|items| quick_launch::add(items, &target), qh)
             }
@@ -12715,7 +12720,8 @@ impl RicePlate {
                     false
                 } else {
                     (!self.recipe.has(Feature::MeridianDesktop)
-                        && !self.recipe.has(Feature::DesktopXpIcons))
+                        && !self.recipe.has(Feature::DesktopXpIcons)
+                        && !self.recipe.has(Feature::PhantomDesktop))
                         || meridian_desktop_icons::action_visible(&self.meridian_icon_prefs, action)
                 };
                 let shown = wanted
@@ -13254,7 +13260,42 @@ impl RicePlate {
     }
 
     fn open_desktop_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
-        if desktop_art::set(&self.recipe).is_some() || self.recipe.has(Feature::PhantomDesktop) {
+        if self.recipe.has(Feature::PhantomDesktop) {
+            self.select_luna_icon(index);
+            if let Some(icon) = self.icon_layers.get(index) {
+                if let Some((rx, ry)) = icon.placed {
+                    let output = shortcut_focus::resolved_output(
+                        icon.bound_output.as_ref(),
+                        icon.output.as_ref(),
+                        self.primary_output.as_ref(),
+                    )
+                    .cloned();
+                    let action = self.recipe.desktop_icons[icon.recipe_index].action.clone();
+                    let sx = f64::from(rx) + pointer.0;
+                    let sy = f64::from(ry) + pointer.1;
+                    let rows = task_menu::desktop_shortcut_rows();
+                    let screen_h = output
+                        .as_ref()
+                        .and_then(|o| self.logical_output_size(o))
+                        .map_or(768, |(_, h)| h);
+                    let bottom_edge = screen_h.saturating_sub(sy as u32);
+                    if let Some(out) = output {
+                        self.open_context_menu(
+                            rows,
+                            None,
+                            Some(action),
+                            sx,
+                            bottom_edge,
+                            None,
+                            Some(out),
+                            qh,
+                        );
+                    }
+                }
+            }
+            return;
+        }
+        if desktop_art::set(&self.recipe).is_some() {
             self.select_luna_icon(index);
             if let Some(icon) = self.icon_layers.get(index) {
                 if let Some((rx, ry)) = icon.placed {
@@ -31976,7 +32017,10 @@ impl RicePlate {
                 if let Some(action) =
                     self.follow_app_press(&event.kind, &event.surface, event.position, qh)
                 {
-                    if self.win10_start_size().is_some() {
+                    if self.recipe.has(Feature::PhantomTopbar) {
+                        self.set_menu_visible(false, qh);
+                        self.launch_installed_app(&action);
+                    } else if self.win10_start_size().is_some() {
                         self.set_menu_visible(false, qh);
                         self.activate_action(&action, qh);
                     } else {
@@ -32025,8 +32069,15 @@ impl RicePlate {
                                     phantom_chrome::StartHit::App(idx) => {
                                         if let Some((_name, action)) = apps.get(idx) {
                                             let act = action.clone();
-                                            self.set_menu_visible(false, qh);
-                                            self.launch_installed_app(&act);
+                                            if !self.arm_app_press(
+                                                &act,
+                                                &event.kind,
+                                                &event.surface,
+                                                event.position,
+                                            ) {
+                                                self.set_menu_visible(false, qh);
+                                                self.launch_installed_app(&act);
+                                            }
                                         }
                                     }
                                     phantom_chrome::StartHit::PowerLock => {
@@ -32045,6 +32096,17 @@ impl RicePlate {
                                         self.set_menu_visible(false, qh);
                                         self.activate_action("poweroff", qh);
                                     }
+                                }
+                            }
+                        }
+                        PointerEventKind::Press {
+                            button: BTN_RIGHT, ..
+                        } => {
+                            let apps = self.phantom_start_apps();
+                            if let Some(phantom_chrome::StartHit::App(idx)) = phit {
+                                if let Some((_name, action)) = apps.get(idx) {
+                                    let act = action.clone();
+                                    self.open_start_app_menu(&act, event.position, qh);
                                 }
                             }
                         }

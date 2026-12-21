@@ -73,7 +73,7 @@ def set_icon(item: Path, picture: Path | None, env: dict | None = None) -> None:
     save(icons, env)
 
 
-LOOKS = ("luna", "meridian", "win10", "classic")
+LOOKS = ("luna", "meridian", "win10", "classic", "phantom")
 
 
 def theme_path(env: dict | None = None) -> Path:

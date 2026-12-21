@@ -62,7 +62,7 @@ SECTIONS = (
 
 
 PHANTOM_GROUPS = (
-    ("01 // LOOK", ("appearance", "displays", "timezone", "region", "defaults")),
+    ("01 // LOOK", ("appearance", "widgets", "displays", "timezone", "region", "defaults")),
     ("02 // COMMS", ("network", "bluetooth", "notifications")),
     ("03 // GEAR", ("audio", "input", "keybinds", "accessibility", "printers")),
     ("04 // CORE", ("power", "users", "updates")),
@@ -70,6 +70,7 @@ PHANTOM_GROUPS = (
 
 PHANTOM_PAGE_ICONS = {
     "appearance": "app_settings.png",
+    "widgets": "asset_workspace_2.png",
     "displays": "asset_workspace_1.png",
     "timezone": "tray_clock.png",
     "region": "app_browser.png",
@@ -6815,8 +6816,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
     def _page_widgets(self) -> None:
         """Dedicated clean Desktop Widgets settings page."""
         from . import desktop_widgets_prefs as prefs
-        look = ("meridian" if self.meridian else "win10" if self.win10
-                else "luna" if self.luna else "classic")
+        look = ("phantom" if self.phantom else "meridian" if self.meridian
+                else "win10" if self.win10 else "luna" if self.luna else "classic")
         declared = prefs.recipe_widgets(look)
         general_card = self._meridian_card("Desktop Widgets") if self.cards else None
         self._desktop_widgets_section(general_card, declared=declared, look=look)
@@ -6825,8 +6826,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         """Show/hide desktop widgets, toggle individual widgets, reset positions, weather."""
         from . import desktop_widgets_prefs as prefs
         if look is None:
-            look = ("meridian" if self.meridian else "win10" if self.win10
-                    else "luna" if self.luna else "classic")
+            look = ("phantom" if self.phantom else "meridian" if self.meridian
+                    else "win10" if self.win10 else "luna" if self.luna else "classic")
         if declared is None:
             declared = prefs.recipe_widgets(look)
         switch = self.Gtk.Switch()
@@ -7084,6 +7085,36 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                         lambda _r: self._state("Desktop icon preference saved"),
                     ))
                     self.content.pack_start(chk, False, False, 0)
+            elif self.phantom:
+                self._text("System desktop icons", css="ricespice-section")
+                d_icons = meridian_settings.load_desktop_icons()
+                hidden_actions = meridian_settings.load_hidden_actions()
+                flag_map = {"documents": "files", "computer": "drives", "trash": "trash", "network": "network"}
+                for iaction, ilabel in (
+                    ("documents", "Files"),
+                    ("computer", "Computer"),
+                    ("internet", "Browser"),
+                    ("terminal", "Terminal"),
+                    ("trash", "Trash"),
+                ):
+                    shown = iaction not in hidden_actions
+                    if shown and iaction in flag_map:
+                        shown = bool(d_icons.get(flag_map[iaction], True))
+                    row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+                    row.get_style_context().add_class("phantom-item-row")
+                    lbl = self.Gtk.Label(label=_(ilabel), xalign=0)
+                    lbl.get_style_context().add_class("phantom-row-label")
+                    sw = self.Gtk.Switch()
+                    sw.set_active(shown)
+                    sw.set_valign(self.Gtk.Align.CENTER)
+                    sw.get_accessible().set_name(_(ilabel))
+                    sw.connect("notify::active", lambda w, _p, act=iaction: self._background(
+                        lambda: meridian_settings.set_desktop_icon_hidden(act, not bool(w.get_active())),
+                        lambda _r: self._state("Desktop icon preference saved"),
+                    ))
+                    row.pack_start(lbl, True, True, 0)
+                    row.pack_start(sw, False, False, 0)
+                    self.content.pack_start(row, False, False, 0)
             self._desktop_app_shortcuts_section()
             self._text("Desktop background", css="ricespice-section")
             self._text("Wallpapers belong to Rice recipes. The installed Rice Creator "

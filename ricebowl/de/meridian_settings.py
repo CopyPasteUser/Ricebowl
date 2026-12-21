@@ -917,6 +917,66 @@ def load_desktop_icons(env: Mapping[str, str] | None = None) -> dict[str, bool]:
     return result
 
 
+def _load_hidden_actions_raw(data: dict | None) -> list[str]:
+    raw = data.get("hidden_actions") if isinstance(data, dict) else None
+    if not isinstance(raw, list):
+        return []
+    return sorted({str(x) for x in raw if isinstance(x, str) and 1 <= len(x) <= 64})
+
+
+def load_hidden_actions(env: Mapping[str, str] | None = None) -> set[str]:
+    """Read hidden built-in desktop icon action IDs from ``meridian-desktop-icons.json``."""
+    cfg = _config_dir(env)
+    if cfg is None:
+        return set()
+    data = _read_private_json(cfg / "meridian-desktop-icons.json")
+    return set(_load_hidden_actions_raw(data))
+
+
+def set_desktop_icon_hidden(
+    action: str,
+    hidden: bool,
+    env: Mapping[str, str] | None = None,
+    notify: bool = True,
+) -> set[str]:
+    """Hide or show a built-in desktop icon by action ID (0600, atomic) and notify the shell."""
+    key = str(action or "").strip()
+    if not key or len(key) > 64:
+        raise ValueError("Invalid desktop icon action")
+    cfg = _config_dir(env)
+    if cfg is None:
+        raise RuntimeError("Owner-private RiceBowl config directory is unavailable")
+    path = cfg / "meridian-desktop-icons.json"
+    existing = _read_private_json(path) or {}
+    merged = load_desktop_icons(env)
+    hidden_set = set(_load_hidden_actions_raw(existing))
+    if hidden:
+        hidden_set.add(key)
+    else:
+        hidden_set.discard(key)
+    # Keep named boolean in sync when applicable.
+    action_to_flag = {
+        "documents": "files",
+        "trash": "trash",
+        "files": "home",
+        "downloads": "downloads",
+        "pictures": "pictures",
+        "music": "music",
+        "computer": "drives",
+        "network": "network",
+    }
+    if key in action_to_flag:
+        merged[action_to_flag[key]] = not hidden
+    payload: dict[str, object] = {"version": 1, **merged}
+    if hidden_set:
+        payload["hidden_actions"] = sorted(hidden_set)
+    _write_private_json(path, payload)
+    if notify:
+        from .desktop_icons import notify_shell
+        notify_shell()
+    return hidden_set
+
+
 def save_desktop_icons(changes: Mapping[str, object],
                        env: Mapping[str, str] | None = None) -> dict[str, bool]:
     """Persist owner-private Meridian desktop icon visibility (0600, atomic)."""
@@ -933,7 +993,12 @@ def save_desktop_icons(changes: Mapping[str, object],
     cfg = _config_dir(env)
     if cfg is None:
         raise RuntimeError("Owner-private RiceBowl config directory is unavailable")
-    _write_private_json(cfg / "meridian-desktop-icons.json", {"version": 1, **merged})
+    existing = _read_private_json(cfg / "meridian-desktop-icons.json")
+    hidden = _load_hidden_actions_raw(existing)
+    payload: dict[str, object] = {"version": 1, **merged}
+    if hidden:
+        payload["hidden_actions"] = hidden
+    _write_private_json(cfg / "meridian-desktop-icons.json", payload)
     return merged
 
 

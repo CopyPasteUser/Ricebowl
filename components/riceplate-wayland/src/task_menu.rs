@@ -57,6 +57,7 @@ pub enum Item {
     PinTaskbar,
     UnpinTaskbar,
     AddDesktop,
+    RemoveFromDesktop,
     /// Show the application's .desktop folder in the file manager.
     Location,
     /// Drop the application from the recent list (history only).
@@ -93,6 +94,7 @@ impl Item {
             Self::PinTaskbar => t("Pin to &taskbar"),
             Self::UnpinTaskbar => t("Unpin from &taskbar"),
             Self::AddDesktop => t("Add to &Desktop"),
+            Self::RemoveFromDesktop => t("&Remove from Desktop"),
             Self::Location => t("Open file &location"),
             Self::RemoveRecent => t("&Remove from list"),
             Self::Uninstall => t("&Uninstall"),
@@ -165,6 +167,10 @@ fn quick_launch_row(pinned: bool) -> Row {
     } else {
         row(Item::AddQuickLaunch, true)
     }
+}
+
+pub fn desktop_shortcut_rows() -> Vec<Row> {
+    vec![row(Item::Open, true), row(Item::RemoveFromDesktop, true)]
 }
 
 /// Task button menu. `pinned` is `None` when no installed application matches
