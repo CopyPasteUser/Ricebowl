@@ -207,7 +207,7 @@ async function bogen(tl, ziel) {
 }
 async function teil([tlf, a, b, ziel]) {
   const tl = JSON.parse(fs.readFileSync(tlf)); await bereit(tl); const cv = createCanvas(B.W, B.H), c = cv.getContext('2d');
-  const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${B.W}x${B.H}`, '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-maxrate', '6M', '-bufsize', '12M', '-bf', '0', '-threads', '2', '-pix_fmt', 'yuv420p', ziel], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${B.W}x${B.H}`, '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', ['comic', 'neon'].includes(tl.look) ? '21' : '25', '-maxrate', '6M', '-bufsize', '12M', '-bf', '0', '-threads', '2', '-pix_fmt', 'yuv420p', ziel], { stdio: ['pipe', 'inherit', 'inherit'] });
   for (let i = +a; i < +b; i++) { B.zeichne(c, tl, i / FPS); if (!ff.stdin.write(Buffer.from(cv.data()))) await new Promise(r => ff.stdin.once('drain', r)); }
   ff.stdin.end(); const code = await new Promise(r => ff.on('close', r)); process.exit(code);
 }
