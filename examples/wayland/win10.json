@@ -283,7 +283,7 @@
       {"id": "time-tile", "kind": "digital-clock", "x": 1696, "y": 24},
       {"id": "date-tile", "kind": "calendar", "x": 1696, "y": 128},
       {"id": "vitals-tile", "kind": "vitals", "x": 1696, "y": 320},
-      {"id": "media-tile", "kind": "media", "x": 1636, "y": 424},
+      {"id": "media-tile", "kind": "media", "x": 1696, "y": 424},
       {"id": "weather-tile", "kind": "weather", "x": 1696, "y": 528}
     ],
     "window_region": {

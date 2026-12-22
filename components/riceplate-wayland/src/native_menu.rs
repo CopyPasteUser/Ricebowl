@@ -173,6 +173,14 @@ const BROWSER_APPS: &[&str] = &[
     "desktop:chromium-browser.desktop",
     "desktop:google-chrome.desktop",
     "desktop:org.gnome.Epiphany.desktop",
+    "desktop:firefox_firefox.desktop",
+    "desktop:chromium_chromium.desktop",
+    "desktop:org.chromium.Chromium.desktop",
+    "desktop:net.waterfox.waterfox.desktop",
+    "desktop:waterfox.desktop",
+    "desktop:brave-browser.desktop",
+    "desktop:vivaldi-stable.desktop",
+    "desktop:falkon.desktop",
 ];
 const MAIL_APPS: &[&str] = &[
     "desktop:thunderbird.desktop",

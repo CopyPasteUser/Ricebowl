@@ -83,8 +83,9 @@ def install_fakes():
         mock.patch.object(ds, "users_snapshot", provider({
             "user": "tester", "uid": 1000, "name": "Tester", "home": "/home/tester",
             "shell": "/bin/bash", "groups": ["users"], "password_tool": "foot"})),
-        mock.patch.object(ricecooker, "available",
-                          lambda: "provider is not running" if UNAVAILABLE else None),
+        mock.patch.object(ricecooker, "status", lambda: {
+            "backends": [], "summary": "apt (PackageKit)",
+            "reason": "provider is not running" if UNAVAILABLE else None}),
         mock.patch.object(ricecooker, "check", lambda **_k: [
             ricecooker.Update("libfoo;1.1;amd64;main", "libfoo", "1.1", "amd64", "main",
                               "normal", ""),

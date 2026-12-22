@@ -70,6 +70,15 @@ pub(crate) fn rice_text_width(text: &str, style: &PanelStyle) -> u32 {
     text_pixel_width(text, style.font_scale)
 }
 
+/// Rows from the text origin down to the baseline: a mark under a letter
+/// belongs just below.
+pub(crate) fn rice_text_height(style: &PanelStyle) -> u32 {
+    match style.native_art.as_ref().and_then(|art| art.font.as_ref()) {
+        Some(font) => font.size_px(),
+        None => 8 * style.font_scale,
+    }
+}
+
 /// Constrain labels to their actual task/menu hit rectangles, preserving
 /// extended grapheme clusters (UAX #29) rather than only UTF-8 scalar values.
 /// This prevents dangling accents, half of a regional flag or a partial ZWJ

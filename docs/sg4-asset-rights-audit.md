@@ -399,7 +399,8 @@ RF02, RF03, RF06 or RF15 hit remains.
   captures of the removed suite.
 - **Moved:** `assets/themes/RiceHub-Luna/gtk-3.0/gtk.css` →
   `assets/themes/RiceBowl-Luna/gtk-3.0/gtk.css` (same bytes; `gtk-4.0`, `xfwm4` and
-  `index.theme` of that set were dropped). The labwc provenance rule now covers only
+  `index.theme` of that set were dropped; the current `gtk-4.0/gtk.css` was written new for
+  RiceBowl in December 2026 from the same palette). The labwc provenance rule now covers only
   `RiceBowl-Luna/openbox-3/`.
 - **RF01 regression found and fixed at the source:** the Cobalt Plymouth logo
   (`assets/plymouth/ricebowl-win10/logo.png`, added in `96bf02ca`) was a 2×2 grid of blue

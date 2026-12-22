@@ -982,17 +982,20 @@ fn topbar_tab_rect(index: usize, (width, height): (u32, u32)) -> (f32, f32, f32,
     let right_wedge = 136.0f32;
     let total_tabs = 5.0 * TOPBAR_TAB_W + 4.0 * TOPBAR_TAB_GAP;
     let start_x = (wf - right_wedge - total_tabs - 22.0).max(258.0);
-    let x = start_x + index as f32 * (TOPBAR_TAB_W + TOPBAR_TAB_GAP);
+    // Narrow outputs keep all five tabs: slimmer ones between clock and star.
+    let room = (wf - 128.0 - start_x - 4.0 * TOPBAR_TAB_GAP) / 5.0;
+    let tab_w = room.floor().clamp(104.0, TOPBAR_TAB_W);
+    let x = start_x + index as f32 * (tab_w + TOPBAR_TAB_GAP);
     if hf < 72.0 {
         let bh = 25.0f32.min((hf - 16.0).max(20.0));
         let step = (4usize.saturating_sub(index)) as f32 * 3.2;
-        return (x, 6.0 + step, TOPBAR_TAB_W, bh);
+        return (x, 6.0 + step, tab_w, bh);
     }
     let bh = 30.0f32;
     // Steeply step diagonally upward left-to-right to match Mockup #1.
     let step = (4usize.saturating_sub(index)) as f32 * 9.0;
     let base_y = 11.0f32;
-    (x, (base_y + step).min(hf - bh - 4.0), TOPBAR_TAB_W, bh)
+    (x, (base_y + step).min(hf - bh - 4.0), tab_w, bh)
 }
 
 fn topbar_cc_rect((width, height): (u32, u32)) -> (f32, f32, f32, f32) {
@@ -2243,6 +2246,20 @@ pub fn paint_start_menu(
         CRIMSON,
     );
 
+    if apps.is_empty() {
+        let (ax, ay, _, _) = start_app_rect(0);
+        let text = crate::ui_language::t("No results").to_uppercase();
+        phantom_assets::draw_outlined_text(
+            canvas,
+            (w, h),
+            ((ax + 5.0) as i32, (ay + 6.0) as i32),
+            &text,
+            16.0,
+            MUTED,
+            1,
+            INK,
+        );
+    }
     // Clean transparent/black app rows with REAL icons!
     for (i, (name, action, group)) in apps.iter().take(START_MAX_APPS).enumerate() {
         let (ax, ay, aw, ah) = start_app_rect(i);
@@ -2965,13 +2982,31 @@ pub fn paint_icon_label(
     }
 }
 
+fn desktop_menu_label(item: crate::meridian_desktop::MenuItem) -> String {
+    format!("[ {} ]", item.label().trim_end_matches('.').to_uppercase())
+}
+
+/// Wide enough for the longest label (German needs more than the usual width).
+pub fn desktop_menu_width(state: &crate::meridian_desktop::MeridianDesktopMenuState) -> u32 {
+    let usual = crate::meridian_desktop::MENU_WIDTH;
+    state
+        .items
+        .iter()
+        .map(|&(item, _)| {
+            phantom_assets::measure_display_text(&desktop_menu_label(item), 14.0) as u32 + 42
+        })
+        .max()
+        .unwrap_or(0)
+        .clamp(usual, usual + 164)
+}
+
 /// Noir-Comic desktop context menu reusing `meridian_desktop`'s exact row geometry.
 pub fn paint_desktop_menu(
     canvas: &mut [u8],
     state: &crate::meridian_desktop::MeridianDesktopMenuState,
     style: &PanelStyle,
 ) {
-    let w = crate::meridian_desktop::MENU_WIDTH;
+    let w = state.width;
     let h = state.height();
     let row_h = crate::meridian_desktop::MENU_ROW_H;
     let pad_y = crate::meridian_desktop::MENU_PAD_Y;
@@ -3003,7 +3038,7 @@ pub fn paint_desktop_menu(
         CRIMSON,
     );
 
-    let active = state.hovered.or(Some(state.selected));
+    let active = state.hovered.or((!state.fresh).then_some(state.selected));
     for (idx, &(item, enabled)) in state.items.iter().enumerate() {
         let ry = pad_y + idx as u32 * row_h;
         let hl = enabled && active == Some(idx);
@@ -3058,7 +3093,7 @@ pub fn paint_desktop_menu(
             );
         }
         let fg = if enabled { WHITE } else { 0xff6a_6a78 };
-        let label = format!("[ {} ]", item.label().trim_end_matches('.').to_uppercase());
+        let label = desktop_menu_label(item);
         let label = phantom_assets::fit_display(&label, 14.0, w as f32 - 40.0);
         if phantom_assets::draw_outlined_text(
             canvas,
@@ -3601,8 +3636,13 @@ fn paint_power_card(
         }
     }
     let label = choice.label();
-    let size = 15.0;
-    let text = phantom_assets::fit_display(&label.to_uppercase(), size, 72.0);
+    let upper = label.to_uppercase();
+    // A long word is set smaller before it would be cut.
+    let size = [15.0, 14.0, 13.0, 12.0, 11.0]
+        .into_iter()
+        .find(|&size| phantom_assets::measure_display_text(&upper, size) <= 78)
+        .unwrap_or(11.0);
+    let text = phantom_assets::fit_display(&upper, size, 78.0);
     let tw = phantom_assets::measure_display_text(&text, size);
     let at = ((x + 41.0) as i32 - tw / 2, y as i32 + 64);
     if phantom_assets::draw_outlined_text(canvas, (w, h), at, &text, size, fg, 1, INK) == 0 {
@@ -3927,7 +3967,7 @@ pub fn paint_dialog(canvas: &mut [u8], style: &PanelStyle, state: &crate::luna_d
                 h,
                 22,
                 163,
-                &notice.chars().take(50).collect::<String>(),
+                &crate::fit_rice_text(notice, w - 44, style),
                 if state.notice.is_some() || browse_reason.is_some() {
                     CRIMSON_HI
                 } else {

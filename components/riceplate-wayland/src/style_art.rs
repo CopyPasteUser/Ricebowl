@@ -1327,6 +1327,10 @@ impl FontSprites {
         );
     }
 
+    pub(crate) fn size_px(&self) -> u32 {
+        self.size.ceil() as u32
+    }
+
     /// Paint one line in paragraph direction `base` (UAX #9 P2/P3 for
     /// `Auto`). Uses exactly the glyph run order of [`Self::line_layout`].
     #[allow(clippy::too_many_arguments)]

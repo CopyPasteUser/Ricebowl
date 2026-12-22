@@ -285,7 +285,7 @@
       {"id": "gadget-calendar", "kind": "calendar", "x": 1696, "y": 192},
       {"id": "gadget-vitals", "kind": "vitals", "x": 1696, "y": 384},
       {"id": "gadget-weather", "kind": "weather", "x": 1696, "y": 488},
-      {"id": "gadget-music", "kind": "media", "x": 1636, "y": 592}
+      {"id": "gadget-music", "kind": "media", "x": 1696, "y": 592}
     ],
     "window_region": {
       "x": 12,

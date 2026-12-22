@@ -20,6 +20,18 @@ use crate::{
 
 const COLS: u32 = 4;
 const GAP: u32 = 6;
+/// Long German compounds get their break point, so a tile shows them whole.
+fn breakable(label: &str) -> std::borrow::Cow<'_, str> {
+    for tail in ["modus", "ausschnitt", "lungen"] {
+        // Only the last word: the tile has room for its two halves.
+        let word = label.rsplit(' ').next().unwrap_or(label);
+        if let Some(head) = word.strip_suffix(tail).filter(|head| head.len() > 3) {
+            return format!("{head}- {tail}").into();
+        }
+    }
+    label.into()
+}
+
 const MARGIN: u32 = 12;
 const TILE_H: u32 = 64;
 const SLIDER_H: u32 = 44;
@@ -317,7 +329,7 @@ pub fn paint(
         glyphs::paint(canvas, w, h, &shapes, ink, 1.0);
         glyphs::paint(canvas, w, h, &cut, bg, 1.0);
         // Two lines like the original; a single long word is shortened.
-        let lines = wrap_rice_text(label(tile), tw - 12, 2, style);
+        let lines = wrap_rice_text(&breakable(label(tile)), tw - 10, 2, style);
         let top = y + th - 6 - 13 * lines.len() as u32;
         for (line, text) in lines.iter().enumerate() {
             let ly = top + 13 * line as u32;

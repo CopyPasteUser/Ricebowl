@@ -237,6 +237,10 @@ pub struct MeridianDesktopMenuState {
     pub target: MenuTarget,
     pub items: Vec<(MenuItem, bool)>,
     pub selected: usize,
+    /// Fitted to the longest label by `menu_width`.
+    pub width: u32,
+    /// Opened by the pointer and not touched yet: `selected` is not shown.
+    pub fresh: bool,
     pub hovered: Option<usize>,
     /// The Windows 10 menu shown in place of the rows above.
     pub ten: Option<crate::ten_menu::Menu>,
@@ -284,6 +288,8 @@ impl MeridianDesktopMenuState {
             target,
             items,
             selected,
+            width: MENU_WIDTH,
+            fresh: false,
             hovered: None,
             ten: None,
         }
@@ -292,7 +298,7 @@ impl MeridianDesktopMenuState {
     pub fn size(&self) -> (u32, u32) {
         self.ten
             .as_ref()
-            .map_or((MENU_WIDTH, self.height()), |menu| menu.size())
+            .map_or((self.width, self.height()), |menu| menu.size())
     }
 
     /// A hairline separator is drawn above this row (Big Sur groups).
@@ -327,7 +333,7 @@ impl MeridianDesktopMenuState {
             || !y.is_finite()
             || x < 6.0
             || y < f64::from(MENU_PAD_Y)
-            || x >= f64::from(MENU_WIDTH - 6)
+            || x >= f64::from(self.width - 6)
             || y >= f64::from(h.saturating_sub(MENU_PAD_Y))
         {
             return None;
@@ -377,8 +383,19 @@ fn theme_colors(style: &PanelStyle) -> (u32, u32, u32, u32) {
         })
 }
 
+/// Wide enough for the longest label (German needs more than the usual width).
+pub fn menu_width(state: &MeridianDesktopMenuState, style: &PanelStyle) -> u32 {
+    state
+        .items
+        .iter()
+        .map(|(item, _)| crate::rice_text_width(item.label(), style) + 28)
+        .max()
+        .unwrap_or(0)
+        .clamp(MENU_WIDTH, MENU_WIDTH + 144)
+}
+
 pub fn paint_menu(canvas: &mut [u8], state: &MeridianDesktopMenuState, style: &PanelStyle) {
-    let w = MENU_WIDTH;
+    let w = state.width;
     let h = state.height();
     let is_dark = style.active_scheme == ColorScheme::Dark;
     let (surface, border, ink, accent) = theme_colors(style);
@@ -387,7 +404,7 @@ pub fn paint_menu(canvas: &mut [u8], state: &MeridianDesktopMenuState, style: &P
     raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 10, border);
     raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 9, surface);
 
-    let active = state.hovered.or(Some(state.selected));
+    let active = state.hovered.or((!state.fresh).then_some(state.selected));
     for (idx, &(item, enabled)) in state.items.iter().enumerate() {
         let ry = MENU_PAD_Y + idx as u32 * MENU_ROW_H;
         let hl = enabled && active == Some(idx);
@@ -415,7 +432,16 @@ pub fn paint_menu(canvas: &mut [u8], state: &MeridianDesktopMenuState, style: &P
             muted
         };
         let text = fit_text(item.label(), w - 28, style);
-        draw_rice_text(canvas, w, h, 14, ry + 8, &text, fg, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            14,
+            ry + (MENU_ROW_H - 11) / 2,
+            &text,
+            fg,
+            style,
+        );
     }
 }
 

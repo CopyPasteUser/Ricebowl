@@ -348,7 +348,8 @@ pub(super) fn media(canvas: &mut [u8], size: (u32, u32), state: &MediaState, sty
     );
     let ink = if on { INK } else { 0xff9a_a8c0 };
     let mut p = pix(canvas, size);
-    for (button, cx) in MEDIA_BUTTONS {
+    for (button, dx) in MEDIA_BUTTONS {
+        let cx = size.0 as f32 / 2.0 + dx;
         let cy = MEDIA_BUTTON_Y;
         match button {
             MediaButton::PlayPause => {

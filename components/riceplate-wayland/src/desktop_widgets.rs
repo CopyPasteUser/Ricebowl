@@ -673,18 +673,19 @@ pub enum MediaButton {
     Next,
 }
 
-/// Button centres inside the 260x96 media card; each hits a 40x32 box.
+/// Button centres relative to the middle of the media card; each hits a 40x32 box.
 const MEDIA_BUTTONS: [(MediaButton, f32); 3] = [
-    (MediaButton::Previous, 86.0),
-    (MediaButton::PlayPause, 130.0),
-    (MediaButton::Next, 174.0),
+    (MediaButton::Previous, -44.0),
+    (MediaButton::PlayPause, 0.0),
+    (MediaButton::Next, 44.0),
 ];
 const MEDIA_BUTTON_Y: f32 = 71.0;
 
 /// The transport button under a point in the widget's own logical pixels.
-pub fn media_button_at(x: f64, y: f64) -> Option<MediaButton> {
-    MEDIA_BUTTONS.iter().find_map(|&(button, cx)| {
-        ((x - f64::from(cx)).abs() <= 20.0 && (y - f64::from(MEDIA_BUTTON_Y)).abs() <= 16.0)
+pub fn media_button_at(width: u32, x: f64, y: f64) -> Option<MediaButton> {
+    let x = x - f64::from(width) / 2.0;
+    MEDIA_BUTTONS.iter().find_map(|&(button, dx)| {
+        ((x - f64::from(dx)).abs() <= 20.0 && (y - f64::from(MEDIA_BUTTON_Y)).abs() <= 16.0)
             .then_some(button)
     })
 }
@@ -720,7 +721,8 @@ pub fn paint_media(canvas: &mut [u8], size: (u32, u32), state: &MediaState, styl
     );
     let ink = if on { colors.text } else { colors.track };
     let mut p = pix(canvas, size);
-    for (button, cx) in MEDIA_BUTTONS {
+    for (button, dx) in MEDIA_BUTTONS {
+        let cx = size.0 as f32 / 2.0 + dx;
         let cy = MEDIA_BUTTON_Y;
         match button {
             MediaButton::Previous => {
@@ -1003,15 +1005,29 @@ mod tests {
 
     #[test]
     fn media_buttons_hit_test_inside_their_boxes_only() {
-        assert_eq!(media_button_at(86.0, 71.0), Some(MediaButton::Previous));
-        assert_eq!(media_button_at(130.0, 60.0), Some(MediaButton::PlayPause));
-        assert_eq!(media_button_at(194.0, 71.0), Some(MediaButton::Next));
+        assert_eq!(
+            media_button_at(260, 86.0, 71.0),
+            Some(MediaButton::Previous)
+        );
+        assert_eq!(
+            media_button_at(260, 130.0, 60.0),
+            Some(MediaButton::PlayPause)
+        );
+        assert_eq!(media_button_at(260, 194.0, 71.0), Some(MediaButton::Next));
+        assert_eq!(
+            media_button_at(200, 100.0, 71.0),
+            Some(MediaButton::PlayPause)
+        );
+        assert_eq!(
+            media_button_at(200, 56.0, 71.0),
+            Some(MediaButton::Previous)
+        );
         // Between buttons, on the text rows and outside the card: drag area.
-        assert_eq!(media_button_at(108.0, 71.0), None);
-        assert_eq!(media_button_at(130.0, 20.0), None);
-        assert_eq!(media_button_at(86.0, 40.0), None);
-        assert_eq!(media_button_at(-1.0, -1.0), None);
-        assert_eq!(media_button_at(300.0, 71.0), None);
+        assert_eq!(media_button_at(260, 108.0, 71.0), None);
+        assert_eq!(media_button_at(260, 130.0, 20.0), None);
+        assert_eq!(media_button_at(260, 86.0, 40.0), None);
+        assert_eq!(media_button_at(260, -1.0, -1.0), None);
+        assert_eq!(media_button_at(260, 300.0, 71.0), None);
     }
 
     #[test]
@@ -1128,7 +1144,8 @@ mod tests {
             code: 2,
             fetched: 0,
         });
-        let dims = |k: crate::recipe::DesktopWidgetKind| k.size();
+        let look = widget_style(style);
+        let dims = |k: crate::recipe::DesktopWidgetKind| k.size_in(look);
         use crate::recipe::DesktopWidgetKind as K;
         let mut out = Vec::new();
         crate::raster::with_paint_scale(scale120, || {

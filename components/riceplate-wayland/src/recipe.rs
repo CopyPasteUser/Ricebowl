@@ -518,6 +518,15 @@ impl DesktopWidgetKind {
             _ => (DESKTOP_WIDGET_WIDTH, DESKTOP_WIDGET_HEIGHT),
         }
     }
+
+    /// Size in a widget look. Only Meridian lays its cards out in two columns;
+    /// the single column of the others needs one width for all cards.
+    pub fn size_in(&self, look: WidgetStyle) -> (u32, u32) {
+        match self {
+            Self::Media if look != WidgetStyle::Meridian => (200, 96),
+            _ => self.size(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -526,6 +535,9 @@ pub struct DesktopWidget {
     pub kind: DesktopWidgetKind,
     pub x: u32,
     pub y: u32,
+    /// Authored in the right half of the 1920 px reference desktop: keeps its
+    /// distance to the right edge on other widths. Off once the owner moved it.
+    pub anchor_right: bool,
     pub title: Option<String>,
 }
 
@@ -575,6 +587,30 @@ pub struct DesktopComposition {
     pub default_off_widgets: Vec<String>,
     /// Widgets the owner switched off in Settings (never from the recipe).
     pub disabled_widgets: Vec<String>,
+}
+
+impl DesktopWidget {
+    /// Width of the desktop the recipe coordinates are written for.
+    pub const REFERENCE_WIDTH: u32 = 1920;
+
+    pub fn authored_right(x: u32) -> bool {
+        x >= Self::REFERENCE_WIDTH / 2
+    }
+
+    /// Wanted left edge on an output of `width` logical pixels.
+    pub fn x_on(&self, width: u32) -> u32 {
+        if self.anchor_right {
+            (self.x + width).saturating_sub(Self::REFERENCE_WIDTH)
+        } else {
+            self.x
+        }
+    }
+}
+
+impl DesktopComposition {
+    pub fn widget_size(&self, widget: &DesktopWidget) -> (u32, u32) {
+        widget.kind.size_in(self.widget_style)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -1366,6 +1402,7 @@ fn validate_composition(
             kind,
             x: item.x,
             y: item.y,
+            anchor_right: DesktopWidget::authored_right(item.x),
             title,
         });
     }

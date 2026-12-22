@@ -302,6 +302,7 @@ use smithay_client_toolkit::{
 };
 use task_groups::{TaskGroup, WindowInfo};
 use task_navigation::Target as KeyboardTarget;
+use wayland_client::Proxy;
 use wayland_client::{
     globals::registry_queue_init,
     protocol::{
@@ -560,15 +561,16 @@ fn layout_report(
     let widgets: Vec<serde_json::Value> = style
         .composition
         .iter()
-        .flat_map(|composition| &composition.widgets)
+        .flat_map(|composition| composition.widgets.iter().map(move |w| (composition, w)))
         .zip(&widget_places)
-        .map(|(widget, place)| {
+        .map(|((composition, widget), place)| {
+            let size = composition.widget_size(widget);
             serde_json::json!({
                 "id": widget.id,
                 "x": place.map(|(x, _)| x),
                 "y": place.map(|(_, y)| y),
-                "width": widget.kind.size().0,
-                "height": widget.kind.size().1,
+                "width": size.0,
+                "height": size.1,
             })
         })
         .collect();
@@ -1283,7 +1285,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 None,
             );
             surface.set_anchor(Anchor::TOP | Anchor::LEFT);
-            surface.set_size(widget.kind.size().0, widget.kind.size().1);
+            let size = composition.widget_size(widget);
+            surface.set_size(size.0, size.1);
             let parked = widgets_hidden || composition.disabled_widgets.contains(&widget.id);
             if parked {
                 surface.set_margin(-10_000, 0, 0, -10_000);
@@ -1561,6 +1564,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         start_fonts: None,
         start_font_logged: false,
         desktop_icon_pool: None,
+        menu_fresh: false,
+        last_input_key: false,
+        painted_surfaces: std::collections::HashSet::new(),
         pending_start_outcome: None,
         start_pointer_consumed: false,
         pending_app_menu: None,
@@ -3336,7 +3342,7 @@ struct FileContextLayer {
 #[derive(Clone)]
 struct FileContextVisual {
     kind: desktop_layout::inventory::Kind,
-    selected: desktop_file_menu::Item,
+    selected: Option<desktop_file_menu::Item>,
     hovered: Option<desktop_file_menu::Item>,
     properties: Option<desktop_layout::actions::Properties>,
     back_hovered: bool,
@@ -3497,6 +3503,14 @@ struct RicePlate {
     start_fonts: Option<start_fonts::StartFonts>,
     start_font_logged: bool,
     desktop_icon_pool: Option<SlotPool>,
+    /// Desktop items and bars whose current content reached the compositor; see
+    /// `already_painted`.
+    /// A menu was just opened by the pointer: no row is marked until the
+    /// pointer reaches one or a key is pressed.
+    menu_fresh: bool,
+    /// The last input came from the keyboard, not the pointer.
+    last_input_key: bool,
+    painted_surfaces: std::collections::HashSet<wayland_client::backend::ObjectId>,
     notification_state: NotificationState,
     notification_sender: Option<mpsc::SyncSender<NotificationRequest>>,
     /// LX3 Turn Off / Log Off results. Created only for a v13 Start menu; a
@@ -5355,6 +5369,7 @@ impl RicePlate {
             return;
         }
         layer.surface.commit();
+        self.painted_surfaces.insert(surface.id());
     }
 
     // Reap only while the event loop is already awake. No permanent
@@ -6007,7 +6022,9 @@ impl RicePlate {
             .map(|app| app.action.clone());
         let pinned = app
             .as_ref()
-            .filter(|_| self.luna_options.quick_launch)
+            .filter(|_| {
+                self.recipe.has(Feature::TaskbarQuickLaunch) && self.luna_options.quick_launch
+            })
             .map(|app| self.quick_launch_items.contains(app));
         let rows = task_menu::task_rows(state, pinned);
         self.open_context_menu(rows, Some(handle), app, pointer_x, 0, mirror, None, qh);
@@ -6679,6 +6696,7 @@ impl RicePlate {
             KeyboardInteractivity::OnDemand
         });
         surface.commit();
+        self.menu_fresh = !self.last_input_key;
         self.task_menu = Some(TaskMenuLayer {
             surface,
             pool: None,
@@ -6923,7 +6941,12 @@ impl RicePlate {
         if !menu.configured {
             return;
         }
-        let (selected, hovered) = (menu.selected, menu.hovered);
+        let selected = if self.menu_fresh {
+            usize::MAX
+        } else {
+            menu.selected
+        };
+        let hovered = menu.hovered;
         let metrics = task_menu::metrics(&self.recipe);
         let (w, h) = (metrics.width(), metrics.height(&menu.rows));
         let rows = &menu.rows;
@@ -7051,6 +7074,7 @@ impl RicePlate {
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         surface.commit();
+        self.menu_fresh = !self.last_input_key;
         self.file_context = Some(FileContextLayer {
             surface,
             pool: None,
@@ -7255,7 +7279,7 @@ impl RicePlate {
         // Snapshot paint-only fields before mutably borrowing the SHM pool.
         let view = FileContextVisual {
             kind: menu.kind,
-            selected: menu.selected,
+            selected: (!self.menu_fresh).then_some(menu.selected),
             hovered: menu.hovered,
             properties: menu.properties.clone(),
             back_hovered: menu.back_hovered,
@@ -7789,6 +7813,7 @@ impl RicePlate {
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         surface.commit();
+        self.menu_fresh = !self.last_input_key;
         self.dock_menu = Some(MeridianDockMenuLayer {
             surface,
             pool: None,
@@ -7870,6 +7895,7 @@ impl RicePlate {
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         surface.commit();
+        self.menu_fresh = !self.last_input_key;
         self.dock_menu = Some(MeridianDockMenuLayer {
             surface,
             pool: None,
@@ -7895,6 +7921,40 @@ impl RicePlate {
         self.dock_menu_focused = false;
     }
 
+    /// First key in a menu opened by the pointer, where no row is marked yet:
+    /// Down marks the first row, Enter has nothing to run. True if handled.
+    fn mark_first_menu_row(&mut self, key: Keysym) -> bool {
+        let hovered = [
+            self.task_menu.as_ref().map(|m| m.hovered.is_some()),
+            self.dock_menu.as_ref().map(|m| m.hovered.is_some()),
+            self.menubar_dropdown.as_ref().map(|m| m.hovered.is_some()),
+            self.file_context
+                .as_ref()
+                .map(|m| m.hovered.is_some() || m.properties.is_some()),
+            self.desktop_context
+                .as_ref()
+                .map(|m| m.hovered.is_some() || m.properties),
+            self.meridian_desktop_menu
+                .as_ref()
+                .map(|m| m.state.hovered.is_some() || m.state.ten.is_some()),
+        ];
+        let open = hovered.contains(&Some(false));
+        match key {
+            Keysym::Return | Keysym::KP_Enter | Keysym::space if open => return true,
+            _ => self.menu_fresh = false,
+        }
+        if !open || !matches!(key, Keysym::Down | Keysym::Tab) {
+            return false;
+        }
+        self.redraw_task_menu();
+        self.redraw_meridian_dock_menu();
+        self.redraw_meridian_menubar_dropdown();
+        self.redraw_file_context();
+        self.redraw_desktop_context();
+        self.redraw_meridian_desktop_menu();
+        true
+    }
+
     fn redraw_meridian_dock_menu(&mut self) {
         let Some(menu) = self.dock_menu.as_mut() else {
             return;
@@ -7917,7 +7977,7 @@ impl RicePlate {
         ) else {
             return;
         };
-        let highlighted = menu.hovered.or(Some(menu.selected));
+        let highlighted = menu.hovered.or((!self.menu_fresh).then_some(menu.selected));
         raster::with_paint_scale(plan.scale120, || {
             meridian_dock::paint_menu(canvas, width, height, &menu.rows, highlighted, &self.recipe);
         });
@@ -8186,7 +8246,7 @@ impl RicePlate {
             meridian_menubar::MenuKind::Window => meridian_menubar::build_window_menu(&ctx),
         };
         let layout = self.meridian_menubar_layout(bar_width);
-        let menu_w = meridian_menubar::DROPDOWN_WIDTH;
+        let menu_w = meridian_menubar::dropdown_width(&rows, &self.recipe);
         let menu_h = meridian_menubar::dropdown_height(&rows);
         let anchor_x = layout
             .menu_x(kind)
@@ -8232,6 +8292,7 @@ impl RicePlate {
         surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         surface.commit();
         let selected = meridian_menubar::next_enabled_row(&rows, None, 1);
+        self.menu_fresh = !self.last_input_key;
         self.menubar_dropdown = Some(MeridianMenubarDropdownLayer {
             surface,
             pool: None,
@@ -8330,7 +8391,7 @@ impl RicePlate {
         if !menu.configured {
             return;
         }
-        let width = meridian_menubar::DROPDOWN_WIDTH;
+        let width = meridian_menubar::dropdown_width(&menu.rows, &self.recipe);
         let height = meridian_menubar::dropdown_height(&menu.rows);
         let surface = menu.surface.wl_surface();
         let plan = self.surface_scales.prepare(surface, (width, height));
@@ -8345,7 +8406,7 @@ impl RicePlate {
         ) else {
             return;
         };
-        let highlighted = menu.hovered.or(menu.selected);
+        let highlighted = menu.hovered.or(menu.selected.filter(|_| !self.menu_fresh));
         raster::with_paint_scale(plan.scale120, || {
             meridian_menubar::paint_dropdown(
                 canvas,
@@ -10165,6 +10226,11 @@ impl RicePlate {
             let top = if self.recipe.top { panel } else { 0 };
             menu.place(pointer, (0, top, sw, sh.saturating_sub(panel)))
         } else {
+            state.width = if self.recipe.has(Feature::PhantomDesktop) {
+                phantom_chrome::desktop_menu_width(&state)
+            } else {
+                meridian_desktop::menu_width(&state, &self.recipe)
+            };
             let (menu_w, menu_h) = state.size();
             (
                 (pointer.0.max(0.0) as u32).min(sw.saturating_sub(menu_w + 8)),
@@ -10185,6 +10251,7 @@ impl RicePlate {
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         surface.commit();
+        self.menu_fresh = !self.last_input_key;
         self.meridian_desktop_menu = Some(MeridianDesktopMenuLayer {
             surface,
             pool: None,
@@ -10275,6 +10342,7 @@ impl RicePlate {
         if !menu.configured {
             return;
         }
+        menu.state.fresh = self.menu_fresh;
         let (width, height) = menu.state.size();
         let surface = menu.surface.wl_surface();
         if let Some(ten) = menu.state.ten.as_ref() {
@@ -11223,6 +11291,7 @@ impl RicePlate {
                 for (widget, origin) in now.widgets.iter_mut().zip(&self.widget_origins) {
                     if !prefs.positions.contains_key(&widget.id) {
                         (widget.x, widget.y) = *origin;
+                        widget.anchor_right = recipe::DesktopWidget::authored_right(origin.0);
                     }
                 }
             }
@@ -13056,6 +13125,7 @@ impl RicePlate {
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         surface.commit();
+        self.menu_fresh = !self.last_input_key;
         self.desktop_context = Some(DesktopContextLayer {
             surface,
             pool: None,
@@ -13413,6 +13483,7 @@ impl RicePlate {
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         surface.commit();
+        self.menu_fresh = !self.last_input_key;
         self.desktop_context = Some(DesktopContextLayer {
             surface,
             pool: None,
@@ -13507,6 +13578,8 @@ impl RicePlate {
             .get(menu.icon_index)
             .and_then(|layer| self.recipe.desktop_icons.get(layer.recipe_index))
             .map(|icon| (icon.label.as_str(), icon.action.as_str()));
+        menu.root_menu.fresh = self.menu_fresh;
+        let selected = (!self.menu_fresh).then_some(menu.selected);
         raster::with_paint_scale(plan.scale120, || {
             if menu.root {
                 paint_desktop_root(canvas, &self.recipe, &menu.root_menu);
@@ -13515,7 +13588,7 @@ impl RicePlate {
             paint_desktop_context(
                 canvas,
                 &self.recipe,
-                menu.selected,
+                selected,
                 menu.hovered,
                 menu.can_move,
                 menu.can_reset,
@@ -16073,7 +16146,8 @@ impl RicePlate {
                         Some(output),
                     );
                     surface.set_anchor(Anchor::TOP | Anchor::LEFT);
-                    surface.set_size(widget.kind.size().0, widget.kind.size().1);
+                    let size = composition.widget_size(widget);
+                    surface.set_size(size.0, size.1);
                     surface.set_margin(widget.y as i32, 0, 0, widget.x as i32);
                     surface.set_exclusive_zone(-1);
                     if matches!(&widget.kind, recipe::DesktopWidgetKind::Action(_)) {
@@ -16538,6 +16612,7 @@ impl RicePlate {
         surface.frame(qh, FrameCallbackData(surface.clone()));
         mirror.frame.submitted();
         mirror.surface.commit();
+        self.painted_surfaces.insert(surface.id());
         if let Some(started) = paint_started {
             let stats = mirror.frame.stats();
             eprintln!("RicePlate frame=mirror output={index} paint_us={} commits={} invalidations={} coalesced={} shm_retries={}",
@@ -18158,6 +18233,7 @@ impl RicePlate {
             return;
         }
         layer.surface.commit();
+        self.painted_surfaces.insert(surface.id());
     }
 
     fn widget_is_media(&self, index: usize) -> bool {
@@ -18311,7 +18387,11 @@ impl RicePlate {
         if !layer.configured || layer.placed.is_none() {
             return;
         }
-        let (width, height) = widget.kind.size();
+        let (width, height) = self
+            .recipe
+            .composition
+            .as_ref()
+            .map_or_else(|| widget.kind.size(), |c| c.widget_size(widget));
         let Some(pool) = layer.pool.as_mut() else {
             return;
         };
@@ -18374,6 +18454,7 @@ impl RicePlate {
             return;
         }
         layer.surface.commit();
+        self.painted_surfaces.insert(surface.id());
     }
 
     /// Follow the pointer while a widget is held; true when it moved.
@@ -18438,6 +18519,7 @@ impl RicePlate {
             .and_then(|c| c.widgets.get_mut(recipe_index))
         {
             (widget.x, widget.y) = at;
+            widget.anchor_right = false;
             widget_prefs::save_position(look, &widget.id, at);
         }
     }
@@ -19082,11 +19164,18 @@ impl RicePlate {
                         (x, y)
                     }
                 });
+            // A second bar at the bottom takes its strip; Meridian's dock floats.
+            let bottom: i32 = self
+                .extra_bars
+                .iter()
+                .filter(|bar| !right_desktop && bar.spec.edge == recipe::BarEdge::Bottom)
+                .map(|bar| bar.spec.exclusive_zone)
+                .sum();
             let placement = desktop_layout::place_widgets(
                 drawn,
                 composition,
                 width,
-                height,
+                height.saturating_sub(bottom.max(0) as u32),
                 self.recipe.top,
                 self.recipe.height,
                 self.recipe
@@ -21032,6 +21121,20 @@ impl RicePlate {
         }
     }
 
+    /// labwc re-sends a configure to every layer surface whenever any of them
+    /// commits. Answering each with a repaint feeds itself: a login painted the
+    /// desktop icons hundreds of times and the shared pools never shrank again.
+    /// True when `surface` was configured before and already shows its content,
+    /// so an unchanged configure needs no new frame. Ids are reused, hence a
+    /// first configure forgets what an earlier surface left behind.
+    fn already_painted(&mut self, surface: &wl_surface::WlSurface, was_configured: bool) -> bool {
+        if was_configured {
+            return self.painted_surfaces.contains(&surface.id());
+        }
+        self.painted_surfaces.remove(&surface.id());
+        false
+    }
+
     /// P0-1: repaint the one shell surface whose preferred scale changed.
     fn redraw_scaled_surface(&mut self, surface: &wl_surface::WlSurface, qh: &QueueHandle<Self>) {
         let is = |layer: &LayerSurface| layer.wl_surface() == surface;
@@ -21490,6 +21593,7 @@ impl RicePlate {
             return;
         }
         wl_surface.frame(qh, FrameCallbackData(wl_surface.clone()));
+        self.painted_surfaces.insert(wl_surface.id());
         if let Some(m) = mirror_idx {
             self.extra_bars[extra_idx].mirrors[m].frame.submitted();
             self.extra_bars[extra_idx].mirrors[m].surface.commit();
@@ -25012,7 +25116,7 @@ pub(crate) fn luna_dialog_primary_label(kind: luna_dialog::Kind) -> &'static str
         luna_dialog::Kind::Run => "OK",
         luna_dialog::Kind::Help => ui_language::t("Close"),
         luna_dialog::Kind::FileRename => ui_language::t("Rename"),
-        luna_dialog::Kind::FileTrash => ui_language::t("Trash"),
+        luna_dialog::Kind::FileTrash => ui_language::t("Delete"),
         luna_dialog::Kind::EmptyBin => ui_language::t("Empty"),
         luna_dialog::Kind::TurnOff | luna_dialog::Kind::LogOff | luna_dialog::Kind::CloseApps => {
             ui_language::t("Cancel")
@@ -25409,7 +25513,7 @@ fn paint_meridian_file_dialog(canvas: &mut [u8], style: &PanelStyle, state: &lun
             h,
             22,
             163,
-            &notice.chars().take(50).collect::<String>(),
+            &fit_rice_text(notice, w - 44, style),
             if state.notice.is_some() {
                 0xffd9_382e
             } else {
@@ -25657,7 +25761,7 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
                 h,
                 22,
                 163,
-                &notice.chars().take(50).collect::<String>(),
+                &fit_rice_text(notice, w - 44, style),
                 if state.notice.is_some() || browse_reason.is_some() {
                     0xffb2_302e
                 } else {
@@ -25826,7 +25930,7 @@ fn paint_xp_menu_label(
     style: &PanelStyle,
 ) {
     let (plain, mnemonic) = xp_menu::split_mnemonic(marked);
-    let glyph_h = 8 * style.font_scale;
+    let glyph_h = text_render::rice_text_height(style);
     let text_y = y + xp_menu::ROW.saturating_sub(glyph_h) / 2;
     let text_x = x + xp_menu::TEXT_X;
     draw_rice_text(canvas, w, h, text_x, text_y, &plain, color, style);
@@ -25920,7 +26024,7 @@ fn paint_file_context(canvas: &mut [u8], style: &PanelStyle, menu: &FileContextV
     for item in desktop_file_menu::Item::ALL {
         let y = desktop_file_menu::row(item);
         let enabled = item.enabled(menu.kind);
-        let active = (menu.selected == item || menu.hovered == Some(item)) && enabled;
+        let active = (menu.selected == Some(item) || menu.hovered == Some(item)) && enabled;
         if active {
             xp_menu::highlight(canvas, w, h, 0, y, bw);
         }
@@ -26117,7 +26221,8 @@ fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_cont
             _ => None,
         };
         // A parent stays highlighted while its flyout is open.
-        let active = menu.focus == *focus || (parent.is_some() && menu.open == parent);
+        let active =
+            (menu.focus == *focus && !menu.fresh) || (parent.is_some() && menu.open == parent);
         row(
             canvas,
             mx,
@@ -26164,7 +26269,7 @@ fn paint_desktop_root(canvas: &mut [u8], style: &PanelStyle, menu: &desktop_cont
 fn paint_desktop_context(
     canvas: &mut [u8],
     style: &PanelStyle,
-    selected: DesktopContextAction,
+    selected: impl Into<Option<DesktopContextAction>>,
     hovered: Option<DesktopContextAction>,
     can_move: bool,
     can_reset: bool,
@@ -26173,6 +26278,7 @@ fn paint_desktop_context(
     back_hovered: bool,
     root: bool,
 ) {
+    let selected = selected.into();
     let (w, h) = (desktop_context::WIDTH, desktop_context::HEIGHT);
     canvas.fill(0);
     fill_rect(canvas, w, h, 0, 0, w, h, 0xff20_3f7e);
@@ -26255,7 +26361,7 @@ fn paint_desktop_context(
     }
     for action in DesktopContextAction::ALL {
         let y = desktop_context::row(action);
-        if action == selected || hovered == Some(action) {
+        if selected == Some(action) || hovered == Some(action) {
             fill_rect(
                 canvas,
                 w,
@@ -26273,7 +26379,7 @@ fn paint_desktop_context(
         }
         let color = if !action.enabled(can_move, can_reset) {
             0xff7c_8291
-        } else if action == selected || hovered == Some(action) {
+        } else if selected == Some(action) || hovered == Some(action) {
             0xffff_ffff
         } else {
             0xff1d_273d
@@ -27584,11 +27690,13 @@ impl LayerShellHandler for RicePlate {
             .as_ref()
             .is_some_and(|menu| menu.surface.wl_surface() == layer.wl_surface())
         {
-            let height = self
-                .menubar_dropdown
-                .as_ref()
-                .map_or(0, |menu| meridian_menubar::dropdown_height(&menu.rows));
-            if config.new_size != (meridian_menubar::DROPDOWN_WIDTH, height) {
+            let (width, height) = self.menubar_dropdown.as_ref().map_or((0, 0), |menu| {
+                (
+                    meridian_menubar::dropdown_width(&menu.rows, &self.recipe),
+                    meridian_menubar::dropdown_height(&menu.rows),
+                )
+            });
+            if config.new_size != (width, height) {
                 self.close_meridian_menubar_dropdown(qh);
                 return;
             }
@@ -27597,7 +27705,7 @@ impl LayerShellHandler for RicePlate {
                 .as_mut()
                 .expect("matched menubar dropdown");
             if menu.pool.is_none() {
-                let bytes = (meridian_menubar::DROPDOWN_WIDTH * height * 4 * 2) as usize;
+                let bytes = (width * height * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => menu.pool = Some(pool),
                     Err(_) => {
@@ -27991,10 +28099,14 @@ impl LayerShellHandler for RicePlate {
                     }
                 }
             }
+            let was_configured =
+                mirror.configured && (width, height) == (mirror.width, mirror.height);
             mirror.width = width;
             mirror.height = height;
             mirror.configured = true;
-            self.redraw_mirror(index, qh);
+            if !self.already_painted(layer.wl_surface(), was_configured) {
+                self.redraw_mirror(index, qh);
+            }
             return;
         }
         if self
@@ -28142,8 +28254,10 @@ impl LayerShellHandler for RicePlate {
                 return;
             }
             let icon = &mut self.icon_layers[index];
-            icon.configured = true;
-            self.redraw_icon(index);
+            let was_configured = std::mem::replace(&mut icon.configured, true);
+            if !self.already_painted(layer.wl_surface(), was_configured) {
+                self.redraw_icon(index);
+            }
             return;
         }
         if let Some(index) = self
@@ -28157,8 +28271,10 @@ impl LayerShellHandler for RicePlate {
                 return;
             }
             let file = &mut self.file_layers[index];
-            file.configured = true;
-            self.redraw_file_icon(index);
+            let was_configured = std::mem::replace(&mut file.configured, true);
+            if !self.already_painted(layer.wl_surface(), was_configured) {
+                self.redraw_file_icon(index);
+            }
             return;
         }
         if let Some(index) = self
@@ -28170,10 +28286,14 @@ impl LayerShellHandler for RicePlate {
                 .recipe
                 .composition
                 .as_ref()
-                .and_then(|c| c.widgets.get(self.widget_layers[index].recipe_index))
+                .and_then(|c| {
+                    c.widgets
+                        .get(self.widget_layers[index].recipe_index)
+                        .map(|w| c.widget_size(w))
+                })
                 .map_or(
                     (recipe::DESKTOP_WIDGET_WIDTH, recipe::DESKTOP_WIDGET_HEIGHT),
-                    |w| w.kind.size(),
+                    |size| size,
                 );
             if config.new_size != expected {
                 eprintln!("RicePlate: compositor proposed unexpected desktop widget size");
@@ -28190,8 +28310,10 @@ impl LayerShellHandler for RicePlate {
                     }
                 }
             }
-            widget.configured = true;
-            self.redraw_widget(index);
+            let was_configured = std::mem::replace(&mut widget.configured, true);
+            if !self.already_painted(layer.wl_surface(), was_configured) {
+                self.redraw_widget(index);
+            }
             return;
         }
         if let Some((extra_idx, mirror_idx)) = self.find_extra_bar_surface(layer.wl_surface()) {
@@ -28240,21 +28362,24 @@ impl LayerShellHandler for RicePlate {
                     }
                 }
             }
-            match mirror_idx {
+            let configured = match mirror_idx {
                 Some(m) => {
                     let mirror = &mut self.extra_bars[extra_idx].mirrors[m];
                     mirror.width = width;
                     mirror.height = height;
-                    mirror.configured = true;
+                    std::mem::replace(&mut mirror.configured, true)
                 }
                 None => {
                     let bar = &mut self.extra_bars[extra_idx];
                     bar.width = width;
                     bar.height = height;
-                    bar.configured = true;
+                    std::mem::replace(&mut bar.configured, true)
                 }
+            };
+            let unchanged = configured && (width, height) == (old_w, old_h);
+            if !self.already_painted(layer.wl_surface(), unchanged) {
+                self.redraw_extra_bar(extra_idx, mirror_idx, qh);
             }
-            self.redraw_extra_bar(extra_idx, mirror_idx, qh);
             return;
         }
         if layer.wl_surface() != self.layer.wl_surface() {
@@ -29023,6 +29148,10 @@ impl KeyboardHandler for RicePlate {
         event: KeyEvent,
     ) {
         if self.keyboard.as_ref() != Some(keyboard) {
+            return;
+        }
+        self.last_input_key = true;
+        if self.menu_fresh && self.mark_first_menu_row(event.keysym) {
             return;
         }
         if event.keysym == Keysym::Escape && self.cancel_desktop_gestures() {
@@ -30652,6 +30781,12 @@ impl PointerHandler for RicePlate {
         if self.pointer.as_ref() != Some(pointer) {
             return;
         }
+        if events
+            .iter()
+            .any(|event| matches!(event.kind, PointerEventKind::Press { .. }))
+        {
+            self.last_input_key = false;
+        }
         if let Some(device) = &self.cursor_shape_device {
             for event in events {
                 if let PointerEventKind::Enter { serial } = event.kind {
@@ -31940,7 +32075,9 @@ impl RicePlate {
                         match event.kind {
                             PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                                 if let Some(hit) = hit {
-                                    if menu.root_menu.focus != hit {
+                                    if std::mem::take(&mut self.menu_fresh)
+                                        || menu.root_menu.focus != hit
+                                    {
                                         menu.root_menu.hover(hit);
                                         repaint = true;
                                     }
@@ -33123,10 +33260,14 @@ impl RicePlate {
                     .recipe
                     .composition
                     .as_ref()
-                    .and_then(|c| c.widgets.get(self.widget_layers[index].recipe_index))
+                    .and_then(|c| {
+                        c.widgets
+                            .get(self.widget_layers[index].recipe_index)
+                            .map(|w| c.widget_size(w))
+                    })
                     .map_or(
                         (recipe::DESKTOP_WIDGET_WIDTH, recipe::DESKTOP_WIDGET_HEIGHT),
-                        |w| w.kind.size(),
+                        |size| size,
                     );
                 let inside = event.position.0 >= 0.0
                     && event.position.1 >= 0.0
@@ -33171,7 +33312,11 @@ impl RicePlate {
                         self.pressed_media = self
                             .widget_is_media(index)
                             .then(|| {
-                                desktop_widgets::media_button_at(event.position.0, event.position.1)
+                                desktop_widgets::media_button_at(
+                                    size.0,
+                                    event.position.0,
+                                    event.position.1,
+                                )
                             })
                             .flatten()
                             .map(|button| (index, button));
@@ -33193,6 +33338,7 @@ impl RicePlate {
                             if pressed == index
                                 && inside
                                 && desktop_widgets::media_button_at(
+                                    size.0,
                                     event.position.0,
                                     event.position.1,
                                 ) == Some(button)

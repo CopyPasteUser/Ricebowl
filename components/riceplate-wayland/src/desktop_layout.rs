@@ -409,7 +409,19 @@ pub fn place_widgets(
     panel_height: u32,
     compact_max_width: u32,
 ) -> Vec<Option<(u32, u32)>> {
-    let mut reserved = vec![reserved_region(composition.window_region, width, height)];
+    let mut region = reserved_region(composition.window_region, width, height);
+    // The region is a share of the width, the right column has a fixed one:
+    // on small outputs the region gives way instead of scattering the column.
+    let column = composition
+        .widgets
+        .iter()
+        .filter(|widget| widget.anchor_right)
+        .map(|widget| widget.x_on(width))
+        .min();
+    if let Some(column) = column.filter(|column| *column > region.x) {
+        region.w = region.w.min(column - region.x);
+    }
+    let mut reserved = vec![region];
     for (x, y) in icons {
         reserved.push(Rect {
             x,
@@ -426,7 +438,13 @@ pub fn place_widgets(
         .filter(|(_, widget)| {
             width > compact_max_width || !composition.compact_hide_widgets.contains(&widget.id)
         })
-        .map(|(index, widget)| (index, (widget.x, widget.y), widget.kind.size()))
+        .map(|(index, widget)| {
+            (
+                index,
+                (widget.x_on(width), widget.y),
+                composition.widget_size(widget),
+            )
+        })
         .collect();
     // One at a time, each at its own size; a placed widget reserves its rect.
     let mut widgets = vec![None; composition.widgets.len()];
@@ -474,6 +492,7 @@ mod tests {
                     kind: DesktopWidgetKind::Clock,
                     x: 32,
                     y: 320,
+                    anchor_right: false,
                     title: None,
                 },
                 DesktopWidget {
@@ -481,6 +500,7 @@ mod tests {
                     kind: DesktopWidgetKind::System,
                     x: 32,
                     y: 432,
+                    anchor_right: false,
                     title: None,
                 },
             ],
@@ -1259,7 +1279,7 @@ mod desktop_file_layout_tests {
                 if index == calendar {
                     continue;
                 }
-                let (ow, oh) = composition.widgets[index].kind.size();
+                let (ow, oh) = composition.widget_size(&composition.widgets[index]);
                 assert!(
                     at.0 + cw <= other.0
                         || other.0 + ow <= at.0
@@ -1267,6 +1287,28 @@ mod desktop_file_layout_tests {
                         || other.1 + oh <= at.1,
                     "{w}x{h}: calendar overlaps widget {index}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn right_column_keeps_its_margin_on_every_width() {
+        for name in ["win10", "xp-luna-columns", "phantom"] {
+            let style = crate::recipe::load(name).expect("recipe");
+            let composition = style.composition.as_ref().expect("composition");
+            for (width, height) in [
+                (1280, 720),
+                (1366, 768),
+                (1707, 960),
+                (1920, 1080),
+                (2560, 1440),
+            ] {
+                let placed =
+                    place_widgets([], composition, width, height, style.top, style.height, 720);
+                for (widget, at) in composition.widgets.iter().zip(placed) {
+                    let Some((x, _)) = at else { continue };
+                    assert_eq!(1920 - widget.x, width - x, "{name} {} {width}", widget.id);
+                }
             }
         }
     }

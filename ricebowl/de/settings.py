@@ -93,7 +93,8 @@ PHANTOM_GROUPS = (
 
 # Pages of other rices whose settings Phantom keeps in one place only.
 PHANTOM_ALIASES = {"taskbar": "widgets", "lockscreen": "power", "battery": "power",
-                   "focus": "notifications", "home": "appearance"}
+                   "focus": "notifications", "home": "appearance",
+                   "keyboard": "input"}
 
 PHANTOM_PAGE_ICONS = {
     "appearance": "app_settings.png",
@@ -768,6 +769,16 @@ RELEASED_RICES = tuple(
 
 def _rice_label(token: str) -> str:
     return RICE_NAMES.get(token, token)
+
+
+def _rice_wallpaper() -> str:
+    """The wallpaper the running rice shows while the owner has chosen none, or ""."""
+    try:
+        token = os.environ.get("RICEBOWL_DE_RECIPE") or recipes.selected_recipe() or "classic"
+        path, _mode = wallpaper_prefs.for_recipe(recipes.load(token), os.environ)
+    except (OSError, recipes.RecipeError):
+        return ""
+    return str(path) if path.is_file() else ""
 
 
 def appearance_model(environ=None) -> dict:
@@ -1670,7 +1681,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             # Rest of title in giant Anton with thick black outline.
             cr.select_font_face("Anton", 0, 0)
             cr.set_font_size(30)
-            cr.move_to(72, h * 0.44 + 11)
+            cr.move_to(68, h * 0.44 + 11)
             cr.set_source_rgb(1.0, 1.0, 1.0)
             cr.show_text(rest)
             # Subtitle line.
@@ -3277,17 +3288,21 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                                      lambda _result: self.show_page("network")), primary=True)
                 networks = snapshot["networks"]
             net_card = None
-            if self.cards:
+            if isinstance(snapshot, Exception):
+                pass  # The reason stands above; an empty list would add nothing.
+            elif self.cards:
                 net_card = self._meridian_card("Visible networks")
             else:
                 self._text("Visible networks", css="ricespice-section")
             if isinstance(snapshot, Exception):
                 pass
-            elif not enabled:
-                self._text("Enable Wi-Fi to look for networks.", css="ricespice-note")
-            elif not networks:
-                self._text("No networks reported. Try Refresh; scanning may be unavailable.",
-                           css="ricespice-note")
+            elif not enabled or not networks:
+                note = ("Enable Wi-Fi to look for networks." if not enabled else
+                        "No networks reported. Try Refresh; scanning may be unavailable.")
+                if net_card is not None:
+                    self._meridian_row(net_card, note, None)
+                else:
+                    self._text(note, css="ricespice-note")
             for network in networks:
                 ssid = network["ssid"]
                 description = (f"{ssid} · {network['signal']}% {_('signal')} · "
@@ -5875,8 +5890,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             wp_override = wallpaper_prefs.load()
             bundled = wallpaper_prefs.bundled_wallpapers()
             wp_state = {
-                "path": wp_override["path"] if wp_override else (
-                    str(bundled[0][2]) if bundled else ""),
+                "path": wp_override["path"] if wp_override else _rice_wallpaper(),
                 "mode": wp_override["mode"] if wp_override else "fill",
             }
             wp_thumb = self.Gtk.Image()
@@ -6621,6 +6635,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             lambda: luna_quick_launch.reset(),
             lambda _r: self.show_page("taskbar"),
         ))
+        self._bounded_combo(ql_combo)
         ql_add_box.pack_start(ql_combo, False, False, 0)
         ql_add_box.pack_start(ql_add_btn, False, False, 0)
         ql_add_box.pack_start(ql_reset_btn, False, False, 0)
@@ -6657,6 +6672,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             )
 
         add_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        self._bounded_combo(combo)
         add_box.pack_start(combo, False, False, 0)
         if self.phantom:
             self._text("App shortcuts on Desktop", css="ricespice-section")
@@ -7331,6 +7347,13 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                                     Gtk.Bin)) and not isinstance(
                     child, (Gtk.ComboBox, Gtk.Button, Gtk.Scale, Gtk.Entry)):
                 self._meridian_natural_buttons(child)
+
+    @staticmethod
+    def _bounded_combo(combo, chars: int = 24) -> None:
+        """One long application name must not make the whole page wider than the window."""
+        for cell in combo.get_cells():
+            cell.set_property("ellipsize", 3)
+            cell.set_property("width-chars", chars)
 
     def _meridian_fit_content(self, viewport, allocation) -> None:
         """Keep a pane at a readable width, centred; the Show All grid may use the full width.
@@ -8044,7 +8067,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         bundled = sorted(wallpaper_prefs.bundled_wallpapers(),
                          key=lambda item: (not item[0].startswith("meridian"), item[0]))
         saved = wallpaper_prefs.load()
-        state = {"path": saved["path"] if saved else (str(bundled[0][2]) if bundled else ""),
+        state = {"path": saved["path"] if saved else _rice_wallpaper(),
                  "mode": saved["mode"] if saved else "fill"}
         card = self._meridian_card("Desktop Background")
         preview = self.Gtk.Image()

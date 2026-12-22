@@ -123,8 +123,9 @@ class EnvironmentTests(unittest.TestCase):
         share = self.config / "share"
         self.assertTrue((share / "themes/RiceBowl-Luna").is_dir())
         self.assertFalse((share / "themes/RiceBowl-Luna").is_symlink())
-        self.assertEqual(Path(os.readlink(share / "themes/RiceBowl-Luna/gtk-3.0")),
-                         (luna_appearance.GTK_THEME_SOURCE / "gtk-3.0").resolve())
+        for version in ("gtk-3.0", "gtk-4.0"):
+            self.assertEqual(Path(os.readlink(share / "themes/RiceBowl-Luna" / version)),
+                             (luna_appearance.GTK_THEME_SOURCE / version).resolve())
         self.assertEqual(Path(os.readlink(share / "icons/RiceHub-Luna-Icons")),
                          luna_appearance.ICON_THEME_SOURCE.resolve())
         # Idempotent: a second prepare (live switch back) changes nothing.

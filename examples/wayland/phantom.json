@@ -277,7 +277,7 @@
       {"id": "time-card", "kind": "digital-clock", "x": 1680, "y": 84},
       {"id": "date-card", "kind": "calendar", "x": 1680, "y": 192},
       {"id": "vitals-card", "kind": "vitals", "x": 1680, "y": 384},
-      {"id": "media-card", "kind": "media", "x": 1620, "y": 492},
+      {"id": "media-card", "kind": "media", "x": 1680, "y": 492},
       {"id": "weather-card", "kind": "weather", "x": 1680, "y": 600}
     ],
     "window_region": {

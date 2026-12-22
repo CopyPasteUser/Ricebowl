@@ -344,7 +344,8 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             _private_dir(share)
             if host.gtk_theme:
                 theme = _private_dir(_private_dir(share / "themes") / GTK_THEME)
-                _link(theme / "gtk-3.0", GTK_THEME_SOURCE / "gtk-3.0")
+                for version in ("gtk-3.0", "gtk-4.0"):
+                    _link(theme / version, GTK_THEME_SOURCE / version)
                 values["GTK_THEME"] = GTK_THEME
             if host.icon_theme:
                 _link(_private_dir(share / "icons") / ICON_THEME, ICON_THEME_SOURCE)

@@ -94,9 +94,13 @@ window.ricespice-win10 scale slider {
 window.ricespice-win10 check, window.ricespice-win10 radio {
   background-image: none; background-color: transparent; border: 2px solid INK; color: INK;
 }
+window.ricespice-win10 check:not(:checked), window.ricespice-win10 radio { -gtk-icon-source: none; }
 window.ricespice-win10 check { border-radius: 0; }
+window.ricespice-win10 radio { border-radius: 50%; }
 window.ricespice-win10 check:checked { background-color: ACCENT; border-color: ACCENT; color: ONACCENT; }
-window.ricespice-win10 radio:checked { border-color: ACCENT; color: INK; }
+window.ricespice-win10 radio:checked {
+  border-color: ACCENT; background-image: radial-gradient(circle, INK 45%, transparent 50%);
+}
 window.ricespice-win10 progressbar trough { background-color: LINE; border: none; border-radius: 0; min-height: 4px; }
 window.ricespice-win10 progressbar progress { background-image: none; background-color: ACCENT; border: none; border-radius: 0; min-height: 4px; }
 window.ricespice-win10 scrollbar { background-color: PAGE; border: none; }

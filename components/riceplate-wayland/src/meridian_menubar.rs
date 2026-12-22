@@ -318,9 +318,9 @@ fn bar_colors(style: &PanelStyle, maximized_touching: bool) -> (u32, u32, u32, u
         premultiply(rgb, u32::from(alpha))
     };
     let pill = if is_dark {
-        premultiply(0xffff_ffff, 0x34)
+        over(bg, 0xffff_ffff, 0x34)
     } else {
-        premultiply(0xff00_0000, 0x22)
+        over(bg, 0xff00_0000, 0x22)
     };
     let line = if is_dark {
         premultiply(border | 0xff00_0000, 0x70)
@@ -328,6 +328,16 @@ fn bar_colors(style: &PanelStyle, maximized_touching: bool) -> (u32, u32, u32, u
         premultiply(border | 0xff00_0000, 0x80)
     };
     (bg, fg | 0xff00_0000, line, pill, accent | 0xff00_0000)
+}
+
+/// `rgb` at `alpha` painted over the premultiplied `below`: the bar's shapes
+/// replace its pixels, so a wash has to bring the bar's own glass along.
+fn over(below: u32, rgb: u32, alpha: u32) -> u32 {
+    let top = premultiply(rgb, alpha);
+    [0, 8, 16, 24].into_iter().fold(0, |out, shift| {
+        let kept = ((below >> shift) & 0xff) * (255 - alpha) + 127;
+        out | ((((top >> shift) & 0xff) + kept / 255).min(255) << shift)
+    })
 }
 
 fn premultiply(rgb: u32, alpha: u32) -> u32 {
@@ -752,8 +762,25 @@ pub fn dropdown_height(rows: &[DropdownRow]) -> u32 {
     h.max(DROPDOWN_ROW_H + DROPDOWN_PAD_Y * 2)
 }
 
+/// Wide enough for the longest label beside its shortcut (German needs more
+/// than the usual width), within reason.
+pub fn dropdown_width(rows: &[DropdownRow], style: &PanelStyle) -> u32 {
+    rows.iter()
+        .map(|row| {
+            let label = rice_text_width(&row.label, style);
+            let shortcut = row
+                .shortcut
+                .as_deref()
+                .map_or(0, |s| rice_text_width(s, style) + 20);
+            24 + label + shortcut + 16
+        })
+        .max()
+        .unwrap_or(0)
+        .clamp(DROPDOWN_WIDTH, DROPDOWN_WIDTH + 144)
+}
+
 pub fn dropdown_hit(rows: &[DropdownRow], x: f64, y: f64) -> Option<usize> {
-    if !x.is_finite() || !y.is_finite() || x < 0.0 || x >= f64::from(DROPDOWN_WIDTH) || y < 0.0 {
+    if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
         return None;
     }
     let py = y as u32;
@@ -988,21 +1015,18 @@ pub fn parse_os_release(content: &str) -> Option<String> {
 }
 
 pub fn parse_cpu_model(content: &str) -> Option<String> {
-    for line in content.lines() {
-        if let Some((k, v)) = line.split_once(':') {
-            let key = k.trim();
-            if key == "model name"
-                || key.eq_ignore_ascii_case("hardware")
-                || key.eq_ignore_ascii_case("model")
-            {
-                let val = v.trim();
-                if !val.is_empty() {
-                    return Some(val.to_owned());
-                }
-            }
-        }
-    }
-    None
+    // x86 lists a bare "model" number before the name: best key first.
+    ["model name", "hardware", "model"]
+        .iter()
+        .find_map(|wanted| {
+            content
+                .lines()
+                .filter_map(|line| line.split_once(':'))
+                .find(|(key, value)| {
+                    key.trim().eq_ignore_ascii_case(wanted) && !value.trim().is_empty()
+                })
+                .map(|(_, value)| value.trim().to_owned())
+        })
 }
 
 pub fn parse_mem_total(content: &str) -> Option<String> {
@@ -1548,7 +1572,8 @@ mod tests {
             Some("Linux Mint 22.1")
         );
         assert_eq!(
-            parse_cpu_model("processor\t: 0\nmodel name\t: Intel(R) Core(TM) i7\n").as_deref(),
+            parse_cpu_model("processor\t: 0\nmodel\t\t: 142\nmodel name\t: Intel(R) Core(TM) i7\n")
+                .as_deref(),
             Some("Intel(R) Core(TM) i7")
         );
         assert_eq!(

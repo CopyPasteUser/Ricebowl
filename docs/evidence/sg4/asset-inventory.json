@@ -12,7 +12,7 @@
  },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
-  "total": 1058,
+  "total": 1059,
   "by_category": {
    "avatar": 12,
    "boot-splash": 13,
@@ -20,7 +20,7 @@
    "documentation-capture": 68,
    "font": 2,
    "font-licence": 1,
-   "gtk-theme": 7,
+   "gtk-theme": 8,
    "icon": 682,
    "icon-theme-config": 8,
    "logo-or-mark": 12,
@@ -672,7 +672,9 @@
    ],
    "users": [
     "components/riceplate-wayland/src/phantom_assets.rs",
-    "docs/sg4-asset-rights-audit.md"
+    "docs/sg4-asset-rights-audit.md",
+    "scripts/build_wayland_core_deb.sh",
+    "scripts/verify_wayland_package_set.sh"
    ],
    "declared_licence": "SIL OFL 1.1 (assets/fonts/phantom/OFL.txt)",
    "origin": "upstream Google Fonts Anton (SIL Open Font License 1.1; OFL.txt included)",
@@ -11864,7 +11866,7 @@
    "generated_by": "scripts/gen_phantom_icon_pack.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aed63a1d 2026-12-22"
   },
   {
    "path": "assets/icons/phantom/sys_display.png",
@@ -11882,7 +11884,7 @@
    "generated_by": "scripts/gen_phantom_icon_pack.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aed63a1d 2026-12-22"
   },
   {
    "path": "assets/icons/phantom/sys_fingerprint.png",
@@ -11900,7 +11902,7 @@
    "generated_by": "scripts/gen_phantom_icon_pack.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aed63a1d 2026-12-22"
   },
   {
    "path": "assets/icons/phantom/sys_input.png",
@@ -11918,7 +11920,7 @@
    "generated_by": "scripts/gen_phantom_icon_pack.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aed63a1d 2026-12-22"
   },
   {
    "path": "assets/icons/phantom/sys_lock.png",
@@ -11955,7 +11957,7 @@
    "generated_by": "scripts/gen_phantom_icon_pack.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aed63a1d 2026-12-22"
   },
   {
    "path": "assets/icons/phantom/sys_power.png",
@@ -11992,7 +11994,7 @@
    "generated_by": "scripts/gen_phantom_icon_pack.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aed63a1d 2026-12-22"
   },
   {
    "path": "assets/icons/phantom/sys_reboot.png",
@@ -12062,7 +12064,7 @@
    "generated_by": "scripts/gen_phantom_icon_pack.py",
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
-   "first_commit": null
+   "first_commit": "aed63a1d 2026-12-22"
   },
   {
    "path": "assets/icons/phantom/tray_battery_full.png",
@@ -15164,6 +15166,22 @@
    "first_commit": null
   },
   {
+   "path": "assets/themes/RiceBowl-Luna/gtk-4.0/gtk.css",
+   "sha256": "79ba791b878cc714f8cd56f5f00d9b6acb22f286cd473f410df1368e074e5b5e",
+   "size": 6823,
+   "category": "gtk-theme",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
+  },
+  {
    "path": "assets/themes/RiceBowl-Luna/openbox-3/close-active.png",
    "sha256": "6cb7325e9a36f13cfafc0ed7a33704a12f5b2276656906bac7e0d157381ca728",
    "size": 1037,
@@ -17544,7 +17562,7 @@
   },
   {
    "path": "examples/wayland/phantom.json",
-   "sha256": "f1be4ab6c8b5f73d51d009f9911ac3003fa20fd67db04bf8881113db398138c5",
+   "sha256": "bfd3a35c60dbe26b613d9546d4d6a109bfb7fc89b7a2a3134dd98bced55c9369",
    "size": 6141,
    "category": "recipe-pack",
    "rices": [
@@ -17580,7 +17598,7 @@
   },
   {
    "path": "examples/wayland/win10.json",
-   "sha256": "16f9e95227650e2582b5f7824005ca965650abb89a24727470789d8dcd720dbd",
+   "sha256": "061059c8328f1bafb74981889553ea2451c555927bd4472701b2ebe46d0d3580",
    "size": 6352,
    "category": "recipe-pack",
    "rices": [
@@ -17598,7 +17616,7 @@
   },
   {
    "path": "examples/wayland/xp-luna-columns.json",
-   "sha256": "e4b1acea72ef81542e9d6bed2b2be3878c9190582a22e0d580d9205586005d67",
+   "sha256": "f6f2eb3f21e51130efb35fcaf7336df12e0d85c0e5b7c412518393a56c45cd4d",
    "size": 6216,
    "category": "recipe-pack",
    "rices": [

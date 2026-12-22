@@ -141,6 +141,7 @@ pub fn apply(recipe: &mut PanelStyle, prefs: &Prefs) -> bool {
         for widget in &mut composition.widgets {
             if let Some(&(x, y)) = prefs.positions.get(&widget.id) {
                 (widget.x, widget.y) = (x, y);
+                widget.anchor_right = false;
             }
         }
         // Explicit choices beat the recipe default; "disabled" beats "enabled".

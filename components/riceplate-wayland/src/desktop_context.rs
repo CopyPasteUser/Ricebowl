@@ -484,6 +484,8 @@ pub fn root_hit(x: f64, y: f64, open: Option<Parent>) -> Option<Focus> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RootMenu {
     pub focus: Focus,
+    /// Opened by the pointer and not touched yet: `focus` is not shown.
+    pub fresh: bool,
     pub open: Option<Parent>,
     /// True when the menu was opened near the right screen edge so flyouts open
     /// to the left instead of pushing the whole menu far away from the pointer.
@@ -503,6 +505,7 @@ impl Default for RootMenu {
     fn default() -> Self {
         Self {
             focus: ROOT_TOP[0],
+            fresh: false,
             open: None,
             flyout_left: false,
             flags: RootFlags::default(),
