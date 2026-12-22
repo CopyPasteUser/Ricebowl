@@ -1,5 +1,12 @@
 # RiceBowl changelog
 
+## Unreleased
+
+- **Right Ctrl** opens the system menu in Phantom again. In Phantom and Meridian it
+  now opens when the key is pressed and released alone, so Right Ctrl+C and other
+  combinations no longer trigger it (labwc 0.7.2 or newer; on older versions Phantom
+  uses Super+A).
+
 ## 1.0.0 — first stable release (22 December 2026)
 
 Released by decision of the owner after a month of daily use on one laptop.

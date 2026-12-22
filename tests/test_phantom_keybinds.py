@@ -2,6 +2,8 @@
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import pytest
+
 from ricebowl.de import recipes, ricefetch, terminal_skins, window_chrome
 
 
@@ -10,6 +12,29 @@ def _cmd(kb: ET.Element) -> str:
     assert actions
     action = actions[-1]
     return (action.get("command") or action.findtext("command") or "").strip()
+
+
+def _bind(rice: str, key: str) -> ET.Element | None:
+    root = Path(__file__).resolve().parents[1]
+    base_rc = (root / "ricebowl/de/resources/labwc/rc.xml").read_text(encoding="utf-8")
+    recipe = recipes.parse((root / f"examples/wayland/{rice}.json").read_bytes())
+    keyboard = ET.fromstring(window_chrome.labwc_rc(base_rc, recipe)).find("keyboard")
+    return keyboard.find(f"./keybind[@key='{key}']")
+
+
+@pytest.mark.parametrize("rice", ["phantom", "meridian"])
+def test_right_ctrl_opens_the_system_menu_only_when_released_alone(rice, monkeypatch, tmp_path):
+    """On press it would also open on Right Ctrl+C and every other combination."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr(window_chrome, "installed_labwc_version", lambda: (0, 7, 4))
+    bind = _bind(rice, "Control_R")
+    assert _cmd(bind) == "riceplate-native --desktop-command control-center"
+    assert bind.get("onRelease") == "yes"
+
+
+def test_phantom_leaves_right_ctrl_alone_without_release_binds(monkeypatch):
+    monkeypatch.setattr(window_chrome, "installed_labwc_version", lambda: (0, 7, 1))
+    assert _bind("phantom", "Control_R") is None
 
 
 def test_patch_labwc_rc_installs_phantom_keybinds_and_replaces_base():
@@ -23,8 +48,6 @@ def test_patch_labwc_rc_installs_phantom_keybinds_and_replaces_base():
 
     assert "Super_L" in by_key
     assert "ISO_Level3_Shift" not in by_key
-    # A bare modifier fires on press and would hijack every right-Ctrl combination.
-    assert "Control_R" not in by_key
     assert _cmd(by_key["W-space"]) == "riceplate-native --desktop-command start-menu"
     assert _cmd(by_key["W-a"]) == "riceplate-native --desktop-command control-center"
     assert _cmd(by_key["W-e"]).endswith("ricefield")

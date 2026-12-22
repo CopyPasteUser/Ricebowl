@@ -586,6 +586,9 @@ def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
     ]
     binds.insert(0, ("Super_L", "Execute", SUPER_TAP_COMMAND, False))
     binds.insert(1, ("Super_R", "Execute", SUPER_TAP_COMMAND, False))
+    # Only on release: on press it would also fire on every right-Ctrl combination.
+    if labwc_has_on_release():
+        binds.append(("Control_R", "Execute", "riceplate-native --desktop-command control-center", True))
     manager = luna_hotkeys.task_manager()
     if manager:
         binds.append(("C-S-Escape", "Execute", manager, False))
@@ -652,6 +655,8 @@ MERIDIAN_EXECUTE_KEYBINDS: tuple[tuple[str, str], ...] = (
 # after a short settle time. Every Super combination first sends the cancel command, which is
 # why a tap opens Spotlight and Super+Left, Super+Q and the like do not.
 BARE_SUPER_KEYS = ("Super_L", "Super_R")
+# Other modifiers that can be bound alone. Fired on release, Right Ctrl+C stays a copy.
+BARE_MODIFIER_KEYS = ("Control_L", "Control_R", "Alt_L", "Alt_R", "Shift_L", "Shift_R")
 SUPER_TAP_COMMAND = "riceplate-native --desktop-command super-tap"
 SUPER_CANCEL_COMMAND = "riceplate-native --desktop-command super-cancel"
 # labwc's own Super defaults, re-bound with the cancel step while a bare Super is in use.
@@ -791,7 +796,8 @@ def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None
             keyboard.remove(existing)
     for key, cmd in execute_binds:
         attrs = {"key": key}
-        if key in BARE_SUPER_KEYS and cmd != SUPER_TAP_COMMAND:
+        if (key in BARE_SUPER_KEYS and cmd != SUPER_TAP_COMMAND) or (
+                key in BARE_MODIFIER_KEYS and labwc_has_on_release()):
             attrs["onRelease"] = "yes"
         kb = ET.SubElement(keyboard, "keybind", **attrs)
         action = ET.SubElement(kb, "action", name="Execute")
