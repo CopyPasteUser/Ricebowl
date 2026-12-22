@@ -262,7 +262,7 @@ let koern; const korn = () => koern ||= [0, 1, 2].map(q => { const k = createCan
 
 function welt(c, s, t, cast) {
   const u = t - s.t0, p = cl(u / s.d), B = set(s.set), liegt = s.fig && s.leute.length === 1 && s.leute[0].pose === 'liegt';
-  const n = s.fig ? s.leute.length : 0, XS = n < 2 ? [540] : n === 2 ? [365, 715] : n === 3 ? [235, 540, 845] : [170, 415, 665, 910], fx0 = XS[Math.min(s.fokus || 0, XS.length - 1)], eng = ['nah', 'gesicht'].includes(s.cam);
+  const n = s.fig ? s.leute.length : 0, XS = n < 2 ? [540] : n === 2 ? [365, 715] : n === 3 ? [235, 540, 845] : [170, 415, 665, 910], fx0 = XS[Math.min(s.fokus || 0, XS.length - 1)], eng = ['nah', 'gesicht'].includes(s.cam), weg = i => eng && n === 2 && i !== (s.fokus || 0); // Dialog nah: nur wer dran ist, sonst ragt der andere halb ins Bild
   let [cy, z] = KAM[s.cam] || KAM.halb, cx = n > 1 && eng ? fx0 : 540; if (n > 2 && s.cam === 'halb') { cy = 940; z = 1.1; } if (s.ein) { cy = 960; z = 1.04; } if (liegt) { cy = lp(1200, 1330, cl((z - 1) / 1.5)); cx = lp(540, 330, cl((z - 1) / .8)); }
   z *= s.mv === 'raus' && !s.ein ? 1.12 - .12 * ease(p) : 1 + (s.mv === 'rein' ? .16 : .045) * ease(p); if (s.mv === 'links') cx -= 90 * (p - .5); if (s.mv === 'rechts') cx += 90 * (p - .5);
   if (s.mv === 'wackel' || s.stamp && u < .3) { const w = s.stamp ? 16 * (1 - u / .3) : 9; cx += (R(Math.floor(t * 24)) - .5) * w * 2 / z; cy += (R(Math.floor(t * 24) + 7) - .5) * w * 2 / z; }
@@ -274,7 +274,7 @@ function welt(c, s, t, cast) {
   if (n) {
     const kl = back(u / .22), seite = n > 1 ? [[540, 1230, 180], [540, 960, 170], [130, 1130, 190], [950, 1130, 190]] : [[835, 1120, 270], [245, 1130, 250], [840, 790, 220], [240, 800, 210]], ww = s.woerter?.find(w => t >= w.a && t < w.b);
     if (s.neu && u < .22) { c.translate(540, 1480); c.scale(1, lp(.86, 1, kl)); c.translate(-540, -1480); }
-    s.leute.forEach((f, i) => figur(c, { ...f, x: XS[i], blick: n > 1 ? [.6, n > 2 ? .2 : -.6, -.6, -.6][i] : 0 }, cast[f.wer] || {}, t + i * .37, ww && s.redet === f.wer ? .25 + .75 * Math.abs(Math.sin((t - ww.a) * 19)) : null));
+    s.leute.forEach((f, i) => weg(i) || figur(c, { ...f, x: XS[i], blick: n > 1 ? [.6, n > 2 ? .2 : -.6, -.6, -.6][i] : 0 }, cast[f.wer] || {}, t + i * .37, ww && s.redet === f.wer ? .25 + .75 * Math.abs(Math.sin((t - ww.a) * 19)) : null));
     // Dinge liegen in Bildschirm-Koordinaten: bei jeder Kamera ganz im Bild, über den Untertiteln und nicht unter der Anzeige
     c.setTransform(1, 0, 0, 1, 0, 0); const rein = (v, a, b) => Math.max(a, Math.min(b, v)), auftritt = d => back((u - d) / .3) * (u > d ? 1 : 0);
     s.props.forEach((k, i) => { const [x, y, q] = seite[i % 4], g = Math.min(q * z, 300), h = g * .56; icon(c, k, rein(540 + (x - cx) * z, h + 24, W - 40 - h), rein(960 + (y - cy) * z, 440 + h, 1240 - h) + Math.sin(tg * 2.2 + i) * 9, g, Math.sin(tg * 1.6 + i * 2) * .07, auftritt(.12 + i * .15)); });
@@ -283,7 +283,7 @@ function welt(c, s, t, cast) {
   if (B.extra && !s.foto) { auf(1); c.drawImage(B.extra.k, -OX, -200); }
   if (!s.foto) for (const e of B.e) if (e.vorn) { auf(e.d); c.drawImage(e.k, -OX, -200); }
   c.setTransform(1, 0, 0, 1, 0, 0); if (!s.foto) teilchen(c, B.fx, t); if (s.f.nacht) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#39437f'; c.fillRect(0, 0, W, H); c.restore(); }
-  if (s.f.dunkel) { c.fillStyle = 'rgba(4,5,16,.84)'; c.fillRect(0, 0, W, H); if (n && !s.ein) s.leute.forEach((f, i) => { auf(1); c.translate(XS[i], 870 + (POSE[f.pose]?.y || 0)); gesicht(c, MOOD[f.mood] || MOOD.ok, t, true); c.setTransform(1, 0, 0, 1, 0, 0); }); }
+  if (s.f.dunkel) { c.fillStyle = 'rgba(4,5,16,.84)'; c.fillRect(0, 0, W, H); if (n && !s.ein) s.leute.forEach((f, i) => { if (weg(i)) return; auf(1); c.translate(XS[i], 870 + (POSE[f.pose]?.y || 0)); gesicht(c, MOOD[f.mood] || MOOD.ok, t, true); c.setTransform(1, 0, 0, 1, 0, 0); }); }
   if (s.ein) { if (s.set !== 'papier') { c.fillStyle = 'rgba(10,13,32,.62)'; c.fillRect(0, 0, W, H); } const fest = ['chat', 'arena', 'groesse'].includes(s.ein), q = fest ? 1 : .95 * (1 + .03 * p); c.setTransform(q, 0, 0, q, (fest ? 540 : 527) - 540 * q, 880 * (1 - q)); EIN[s.ein](c, s.wert, s.steht ? u + 9 : u, s, t); c.setTransform(1, 0, 0, 1, 0, 0); }
   if (s.stamp) stempel(c, s.stamp, u, s.f.gut);
   if (s.jahr) { c.save(); c.globalCompositeOperation = 'color'; c.fillStyle = '#a8814a'; c.fillRect(0, 0, W, H); c.restore(); c.strokeStyle = '#efe2c2'; c.lineWidth = 70; c.strokeRect(0, 0, W, H); c.save(); c.translate(780, 330); c.rotate(.05); papier(c, rund(-150, -60, 300, 120, 8), P.papier); text(c, s.jahr, 0, 6, 96, P.tinte); c.restore(); }

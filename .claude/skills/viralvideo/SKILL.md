@@ -67,7 +67,7 @@ Bildwörter in beliebiger Reihenfolge; was fehlt, bleibt wie vorher:
 - **Figuren**: Namen aus dem Kopf, `knick` (Papiermännchen) gibt es immer; bis zu 4. Wörter hinter einem Namen gelten für ihn. `ohne` = keine Figur. `kopf=` nimmt jedes Symbol als Kopf (tomato, robot, old-man, man-bald, girl, Berufe mit Mütze wie woman-police-officer, man-cook, man-astronaut). Jede Figur bekommt eine andere Kopfform und Farbe, damit man sie auf dem Handy sofort unterscheidet.
 - **Stimmung**: ok froh frech sorge panik muede wut schock schlaf denk kalt tot
 - **Haltung**: steht hoch zeigt friert denkt sitzt lenkt laeuft liegt `haelt:SYMBOL` `trinkt:SYMBOL`
-- **Kamera**: weit halb nah gesicht, dazu rein raus links rechts wackel; weggelassen führt die Kamera selbst Regie. **Licht**: nacht dunkel blitz
+- **Kamera**: weit halb nah gesicht, dazu rein raus links rechts wackel; weggelassen führt die Kamera selbst Regie. Bei zwei Figuren zeigen nah und gesicht nur, wer dran ist; beide zusammen zeigt halb. **Licht**: nacht dunkel blitz
 - **Dinge**: `+symbol` daneben, `^symbol` über dem Kopf, `*symbol` groß im Bild. Symbole = englische Fluent-Emoji-Namen (`hot-beverage`); unsichere in einem Aufruf suchen: `vv symbol printer pool coat`.
 - **Einblendungen**: `karte:REGEL_1;Text;symbol` · `zahl:25%;Unterzeile` · `balken:Luft=1;Wasser=25` · `wahl:1=A~symbol;2=B~symbol` (danach `[2.5]` = Countdown) · `stempel:GELOGEN` (STIMMT wird grün) · `koerper:brain;anatomical-heart` mit `raus`/`rein`/`blau` · `groesse:Maus=0,1m~mouse;Mensch=1,8m~person-standing` · `jahr:1851` · `teaser:OBEN;Titel;Unterzeile;Knopf`
 - **Chat**: `chat` als Bildwort macht jede Sprecherzeile zur Nachricht, `ICH:` steht rechts.

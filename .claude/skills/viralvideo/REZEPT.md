@@ -86,7 +86,7 @@ Der zweite Lauf profitierte vom Zwischenspeicher des ersten. Einzeln gestartet l
 
 **Weiter sparen**
 
-- Rund die Hälfte der Kosten im ersten Lauf war Start-Ballast: 63k Tokens für Plugins, Skills und Projektregeln, die bei jedem Schritt mitlaufen. In einem leeren Ordner mit `--strict-mcp-config` waren es im Test nur noch rund 33k. Damit kommt ein Thema-Video rechnerisch auf etwa 0,40 $. Nicht benötigte Plugins abzuschalten senkt es weiter, `/context` zeigt deinen Stand.
+- Rund die Hälfte der Kosten im ersten Lauf war Start-Ballast: 63k Tokens für Plugins, Skills und Projektregeln, die bei jedem Schritt mitlaufen. In einem leeren Ordner mit `--strict-mcp-config` waren es in zwei Tests nur noch rund 30k. Damit kommt ein Thema-Video rechnerisch auf etwa 0,40 $. Nicht benötigte Plugins abzuschalten senkt es weiter, `/context` zeigt deinen Stand.
 - Für jedes Video eine neue Unterhaltung beginnen (`/clear`).
 - Texte selbst in `NAME.txt` ändern und mit `vv video NAME.txt` rendern: 0 Tokens.
 - In Serien `serie.md` pflegen. Dann entfallen Recherche und Figurensuche.
