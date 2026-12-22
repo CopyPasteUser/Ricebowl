@@ -21,7 +21,10 @@ fn icon_dir() -> Option<PathBuf> {
     DIR.get_or_init(|| {
         let candidates = [
             PathBuf::from("/usr/lib/ricebowl-wayland/assets/icons/phantom"),
-            PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icons/phantom")),
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../assets/icons/phantom"
+            )),
         ];
         candidates.into_iter().find(|p| p.is_dir())
     })
@@ -88,30 +91,74 @@ pub fn load_icon(name: &str) -> Option<RgbaIcon> {
 /// Map an application id / name to one of the 48 PNGs in `assets/icons/phantom/`.
 pub fn icon_name_for_app(id_or_name: &str) -> &'static str {
     let s = id_or_name.to_ascii_lowercase();
-    if s.contains("ricefield") || s.contains("file") || s.contains("explorer") || s.contains("mementos") || s.contains("nautilus") || s.contains("thunar") {
+    if s.contains("ricefield")
+        || s.contains("file")
+        || s.contains("explorer")
+        || s.contains("nautilus")
+        || s.contains("thunar")
+    {
         "app_file_manager.png"
-    } else if s.contains("taskotto") || s.contains("task") || s.contains("monitor") || s.contains("htop") || s.contains("btop") {
+    } else if s.contains("taskotto")
+        || s.contains("task")
+        || s.contains("monitor")
+        || s.contains("htop")
+        || s.contains("btop")
+    {
         "app_sys_monitor.png"
-    } else if s.contains("ricespice") || s.contains("setting") || s.contains("tweaks") || s.contains("control") {
+    } else if s.contains("ricespice")
+        || s.contains("setting")
+        || s.contains("tweaks")
+        || s.contains("control")
+    {
         "app_settings.png"
-    } else if s.contains("foot") || s.contains("terminal") || s.contains("kitty") || s.contains("alacritty") || s.contains("shell") {
+    } else if s.contains("foot")
+        || s.contains("terminal")
+        || s.contains("kitty")
+        || s.contains("alacritty")
+        || s.contains("shell")
+    {
         "app_terminal.png"
-    } else if s.contains("ricepaper") || s.contains("editor") || s.contains("notepad") || s.contains("code") || s.contains("vim") {
+    } else if s.contains("ricepaper")
+        || s.contains("editor")
+        || s.contains("notepad")
+        || s.contains("code")
+        || s.contains("vim")
+    {
         "app_text_editor.png"
-    } else if s.contains("browser") || s.contains("firefox") || s.contains("chromium") || s.contains("brave") || s.contains("web") || s.contains("zen") {
+    } else if s.contains("browser")
+        || s.contains("fox")
+        || s.contains("chromium")
+        || s.contains("brave")
+        || s.contains("web")
+        || s.contains("zen")
+    {
         "app_browser.png"
-    } else if s.contains("riceview") || s.contains("image") || s.contains("photo") || s.contains("gallery") {
+    } else if s.contains("riceview")
+        || s.contains("image")
+        || s.contains("photo")
+        || s.contains("gallery")
+    {
         "app_photo_gallery.png"
-    } else if s.contains("music") || s.contains("audio") || s.contains("spotify") || s.contains("player") {
+    } else if s.contains("music")
+        || s.contains("audio")
+        || s.contains("spotify")
+        || s.contains("player")
+    {
         "app_music_player.png"
     } else if s.contains("video") || s.contains("mpv") || s.contains("vlc") {
         "app_video_player.png"
     } else if s.contains("mail") || s.contains("thunderbird") {
         "app_mail_client.png"
-    } else if s.contains("chat") || s.contains("discord") || s.contains("signal") || s.contains("telegram") {
+    } else if s.contains("chat")
+        || s.contains("discord")
+        || s.contains("signal")
+        || s.contains("telegram")
+    {
         "app_chat_messenger.png"
     } else if s.contains("calendar") {
         "app_calendar.png"
+    } else if s.contains("home") {
+        "app_home.png"
     } else if s.contains("trash") || s.contains("bin") {
         "app_trash_empty.png"
     } else if s.contains("bale") || s.contains("archive") || s.contains("zip") {
@@ -123,7 +170,7 @@ pub fn icon_name_for_app(id_or_name: &str) -> &'static str {
     } else if s.contains("security") || s.contains("lock") {
         "app_security.png"
     } else {
-        "app_home.png"
+        "tray_start_menu.png"
     }
 }
 
@@ -293,6 +340,46 @@ pub fn blit_icon(
     false
 }
 
+/// The Phantom icon of an app, or its own installed icon when the pack has none.
+pub fn blit_app_icon(
+    canvas: &mut [u8],
+    (cw, ch): (u32, u32),
+    (dx, dy): (i32, i32),
+    size: u32,
+    app_id: &str,
+) {
+    let name = icon_name_for_app(app_id);
+    if name == "tray_start_menu.png" {
+        let px = crate::raster::scale_len(size, crate::raster::paint_scale());
+        if let Some(own) = crate::app_icons::sized_bitmap_untiled(app_id, px) {
+            let icon = RgbaIcon {
+                w: own.size,
+                h: own.size,
+                data: own.rgba.clone(),
+            };
+            blit_rgba_scaled(canvas, (cw, ch), (dx, dy), (size, size), &icon);
+            return;
+        }
+    }
+    blit_icon(canvas, (cw, ch), (dx, dy), size, name);
+}
+
+/// Shorten `text` with ".." until it fits `max_w` in the display font.
+pub fn fit_display(text: &str, size: f32, max_w: f32) -> String {
+    let mut out = text.to_owned();
+    while measure_display_text(&out, size) as f32 > max_w {
+        let keep = out.trim_end_matches("..").chars().count().saturating_sub(1);
+        if keep == 0 {
+            break;
+        }
+        out = format!(
+            "{}..",
+            out.chars().take(keep).collect::<String>().trim_end()
+        );
+    }
+    out
+}
+
 /// Optional `~/.face` PNG avatar for the App Launcher top-left diamond portrait.
 pub fn load_profile_face() -> Option<RgbaIcon> {
     static FACE: OnceLock<Option<RgbaIcon>> = OnceLock::new();
@@ -369,11 +456,15 @@ fn display_font() -> Option<&'static fontdue::Font> {
         let candidates = [
             "/usr/share/fonts/truetype/ricebowl-phantom/Anton-Regular.ttf",
             "/usr/lib/ricebowl-wayland/assets/fonts/phantom/Anton-Regular.ttf",
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/phantom/Anton-Regular.ttf"),
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../assets/fonts/phantom/Anton-Regular.ttf"
+            ),
         ];
         for path in candidates {
             if let Ok(bytes) = std::fs::read(path) {
-                if let Ok(font) = fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default()) {
+                if let Ok(font) = fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default())
+                {
                     return Some(font);
                 }
             }
@@ -439,7 +530,9 @@ pub fn draw_outlined_text(
     outline_px: i32,
     outline: u32,
 ) -> i32 {
-    let Some(font) = display_font() else {
+    // 0 = nothing drawn: callers fall back to Inter, also for scripts Anton lacks.
+    let Some(font) = display_font().filter(|f| text.chars().all(|c| f.lookup_glyph_index(c) != 0))
+    else {
         return 0;
     };
     let scale = crate::raster::paint_scale();

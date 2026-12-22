@@ -129,7 +129,7 @@ fn status_layers(
         }
         Widget::Audio => {
             let (level, muted, available) = match status.audio {
-                Audio::Volume(level) => (level.into(), false, true),
+                Audio::Volume(level) => (level, false, true),
                 Audio::Muted => (0, true, true),
                 Audio::Unavailable => (0, false, false),
             };

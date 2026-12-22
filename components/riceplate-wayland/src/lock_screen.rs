@@ -701,7 +701,16 @@ fn render_background(recipe: LockRecipe, w: u32, h: u32, wallpaper: Option<&Path
                 let x_end = ((w as u64 * 78 / 100) as i64 - (y as i64 * 14 / 100)).max(0) as u32;
                 if x_end > x_start {
                     fill_rect(&mut buf, w, h, x_start, y, x_end - x_start, 1, 0xff9b_0612);
-                    fill_rect(&mut buf, w, h, x_start, y, 6.min(w.saturating_sub(x_start)), 1, 0xffff_ffff);
+                    fill_rect(
+                        &mut buf,
+                        w,
+                        h,
+                        x_start,
+                        y,
+                        6.min(w.saturating_sub(x_start)),
+                        1,
+                        0xffff_ffff,
+                    );
                 }
             }
         }
@@ -728,10 +737,10 @@ fn fill_vertical_gradient(buf: &mut [u8], w: u32, h: u32, top: (u8, u8, u8), bot
 }
 
 fn fill_rect(buf: &mut [u8], bw: u32, bh: u32, x: u32, y: u32, w: u32, h: u32, argb: u32) {
-    let a = ((argb >> 24) & 0xff) as u32;
-    let r = ((argb >> 16) & 0xff) as u32;
-    let g = ((argb >> 8) & 0xff) as u32;
-    let b = (argb & 0xff) as u32;
+    let a = (argb >> 24) & 0xff;
+    let r = (argb >> 16) & 0xff;
+    let g = (argb >> 8) & 0xff;
+    let b = argb & 0xff;
     let x1 = (x + w).min(bw);
     let y1 = (y + h).min(bh);
     for py in y.min(bh)..y1 {
@@ -765,10 +774,10 @@ fn fill_rounded_rect(
     argb: u32,
 ) {
     let r = radius.min(w / 2).min(h / 2) as i32;
-    let a = ((argb >> 24) & 0xff) as u32;
-    let cr = ((argb >> 16) & 0xff) as u32;
-    let cg = ((argb >> 8) & 0xff) as u32;
-    let cb = (argb & 0xff) as u32;
+    let a = (argb >> 24) & 0xff;
+    let cr = (argb >> 16) & 0xff;
+    let cg = (argb >> 8) & 0xff;
+    let cb = argb & 0xff;
     for py in y..(y + h).min(bh) {
         for px in x..(x + w).min(bw) {
             let lx = (px - x) as i32;

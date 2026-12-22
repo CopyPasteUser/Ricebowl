@@ -10,7 +10,7 @@
 //! starts on Cancel (`ten_focus == 0`), so a stray Enter safely closes the
 //! dialog instead of shutting down the computer.
 
-use crate::luna_dialog::{self, Avail, Choice, Hit, Kind, Outcome, SessionKey, State};
+use crate::luna_dialog::{self, Choice, Hit, Kind, Outcome, SessionKey, State};
 use crate::raster::{fill_rect, fill_rounded_rect};
 use crate::text_render::{draw_rice_text, rice_text_width};
 use crate::ui_language::t;
@@ -291,7 +291,13 @@ pub fn paint(canvas: &mut [u8], style: &PanelStyle, state: &State) {
     paint_with_palette(canvas, style, state, prefs.dark_mode, prefs.accent_argb());
 }
 
-fn paint_with_palette(canvas: &mut [u8], style: &PanelStyle, state: &State, dark: bool, accent: u32) {
+fn paint_with_palette(
+    canvas: &mut [u8],
+    style: &PanelStyle,
+    state: &State,
+    dark: bool,
+    accent: u32,
+) {
     let pal = palette(dark, accent);
     canvas.fill(0);
     fill_rounded_rect(canvas, W, H, 0, 0, W, H, 8, pal.border);
@@ -311,7 +317,16 @@ fn paint_with_palette(canvas: &mut [u8], style: &PanelStyle, state: &State, dark
         } else {
             0xffe8_1123
         };
-        fill_rect(canvas, W, H, CLOSE_RECT.0, 1, CLOSE_RECT.2 - 1, CAPTION_H - 1, red);
+        fill_rect(
+            canvas,
+            W,
+            H,
+            CLOSE_RECT.0,
+            1,
+            CLOSE_RECT.2 - 1,
+            CAPTION_H - 1,
+            red,
+        );
     }
     let close_ink = if over_close { 0xffff_ffff } else { pal.sub };
     let (cx, cy) = (CLOSE_RECT.0 + CLOSE_RECT.2 / 2, CAPTION_H / 2);
@@ -361,14 +376,36 @@ fn paint_with_palette(canvas: &mut [u8], style: &PanelStyle, state: &State, dark
 
         let title_color = if enabled { pal.text } else { pal.disabled };
         let sub_color = if enabled { pal.sub } else { pal.disabled };
-        draw_rice_text(canvas, W, H, rx + 42, ry + 6, label(*choice), title_color, style);
-        draw_rice_text(canvas, W, H, rx + 42, ry + 22, explain(*choice), sub_color, style);
+        draw_rice_text(
+            canvas,
+            W,
+            H,
+            rx + 42,
+            ry + 6,
+            label(*choice),
+            title_color,
+            style,
+        );
+        draw_rice_text(
+            canvas,
+            W,
+            H,
+            rx + 42,
+            ry + 22,
+            explain(*choice),
+            sub_color,
+            style,
+        );
     }
 
     // Footer status / error message
     let status = state.session_status();
     if !status.is_empty() {
-        let color = if state.notice.is_some() { pal.err } else { pal.sub };
+        let color = if state.notice.is_some() {
+            pal.err
+        } else {
+            pal.sub
+        };
         draw_rice_text(canvas, W, H, 20, H - 32, status, color, style);
     }
 
@@ -396,7 +433,7 @@ fn paint_with_palette(canvas: &mut [u8], style: &PanelStyle, state: &State, dark
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::luna_dialog::{Power, PowerVerb, Request};
+    use crate::luna_dialog::{Avail, Power, PowerVerb, Request};
 
     fn ready() -> State {
         let mut state = State::new(Kind::TurnOff);
@@ -448,7 +485,11 @@ mod tests {
 
         let mut state = ready();
         assert_eq!(
-            hit(&state, 100.0, (TURN_OFF_Y + 2 * (TURN_OFF_H + TURN_OFF_GAP) + 10) as f64),
+            hit(
+                &state,
+                100.0,
+                (TURN_OFF_Y + 2 * (TURN_OFF_H + TURN_OFF_GAP) + 10) as f64
+            ),
             Some(Hit::Choice(2))
         );
         assert_eq!(
@@ -462,7 +503,11 @@ mod tests {
         let state = ready();
         assert_eq!(hit(&state, (W - 20) as f64, 15.0), Some(Hit::Close));
         assert_eq!(
-            hit(&state, (CANCEL_RECT.0 + 20) as f64, (CANCEL_RECT.1 + 10) as f64),
+            hit(
+                &state,
+                (CANCEL_RECT.0 + 20) as f64,
+                (CANCEL_RECT.1 + 10) as f64
+            ),
             Some(Hit::Cancel)
         );
         assert_eq!(click(&mut ready(), Hit::Cancel, false), Outcome::Close);

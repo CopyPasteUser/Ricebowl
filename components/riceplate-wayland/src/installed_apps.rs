@@ -302,8 +302,8 @@ fn scan_roots(roots: &[PathBuf], current_desktop: &str, locale: &str) -> Vec<App
     });
     let mut seen_screenshots = HashSet::new();
     apps.retain(|app| {
-        if let Some(args) = parse_launch_spec(&app.path)
-            .and_then(|spec| native_screenshot_args(&spec.exec_argv))
+        if let Some(args) =
+            parse_launch_spec(&app.path).and_then(|spec| native_screenshot_args(&spec.exec_argv))
         {
             return seen_screenshots.insert(args);
         }
@@ -1556,9 +1556,18 @@ mod tests {
     #[test]
     fn terminal_programs_map_to_skinned_launcher() {
         let argv = |parts: &[&str]| parts.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
-        assert_eq!(native_terminal_args(&argv(&["foot"])), Some(vec!["de", "terminal"]));
-        assert_eq!(native_terminal_args(&argv(&["/usr/bin/kitty"])), Some(vec!["de", "terminal"]));
-        assert_eq!(native_terminal_args(&argv(&["alacritty"])), Some(vec!["de", "terminal"]));
+        assert_eq!(
+            native_terminal_args(&argv(&["foot"])),
+            Some(vec!["de", "terminal"])
+        );
+        assert_eq!(
+            native_terminal_args(&argv(&["/usr/bin/kitty"])),
+            Some(vec!["de", "terminal"])
+        );
+        assert_eq!(
+            native_terminal_args(&argv(&["alacritty"])),
+            Some(vec!["de", "terminal"])
+        );
         assert_eq!(native_terminal_args(&argv(&["foot", "-e", "htop"])), None);
         assert_eq!(native_terminal_args(&argv(&["firefox"])), None);
     }

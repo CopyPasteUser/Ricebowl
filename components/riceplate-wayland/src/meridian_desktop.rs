@@ -300,23 +300,21 @@ impl MeridianDesktopMenuState {
         if idx == 0 {
             return false;
         }
-        match (self.target, self.items.get(idx).map(|(item, _)| *item)) {
+        matches!(
+            (self.target, self.items.get(idx).map(|(item, _)| *item)),
             (
                 MenuTarget::EmptyDesktop,
                 Some(MenuItem::GetInfo | MenuItem::UseStacks | MenuItem::ShowViewOptions),
-            ) => true,
-            (
+            ) | (
                 MenuTarget::File(_),
                 Some(
                     MenuItem::MoveToTrash
-                    | MenuItem::GetInfo
-                    | MenuItem::CopyItem
-                    | MenuItem::ChangeIcon,
+                        | MenuItem::GetInfo
+                        | MenuItem::CopyItem
+                        | MenuItem::ChangeIcon,
                 ),
-            ) => true,
-            (MenuTarget::Drive(_), Some(MenuItem::Eject)) => true,
-            _ => false,
-        }
+            ) | (MenuTarget::Drive(_), Some(MenuItem::Eject))
+        )
     }
 
     pub fn height(&self) -> u32 {

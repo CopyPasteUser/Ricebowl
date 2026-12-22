@@ -707,8 +707,11 @@ class WaylandSessionTests(unittest.TestCase):
                               "de", "power", "--action", "suspend"])
         # Default energy policy on AC (O-12: standby never); the fixture has no
         # wlopm, so no screen-off timer.
+        restore = shlex.join([session.sys.executable,
+                              str(session.project_root() / "ricebowl/de/display_restore.py"),
+                              "--apply", "--delay", "1"])
         self.assertEqual(idle, ["/usr/bin/swayidle", "-w", "timeout", "600", lock,
-                                "before-sleep", lock, "lock", lock])
+                                "after-resume", restore, "before-sleep", lock, "lock", lock])
         self.assertNotIn(suspend, idle)
 
     def test_idle_lock_watcher_crash_stops_live_session_instead_of_rescuing(self):

@@ -1,6 +1,6 @@
 {
   "catalog_format": 1,
-  "description": "Machine-readable catalog of the stable ids a rice recipe may use. Authoritative validators: macrice/de/recipes.py and components/riceplate-wayland/src/recipe.rs. Structure is checked by schemas/rice-recipe.schema.json. Entries describe what exists today; anything absent here is unsupported.",
+  "description": "Machine-readable catalog of the stable ids a rice recipe may use. Authoritative validators: ricebowl/de/recipes.py and components/riceplate-wayland/src/recipe.rs. Structure is checked by schemas/rice-recipe.schema.json. Entries describe what exists today; anything absent here is unsupported.",
   "recipe_schema": "schemas/rice-recipe.schema.json",
   "recipe_schema_versions": {
     "min": 1,
@@ -87,6 +87,9 @@
     "meridian.desktop",
     "meridian.dock",
     "meridian.menubar",
+    "phantom.desktop",
+    "phantom.dock",
+    "phantom.topbar",
     "start_menu.columns",
     "taskbar.quick_launch",
     "taskbar.xp_chrome",
@@ -97,12 +100,14 @@
     "win10.taskbar",
     "window_chrome.luna",
     "window_chrome.meridian",
+    "window_chrome.phantom",
     "window_chrome.win10"
   ],
   "widget_styles": [
     "meridian",
     "luna",
-    "cobalt"
+    "cobalt",
+    "comic"
   ],
   "wallpapers": [
     "aero-seven-blue",
@@ -115,6 +120,7 @@
     "luna-hills",
     "meridian-day",
     "meridian-night",
+    "phantom-crimson",
     "ten-blue",
     "ten-midnight"
   ],
@@ -231,7 +237,7 @@
         "Waybar adapter renders a flattened subset; the native RicePlate renderer is authoritative"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/panel_chrome.rs",
         "components/riceplate-wayland/src/recipe.rs"
       ]
@@ -265,7 +271,7 @@
         "auto_hide optional"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/bars.rs"
       ]
     },
@@ -633,7 +639,7 @@
         "components/riceplate-wayland/src/luna_notifications.rs",
         "components/riceplate-wayland/src/meridian_notif_center.rs",
         "components/riceplate-wayland/src/osd.rs",
-        "macrice/de/notifications.py"
+        "ricebowl/de/notifications.py"
       ]
     },
     {
@@ -665,8 +671,8 @@
         "components/riceplate-wayland/src/luna_lock.rs",
         "components/riceplate-wayland/src/meridian_lock.rs",
         "components/riceplate-wayland/src/win10_lock.rs",
-        "macrice/de/lock.py",
-        "macrice/de/resources/luna_lock_scene.json"
+        "ricebowl/de/lock.py",
+        "ricebowl/de/resources/luna_lock_scene.json"
       ]
     },
     {
@@ -697,7 +703,7 @@
         "Alt+Tab and titlebar gradient limits of labwc 0.7 apply"
       ],
       "source": [
-        "macrice/de/resources/labwc"
+        "ricebowl/de/resources/labwc"
       ]
     },
     {
@@ -728,7 +734,7 @@
         "actions: applications, computer, documents, internet, lock, network, terminal, trash"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/desktop_icons.rs",
         "components/riceplate-wayland/src/icon_tile.rs"
       ]
@@ -758,7 +764,7 @@
         "run and help only in the Luna columns layout"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/native_menu.rs"
       ]
     }
@@ -786,7 +792,7 @@
         "status text card"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/desktop_widgets.rs"
       ]
     },
@@ -812,7 +818,7 @@
         "status text card"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/desktop_widgets.rs"
       ]
     },
@@ -840,7 +846,7 @@
         "shows Network and Audio status only"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/system_status.rs"
       ]
     },
@@ -864,7 +870,7 @@
         "text: 1-22 characters of A-Za-z0-9 space . _ : + -"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1046,7 +1052,7 @@
         "current temperature and WMO condition only, no forecast"
       ],
       "source": [
-        "macrice/de/weather.py",
+        "ricebowl/de/weather.py",
         "components/riceplate-wayland/src/widget_data.rs",
         "components/riceplate-wayland/src/desktop_widgets.rs"
       ],
@@ -1081,7 +1087,7 @@
         "action roles bind to: applications, audio-down, audio-mute, audio-up, bluetooth-toggle, clip-history, lock, settings, show-desktop, terminal, wifi-toggle"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/recipe.rs"
       ]
     }
@@ -1098,7 +1104,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/system_status.rs"
       ]
     },
@@ -1113,7 +1119,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/system_status.rs"
       ]
     },
@@ -1128,7 +1134,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/system_status.rs"
       ]
     },
@@ -1143,7 +1149,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/system_status.rs"
       ]
     },
@@ -1158,7 +1164,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/system_status.rs"
       ]
     },
@@ -1173,7 +1179,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/system_status.rs"
       ]
     },
@@ -1188,7 +1194,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/system_status.rs"
       ]
     },
@@ -1203,7 +1209,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
+        "ricebowl/de/recipes.py",
         "components/riceplate-wayland/src/system_status.rs"
       ]
     }
@@ -1220,8 +1226,8 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
-        "macrice/de/helpers.py"
+        "ricebowl/de/recipes.py",
+        "ricebowl/de/helpers.py"
       ]
     },
     {
@@ -1235,7 +1241,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1249,7 +1255,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1263,7 +1269,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1277,7 +1283,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1291,8 +1297,8 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py",
-        "macrice/de/helpers.py"
+        "ricebowl/de/recipes.py",
+        "ricebowl/de/helpers.py"
       ]
     },
     {
@@ -1308,7 +1314,7 @@
       ],
       "note": "resolves to the default browser/mail client or shows unavailable",
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1324,7 +1330,7 @@
       ],
       "note": "resolves to the default browser/mail client or shows unavailable",
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1338,7 +1344,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1352,7 +1358,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1366,7 +1372,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1380,7 +1386,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1394,7 +1400,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     }
   ],
@@ -1411,7 +1417,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1426,7 +1432,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1441,7 +1447,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1456,7 +1462,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1471,7 +1477,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1486,7 +1492,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1501,7 +1507,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1516,7 +1522,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1531,7 +1537,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1546,7 +1552,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1561,7 +1567,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1576,7 +1582,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1591,7 +1597,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1606,7 +1612,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1621,7 +1627,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1636,7 +1642,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1651,7 +1657,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1666,7 +1672,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1681,7 +1687,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1696,7 +1702,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1711,7 +1717,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1726,7 +1732,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1741,7 +1747,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1756,7 +1762,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1771,7 +1777,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1786,7 +1792,7 @@
         "error"
       ],
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     }
   ],
@@ -1796,7 +1802,7 @@
       "kind": "desktop-icon-action",
       "since_schema": 5,
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1804,7 +1810,7 @@
       "kind": "desktop-icon-action",
       "since_schema": 5,
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1812,7 +1818,7 @@
       "kind": "desktop-icon-action",
       "since_schema": 5,
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1820,7 +1826,7 @@
       "kind": "desktop-icon-action",
       "since_schema": 5,
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1828,7 +1834,7 @@
       "kind": "desktop-icon-action",
       "since_schema": 5,
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1836,7 +1842,7 @@
       "kind": "desktop-icon-action",
       "since_schema": 5,
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1844,7 +1850,7 @@
       "kind": "desktop-icon-action",
       "since_schema": 5,
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     },
     {
@@ -1852,7 +1858,7 @@
       "kind": "desktop-icon-action",
       "since_schema": 5,
       "source": [
-        "macrice/de/recipes.py"
+        "ricebowl/de/recipes.py"
       ]
     }
   ],
@@ -1950,7 +1956,7 @@
       ],
       "states_note": "unconfigured / loading / unavailable / offline",
       "source": [
-        "macrice/de/weather.py"
+        "ricebowl/de/weather.py"
       ]
     },
     {
@@ -1963,7 +1969,7 @@
       "states_note": "history is read on demand",
       "source": [
         "components/riceplate-wayland/src/ricepop.rs",
-        "macrice/de/notifications.py"
+        "ricebowl/de/notifications.py"
       ]
     },
     {
@@ -1973,7 +1979,7 @@
       "recipe_ids": [],
       "states_note": "reports the missing package-manager tool instead of faking updates",
       "source": [
-        "macrice/de/ricecooker.py"
+        "ricebowl/de/ricecooker.py"
       ]
     },
     {
@@ -1988,8 +1994,8 @@
       ],
       "states_note": "fixed protocol; cannot be replaced by a rice",
       "source": [
-        "macrice/de/session.py",
-        "macrice/de/lock.py"
+        "ricebowl/de/session.py",
+        "ricebowl/de/lock.py"
       ]
     },
     {
@@ -2002,8 +2008,8 @@
       ],
       "states_note": "action greyed out with a reason when nothing is installed",
       "source": [
-        "macrice/de/helpers.py",
-        "macrice/de/resources/helpers.json"
+        "ricebowl/de/helpers.py",
+        "ricebowl/de/resources/helpers.json"
       ]
     },
     {

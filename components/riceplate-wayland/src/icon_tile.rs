@@ -89,8 +89,8 @@ pub fn wrap(icon: &[u8], inner: usize, edge: usize, dark: bool) -> Vec<u8> {
                 // Shadow lies only outside the plate: black at `shadow` alpha.
                 let total = alpha + shadow;
                 if total > 0.0 {
-                    for k in 0..3 {
-                        col[k] = (col[k] * alpha) / total;
+                    for channel in &mut col {
+                        *channel = (*channel * alpha) / total;
                     }
                 }
                 alpha = total.min(1.0);

@@ -324,7 +324,8 @@ def test_plain_window_has_no_property_sheet_or_group_boxes(monkeypatch, tmp_path
     try:
         _pump(GLib)
         assert window._luna_sheet is None
+        # A FlowBox is fine: standalone buttons are grouped into a command strip.
         assert not [w for w in _walk(window.content, Gtk)
-                    if isinstance(w, (Gtk.Notebook, Gtk.Frame, Gtk.FlowBox))]
+                    if isinstance(w, (Gtk.Notebook, Gtk.Frame))]
     finally:
         window.window.destroy()

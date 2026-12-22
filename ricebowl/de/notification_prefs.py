@@ -181,7 +181,7 @@ PHANTOM_CRITICAL = "\n[urgency=critical]\nborder-color=#d90416ff\ndefault-timeou
 PHANTOM_TOAST = (
     ("background-color", "#0d0d0dff"), ("text-color", "#ffffffff"),
     ("border-color", "#ffffffff"), ("border-size", "4"), ("border-radius", "0"),
-    ("padding", "12"), ("margin", "54,16,0,0"), ("width", "360"), ("anchor", "top-right"),
+    ("padding", "12"), ("margin", "54,16,0,0"), ("width", "360"), ("height", "240"), ("anchor", "top-right"),
     ("markup", "1"),
     ("format", r'<span background="#ffffff" color="#0a0a0c" weight="bold"> %a // NOTIFICATION </span>\n<b>%s</b>\n%b'),
     ("layer", "top"), ("default-timeout", "5000"),

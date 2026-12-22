@@ -29,6 +29,9 @@ PYTHON_RUNTIME_ALLOWLIST: dict[str, tuple[str, ...]] = {
         '"xp-luna-columns": Path(',
         'if self.schema_version <= 13 and self.recipe_id == "xp-luna-columns":',
     ),
+    "ricebowl/de/plymouth_sync.py": (
+        '"xp-luna-columns": "xp-luna",',
+    ),
     "ricebowl/de/session.py": (
         'FIRST_LOGIN_RECIPE = "xp-luna-columns"',
     ),

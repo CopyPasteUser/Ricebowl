@@ -579,7 +579,11 @@ impl SupervisorState {
         };
         let deadline = Instant::now() + NATIVE_FRAME_TIMEOUT;
         let mut buf = [0u8; 64];
-        while !self.shutting_down {
+        // Signals are handled between activations, so the flag cannot change in here.
+        if self.shutting_down {
+            return Err(("session_stopping", "Session is shutting down"));
+        }
+        loop {
             if panel.try_wait().ok().flatten().is_some() {
                 break;
             }

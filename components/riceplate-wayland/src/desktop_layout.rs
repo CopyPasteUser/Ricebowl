@@ -1,10 +1,7 @@
 //! Deterministic icon placement in the logical dimensions of one Wayland output.
 //! No file access, timers or per-frame work: recompute only on output changes.
 
-use crate::recipe::{
-    DesktopComposition, DesktopIcon, WindowRegion, DESKTOP_WIDGET_HEIGHT, DESKTOP_WIDGET_WIDTH,
-    ICON_HEIGHT, ICON_WIDTH,
-};
+use crate::recipe::{DesktopComposition, DesktopIcon, WindowRegion, ICON_HEIGHT, ICON_WIDTH};
 
 const GAP: u32 = 8;
 
@@ -455,7 +452,9 @@ pub fn place_widgets(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::recipe::{DesktopWidget, DesktopWidgetKind};
+    use crate::recipe::{
+        DesktopWidget, DesktopWidgetKind, DESKTOP_WIDGET_HEIGHT, DESKTOP_WIDGET_WIDTH,
+    };
 
     fn icon(x: u32, y: u32) -> DesktopIcon {
         DesktopIcon {

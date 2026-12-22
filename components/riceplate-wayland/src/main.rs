@@ -80,9 +80,6 @@ mod meridian_desktop_icons;
 mod meridian_dock;
 mod meridian_glyphs;
 mod meridian_lock;
-mod phantom_assets;
-mod phantom_chrome;
-mod phantom_lock;
 mod meridian_menubar;
 mod meridian_notif_center;
 mod meridian_spotlight;
@@ -99,6 +96,9 @@ mod overlay_renderer;
 mod panel_chrome;
 mod panel_layers;
 mod panel_tooltip;
+mod phantom_assets;
+mod phantom_chrome;
+mod phantom_lock;
 mod power;
 mod quick_launch;
 mod raster;
@@ -1130,16 +1130,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     layer.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
     layer.commit();
 
-    let (dock_prefs, dock_apps, dock_pins) =
-        if recipe.has(Feature::MeridianDock) {
-            let prefs = meridian_dock::load_prefs();
-            let apps = installed_apps::discover();
-            let pins =
-                meridian_dock::load_pins().unwrap_or_else(|| meridian_dock::default_pins(&apps));
-            (prefs, apps, pins)
-        } else {
-            (meridian_dock::DockPrefs::default(), Vec::new(), Vec::new())
-        };
+    let (dock_prefs, dock_apps, dock_pins) = if recipe.has(Feature::MeridianDock) {
+        let prefs = meridian_dock::load_prefs();
+        let apps = installed_apps::discover();
+        let pins = meridian_dock::load_pins().unwrap_or_else(|| meridian_dock::default_pins(&apps));
+        (prefs, apps, pins)
+    } else {
+        (meridian_dock::DockPrefs::default(), Vec::new(), Vec::new())
+    };
 
     // Additional bars declared by schema v14 `"bars"` (`bars[1..]`).
     let extra_bars: Vec<bars::ExtraBar> = recipe
@@ -1498,9 +1496,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         file_desktop,
         desktop_icon_overrides: {
             let look = icon_look(&recipe);
-            let theme = desktop_icons::icon_theme_for(look).or_else(|| {
-                (look == "phantom").then(|| "RiceBowl-Phantom-Icons".to_owned())
-            });
+            let theme = desktop_icons::icon_theme_for(look)
+                .or_else(|| (look == "phantom").then(|| "RiceBowl-Phantom-Icons".to_owned()));
             app_icons::set_user_theme(theme);
             desktop_icons::load()
         },
@@ -5978,9 +5975,7 @@ impl RicePlate {
             self.open_win10_task_menu(group_index, pointer_x, mirror, qh);
             return;
         }
-        if !self.recipe.has(Feature::MenuXpContextMenus)
-            && !self.recipe.has(Feature::PhantomDock)
-        {
+        if !self.recipe.has(Feature::MenuXpContextMenus) && !self.recipe.has(Feature::PhantomDock) {
             return;
         }
         let groups = self.grouped_tasks();
@@ -7402,11 +7397,30 @@ impl RicePlate {
         self.extra_bars.iter().position(|bar| bar.spec.id == "dock")
     }
 
-    fn phantom_start_apps(&self) -> Vec<(String, String)> {
-        let q = self.menu_state.displayed_query().trim().to_ascii_lowercase();
-        let cat = self.phantom_start_category;
-        let mut items: Vec<(u8, String, String)> = self
+    fn phantom_start_apps(&self) -> Vec<(String, String, &'static str)> {
+        const FAVORITES: [&str; 14] = [
+            "ricefield",
+            "taskotto",
+            "ricepaper",
+            "riceview",
+            "ricecalc",
+            "ricebale",
+            "ricesack",
+            "ricespice",
+            "foot.desktop",
+            "waterfox",
+            "firefox",
+            "antigravity",
+            "codium",
+            ":code.",
+        ];
+        let q = self
             .menu_state
+            .displayed_query()
+            .trim()
+            .to_ascii_lowercase();
+        let cat = self.phantom_start_category;
+        self.menu_state
             .apps
             .iter()
             .filter(|app| {
@@ -7423,46 +7437,15 @@ impl RicePlate {
                     phantom_chrome::StartCategory::Terminal => {
                         app.search_text.contains("terminal") || app.search_text.contains("foot")
                     }
-                    phantom_chrome::StartCategory::Favorites
-                    | phantom_chrome::StartCategory::AllApps => true,
+                    phantom_chrome::StartCategory::Favorites => {
+                        let id = app.action.to_ascii_lowercase();
+                        !q.is_empty() || FAVORITES.iter().any(|name| id.contains(name))
+                    }
+                    phantom_chrome::StartCategory::AllApps => true,
                 }
             })
-            .map(|app| {
-                let rank = if cat == phantom_chrome::StartCategory::Favorites {
-                    let s = app.search_text.as_str();
-                    if s.contains("ricefield")
-                        || s.contains("taskotto")
-                        || s.contains("ricepaper")
-                        || s.contains("riceview")
-                        || s.contains("ricecalc")
-                        || s.contains("ricebale")
-                        || s.contains("ricesack")
-                        || s.contains("ricespice")
-                        || s.contains("foot")
-                        || s.contains("waterfox")
-                        || s.contains("firefox")
-                        || s.contains("antigravity")
-                        || s.contains("code")
-                    {
-                        0u8
-                    } else {
-                        1u8
-                    }
-                } else {
-                    0u8
-                };
-                (rank, app.name.clone(), app.action.clone())
-            })
-            .collect();
-        if cat == phantom_chrome::StartCategory::Favorites {
-            items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase())));
-        }
-        items.into_iter().map(|(_, n, a)| (n, a)).collect()
-    }
-
-    fn phantom_topbar_compact(&self) -> bool {
-        // Option 1: permanent compact-slanted topbar (68px height, 66px exclusive zone).
-        false
+            .map(|app| (app.name.clone(), app.action.clone(), app.category.label()))
+            .collect()
     }
 
     fn redraw_phantom_taskbar(&mut self, qh: &QueueHandle<Self>) {
@@ -8856,7 +8839,12 @@ impl RicePlate {
         };
         raster::with_paint_scale(plan.scale120, || {
             if self.recipe.has(Feature::PhantomTopbar) {
-                phantom_chrome::paint_app_switcher(canvas, (width, height), &layer.state, &self.recipe);
+                phantom_chrome::paint_app_switcher(
+                    canvas,
+                    (width, height),
+                    &layer.state,
+                    &self.recipe,
+                );
             } else {
                 meridian_windows::paint_app_switcher(canvas, &layer.state, &self.recipe);
             }
@@ -9249,7 +9237,12 @@ impl RicePlate {
                     self.phantom_cc_hover,
                 );
             } else {
-                meridian_control_center::paint(canvas, &cc.state, &self.system_status, &self.recipe);
+                meridian_control_center::paint(
+                    canvas,
+                    &cc.state,
+                    &self.system_status,
+                    &self.recipe,
+                );
             }
         });
         anim::scale_alpha(canvas, cc.fade.fade(Instant::now()));
@@ -9599,10 +9592,8 @@ impl RicePlate {
     fn close_spotlight(&mut self) {
         if let Some(sp) = self.spotlight.take() {
             self.app_press = None;
-            if sp.ten.is_some() {
-                if self.task_menu.as_ref().is_some_and(|menu| menu.over_start) {
-                    self.close_task_menu();
-                }
+            if sp.ten.is_some() && self.task_menu.as_ref().is_some_and(|menu| menu.over_start) {
+                self.close_task_menu();
             }
             trim_glibc_heap();
         }
@@ -11211,9 +11202,8 @@ impl RicePlate {
             // Also sent by `ricebowl de desktop-icon` after the owner picked a picture.
             self.desktop_icon_overrides = desktop_icons::load();
             let look = icon_look(&self.recipe);
-            let theme = desktop_icons::icon_theme_for(look).or_else(|| {
-                (look == "phantom").then(|| "RiceBowl-Phantom-Icons".to_owned())
-            });
+            let theme = desktop_icons::icon_theme_for(look)
+                .or_else(|| (look == "phantom").then(|| "RiceBowl-Phantom-Icons".to_owned()));
             app_icons::set_user_theme(theme);
             let prefs = widget_prefs::load(icon_look(&self.recipe));
             self.widgets_hidden = widget_prefs::apply(&mut self.recipe, &prefs);
@@ -13280,7 +13270,9 @@ impl RicePlate {
                         .as_ref()
                         .and_then(|o| self.logical_output_size(o))
                         .map_or(768, |(_, h)| h);
-                    let bottom_edge = screen_h.saturating_sub(sy as u32);
+                    // `lift` counts from the dock to the menu's lower edge.
+                    let menu_h = task_menu::metrics(&self.recipe).height(&rows);
+                    let bottom_edge = screen_h.saturating_sub(sy as u32 + menu_h + 54);
                     if let Some(out) = output {
                         self.open_context_menu(
                             rows,
@@ -16470,7 +16462,6 @@ impl RicePlate {
                 return;
             }
         };
-        let phantom_compact = false;
         if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
             let snap = meridian_menubar::MenubarSnapshot {
                 active_app_name: &ctx.display_name,
@@ -16495,40 +16486,33 @@ impl RicePlate {
             });
         } else {
             raster::with_paint_scale(plan.scale120, || {
-                paint_panel_pointer(
-                    canvas,
-                    mirror.width,
-                    mirror.height,
-                    &self.recipe,
-                    &groups,
-                    &self.clock,
-                    &self.power,
-                    &self.system_status,
-                    &self.tray_state,
-                    mirror.task_offset,
-                    selected,
-                    self.control_pending,
-                    self.control_result,
-                    self.control_sender.is_some(),
-                    visual,
-                );
                 if let Some(ref date_str) = phantom_date {
-                    let eff_h = if phantom_compact {
-                        46.min(mirror.height)
-                    } else {
-                        mirror.height
-                    };
-                    if eff_h < mirror.height {
-                        canvas.fill(0);
-                        phantom_chrome::paint_topbar_bg(canvas, mirror.width, eff_h);
-                    }
+                    phantom_chrome::paint_topbar_bg(canvas, mirror.width, mirror.height);
                     phantom_chrome::paint_topbar_hud(
                         canvas,
-                        (mirror.width, eff_h),
+                        (mirror.width, mirror.height),
                         &self.recipe,
                         date_str,
                         &self.clock,
                         self.phantom_topbar_hover,
+                    );
+                } else {
+                    paint_panel_pointer(
+                        canvas,
+                        mirror.width,
+                        mirror.height,
+                        &self.recipe,
+                        &groups,
+                        &self.clock,
+                        &self.power,
+                        &self.system_status,
+                        &self.tray_state,
+                        mirror.task_offset,
+                        selected,
+                        self.control_pending,
+                        self.control_result,
+                        self.control_sender.is_some(),
+                        visual,
                     );
                 }
             });
@@ -17131,8 +17115,14 @@ impl RicePlate {
             // Strict, fixed argv: opens only the GTK browser, no watcher.
             "clip-history" => ("ricebowl", vec!["de", "clip", "--clip-op", "gui"]),
             "lock" => ("ricebowl", vec!["de", "lock"]),
-            "reboot" => (ricebowl_cli_program(), vec!["de", "power", "--action", "reboot", "--force"]),
-            "poweroff" => (ricebowl_cli_program(), vec!["de", "power", "--action", "poweroff", "--force"]),
+            "reboot" => (
+                ricebowl_cli_program(),
+                vec!["de", "power", "--action", "reboot", "--force"],
+            ),
+            "poweroff" => (
+                ricebowl_cli_program(),
+                vec!["de", "power", "--action", "poweroff", "--force"],
+            ),
             "logout" => {
                 // The sound child is detached; labwc ends the session right after.
                 play_system_sound("logout");
@@ -17594,7 +17584,8 @@ impl RicePlate {
             result: self.control_result,
             worker_ready: self.control_sender.is_some(),
         });
-        let phantom_start = self.recipe.has(Feature::PhantomTopbar) && !self.notification_state.open;
+        let phantom_start =
+            self.recipe.has(Feature::PhantomTopbar) && !self.notification_state.open;
         let phantom_apps = if phantom_start {
             self.phantom_start_apps()
         } else {
@@ -17661,9 +17652,9 @@ impl RicePlate {
             let scroll = self.phantom_start_scroll.min(max_scroll);
             self.phantom_start_scroll = scroll;
             let end = (scroll + phantom_chrome::START_MAX_APPS).min(total);
-            let refs: Vec<(&str, &str)> = phantom_apps[scroll..end]
+            let refs: Vec<(&str, &str, &str)> = phantom_apps[scroll..end]
                 .iter()
-                .map(|(n, a)| (n.as_str(), a.as_str()))
+                .map(|(n, a, c)| (n.as_str(), a.as_str(), *c))
                 .collect();
             let vis_selected = if self.phantom_start_kb_active {
                 self.phantom_start_selected
@@ -18128,18 +18119,12 @@ impl RicePlate {
                     );
                 }
                 let label = ui_language::t(&icon.label).to_uppercase();
-                let tw = phantom_assets::measure_display_text(&label, 13.0);
-                let tx = (width as i32 - tw).max(4) / 2;
-                let fg = if focused { 0xffff_f5f0 } else { 0xffff_ffff };
-                phantom_assets::draw_outlined_text(
+                phantom_chrome::paint_icon_label(
                     canvas,
                     (width, height),
-                    (tx, 58),
                     &label,
-                    13.0,
-                    fg,
-                    2,
-                    0xff0d_0d10,
+                    focused,
+                    &self.recipe,
                 );
             } else if !desktop_art::paint_shortcut(
                 canvas,
@@ -21264,7 +21249,7 @@ impl RicePlate {
         };
         let bar_bg = self.recipe.background;
         let clock = self.clock.clone();
-        let power = self.power.clone();
+        let power = self.power;
         let system_status = self.system_status.clone();
         let control_pending = self.control_pending;
         let control_result = self.control_result;
@@ -21397,10 +21382,15 @@ impl RicePlate {
         } else if is_phantom_taskbar {
             let tb_wins: Vec<phantom_chrome::TaskbarWindow<'_>> = groups
                 .iter()
-                .filter_map(|g| self.tasks.get(g.representative))
-                .filter(|t| t.ready)
-                .map(|t| phantom_chrome::TaskbarWindow {
-                    title: t.title.as_str(),
+                .filter_map(|g| Some((self.tasks.get(g.representative)?, g)))
+                .filter(|(t, _)| t.ready)
+                .map(|(t, g)| phantom_chrome::TaskbarWindow {
+                    title: if t.title.is_empty() {
+                        &g.label
+                    } else {
+                        &t.title
+                    },
+                    count: g.members.len(),
                     app_id: t.app_id.as_str(),
                     active: t.active,
                     minimized: t.minimized,
@@ -21580,7 +21570,6 @@ impl RicePlate {
                 return;
             }
         };
-        let phantom_compact = false;
         if let Some((ctx, clock, kb, maximized_touching)) = meridian_ctx.as_ref() {
             let snap = meridian_menubar::MenubarSnapshot {
                 active_app_name: &ctx.display_name,
@@ -21599,54 +21588,42 @@ impl RicePlate {
             });
         } else {
             raster::with_paint_scale(plan.scale120, || {
-                paint_panel_pointer(
-                    canvas,
-                    width,
-                    height,
-                    &self.recipe,
-                    &groups,
-                    &self.clock,
-                    &self.power,
-                    &self.system_status,
-                    &self.tray_state,
-                    self.task_offset,
-                    selected,
-                    self.control_pending,
-                    self.control_result,
-                    self.control_sender.is_some(),
-                    visual,
-                );
                 if let Some(ref date_str) = phantom_date {
-                    let eff_h = if phantom_compact {
-                        44.min(height)
-                    } else {
-                        height
-                    };
-                    if eff_h < height {
-                        canvas.fill(0);
-                        phantom_chrome::paint_topbar_bg(canvas, width, eff_h);
-                    }
+                    phantom_chrome::paint_topbar_bg(canvas, width, height);
                     phantom_chrome::paint_topbar_hud(
                         canvas,
-                        (width, eff_h),
+                        (width, height),
                         &self.recipe,
                         date_str,
                         &self.clock,
                         self.phantom_topbar_hover,
+                    );
+                } else {
+                    paint_panel_pointer(
+                        canvas,
+                        width,
+                        height,
+                        &self.recipe,
+                        &groups,
+                        &self.clock,
+                        &self.power,
+                        &self.system_status,
+                        &self.tray_state,
+                        self.task_offset,
+                        selected,
+                        self.control_pending,
+                        self.control_result,
+                        self.control_sender.is_some(),
+                        visual,
                     );
                 }
             });
         }
         if phantom_date.is_some() {
             if let Ok(region) = Region::new(&self.compositor) {
-                if self.phantom_topbar_compact() {
-                    // Slim straight strip so maximized windows' titlebars/close buttons are 100% clickable.
-                    region.add(0, 0, width as i32, (height as i32).min(44));
-                } else {
-                    // Permanent compact-slanted bar (68px height, 66px exclusive zone).
-                    region.add(0, 0, width as i32, (height as i32).min(48));
-                    region.add(0, 0, 230.min(width as i32), height as i32);
-                }
+                // Permanent compact-slanted bar (68px height, 66px exclusive zone).
+                region.add(0, 0, width as i32, (height as i32).min(48));
+                region.add(0, 0, 230.min(width as i32), height as i32);
                 surface.set_input_region(Some(region.wl_region()));
             }
         }
@@ -24352,7 +24329,16 @@ fn paint_menu_state(
             for y in 0..36u32 {
                 let x = offset + (36 - y) / 3;
                 if x < width {
-                    fill_rect(canvas, width, height, x, y, 7.min(width - x), 1, 0xffd9_0416);
+                    fill_rect(
+                        canvas,
+                        width,
+                        height,
+                        x,
+                        y,
+                        7.min(width - x),
+                        1,
+                        0xffd9_0416,
+                    );
                 }
             }
         }
@@ -26783,7 +26769,10 @@ fn paint_file_icon(
                         "folder_videos.png"
                     } else if lower.contains("game") {
                         "folder_games.png"
-                    } else if lower.contains("code") || lower.contains("src") || lower.contains("dev") {
+                    } else if lower.contains("code")
+                        || lower.contains("src")
+                        || lower.contains("dev")
+                    {
                         "folder_code.png"
                     } else {
                         "folder_default.png"
@@ -26841,14 +26830,7 @@ fn paint_file_icon(
                 draw_rice_text(canvas, w, h, 46, 24, "*", 0xffff_ffff, style);
             }
         }
-        if selected {
-            fill_rect(canvas, w, h, 2, 59, w - 4, 25, 0xffff_ffff);
-            fill_rect(canvas, w, h, 3, 60, w - 6, 23, 0xeed9_0416);
-        }
-        let label = fit_rice_text(&entry.label, w.saturating_sub(9), style);
-        let left = w.saturating_sub(rice_text_width(&label, style)) / 2;
-        draw_rice_text(canvas, w, h, left + 1, 68, &label, 0xff0a_0a0c, style);
-        draw_rice_text(canvas, w, h, left, 67, &label, 0xffff_ffff, style);
+        phantom_chrome::paint_icon_label(canvas, (w, h), &entry.label, selected, style);
         return;
     }
     let (fill, title) = match entry.kind {
@@ -27652,10 +27634,9 @@ impl LayerShellHandler for RicePlate {
             .as_ref()
             .is_some_and(|sw| sw.surface.wl_surface() == layer.wl_surface())
         {
-            let expected = self
-                .app_switcher
-                .as_ref()
-                .map_or((0, 0), |sw| sw.state.size());
+            let expected = self.app_switcher.as_ref().map_or((0, 0), |sw| {
+                sw.phantom_size.unwrap_or_else(|| sw.state.size())
+            });
             if config.new_size != expected {
                 self.close_app_switcher();
                 return;
@@ -30388,7 +30369,7 @@ impl KeyboardHandler for RicePlate {
                     self.redraw_menu(qh);
                 }
                 Keysym::Return | Keysym::KP_Enter => {
-                    if let Some((_name, action)) = apps.get(self.phantom_start_selected) {
+                    if let Some((_name, action, _)) = apps.get(self.phantom_start_selected) {
                         let act = action.clone();
                         self.set_menu_visible(false, qh);
                         self.launch_installed_app(&act);
@@ -31141,12 +31122,17 @@ impl RicePlate {
                 .as_ref()
                 .is_some_and(|sw| sw.surface.wl_surface() == &event.surface)
             {
-                let hit = self
-                    .app_switcher
-                    .as_ref()
-                    .and_then(|sw| sw.state.hit(event.position.0, event.position.1));
+                // The Phantom strip slides to the selected card, so there only a
+                // click selects; hovering would make the cards run away.
+                let strip = self.app_switcher.as_ref().and_then(|sw| sw.phantom_size);
+                let hit = self.app_switcher.as_ref().and_then(|sw| match strip {
+                    Some(size) => phantom_chrome::hit_app_switcher(size, &sw.state, event.position),
+                    None => sw.state.hit(event.position.0, event.position.1),
+                });
                 match event.kind {
-                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                    PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. }
+                        if strip.is_none() =>
+                    {
                         if let Some(sw) = self.app_switcher.as_mut() {
                             if sw.state.hovered != hit {
                                 sw.state.hovered = hit;
@@ -31274,7 +31260,7 @@ impl RicePlate {
                                         if let Some(cc) = self.control_center.as_mut() {
                                             cc.state.display_override = Some(bpct);
                                         }
-                                        self.set_brightness_from_card(bpct.into());
+                                        self.set_brightness_from_card(bpct);
                                         self.redraw_control_center();
                                     }
                                     _ => {}
@@ -31333,7 +31319,7 @@ impl RicePlate {
                                         if let Some(cc) = self.control_center.as_mut() {
                                             cc.state.display_override = Some(pct);
                                         }
-                                        self.set_brightness_from_card(pct.into());
+                                        self.set_brightness_from_card(pct);
                                         self.redraw_control_center();
                                     }
                                 }
@@ -31375,7 +31361,7 @@ impl RicePlate {
                                 if let Some(cc) = self.control_center.as_mut() {
                                     cc.state.display_override = Some(level);
                                 }
-                                self.set_brightness_from_card(level.into());
+                                self.set_brightness_from_card(level);
                                 self.redraw_control_center();
                             }
                         } else if drag_vol {
@@ -32173,18 +32159,19 @@ impl RicePlate {
                         .iter()
                         .chain(self.menu_mirrors.iter())
                         .find(|layer| layer.surface.wl_surface() == &event.surface)
-                        .map_or((phantom_chrome::START_W, phantom_chrome::START_H), |layer| {
-                            layer.size
-                        });
+                        .map_or(
+                            (phantom_chrome::START_W, phantom_chrome::START_H),
+                            |layer| layer.size,
+                        );
                     let apps = self.phantom_start_apps();
                     let max_scroll = apps.len().saturating_sub(phantom_chrome::START_MAX_APPS);
                     let scroll = self.phantom_start_scroll.min(max_scroll);
-                    let visible_len = apps.len().saturating_sub(scroll).min(phantom_chrome::START_MAX_APPS);
-                    let phit = phantom_chrome::hit_start_menu(
-                        menu_size,
-                        visible_len,
-                        event.position,
-                    );
+                    let visible_len = apps
+                        .len()
+                        .saturating_sub(scroll)
+                        .min(phantom_chrome::START_MAX_APPS);
+                    let phit =
+                        phantom_chrome::hit_start_menu(menu_size, visible_len, event.position);
                     match event.kind {
                         PointerEventKind::Axis { vertical, .. } => {
                             let step = if vertical.discrete != 0 {
@@ -32197,7 +32184,8 @@ impl RicePlate {
                                 0
                             };
                             if step != 0 {
-                                let next_scroll = (scroll as i32 + step).clamp(0, max_scroll as i32) as usize;
+                                let next_scroll =
+                                    (scroll as i32 + step).clamp(0, max_scroll as i32) as usize;
                                 if next_scroll != self.phantom_start_scroll {
                                     self.phantom_start_scroll = next_scroll;
                                     self.redraw_menu(qh);
@@ -32237,7 +32225,8 @@ impl RicePlate {
                                     }
                                     phantom_chrome::StartHit::SearchBox => {}
                                     phantom_chrome::StartHit::App(vis_idx) => {
-                                        if let Some((_name, action)) = apps.get(scroll + vis_idx) {
+                                        if let Some((_name, action, _)) = apps.get(scroll + vis_idx)
+                                        {
                                             let act = action.clone();
                                             if !self.arm_app_press(
                                                 &act,
@@ -32273,7 +32262,7 @@ impl RicePlate {
                             button: BTN_RIGHT, ..
                         } => {
                             if let Some(phantom_chrome::StartHit::App(vis_idx)) = phit {
-                                if let Some((_name, action)) = apps.get(scroll + vis_idx) {
+                                if let Some((_name, action, _)) = apps.get(scroll + vis_idx) {
                                     let act = action.clone();
                                     self.open_start_app_menu(&act, event.position, qh);
                                 }
@@ -33727,15 +33716,10 @@ impl RicePlate {
                 }
             }
             if self.recipe.has(Feature::PhantomTopbar) {
-                let eff_h = if self.phantom_topbar_compact() {
-                    44.min(panel_height)
-                } else {
-                    panel_height
-                };
                 let next_tab = if matches!(event.kind, PointerEventKind::Leave { .. }) {
                     None
                 } else {
-                    phantom_chrome::hit_topbar_tab((panel_width, eff_h), event.position)
+                    phantom_chrome::hit_topbar_tab((panel_width, panel_height), event.position)
                 };
                 if self.phantom_topbar_hover != next_tab {
                     if next_tab.is_some() {
@@ -33828,13 +33812,8 @@ impl RicePlate {
                         continue;
                     }
                     if self.recipe.has(Feature::PhantomTopbar) && button == BTN_LEFT {
-                        let eff_h = if self.phantom_topbar_compact() {
-                            44.min(panel_height)
-                        } else {
-                            panel_height
-                        };
                         if let Some(tab) = phantom_chrome::hit_topbar_tab(
-                            (panel_width, eff_h),
+                            (panel_width, panel_height),
                             event.position,
                         ) {
                             phantom_chrome::play_ui_sound("click");

@@ -51,6 +51,7 @@ class OriginalArtworkTests(unittest.TestCase):
             "assets/wallpapers/classic-teal.jpg",
             "assets/wallpapers/meridian-day.jpg",
             "assets/wallpapers/meridian-night.jpg",
+            "assets/wallpapers/phantom-crimson.png",  # gen_phantom_assets.py
         }
         tracked = {p.relative_to(ROOT).as_posix() for p in (ROOT / "assets/wallpapers").iterdir()}
         self.assertEqual(tracked - set(art.WALLPAPERS) - other_generators, set())

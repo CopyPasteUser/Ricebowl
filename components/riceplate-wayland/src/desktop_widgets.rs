@@ -1309,7 +1309,7 @@ mod tests {
     #[test]
     fn cobalt_tile_uses_accent_override_not_default() {
         let mut style = styled(WidgetStyle::Cobalt);
-        style.accent_override = Some(0x0063_b1);
+        style.accent_override = Some(0x0000_63b1);
         let mut buf = vec![0u8; 200 * 96 * 4];
         paint_vitals(
             &mut buf,
@@ -1319,7 +1319,10 @@ mod tests {
         );
         // Darkened by 0.22 for vitals: verify pixel (0,0) is blue-dominant, never purple.
         let (b, g, r) = (buf[0], buf[1], buf[2]);
-        assert!(b > r && b > g, "expected blue Cobalt tile, got r={r} g={g} b={b}");
+        assert!(
+            b > r && b > g,
+            "expected blue Cobalt tile, got r={r} g={g} b={b}"
+        );
     }
 
     /// Visual review helper: `cargo test --release -- --ignored write_widget_style_sheets`.

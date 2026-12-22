@@ -554,13 +554,13 @@ def _phantom_file_manager() -> str:
 
 def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
     """Attach Phantom Noir-Comic keybinds to a labwc <keyboard> element."""
-    from . import luna_hotkeys
+    from . import helpers, luna_hotkeys
 
     cli = _ricebowl_cli()
     replaced = {
-        "W-space": "fuzzel",
-        "W-Return": "ricebowl de terminal",
-        "Print": "ricebowl de shot --clipboard",
+        "W-space": helpers.known_commands("launcher"),
+        "W-Return": {"ricebowl de terminal"},
+        "Print": {"ricebowl de shot --clipboard"},
     }
     binds: list[tuple[str, str, str, bool]] = [
         ("W-space", "Execute", "riceplate-native --desktop-command start-menu", False),
@@ -597,7 +597,7 @@ def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
     for key, action_name, target, on_release in binds:
         if key in existing:
             old_cmd = replaced.get(key)
-            if old_cmd and all(_kb_exec_cmd(kb) == old_cmd for kb in existing[key]):
+            if old_cmd and all(_kb_exec_cmd(kb) in old_cmd for kb in existing[key]):
                 for kb in existing.pop(key):
                     keyboard.remove(kb)
             else:
@@ -841,13 +841,9 @@ def session_shows_meridian(env: Mapping[str, str]) -> bool:
 
 
 def session_shows_phantom(env: Mapping[str, str]) -> bool:
-    """True when the running rice is Phantom."""
-    try:
-        from . import wallpaper_prefs
-        if wallpaper_prefs.running_rice() == "phantom":
-            return True
-    except Exception:
-        pass
+    """Follow the rice on screen; without a session its name."""
+    if env.get("RICEBOWL_DE_SESSION_CONFIG"):
+        return _session_rc_theme_name(env) == PHANTOM_THEME_NAME
     return env.get("RICEBOWL_DE_RECIPE") == "phantom"
 
 

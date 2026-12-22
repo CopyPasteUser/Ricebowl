@@ -235,7 +235,7 @@ pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, st
     panel(buf, size, whole, 5.0, WHITE, |_| 1.0);
     for row in 0..BUTTON - 2 {
         let color = mix(0xff63_c95a, 0xff23_8b1e, row as f32 / BUTTON as f32);
-        let inset = u32::from(row < 2 || row > BUTTON - 5) * 2;
+        let inset = u32::from(!(2..=BUTTON - 5).contains(&row)) * 2;
         fill_rect(
             buf,
             w,

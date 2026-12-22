@@ -45,11 +45,9 @@ pub fn load_from(path: &Path) -> Option<HashMap<PathBuf, PathBuf>> {
             .filter_map(|(item, picture)| {
                 let (item, picture) = (PathBuf::from(item), PathBuf::from(picture.as_str()?));
                 let picture_ok = picture.is_absolute()
-                    && picture
-                        .extension()
-                        .is_some_and(|e| {
-                            e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("svg")
-                        });
+                    && picture.extension().is_some_and(|e| {
+                        e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("svg")
+                    });
                 (item.is_absolute() && picture_ok).then_some((item, picture))
             })
             .collect(),

@@ -12,11 +12,29 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-W, H = 1920, 1080
+W, H = 1920, 1080  # design coordinates
+OUT_SIZE = (2560, 1440)
+SUPERSAMPLE = 4  # drawn this much larger, then averaged down: smooth edges
 OUT = Path(__file__).resolve().parents[1] / "assets" / "wallpapers" / "phantom-crimson.png"
 
 
-def _star(draw: ImageDraw.ImageDraw, cx: float, cy: float, r_outer: float, r_inner: float,
+class _Scaled:
+    """ImageDraw in design coordinates on the supersampled image."""
+
+    def __init__(self, img: Image.Image) -> None:
+        self._draw = ImageDraw.Draw(img)
+
+    def polygon(self, pts, fill, outline=None) -> None:
+        self._draw.polygon([(x * SUPERSAMPLE, y * SUPERSAMPLE) for x, y in pts], fill=fill, outline=outline)
+
+    def ellipse(self, box, fill) -> None:
+        self._draw.ellipse([v * SUPERSAMPLE for v in box], fill=fill)
+
+    def rectangle(self, box, fill) -> None:
+        self._draw.rectangle([v * SUPERSAMPLE for v in box], fill=fill)
+
+
+def _star(draw: _Scaled, cx: float, cy: float, r_outer: float, r_inner: float,
           angle_deg: float, fill: tuple[int, int, int, int], outline=None) -> None:
     pts = []
     for i in range(10):
@@ -28,8 +46,15 @@ def _star(draw: ImageDraw.ImageDraw, cx: float, cy: float, r_outer: float, r_inn
 
 def build() -> Image.Image:
     # Base obsidian ink
-    img = Image.new("RGBA", (W, H), (10, 10, 12, 255))
-    draw = ImageDraw.Draw(img)
+    img = Image.new("RGBA", (W * SUPERSAMPLE, H * SUPERSAMPLE), (10, 10, 12, 255))
+    draw = _Scaled(img)
+
+    # Halftone dot band on left edge, below the crimson field so it ends at its diagonal
+    for gx in range(32, 620, 32):
+        for gy in range(28, H, 32):
+            ratio = max(0.0, 1.0 - gx / 620.0)
+            r = 2 + ratio * 7
+            draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(217, 4, 22, 255))
 
     # Dramatic diagonal crimson field across center-right
     draw.polygon([(W * 0.24, 0), (W, 0), (W, H * 0.82), (W * 0.10, H)], fill=(205, 10, 26, 255))
@@ -45,19 +70,11 @@ def build() -> Image.Image:
     ):
         draw.polygon([(x0, 0), (x0 + width, 0), (x0 - H * 0.14 + width, H), (x0 - H * 0.14, H)], fill=color)
 
-    # Halftone dot band on left edge
-    for gx in range(32, 620, 32):
-        for gy in range(28, H, 32):
-            ratio = max(0.0, 1.0 - gx / 620.0)
-            r = int(2 + ratio * 7)
-            if r >= 2:
-                draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(217, 4, 22, int(60 + ratio * 150)))
-
     # Halftone dot band on bottom-right corner
     for gx in range(W - 560, W, 30):
         for gy in range(H - 420, H, 30):
             ratio = max(0.0, (gx - (W - 560)) / 560.0) * max(0.0, (gy - (H - 420)) / 420.0)
-            r = int(ratio * 10)
+            r = ratio * 10
             if r >= 2:
                 draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(10, 10, 12, 200))
 
@@ -94,7 +111,7 @@ def build() -> Image.Image:
 
     # Bold angled red comic framing slash near bottom-right
     draw.polygon([(W * 0.72, H), (W, H * 0.72), (W, H)], fill=(217, 4, 22, 140))
-    return img.convert("RGB")
+    return img.convert("RGB").resize(OUT_SIZE, Image.Resampling.LANCZOS)
 
 
 def main() -> int:

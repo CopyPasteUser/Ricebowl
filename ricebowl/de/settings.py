@@ -1024,7 +1024,9 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self.window.get_style_context().add_class("ricespice-phantom")
             hb = Gtk.HeaderBar()
             hb.set_show_close_button(True)
-            hb.set_title("")
+            # GTK takes the window title from the bar; the artwork replaces its text.
+            hb.set_title(win_title)
+            hb.set_custom_title(Gtk.Label())
             hb.set_vexpand(False)
             hb.get_style_context().add_class("phantom-headerbar")
             title_area = Gtk.DrawingArea()
@@ -1474,7 +1476,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self._phantom_star(cr, 28.0, h * 0.5, 8.0, 3.2, -0.35)
         cr.set_source_rgb(1.0, 0.85, 0.25)
         cr.fill()
-        # Persona Ransom-Note Cutout Title: [R] ICE [S] PICE // SYSTEM CONFIG
+        # Ransom-note Cutout Title: [R] ICE [S] PICE // SYSTEM CONFIG
         cr.select_font_face("Anton", 0, 0)
         # Tilted white-bordered black box for 'R'
         cr.save()
@@ -1750,7 +1752,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         cr.close_path()
         cr.set_source_rgb(0.02, 0.02, 0.03)
         cr.fill()
-        # Skewed, slightly upward-tilted Persona pill body.
+        # Skewed, slightly upward-tilted pill body.
         cr.new_path()
         cr.move_to(skew, 3.0)
         cr.line_to(w - 6.0, 0.5)
@@ -2018,7 +2020,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             return False
 
     def _phantom_enhance_content(self) -> None:
-        """Transform plain stacked Phantom settings pages into Persona 5 cards,
+        """Transform plain stacked Phantom settings pages into comic cards,
         compact command strips, and horizontal label+action item rows without
         breaking existing GTK signal handlers."""
         Gtk = self.Gtk
@@ -6604,9 +6606,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         if self.phantom:
             self._text("Topbar & taskbar", css="ricespice-section")
             self._text(
-                "The Phantom topbar switches automatically to the slim 44 px strip whenever any "
-                "window is open so titlebar buttons stay clickable. The bottom taskbar lists your "
-                "running windows with Noir-Comic right-click actions.",
+                "The taskbar lists your running windows. Right-click one for its window actions.",
                 css="ricespice-note",
             )
             self._text("Clock", css="ricespice-section")

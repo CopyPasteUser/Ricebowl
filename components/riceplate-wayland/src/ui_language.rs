@@ -100,7 +100,7 @@ impl Language {
     }
 
     /// The catalog text for an English msgid; unknown text passes through.
-    pub fn tr<'a>(self, msgid: &'a str) -> &'a str {
+    pub fn tr(self, msgid: &str) -> &str {
         self.tr_static(msgid).unwrap_or(msgid)
     }
 
@@ -915,6 +915,9 @@ pub const CATALOG: &[(&str, &str)] = &[
             ("What do you want the computer to do?", "Was soll der Computer tun?"),
             ("The PC stays on but uses low power. Apps stay open.", "Der PC bleibt an, braucht aber wenig Strom. Apps bleiben offen."),
             ("Closes all apps and turns off the PC.", "Schließt alle Apps und schaltet den PC aus."),
+            ("Closes all apps and restarts the PC.", "Schließt alle Apps und startet den PC neu."),
+            ("Low power, apps stay open.", "Wenig Strom, Apps bleiben offen."),
+            ("Power", "Ein/Aus"),
             ("Closes all apps, turns off the PC and turns it on again.", "Schließt alle Apps, schaltet den PC aus und wieder ein."),
             ("Closes your apps and signs you out.", "Schließt deine Apps und meldet dich ab."),
     ("Type your password", "Passwort eingeben"),
@@ -2252,6 +2255,7 @@ mod tests {
         // values, XDG directory names, internal errors and the fixed sample
         // notifications of the developer preview.
         const NOT_UI: &[&str] = &[
+            "RiceBowl-Phantom-Icons",
             "MemTotal:",
             "MemAvailable:",
             "Active",

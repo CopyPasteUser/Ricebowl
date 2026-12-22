@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/CopyPasteUser/Ricebowl/schemas/rice-recipe.schema.json",
   "title": "RiceBowl Wayland rice recipe (RicePlate recipe, schema versions 1-14)",
-  "description": "Structural schema for the data-only Wayland recipe format. macrice/de/recipes.py is authoritative: this schema is necessary but not sufficient. Checks that JSON Schema cannot express and recipes.py still enforces: byte limit 64 KiB, duplicate JSON keys, unique widget/action ids per bar and panel, at most 24 layout nodes / 8 labels / 6 actions per layout, panel must provide tasks or launcher, component references resolve to a declared component, desktop icon hit regions (104x88) do not overlap, window_region x+width and y+height <= 100, widget ids in compact_hide_widgets / default_off_widgets exist in composition.widgets, Start menu pinned/frequent budgets, theme metric orderings (dock_tile_min <= dock_tile_size <= dock_tile_max, non-decreasing font weights) and responsive action-label parity. Recipes carry no commands, paths or scripts.",
+  "description": "Structural schema for the data-only Wayland recipe format. ricebowl/de/recipes.py is authoritative: this schema is necessary but not sufficient. Checks that JSON Schema cannot express and recipes.py still enforces: byte limit 64 KiB, duplicate JSON keys, unique widget/action ids per bar and panel, at most 24 layout nodes / 8 labels / 6 actions per layout, panel must provide tasks or launcher, component references resolve to a declared component, desktop icon hit regions (104x88) do not overlap, window_region x+width and y+height <= 100, widget ids in compact_hide_widgets / default_off_widgets exist in composition.widgets, Start menu pinned/frequent budgets, theme metric orderings (dock_tile_min <= dock_tile_size <= dock_tile_max, non-decreasing font weights) and responsive action-label parity. Recipes carry no commands, paths or scripts.",
   "type": "object",
   "properties": {
     "schema_version": {
@@ -4223,7 +4223,8 @@
             "generic",
             "meridian",
             "win10",
-            "xp-luna"
+            "xp-luna",
+            "phantom"
           ]
         },
         "features": {
@@ -4241,6 +4242,9 @@
               "meridian.desktop",
               "meridian.dock",
               "meridian.menubar",
+              "phantom.desktop",
+              "phantom.dock",
+              "phantom.topbar",
               "start_menu.columns",
               "taskbar.quick_launch",
               "taskbar.xp_chrome",
@@ -4251,6 +4255,7 @@
               "win10.taskbar",
               "window_chrome.luna",
               "window_chrome.meridian",
+              "window_chrome.phantom",
               "window_chrome.win10"
             ]
           }
