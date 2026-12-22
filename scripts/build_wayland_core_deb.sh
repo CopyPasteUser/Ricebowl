@@ -42,7 +42,9 @@ git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/ricebowl-fingerprint-pam packaging/wayland/ricebowl-plymouth packaging/wayland/ricebowl-bluetooth-default \
     packaging/wayland/ricebowl-settings.desktop \
     launcher.py ricebowl assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
-    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth \
+    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds assets/plymouth \
+    assets/fonts/phantom assets/icons/phantom assets/icons/RiceBowl-Phantom-Icons \
+    assets/cursors/RiceBowl-Phantom-Cursors assets/status/phantom assets/themes/RiceBowl-Phantom \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
     assets/themes/RiceBowl-Meridian-Dark \
@@ -76,6 +78,10 @@ install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-bluetooth-default" \
     "$stage/usr/lib/ricebowl-wayland/bin/ricebowl-bluetooth-default"
 install -D -m 0644 "$snapshot/packaging/wayland/ricebowl-settings.desktop" \
     "$stage/usr/share/applications/ricebowl-settings.desktop"
+for font in Anton-Regular.ttf OFL.txt; do
+    install -D -m 0644 "$snapshot/assets/fonts/phantom/$font" \
+        "$stage/usr/share/fonts/truetype/ricebowl-phantom/$font"
+done
 install -D -m 0644 "$snapshot/assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg" \
     "$stage/usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg"
 
@@ -84,7 +90,9 @@ install -D -m 0644 "$snapshot/assets/icons/RiceBowl-Meridian-Icons/scalable/apps
 manifest="$work/tracked-files"
 git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
     launcher.py ricebowl assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
-    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth \
+    assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds assets/plymouth \
+    assets/fonts/phantom assets/icons/phantom assets/icons/RiceBowl-Phantom-Icons \
+    assets/cursors/RiceBowl-Phantom-Cursors assets/status/phantom assets/themes/RiceBowl-Phantom \
     assets/status/meridian \
     assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian \
     assets/themes/RiceBowl-Meridian-Dark \
