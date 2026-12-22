@@ -85,7 +85,6 @@ def _s(sid: str, timeout: int, tags: str, needs: str = "", requires: str = "",
 
 
 # Tool groups mirror the apt install lists of the hosted workflows.
-X11 = "cmd:xvfb-run cmd:dbus-run-session py:gi py:PIL py:cairo"
 WL = "cmd:labwc cmd:grim cmd:wlr-randr cmd:wtype cmd:swaybg cmd:foot cmd:fuzzel py:gi py:PIL"
 RUST = "cmd:cargo cmd:rustc cmd:pkg-config pkgconfig:xkbcommon pkgconfig:dbus-1"
 DEB = "cmd:dpkg-deb cmd:dpkg-shlibdeps cmd:readelf"
@@ -116,13 +115,6 @@ CATALOG: tuple[Step, ...] = (
     _s("rust-build", 3000, "static build", requires=RUST),
     _s("rust-repro", 3000, "static build", needs="rust-build", requires=RUST),
     _s("pkg-build", 2100, "static build packaging", requires=RUST + " " + DEB + " cmd:git"),
-    # --- Python / GTK under Xvfb (X11, no compositor) ---------------------
-    _s("x11-gtk-unit", 1800, "x11 unit", requires=X11),
-    _s("x11-luna-panel-capture", 1800, "x11", requires=X11),
-    _s("x11-hub-creator-smoke", 1800, "x11", requires=X11),
-    _s("x11-shell-smoke", 1800, "x11", requires=X11 + " cmd:xfwm4"),
-    _s("x11-gallery", 3600, "x11", requires=X11 + " cmd:xfwm4 cmd:thunar cmd:xdotool"),
-    _s("components-tests", 1800, "x11 unit", requires=X11),
     # --- packaging chain (shares dist/riceplate-native-preview) -----------
     _s("pkg-preview-artifact", 600, "static packaging", needs="rust-build", requires=DEB),
     _s("pkg-native-deb", 600, "static packaging", needs="pkg-preview-artifact", requires=DEB),

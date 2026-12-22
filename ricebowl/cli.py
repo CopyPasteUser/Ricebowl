@@ -170,7 +170,8 @@ def parser() -> argparse.ArgumentParser:
     de.add_argument("--matrix", type=Path,
                     help="Existing absolute capture matrix .zip for de render-matrix-inspect")
     profile = commands.add_parser("performance", help="Inspect Wayland/desktop resource usage")
-    profile.add_argument("profile", choices=("light", "balanced", "visual", "report", "desktop"))
+    profile.add_argument("profile", choices=("report", "desktop"),
+                         help="report: the RiceBowl shell only; desktop: every recognized session process")
     profile.add_argument("--json", action="store_true", help="Machine-readable on-demand report")
     profile.add_argument("--samples", type=int, default=3, metavar="N",
                          help="Read 1–9 short CPU/PSS samples for report/desktop (default: 3)")
@@ -1415,52 +1416,47 @@ def main(argv: list[str] | None = None) -> int:
             from .creator_gui import run
             return run()
         if args.command == "performance":
-            from .performance import (apply_profile, current_wayland_session_config,
-                                      desktop_session_report, measure_processes, summarize_samples)
+            from .performance import (current_wayland_session_config, desktop_session_report,
+                                      measure_processes, summarize_samples)
             if args.wayland_session and args.profile != "desktop":
                 raise ValueError("--wayland-session applies only to performance desktop")
-            if args.profile in ("report", "desktop"):
-                if not 1 <= args.samples <= 9:
-                    raise ValueError("--samples must be between 1 and 9")
-                desktop = args.profile == "desktop"
-                session_config = (current_wayland_session_config(os.environ)
-                                  if args.wayland_session else None)
-                options = {"include_desktop": True} if desktop else {}
-                if session_config is not None:
-                    options["session_config"] = session_config
-                samples = [measure_processes(**options) for _ in range(args.samples)]
-                result = (desktop_session_report(samples, session_config=session_config)
-                          if desktop else summarize_samples(samples))
-                if args.json:
-                    print(json.dumps(result, indent=2))
-                    return 0
-                if not result["components"]:
-                    print("No recognized XFCE/Wayland/RiceBowl processes found for this user." if desktop else
-                          "No RiceBowl components or Plank processes found for this user.")
-                for item in result["components"]:
-                    pss = f"{item['pss_kib'] / 1024:.1f} MiB" if item["pss_kib"] is not None else "unavailable"
-                    cpu = f"{item['cpu_percent']:.1f}%" if item["cpu_percent"] is not None else "unavailable"
-                    threads = str(item["threads"]) if item["threads"] is not None else "unavailable"
-                    role = f" [{item['role']}]" if desktop else ""
-                    print(f"{item['name']}{role} (PID {item['pid']}): PSS {pss} · CPU {cpu} · Threads {threads}")
-                if result["total_pss_kib"] is not None:
-                    print(f"Sampled total PSS: {result['total_pss_kib'] / 1024:.1f} MiB"
-                          + (" (partial)" if result["partial"] else ""))
-                if desktop:
-                    total = result["xfce_pss_kib"]
-                    print("XFCE sampled PSS: " + (f"{total / 1024:.1f} MiB" if total is not None
-                                                   else "unavailable"))
-                    wayland = result["wayland_pss_kib"]
-                    print("Wayland sampled PSS: " + (
-                        f"{wayland / 1024:.1f} MiB" if wayland is not None else "unavailable"))
-                    for warning in result["warnings"]:
-                        print("Overlap warning:", warning)
-                    print("Read-only inventory: core/shared services were not stopped.")
-                    print(result["scope_note"])
-            else:
-                if args.json or args.samples != 3:
-                    raise ValueError("--json and --samples apply only to performance report/desktop")
-                print(f"Performance profile {args.profile} applied; backup:", apply_profile(args.profile))
+            if not 1 <= args.samples <= 9:
+                raise ValueError("--samples must be between 1 and 9")
+            desktop = args.profile == "desktop"
+            session_config = (current_wayland_session_config(os.environ)
+                              if args.wayland_session else None)
+            options = {"include_desktop": True} if desktop else {}
+            if session_config is not None:
+                options["session_config"] = session_config
+            samples = [measure_processes(**options) for _ in range(args.samples)]
+            result = (desktop_session_report(samples, session_config=session_config)
+                      if desktop else summarize_samples(samples))
+            if args.json:
+                print(json.dumps(result, indent=2))
+                return 0
+            if not result["components"]:
+                print("No recognized XFCE/Wayland/RiceBowl processes found for this user." if desktop else
+                      "No RiceBowl shell processes found for this user.")
+            for item in result["components"]:
+                pss = f"{item['pss_kib'] / 1024:.1f} MiB" if item["pss_kib"] is not None else "unavailable"
+                cpu = f"{item['cpu_percent']:.1f}%" if item["cpu_percent"] is not None else "unavailable"
+                threads = str(item["threads"]) if item["threads"] is not None else "unavailable"
+                role = f" [{item['role']}]" if desktop else ""
+                print(f"{item['name']}{role} (PID {item['pid']}): PSS {pss} · CPU {cpu} · Threads {threads}")
+            if result["total_pss_kib"] is not None:
+                print(f"Sampled total PSS: {result['total_pss_kib'] / 1024:.1f} MiB"
+                      + (" (partial)" if result["partial"] else ""))
+            if desktop:
+                total = result["xfce_pss_kib"]
+                print("XFCE sampled PSS: " + (f"{total / 1024:.1f} MiB" if total is not None
+                                               else "unavailable"))
+                wayland = result["wayland_pss_kib"]
+                print("Wayland sampled PSS: " + (
+                    f"{wayland / 1024:.1f} MiB" if wayland is not None else "unavailable"))
+                for warning in result["warnings"]:
+                    print("Overlap warning:", warning)
+                print("Read-only inventory: core/shared services were not stopped.")
+                print(result["scope_note"])
             return 0
     except (ValueError, OSError, RuntimeError) as exc:
         print("RiceBowl:", exc, file=sys.stderr)

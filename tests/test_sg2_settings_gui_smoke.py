@@ -127,7 +127,7 @@ class SettingsGuiSmokeContract(unittest.TestCase):
                        ".local/bin/ricebowl", "windowRule", "exit 77", "id -u"):
             self.assertIn(needle, text, needle)
         # the login entry is the packaged file, and it is what the .desktop file executes
-        self.assertIn('exec "$app" de start --panel native', LOGIN_SCRIPT.read_text(encoding="utf-8"))
+        self.assertIn('"$app" de start --panel native', LOGIN_SCRIPT.read_text(encoding="utf-8"))
         desktop = (ROOT / "packaging/wayland/ricebowl.desktop").read_text(encoding="utf-8")
         self.assertIn("Exec=/usr/bin/ricebowl-wayland-session --native", desktop)
         driver = SG4_DRIVER.read_text(encoding="utf-8")

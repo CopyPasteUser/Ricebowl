@@ -246,7 +246,7 @@ class CreatorImportedTests(unittest.TestCase):
         # Replacing the wallpaper must not reattribute the new artist's image
         # to the original wallpaper author, while rice-level credit remains.
         image = (Path(__file__).resolve().parents[1] / "assets" / "themes" /
-                 "RiceHub-Ten-Dark" / "xfwm4" / "maximize-active.png")
+                 "RiceBowl-Luna" / "openbox-3" / "close-active.png")
         new_credit = {"author": "Replacement artist", "license": "MIT",
                       "origin": "original", "source_reference": "local PNG"}
         replacement = creator_assets.import_wallpaper(

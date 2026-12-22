@@ -61,7 +61,7 @@ on:
       - 'tests/test_creator_window_size.py'
       - 'scripts/smoke_sg2_settings_gui_labwc.sh'
       - 'scripts/sg2_settings_gui_driver.py'
-      - 'macrice/de/settings.py'
+      - 'ricebowl/de/settings.py'
       - 'tests/test_sg2_settings_gui_smoke.py'
       - 'tests/test_de_settings_status_strip.py'
       - 'scripts/smoke_luna_window_chrome.sh'
@@ -89,7 +89,7 @@ on:
       - 'scripts/verify_wayland_creator_examples.py'
       - 'scripts/verify_wayland_creator_handoff.py'
       - 'scripts/smoke_creator_gui_labwc.sh'
-      - 'macrice/creator_gui.py'
+      - 'ricebowl/creator_gui.py'
       - 'scripts/smoke_wayland_shared_rice_engine.sh'
       - 'scripts/ci_wayland_resource_smoke.py'
       - 'tests/test_ci_wayland_resource_smoke.py'
@@ -108,24 +108,24 @@ on:
       - 'examples/wayland/**'
       - 'tests/fixtures/riceplate-desktop-v5-overflow.json'
       - 'tests/fixtures/riceplate-controls-v7.json'
-      - 'macrice/de/capture.py'
-      - 'macrice/de/render.py'
-      - 'macrice/de/creator_activation.py'
-      - 'macrice/de/creator_interactive.py'
-      - 'macrice/de/creator_workspace.py'
-      - 'macrice/de/pack.py'
-      - 'macrice/de/style_assets.py'
-      - 'macrice/de/creator_contract.py'
+      - 'ricebowl/de/capture.py'
+      - 'ricebowl/de/render.py'
+      - 'ricebowl/de/creator_activation.py'
+      - 'ricebowl/de/creator_interactive.py'
+      - 'ricebowl/de/creator_workspace.py'
+      - 'ricebowl/de/pack.py'
+      - 'ricebowl/de/style_assets.py'
+      - 'ricebowl/de/creator_contract.py'
       - 'tests/test_de_ricepack.py'
       - 'tests/test_de_ricepack_export_durability.py'
       - 'tests/test_creator_style_assets.py'
-      - 'macrice/de/recipes.py'
-      - 'macrice/de/session.py'
-      - 'macrice/de/acceptance.py'
+      - 'ricebowl/de/recipes.py'
+      - 'ricebowl/de/session.py'
+      - 'ricebowl/de/acceptance.py'
       - 'tests/test_de_session.py'
       - 'tests/test_creator_interactive.py'
       - 'tests/test_de_acceptance.py'
-      - 'macrice/cli.py'
+      - 'ricebowl/cli.py'
   pull_request:
     paths:
       - '.github/workflows/riceplate-native.yml'
@@ -185,7 +185,7 @@ on:
       - 'tests/test_creator_window_size.py'
       - 'scripts/smoke_sg2_settings_gui_labwc.sh'
       - 'scripts/sg2_settings_gui_driver.py'
-      - 'macrice/de/settings.py'
+      - 'ricebowl/de/settings.py'
       - 'tests/test_sg2_settings_gui_smoke.py'
       - 'tests/test_de_settings_status_strip.py'
       - 'scripts/smoke_luna_window_chrome.sh'
@@ -213,7 +213,7 @@ on:
       - 'scripts/verify_wayland_creator_examples.py'
       - 'scripts/verify_wayland_creator_handoff.py'
       - 'scripts/smoke_creator_gui_labwc.sh'
-      - 'macrice/creator_gui.py'
+      - 'ricebowl/creator_gui.py'
       - 'scripts/smoke_wayland_shared_rice_engine.sh'
       - 'scripts/ci_wayland_resource_smoke.py'
       - 'tests/test_ci_wayland_resource_smoke.py'
@@ -232,24 +232,24 @@ on:
       - 'examples/wayland/**'
       - 'tests/fixtures/riceplate-desktop-v5-overflow.json'
       - 'tests/fixtures/riceplate-controls-v7.json'
-      - 'macrice/de/capture.py'
-      - 'macrice/de/render.py'
-      - 'macrice/de/creator_activation.py'
-      - 'macrice/de/creator_interactive.py'
-      - 'macrice/de/creator_workspace.py'
-      - 'macrice/de/pack.py'
-      - 'macrice/de/style_assets.py'
-      - 'macrice/de/creator_contract.py'
+      - 'ricebowl/de/capture.py'
+      - 'ricebowl/de/render.py'
+      - 'ricebowl/de/creator_activation.py'
+      - 'ricebowl/de/creator_interactive.py'
+      - 'ricebowl/de/creator_workspace.py'
+      - 'ricebowl/de/pack.py'
+      - 'ricebowl/de/style_assets.py'
+      - 'ricebowl/de/creator_contract.py'
       - 'tests/test_de_ricepack.py'
       - 'tests/test_de_ricepack_export_durability.py'
       - 'tests/test_creator_style_assets.py'
-      - 'macrice/de/recipes.py'
-      - 'macrice/de/session.py'
-      - 'macrice/de/acceptance.py'
+      - 'ricebowl/de/recipes.py'
+      - 'ricebowl/de/session.py'
+      - 'ricebowl/de/acceptance.py'
       - 'tests/test_de_session.py'
       - 'tests/test_creator_interactive.py'
       - 'tests/test_de_acceptance.py'
-      - 'macrice/cli.py'
+      - 'ricebowl/cli.py'
 
 permissions:
   contents: read
@@ -524,9 +524,9 @@ jobs:
           mkdir -p "$isolated"
           dpkg-deb -x "$core" "$isolated"
           dpkg-deb -x "$bundle" "$isolated"
-          test -f "$isolated/usr/lib/ricebowl-wayland/macrice/de/session.py"
-          test -f "$isolated/usr/lib/ricebowl-wayland/macrice/de/acceptance.py"
-          test -f "$isolated/usr/lib/ricebowl-wayland/macrice/creator_gui.py"
+          test -f "$isolated/usr/lib/ricebowl-wayland/ricebowl/de/session.py"
+          test -f "$isolated/usr/lib/ricebowl-wayland/ricebowl/de/acceptance.py"
+          test -f "$isolated/usr/lib/ricebowl-wayland/ricebowl/creator_gui.py"
           test -x "$isolated/usr/bin/ricebowl-wayland-app"
           test -x "$isolated/usr/lib/ricebowl-wayland/bin/ricebowl"
           /usr/bin/python3 -B "$isolated/usr/lib/ricebowl-wayland/launcher.py" de --help

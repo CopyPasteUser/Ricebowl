@@ -17,7 +17,7 @@ import unicodedata
 from pathlib import Path
 
 FONT = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
-OUT = Path(__file__).resolve().parents[1] / "macrice" / "de" / "emoji_data.py"
+OUT = Path(__file__).resolve().parents[1] / "ricebowl" / "de" / "emoji_data.py"
 
 CATEGORIES = ("Smileys & People", "Animals & Nature", "Food & Drink", "Activities",
               "Travel & Places", "Objects", "Symbols")

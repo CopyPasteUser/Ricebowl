@@ -1,4 +1,4 @@
-"""Resource profiles and on-demand measurements do not touch a real desktop."""
+"""On-demand measurements do not touch a real desktop."""
 
 import json
 import io
@@ -10,75 +10,37 @@ from pathlib import Path
 from unittest import mock
 
 from ricebowl.cli import main
-from ricebowl.performance import (PROFILES, _component, _desktop_component, apply_profile,
-                                desktop_session_report, measure_processes, summarize_samples)
+from ricebowl.performance import (_desktop_component, desktop_session_report,
+                                  measure_processes, summarize_samples)
 
 
 class PerformanceTests(unittest.TestCase):
-    def test_profiles_only_change_selected_control_center_fields(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            config = root / "config/macos-control-center/config.json"
-            config.parent.mkdir(parents=True)
-            previous = {"theme": "midnight", "poll_seconds": 13,
-                        "devices": [{"name": "Personal NAS"}], "resource_profile": "balanced"}
-            config.write_text(json.dumps(previous))
-            backup = apply_profile("light", config_root=root / "config", data_root=root / "data")
-            updated = json.loads(config.read_text())
-            self.assertEqual(updated["poll_seconds"], 13)
-            self.assertEqual(updated["devices"], previous["devices"])
-            self.assertEqual(updated["theme"], "midnight")
-            self.assertEqual(updated["resource_profile"], "light")
-            self.assertFalse(updated["media_thumbnail"])
-            self.assertEqual(json.loads((backup / "control-center-config.json").read_text()), previous)
-            self.assertEqual((backup / "control-center-config.json").stat().st_mode & 0o777, 0o600)
-
-    def test_visual_maps_to_existing_responsive_policy(self):
-        self.assertEqual(PROFILES["visual"]["resource_profile"], "responsive")
-
-    def test_does_not_follow_symlinked_preferences(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            config = root / "config/macos-control-center/config.json"
-            config.parent.mkdir(parents=True)
-            personal = root / "other.json"
-            personal.write_text('{"theme":"light"}')
-            config.symlink_to(personal)
-            with self.assertRaises(ValueError):
-                apply_profile("light", config_root=root / "config", data_root=root / "data")
-            self.assertEqual(personal.read_text(), '{"theme":"light"}')
-
-    def test_process_classifier_is_bounded_to_known_components(self):
-        self.assertEqual(_component(["/usr/bin/python3", "-m", "macmenu", "--toggle"]), "MacMenu")
-        self.assertEqual(_component(["/usr/bin/python3", "/tmp/macbar.py"]), "MacBar")
-        self.assertEqual(_component(["/usr/bin/plank"]), "Plank")
-        self.assertIsNone(_component(["/usr/bin/python3", "myservice.py", "macmenu"]))
-        self.assertEqual(_component(["/usr/bin/python3", "/opt/ricebowl/launcher.py",
-                                     "frutiger-shell"]), "RiceBowl Frutiger Aero")
-        self.assertEqual(_component(["/usr/bin/python3", "/opt/ricebowl/launcher.py",
-                                     "winxp-shell"]), "RiceBowl XP Luna")
-        self.assertEqual(_component(["/usr/bin/python3", "/opt/ricebowl/launcher.py",
-                                     "windows10-shell"]), "RiceBowl Windows 10")
-        self.assertIsNone(_component(["/usr/bin/python3", "/tmp/unrelated.py",
-                                            "frutiger-shell"]))
-
     def test_proc_report_includes_threads_without_background_monitor(self):
         with tempfile.TemporaryDirectory() as tmp:
             process = Path(tmp) / "23591"
             process.mkdir()
             (process / "cmdline").write_bytes(
-                b"/usr/bin/python3\0/opt/ricebowl/launcher.py\0chromeos-shell\0")
+                b"/usr/bin/riceplate-native\0--recipe\0phantom\0")
             (process / "smaps_rollup").write_text("Pss: 16384 kB\n")
             (process / "status").write_text("Name:\tpython3\nThreads:\t4\n")
             report = measure_processes(proc_root=Path(tmp), sample_ms=50)
         self.assertEqual(len(report), 1)
-        self.assertEqual(report[0]["name"], "RiceBowl ChromeOS")
+        self.assertEqual(report[0]["name"], "riceplate-native")
         self.assertEqual(report[0]["pss_kib"], 16384)
         self.assertEqual(report[0]["threads"], 4)
 
     def test_empty_proc_report_is_safe(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(measure_processes(proc_root=Path(tmp)), [])
+
+    def test_plain_report_counts_only_the_ricebowl_shell(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for pid, name in ((101, "labwc"), (102, "riceplate-native")):
+                process = Path(tmp) / str(pid)
+                process.mkdir()
+                (process / "cmdline").write_bytes(f"/usr/bin/{name}\0".encode())
+            report = measure_processes(proc_root=Path(tmp), sample_ms=50)
+        self.assertEqual([item["name"] for item in report], ["riceplate-native"])
 
     def test_xfce_role_classifier_never_matches_arbitrary_arguments(self):
         self.assertEqual(_desktop_component(["/usr/bin/xfwm4"]), ("xfwm4", "core"))
@@ -117,16 +79,14 @@ class PerformanceTests(unittest.TestCase):
             return {"name": name, "pid": pid, "role": role,
                     "pss_kib": pss, "cpu_percent": 0, "threads": 2}
 
-        report = desktop_session_report([[proc("RiceBowl XP Luna", 1, "ricebowl"),
+        report = desktop_session_report([[proc("riceplate-native", 1, "panel"),
                                           proc("xfce4-panel", 2, "replaceable"),
-                                          proc("xfwm4", 3, "core"),
-                                          proc("Plank", 4, "dock")]])
-        self.assertEqual(len(report["warnings"]), 2)
-        self.assertTrue(any("xfce4-panel" in w for w in report["warnings"]))
-        self.assertTrue(any("Plank" in w for w in report["warnings"]))
+                                          proc("xfwm4", 3, "core")]])
+        self.assertEqual(len(report["warnings"]), 1)
+        self.assertIn("xfce4-panel", report["warnings"][0])
         self.assertEqual(report["xfce_pss_kib"], 2048)
         self.assertEqual(next(item["role"] for item in report["components"]
-                              if item["name"] == "Plank"), "dock")
+                              if item["name"] == "riceplate-native"), "panel")
 
     def test_desktop_report_marks_partial_xfce_measurements_unknown(self):
         report = desktop_session_report([[{"name": "xfsettingsd", "pid": 8,
@@ -223,12 +183,6 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(len(report["warnings"]), 1)
         self.assertIn("nested previews may be intentional", report["warnings"][0])
 
-    def test_duplicate_instances_of_one_rice_are_reported(self):
-        row = {"name": "RiceBowl Windows 7", "role": "ricebowl",
-               "pss_kib": 100, "cpu_percent": 0, "threads": 1}
-        report = desktop_session_report([[dict(row, pid=5), dict(row, pid=6)]])
-        self.assertTrue(any("Multiple RiceBowl" in warning for warning in report["warnings"]))
-
     def test_cli_desktop_json_is_read_only_and_keeps_plain_report_separate(self):
         empty = []
         with mock.patch("ricebowl.performance.measure_processes", return_value=empty) as measure:
@@ -248,11 +202,11 @@ class PerformanceTests(unittest.TestCase):
 
     def test_on_demand_medians_do_not_double_count_duplicate_process_observations(self):
         samples = [
-            [{"name": "RiceBowl ChromeOS", "pid": 12, "pss_kib": 1000,
+            [{"name": "riceplate-native", "pid": 12, "pss_kib": 1000,
               "cpu_percent": 2, "threads": 3}],
-            [{"name": "RiceBowl ChromeOS", "pid": 12, "pss_kib": 3000,
+            [{"name": "riceplate-native", "pid": 12, "pss_kib": 3000,
               "cpu_percent": 4, "threads": 3}],
-            [{"name": "RiceBowl ChromeOS", "pid": 12, "pss_kib": None,
+            [{"name": "riceplate-native", "pid": 12, "pss_kib": None,
               "cpu_percent": None, "threads": None}],
         ]
         result = summarize_samples(samples)
@@ -262,16 +216,16 @@ class PerformanceTests(unittest.TestCase):
         self.assertTrue(result["partial"])  # One sample lacked counters.
 
     def test_missing_proc_counters_are_not_faked_as_zero(self):
-        result = summarize_samples([[{"name": "Plank", "pid": 29, "pss_kib": None,
+        result = summarize_samples([[{"name": "labwc", "pid": 29, "pss_kib": None,
                                       "cpu_percent": None, "threads": 1}]])
         self.assertIsNone(result["total_pss_kib"])
         self.assertIsNone(result["total_cpu_percent"])
         self.assertTrue(result["partial"])
 
     def test_process_restart_does_not_add_two_sequential_processes_to_total(self):
-        first = {"name": "Plank", "pid": 12, "pss_kib": 3000,
+        first = {"name": "labwc", "pid": 12, "pss_kib": 3000,
                  "cpu_percent": 1, "threads": 2}
-        restarted = {"name": "Plank", "pid": 45, "pss_kib": 4000,
+        restarted = {"name": "labwc", "pid": 45, "pss_kib": 4000,
                      "cpu_percent": 3, "threads": 2}
         result = summarize_samples([[first], [restarted]])
         self.assertEqual(result["total_pss_kib"], 3500)

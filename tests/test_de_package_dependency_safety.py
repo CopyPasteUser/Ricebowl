@@ -66,7 +66,11 @@ class WaylandPackagePolicyTests(unittest.TestCase):
         regular = (PACKAGE / "ricebowl.desktop").read_text(encoding="utf-8")
         self.assertIn("Exec=/usr/bin/ricebowl-wayland-session --native\n", regular)
         self.assertIn("RICEBOWL_DM_SESSION=1", launcher)
-        self.assertIn('exec "$app" de start', launcher)
+        # Not exec'd: a failed start falls back to the recovery session.
+        self.assertIn('"$app" de start --panel native', launcher)
+        # The wrapper may delete only the recovery folder it made itself.
+        self.assertIn('rescue_dir="$(mktemp -d ', launcher)
+        launcher = launcher.replace('rm -rf "$rescue_dir"', "")
         for forbidden in ("systemctl enable", "update-alternatives", "dpkg-reconfigure",
                           "xfconf-query", "lightdm.conf", "sddm.conf", "rm -rf"):
             self.assertNotIn(forbidden, launcher)

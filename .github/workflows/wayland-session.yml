@@ -5,9 +5,8 @@ on:
   push:
     paths:
       - '.github/workflows/wayland-session.yml'
-      - 'macrice/de/**'
-      - 'macrice/cli.py'
-      - 'macrice/installer.py'
+      - 'ricebowl/de/**'
+      - 'ricebowl/cli.py'
       - 'packaging/wayland/**'
       - 'scripts/build_wayland_session_deb.sh'
       - 'scripts/ci_ubuntu_archive.py'
@@ -28,9 +27,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/wayland-session.yml'
-      - 'macrice/de/**'
-      - 'macrice/cli.py'
-      - 'macrice/installer.py'
+      - 'ricebowl/de/**'
+      - 'ricebowl/cli.py'
       - 'packaging/wayland/**'
       - 'scripts/build_wayland_session_deb.sh'
       - 'scripts/ci_ubuntu_archive.py'
@@ -90,7 +88,7 @@ jobs:
             libpango1.0-dev libcairo2-dev libglib2.0-dev libsystemd-dev pulseaudio pulseaudio-utils
       - name: Validate and test isolated session runtime
         run: |
-          /usr/bin/python3 -m compileall -q macrice/de macrice/cli.py
+          /usr/bin/python3 -m compileall -q ricebowl/de ricebowl/cli.py
           /usr/bin/python3 -m unittest discover -s tests -p 'test_de_*.py' -v
           # Real disposable PulseAudio server, isolated socket and app stream;
           # no changes to host audio devices or the logged-in user's session.

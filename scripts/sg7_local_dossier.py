@@ -52,8 +52,7 @@ SG6_PACKAGES = (
 # same vocabulary; tests/test_sg7_local_dossier.py proves the two stay in sync
 # and that every step id exists in the catalog.
 LOCAL_AREAS: dict[str, tuple[str, ...]] = {
-    "python-x11": ("py-compile", "py-tests", "x11-gtk-unit", "x11-luna-panel-capture",
-                   "x11-hub-creator-smoke", "x11-shell-smoke", "x11-gallery", "components-tests"),
+    "python-x11": ("py-compile", "py-tests"),
     "rust-test-clippy-build": ("shell-syntax", "py-native-unit", "rust-test", "rust-clippy", "rust-build"),
     "native-clean-elf": ("rust-repro",),
     "native-four-package-build": ("pkg-core-desktop",),

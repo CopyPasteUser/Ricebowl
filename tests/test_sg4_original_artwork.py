@@ -105,9 +105,9 @@ class OriginalArtworkTests(unittest.TestCase):
         ElementTree.fromstring(text)
 
     def test_control_center_icon_uses_no_vendor_system_blue(self):
-        text = (ROOT / "components/control-center/assets/macos-control-center.svg").read_text().lower()
+        text = (ROOT / "assets/status/meridian/control-center.svg").read_text().lower()
         self.assertNotIn("#0a84ff", text)
-        self.assertIn("<title>RiceBowl Control Center</title>".lower(), text)
+        self.assertIn("<title>ricebowl meridian control center</title>", text)
 
     def test_luna_hills_is_not_a_single_green_hill_under_a_blue_sky(self):
         with Image.open(ROOT / "assets/wallpapers/luna-hills.jpg") as image:

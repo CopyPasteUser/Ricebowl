@@ -8,6 +8,7 @@ window on a laptop); these tests cover the pure parts, that no run can lose its
 import importlib.util
 import os
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -65,6 +66,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(summary["wakeups_per_s_total"], 6.0)
 
     def test_voluntary_switches_reads_this_process(self):
+        time.sleep(0.01)  # give up the CPU at least once, however quiet the host is
         self.assertGreaterEqual(perf.voluntary_switches(os.getpid()) or 0, 1)
         self.assertIsNone(perf.voluntary_switches(2 ** 22 + 12345))
 
