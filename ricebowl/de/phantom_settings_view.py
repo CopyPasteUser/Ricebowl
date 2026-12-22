@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .ui_catalog import translate as _
+
 INK, PAPER, RED = (0.04, 0.04, 0.05), (1.0, 1.0, 1.0), (0.85, 0.02, 0.09)
 COLUMN = 372  # px; two of them fit beside the navigation at the default width
 OWN = ("phantom-item-row", "phantom-line", "phantom-columns", "phantom-card")
@@ -115,6 +117,30 @@ class PhantomSettingsView:
             if len(run) > 1:
                 self._phantom_columns(run)
             run = []
+
+    def _phantom_keybinds(self) -> None:
+        """The keys of the running rice, then the user's own ones."""
+        from . import ten_hotkeys, window_chrome
+        Gtk = self.Gtk
+        self._text("Shortcuts of this rice", css="ricespice-section")
+        grid = Gtk.Grid(column_spacing=26, row_spacing=6)
+        grid.set_column_homogeneous(True)
+        rows: dict[str, list[str]] = {}
+        for key, _action, command, _release in window_chrome.phantom_keybinds():
+            label = ten_hotkeys.label_of(command)
+            keys = ten_hotkeys.readable_keys(key)
+            if keys not in rows.setdefault(label, []):
+                rows[label].append(keys)
+        for index, (label, keys) in enumerate(rows.items()):
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            name = Gtk.Label(label=_(label), xalign=0.0)
+            name.get_style_context().add_class("phantom-row-label")
+            line.pack_start(name, True, True, 0)
+            line.pack_end(Gtk.Label(label=" / ".join(keys), xalign=1.0), False, False, 0)
+            grid.attach(line, index % 2, index // 2, 1, 1)
+        self.content.pack_start(grid, False, False, 0)
+        self._text("Custom Shortcuts", css="ricespice-section")
+        self._custom_shortcuts(self.content, "phantom")
 
     def _phantom_drop_empty(self, box) -> None:
         """Forget wrappers whose widgets a page has destroyed meanwhile."""

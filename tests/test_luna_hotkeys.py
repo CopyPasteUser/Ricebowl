@@ -34,7 +34,7 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertEqual(commands["W-Return"], "ricebowl de terminal")
         actions = luna_hotkeys.actions(source)
         self.assertEqual({k for k in keys if k.startswith("W-") and actions[k] != ["None"]},
-                         {"W-d", "W-e", "W-r", "W-f", "W-l", "W-Return", "W-space",
+                         {"W-d", "W-e", "W-r", "W-f", "W-l", "W-Return", "W-space", "W-period",
                           "W-m", "W-S-m", "W-Pause", "W-Left", "W-Right", "W-Up", "W-Down"})
         bare = root.find("keyboard/keybind[@key='Super_L']")
         self.assertEqual(bare.get("onRelease"), "yes")  # chords/snapping must not open Start
@@ -71,7 +71,7 @@ class LunaHotkeyTests(unittest.TestCase):
         self.assertEqual(commands["C-A-k"], "ricebowl de keyboard --cycle")  # P1-5
         self.assertEqual(commands["Print"], "ricebowl de screenshot")  # P1-7 replaces the base bind
         self.assertEqual(set(commands) - set(luna_hotkeys.commands(raw)),
-                         {"W-d", "W-e", "W-r", "W-f", "Super_L", "C-Escape", "W-Pause",
+                         {"W-d", "W-e", "W-r", "W-f", "W-period", "Super_L", "C-Escape", "W-Pause",
                           "A-Tab", "A-S-Tab", "XF86PowerOff", "A-Print", "XF86AudioMicMute",
                           "XF86AudioPlay", "XF86AudioPause", "XF86AudioNext", "XF86AudioPrev",
                           "XF86AudioStop", "XF86Bluetooth", "XF86WLAN", "XF86RFKill",

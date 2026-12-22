@@ -82,7 +82,7 @@ def parser() -> argparse.ArgumentParser:
                     "displays", "input", "accessibility", "timezone", "power",
                     "appearance", "taskbar", "region", "users", "updates", "printers",
                     "help", "wifi", "sound", "focus", "wallpaper", "battery",
-                    "lockscreen", "fingerprint", "keyboard", "trackpad", "dock", "about", "colors",
+                    "lockscreen", "fingerprint", "keybinds", "keyboard", "trackpad", "dock", "about", "colors",
                     "desktopicons", "widgets",
                     "defaults", "home"),
                     help="Open one real RiceSpice settings page")

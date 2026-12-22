@@ -318,10 +318,10 @@ def test_hotkeys_use_the_table_and_the_stub_when_unavailable(tmp_path):
     with mock.patch.dict(os.environ, env):
         keys = {b.get("key"): b.find("action").get("command")
                 for b in luna_hotkeys.bindings(finder("foot", "fuzzel"), overrides={})}
-        assert keys["W-Return"] == "ricebowl de terminal" and keys["W-space"] == "fuzzel"
+        assert keys["W-Return"] == "ricebowl de terminal" and keys["W-space"] == luna_hotkeys.SEARCH
         keys = {b.get("key"): b.find("action").get("command")
                 for b in luna_hotkeys.bindings(finder("kitty", "wofi"), overrides={})}
-        assert keys["W-Return"] == "kitty" and keys["W-space"] == "wofi --show drun"
+        assert keys["W-Return"] == "kitty" and keys["W-space"] == luna_hotkeys.SEARCH
         keys = {b.get("key"): b.find("action").get("command")
                 for b in luna_hotkeys.bindings(finder(), overrides={})}
         assert keys["W-Return"] == "ricebowl de helper --helper-id terminal"
@@ -345,7 +345,7 @@ def test_luna_rekeys_whatever_program_the_base_rc_holds_and_restores_it(tmp_path
         base = BASE_RC.format(term="kitty", launch="wofi --show drun")
         luna = luna_hotkeys.render(base, True, which=which)
         commands = luna_hotkeys.commands(luna)
-        assert commands["W-Return"] == "kitty" and commands["W-space"] == "wofi --show drun"
+        assert commands["W-Return"] == "kitty" and commands["W-space"] == luna_hotkeys.SEARCH
         with mock.patch.object(helpers.shutil, "which", which):
             restored = luna_hotkeys.commands(luna_hotkeys.render(luna, False))
         assert restored["W-Return"] == "kitty" and restored["W-space"] == "wofi --show drun"

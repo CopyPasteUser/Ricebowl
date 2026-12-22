@@ -1,11 +1,13 @@
 """Windows 10 Wayland keybinds for labwc."""
 from __future__ import annotations
 
+import os
 import xml.etree.ElementTree as ET
 
 WIN10_KEYBINDS: tuple[tuple[str, str, str, bool], ...] = (
     ("Super_L", "Execute", "riceplate-native --desktop-command start-menu", True),
     ("W-s", "Execute", "riceplate-native --desktop-command spotlight", False),
+    ("W-space", "Execute", "riceplate-native --desktop-command spotlight", False),
     ("W-e", "Execute", "riceplate-native --desktop-command finder", False),
     ("W-i", "Execute", "ricebowl de settings", False),
     ("W-r", "Execute", "riceplate-native --desktop-command run", False),
@@ -41,21 +43,35 @@ _LABELS = {
     "right": "Snap the window right",
     "up": "Snap the window up",
     "down": "Snap the window down",
+    "control-center": "Open quick settings",
+    "super-tap": "Open Start",
+    "ricefield": "Open the file manager",
+    "phantom": "Open the terminal",
     "--shot-ui": "Take a screenshot",
     "gui": "Open clipboard history",
     "emoji": "Open the emoji picker",
     **{name: "Open Task Manager" for name in (
         "taskotto", "gnome-system-monitor", "xfce4-taskmanager", "mate-system-monitor", "lxtask")},
 }
-_KEY_NAMES = {"W": "Win", "A": "Alt", "S": "Shift", "C": "Ctrl", "Super_L": "Win", "Escape": "Esc",
-              "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "period": "."}
+_KEY_NAMES = {"W": "Win", "A": "Alt", "S": "Shift", "C": "Ctrl", "Super_L": "Win", "Super_R": "Win",
+              "Control_R": "Right Ctrl", "Escape": "Esc", "Return": "Enter",
+              "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "period": ".", "space": "Space"}
+
+
+def label_of(command: str) -> str:
+    """The name of what a shortcut does, from the last word of its command."""
+    return _LABELS[os.path.basename(command.split()[-1])]
+
+
+def readable_keys(key: str) -> str:
+    """``W-S-s`` as ``Win + Shift + S``."""
+    return " + ".join(_KEY_NAMES.get(part, part.upper() if len(part) == 1 else part)
+                      for part in key.split("-"))
 
 
 def shortcut_list() -> list[tuple[str, str]]:
     """(label, readable keys) of every Windows 10 keybind, for the settings page."""
-    return [(_LABELS[command.split()[-1]],
-             " + ".join(_KEY_NAMES.get(part, part.upper() if len(part) == 1 else part)
-                        for part in key.split("-")))
+    return [(label_of(command), readable_keys(key))
             for key, _action, command, _release in _keybinds()]
 
 
@@ -69,7 +85,12 @@ def _keybinds() -> tuple[tuple[str, str, str, bool], ...]:
     return WIN10_KEYBINDS + (("C-S-Escape", "Execute", manager, False),)
 
 
-_REPLACED_COMMANDS = {"Print": "ricebowl de shot --clipboard"}
+def _replaced_commands() -> dict[str, set[str]]:
+    """Base-rc commands that make room for this rice's own ones."""
+    from . import helpers
+
+    return {"Print": {"ricebowl de shot --clipboard"},
+            "W-space": helpers.known_commands("launcher")}
 
 
 def _keybind_command(kb: ET.Element) -> str | None:
@@ -90,10 +111,11 @@ def apply_win10_keybinds(keyboard: ET.Element) -> None:
         key = kb.get("key")
         if key:
             existing.setdefault(key, []).append(kb)
+    replaced_commands = _replaced_commands()
     for key, action_name, command, on_release in _keybinds():
-        replaced = _REPLACED_COMMANDS.get(key)
+        replaced = replaced_commands.get(key)
         if key in existing:
-            if replaced and all(_keybind_command(kb) == replaced for kb in existing[key]):
+            if replaced and all(_keybind_command(kb) in replaced for kb in existing[key]):
                 for kb in existing.pop(key):
                     keyboard.remove(kb)
             else:

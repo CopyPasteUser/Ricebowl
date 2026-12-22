@@ -1034,7 +1034,8 @@ def reserved_shortcut_keys(env: Mapping[str, str] | None = None) -> set[str]:
     return keys
 
 
-def _clean_custom_shortcuts(items: object, reserved: set[str]) -> list[dict[str, str]]:
+def _clean_custom_shortcuts(items: object, reserved: set[str],
+                            rice: str = "Meridian") -> list[dict[str, str]]:
     if not isinstance(items, list) or len(items) > MAX_CUSTOM_SHORTCUTS:
         raise ValueError(f"At most {MAX_CUSTOM_SHORTCUTS} custom shortcuts are supported")
     cleaned: list[dict[str, str]] = []
@@ -1047,7 +1048,7 @@ def _clean_custom_shortcuts(items: object, reserved: set[str]) -> list[dict[str,
             raise ValueError(f"Invalid shortcut key: {key!r}")
         key = key.strip()
         if key in reserved:
-            raise ValueError(f"{key} is already used by Meridian")
+            raise ValueError(f"{key} is already used by {rice}")
         if key in seen:
             raise ValueError(f"{key} is used twice")
         if (not isinstance(command, str) or not command.strip()
@@ -1088,7 +1089,7 @@ def apply_shortcuts_live(env: Mapping[str, str] | None = None) -> bool:
     import shutil
     import subprocess
     import xml.etree.ElementTree as ET
-    from . import window_chrome
+    from . import shell_keys, window_chrome
 
     source = os.environ if env is None else env
     raw_dir = source.get("RICEBOWL_DE_SESSION_CONFIG", "")
@@ -1104,6 +1105,7 @@ def apply_shortcuts_live(env: Mapping[str, str] | None = None) -> bool:
         if keyboard is None:
             keyboard = ET.SubElement(root, "keyboard")
         window_chrome._apply_meridian_keybinds(keyboard, env=source)
+        shell_keys.apply(keyboard, "meridian", source)
         text = ET.tostring(root, encoding="unicode")
         tmp = rc_path.with_name(".rc.xml.tmp")
         tmp.unlink(missing_ok=True)

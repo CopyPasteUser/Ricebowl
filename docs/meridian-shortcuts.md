@@ -37,6 +37,10 @@ actions. XP Luna keeps its own shortcuts unchanged (`hotkeys.luna`).
 | `Super+Shift+4` | Capture selected region screenshot (`ricebowl de screenshot --window`) |
 | `Super+Ctrl+Q` | Lock screen (`ricebowl de lock`) |
 
+The keyboard's own keys for volume, brightness, microphone, music, Wi-Fi and
+Bluetooth work as labelled. `Alt` with the arrow keys belongs to the programs
+(Back and Forward).
+
 ## Platform Limits (labwc 0.7.x)
 
 - **Mission Control thumbnails:** labwc 0.7 does not expose per-window live

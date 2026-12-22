@@ -337,6 +337,10 @@ GERMAN: dict[str, str] = {
         "Titelleisten und Fensterrahmen",
     "Applies at once to the taskbar, Start, flyouts and this window.":
         "Gilt sofort für Taskleiste, Startmenü, Flyouts und dieses Fenster.",
+    "Open quick settings":
+        "Schnelleinstellungen öffnen",
+    "Open the terminal":
+        "Terminal öffnen",
     "Shortcuts of this rice":
         "Tastenkürzel dieses Rice",
     "These shortcuts belong to the rice and cannot be changed here.":
@@ -975,6 +979,7 @@ GERMAN: dict[str, str] = {
         "{} weitere Einträge gehören zu anderen Desktops oder sind in RiceBowl schon enthalten; sie starten hier nicht.",
     "Startup programs unavailable: {}": "Autostart nicht verfügbar: {}",
     "{} duplicates a RiceBowl session service": "{} ist in RiceBowl schon enthalten",
+    "{} only works on X11": "{} funktioniert nur unter X11",
     "not an application": "kein Programm",
     "OnlyShowIn excludes this desktop": "nicht für diesen Desktop gedacht",
     "NotShowIn excludes this desktop": "für diesen Desktop ausgeschlossen",
@@ -1551,7 +1556,7 @@ GERMAN: dict[str, str] = {
     'Sleep…': 'Ruhezustand…',
     'Put the computer to sleep': 'Computer in den Ruhezustand versetzen',
     "Custom Shortcuts": "Eigene Tastenkürzel",
-    "Add a key combination that starts a program, for example W-e and \"foot\". Keys use the labwc syntax (C=Ctrl, A=Alt, S=Shift, W=Super). The command is started directly, without shell syntax such as pipes. Keys Meridian already uses are refused.": "Füge eine Tastenkombination hinzu, die ein Programm startet, zum Beispiel W-e und \"foot\". Tasten verwenden die labwc-Schreibweise (C=Strg, A=Alt, S=Umschalt, W=Super). Der Befehl wird direkt gestartet, ohne Shell-Syntax wie Pipes. Von Meridian bereits belegte Tasten werden abgelehnt.",
+    "Add a key combination that starts a program, for example W-e and \"foot\". Keys use the labwc syntax (C=Ctrl, A=Alt, S=Shift, W=Super). The command is started directly, without shell syntax such as pipes. Keys this rice already uses are refused.": "Füge eine Tastenkombination hinzu, die ein Programm startet, zum Beispiel W-e und \"foot\". Tasten verwenden die labwc-Schreibweise (C=Strg, A=Alt, S=Umschalt, W=Super). Der Befehl wird direkt gestartet, ohne Shell-Syntax wie Pipes. Tasten, die dieser Rice schon verwendet, werden abgelehnt.",
     "Key, e.g. W-e": "Taste, z. B. W-e",
     "Command, e.g. foot": "Befehl, z. B. foot",
     "Shortcut key": "Kürzeltaste",
@@ -1561,7 +1566,7 @@ GERMAN: dict[str, str] = {
     "Custom shortcuts saved and applied": "Eigene Kürzel gespeichert und angewendet",
     "Custom shortcuts unavailable: {}": "Eigene Kürzel nicht verfügbar: {}",
     "Custom shortcut must be a key and a command": "Ein eigenes Kürzel braucht Taste und Befehl",
-    "{} is already used by Meridian": "{} wird bereits von Meridian verwendet",
+    "{} is already used by {}": "{} wird bereits von {} verwendet",
     "{} is used twice": "{} wird doppelt verwendet",
     "Invalid command for {}": "Ungültiger Befehl für {}",
     "At most {} custom shortcuts are supported": "Höchstens {} eigene Kürzel werden unterstützt",

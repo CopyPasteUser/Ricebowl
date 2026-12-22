@@ -476,6 +476,7 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
         ET.SubElement(core, "decoration").text = "server"
     else:
         return base
+    from . import shell_keys
     root = _rc_root(base)
     for child in list(root):
         if child.tag in ("theme", "windowSwitcher", "core"):
@@ -500,9 +501,9 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
         keyboard = root.find("keyboard")
         if keyboard is None:
             keyboard = ET.SubElement(root, "keyboard")
-        _apply_meridian_keybinds(keyboard)
+        apply_rice_keybinds(keyboard, "meridian")
+        shell_keys.apply(keyboard, "meridian")
     elif uses_win10_theme(recipe):
-        from . import ten_hotkeys
         for child in list(root):
             if child.tag in ("placement", "desktops"):
                 root.remove(child)
@@ -515,7 +516,8 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
         keyboard = root.find("keyboard")
         if keyboard is None:
             keyboard = ET.SubElement(root, "keyboard")
-        ten_hotkeys.apply_win10_keybinds(keyboard)
+        apply_rice_keybinds(keyboard, "win10")
+        shell_keys.apply(keyboard, "win10")
     elif uses_phantom_theme(recipe):
         for child in list(root):
             if child.tag in ("placement", "desktops", "resistance"):
@@ -533,8 +535,20 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
         keyboard = root.find("keyboard")
         if keyboard is None:
             keyboard = ET.SubElement(root, "keyboard")
-        _apply_phantom_keybinds(keyboard)
+        apply_rice_keybinds(keyboard, "phantom")
+        shell_keys.apply(keyboard, "phantom")
     return ET.tostring(root, encoding="unicode")
+
+
+def apply_rice_keybinds(keyboard: ET.Element, rice: str) -> None:
+    """The keys only this rice has (``shell_keys`` adds the ones all of them share)."""
+    if rice == "meridian":
+        _apply_meridian_keybinds(keyboard)
+    elif rice == "win10":
+        from . import ten_hotkeys
+        ten_hotkeys.apply_win10_keybinds(keyboard)
+    elif rice == "phantom":
+        _apply_phantom_keybinds(keyboard)
 
 
 def _kb_exec_cmd(kb: ET.Element) -> str | None:
@@ -555,16 +569,11 @@ def _phantom_file_manager() -> str:
     return "ricefield"
 
 
-def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
-    """Attach Phantom Noir-Comic keybinds to a labwc <keyboard> element."""
-    from . import helpers, luna_hotkeys
+def phantom_keybinds() -> list[tuple[str, str, str, bool]]:
+    """(key, labwc action, command or direction, only on release) of every Phantom shortcut."""
+    from . import luna_hotkeys
 
     cli = _ricebowl_cli()
-    replaced = {
-        "W-space": helpers.known_commands("launcher"),
-        "W-Return": {"ricebowl de terminal"},
-        "Print": {"ricebowl de shot --clipboard"},
-    }
     binds: list[tuple[str, str, str, bool]] = [
         ("W-space", "Execute", "riceplate-native --desktop-command start-menu", False),
         ("W-s", "Execute", "riceplate-native --desktop-command start-menu", False),
@@ -583,6 +592,7 @@ def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
         ("Print", "Execute", f"{cli} de screenshot --shot-ui", False),
         ("W-S-s", "Execute", f"{cli} de screenshot --shot-ui", False),
         ("W-v", "Execute", f"{cli} de clip --clip-op gui", False),
+        ("W-period", "Execute", f"{cli} de emoji", False),
     ]
     binds.insert(0, ("Super_L", "Execute", SUPER_TAP_COMMAND, False))
     binds.insert(1, ("Super_R", "Execute", SUPER_TAP_COMMAND, False))
@@ -592,14 +602,25 @@ def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
     manager = luna_hotkeys.task_manager()
     if manager:
         binds.append(("C-S-Escape", "Execute", manager, False))
+    return binds
 
+
+def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
+    """Attach Phantom Noir-Comic keybinds to a labwc <keyboard> element."""
+    from . import helpers
+
+    replaced = {
+        "W-space": helpers.known_commands("launcher"),
+        "W-Return": {"ricebowl de terminal"},
+        "Print": {"ricebowl de shot --clipboard"},
+    }
     existing: dict[str, list[ET.Element]] = {}
     for kb in list(keyboard.findall("keybind")):
         key = kb.get("key")
         if key:
             existing.setdefault(key, []).append(kb)
 
-    for key, action_name, target, on_release in binds:
+    for key, action_name, target, on_release in phantom_keybinds():
         if key in existing:
             old_cmd = replaced.get(key)
             if old_cmd and all(_kb_exec_cmd(kb) in old_cmd for kb in existing[key]):

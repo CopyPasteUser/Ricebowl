@@ -334,3 +334,4 @@ class Win10SettingsView:
             self._meridian_row(card, label, value)
         self._text("These shortcuts belong to the rice and cannot be changed here.",
                    css="ricespice-note")
+        self._custom_shortcuts(self._meridian_card("Custom Shortcuts"), "win10")

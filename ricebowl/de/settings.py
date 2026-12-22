@@ -22,7 +22,7 @@ from . import media
 
 from . import settings_instance
 from . import touch_settings
-from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_power, display_presets, energy_policy, display_restore, network_details, network_enrollment, ricepop_i18n
+from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, shell_keys, display_power, display_presets, energy_policy, display_restore, network_details, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import bluetooth_pairing, input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, phantom_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view
@@ -4618,6 +4618,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     live.request("reload-energy")
                 except Exception:
                     pass
+                shell_keys.refresh_live()  # the power button follows the choice at once
                 return saved
 
             self._background(save_and_reload,
@@ -4910,6 +4911,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._background(default_apps.snapshot, present)
 
     def _keybinds(self):
+        if self.phantom:
+            self._phantom_keybinds()
+            return
         self._button("Refresh", lambda: self.show_page("keybinds"), sheet="above")
         if self.luna:
             self._text("About shortcut syntax", css="ricespice-section")
@@ -8072,12 +8076,17 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._meridian_row(mod_card, "Caps Lock", caps_combo)
 
     def _meridian_custom_shortcuts(self) -> None:
+        self._custom_shortcuts(self._meridian_card("Custom Shortcuts"), "meridian")
+
+    def _custom_shortcuts(self, card: Any, rice: str) -> None:
         """Your own key combinations that start a program (validated, applied live)."""
-        card = self._meridian_card("Custom Shortcuts")
+        load, save = ((meridian_settings.load_custom_shortcuts, meridian_settings.save_custom_shortcuts)
+                      if rice == "meridian" else
+                      (lambda: shell_keys.load_custom(rice), lambda items: shell_keys.save_custom(rice, items)))
         note = self.Gtk.Label(
             label=_("Add a key combination that starts a program, for example W-e and \"foot\". "
                     "Keys use the labwc syntax (C=Ctrl, A=Alt, S=Shift, W=Super). The command is "
-                    "started directly, without shell syntax such as pipes. Keys Meridian already "
+                    "started directly, without shell syntax such as pipes. Keys this rice already "
                     "uses are refused."), xalign=0.0)
         note.set_line_wrap(True)
         note.get_style_context().add_class("ricespice-note")
@@ -8110,10 +8119,12 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 row.pack_start(widget, expand, expand, 0)
             rows.append(record)
             rows_box.pack_start(row, False, False, 0)
+            if self.phantom:
+                self._phantom_dress(row)
             row.show_all()
 
         try:
-            for item in meridian_settings.load_custom_shortcuts():
+            for item in load():
                 add_row(item["key"], item["command"])
         except OSError as exc:
             self._state(f"Custom shortcuts unavailable: {exc}")
@@ -8122,7 +8133,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             items = [{"key": k.get_text(), "command": c.get_text()}
                      for _row, k, c in rows if k.get_text().strip() or c.get_text().strip()]
             self._background(
-                lambda: meridian_settings.save_custom_shortcuts(items),
+                lambda: save(items),
                 lambda _saved: self._state("Custom shortcuts saved and applied"),
             )
 

@@ -10,7 +10,7 @@ with ``onRelease``: labwc 0.7.2 and newer wait for the release and drop it when
 another bind used Super meanwhile; older ones fire on press). Because labwc >= 0.7.2
 distinguishes bare Super from chords, the Windows/XP Super shortcuts live on Super:
 W-e Explorer, W-r Run, W-l lock, W-f Find, W-d Show Desktop, W-m/W-S-m Minimize/Restore,
-W-Pause Control Panel, W-Return terminal and W-space launcher (base rc's W-l/Return/space
+W-Pause Control Panel, W-Return terminal, W-period emoji and W-space Find (base rc's W-l/Return/space
 are still restored on disable).
 
 LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
@@ -91,6 +91,9 @@ LOCK_COMMAND = "ricebowl de lock"
 # The terminal and launcher commands come from ``helpers`` (data-first table):
 # the entries below are keyed by helper id, see ``_moved``.
 _MOVED_HELPER = {"W-Return": ("W-Return", "terminal"), "W-space": ("W-space", "launcher")}
+# Super+Space is Start's own Find view, like Super+F, not a separate launcher program.
+SEARCH = _COMMAND_PREFIX + "search"
+EMOJI = "ricebowl de emoji"
 _MOVED = {"W-l": ("W-l", LOCK_COMMAND)}
 # Base-rc bind Luna replaces on the same key (restored on disable).
 _REPLACED = {"Print": "ricebowl de shot --clipboard"}
@@ -121,7 +124,8 @@ CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
     ("search", "Search", "W-f", "ipc", "search"),
     ("lock", "Lock Screen", "W-l", "exec", LOCK_COMMAND),
     ("terminal", "Open Terminal", "W-Return", "helper", "terminal"),
-    ("launcher", "App Launcher", "W-space", "helper", "launcher"),
+    ("launcher", "App Launcher", "W-space", "exec", SEARCH),
+    ("emoji", "Emoji & Symbols", "W-period", "exec", EMOJI),
     ("minimize-all", "Minimize All Windows", "W-m", "foreach", "Iconify"),
     ("restore-all", "Restore Minimized Windows", "W-S-m", "foreach", "Focus"),
     ("control-panel", "Control Panel", "W-Pause", "exec", CONTROL_PANEL),
@@ -260,10 +264,12 @@ def apply_live(env: Mapping[str, str] | None = None,
     rc_path = Path(cfg_dir) / "rc.xml"
     if not rc_path.is_file():
         return False
-    from . import energy_policy
+    from . import energy_policy, shell_keys
+    if shell_keys.live_rice(env) not in (None, "luna"):
+        return False  # another rice is on screen; its keys stay its own
     power_button = "ask"
     try:
-        power_button = energy_policy.load(env=env).get("power_button", "ask")
+        power_button = energy_policy.load()[0]["power_button"]
     except Exception:
         pass
     overrides = load_overrides(env)
@@ -389,6 +395,7 @@ _LUNA_COMMANDS = {
     SCREENSHOT,
     SCREENSHOT_WINDOW,
     LAYOUT_CYCLE,
+    EMOJI,
     *TASK_MANAGERS,
 }
 
