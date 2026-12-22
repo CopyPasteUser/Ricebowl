@@ -1,0 +1,11 @@
+titel: Essens-Liga Spieltag 1
+marke: ESSENS-LIGA · SPIELTAG 1
+stimme: edge de-DE-ChristophNeural +12%
+look: neon
+ton: puls
+post: Wer soll den Sieger am nächsten Spieltag schlagen? Der Kommentar mit den meisten Likes tritt an. 🏆 #simulation #satisfying #essen
+
+Welches Essen *überlebt?* Tippe *jetzt!* | buehne *pizza *sushi *hamburger
+[sim] | arena:Pizza~pizza;Döner~stuffed-flatbread;Sushi~sushi;Burger~hamburger;Donut~doughnut;Taco~taco
+*{sieger}* gewinnt den ersten Spieltag! | *{sieger}
+Welches Essen soll den Sieger *schlagen?* | teaser:SPIELTAG_2;{sieger};verteidigt_den_Titel;Schreib_einen_Gegner

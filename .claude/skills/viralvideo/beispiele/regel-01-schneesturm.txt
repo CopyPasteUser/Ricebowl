@@ -1,0 +1,44 @@
+titel: Schneesturm
+marke: EINE REGEL IST GELOGEN · 1
+stimme: edge de-DE-ChristophNeural +12%
+ton: puls
+post: Welche Regel hätte dich erwischt: 1, 2 oder 3? 🥶 Folge 1 von „Eine Regel ist gelogen“. Temperaturen sind ein Beispiel. #wissen #survival #animation #fakten
+quelle: CDC, Stay Safe During & After a Winter Storm – https://www.cdc.gov/winter-weather/safety/stay-safe-during-after-a-winter-storm-safety.html
+quelle: Rothschild & Schneider 1995 (69 Todesfälle, ca. 25 % entkleidet) – https://pubmed.ncbi.nlm.nih.gov/7632602/
+
+@KÖRPERKERN 37,0 °C | 1.0
+Dein Auto *steckt fest.* | auto sorge
+Mitten im *Schneesturm.* | auto panik gesicht
+Drei Regeln *retten* dich. | *snowflake *tumbler-glass *automobile
+Aber eine davon ist *gelogen.* | auto schock stempel:GELOGEN
+Regel eins: Iss keinen *Schnee.* | karte:REGEL_1;Iss_keinen_Schnee;snowflake
+Regel zwei: Ein Schluck *Schnaps* wärmt dich. | karte:REGEL_2;Schnaps_wärmt_dich;tumbler-glass
+Regel drei: Bleib im *Auto.* | karte:REGEL_3;Bleib_im_Auto;automobile
+Welche ist *gelogen?* | wahl:1=Iss_keinen_Schnee~snowflake;2=Schnaps_wärmt~tumbler-glass;3=Bleib_im_Auto~automobile
+[2.6]
+Du hast *Durst.* Also Schnee? | schnee denk haelt:snowflake
+*Bloß nicht.* Dein Körper muss ihn erst schmelzen. | koerper:anatomical-heart rein blau
+@KÖRPERKERN 36,1 °C | 0.8
+Das kostet dich *Wärme.* | schnee kalt friert
+Regel eins *stimmt.* | schnee stempel:STIMMT
+Also zu *Fuß* los? | schnee sorge laeuft weit
+Nach ein paar Metern siehst du *nichts* mehr. | schnee panik dunkel nah
+Im Auto *findet* man dich. | auto ok weit +flashlight
+Regel drei *stimmt* auch. | auto stempel:STIMMT
+@KÖRPERKERN 34,2 °C | 0.5
+Bleibt der *Schnaps.* | *tumbler-glass
+Ein Schluck. Dir wird sofort *warm.* | auto froh ^fire nah
+Und genau das ist die *Falle.* | auto schock
+Alkohol öffnet die *Adern* in deiner Haut. | koerper:anatomical-heart raus
+Dein warmes Blut fließt nach *außen.*
+@KÖRPERKERN 32,0 °C | 0.25
+Du *fühlst* Wärme. Aber du *verlierst* sie. | auto kalt nah
+Regel zwei ist *gelogen.* | auto tot stempel:GELOGEN
+Und jetzt wird es *seltsam.* | schnee denk dunkel
+Kurz vor dem Ende wird manchen plötzlich *heiß.* | schnee schock ^fire ^fire halb
+Sie ziehen sich im Schnee *aus.* | schnee panik +t-shirt +gloves +socks weit
+In einer Studie war es *jeder Vierte.* | zahl:25%;von_69_Todesfällen
+Also: Im Auto bleiben. Auspuff *frei* halten. | auto ok halb
+Und zehn Minuten *Heizung* pro Stunde. | zahl:10_min;Heizung_pro_Stunde
+Hattest du *eins, zwei* oder *drei?* | wahl:1=Iss_keinen_Schnee~snowflake;2=Schnaps_wärmt~tumbler-glass;3=Bleib_im_Auto~automobile
+Nächstes Mal bist du allein in der *Wüste.* | teaser:FOLGE_2;Wüste;Eine_Regel_ist_gelogen;Folgen_für_Folge_2

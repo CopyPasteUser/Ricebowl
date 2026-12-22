@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+.cache/
+fertig/
+folgen.tsv
+.gesehen
+trend.png
+__pycache__/

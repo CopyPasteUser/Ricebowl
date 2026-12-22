@@ -1,0 +1,32 @@
+titel: Ananas auf Pizza
+marke: ANGEKLAGT · FALL 1
+stimme: edge de-DE-ChristophNeural +12%
+look: comic
+ton: froh
+figur: richter kopf=egg hut=graduation-cap farbe=#3a3d55 stimme=de-AT-JonasNeural hoch=0.92
+figur: ananas kopf=pineapple farbe=gelb schal=gruen stimme=de-DE-TanjaNeural
+figur: pizza kopf=pizza farbe=rot stimme=de-CH-JanNeural hoch=1.12
+figur: tomate kopf=tomato farbe=gruen stimme=de-AT-IngridNeural hoch=1.08
+post: Schuldig oder frei? Ihr seid die Jury. ⚖️🍍 Das Urteil gibt es in Fall 2. #comedy #animation #pizza #hawaii
+quelle: Hawaii-Pizza, Sam Panopoulos 1962 – https://en.wikipedia.org/wiki/Hawaiian_pizza
+
+RICHTER: *Ananas!* Sie sind *angeklagt!* | gericht richter wut zeigt ananas sorge halb
+ANANAS: Was hab ich *getan?*
+PIZZA: Sie lag einfach *auf mir!* | gericht pizza panik ananas sorge
+RICHTER: Ohne zu *fragen?* | gericht richter schock nah
+ANANAS: Ich wurde *bestellt!* | gericht ananas wut richter ok
+TOMATE: *Einspruch!* Obst gehört nicht auf Pizza. | gericht tomate frech zeigt ananas wut
+ANANAS: Du bist *selber Obst.* | gericht tomate frech ananas frech nah
+[1.1] | gericht tomate schock gesicht klang:donner
+RICHTER: Moment. *Stimmt das?* | gericht richter denk tomate sorge
+ANANAS: Botanisch ist sie sogar eine *Beere.* | gericht ananas froh hoch tomate panik
+PIZZA: Ich bin also ein *Obstkuchen?* | gericht pizza schock gesicht
+RICHTER: *Ruhe!* Wer hat Sie auf die Pizza gelegt? | gericht richter wut ananas ok
+ANANAS: Ein *Grieche.* | gericht ananas muede richter wut nah
+ANANAS: In *Kanada.*
+ANANAS: Und das Ganze heißt *Hawaii.*
+[1.2] | gericht richter muede gesicht
+RICHTER: Ich brauche *Urlaub.*
+RICHTER: Das Urteil fällt *ihr.* Schuldig oder *frei?* | wahl:1=Schuldig~balance-scale;2=Freispruch~pineapple
+[2]
+RICHTER: Nächster Fall: der *Wecker.* | teaser:FALL_2;Der_Wecker;Angeklagt_wegen_Ruhestörung;Folge_und_urteile_mit
