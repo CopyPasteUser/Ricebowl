@@ -79,6 +79,8 @@ for i in "${!files[@]}"; do
             0:usr|0:usr/bin|0:usr/lib|0:usr/lib/ricebowl-wayland|\
             0:usr/bin/ricebowl-wayland-app|0:usr/lib/ricebowl-wayland/*|\
             0:usr/share|0:usr/share/applications|0:usr/share/applications/ricebowl-settings.desktop|\
+            0:usr/share/fonts|0:usr/share/fonts/truetype|0:usr/share/fonts/truetype/ricebowl-phantom|\
+            0:usr/share/fonts/truetype/ricebowl-phantom/Anton-Regular.ttf|0:usr/share/fonts/truetype/ricebowl-phantom/OFL.txt|\
             0:usr/share/icons|0:usr/share/icons/hicolor|0:usr/share/icons/hicolor/scalable|\
             0:usr/share/icons/hicolor/scalable/apps|0:usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg|\
             1:usr|1:usr/bin|1:usr/share|1:usr/share/wayland-sessions|\
