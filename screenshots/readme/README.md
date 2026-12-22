@@ -8,12 +8,12 @@ invented; the menus are the real ones.
 
 | File | Shows |
 | --- | --- |
-| `win10-desktop-20261222.webp` | Win10, Start menu over RiceField |
-| `luna-desktop-20261222.webp` | XP Luna, Start menu over RiceField |
+| `win10-desktop-20261222.webp` | Cobalt, Start menu over RiceField |
+| `luna-desktop-20261222.webp` | Luna, Start menu over RiceField |
 | `meridian-desktop-20261222.webp` | Meridian, control center over RiceField |
 | `phantom-desktop-20261222.webp` | Phantom, application menu over RiceField |
-| `win10-wifi-20261222.webp` | Win10 network flyout, cropped |
-| `luna-wifi-20261222.webp` | XP Luna network popup, cropped |
+| `win10-wifi-20261222.webp` | Cobalt network flyout, cropped |
+| `luna-wifi-20261222.webp` | Luna network popup, cropped |
 | `meridian-wifi-20261222.webp` | Meridian Wi-Fi menu, cropped |
 | `phantom-wifi-20261222.webp` | Phantom Wi-Fi card, cropped |
 
