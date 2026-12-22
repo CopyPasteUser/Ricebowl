@@ -220,6 +220,36 @@ pub(crate) fn sun_shapes(cx: f32, cy: f32) -> Vec<Shape> {
     shapes
 }
 
+/// Gauge for the power mode: the needle points at saving, balanced or fast.
+pub(crate) fn gauge_shapes(cx: f32, cy: f32, mode: Option<crate::power_mode::Mode>) -> Vec<Shape> {
+    use crate::power_mode::Mode;
+    let c = (cx, cy + 1.6);
+    let mut shapes = vec![
+        Shape::Arc {
+            c,
+            r: 7.0,
+            a0: deg(150.0),
+            a1: deg(390.0),
+            w: 1.5,
+        },
+        Shape::Disc { c, r: 1.7 },
+    ];
+    let angle = mode.map(|mode| match mode {
+        Mode::Saver => 208.0,
+        Mode::Balanced => 270.0,
+        Mode::Performance => 332.0,
+    });
+    if let Some(angle) = angle {
+        let (sin, cos) = deg(angle).sin_cos();
+        shapes.push(Shape::Seg {
+            a: c,
+            b: (c.0 + cos * 4.8, c.1 + sin * 4.8),
+            w: 1.5,
+        });
+    }
+    shapes
+}
+
 /// Paint the union of `shapes` in `color` (ARGB, straight alpha of the colour is
 /// honoured) with `alpha` extra opacity (0..=1). Coordinates are logical; the
 /// current raster paint scale maps them to buffer pixels.

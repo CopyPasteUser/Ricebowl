@@ -10,7 +10,9 @@ use crate::ui_language::{t, tf};
 use crate::{
     bluetooth, brightness,
     luna_notifications::{self, Dnd, DndReason},
+    media_keys::{NowPlaying, Playback},
     power::{ChargeState, Detail},
+    power_mode::{Mode, PowerMode, MODES},
     raster::fill_rect,
     recipe::PanelStyle,
     system_status::{self, Audio, Sink, SinkList, SystemStatus, WifiRadio},
@@ -36,6 +38,10 @@ pub const ID_MUTE: i32 = 103;
 pub const ID_POWER_LINK: i32 = 106;
 pub const ID_SLIDER: i32 = 110;
 pub const ID_BRIGHT: i32 = 111;
+pub const ID_MUSIC: i32 = 112;
+pub const ID_MUSIC_NEXT: i32 = 113;
+/// One row per entry of `power_mode::MODES`.
+pub const ID_MODE_BASE: i32 = 115;
 pub const ID_BT_TOGGLE: i32 = 120;
 pub const ID_BT_LINK: i32 = 121;
 pub const ID_BT_DEVICE_BASE: i32 = 130;
@@ -96,7 +102,7 @@ pub fn card_rect(kind: Kind) -> Rect {
     let (w, h) = match kind {
         Kind::Volume => (232, 238),
         Kind::Network => (W as i32, H as i32),
-        Kind::Power => (232, 168),
+        Kind::Power => (232, 232),
         Kind::Bluetooth => (232, 204),
         Kind::Notifications => (232, 240),
     };
@@ -106,14 +112,20 @@ pub fn card_rect(kind: Kind) -> Rect {
 // ---- volume slider -------------------------------------------------------
 
 const TRACK_TOP: i32 = 38;
-pub(crate) const TRACK_LEN: i32 = 80;
+pub(crate) const TRACK_LEN: i32 = 57;
 
 /// Rows every volume card has before its output-device rows: the volume
 /// slider; Mute and the Sound link follow the devices.
 pub(crate) const VOLUME_LEADING_ROWS: usize = 1;
-/// Four device rows end at 152 + 4 * 14 = 208, clear of the rule above Mute (212).
-pub(crate) const SINK_TOP: i32 = 152;
+/// Four device rows end at 132 + 4 * 14 = 188, clear of the rule above the music line.
+pub(crate) const SINK_TOP: i32 = 132;
 pub(crate) const SINK_H: i32 = 14;
+/// What Luna's card has between the devices and Mute: the title and next track.
+const MUSIC_ROWS: usize = 2;
+const MUSIC_TOP: i32 = 192;
+/// Rows of the Power Meter's mode choice, just above its link.
+const MODE_ROWS: usize = MODES.len();
+const MODE_TOP: i32 = 158;
 
 pub(crate) struct VolumeLayout {
     pub(crate) card: Rect,
@@ -121,6 +133,8 @@ pub(crate) struct VolumeLayout {
     pub(crate) track_top: i32,
     pub(crate) track_bottom: i32,
     pub(crate) slider: Rect,
+    pub(crate) music: Rect,
+    pub(crate) next: Rect,
     pub(crate) mute: Rect,
     pub(crate) link: Rect,
 }
@@ -134,6 +148,8 @@ pub(crate) fn volume_layout() -> VolumeLayout {
         track_top,
         track_bottom: track_top + TRACK_LEN,
         slider: Rect::new(card.x + 16, track_top - 10, card.w - 32, TRACK_LEN + 20),
+        music: Rect::new(card.x + 6, card.y + MUSIC_TOP, card.w - 40, 18),
+        next: Rect::new(card.x + card.w - 32, card.y + MUSIC_TOP, 26, 18),
         mute: Rect::new(card.x + 6, card.y + 216, 78, 20),
         link: Rect::new(card.x + 88, card.y + 216, card.w - 94, 20),
     }
@@ -141,6 +157,12 @@ pub(crate) fn volume_layout() -> VolumeLayout {
 
 pub(crate) fn power_bright_rect(card: Rect) -> Rect {
     Rect::new(card.x + 12, card.y + 114, card.w - 24, 22)
+}
+
+fn mode_rect(index: usize) -> Rect {
+    let card = card_rect(Kind::Power);
+    let top = card.y + MODE_TOP + index as i32 * SINK_H;
+    Rect::new(card.x + 6, top, card.w - 12, SINK_H)
 }
 
 /// The cards that carry a brightness slider. Every place that reads, shows or
@@ -741,11 +763,23 @@ pub struct CardState {
     pub notifications: luna_notifications::State,
     pub notif_busy: bool,
     pub notif_error: Option<&'static str>,
+    /// Luna's cards also carry the music line and the power mode; the other
+    /// rices have both in their quick settings.
+    pub extras: bool,
+    pub now_playing: Option<NowPlaying>,
+    pub media_busy: bool,
+    pub power_mode: PowerMode,
+    pub power_busy: bool,
 }
 
 impl CardState {
     pub fn new(kind: Kind) -> Self {
         Self {
+            extras: false,
+            now_playing: None,
+            media_busy: false,
+            power_mode: PowerMode::Loading,
+            power_busy: false,
             kind,
             wifi: WifiList::Loading,
             busy: Busy::Idle,
@@ -932,6 +966,16 @@ pub fn volume_rows(
             sink.default,
         ));
     }
+    if card.extras {
+        let enabled = card.now_playing.is_some() && !card.media_busy;
+        rows.push(action(ID_MUSIC, music_text(card), enabled, false));
+        rows.push(action(
+            ID_MUSIC_NEXT,
+            t("Next track").into(),
+            enabled,
+            false,
+        ));
+    }
     rows.push(action(
         ID_MUTE,
         mute_label,
@@ -945,6 +989,16 @@ pub fn volume_rows(
         false,
     ));
     rows
+}
+
+/// The title of the running player, or that there is none.
+fn music_text(card: &CardState) -> String {
+    match &card.now_playing {
+        None => t("Nothing playing").into(),
+        Some(now) if now.artist.is_empty() => now.title.clone(),
+        Some(now) if now.title.is_empty() => now.artist.clone(),
+        Some(now) => format!("{} - {}", now.title, now.artist),
+    }
 }
 
 /// The sink a `ID_SINK_BASE + index` row stands for.
@@ -1231,6 +1285,17 @@ pub fn power_rows(card: &CardState) -> Vec<MenuRow> {
         None => t("Brightness unavailable: no backlight device").to_owned(),
     };
     rows.push(action(ID_BRIGHT, bright, bright_level.is_some(), false));
+    if card.extras {
+        let offered: Vec<Mode> = card.power_mode.offered().collect();
+        for (index, mode) in MODES.into_iter().enumerate() {
+            rows.push(radio(
+                ID_MODE_BASE + index as i32,
+                mode.label().into(),
+                offered.contains(&mode) && !card.power_busy,
+                card.power_mode.active() == Some(mode),
+            ));
+        }
+    }
     rows.push(action(
         ID_POWER_LINK,
         t("Power Options...").into(),
@@ -1290,13 +1355,18 @@ pub fn hit(kind: Kind, rows: usize, first: usize, x: f64, y: f64) -> Hit {
     match kind {
         Kind::Volume => {
             let layout = volume_layout();
-            let sinks = rows.saturating_sub(VOLUME_LEADING_ROWS + 2);
+            let sinks = rows.saturating_sub(VOLUME_LEADING_ROWS + MUSIC_ROWS + 2);
+            let mute = VOLUME_LEADING_ROWS + sinks + MUSIC_ROWS;
             if layout.slider.contains(x, y) {
                 Hit::Slider(value_at(y, layout.track_top, layout.track_bottom))
             } else if layout.mute.contains(x, y) {
-                Hit::Row(VOLUME_LEADING_ROWS + sinks)
+                Hit::Row(mute)
             } else if layout.link.contains(x, y) {
-                Hit::Row(VOLUME_LEADING_ROWS + sinks + 1)
+                Hit::Row(mute + 1)
+            } else if layout.music.contains(x, y) {
+                Hit::Row(mute - 2)
+            } else if layout.next.contains(x, y) {
+                Hit::Row(mute - 1)
             } else if let Some(index) =
                 (0..sinks.min(SINK_SLOTS)).find(|&index| sink_rect(index).contains(x, y))
             {
@@ -1350,6 +1420,10 @@ pub fn hit(kind: Kind, rows: usize, first: usize, x: f64, y: f64) -> Hit {
                 Hit::Brightness(power_bright_value(x))
             } else if link.contains(x, y) && rows > 0 {
                 Hit::Row(rows - 1)
+            } else if let Some(index) =
+                (0..MODE_ROWS).find(|&index| rows > MODE_ROWS && mode_rect(index).contains(x, y))
+            {
+                Hit::Row(rows - 1 - MODE_ROWS + index)
             } else {
                 Hit::Inside
             }
@@ -1768,58 +1842,27 @@ fn paint_volume(pen: &mut Pen, view: &View) {
     // Output devices.
     pen.rect(card.x + 8, card.y + SINK_TOP - 16, card.w - 16, 1, SHADOW);
     pen.rect(card.x + 8, card.y + SINK_TOP - 15, card.w - 16, 1, WHITE);
-    pen.text(card.x + 10, card.y + SINK_TOP - 12, t("Output device"), INK);
     let sinks = visible_sinks(view.state);
     for (index, sink) in sinks.iter().enumerate() {
-        let rect = sink_rect(index);
-        let row = view.rows.get(VOLUME_LEADING_ROWS + index);
-        let enabled = row.is_some_and(|row| row.enabled);
-        pen.bevel(Rect::new(rect.x + 2, rect.y + 2, 11, 11), false);
-        pen.rect(
-            rect.x + 3,
-            rect.y + 3,
-            9,
-            9,
-            if enabled { WHITE } else { BEIGE },
-        );
-        if sink.default {
-            pen.rect(
-                rect.x + 6,
-                rect.y + 6,
-                3,
-                3,
-                if enabled { INK } else { GRAY },
-            );
-        }
-        let label = pen.fit(&sink.label, (rect.w - 22) as u32);
-        pen.text(
-            rect.x + 18,
-            rect.y + 3,
-            &label,
-            if enabled { INK } else { GRAY },
-        );
-        if view.selected == VOLUME_LEADING_ROWS + index {
-            pen.focus_ring(rect);
-        }
+        let row = VOLUME_LEADING_ROWS + index;
+        radio_row(pen, view, row, sink_rect(index), &sink.label, sink.default);
     }
-    if let Some(text) = sink_status_text(view.state) {
-        let color = if view.state.sink_error.is_some() {
-            RED
-        } else {
-            MUTED
-        };
-        let text = pen.fit(&text, (card.w - 20) as u32);
-        let top = if sinks.is_empty() {
-            SINK_TOP
-        } else {
-            SINK_TOP + SINK_H * sinks.len() as i32
-        };
-        pen.text(card.x + 10, card.y + top.min(210) + 2, &text, color);
-    }
+    // The heading makes room for a problem, so it never runs into the devices.
+    let status = sink_status_text(view.state);
+    let color = match (&status, &view.state.sink_error) {
+        (None, _) => INK,
+        (_, Some(_)) => RED,
+        _ => MUTED,
+    };
+    let heading = status.unwrap_or_else(|| t("Output device").into());
+    let heading = pen.fit(&heading, (card.w - 20) as u32);
+    pen.text(card.x + 10, card.y + SINK_TOP - 12, &heading, color);
+
+    paint_music(pen, view, &layout, VOLUME_LEADING_ROWS + sinks.len());
 
     pen.rect(card.x + 8, card.y + 212, card.w - 16, 1, SHADOW);
     pen.rect(card.x + 8, card.y + 213, card.w - 16, 1, WHITE);
-    let mute_index = VOLUME_LEADING_ROWS + sinks.len();
+    let mute_index = VOLUME_LEADING_ROWS + sinks.len() + MUSIC_ROWS;
     pen.checkbox(
         layout.mute.x + 6,
         layout.mute.y + 3,
@@ -1840,6 +1883,63 @@ fn paint_volume(pen: &mut Pen, view: &View) {
         &sound_label,
         view.selected == mute_index + 1,
     );
+}
+
+/// A radio button with its label, taking its state from `View::rows`.
+fn radio_row(pen: &mut Pen, view: &View, index: usize, rect: Rect, label: &str, checked: bool) {
+    let enabled = view.rows.get(index).is_some_and(|row| row.enabled);
+    let (ink, inside) = if enabled { (INK, WHITE) } else { (GRAY, BEIGE) };
+    pen.bevel(Rect::new(rect.x + 2, rect.y + 2, 11, 11), false);
+    pen.rect(rect.x + 3, rect.y + 3, 9, 9, inside);
+    if checked {
+        pen.rect(rect.x + 6, rect.y + 6, 3, 3, ink);
+    }
+    let label = pen.fit(label, (rect.w - 22) as u32);
+    pen.text(rect.x + 18, rect.y + 3, &label, ink);
+    if view.selected == index {
+        pen.focus_ring(rect);
+    }
+}
+
+/// The playing title behind its play/pause button, and next track.
+fn paint_music(pen: &mut Pen, view: &View, layout: &VolumeLayout, row: usize) {
+    let card = layout.card;
+    pen.rect(card.x + 8, card.y + MUSIC_TOP - 3, card.w - 16, 1, SHADOW);
+    pen.rect(card.x + 8, card.y + MUSIC_TOP - 2, card.w - 16, 1, WHITE);
+    let enabled = view.rows.get(row).is_some_and(|row| row.enabled);
+    let ink = if enabled { INK } else { GRAY };
+    let play = Rect::new(layout.music.x + 2, layout.music.y + 1, 22, 16);
+    let next = Rect::new(layout.next.x + 2, layout.next.y + 1, 22, 16);
+    pen.bevel(play, true);
+    pen.bevel(next, true);
+    let playing = view
+        .state
+        .now_playing
+        .as_ref()
+        .is_some_and(|now| now.status == Playback::Playing);
+    let (x, y) = (play.x + 8, play.y + 4);
+    if playing {
+        pen.rect(x, y, 2, 8, ink);
+        pen.rect(x + 4, y, 2, 8, ink);
+    } else {
+        triangle(pen, x + 1, y, ink);
+    }
+    triangle(pen, next.x + 7, next.y + 4, ink);
+    pen.rect(next.x + 12, next.y + 4, 2, 8, ink);
+    let label = pen.fit(&music_text(view.state), (layout.music.w - 32) as u32);
+    pen.text(layout.music.x + 30, layout.music.y + 5, &label, ink);
+    for (index, rect) in [layout.music, layout.next].into_iter().enumerate() {
+        if view.selected == row + index {
+            pen.focus_ring(rect);
+        }
+    }
+}
+
+/// A play arrow, four pixels wide and eight high.
+fn triangle(pen: &mut Pen, x: i32, y: i32, color: u32) {
+    for step in 0..4 {
+        pen.rect(x + step, y + step, 1, 8 - 2 * step, color);
+    }
 }
 
 /// Row of the device at `index` in Luna's Bluetooth card.
@@ -2284,6 +2384,29 @@ fn paint_power(pen: &mut Pen, view: &View) {
         }
     }
 
+    // Power mode: all three are listed, what the machine lacks stays grey.
+    pen.rect(card.x + 8, card.y + 140, card.w - 16, 1, SHADOW);
+    pen.rect(card.x + 8, card.y + 141, card.w - 16, 1, WHITE);
+    pen.text(card.x + 10, card.y + 146, t("Power mode"), INK);
+    if view.state.power_mode.active().is_none() {
+        let text = view.state.power_mode.text();
+        let width = rice_text_width(text, pen.style) as i32;
+        pen.text(card.x + card.w - 12 - width, card.y + 146, text, MUTED);
+    }
+    if let Some(first) = view.rows.len().checked_sub(1 + MODE_ROWS) {
+        for (index, mode) in MODES.into_iter().enumerate() {
+            let checked = view.state.power_mode.active() == Some(mode);
+            radio_row(
+                pen,
+                view,
+                first + index,
+                mode_rect(index),
+                mode.label(),
+                checked,
+            );
+        }
+    }
+
     let link = Rect::new(card.x + 8, card.y + card.h - 28, card.w - 16, 22);
     pen.link(
         link.x + 2,
@@ -2525,37 +2648,47 @@ mod tests {
             hit(Kind::Volume, 3, 0, cx, f64::from(layout.track_bottom)),
             Hit::Slider(0)
         );
-        assert_eq!(
-            hit(
-                Kind::Volume,
-                3,
-                0,
-                f64::from(layout.mute.x + 10),
-                f64::from(layout.mute.y + 5)
-            ),
-            Hit::Row(1)
-        );
-        assert_eq!(
-            hit(
-                Kind::Volume,
-                3,
-                0,
-                f64::from(layout.link.x + 10),
-                f64::from(layout.link.y + 5)
-            ),
-            Hit::Row(2)
-        );
-        // Two output devices push Mute and the link down by two rows.
-        assert_eq!(
-            hit(
-                Kind::Volume,
-                5,
-                0,
-                f64::from(layout.mute.x + 10),
-                f64::from(layout.mute.y + 5)
-            ),
-            Hit::Row(3)
-        );
+        // Every target leads to the row built for it, with and without devices.
+        let status = SystemStatus {
+            audio: Audio::Volume(40),
+            ..SystemStatus::default()
+        };
+        let centre = |r: Rect| (f64::from(r.x + r.w / 2), f64::from(r.y + r.h / 2));
+        for devices in [0, 2, 4] {
+            let mut card = CardState::new(Kind::Volume);
+            card.extras = true;
+            card.sinks = sinks(0, devices);
+            let rows = volume_rows(&status, &card, "Mute".into(), true);
+            let mut targets = vec![
+                (layout.mute, ID_MUTE),
+                (layout.link, ID_SOUND_LINK),
+                (layout.music, ID_MUSIC),
+                (layout.next, ID_MUSIC_NEXT),
+            ];
+            targets.extend((0..devices).map(|i| (sink_rect(i), ID_SINK_BASE + i as i32)));
+            for (place, id) in targets {
+                let (x, y) = centre(place);
+                let Hit::Row(row) = hit(Kind::Volume, rows.len(), 0, x, y) else {
+                    panic!("{devices} devices: nothing at row {id}");
+                };
+                assert_eq!(rows[row].id, id, "{devices} devices");
+            }
+        }
+        let mut card = CardState::new(Kind::Power);
+        card.extras = true;
+        card.power_mode = PowerMode::Ready {
+            active: Mode::Balanced,
+            offered: [true, true, false],
+        };
+        let rows = power_rows(&card);
+        for index in 0..MODE_ROWS {
+            let (x, y) = centre(mode_rect(index));
+            let Hit::Row(row) = hit(Kind::Power, rows.len(), 0, x, y) else {
+                panic!("no row for mode {index}");
+            };
+            assert_eq!(rows[row].id, ID_MODE_BASE + index as i32);
+            assert_eq!(rows[row].enabled, index < 2, "only what the machine offers");
+        }
         let p_card = card_rect(Kind::Power);
         let p_bright = power_bright_rect(p_card);
         assert_eq!(
@@ -2579,26 +2712,9 @@ mod tests {
             Hit::Brightness(1),
             "the brightness slider never reaches 0 %"
         );
-        let second = sink_rect(1);
+        let (x, y) = centre(sink_rect(2));
         assert_eq!(
-            hit(
-                Kind::Volume,
-                5,
-                0,
-                f64::from(second.x + 20),
-                f64::from(second.y + 5)
-            ),
-            Hit::Row(2)
-        );
-        let third = sink_rect(2);
-        assert_eq!(
-            hit(
-                Kind::Volume,
-                5,
-                0,
-                f64::from(third.x + 20),
-                f64::from(third.y + 5)
-            ),
+            hit(Kind::Volume, 7, 0, x, y),
             Hit::Inside,
             "an empty device slot is not a target"
         );
@@ -2632,6 +2748,34 @@ mod tests {
         rows.iter()
             .filter(|r| r.id >= ID_SINK_BASE)
             .all(|r| !r.enabled)
+    }
+
+    #[test]
+    fn the_music_line_names_the_title_and_is_off_without_a_player() {
+        let status = SystemStatus::default();
+        let mut card = CardState::new(Kind::Volume);
+        let row = |card: &CardState| {
+            volume_rows(&status, card, "Mute".into(), true)
+                .into_iter()
+                .find(|row| row.id == ID_MUSIC)
+        };
+        assert!(row(&card).is_none(), "the other rices have their own tile");
+        card.extras = true;
+        let idle = row(&card).unwrap();
+        assert!(!idle.enabled && idle.label == "Nothing playing");
+        card.now_playing = Some(NowPlaying {
+            status: Playback::Playing,
+            title: "Nocturne".into(),
+            artist: "House Band".into(),
+        });
+        let playing = row(&card).unwrap();
+        assert!(playing.enabled && playing.label == "Nocturne - House Band");
+        // The lines of the card never run into each other.
+        let layout = volume_layout();
+        assert!(sink_rect(SINK_SLOTS - 1).y + SINK_H < layout.music.y - 2);
+        assert!(layout.music.y + layout.music.h < layout.mute.y - 3);
+        let power = card_rect(Kind::Power);
+        assert!(mode_rect(MODE_ROWS - 1).y + SINK_H <= power.y + power.h - 28);
     }
 
     #[test]

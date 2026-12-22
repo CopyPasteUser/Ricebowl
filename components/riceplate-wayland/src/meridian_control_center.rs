@@ -18,6 +18,7 @@ use crate::{
     media_keys::{NowPlaying, Playback},
     menu_chrome, meridian_glyphs as glyphs,
     night_shift::NightShift,
+    power_mode::{Mode, PowerMode},
     raster,
     recipe::{ColorScheme, PanelStyle},
     system_status::{Audio, BluetoothRadio, Sink, SinkList, SystemStatus, WifiRadio},
@@ -70,6 +71,8 @@ pub struct ControlCenterState {
     pub dnd_error: Option<&'static str>,
     pub night: NightShift,
     pub night_busy: bool,
+    pub power_mode: PowerMode,
+    pub power_busy: bool,
     pub display_brightness: Option<u16>,
     pub display_override: Option<u16>,
     pub display_error: bool,
@@ -101,6 +104,8 @@ impl ControlCenterState {
             dnd_error: None,
             night: NightShift::Loading,
             night_busy: false,
+            power_mode: PowerMode::Loading,
+            power_busy: false,
             display_brightness,
             display_override: None,
             display_error: false,
@@ -162,6 +167,7 @@ pub enum Hit {
     FocusToggle,
     DarkModeToggle,
     NightShiftToggle,
+    PowerModeNext,
     DisplaySlider(u16),
     SoundSlider(u16),
     SoundMute,
@@ -185,6 +191,7 @@ pub struct Layout {
     pub focus_card: Rect,
     pub dark_card: Rect,
     pub night_card: Rect,
+    pub power_card: Rect,
     pub display_card: Option<Rect>,
     pub display_track: Option<Rect>,
     pub sound_card: Rect,
@@ -213,7 +220,8 @@ impl Layout {
         let focus_card = Rect::new(rx, y, HALF_W, small_h);
         let dark_card = Rect::new(rx, y + small_h + GAP, HALF_W, small_h);
         y += TOP_BLOCK_H + GAP;
-        let night_card = Rect::new(PAD, y, INNER_W, NIGHT_H);
+        let night_card = Rect::new(PAD, y, HALF_W, NIGHT_H);
+        let power_card = Rect::new(rx, y, HALF_W, NIGHT_H);
         y += NIGHT_H + GAP;
 
         let (display_card, display_track) = if state.has_display_slider() {
@@ -278,6 +286,7 @@ impl Layout {
             focus_card,
             dark_card,
             night_card,
+            power_card,
             display_card,
             display_track,
             sound_card,
@@ -334,6 +343,9 @@ impl Layout {
         if self.night_card.contains(x, y) {
             return Some(Hit::NightShiftToggle);
         }
+        if self.power_card.contains(x, y) {
+            return Some(Hit::PowerModeNext);
+        }
         if let Some(track) = self.display_track {
             if track.contains(x, y) {
                 return Some(Hit::DisplaySlider(Self::slider_percent(
@@ -384,6 +396,7 @@ impl Layout {
             Hit::FocusToggle,
             Hit::DarkModeToggle,
             Hit::NightShiftToggle,
+            Hit::PowerModeNext,
         ];
         if self.display_track.is_some() {
             order.push(Hit::DisplaySlider(0));
@@ -572,7 +585,7 @@ pub fn paint(
         dnd_err,
         style,
         c,
-        true,
+        Picture::Moon,
     );
 
     // 3. Dark Mode tile
@@ -590,7 +603,7 @@ pub fn paint(
         false,
         style,
         c,
-        false,
+        Picture::Contrast,
     );
 
     // 3b. Night Shift tile: real state from the Python backend, never assumed.
@@ -618,7 +631,29 @@ pub fn paint(
         night_err,
         style,
         c,
+        Picture::Contrast,
+    );
+
+    // 3c. Power mode: one press goes to the next mode this machine supports.
+    draw_card(canvas, w, h, layout.power_card, c);
+    let active = state.power_mode.active();
+    draw_small_tile(
+        canvas,
+        w,
+        h,
+        layout.power_card,
+        t("Power Mode"),
+        if state.power_busy {
+            t("Applying...")
+        } else {
+            state.power_mode.text()
+        },
+        active == Some(Mode::Performance),
+        state.power_mode.next().is_some(),
         false,
+        style,
+        c,
+        Picture::Gauge(active),
     );
 
     // 4. Display brightness slider (only if backlight present)
@@ -996,6 +1031,13 @@ fn draw_conn_row(
     );
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Picture {
+    Moon,
+    Contrast,
+    Gauge(Option<Mode>),
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_small_tile(
     canvas: &mut [u8],
@@ -1009,7 +1051,7 @@ fn draw_small_tile(
     err: bool,
     style: &PanelStyle,
     c: Colors,
-    is_focus: bool,
+    picture: Picture,
 ) {
     let icon = Rect::new(card.x + 10, card.y + (card.h - 26) / 2, 26, 26);
     let bg = if on && avail { c.accent } else { c.pill_off };
@@ -1027,7 +1069,10 @@ fn draw_small_tile(
     let glyph = if on && avail { 0xffff_ffff } else { c.ink };
     let cx = (icon.x + 13) as u32;
     let cy = (icon.y + 13) as u32;
-    if is_focus {
+    if let Picture::Gauge(mode) = picture {
+        let shapes = glyphs::gauge_shapes(cx as f32, cy as f32, mode);
+        glyphs::paint(canvas, w, h, &shapes, glyph, 1.0);
+    } else if picture == Picture::Moon {
         // Crescent moon geometric glyph
         raster::fill_rounded_rect(canvas, w, h, cx - 5, cy - 5, 10, 10, 5, glyph);
         raster::fill_rounded_rect(canvas, w, h, cx - 2, cy - 6, 8, 8, 4, bg);
@@ -1249,6 +1294,14 @@ mod tests {
                 ),
                 Some(Hit::DarkModeToggle)
             );
+            let middle = |r: Rect| (f64::from(r.x + r.w / 2), f64::from(r.y + r.h / 2));
+            for (card, expected) in [
+                (layout.night_card, Hit::NightShiftToggle),
+                (layout.power_card, Hit::PowerModeNext),
+            ] {
+                let (x, y) = middle(card);
+                assert_eq!(layout.hit(x, y), Some(expected));
+            }
             let dt = layout.display_track.unwrap();
             assert!(matches!(
                 layout.hit(f64::from(dt.x + dt.w / 2), f64::from(dt.y + 10)),

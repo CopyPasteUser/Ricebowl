@@ -2492,7 +2492,7 @@ pub fn hit_start_menu(
 // --- Angled Comic Control Center (Mockup #2) -------------------------------
 
 pub const CC_W: u32 = 396;
-pub const CC_H: u32 = 400;
+pub const CC_H: u32 = 454;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CcTile {
@@ -2501,24 +2501,28 @@ pub enum CcTile {
     Dnd,
     NightLight,
     Mute,
+    PowerMode,
+    Music,
     Settings,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CcHit {
     Tile(CcTile),
-    /// The arrow of the Wi-Fi or Bluetooth tile: networks or devices.
+    /// The right part of a tile: networks, devices or the next track.
     List(CcTile),
     VolumeSlider(u8),
     BrightnessSlider(u16),
 }
 
-const CC_TILES: [(CcTile, &str); 6] = [
+const CC_TILES: [(CcTile, &str); 8] = [
     (CcTile::Wifi, "WI-FI"),
     (CcTile::Bluetooth, "BLUETOOTH"),
     (CcTile::Dnd, "DO NOT DIST."),
     (CcTile::NightLight, "NIGHT LIGHT"),
     (CcTile::Mute, "MUTE"),
+    (CcTile::PowerMode, "POWER MODE"),
+    (CcTile::Music, "MUSIC"),
     (CcTile::Settings, "SETTINGS"),
 ];
 
@@ -2532,11 +2536,11 @@ fn cc_tile_rect(index: usize) -> (f32, f32, f32, f32) {
 const CC_ARROW_W: f32 = 30.0;
 
 fn cc_has_list(tile: CcTile) -> bool {
-    matches!(tile, CcTile::Wifi | CcTile::Bluetooth)
+    matches!(tile, CcTile::Wifi | CcTile::Bluetooth | CcTile::Music)
 }
 
 fn cc_slider_rect(index: usize) -> (f32, f32, f32, f32) {
-    (34.0, 260.0 + index as f32 * 48.0, 308.0, 18.0)
+    (34.0, 314.0 + index as f32 * 48.0, 308.0, 18.0)
 }
 
 pub fn cc_slider_value(kind: u8, x: f64) -> u8 {
@@ -2565,38 +2569,38 @@ pub fn paint_control_center(
         canvas,
         w,
         h,
-        &[(38.0, 32.0), (396.0, 18.0), (366.0, 398.0), (14.0, 390.0)],
+        &[(38.0, 32.0), (396.0, 18.0), (366.0, 452.0), (14.0, 444.0)],
         0xc000_0000,
     );
     fill_poly(
         canvas,
         w,
         h,
-        &[(28.0, 26.0), (390.0, 12.0), (360.0, 392.0), (4.0, 384.0)],
+        &[(28.0, 26.0), (390.0, 12.0), (360.0, 446.0), (4.0, 438.0)],
         INK,
     );
     fill_poly(
         canvas,
         w,
         h,
-        &[(34.0, 32.0), (384.0, 18.0), (355.0, 386.0), (11.0, 378.0)],
+        &[(34.0, 32.0), (384.0, 18.0), (355.0, 440.0), (11.0, 432.0)],
         WHITE,
     );
     fill_poly(
         canvas,
         w,
         h,
-        &[(39.0, 37.0), (379.0, 23.0), (350.0, 381.0), (16.0, 373.0)],
+        &[(39.0, 37.0), (379.0, 23.0), (350.0, 435.0), (16.0, 427.0)],
         GRADIENT_KEY,
     );
     // Crimson-to-black halftone gradient interior matching Mockup #2.
-    fill_gradient_v(canvas, (w, h), (16, 24, 362, 356), 0xff7a_0b10, INK);
-    draw_halftone_dots(canvas, (w, h), (24, 34, 366, 372), 14, 1.8, 0x5500_0000);
+    fill_gradient_v(canvas, (w, h), (16, 24, 362, 410), 0xff7a_0b10, INK);
+    draw_halftone_dots(canvas, (w, h), (24, 34, 366, 426), 14, 1.8, 0x5500_0000);
     draw_star(
         canvas,
         w,
         h,
-        (320.0, 290.0),
+        (320.0, 344.0),
         (36.0, 14.0),
         -20.0,
         0x22ff_ffff,
@@ -2640,6 +2644,11 @@ pub fn paint_control_center(
         crate::night_shift::NightShift::Loading | crate::night_shift::NightShift::Unavailable
     );
 
+    let playing = cc
+        .now_playing
+        .as_ref()
+        .is_some_and(|now| now.status == crate::media_keys::Playback::Playing);
+
     for (i, (tile, label)) in CC_TILES.iter().enumerate() {
         let (tx, ty, tw, th) = cc_tile_rect(i);
         let (on, avail) = match tile {
@@ -2657,6 +2666,11 @@ pub fn paint_control_center(
                 status.audio == crate::system_status::Audio::Muted,
                 status.audio != crate::system_status::Audio::Unavailable,
             ),
+            CcTile::PowerMode => (
+                cc.power_mode.active() == Some(crate::power_mode::Mode::Performance),
+                cc.power_mode.next().is_some(),
+            ),
+            CcTile::Music => (playing, cc.now_playing.is_some()),
             CcTile::Settings => (false, true),
         };
         let is_hover = hovered == Some(CcHit::Tile(*tile));
@@ -2698,6 +2712,8 @@ pub fn paint_control_center(
                     "tray_volume.png"
                 }
             }
+            CcTile::PowerMode => "tray_battery_full.png",
+            CcTile::Music => "app_music_player.png",
             CcTile::Settings => "app_settings.png",
         };
         phantom_assets::blit_icon(
@@ -2707,8 +2723,24 @@ pub fn paint_control_center(
             26,
             icon_name,
         );
+        let song = cc.now_playing.as_ref().map(|now| {
+            let name = if now.title.is_empty() {
+                &now.artist
+            } else {
+                &now.title
+            };
+            crate::fit_rice_text(name, (tw - 44.0 - CC_ARROW_W - 4.0) as u32, style)
+        });
         let state_txt = if *tile == CcTile::Settings {
             "OPEN"
+        } else if let (CcTile::PowerMode, Some(mode)) = (*tile, cc.power_mode.active()) {
+            match mode {
+                crate::power_mode::Mode::Saver => "SAVER",
+                crate::power_mode::Mode::Balanced => "BALANCED",
+                crate::power_mode::Mode::Performance => "PERFORMANCE",
+            }
+        } else if *tile == CcTile::Music {
+            song.as_deref().unwrap_or("NOTHING ON")
         } else if !avail {
             "N/A"
         } else if on {
@@ -2757,6 +2789,16 @@ pub fn paint_control_center(
             let (x, y) = (left + CC_ARROW_W / 2.0 + 3.0, ty + th / 2.0);
             let arrow = [(x + 6.0, y), (x - 5.0, y - 8.0), (x - 5.0, y + 8.0)];
             fill_poly(canvas, w, h, &arrow, ink);
+            if *tile == CcTile::Music {
+                // Next track: the arrow runs against a bar.
+                let bar = [
+                    (x + 6.0, y - 8.0),
+                    (x + 9.0, y - 8.0),
+                    (x + 9.0, y + 8.0),
+                    (x + 6.0, y + 8.0),
+                ];
+                fill_poly(canvas, w, h, &bar, ink);
+            }
         }
     }
 
@@ -2838,11 +2880,11 @@ pub fn paint_control_center(
         crate::power::PowerStatus::NotPresent => ("AC POWER".to_owned(), 1.0),
         crate::power::PowerStatus::Unknown => ("BATTERY: UNKNOWN".to_owned(), 0.0),
     };
-    crate::draw_rice_text(canvas, w, h, 30, 336, &bat_label, WHITE, style);
+    crate::draw_rice_text(canvas, w, h, 30, 390, &bat_label, WHITE, style);
     draw_tapered_meter(
         canvas,
         (w, h),
-        (30.0, 353.0, 308.0, 14.0),
+        (30.0, 407.0, 308.0, 14.0),
         bat_frac,
         CRIMSON,
     );
@@ -4439,6 +4481,31 @@ mod tests {
     }
 
     #[test]
+    fn control_center_music_tile_has_its_own_next_part() {
+        let at = |x: f32, y: f32| hit_control_center((CC_W, CC_H), true, (x.into(), y.into()));
+        let index = |wanted| {
+            CC_TILES
+                .iter()
+                .position(|(tile, _)| *tile == wanted)
+                .unwrap()
+        };
+        let (x, y, w, h) = cc_tile_rect(index(CcTile::Music));
+        assert_eq!(at(x + 20.0, y + h / 2.0), Some(CcHit::Tile(CcTile::Music)));
+        assert_eq!(
+            at(x + w - 8.0, y + h / 2.0),
+            Some(CcHit::List(CcTile::Music))
+        );
+        let (x, y, w, h) = cc_tile_rect(index(CcTile::PowerMode));
+        assert_eq!(
+            at(x + w - 8.0, y + h / 2.0),
+            Some(CcHit::Tile(CcTile::PowerMode))
+        );
+        // The last row stays clear of the volume slider and its caption.
+        let (_, y, _, h) = cc_tile_rect(CC_TILES.len() - 1);
+        assert!(y + h < cc_slider_rect(0).1 - 17.0);
+    }
+
+    #[test]
     fn task_menu_paints_phantom_noir_comic_style() {
         let style = crate::recipe::load("phantom").expect("phantom recipe");
         let rows = crate::task_menu::task_rows(
@@ -4583,9 +4650,15 @@ mod tests {
             (0, apps.len()),
         );
         save("launcher.png", START_W, START_H, &st);
-        // 4. Control Center (396x400)
+        // 4. Control Center
         let mut cc_buf = vec![0u8; (CC_W * CC_H * 4) as usize];
-        let cc = crate::meridian_control_center::ControlCenterState::new(Some(72), Some(80));
+        let mut cc = crate::meridian_control_center::ControlCenterState::new(Some(72), Some(80));
+        cc.power_mode = crate::power_mode::tests::ALL;
+        cc.now_playing = Some(crate::media_keys::NowPlaying {
+            status: crate::media_keys::Playback::Playing,
+            title: "Midnight Etude".into(),
+            artist: "House Band".into(),
+        });
         paint_control_center(
             &mut cc_buf,
             (CC_W, CC_H),

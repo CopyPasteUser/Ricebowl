@@ -548,11 +548,35 @@ pub(crate) fn spawn_bounded_input(
     max_bytes: usize,
     timeout_ms: u64,
 ) -> Option<(bool, String)> {
+    run_bounded_input(
+        Command::new(program).args(args),
+        input,
+        output,
+        max_bytes,
+        timeout_ms,
+    )
+}
+
+/// [`spawn_bounded_with`] for a command that also needs its environment changed.
+pub(crate) fn run_bounded(
+    command: &mut Command,
+    max_bytes: usize,
+    timeout_ms: u64,
+) -> Option<(bool, String)> {
+    run_bounded_input(command, None, true, max_bytes, timeout_ms)
+}
+
+fn run_bounded_input(
+    command: &mut Command,
+    input: Option<&[u8]>,
+    output: bool,
+    max_bytes: usize,
+    timeout_ms: u64,
+) -> Option<(bool, String)> {
     if input.is_some_and(|bytes| bytes.len() > 4096) {
         return None;
     }
-    let mut child = Command::new(program)
-        .args(args)
+    let mut child = command
         .env("LC_ALL", "C")
         .stdin(if input.is_some() {
             Stdio::piped()

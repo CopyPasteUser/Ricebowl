@@ -1,11 +1,15 @@
-//! System color-scheme preference (`org.freedesktop.appearance color-scheme`
-//! via the XDG Desktop Portal) plus owner-private manual override
+//! System color-scheme preference (`org.gnome.desktop.interface color-scheme`)
+//! plus owner-private manual override
 //! (`~/.config/ricebowl/meridian-appearance.json`).
 //!
 //! Only activated for recipes that declare a schema v14 `"theme"` block.
-//! Zero polling: initial portal state is read once with a bounded timeout,
-//! runtime changes arrive through an event-driven `gdbus monitor` (or
-//! `busctl --user monitor`) child process that wakes the calloop event loop,
+//! The preference is read with `gsettings`: it is the value the GTK portal
+//! backend hands out as `org.freedesktop.appearance color-scheme`, and asking
+//! the portal would start its services (~25 MiB PSS) at login for this alone.
+//! The portal is asked only where `gsettings` cannot answer.
+//! Zero polling: the initial state is read once with a bounded timeout,
+//! runtime changes arrive through an event-driven `gsettings monitor` (or
+//! `gdbus monitor`) child process that wakes the calloop event loop,
 //! and manual override edits arrive through the existing inotify watch.
 
 use std::{
@@ -15,6 +19,7 @@ use std::{
     os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    sync::OnceLock,
     thread,
 };
 
@@ -29,6 +34,7 @@ const PORTAL_PATH: &str = "/org/freedesktop/portal/desktop";
 const PORTAL_IFACE: &str = "org.freedesktop.portal.Settings";
 const APPEARANCE_NS: &str = "org.freedesktop.appearance";
 const COLOR_SCHEME_KEY: &str = "color-scheme";
+const DESKTOP_SCHEMA: &str = "org.gnome.desktop.interface";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AppearanceOverride {
@@ -352,10 +358,72 @@ pub fn parse_gdbus_signal_line(line: &str) -> Option<ColorScheme> {
     parse_gdbus_value(line)
 }
 
+/// Parse a `gsettings get` answer (`'prefer-dark'`) or a `gsettings monitor`
+/// line (`color-scheme: 'prefer-dark'`). `default` means "no preference",
+/// which the portal reports as 0 and RiceBowl shows as light.
+pub fn parse_gsettings_line(line: &str) -> Option<ColorScheme> {
+    let line = line.trim();
+    let value = match line.split_once(": ") {
+        Some((COLOR_SCHEME_KEY, value)) => value,
+        Some(_) => return None,
+        None => line,
+    };
+    match value.trim() {
+        "'prefer-dark'" => Some(ColorScheme::Dark),
+        "'prefer-light'" | "'default'" => Some(ColorScheme::Light),
+        _ => None,
+    }
+}
+
+/// True if `profile` is the session's own dconf profile. It pins the scheme
+/// the shell has already resolved, so reading through it would answer the
+/// question with the question.
+fn is_session_profile(profile: Option<&Path>, session_config: Option<&Path>) -> bool {
+    match (profile, session_config) {
+        (Some(profile), Some(config)) => {
+            !config.as_os_str().is_empty() && profile.starts_with(config)
+        }
+        _ => false,
+    }
+}
+
+/// `gsettings` reading the user's own database instead of the session's.
+fn gsettings(verb: &str) -> Command {
+    let mut command = Command::new("gsettings");
+    command.args([verb, DESKTOP_SCHEMA, COLOR_SCHEME_KEY]);
+    let var = |name| env::var_os(name).map(PathBuf::from);
+    if is_session_profile(
+        var("DCONF_PROFILE").as_deref(),
+        var("RICEBOWL_DE_SESSION_CONFIG").as_deref(),
+    ) {
+        command.env_remove("DCONF_PROFILE");
+    }
+    command
+}
+
+fn read_desktop_scheme() -> Option<ColorScheme> {
+    match crate::system_status::run_bounded(&mut gsettings("get"), 128, PORTAL_TIMEOUT_MS) {
+        Some((true, out)) => parse_gsettings_line(&out),
+        _ => None,
+    }
+}
+
+/// Whether `gsettings` can answer on this machine; decided by the first read.
+static GSETTINGS_ANSWERS: OnceLock<bool> = OnceLock::new();
+
+/// The desktop's light/dark preference, read once with a bounded timeout.
+pub fn query_system_scheme() -> Option<ColorScheme> {
+    let scheme = read_desktop_scheme();
+    if *GSETTINGS_ANSWERS.get_or_init(|| scheme.is_some()) {
+        return scheme;
+    }
+    query_portal_scheme()
+}
+
 /// Read the current `org.freedesktop.appearance color-scheme` from the session
 /// portal once, with a bounded timeout. Returns `None` if no session bus or
 /// portal is running.
-pub fn query_portal_scheme() -> Option<ColorScheme> {
+fn query_portal_scheme() -> Option<ColorScheme> {
     env::var_os("DBUS_SESSION_BUS_ADDRESS")?;
     if let Some((true, out)) = crate::system_status::spawn_bounded_with(
         "busctl",
@@ -402,10 +470,9 @@ pub fn query_portal_scheme() -> Option<ColorScheme> {
     None
 }
 
-/// True only when the effective theme mode depends on the XDG Desktop Portal.
-/// Fixed Light/Dark and timed Auto modes do not need to D-Bus-activate
-/// `xdg-desktop-portal` at idle login.
-pub fn needs_portal(recipe_mode: ThemeMode, prefs: &AppearanceOverride) -> bool {
+/// True only when the effective theme mode depends on the system preference.
+/// Fixed Light/Dark and timed Auto modes need neither the read nor the monitor.
+pub fn follows_system(recipe_mode: ThemeMode, prefs: &AppearanceOverride) -> bool {
     prefs.auto.is_none() && prefs.mode.unwrap_or(recipe_mode) == ThemeMode::System
 }
 
@@ -449,25 +516,32 @@ pub fn resolve_with_override(
     }
 }
 
-/// Event-driven XDG Desktop Portal color-scheme observer (`gdbus monitor` on
-/// `org.freedesktop.portal.Desktop`). Zero idle wakeups; child is terminated on
-/// drop.
-pub struct PortalWatcher {
+/// Event-driven observer of the system preference: `gsettings monitor`, or
+/// `gdbus monitor` on the portal where `gsettings` cannot answer. Zero idle
+/// wakeups; child is terminated on drop.
+pub struct SchemeWatcher {
     child: Child,
 }
 
-impl PortalWatcher {
+impl SchemeWatcher {
     pub fn start(callback: impl Fn(ColorScheme) -> bool + Send + 'static) -> Option<Self> {
-        env::var_os("DBUS_SESSION_BUS_ADDRESS")?;
-        let mut child = crate::child_lifetime::die_with_parent(&mut Command::new("gdbus"))
-            .args([
+        let direct = *GSETTINGS_ANSWERS.get_or_init(|| read_desktop_scheme().is_some());
+        let mut command = if direct {
+            gsettings("monitor")
+        } else {
+            env::var_os("DBUS_SESSION_BUS_ADDRESS")?;
+            let mut command = Command::new("gdbus");
+            command.args([
                 "monitor",
                 "--session",
                 "--dest",
                 PORTAL_DEST,
                 "--object-path",
                 PORTAL_PATH,
-            ])
+            ]);
+            command
+        };
+        let mut child = crate::child_lifetime::die_with_parent(&mut command)
             .env("LC_ALL", "C")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -475,12 +549,17 @@ impl PortalWatcher {
             .spawn()
             .ok()?;
         let output = child.stdout.take()?;
+        let parse = if direct {
+            parse_gsettings_line
+        } else {
+            parse_gdbus_signal_line
+        };
         thread::spawn(move || {
             for line in BufReader::new(output).lines() {
                 let Ok(line) = line else {
                     break;
                 };
-                if let Some(scheme) = parse_gdbus_signal_line(&line) {
+                if let Some(scheme) = parse(&line) {
                     if !callback(scheme) {
                         break;
                     }
@@ -491,7 +570,7 @@ impl PortalWatcher {
     }
 }
 
-impl Drop for PortalWatcher {
+impl Drop for SchemeWatcher {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
@@ -592,6 +671,35 @@ mod tests {
     }
 
     #[test]
+    fn parses_gsettings_answers_and_monitor_lines() {
+        let read = parse_gsettings_line;
+        assert_eq!(read("'prefer-dark'\n"), Some(ColorScheme::Dark));
+        assert_eq!(read("'prefer-light'\n"), Some(ColorScheme::Light));
+        assert_eq!(read("'default'\n"), Some(ColorScheme::Light));
+        assert_eq!(read("color-scheme: 'prefer-dark'"), Some(ColorScheme::Dark));
+        assert_eq!(read("gtk-theme: 'prefer-dark'"), None);
+        assert_eq!(read(""), None);
+        assert_eq!(read("No such schema"), None);
+    }
+
+    #[test]
+    fn only_the_sessions_own_dconf_profile_is_bypassed() {
+        let own = |profile: Option<&str>, config: Option<&str>| {
+            is_session_profile(profile.map(Path::new), config.map(Path::new))
+        };
+        let config = Some("/run/user/1000/ricebowl-x");
+        assert!(own(
+            Some("/run/user/1000/ricebowl-x/meridian-dconf/profile"),
+            config
+        ));
+        assert!(!own(Some("/etc/dconf/profile/site"), config));
+        assert!(!own(Some("site"), config));
+        assert!(!own(None, config));
+        assert!(!own(Some("/etc/dconf/profile/site"), Some("")));
+        assert!(!own(Some("/etc/dconf/profile/site"), None));
+    }
+
+    #[test]
     fn parses_busctl_and_gdbus_portal_outputs() {
         let busctl_dark = r#"{"type":"v","data":[{"type":"v","data":{"type":"u","data":1}}]}"#;
         let busctl_light = r#"{"type":"v","data":[{"type":"u","data":2}]}"#;
@@ -686,28 +794,28 @@ mod tests {
     }
 
     #[test]
-    fn needs_portal_only_when_effective_mode_is_system() {
+    fn follows_system_only_when_effective_mode_is_system() {
         let none = AppearanceOverride::default();
-        assert!(needs_portal(ThemeMode::System, &none));
-        assert!(!needs_portal(ThemeMode::Light, &none));
-        assert!(!needs_portal(ThemeMode::Dark, &none));
+        assert!(follows_system(ThemeMode::System, &none));
+        assert!(!follows_system(ThemeMode::Light, &none));
+        assert!(!follows_system(ThemeMode::Dark, &none));
 
         let dark = AppearanceOverride {
             mode: Some(ThemeMode::Dark),
             ..Default::default()
         };
-        assert!(!needs_portal(ThemeMode::System, &dark));
+        assert!(!follows_system(ThemeMode::System, &dark));
 
         let system = AppearanceOverride {
             mode: Some(ThemeMode::System),
             ..Default::default()
         };
-        assert!(needs_portal(ThemeMode::Dark, &system));
+        assert!(follows_system(ThemeMode::Dark, &system));
 
         let auto = AppearanceOverride {
             auto: AutoSchedule::parse("19:00", "07:00"),
             ..Default::default()
         };
-        assert!(!needs_portal(ThemeMode::System, &auto));
+        assert!(!follows_system(ThemeMode::System, &auto));
     }
 }

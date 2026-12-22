@@ -102,6 +102,7 @@ mod phantom_assets;
 mod phantom_chrome;
 mod phantom_lock;
 mod power;
+mod power_mode;
 mod quick_launch;
 mod raster;
 mod recent_documents;
@@ -211,6 +212,8 @@ enum StatusEvent {
     Key(media_keys::Outcome),
     /// S9.2 Control Center: Night Shift read or toggled by the Python backend.
     NightShift(night_shift::NightShift),
+    /// Quick menus: the power mode, read on opening or after a change.
+    PowerMode(power_mode::PowerMode),
     /// M6 Control Center: active MPRIS metadata read (None = hide Now Playing).
     NowPlaying(Option<media_keys::NowPlaying>),
     /// Desktop media widget: a `playerctl` read finished.
@@ -633,6 +636,26 @@ pub(crate) fn play_system_sound(event: &'static str) {
 #[cfg(test)]
 pub(crate) fn play_system_sound(_event: &'static str) {}
 
+/// One read of the player and one of the power mode, for a menu that just opened.
+fn read_media_and_power(sender: &channel::Sender<StatusEvent>) {
+    read_now_playing(sender);
+    read_power_mode(sender);
+}
+
+fn read_now_playing(sender: &channel::Sender<StatusEvent>) {
+    let sender = sender.clone();
+    std::thread::spawn(move || {
+        let _ = sender.send(StatusEvent::NowPlaying(media_keys::read_now_playing()));
+    });
+}
+
+fn read_power_mode(sender: &channel::Sender<StatusEvent>) {
+    let sender = sender.clone();
+    std::thread::spawn(move || {
+        let _ = sender.send(StatusEvent::PowerMode(power_mode::read()));
+    });
+}
+
 fn ricebowl_cli_program() -> &'static str {
     for candidate in [
         "/usr/bin/ricebowl-wayland-app",
@@ -886,7 +909,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(selection) = recipe.artwork.as_ref() {
         recipe.native_art = Some(style_art::load(selection, recipe.font_scale)?);
     }
-    let (initial_portal_scheme, initial_auto_deadline, initial_needs_portal) =
+    let (initial_system_scheme, initial_auto_deadline, initial_follows_system) =
         if recipe.has(Feature::Win10Taskbar) {
             let resolved = if win10_prefs.dark_mode {
                 recipe::ColorScheme::Dark
@@ -897,9 +920,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             (None, None, false)
         } else if let Some(theme) = recipe.theme.as_ref() {
             let override_prefs = color_scheme::load_override();
-            let needs_portal = color_scheme::needs_portal(theme.mode, &override_prefs);
-            let portal = if needs_portal {
-                color_scheme::query_portal_scheme()
+            let follows_system = color_scheme::follows_system(theme.mode, &override_prefs);
+            let portal = if follows_system {
+                color_scheme::query_system_scheme()
             } else {
                 None
             };
@@ -913,7 +936,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             (
                 portal,
                 wait.map(|secs| Instant::now() + Duration::from_secs(secs)),
-                needs_portal,
+                follows_system,
             )
         } else {
             (None, None, false)
@@ -1698,7 +1721,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         quick_launch_defaults,
         live_prefs: None,
         live_prefs_dirty: false,
-        portal_scheme: initial_portal_scheme,
+        portal_scheme: initial_system_scheme,
         color_scheme_watcher: None,
         color_scheme_tx: None,
         dock_prefs,
@@ -1797,9 +1820,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             })?;
         app.color_scheme_tx = Some(scheme_tx.clone());
-        if initial_needs_portal {
+        if initial_follows_system {
             app.color_scheme_watcher =
-                color_scheme::PortalWatcher::start(move |scheme| scheme_tx.send(scheme).is_ok());
+                color_scheme::SchemeWatcher::start(move |scheme| scheme_tx.send(scheme).is_ok());
         }
     }
     if let Some(watcher) = app.file_watcher.as_ref() {
@@ -2121,8 +2144,12 @@ fn main() -> Result<(), Box<dyn Error>> {
                             app.apply_key(outcome);
                             return;
                         }
+                        StatusEvent::PowerMode(state) => {
+                            app.show_power_mode(Some(state));
+                            return;
+                        }
                         StatusEvent::NowPlaying(np) => {
-                            app.apply_control_center_now_playing(np);
+                            app.show_now_playing(np);
                             return;
                         }
                         StatusEvent::WidgetMedia(state) => {
@@ -3686,7 +3713,7 @@ struct RicePlate {
     live_prefs: Option<luna_live_prefs::Watch>,
     live_prefs_dirty: bool,
     portal_scheme: Option<recipe::ColorScheme>,
-    color_scheme_watcher: Option<color_scheme::PortalWatcher>,
+    color_scheme_watcher: Option<color_scheme::SchemeWatcher>,
     color_scheme_tx: Option<channel::Sender<recipe::ColorScheme>>,
     dock_prefs: meridian_dock::DockPrefs,
     dock_apps: Vec<installed_apps::App>,
@@ -9309,10 +9336,7 @@ impl RicePlate {
                     ricebowl_cli_program(),
                 )));
             });
-            let s3 = sender.clone();
-            std::thread::spawn(move || {
-                let _ = s3.send(StatusEvent::NowPlaying(media_keys::read_now_playing()));
-            });
+            read_media_and_power(&sender);
             std::thread::spawn(move || {
                 let _ = sender.send(StatusEvent::ObservedAudio(SystemStatus::read(
                     false, true, false,
@@ -9403,12 +9427,69 @@ impl RicePlate {
         }
     }
 
-    fn apply_control_center_now_playing(&mut self, np: Option<media_keys::NowPlaying>) {
+    /// The playing title, in whichever quick menu is open.
+    fn show_now_playing(&mut self, np: Option<media_keys::NowPlaying>) {
+        self.update_quick(|quick| {
+            quick.now_playing.clone_from(&np);
+            quick.media_busy = false;
+        });
+        if let Some(card) = self.luna_card.as_mut().filter(|card| card.extras) {
+            card.now_playing.clone_from(&np);
+            card.media_busy = false;
+            self.refresh_luna_status_menu();
+        }
         if let Some(cc) = self.control_center.as_mut() {
             cc.state.now_playing = np;
             cc.state.media_busy = false;
             self.sync_control_center_height();
         }
+    }
+
+    /// A power mode that was read, or `None` while a change is running.
+    fn show_power_mode(&mut self, state: Option<power_mode::PowerMode>) {
+        let show = |mode: &mut power_mode::PowerMode, busy: &mut bool| {
+            *busy = state.is_none();
+            *mode = state.unwrap_or(*mode);
+        };
+        self.update_quick(|quick| show(&mut quick.power, &mut quick.power_busy));
+        if let Some(card) = self.luna_card.as_mut().filter(|card| card.extras) {
+            show(&mut card.power_mode, &mut card.power_busy);
+            self.refresh_luna_status_menu();
+        }
+        if let Some(cc) = self.control_center.as_mut() {
+            show(&mut cc.state.power_mode, &mut cc.state.power_busy);
+            self.redraw_control_center();
+        }
+    }
+
+    /// Change to `wanted`, or with `None` to the next mode the machine supports.
+    fn change_power_mode(&mut self, wanted: Option<power_mode::Mode>) {
+        let quick = self
+            .notif_drawer
+            .as_ref()
+            .and_then(|drawer| drawer.state.quick.as_ref());
+        let open = if let Some(cc) = self.control_center.as_ref() {
+            Some((cc.state.power_mode, cc.state.power_busy))
+        } else if let Some(quick) = quick {
+            Some((quick.power, quick.power_busy))
+        } else {
+            self.luna_card
+                .as_ref()
+                .map(|card| (card.power_mode, card.power_busy))
+        };
+        let (Some((state, false)), Some(sender)) = (open, self.status_sender.clone()) else {
+            return;
+        };
+        let Some(mode) = wanted.or_else(|| state.next()) else {
+            return;
+        };
+        if state.active() == Some(mode) {
+            return;
+        }
+        self.show_power_mode(None);
+        std::thread::spawn(move || {
+            let _ = sender.send(StatusEvent::PowerMode(power_mode::set(mode)));
+        });
     }
 
     fn set_kbd_brightness_from_cc(&mut self, level: u16) {
@@ -9597,6 +9678,17 @@ impl RicePlate {
         self.redraw_control_center();
     }
 
+    /// The music tile stays on screen without a player, but does nothing then.
+    fn press_phantom_music(&mut self, key: media_keys::Key) {
+        let ready = self
+            .control_center
+            .as_ref()
+            .is_some_and(|cc| cc.state.now_playing.is_some() && !cc.state.media_busy);
+        if ready {
+            self.trigger_cc_media(key);
+        }
+    }
+
     fn trigger_cc_media(&mut self, key: media_keys::Key) {
         let Some(sender) = self.status_sender.clone() else {
             return;
@@ -9604,8 +9696,15 @@ impl RicePlate {
         if let Some(cc) = self.control_center.as_mut() {
             cc.state.media_busy = true;
         }
+        self.update_quick(|quick| quick.media_busy = true);
+        if let Some(card) = self.luna_card.as_mut().filter(|card| card.extras) {
+            card.media_busy = true;
+            self.refresh_luna_status_menu();
+        }
         std::thread::spawn(move || {
             let _ = media_keys::run(key);
+            // Players publish the new title a moment after they answered.
+            std::thread::sleep(Duration::from_millis(250));
             let _ = sender.send(StatusEvent::NowPlaying(media_keys::read_now_playing()));
         });
         self.redraw_control_center();
@@ -9656,6 +9755,7 @@ impl RicePlate {
             Hit::FocusToggle => self.toggle_dnd_from_cc(),
             Hit::DarkModeToggle => self.toggle_meridian_dark_mode(qh),
             Hit::NightShiftToggle => self.toggle_night_shift_from_cc(),
+            Hit::PowerModeNext => self.change_power_mode(None),
             Hit::DisplaySlider(level) => {
                 if let Some(cc) = self.control_center.as_mut() {
                     cc.state.dragging_display = true;
@@ -10179,6 +10279,9 @@ impl RicePlate {
                     let state = night_shift::read(ricebowl_cli_program());
                     let _ = sender.send(StatusEvent::NightShift(state));
                 });
+            }
+            if let Some(sender) = self.status_sender.as_ref() {
+                read_media_and_power(sender);
             }
         }
         if let Some(sender) = self.status_sender.clone() {
@@ -11011,6 +11114,7 @@ impl RicePlate {
                     _ if matches!(kind, PointerEventKind::Leave { .. }) => None,
                     Some(QuickHit::Tile(index)) => Some(index),
                     Some(QuickHit::List(widget)) => win10_action_center::list_tile(widget),
+                    Some(QuickHit::Media(_)) => Some(win10_action_center::TILES.len() - 1),
                     _ => None,
                 };
                 if over != hovered {
@@ -11022,6 +11126,11 @@ impl RicePlate {
             } => match target {
                 Some(QuickHit::Tile(index)) => self.press_quick_tile(index, qh),
                 Some(QuickHit::List(widget)) => self.open_quick_list(widget, qh),
+                Some(QuickHit::Media(key)) => {
+                    if quick.now_playing.is_some() && !quick.media_busy {
+                        self.trigger_cc_media(key);
+                    }
+                }
                 Some(QuickHit::Brightness(level)) => {
                     self.update_quick(|quick| quick.dragging = true);
                     self.set_quick_brightness(level);
@@ -11121,6 +11230,8 @@ impl RicePlate {
                 self.close_notif_drawer();
                 self.activate_action("settings", qh);
             }
+            Tile::PowerMode => self.change_power_mode(None),
+            Tile::Music => self.trigger_cc_media(media_keys::Key::PlayPause),
             Tile::Network => self.open_quick_list(Widget::Network, qh),
             Tile::ScreenSnip => {
                 self.close_notif_drawer();
@@ -11147,16 +11258,16 @@ impl RicePlate {
             return;
         };
         let override_prefs = color_scheme::load_override();
-        let want_portal = color_scheme::needs_portal(mode, &override_prefs);
-        if want_portal {
+        let want_system = color_scheme::follows_system(mode, &override_prefs);
+        if want_system {
             if self.color_scheme_watcher.is_none() {
                 if let Some(tx) = self.color_scheme_tx.as_ref().cloned() {
                     self.color_scheme_watcher =
-                        color_scheme::PortalWatcher::start(move |scheme| tx.send(scheme).is_ok());
+                        color_scheme::SchemeWatcher::start(move |scheme| tx.send(scheme).is_ok());
                 }
             }
             if self.portal_scheme.is_none() {
-                self.portal_scheme = color_scheme::query_portal_scheme();
+                self.portal_scheme = color_scheme::query_system_scheme();
             }
         } else {
             self.color_scheme_watcher = None;
@@ -19846,6 +19957,9 @@ impl RicePlate {
         if let Some(card) = card.as_mut().filter(|c| c.kind == luna_popups::Kind::Power) {
             card.power = power::Detail::current();
         }
+        if let Some(card) = card.as_mut() {
+            card.extras = !flyouts::handles(&self.recipe, luna_popups::Kind::Network);
+        }
         let Some((title, rows)) = self.luna_menu_content(widget, card.as_ref()) else {
             return;
         };
@@ -19882,6 +19996,11 @@ impl RicePlate {
         let Some(card) = self.luna_card.as_mut() else {
             return;
         };
+        match (kind, sender.as_ref().filter(|_| card.extras)) {
+            (luna_popups::Kind::Volume, Some(sender)) => read_now_playing(sender),
+            (luna_popups::Kind::Power, Some(sender)) => read_power_mode(sender),
+            _ => {}
+        }
         match (kind, sender) {
             (luna_popups::Kind::Volume, Some(sender)) => {
                 std::thread::spawn(move || {
@@ -20868,6 +20987,12 @@ impl RicePlate {
             }
             luna_popups::ID_MUTE | luna_popups::ID_NET_TOGGLE => {
                 self.activate_luna_status_action(id, qh)
+            }
+            luna_popups::ID_MUSIC => self.trigger_cc_media(media_keys::Key::PlayPause),
+            luna_popups::ID_MUSIC_NEXT => self.trigger_cc_media(media_keys::Key::Next),
+            id if (luna_popups::ID_MODE_BASE..luna_popups::ID_MODE_BASE + 3).contains(&id) => {
+                let mode = power_mode::MODES[(id - luna_popups::ID_MODE_BASE) as usize];
+                self.change_power_mode(Some(mode));
             }
             id if (luna_popups::ID_WIFI_BASE..luna_popups::ID_WIFI_BASE + 100).contains(&id) => {
                 self.activate_wifi_row(id)
@@ -31814,6 +31939,9 @@ impl RicePlate {
                             if let Some(h) = phit {
                                 phantom_chrome::play_ui_sound("click");
                                 match h {
+                                    phantom_chrome::CcHit::List(phantom_chrome::CcTile::Music) => {
+                                        self.press_phantom_music(media_keys::Key::Next);
+                                    }
                                     phantom_chrome::CcHit::List(tile) => {
                                         self.open_list_from_phantom_cc(tile, qh);
                                     }
@@ -31832,6 +31960,12 @@ impl RicePlate {
                                         phantom_chrome::CcTile::NightLight,
                                     ) => {
                                         self.toggle_night_shift_from_cc();
+                                    }
+                                    phantom_chrome::CcHit::Tile(
+                                        phantom_chrome::CcTile::PowerMode,
+                                    ) => self.change_power_mode(None),
+                                    phantom_chrome::CcHit::Tile(phantom_chrome::CcTile::Music) => {
+                                        self.press_phantom_music(media_keys::Key::PlayPause);
                                     }
                                     phantom_chrome::CcHit::Tile(phantom_chrome::CcTile::Mute) => {
                                         self.activate_action("audio-mute", qh);

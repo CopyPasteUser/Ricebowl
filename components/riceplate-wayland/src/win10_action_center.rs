@@ -7,10 +7,12 @@
 use crate::{
     brightness,
     luna_notifications::{self, Dnd},
+    media_keys::{Key, NowPlaying, Playback},
     meridian_cards::Colors,
     meridian_glyphs::{self as glyphs, Layers, Shape},
     meridian_menubar,
     night_shift::NightShift,
+    power_mode::{Mode, PowerMode},
     raster,
     recipe::{PanelStyle, Widget},
     system_status::{BluetoothRadio, SystemStatus, WifiRadio},
@@ -19,10 +21,11 @@ use crate::{
 };
 
 const COLS: u32 = 4;
+const ROWS: u32 = 3;
 const GAP: u32 = 6;
 /// Long German compounds get their break point, so a tile shows them whole.
 fn breakable(label: &str) -> std::borrow::Cow<'_, str> {
-    for tail in ["modus", "ausschnitt", "lungen"] {
+    for tail in ["modus", "ausschnitt", "lungen", "mance"] {
         // Only the last word: the tile has room for its two halves.
         let word = label.rsplit(' ').next().unwrap_or(label);
         if let Some(head) = word.strip_suffix(tail).filter(|head| head.len() > 3) {
@@ -36,7 +39,7 @@ const MARGIN: u32 = 12;
 const TILE_H: u32 = 64;
 const SLIDER_H: u32 = 44;
 /// Height of everything below the notification list.
-pub const HEIGHT: u32 = MARGIN + 2 * TILE_H + GAP + SLIDER_H;
+pub const HEIGHT: u32 = MARGIN + ROWS * TILE_H + (ROWS - 1) * GAP + SLIDER_H;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tile {
@@ -48,9 +51,12 @@ pub enum Tile {
     Bluetooth,
     Network,
     ScreenSnip,
+    PowerMode,
+    /// Three columns wide: the playing title with its own buttons.
+    Music,
 }
 
-pub const TILES: [Tile; 8] = [
+pub const TILES: [Tile; 10] = [
     Tile::FocusAssist,
     Tile::NightLight,
     Tile::DarkMode,
@@ -59,6 +65,8 @@ pub const TILES: [Tile; 8] = [
     Tile::Bluetooth,
     Tile::Network,
     Tile::ScreenSnip,
+    Tile::PowerMode,
+    Tile::Music,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,6 +74,8 @@ pub enum Hit {
     Tile(usize),
     /// The arrow of a tile that has something to choose from.
     List(Widget),
+    /// Previous or next track on the music tile.
+    Media(Key),
     Brightness(u16),
 }
 
@@ -75,6 +85,10 @@ pub struct Quick {
     pub night: NightShift,
     pub night_busy: bool,
     pub bluetooth_busy: bool,
+    pub power: PowerMode,
+    pub power_busy: bool,
+    pub now_playing: Option<NowPlaying>,
+    pub media_busy: bool,
     /// `None`: no backlight, so there is no slider.
     pub brightness: Option<u16>,
     pub brightness_wanted: Option<u16>,
@@ -98,6 +112,10 @@ impl Quick {
             night: NightShift::Loading,
             night_busy: false,
             bluetooth_busy: false,
+            power: PowerMode::Loading,
+            power_busy: false,
+            now_playing: None,
+            media_busy: false,
             brightness,
             brightness_wanted: None,
             dragging: false,
@@ -133,16 +151,28 @@ impl Quick {
                 from.status.bluetooth == BluetoothRadio::Enabled,
                 from.status.bluetooth != BluetoothRadio::Unavailable && !self.bluetooth_busy,
             ),
+            Tile::PowerMode => (
+                self.power.active() == Some(Mode::Performance),
+                self.power.next().is_some() && !self.power_busy,
+            ),
+            // Never filled: the tile shows a title, not a switch.
+            Tile::Music => (false, self.now_playing.is_some() && !self.media_busy),
             Tile::AllSettings | Tile::Network | Tile::ScreenSnip => (false, true),
         }
     }
 
     /// Move the keyboard selection; the first key shows it.
     pub fn step(&mut self, delta: i32) {
-        let count = TILES.len() as i32;
+        let last = TILES.len() - 1;
+        // Up and down count places in the grid, where the last tile takes three.
+        let count = if delta.unsigned_abs() == COLS {
+            (ROWS * COLS) as i32
+        } else {
+            TILES.len() as i32
+        };
         self.selected = Some(match self.selected {
             None => 0,
-            Some(index) => (index as i32 + delta).rem_euclid(count) as usize,
+            Some(index) => ((index as i32 + delta).rem_euclid(count) as usize).min(last),
         });
     }
 }
@@ -154,9 +184,22 @@ fn tile_rect(index: usize, (w, h): (u32, u32)) -> (u32, u32, u32, u32) {
     (
         MARGIN + index % COLS * (width + GAP),
         h.saturating_sub(HEIGHT - MARGIN) + index / COLS * (TILE_H + GAP),
-        width,
+        if index as usize + 1 == TILES.len() {
+            3 * width + 2 * GAP
+        } else {
+            width
+        },
         TILE_H,
     )
+}
+
+/// Previous, play/pause and next at the right end of the music tile.
+const MEDIA_KEYS: [Key; 3] = [Key::Previous, Key::PlayPause, Key::Next];
+const MEDIA_W: u32 = 32;
+
+fn media_rect((x, y, w, h): (u32, u32, u32, u32), index: usize) -> (u32, u32, u32, u32) {
+    let left = x + w - 4 - MEDIA_W * (MEDIA_KEYS.len() - index) as u32;
+    (left, y, MEDIA_W, h)
 }
 
 /// What the arrow of a tile lists.
@@ -209,6 +252,18 @@ pub fn hit(quick: &Quick, size: (u32, u32), x: f64, y: f64) -> Option<Hit> {
         if let Some(widget) = list(TILES[index]).filter(|_| arrow) {
             return Some(Hit::List(widget));
         }
+        if TILES[index] == Tile::Music {
+            let place = tile_rect(index, size);
+            let button = (0..MEDIA_KEYS.len()).find(|&slot| {
+                let (bx, _, bw, _) = media_rect(place, slot);
+                (bx..bx + bw).contains(&px)
+            });
+            if let Some(key) = button.map(|slot| MEDIA_KEYS[slot]) {
+                if key != Key::PlayPause {
+                    return Some(Hit::Media(key));
+                }
+            }
+        }
         return Some(Hit::Tile(index));
     }
     let slider = size.1.saturating_sub(SLIDER_H)..size.1;
@@ -226,6 +281,8 @@ fn label(tile: Tile) -> &'static str {
         Tile::Bluetooth => t("Bluetooth"),
         Tile::Network => t("Network"),
         Tile::ScreenSnip => t("Screen snip"),
+        Tile::PowerMode => t("Power mode"),
+        Tile::Music => t("Nothing playing"),
     }
 }
 
@@ -264,6 +321,27 @@ fn tile_glyph(
             }],
         ),
         Tile::NightLight => (glyphs::sun_shapes(cx, cy), Vec::new()),
+        Tile::PowerMode => (glyphs::gauge_shapes(cx, cy, None), Vec::new()),
+        Tile::Music => (
+            vec![
+                Shape::Disc {
+                    c: (cx - 3.6, cy + 5.0),
+                    r: 2.6,
+                },
+                Shape::Disc {
+                    c: (cx + 4.6, cy + 3.4),
+                    r: 2.6,
+                },
+                seg((cx - 1.6, cy + 5.0), (cx - 1.6, cy - 5.6)),
+                seg((cx + 6.6, cy + 3.4), (cx + 6.6, cy - 7.0)),
+                Shape::Seg {
+                    a: (cx - 1.6, cy - 5.4),
+                    b: (cx + 6.6, cy - 6.8),
+                    w: 2.6,
+                },
+            ],
+            Vec::new(),
+        ),
         Tile::DarkMode => (
             vec![
                 ring((cx, cy), 6.6),
@@ -350,7 +428,10 @@ pub fn paint(
             }
         }
         let centre = (x as f32 + 17.0, y as f32 + 17.0);
-        let (shapes, cut) = tile_glyph(tile, centre, on, from.status);
+        let (mut shapes, cut) = tile_glyph(tile, centre, on, from.status);
+        if tile == Tile::PowerMode {
+            shapes = glyphs::gauge_shapes(centre.0, centre.1, quick.power.active());
+        }
         glyphs::paint(canvas, w, h, &shapes, ink, 1.0);
         glyphs::paint(canvas, w, h, &cut, bg, 1.0);
         if list(tile).is_some() {
@@ -364,8 +445,25 @@ pub fn paint(
             });
             glyphs::paint(canvas, w, h, &arrow, ink, 1.0);
         }
+        if let (Tile::Music, Some(now)) = (tile, &quick.now_playing) {
+            paint_music(
+                canvas,
+                (w, h),
+                (x, y, tw, th),
+                now,
+                ink,
+                colors.muted,
+                style,
+            );
+            continue;
+        }
+        // The power tile names the mode itself, not the setting.
+        let text = match (tile, quick.power.active()) {
+            (Tile::PowerMode, Some(mode)) => mode.label(),
+            _ => label(tile),
+        };
         // Two lines like the original; a single long word is shortened.
-        let lines = wrap_rice_text(&breakable(label(tile)), tw - 10, 2, style);
+        let lines = wrap_rice_text(&breakable(text), tw - 10, 2, style);
         let top = y + th - 6 - 13 * lines.len() as u32;
         for (line, text) in lines.iter().enumerate() {
             let ly = top + 13 * line as u32;
@@ -407,6 +505,64 @@ pub fn paint(
     raster::fill_rounded_rect(canvas, w, h, thumb - 4, middle - 12, 8, 24, 4, grip);
 }
 
+/// Title and artist, then the three transport buttons.
+fn paint_music(
+    canvas: &mut [u8],
+    (w, h): (u32, u32),
+    place: (u32, u32, u32, u32),
+    now: &NowPlaying,
+    ink: u32,
+    muted: u32,
+    style: &PanelStyle,
+) {
+    let (x, y, tw, th) = place;
+    let room = tw - 14 - MEDIA_W * MEDIA_KEYS.len() as u32;
+    let title = fit_rice_text(&now.title, room, style);
+    draw_rice_text(canvas, w, h, x + 7, y + th - 32, &title, ink, style);
+    let artist = fit_rice_text(&now.artist, room, style);
+    draw_rice_text(canvas, w, h, x + 7, y + th - 18, &artist, muted, style);
+    for (slot, key) in MEDIA_KEYS.into_iter().enumerate() {
+        let (bx, by, bw, bh) = media_rect(place, slot);
+        let (cx, cy) = ((bx + bw / 2) as f32, (by + bh / 2) as f32);
+        let bar = |x: f32| Shape::Seg {
+            a: (x, cy - 5.0),
+            b: (x, cy + 5.0),
+            w: 2.0,
+        };
+        // A chevron stands for the arrow, as on the tiles above.
+        let arrow = |tip: f32, back: f32| {
+            [-5.0, 5.0].map(|side| Shape::Seg {
+                a: (back, cy + side),
+                b: (tip, cy),
+                w: 1.6,
+            })
+        };
+        let mut shapes = Vec::new();
+        match key {
+            Key::Previous => {
+                shapes.push(bar(cx - 5.0));
+                shapes.extend(arrow(cx - 2.0, cx + 4.0));
+            }
+            Key::Next => {
+                shapes.push(bar(cx + 5.0));
+                shapes.extend(arrow(cx + 2.0, cx - 4.0));
+            }
+            _ if now.status == Playback::Playing => {
+                shapes.extend([bar(cx - 3.0), bar(cx + 3.0)]);
+            }
+            _ => {
+                shapes.extend(arrow(cx + 5.0, cx - 4.0));
+                shapes.push(Shape::Seg {
+                    a: (cx - 4.0, cy - 5.0),
+                    b: (cx - 4.0, cy + 5.0),
+                    w: 1.6,
+                });
+            }
+        }
+        glyphs::paint(canvas, w, h, &shapes, ink, 1.0);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -426,7 +582,7 @@ mod tests {
 
     fn middle(index: usize) -> (f64, f64) {
         let (x, y, w, h) = tile_rect(index, SIZE);
-        (f64::from(x + w / 2), f64::from(y + h / 2))
+        (f64::from(x + w / 3), f64::from(y + h / 2))
     }
 
     #[test]
@@ -435,7 +591,10 @@ mod tests {
         for (index, tile) in TILES.into_iter().enumerate() {
             let (x, y, w, _) = tile_rect(index, SIZE);
             let corner = (f64::from(x + w - 8), f64::from(y + 8));
-            let expected = list(tile).map_or(Hit::Tile(index), Hit::List);
+            let expected = match tile {
+                Tile::Music => Hit::Media(Key::Next),
+                _ => list(tile).map_or(Hit::Tile(index), Hit::List),
+            };
             assert_eq!(hit(&quick, SIZE, corner.0, corner.1), Some(expected));
         }
         assert_eq!(list_tile(Widget::Bluetooth), Some(5));
@@ -478,6 +637,8 @@ mod tests {
             Tile::NightLight,
             Tile::Wifi,
             Tile::Bluetooth,
+            Tile::PowerMode,
+            Tile::Music,
         ] {
             assert_eq!(quick.state(tile, &sources), (false, false), "{tile:?}");
         }
@@ -509,7 +670,46 @@ mod tests {
         assert_eq!(quick.selected, Some(0));
         quick.step(-1);
         assert_eq!(quick.selected, Some(TILES.len() - 1));
+        // The wide tile counts as three places: down from it is the first row.
         quick.step(COLS as i32);
-        assert_eq!(quick.selected, Some(3));
+        assert_eq!(quick.selected, Some(1));
+        quick.step(-(COLS as i32));
+        assert_eq!(quick.selected, Some(TILES.len() - 1));
+        quick.selected = Some(7);
+        quick.step(COLS as i32);
+        assert_eq!(quick.selected, Some(TILES.len() - 1));
+    }
+
+    #[test]
+    fn the_music_tile_has_three_buttons_and_the_power_tile_follows_the_machine() {
+        let mut quick = Quick::new(Some(50));
+        let music = TILES.len() - 1;
+        let place = tile_rect(music, SIZE);
+        let at = |slot| {
+            let (x, y, w, h) = media_rect(place, slot);
+            (f64::from(x + w / 2), f64::from(y + h / 2))
+        };
+        for (slot, expected) in [
+            (0, Hit::Media(Key::Previous)),
+            (1, Hit::Tile(music)),
+            (2, Hit::Media(Key::Next)),
+        ] {
+            let (x, y) = at(slot);
+            assert_eq!(hit(&quick, SIZE, x, y), Some(expected));
+        }
+        let (right, _) = (place.0 + place.2, place.1);
+        assert_eq!(right, tile_rect(3, SIZE).0 + tile_rect(3, SIZE).2);
+
+        let status = status(WifiRadio::Enabled, BluetoothRadio::Enabled);
+        let sources = Sources {
+            status: &status,
+            notifications: &luna_notifications::State::Loading,
+            dnd_busy: false,
+            dark_mode: true,
+        };
+        quick.power = crate::power_mode::tests::ALL;
+        assert_eq!(quick.state(Tile::PowerMode, &sources), (false, true));
+        quick.power_busy = true;
+        assert_eq!(quick.state(Tile::PowerMode, &sources), (false, false));
     }
 }

@@ -1884,6 +1884,13 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Move to Trash", "In den Papierkorb legen"),
     ("Duplicate", "Duplizieren"),
     ("Nothing playing", "Keine Wiedergabe"),
+    // Power mode and next track in the quick menus of every rice
+    ("Power mode", "Energiemodus"),
+    ("Power Mode", "Energiemodus"),
+    ("Power saver", "Sparen"),
+    ("Balanced", "Ausgewogen"),
+    ("Performance", "Leistung"),
+    ("Next track", "Nächster Titel"),
     ("playerctl not installed", "playerctl nicht installiert"),
     ("Weather off \u{2014} set a place in Settings", "Wetter aus \u{2013} Ort in den Einstellungen festlegen"),
     ("Weather unavailable \u{2014} offline", "Wetter nicht verf\u{fc}gbar \u{2013} offline"),
@@ -2269,6 +2276,10 @@ mod tests {
             "Paired",
             "MemTotal:",
             "MemAvailable:",
+            // Property names of the power-profiles service.
+            "Profile",
+            "Profiles",
+            "ActiveProfile",
             // Lines that wlr-randr prints and output_home reads.
             "Enabled: yes",
             "Enabled: no",
