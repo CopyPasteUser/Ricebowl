@@ -1521,6 +1521,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         phantom_topbar_hover: None,
         phantom_start_category: phantom_chrome::StartCategory::default(),
         phantom_start_hover: None,
+        phantom_menu_dirty: false,
+        phantom_cc_dirty: false,
         phantom_start_selected: 0,
         phantom_start_scroll: 0,
         phantom_start_kb_active: false,
@@ -2401,6 +2403,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         .min()
         .unwrap_or_else(next_clock_timeout);
         event_loop.dispatch(Some(timeout), &mut app)?;
+        // One repaint per batch of queued pointer moves, however many there were.
+        if std::mem::take(&mut app.phantom_menu_dirty) {
+            app.redraw_menu(&qh);
+        }
+        if std::mem::take(&mut app.phantom_cc_dirty) {
+            app.redraw_control_center();
+        }
         if let Some((at, action)) = app.hot_corner_pending {
             if Instant::now() >= at {
                 app.hot_corner_pending = None;
@@ -3439,6 +3448,8 @@ struct RicePlate {
     phantom_topbar_hover: Option<phantom_chrome::TopbarTab>,
     phantom_start_category: phantom_chrome::StartCategory,
     phantom_start_hover: Option<phantom_chrome::StartHit>,
+    phantom_menu_dirty: bool,
+    phantom_cc_dirty: bool,
     phantom_start_selected: usize,
     phantom_start_scroll: usize,
     phantom_start_kb_active: bool,
@@ -16575,6 +16586,7 @@ impl RicePlate {
         self.reset_start_menu_size(qh);
         self.sync_menu_ime(ChangeCause::Other);
         app_icons::clear_start_cache();
+        phantom_chrome::clear_start_base();
         self.start_fonts = None;
         for layer in self
             .menu_layer
@@ -18109,12 +18121,12 @@ impl RicePlate {
                     "settings" => "app_settings.png",
                     _ => phantom_assets::icon_name_for_app(&icon.label),
                 };
-                if !phantom_assets::blit_icon(canvas, (width, height), (28, 4), 48, pname) {
+                if !phantom_assets::blit_icon(canvas, (width, height), (22, 0), 60, pname) {
                     phantom_assets::blit_icon(
                         canvas,
                         (width, height),
-                        (28, 4),
-                        48,
+                        (22, 0),
+                        60,
                         "folder_default.png",
                     );
                 }
@@ -26752,7 +26764,7 @@ fn paint_file_icon(
                         true
                     } else {
                         let pname = phantom_assets::icon_name_for_app(&entry.label);
-                        phantom_assets::blit_icon(canvas, (w, h), (28, 4), 48, pname)
+                        phantom_assets::blit_icon(canvas, (w, h), (22, 0), 60, pname)
                     }
                 }
                 desktop_layout::inventory::Kind::Directory => {
@@ -26777,7 +26789,7 @@ fn paint_file_icon(
                     } else {
                         "folder_default.png"
                     };
-                    phantom_assets::blit_icon(canvas, (w, h), (28, 4), 48, pname)
+                    phantom_assets::blit_icon(canvas, (w, h), (22, 0), 60, pname)
                 }
                 _ => {
                     let name_str = entry.key.name.to_string_lossy();
@@ -26819,7 +26831,7 @@ fn paint_file_icon(
                     } else {
                         phantom_assets::icon_name_for_app(&name_str)
                     };
-                    phantom_assets::blit_icon(canvas, (w, h), (28, 4), 48, pname)
+                    phantom_assets::blit_icon(canvas, (w, h), (22, 0), 60, pname)
                 }
             };
             if !painted {
@@ -31267,12 +31279,12 @@ impl RicePlate {
                                 }
                             } else if self.phantom_cc_hover != phit {
                                 self.phantom_cc_hover = phit;
-                                self.redraw_control_center();
+                                self.phantom_cc_dirty = true;
                             }
                         }
                         PointerEventKind::Leave { .. } => {
                             if self.phantom_cc_hover.take().is_some() {
-                                self.redraw_control_center();
+                                self.phantom_cc_dirty = true;
                             }
                         }
                         PointerEventKind::Press {
@@ -32202,13 +32214,13 @@ impl RicePlate {
                                     self.phantom_start_selected = scroll + vis_idx;
                                 }
                                 self.phantom_start_hover = phit;
-                                self.redraw_menu(qh);
+                                self.phantom_menu_dirty = true;
                             }
                         }
                         PointerEventKind::Leave { .. } => {
                             let cleared_kb = std::mem::take(&mut self.phantom_start_kb_active);
                             if self.phantom_start_hover.take().is_some() || cleared_kb {
-                                self.redraw_menu(qh);
+                                self.phantom_menu_dirty = true;
                             }
                         }
                         PointerEventKind::Press {
@@ -32245,15 +32257,13 @@ impl RicePlate {
                                     }
                                     phantom_chrome::StartHit::PowerLogout => {
                                         self.set_menu_visible(false, qh);
-                                        self.activate_action("logout", qh);
+                                        self.activate_action("log-off", qh);
                                     }
-                                    phantom_chrome::StartHit::PowerReboot => {
+                                    // Never on one click: both open the confirmation dialog.
+                                    phantom_chrome::StartHit::PowerReboot
+                                    | phantom_chrome::StartHit::PowerShutdown => {
                                         self.set_menu_visible(false, qh);
-                                        self.activate_action("reboot", qh);
-                                    }
-                                    phantom_chrome::StartHit::PowerShutdown => {
-                                        self.set_menu_visible(false, qh);
-                                        self.activate_action("poweroff", qh);
+                                        self.activate_action("turn-off", qh);
                                     }
                                 }
                             }

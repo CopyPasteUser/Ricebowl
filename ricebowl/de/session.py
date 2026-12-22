@@ -1531,6 +1531,10 @@ def shell(
                 _sup_recipe = _load_sup_recipe(selected or "classic")
                 rust_bin = rust_supervisor.should_use_rust(
                     env, panel_mode=panel_mode, recipe=_sup_recipe, which=which, spawn=spawn)
+                if selected and not nested:
+                    # Heals a boot splash that something else changed; no-op when it matches.
+                    from . import plymouth_sync
+                    plymouth_sync.sync_plymouth_for_recipe(selected)
                 if rust_bin is not None:
                     rust_supervisor.plan_and_handover(
                         rust_bin, env=env, selected=selected, recipe=_sup_recipe,

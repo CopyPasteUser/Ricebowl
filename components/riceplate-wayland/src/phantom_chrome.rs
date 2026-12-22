@@ -1873,19 +1873,15 @@ fn start_power_rect(index: usize) -> (f32, f32, f32, f32) {
     (472.0, 244.0 + index as f32 * 44.0, 148.0, 35.0)
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn paint_start_menu(
-    canvas: &mut [u8],
-    (w, h): (u32, u32),
-    style: &PanelStyle,
-    user: &str,
-    category: StartCategory,
-    search_query: &str,
-    apps: &[(&str, &str, &str)],
-    hovered: Option<StartHit>,
-    selected_app: Option<usize>,
-    scroll_info: (usize, usize),
-) {
+type StartBase = Option<((usize, u32, String), Vec<u8>)>;
+static START_BASE: Mutex<StartBase> = Mutex::new(None);
+
+/// Free the painted menu background once the menu is closed.
+pub fn clear_start_base() {
+    *START_BASE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+fn paint_start_base(canvas: &mut [u8], (w, h): (u32, u32), style: &PanelStyle, user: &str) {
     canvas.fill(0);
     // Seamless speech-bubble panel = 2 overlapping CONVEX polygons (trapezoid + tail triangle)
     // drawn in 4 Z-layers so the dark gradient flows cleanly into the tail with ZERO seam!
@@ -2045,6 +2041,33 @@ pub fn paint_start_menu(
             style,
         );
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn paint_start_menu(
+    canvas: &mut [u8],
+    (w, h): (u32, u32),
+    style: &PanelStyle,
+    user: &str,
+    category: StartCategory,
+    search_query: &str,
+    apps: &[(&str, &str, &str)],
+    hovered: Option<StartHit>,
+    selected_app: Option<usize>,
+    scroll_info: (usize, usize),
+) {
+    // Everything that does not depend on hover, search or category is painted once per
+    // opened menu; a hover change then only repaints the controls on top.
+    let key = (canvas.len(), w, user.to_string());
+    let mut base = START_BASE.lock().unwrap_or_else(|e| e.into_inner());
+    match base.as_ref() {
+        Some((cached, pixels)) if *cached == key => canvas.copy_from_slice(pixels),
+        _ => {
+            paint_start_base(canvas, (w, h), style, user);
+            *base = Some((key, canvas.to_vec()));
+        }
+    }
+    drop(base);
 
     // Left 5 dynamically tilted category pills with BLACK outer border + Anton font.
     for (i, (cat, label)) in START_CATEGORIES.iter().enumerate() {
@@ -2251,14 +2274,14 @@ pub fn paint_start_menu(
             .strip_prefix("desktop:")
             .and_then(|s| s.strip_suffix(".desktop"))
             .unwrap_or(*name);
-        let ix = (ax + 10.0) as i32;
-        let iy = (ay + (ah - 24.0) * 0.5) as i32;
-        phantom_assets::blit_app_icon(canvas, (w, h), (ix, iy), 24, icon_key);
+        let ix = (ax + 5.0) as i32;
+        let iy = (ay + (ah - 33.0) * 0.5) as i32;
+        phantom_assets::blit_app_icon(canvas, (w, h), (ix, iy), 33, icon_key);
         let subtitle = crate::ui_language::t(group).to_uppercase();
         if phantom_assets::draw_outlined_text(
             canvas,
             (w, h),
-            (ix + 34, (ay + 1.0) as i32),
+            (ix + 39, (ay + 1.0) as i32),
             &phantom_assets::fit_display(name, 16.0, aw - 52.0),
             16.0,
             WHITE,
@@ -2270,7 +2293,7 @@ pub fn paint_start_menu(
                 canvas,
                 w,
                 h,
-                (ix + 34) as u32,
+                (ix + 39) as u32,
                 (ay + 5.0) as u32,
                 &compact_title(name, 18),
                 WHITE,
@@ -2281,7 +2304,7 @@ pub fn paint_start_menu(
             canvas,
             w,
             h,
-            (ix + 34) as u32,
+            (ix + 39) as u32,
             (ay + 19.0) as u32,
             &subtitle,
             if is_hover { WHITE } else { 0xffd0_d0da },
@@ -2322,7 +2345,7 @@ pub fn paint_start_menu(
     // 4 STACKED power buttons tucked cleanly on the right with thick BLACK outer border!
     for (i, (hit, label, icon_name)) in [
         (StartHit::PowerLock, "LOCK", "sys_lock.png"),
-        (StartHit::PowerLogout, "LOGOUT", "asset_baton_pass.png"),
+        (StartHit::PowerLogout, "LOGOUT", "sys_logout.png"),
         (StartHit::PowerReboot, "REBOOT", "sys_reboot.png"),
         (StartHit::PowerShutdown, "SHUTDOWN", "sys_power.png"),
     ]
@@ -3492,11 +3515,105 @@ pub fn paint_app_switcher(
 /// Phantom Noir-Comic chrome for FileTrash, EmptyBin, FileRename, Run, Help,
 /// and session dialogs (`TurnOff`, `LogOff`, `CloseApps`). Matches all exact
 /// `crate::luna_dialog::hit` rectangles.
-pub fn paint_dialog(canvas: &mut [u8], style: &PanelStyle, state: &crate::luna_dialog::State) {
-    use crate::luna_dialog::{self, Hit, Kind};
-    let (w, h) = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
-    canvas.fill(0);
+/// Slanted paper-cut power button with its own symbol; the focused one is lifted.
+#[allow(clippy::too_many_arguments)]
+fn paint_power_card(
+    canvas: &mut [u8],
+    (w, h): (u32, u32),
+    style: &PanelStyle,
+    (x, y): (f32, f32),
+    choice: crate::luna_dialog::Choice,
+    bg: u32,
+    usable: bool,
+    lifted: bool,
+) {
+    use crate::luna_dialog::Choice;
+    use crate::meridian_glyphs::{paint, Shape};
+    let y = if lifted { y - 3.0 } else { y };
+    let fg = if usable { WHITE } else { MUTED };
+    let shadow = if lifted { WHITE } else { CRIMSON };
+    fill_tilted_rect(
+        canvas,
+        w,
+        h,
+        (x + 3.0, y + 6.0, 84.0, 88.0),
+        9.0,
+        4.0,
+        shadow,
+    );
+    fill_tilted_rect(canvas, w, h, (x - 2.0, y + 2.0, 84.0, 88.0), 9.0, 4.0, fg);
+    fill_tilted_rect(canvas, w, h, (x + 0.6, y + 4.4, 78.8, 83.0), 8.4, 3.8, INK);
+    fill_tilted_rect(canvas, w, h, (x + 3.0, y + 6.8, 74.0, 78.2), 7.8, 3.6, bg);
 
+    let (cx, cy) = (x + 44.0, y + 34.0);
+    // Every symbol is drawn twice: a thick ink cut-out below, the light shape above.
+    for (grow, color) in [(2.4, INK), (0.0, fg)] {
+        let mut poly = |pts: &[(f32, f32)]| {
+            let mid = pts.iter().fold((0.0, 0.0), |m, p| (m.0 + p.0, m.1 + p.1));
+            let mid = (mid.0 / pts.len() as f32, mid.1 / pts.len() as f32);
+            let pts: Vec<_> = pts
+                .iter()
+                .map(|p| {
+                    let d = (p.0 - mid.0, p.1 - mid.1);
+                    let k = 1.0 + grow * 1.3 / d.0.hypot(d.1).max(1.0);
+                    (cx + mid.0 + d.0 * k, cy + mid.1 + d.1 * k)
+                })
+                .collect();
+            fill_poly(canvas, w, h, &pts, color);
+        };
+        match choice {
+            Choice::TurnOff => {
+                poly(&[(-2.0, -23.0), (6.0, -24.0), (3.0, 1.0), (-3.0, 1.0)]);
+                let ring = Shape::Arc {
+                    c: (cx, cy + 1.0),
+                    r: 16.0,
+                    a0: (-52.0f32).to_radians(),
+                    a1: (232.0f32).to_radians(),
+                    w: 3.6 + grow * 2.0,
+                };
+                paint(canvas, w, h, &[ring], color, 1.0);
+            }
+            Choice::Restart => {
+                poly(&[(7.0, -24.0), (25.0, -13.0), (6.0, -3.0)]);
+                let ring = Shape::Arc {
+                    c: (cx, cy + 1.0),
+                    r: 16.0,
+                    a0: (-20.0f32).to_radians(),
+                    a1: (268.0f32).to_radians(),
+                    w: 3.6 + grow * 2.0,
+                };
+                paint(canvas, w, h, &[ring], color, 1.0);
+            }
+            Choice::LogOff => {
+                poly(&[(-21.0, -20.0), (-2.0, -23.0), (-4.0, 21.0), (-22.0, 17.0)]);
+                poly(&[(3.0, -4.0), (12.0, -5.0), (12.0, 5.0), (3.0, 4.0)]);
+                poly(&[(11.0, -13.0), (26.0, 0.0), (10.0, 13.0)]);
+            }
+            _ => {
+                // Stand by / hibernate: a jagged double "Z".
+                poly(&[(-19.0, -8.0), (6.0, -11.0), (5.0, -4.0), (-20.0, -1.0)]);
+                poly(&[(-3.0, -7.0), (6.0, -8.0), (-10.0, 14.0), (-19.0, 15.0)]);
+                poly(&[(-19.0, 11.0), (7.0, 9.0), (5.0, 17.0), (-20.0, 18.0)]);
+                poly(&[(8.0, -22.0), (23.0, -24.0), (22.0, -19.0), (7.0, -17.0)]);
+                poly(&[(16.0, -21.0), (23.0, -22.0), (14.0, -9.0), (7.0, -8.0)]);
+                poly(&[(8.0, -11.0), (23.0, -13.0), (22.0, -8.0), (7.0, -6.0)]);
+            }
+        }
+    }
+    let label = choice.label();
+    let size = 15.0;
+    let text = phantom_assets::fit_display(&label.to_uppercase(), size, 72.0);
+    let tw = phantom_assets::measure_display_text(&text, size);
+    let at = ((x + 41.0) as i32 - tw / 2, y as i32 + 64);
+    if phantom_assets::draw_outlined_text(canvas, (w, h), at, &text, size, fg, 1, INK) == 0 {
+        let tw = crate::luna_dialog_text_width(style, label);
+        let tx = (x as u32 + 41).saturating_sub(tw / 2);
+        crate::draw_rice_text(canvas, w, h, tx, at.1 as u32 + 3, label, fg, style);
+    }
+}
+
+/// Ink sheet with white and crimson edge and the slanted crimson title strip.
+fn paint_dialog_frame(canvas: &mut [u8], w: u32, h: u32) {
     // Outer obsidian body with crisp white border and inner crimson accent frame.
     fill_rect(canvas, w, h, 0, 0, w, h, WHITE);
     fill_rect(canvas, w, h, 2, 2, w - 4, h - 4, INK);
@@ -3518,6 +3635,47 @@ pub fn paint_dialog(canvas: &mut [u8], style: &PanelStyle, state: &crate::luna_d
         INK,
     );
     fill_rect(canvas, w, h, 4, 40, w - 8, 2, WHITE);
+}
+
+/// "Get Info" sheet of the desktop: the dialog frame around the shared rows.
+pub fn paint_info_sheet(
+    canvas: &mut [u8],
+    state: &crate::meridian_desktop::InfoSheetState,
+    style: &PanelStyle,
+) {
+    use crate::meridian_desktop::{InfoSheetState, INFO_HEIGHT as H, INFO_WIDTH as W};
+    canvas.fill(0);
+    paint_dialog_frame(canvas, W, H);
+    let title = phantom_assets::fit_display(&state.title.to_uppercase(), 17.0, W as f32 - 112.0);
+    phantom_assets::draw_outlined_text(canvas, (W, H), (16, 10), &title, 17.0, WHITE, 1, INK);
+    for (i, (key, value)) in state.rows.iter().take(4).enumerate() {
+        let y = 56 + i as u32 * 26;
+        let key = crate::ui_language::t(key);
+        crate::draw_rice_text(canvas, W, H, 18, y, key, 0xffb8_b8c0, style);
+        let value = crate::fit_rice_text(value, W - 118, style);
+        crate::draw_rice_text(canvas, W, H, 104, y, &value, WHITE, style);
+    }
+    let (x, y, bw, bh) = InfoSheetState::close_rect();
+    let rect = (x as f32, y as f32, bw as f32, bh as f32);
+    let fill = if state.close_hovered {
+        CRIMSON_HI
+    } else {
+        CRIMSON
+    };
+    fill_slant_rect(canvas, W, H, rect, 5.0, WHITE);
+    let inner = (rect.0 + 2.0, rect.1 + 2.0, rect.2 - 4.0, rect.3 - 4.0);
+    fill_slant_rect(canvas, W, H, inner, 5.0, fill);
+    let label = crate::ui_language::t("Close");
+    let left = x + bw.saturating_sub(crate::rice_text_width(label, style)) / 2;
+    crate::draw_rice_text(canvas, W, H, left, y + 8, label, WHITE, style);
+}
+
+pub fn paint_dialog(canvas: &mut [u8], style: &PanelStyle, state: &crate::luna_dialog::State) {
+    use crate::luna_dialog::{self, Hit, Kind};
+    let (w, h) = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
+    canvas.fill(0);
+
+    paint_dialog_frame(canvas, w, h);
 
     let title = match state.kind {
         Kind::Run => crate::ui_language::t("Run"),
@@ -3600,30 +3758,15 @@ pub fn paint_dialog(canvas: &mut [u8], style: &PanelStyle, state: &crate::luna_d
             } else {
                 CARD
             };
-            fill_rect(canvas, w, h, x + 2, 64, 88, 88, INK);
-            fill_rect(
+            paint_power_card(
                 canvas,
-                w,
-                h,
-                x,
-                62,
-                88,
-                88,
-                if hovered { WHITE } else { CRIMSON },
-            );
-            fill_rect(canvas, w, h, x + 2, 64, 84, 84, bg);
-            let label = choice.label();
-            let tw = crate::luna_dialog_text_width(style, label);
-            let tx = x + 88u32.saturating_sub(tw) / 2;
-            crate::draw_rice_text(
-                canvas,
-                w,
-                h,
-                tx,
-                98,
-                label,
-                if usable { WHITE } else { MUTED },
+                (w, h),
                 style,
+                (x as f32, 60.0),
+                choice,
+                bg,
+                usable,
+                hovered,
             );
         }
         let status = state.session_status();

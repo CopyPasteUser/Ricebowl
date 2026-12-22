@@ -114,7 +114,7 @@
       "id": "dock",
       "edge": "bottom",
       "height": 74,
-      "exclusive_zone": 54,
+      "exclusive_zone": 74,
       "outputs": "primary",
       "layout": {
         "start": [],

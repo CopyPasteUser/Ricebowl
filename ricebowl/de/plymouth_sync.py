@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import pwd
 import shutil
 import subprocess
 from pathlib import Path
@@ -53,6 +54,13 @@ def current_plymouth_theme(link: Path = PLYMOUTH_LINK) -> str | None:
     return name or None
 
 
+def _login_config(environ=os.environ) -> bool:
+    """Only the login configuration owns the boot splash, not a preview or test one."""
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config"
+    config = environ.get("XDG_CONFIG_HOME") or Path(environ.get("HOME") or home.parent) / ".config"
+    return os.path.realpath(config) == os.path.realpath(home)
+
+
 def sync_plymouth_for_recipe(
     recipe_id: str | None,
     *,
@@ -70,7 +78,7 @@ def sync_plymouth_for_recipe(
         return False
     if not dry_run and current_plymouth_theme() == theme:
         return True
-    if not HELPER_PATH.exists():
+    if not HELPER_PATH.exists() or not (dry_run or _login_config()):
         return False
     sudo = shutil.which("sudo")
     cmd = ([sudo, "-n"] if (os.geteuid() != 0 and sudo) else []) + [

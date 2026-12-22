@@ -444,6 +444,9 @@ impl InfoSheetState {
 }
 
 pub fn paint_info_sheet(canvas: &mut [u8], state: &InfoSheetState, style: &PanelStyle) {
+    if style.has(Feature::PhantomDesktop) {
+        return crate::phantom_chrome::paint_info_sheet(canvas, state, style);
+    }
     let (w, h) = (INFO_WIDTH, INFO_HEIGHT);
     let is_dark = style.active_scheme == ColorScheme::Dark;
     let ten = style.has(Feature::Win10Taskbar);

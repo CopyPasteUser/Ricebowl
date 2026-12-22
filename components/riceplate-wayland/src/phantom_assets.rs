@@ -1,4 +1,4 @@
-//! Cached loader for the Phantom 48-icon pack (`assets/icons/phantom/*.png`),
+//! Cached loader for the Phantom icon pack (`assets/icons/phantom/*.png`),
 //! the bundled Anton condensed display font (`fontdue`), and optional `~/.face`
 //! profile avatar. Zero new dependencies: uses `png` and `fontdue` already in Cargo.toml.
 
@@ -88,7 +88,7 @@ pub fn load_icon(name: &str) -> Option<RgbaIcon> {
     loaded
 }
 
-/// Map an application id / name to one of the 48 PNGs in `assets/icons/phantom/`.
+/// Map an application id / name to one of the PNGs in `assets/icons/phantom/`.
 pub fn icon_name_for_app(id_or_name: &str) -> &'static str {
     let s = id_or_name.to_ascii_lowercase();
     if s.contains("ricefield")

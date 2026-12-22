@@ -8,6 +8,7 @@ The native shell's existing WirePlumber volume controls remain independent.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -36,7 +37,7 @@ def _run(*args: str) -> str:
         raise AudioDeviceError("pactl is not installed")
     try:
         result = subprocess.run([binary, *args], capture_output=True, timeout=4,
-                                check=False)
+                                check=False, env={**os.environ, "LC_ALL": "C.UTF-8"})
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise AudioDeviceError("Audio server is unreachable or timed out") from exc
     if result.returncode:

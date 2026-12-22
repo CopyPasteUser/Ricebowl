@@ -260,24 +260,37 @@ pub(crate) fn paint(
         f32::from(((color >> 16) & 0xff) as u8),
     ];
     for py in y0..y1 {
-        for px in x0..x1 {
+        let mut px = x0;
+        while px < x1 {
             let p = ((px as f32 + 0.5) / f, (py as f32 + 0.5) / f);
             let mut d = f32::MAX;
             for shape in shapes {
                 d = d.min(shape.dist(p));
             }
             let cov = (0.5 - d * f).clamp(0.0, 1.0);
+            // A distance changes by at most one pixel per pixel, so this many
+            // pixels from here on share the same full or empty coverage.
+            let run = ((d * f).abs() - 0.52).max(0.0) as usize + 1;
+            let end = px.saturating_add(run).min(x1);
+            let start = std::mem::replace(&mut px, end);
             if cov <= 0.0 {
                 continue;
             }
             let a = cov * src_a;
-            let i = py * stride + px * 4;
-            for (k, c) in sc.iter().enumerate() {
-                let dst = f32::from(canvas[i + k]);
-                canvas[i + k] = (dst * (1.0 - a) + c * a).round().clamp(0.0, 255.0) as u8;
+            let span = &mut canvas[py * stride + start * 4..py * stride + end * 4];
+            let src = [sc[0], sc[1], sc[2], 255.0];
+            if a >= 1.0 {
+                let solid = src.map(|c| c as u8);
+                span.chunks_exact_mut(4)
+                    .for_each(|dst| dst.copy_from_slice(&solid));
+                continue;
             }
-            let dst_a = f32::from(canvas[i + 3]);
-            canvas[i + 3] = (dst_a * (1.0 - a) + 255.0 * a).round().clamp(0.0, 255.0) as u8;
+            let (keep, add) = (1.0 - a, src.map(|c| c * a + 0.5));
+            for dst in span.chunks_exact_mut(4) {
+                for k in 0..4 {
+                    dst[k] = (f32::from(dst[k]) * keep + add[k]) as u8;
+                }
+            }
         }
     }
 }

@@ -20,4 +20,11 @@ for _name in ("LABWC_PID", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "RICEBOWL_DE_LIV
 _runtime = tempfile.mkdtemp(prefix="ricebowl-test-runtime-")
 os.chmod(_runtime, 0o700)
 os.environ["XDG_RUNTIME_DIR"] = _runtime
+# No test may become root: recipe switches would rebuild the real boot splash.
+_bin = os.path.join(_runtime, "bin")
+os.mkdir(_bin)
+with open(os.path.join(_bin, "sudo"), "w", encoding="utf-8") as _sudo:
+    _sudo.write("#!/bin/sh\nexit 1\n")
+os.chmod(_sudo.name, 0o755)
+os.environ["PATH"] = _bin + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin")
 atexit.register(shutil.rmtree, _runtime, ignore_errors=True)

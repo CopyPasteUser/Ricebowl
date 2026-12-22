@@ -25,7 +25,7 @@ from . import touch_settings
 from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view
+from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, phantom_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -62,22 +62,19 @@ SECTIONS = (
 
 
 PHANTOM_SECTIONS = (
-    ("appearance", "Rice & appearance", "Theme, desktop icons and terminal style"),
+    ("appearance", "Rice & appearance", "Rice, icons, terminal and graphics"),
     ("wallpaper", "Wallpaper", "Desktop background and daily image"),
-    ("widgets", "Desktop widgets", "Show, hide and reset desktop widgets"),
-    ("taskbar", "Taskbar & panel", "Bar layout, clock format and launcher options"),
+    ("widgets", "Desktop", "Icons, widgets, clock and weather"),
     ("displays", "Displays", "Monitors, scaling and arrangement"),
-    ("lockscreen", "Lock screen", "Lock screen timeout and wallpaper"),
     ("network", "Network", "NetworkManager connectivity and Wi-Fi radio"),
     ("bluetooth", "Bluetooth", "Adapter and paired devices"),
     ("notifications", "Notifications", "RicePop alerts and Do Not Disturb"),
-    ("focus", "Focus & DND", "Silence interruptions and alert rules"),
     ("audio", "Sound", "Audio devices, effects and media playback"),
     ("input", "Input", "Pointer, touchpad and keyboard preferences"),
     ("keybinds", "Keyboard shortcuts", "View, customize or disable session keybinds"),
     ("accessibility", "Accessibility", "Assistive preferences"),
     ("printers", "Printers", "CUPS print queues and default printer"),
-    ("power", "Power & security", "Lock and suspend via system services"),
+    ("power", "Power & lock", "Screen lock, standby and energy profile"),
     ("fingerprint", "Fingerprint", "Biometric unlock sensor enrollment"),
     ("users", "User accounts", "Current user, avatar and password"),
     ("timezone", "Date & time", "System clock and timezone preferences"),
@@ -88,36 +85,37 @@ PHANTOM_SECTIONS = (
 )
 
 PHANTOM_GROUPS = (
-    ("01 // LOOK", ("appearance", "wallpaper", "widgets", "taskbar", "displays", "lockscreen")),
-    ("02 // COMMS", ("network", "bluetooth", "notifications", "focus")),
+    ("01 // LOOK", ("appearance", "wallpaper", "widgets", "displays")),
+    ("02 // COMMS", ("network", "bluetooth", "notifications")),
     ("03 // GEAR", ("audio", "input", "keybinds", "accessibility", "printers")),
     ("04 // CORE", ("power", "fingerprint", "users", "timezone", "region", "defaults", "updates", "about")),
 )
 
+# Pages of other rices whose settings Phantom keeps in one place only.
+PHANTOM_ALIASES = {"taskbar": "widgets", "lockscreen": "power", "battery": "power",
+                   "focus": "notifications", "home": "appearance"}
+
 PHANTOM_PAGE_ICONS = {
     "appearance": "app_settings.png",
     "wallpaper": "app_photo_gallery.png",
-    "widgets": "asset_workspace_2.png",
-    "taskbar": "tray_start_menu.png",
-    "displays": "asset_workspace_1.png",
-    "lockscreen": "sys_lock.png",
+    "widgets": "asset_workspace_1.png",
+    "displays": "sys_display.png",
     "timezone": "tray_clock.png",
     "region": "app_browser.png",
-    "defaults": "app_home.png",
+    "defaults": "app_store.png",
     "network": "tray_wifi.png",
     "bluetooth": "tray_bluetooth.png",
     "notifications": "app_chat_messenger.png",
-    "focus": "asset_baton_pass.png",
     "audio": "tray_volume.png",
-    "input": "folder_games.png",
+    "input": "sys_input.png",
     "keybinds": "app_terminal.png",
-    "accessibility": "app_sys_monitor.png",
-    "printers": "file_pdf.png",
+    "accessibility": "sys_access.png",
+    "printers": "sys_printer.png",
     "power": "sys_power.png",
-    "fingerprint": "app_security.png",
-    "users": "app_security.png",
+    "fingerprint": "sys_fingerprint.png",
+    "users": "sys_user.png",
     "updates": "sys_updates.png",
-    "about": "file_conf.png",
+    "about": "app_sys_monitor.png",
 }
 
 # Same native Linux backends, but Luna's familiar Control Panel category
@@ -419,7 +417,7 @@ PHANTOM_CSS = b"""
   padding: 2px 8px; margin: 8px 6px 3px 2px;
 }
 .ricespice-phantom .ricespice-content {
-  background: transparent; color: #ffffff; padding: 16px 28px 54px 28px;
+  background: transparent; color: #ffffff; padding: 10px 18px 40px 14px;
 }
 .ricespice-phantom label { color: #ffffff; }
 .ricespice-phantom .ricespice-title {
@@ -439,54 +437,42 @@ PHANTOM_CSS = b"""
   border: none; border-left: 7px solid #d90416;
   padding: 5px 12px; margin: 0 0 12px;
 }
-.ricespice-phantom .phantom-card {
-  background: rgba(26, 26, 35, 0.96); color: #f4f4f8;
-  border: 1px solid #444456; border-left: 5px solid #d90416; border-radius: 0;
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.75);
-  padding: 16px 18px; margin: 10px 0 16px;
-}
-.ricespice-phantom .phantom-cmd-strip {
-  margin: 4px 0 10px;
+.ricespice-phantom .phantom-card { padding: 24px 32px 26px 24px; }
+.ricespice-phantom .phantom-tag {
+  color: #0a0a0c; font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  font-size: 16px; letter-spacing: 0.05em; padding: 5px 20px 7px 18px;
 }
 .ricespice-phantom .phantom-item-row {
-  background: #232330;
-  border: 1px solid #383848; border-left: 3px solid #6a6a7d;
-  padding: 10px 14px; margin: 5px 0;
+  border-bottom: 1px solid #3a3a44; padding: 6px 4px 7px;
 }
-.ricespice-phantom .phantom-item-row:hover {
-  background: #2d1419;
-  border-color: #ffffff; border-left-color: #ff1e2d;
+.ricespice-phantom .phantom-item-row:hover { border-bottom-color: #d90416; }
+.ricespice-phantom .phantom-row-label { font-size: 14px; color: #ffffff; }
+.ricespice-phantom button.phantom-cut {
+  background: none; border: none; box-shadow: none; outline: none;
+  color: #ffffff; padding: 8px 22px 12px 20px; min-height: 18px;
 }
-.ricespice-phantom .phantom-row-label {
-  font-family: "Inter", "Liberation Sans", sans-serif;
-  font-size: 13px; color: #f4f4f8;
+.ricespice-phantom button.phantom-cut:disabled { background: none; color: #8a8a96; }
+.ricespice-phantom .rice-choice {
+  background: #0a0a0c; border: 2px solid #5a5a64; box-shadow: none; padding: 8px;
 }
-.ricespice-phantom .phantom-row-actions button {
-  padding: 6px 12px; font-size: 12px;
+.ricespice-phantom .rice-choice:hover { border-color: #ffffff; }
+.ricespice-phantom .rice-choice.suggested-action {
+  background: #d90416; border-color: #ffffff; box-shadow: 5px 5px 0 #ffffff;
 }
+.ricespice-phantom flowboxchild { outline: none; }
+.ricespice-phantom flowboxchild:selected { background: #d90416; color: #ffffff; }
+.ricespice-phantom .meridian-row-value { font-size: 14px; color: #ffffff; }
 .ricespice-phantom .ricespice-desc,
 .ricespice-phantom .ricespice-note,
-.ricespice-phantom .dim-label { color: #b4b4c6; font-size: 12px; }
-.ricespice-phantom .ricespice-card,
-.ricespice-phantom frame > border {
-  background: rgba(26, 26, 35, 0.96); color: #f4f4f8;
-  border: 1px solid #444456; border-left: 5px solid #d90416; border-radius: 0;
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.75);
-  padding: 14px 16px;
-}
+.ricespice-phantom .dim-label { color: #c8c8d2; font-size: 13px; }
 .ricespice-phantom separator {
   background: #3d3d4e; min-height: 1px; min-width: 1px;
 }
 .ricespice-phantom list,
-.ricespice-phantom listbox {
-  background: #1b1b24; color: #f4f4f8;
-  border: 1px solid #444456; border-left: 4px solid #d90416; border-radius: 0;
-  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.7);
-}
+.ricespice-phantom listbox { background: none; border: none; }
 .ricespice-phantom list row,
 .ricespice-phantom listbox row {
-  background: #1b1b24; color: #f4f4f8;
-  border-bottom: 1px solid #2f2f3d; padding: 9px 14px;
+  background: none; color: #ffffff; border-bottom: 1px solid #3a3a44; padding: 8px 6px;
 }
 .ricespice-phantom list row:hover,
 .ricespice-phantom listbox row:hover {
@@ -500,7 +486,7 @@ PHANTOM_CSS = b"""
 .ricespice-phantom .ricespice-action {
   background: #2a2a38; color: #ffffff;
   font-family: "Anton", "Inter Display", "Inter", sans-serif;
-  letter-spacing: 0.05em; font-size: 13px;
+  letter-spacing: 0.03em; font-size: 14px;
   border: 1.5px solid #c8c8d8; border-radius: 0;
   padding: 7px 14px; text-shadow: none;
   box-shadow: 2px 2px 0 #0a0a0c;
@@ -514,30 +500,6 @@ PHANTOM_CSS = b"""
 .ricespice-phantom button:disabled {
   background: #1c1c24; color: #6e6e7e; border-color: #3d3d4a;
   box-shadow: none;
-}
-.ricespice-phantom scale trough {
-  background: #1a1a22; border: 2px solid #ffffff; border-radius: 0;
-  min-height: 10px;
-}
-.ricespice-phantom scale highlight {
-  background: #d90416; border-radius: 0;
-}
-.ricespice-phantom scale slider {
-  background: #ffffff; border: 2px solid #0a0a0c; border-radius: 0;
-  min-width: 16px; min-height: 18px;
-}
-.ricespice-phantom checkbutton check,
-.ricespice-phantom radiobutton radio {
-  background: #0a0a0c; border: 2px solid #ffffff; border-radius: 0;
-  min-width: 16px; min-height: 16px;
-}
-.ricespice-phantom checkbutton check:checked,
-.ricespice-phantom radiobutton radio:checked {
-  background: #d90416; border-color: #ffffff;
-}
-.ricespice-phantom combobox button.combo {
-  background: #101014; color: #ffffff;
-  border: 2px solid #ffffff; border-left: 5px solid #d90416; border-radius: 0;
 }
 .ricespice-phantom .ricespice-state {
   background: #0a0a0c; color: #ffffff;
@@ -569,9 +531,10 @@ PHANTOM_CSS = b"""
   background: #d90416; color: #ffffff; border-color: #ffffff;
 }
 .ricespice-phantom combobox button.combo {
-  background: #141418; color: #ffffff;
-  border: 2px solid #ffffff; border-radius: 0;
+  background: #2a2a32; color: #ffffff; font-family: "Inter", "Liberation Sans", sans-serif;
+  border: none; border-bottom: 2px solid #ffffff; border-radius: 0; box-shadow: none;
 }
+.ricespice-phantom combobox button.combo:hover { background: #d90416; }
 .ricespice-phantom popover,
 .ricespice-phantom menu {
   background: #0a0a0c; color: #ffffff;
@@ -593,35 +556,27 @@ PHANTOM_CSS = b"""
 .ricespice-phantom notebook tab:checked {
   background: #d90416; color: #ffffff; border-color: #ffffff;
 }
+.ricespice-phantom scale { padding: 12px 10px; }
 .ricespice-phantom scale trough {
-  background: #2b2b32; border: 1px solid #ffffff; border-radius: 0;
+  background: #3a3a44; border: 2px solid #ffffff; border-radius: 0; min-height: 10px;
 }
-.ricespice-phantom scale highlight {
-  background: #d90416; border-radius: 0;
-}
+.ricespice-phantom scale highlight { background: #d90416; border-radius: 0; }
 .ricespice-phantom scale slider {
-  background: #ffffff; border: 2px solid #d90416; border-radius: 0;
-}
-.ricespice-phantom .meridian-group-title {
-  background: #ffffff; color: #0a0a0c;
-  font-family: "Anton", "Inter Display", "Inter", sans-serif;
-  font-size: 14px; letter-spacing: 0.08em;
-  border-left: 7px solid #d90416;
-  padding: 5px 12px; margin: 14px 0 6px;
+  background: none; border: none; box-shadow: none; min-width: 26px; min-height: 26px; margin: -8px;
 }
 .ricespice-phantom .meridian-row {
   padding: 8px 6px;
 }
 .ricespice-phantom .meridian-row-label {
   font-family: "Inter", "Liberation Sans", sans-serif;
-  font-size: 13px; color: #f4f4f8;
+  font-size: 14px; color: #ffffff;
 }
 .ricespice-phantom .meridian-row-sub {
   font-family: "Inter", "Liberation Sans", sans-serif;
   font-size: 12px; color: #b4b4c6;
 }
 .ricespice-phantom .meridian-row-sep {
-  background: #383848; min-height: 1px; margin: 2px 4px;
+  background: #3a3a44; min-height: 1px; margin: 2px 4px;
 }
 .ricespice-phantom .ricespice-state {
   background: #0a0a0c; color: #ffffff;
@@ -929,7 +884,7 @@ def recipes_default_luna(environ) -> str | None:
     return None
 
 
-class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwitcherView,
+class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_view.Win10SettingsView, rice_switcher.RiceSwitcherView,
                       wallpaper_gallery_view.WallpaperGalleryView):
     @property
     def cards(self) -> bool:
@@ -1223,7 +1178,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             elif win10:
                 button = self._win10_nav_button(key, title)
             elif self.phantom:
-                button = Gtk.ToggleButton(label=title.upper())
+                button = Gtk.ToggleButton(label=_(title).upper())
                 button.get_child().set_xalign(0)
                 button.set_app_paintable(True)
                 button._phantom_key = key  # type: ignore[attr-defined]
@@ -1329,6 +1284,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             name = meridian_settings.resolve_page(name)
         elif getattr(self, "win10", False):
             name = ten_settings.resolve_page(name)
+        elif self.phantom:
+            name = PHANTOM_ALIASES.get(name, name)
         valid = {section[0] for section in self.sections} | (
             {"home"} if (self.luna or self.cards) else set())
         shown = False
@@ -1661,6 +1618,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
     def _phantom_make_page_banner(self, title: str, description: str):
         area = self.Gtk.DrawingArea()
         area.set_size_request(-1, 84)
+        area.get_style_context().add_class("phantom-banner")
         up = title.upper()
         sub = description.upper()
 
@@ -1997,7 +1955,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self._meridian_regroup()
             self._meridian_natural_buttons(self.content)
         if self.phantom:
-            self._phantom_enhance_content()
+            self._phantom_layout()
         self.content.show_all()
         # P1-1: one translation pass over everything the view shows.
         ui_catalog.translate_widget_tree(self.window, self.Gtk)
@@ -2012,144 +1970,6 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self.window.queue_resize()
         if self._focus_return is not None:
             self._restore_focus()
-
-    def _phantom_is_class(self, widget, cls: str) -> bool:
-        try:
-            return widget.get_style_context().has_class(cls)
-        except Exception:
-            return False
-
-    def _phantom_enhance_content(self) -> None:
-        """Transform plain stacked Phantom settings pages into comic cards,
-        compact command strips, and horizontal label+action item rows without
-        breaking existing GTK signal handlers."""
-        Gtk = self.Gtk
-        if getattr(self.content, "_phantom_enhanced", False):
-            return
-        children = list(self.content.get_children())
-        if not children:
-            return
-        # Avoid re-wrapping if already converted on this content snapshot.
-        if any(self._phantom_is_class(c, "phantom-card") or self._phantom_is_class(c, "phantom-cmd-strip") for c in children):
-            return
-
-        # Detach all children safely (keep references alive until repacked).
-        for w in children:
-            self.content.remove(w)
-
-        def is_section_label(w) -> bool:
-            return isinstance(w, Gtk.Label) and self._phantom_is_class(w, "ricespice-section")
-
-        def is_plain_info_label(w) -> bool:
-            if not isinstance(w, Gtk.Label):
-                return False
-            for cls in ("ricespice-section", "ricespice-title", "ricespice-desc", "ricespice-note"):
-                if self._phantom_is_class(w, cls):
-                    return False
-            text = (w.get_text() or "").strip()
-            return bool(text)
-
-        def is_action_button(w) -> bool:
-            return isinstance(w, Gtk.Button)
-
-        def pack_items_into(container, items: list) -> None:
-            i = 0
-            n = len(items)
-            while i < n:
-                w = items[i]
-                # Pair a plain descriptive label with 1-2 following action buttons into a sleek row.
-                if is_plain_info_label(w) and i + 1 < n and is_action_button(items[i + 1]):
-                    btns = []
-                    j = i + 1
-                    while j < n and is_action_button(items[j]) and len(btns) < 2:
-                        btns.append(items[j])
-                        j += 1
-                    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-                    row.get_style_context().add_class("phantom-item-row")
-                    w.get_style_context().add_class("phantom-row-label")
-                    w.set_xalign(0.0)
-                    w.set_hexpand(True)
-                    w.set_line_wrap(True)
-                    row.pack_start(w, True, True, 0)
-                    acts = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-                    acts.get_style_context().add_class("phantom-row-actions")
-                    acts.set_halign(Gtk.Align.END)
-                    acts.set_valign(Gtk.Align.CENTER)
-                    for b in btns:
-                        b.set_hexpand(False)
-                        b.set_halign(Gtk.Align.END)
-                        acts.pack_start(b, False, False, 0)
-                    row.pack_start(acts, False, False, 0)
-                    container.pack_start(row, False, False, 0)
-                    i = j
-                    continue
-
-                # Group consecutive standalone buttons into a compact horizontal command strip.
-                if is_action_button(w):
-                    btns = []
-                    j = i
-                    while j < n and is_action_button(items[j]):
-                        btns.append(items[j])
-                        j += 1
-                    if len(btns) >= 2:
-                        strip = Gtk.FlowBox()
-                        strip.set_selection_mode(Gtk.SelectionMode.NONE)
-                        strip.set_column_spacing(10)
-                        strip.set_row_spacing(8)
-                        strip.set_homogeneous(False)
-                        strip.set_halign(Gtk.Align.START)
-                        strip.get_style_context().add_class("phantom-cmd-strip")
-                        for b in btns:
-                            b.set_hexpand(False)
-                            b.set_halign(Gtk.Align.START)
-                            strip.insert(b, -1)
-                        container.pack_start(strip, False, False, 0)
-                    else:
-                        w.set_hexpand(False)
-                        w.set_halign(Gtk.Align.START)
-                        container.pack_start(w, False, False, 0)
-                    i = j
-                    continue
-
-                container.pack_start(w, False, False, 0)
-                i += 1
-
-        # Partition top-level children into pre-section items + (section, body_items) cards.
-        pre_items: list = []
-        sections: list[tuple[object, list]] = []
-        cur_head = None
-        cur_body: list = []
-        for idx, w in enumerate(children):
-            # Keep the top [X] TITLE Cairo banner untouched at index 0.
-            if idx == 0 and isinstance(w, Gtk.DrawingArea):
-                self.content.pack_start(w, False, False, 0)
-                continue
-            if is_section_label(w):
-                if cur_head is not None:
-                    sections.append((cur_head, cur_body))
-                cur_head = w
-                cur_body = []
-            elif cur_head is not None:
-                cur_body.append(w)
-            else:
-                pre_items.append(w)
-        if cur_head is not None:
-            sections.append((cur_head, cur_body))
-
-        if pre_items:
-            pack_items_into(self.content, pre_items)
-
-        for head, body in sections:
-            txt = (head.get_text() or "").strip()
-            if txt and not txt.startswith("★"):
-                head.set_text(f"★ {txt.upper()}")
-            head.set_xalign(0.0)
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-            card.get_style_context().add_class("phantom-card")
-            card.pack_start(head, False, False, 0)
-            if body:
-                pack_items_into(card, body)
-            self.content.pack_start(card, False, False, 0)
 
     def _profile_galleries_widget(self, env) -> object:
         """The user's own profile-picture folders: add or forget a folder and
@@ -3080,6 +2900,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         self._show_content()
 
     def show_page(self, name: str, *, rescan: bool = False):
+        if self.phantom:
+            name = PHANTOM_ALIASES.get(name, name)
         if name not in self.nav_buttons:
             return
         if (self.luna and self._luna_close_after is not None
@@ -3111,7 +2933,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self._win10_page_header(name, title)
         elif self.phantom:
             self._phantom_sync_category(name)
-            self.content.pack_start(self._phantom_make_page_banner(title, description), False, False, 4)
+            self.content.pack_start(self._phantom_make_page_banner(_(title), _(description)), False, False, 4)
         else:
             self._text(title, css="ricespice-title")
             self._text(description, css="ricespice-desc")
@@ -6601,53 +6423,44 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         suspend_btn.connect("clicked", confirm)
         self._meridian_row(actions, "Put the computer to sleep", suspend_btn)
 
-    def _taskbar(self):
-        """Taskbar & panel preferences (Phantom-native view when running Phantom, Luna otherwise)."""
-        if self.phantom:
-            self._text("Topbar & taskbar", css="ricespice-section")
+    def _phantom_clock_section(self) -> None:
+        self._text("Clock", css="ricespice-section")
+        try:
+            current = luna_panel_settings.load()
+        except luna_panel_settings.LunaPanelError as exc:
+            self._text(f"Clock preferences unavailable: {exc}", css="ricespice-note")
+            self._button("Retry clock preferences", lambda: self.show_page("taskbar"))
+        else:
+            current_format = current["clock_format"]
+            live = self._live_input()
             self._text(
-                "The taskbar lists your running windows. Right-click one for its window actions.",
+                _("Choose the time format shown in the Phantom topbar clock.")
+                + _(" Changes apply immediately." if live else " Applies on next Phantom login."),
                 css="ricespice-note",
             )
-            self._text("Clock", css="ricespice-section")
-            try:
-                current = luna_panel_settings.load()
-            except luna_panel_settings.LunaPanelError as exc:
-                self._text(f"Clock preferences unavailable: {exc}", css="ricespice-note")
-                self._button("Retry clock preferences", lambda: self.show_page("taskbar"))
-            else:
-                current_format = current["clock_format"]
-                live = self._live_input()
-                self._text(
-                    "Choose the time format shown in the Phantom topbar clock."
-                    + (" Changes apply immediately." if live else " Applies on next Phantom login."),
-                    css="ricespice-note",
-                )
-                formats = self.Gtk.ComboBoxText()
-                formats.get_accessible().set_name("Clock format")
-                formats.append("24h", _("24-hour  ·  14:05"))
-                formats.append("12h", _("12-hour  ·  2:05 PM"))
-                formats.set_active_id(current_format)
-                self.content.pack_start(formats, False, False, 0)
+            formats = self.Gtk.ComboBoxText()
+            formats.get_accessible().set_name("Clock format")
+            formats.append("24h", _("24-hour  ·  14:05"))
+            formats.append("12h", _("12-hour  ·  2:05 PM"))
+            formats.set_active_id(current_format)
+            self.content.pack_start(formats, False, False, 0)
 
-                def save_clock():
-                    chosen = formats.get_active_id() or current_format
-                    self._background(
-                        lambda: luna_panel_settings.save(chosen),
-                        lambda _v: self.show_page("taskbar"),
-                    )
-
-                save_btn = self._button("Apply clock format", save_clock, primary=True)
-                formats.connect(
-                    "changed",
-                    lambda w: save_btn.set_sensitive((w.get_active_id() or current_format) != current_format),
+            def save_clock():
+                chosen = formats.get_active_id() or current_format
+                self._background(
+                    lambda: luna_panel_settings.save(chosen),
+                    lambda _v: self.show_page("taskbar"),
                 )
-                save_btn.set_sensitive(False)
-            self._text("Quick links", css="ricespice-section")
-            self._button("Desktop widgets…", lambda: self.show_page("widgets"))
-            self._button("Wallpaper…", lambda: self.show_page("wallpaper"))
-            self._button("Keyboard shortcuts…", lambda: self.show_page("keybinds"))
-            return
+
+            save_btn = self._button("Apply clock format", save_clock, primary=True)
+            formats.connect(
+                "changed",
+                lambda w: save_btn.set_sensitive((w.get_active_id() or current_format) != current_format),
+            )
+            save_btn.set_sensitive(False)
+
+    def _taskbar(self):
+        """Taskbar & panel preferences of Luna."""
         self._text("The native XP taskbar shows your running windows, "
                    "application tray and live system indicators.", css="ricespice-note")
         self._text("Taskbar behavior", css="ricespice-section")
@@ -6840,18 +6653,23 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
             self._background(
                 lambda: desktop_shortcuts.add_to_desktop(chosen),
                 lambda _p: (self._state(f"Added {chosen} to Desktop"),
-                            self.show_page("wallpaper" if self.meridian else "appearance")),
+                            self.show_page(self.page)),
             )
 
         add_box = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
         add_box.pack_start(combo, False, False, 0)
-        add_btn = self._button("Add to Desktop", add_selected, primary=True) if meridian_card is None else self.Gtk.Button(label=_("Add to Desktop"))
+        if self.phantom:
+            self._text("App shortcuts on Desktop", css="ricespice-section")
+            combo.set_hexpand(True)
+            self._button("Add to Desktop", add_selected, primary=True, parent=add_box)
+            self.content.pack_start(add_box, False, False, 0)
+        add_btn = None if self.phantom else self._button("Add to Desktop", add_selected, primary=True) if meridian_card is None else self.Gtk.Button(label=_("Add to Desktop"))
         if meridian_card is not None:
             add_btn.get_style_context().add_class("suggested-action")
             add_btn.connect("clicked", add_selected)
             add_box.pack_start(add_btn, False, False, 0)
             self._meridian_row(meridian_card, "App shortcuts on Desktop", add_box)
-        else:
+        elif not self.phantom:
             self._text("App shortcuts on Desktop", css="ricespice-section")
             self.content.pack_start(add_box, False, False, 0)
 
@@ -6864,7 +6682,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 lambda _b, did=ident: self._background(
                     lambda: desktop_shortcuts.remove_from_desktop(did),
                     lambda _r: (self._state(f"Removed {did} from Desktop"),
-                                self.show_page("wallpaper" if self.meridian else "appearance")),
+                                self.show_page(self.page)),
                 ),
             )
             if meridian_card is not None:
@@ -6876,6 +6694,8 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 row.pack_start(lbl, True, True, 0)
                 row.pack_start(rm_btn, False, False, 0)
                 self.content.pack_start(row, False, False, 0)
+        if self.phantom:
+            return
         self._icon_theme_section(
             None if meridian_card is None else self._meridian_card("Icons"))
         self._terminal_style_section(
@@ -6922,7 +6742,12 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 else "win10" if self.win10 else "luna" if self.luna else "classic")
         declared = prefs.recipe_widgets(look)
         general_card = self._meridian_card("Desktop Widgets") if self.cards else None
+        if self.phantom:
+            self._phantom_desktop_icons_section()
         self._desktop_widgets_section(general_card, declared=declared, look=look)
+        if self.phantom:
+            self._phantom_clock_section()
+            self._desktop_app_shortcuts_section()
 
     def _desktop_widgets_section(self, meridian_card=None, *, declared=None, look=None) -> None:
         """Show/hide desktop widgets, toggle individual widgets, reset positions, weather."""
@@ -7122,7 +6947,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         """Icon theme of this look's shell (menus, taskbar/dock, launchers)."""
         from . import desktop_icons
         look = ("meridian" if self.meridian else "win10" if self.win10
-                else "luna" if self.luna else "classic")
+                else "luna" if self.luna else "phantom" if self.phantom else "classic")
         combo = self.Gtk.ComboBoxText()
         combo.get_accessible().set_name("Icon theme")
         combo.append("", _("Rice default"))
@@ -7153,7 +6978,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         new_luna = "xp-luna" in target_token
         new_win10 = "win10" in target_token
         if new_meridian == self.meridian and new_luna == self.luna and new_win10 == self.win10:
-            self.show_page("wallpaper" if self.meridian else "appearance")
+            self.show_page(self.page)
             return
         # launch() starts the new window only after this one has given up the
         # single-instance socket, so the two never race for it. It opens on
@@ -7163,6 +6988,50 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                             else "win10" if new_win10 else "")
         self.reopen_page = RICE_CHOICE_PAGE
         self.window.destroy()
+
+    def _graphics_mode_section(self) -> None:
+        self._text("Graphics & Memory Mode", css="ricespice-section")
+        rmode = renderer_prefs.load()
+        rcombo = self.Gtk.ComboBoxText()
+        rcombo.get_accessible().set_name("Graphics & Memory Mode")
+        rcombo.append("auto", _("Auto (GPU — smooth, Nvidia & Gaming)"))
+        rcombo.append("low-ram", _("Low-RAM (CPU pixman — lowest RAM)"))
+        rcombo.set_active_id("low-ram" if rmode == "low-ram" else "auto")
+        self.content.pack_start(rcombo, False, False, 0)
+        rcombo.connect("changed", lambda w: self._background(
+            lambda: renderer_prefs.save(w.get_active_id() or "auto"),
+            lambda _s: self._state("Graphics mode saved (applies on next login)")))
+
+    def _phantom_desktop_icons_section(self) -> None:
+        self._text("System desktop icons", css="ricespice-section")
+        d_icons = meridian_settings.load_desktop_icons()
+        hidden_actions = meridian_settings.load_hidden_actions()
+        flag_map = {"documents": "files", "computer": "drives", "trash": "trash", "network": "network"}
+        for iaction, ilabel in (
+            ("documents", "Files"),
+            ("computer", "Computer"),
+            ("internet", "Browser"),
+            ("terminal", "Terminal"),
+            ("trash", "Trash"),
+        ):
+            shown = iaction not in hidden_actions
+            if shown and iaction in flag_map:
+                shown = bool(d_icons.get(flag_map[iaction], True))
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            row.get_style_context().add_class("phantom-item-row")
+            lbl = self.Gtk.Label(label=_(ilabel), xalign=0)
+            lbl.get_style_context().add_class("phantom-row-label")
+            sw = self.Gtk.Switch()
+            sw.set_active(shown)
+            sw.set_valign(self.Gtk.Align.CENTER)
+            sw.get_accessible().set_name(_(ilabel))
+            sw.connect("notify::active", lambda w, _p, act=iaction: self._background(
+                lambda: meridian_settings.set_desktop_icon_hidden(act, not bool(w.get_active())),
+                lambda _r: self._state("Desktop icon preference saved"),
+            ))
+            row.pack_start(lbl, True, True, 0)
+            row.pack_start(sw, False, False, 0)
+            self.content.pack_start(row, False, False, 0)
 
     def _appearance(self):
         def present():
@@ -7187,37 +7056,12 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                         lambda _r: self._state("Desktop icon preference saved"),
                     ))
                     self.content.pack_start(chk, False, False, 0)
-            elif self.phantom:
-                self._text("System desktop icons", css="ricespice-section")
-                d_icons = meridian_settings.load_desktop_icons()
-                hidden_actions = meridian_settings.load_hidden_actions()
-                flag_map = {"documents": "files", "computer": "drives", "trash": "trash", "network": "network"}
-                for iaction, ilabel in (
-                    ("documents", "Files"),
-                    ("computer", "Computer"),
-                    ("internet", "Browser"),
-                    ("terminal", "Terminal"),
-                    ("trash", "Trash"),
-                ):
-                    shown = iaction not in hidden_actions
-                    if shown and iaction in flag_map:
-                        shown = bool(d_icons.get(flag_map[iaction], True))
-                    row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
-                    row.get_style_context().add_class("phantom-item-row")
-                    lbl = self.Gtk.Label(label=_(ilabel), xalign=0)
-                    lbl.get_style_context().add_class("phantom-row-label")
-                    sw = self.Gtk.Switch()
-                    sw.set_active(shown)
-                    sw.set_valign(self.Gtk.Align.CENTER)
-                    sw.get_accessible().set_name(_(ilabel))
-                    sw.connect("notify::active", lambda w, _p, act=iaction: self._background(
-                        lambda: meridian_settings.set_desktop_icon_hidden(act, not bool(w.get_active())),
-                        lambda _r: self._state("Desktop icon preference saved"),
-                    ))
-                    row.pack_start(lbl, True, True, 0)
-                    row.pack_start(sw, False, False, 0)
-                    self.content.pack_start(row, False, False, 0)
+            if self.phantom:
+                self._icon_theme_section(None)
                 self._terminal_style_section()
+                self._graphics_mode_section()
+                self._show_content()
+                return
             self._desktop_app_shortcuts_section()
             self._text("Desktop background", css="ricespice-section")
             self._text("Wallpapers belong to Rice recipes. The installed Rice Creator "
@@ -7234,17 +7078,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
                 self._text("Rice Creator is not installed. Wallpaper editing is "
                            "unavailable in this session.", css="ricespice-note")
             self._button("Open Display & Wallpaper settings…", lambda: self.show_page("displays"))
-            self._text("Graphics & Memory Mode", css="ricespice-section")
-            rmode = renderer_prefs.load()
-            rcombo = self.Gtk.ComboBoxText()
-            rcombo.get_accessible().set_name("Graphics & Memory Mode")
-            rcombo.append("auto", _("Auto (GPU — smooth, Nvidia & Gaming)"))
-            rcombo.append("low-ram", _("Low-RAM (CPU pixman — lowest RAM)"))
-            rcombo.set_active_id("low-ram" if rmode == "low-ram" else "auto")
-            self.content.pack_start(rcombo, False, False, 0)
-            rcombo.connect("changed", lambda w: self._background(
-                lambda: renderer_prefs.save(w.get_active_id() or "auto"),
-                lambda _s: self._state("Graphics mode saved (applies on next login)")))
+            self._graphics_mode_section()
             self._show_content()
 
         try:
@@ -8099,6 +7933,9 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         provider.load_from_data(CSS + b"\n" + meridian_css.encode("utf-8"))
 
     def _meridian_wallpaper(self) -> None:
+        if self.phantom:  # rice, icons and terminal have their own Phantom page
+            self._meridian_wallpaper_grid()
+            return
         try:
             self._rice_picker(self._meridian_card("Desktop design"))
         except (OSError, recipes.RecipeError):
@@ -8348,7 +8185,7 @@ class RiceSpiceWindow(ten_settings_view.Win10SettingsView, rice_switcher.RiceSwi
         galleries = self._wallpaper_galleries(self._meridian_card("Own galleries"), pick,
                                               lambda: state["path"])
 
-        if self.win10:
+        if self.win10 or self.phantom:
             return
         icons_card = self._meridian_card("Desktop Icons")
         icons_note = self._label("Choose which built-in icons appear on the Meridian desktop.",
@@ -8608,7 +8445,9 @@ def launch(*, page: str = "network", luna: bool = False, meridian: bool = False,
         page = ten_settings.resolve_page(page)
         valid_pages = {section[0] for section in ten_settings.WIN10_SECTIONS} | {"home"}
     else:
-        valid_pages = {section[0] for section in (LUNA_SECTIONS if luna else SECTIONS)}
+        page = PHANTOM_ALIASES.get(page, page) if phantom else page
+        valid_pages = {section[0] for section in (
+            LUNA_SECTIONS if luna else PHANTOM_SECTIONS if phantom else SECTIONS)}
         if luna:
             valid_pages.add("home")
     if page not in valid_pages:

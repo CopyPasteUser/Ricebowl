@@ -1813,6 +1813,30 @@ GERMAN: dict[str, str] = {
 from .ui_catalog_backend import GERMAN_BACKEND, NOT_UI_BACKEND  # noqa: E402
 
 GERMAN.update(GERMAN_BACKEND)
+GERMAN.update({  # Phantom settings pages
+    "Output volume: {}% · Muted": "Ausgabelautstärke: {} % · Stumm",
+    "Output volume: {}%": "Ausgabelautstärke: {} %",
+    "Microphone volume: {}% · Muted": "Mikrofonpegel: {} % · Stumm",
+    "Microphone volume: {}%": "Mikrofonpegel: {} %",
+    "output volume": "Ausgabelautstärke",
+    "microphone volume": "Mikrofonpegel",
+    "output": "Ausgabe",
+    "microphone": "Mikrofon",
+    " Changes apply immediately.": " Änderungen gelten sofort.",
+    " Applies on next Phantom login.": " Gilt ab der nächsten Phantom-Anmeldung.",
+    "Automatic light/dark wallpaper": "Hell/Dunkel automatisch wechseln",
+    "Set default output": "Als Standardausgabe",
+    "Set default microphone": "Als Standardmikrofon",
+    "Set web browser": "Als Standard festlegen",
+    "Set e-mail": "Als Standard festlegen",
+    "Set file manager": "Als Standard festlegen",
+    "Set terminal": "Als Standard festlegen",
+    "Set text editor": "Als Standard festlegen",
+    "Rice, icons, terminal and graphics": "Rice, Symbole, Terminal und Grafik",
+    "Icons, widgets, clock and weather": "Symbole, Widgets, Uhr und Wetter",
+    "Power & lock": "Energie & Sperre",
+    "Screen lock, standby and energy profile": "Bildschirmsperre, Standby und Energieprofil",
+})
 
 # Reviewed literals in Control Panel sources that are never shown as UI text:
 # desktop-entry keys, toolkit names and internal integrity errors.

@@ -41,6 +41,33 @@ const PANEL_RESTART_MAX: u32 = 3;
 const PANEL_RESTART_WINDOW: Duration = Duration::from_secs(15);
 const PANEL_RESTART_BACKOFF: Duration = Duration::from_millis(200);
 
+/// Append to `$XDG_STATE_HOME/ricebowl/session.log`: the login manager truncates its own
+/// log at every login, so the reason for a lost session would be gone.
+fn note_session_event(message: &str) {
+    eprintln!("RiceBowl supervisor: {message}");
+    let state = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/state")));
+    let Some(dir) = state.map(|state| state.join("ricebowl")) else {
+        return;
+    };
+    let path = dir.join("session.log");
+    let _ = fs::create_dir_all(&dir);
+    let fresh = fs::metadata(&path).is_ok_and(|meta| meta.len() > 64 * 1024);
+    if let Ok(mut file) = fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(!fresh)
+        .truncate(fresh)
+        .open(&path)
+    {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_secs());
+        let _ = writeln!(file, "@{now} {message}");
+    }
+}
+
 fn should_restart_same_panel(restarts: u32, uptime: Duration) -> (bool, u32) {
     let base = if uptime >= PANEL_RESTART_WINDOW {
         0
@@ -653,6 +680,7 @@ impl SupervisorState {
                             if new_guard.try_wait().ok().flatten().is_some() {
                                 return serde_json::json!({"version": LIVE_VERSION, "ok": false, "error": {"code": "component_failed", "message": "Idle watcher exited immediately"}});
                             }
+                            self.plan.idle_guard = Some(spec);
                             if let Some(mut old) = self.idle_guard.replace(new_guard) {
                                 stop_process(&mut old);
                             }
@@ -1006,13 +1034,27 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
     let mut auto_restore_attempted = false;
     let mut rescue_attempted = false;
     let mut exit_code = 0i32;
+    let mut guard_started_at = Instant::now();
+    let mut guard_restarts: u32 = 0;
 
     loop {
         if let Some(guard) = state.idle_guard.as_mut() {
-            if guard.try_wait().ok().flatten().is_some() {
-                eprintln!(
-                    "RiceBowl: idle/lock watcher exited; stopping unprotected Wayland session"
-                );
+            if let Some(status) = guard.try_wait().ok().flatten() {
+                note_session_event(&format!("idle/lock watcher exited ({status})"));
+                // One lost watcher must not cost the user every open window: bring it
+                // back. Only a crash loop still ends the then unprotected session.
+                let (retry, next) =
+                    should_restart_same_panel(guard_restarts, guard_started_at.elapsed());
+                if retry {
+                    thread::sleep(PANEL_RESTART_BACKOFF);
+                    if let Some(Ok(child)) = state.plan.idle_guard.as_ref().map(spawn_spec) {
+                        *guard = child;
+                        guard_started_at = Instant::now();
+                        guard_restarts = next;
+                        continue;
+                    }
+                }
+                note_session_event("stopping: idle/lock watcher cannot be kept running");
                 stop_process(&mut state.panel);
                 exit_code = 1;
                 break;
@@ -1045,12 +1087,13 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
                 thread::sleep(SHUTDOWN_GRACE_STEP);
             }
             if state.shutting_down || compositor_gone(state.live.as_ref()) {
+                note_session_event("session ended: labwc stopped (log out, --exit or crash)");
                 exit_code = code;
                 break;
             }
-            eprintln!(
-                "RiceBowl supervisor: panel exited unexpectedly ({status}) while compositor is alive"
-            );
+            note_session_event(&format!(
+                "panel exited unexpectedly ({status}) while compositor is alive"
+            ));
             if !state.fallback {
                 let (retry, next_restarts) =
                     should_restart_same_panel(panel_restarts, panel_started_at.elapsed());
