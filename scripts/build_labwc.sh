@@ -24,7 +24,7 @@ for change in "$root"/packaging/labwc/*.patch; do
     patch -s -d "$stage/src" -p1 < "$change"
 done
 meson setup "$stage/build" "$stage/src" --buildtype=release --prefix=/usr/local \
-    -Dwerror=false >"$stage/log" 2>&1 &&
+    -Dwerror=false -Dnls=disabled >"$stage/log" 2>&1 &&
     ninja -C "$stage/build" labwc >>"$stage/log" 2>&1 ||
     { tail -n 30 "$stage/log" >&2; exit 1; }
 strip --strip-unneeded "$stage/build/labwc"

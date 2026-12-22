@@ -32,8 +32,9 @@
   `swaylock` takes over, so the screen never opens without the password.
 - Damaged settings are reported in one plain sentence, and a damaged choice of
   rice starts one of the four rices instead of an emergency view.
-- labwc 0.7.x crashes when a menu or panel is open and no screen is on. The fix is
-  in `packaging/labwc/`; `scripts/build_labwc.sh` builds labwc with it.
+- labwc 0.7.x ends the whole session when a menu or window closes while no screen is
+  on. The fix is in `packaging/labwc/`; `scripts/build_labwc.sh` builds labwc with
+  it. Checked with 0.7.4 in all four rices, without a real second monitor.
 
 ## 1.0.0 — first stable release (22 December 2026)
 
