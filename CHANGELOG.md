@@ -22,6 +22,8 @@ Fixed:
   off all of them, and without that switch the login failed.
 - **Several monitors:** no more black wallpaper or doubled panels after a screen
   is connected or removed.
+- **Start menu, calendar and tray popup:** Escape and the arrow keys work every
+  time they are opened with the mouse, and a click on a window closes them.
 - **Win10 settings:** page names in the sidebar no longer vanish.
 - **Making rices:** rices with the bundled Meridian font can be exported, own
   rices get title bars in their own colours, and labels on desktop icons stay

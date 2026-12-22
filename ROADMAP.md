@@ -41,8 +41,11 @@ Nothing below is inferred from CI when it needs a real device.
 
 ## 2. Lightness (measure before promising)
 
-- [ ] Settled PSS/CPU/wakeups of the Wayland session on real
-  hardware (first count: ~305 MB PSS processes + ~250 MB kernel at idle).
+- [x] Memory and idle CPU of all four rices: 124–162 MB PSS for the whole
+  session, taskbar visible after 0.7–1.0 s (headless, 22 Dec 2026). The real
+  session in use: about 53 MB for the RiceBowl processes. Table in
+  [RELEASE_1_0_GATES.md](RELEASE_1_0_GATES.md#owner-decision-for-100-22-december-2026).
+- [ ] Wakeups and battery drain on real hardware.
 - [ ] Cold start, relogin and long-running drift numbers.
 - [x] Rust session supervisor active for all three rices (Meridian, Luna,
   Cobalt); measured locally 2.18 ms for `--check` and 56.5 MiB

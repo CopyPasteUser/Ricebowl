@@ -1369,6 +1369,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             surface,
             pool: None,
             configured: false,
+            mapped: false,
             resize: MenuResize::default(),
             output: None,
             size: (native_menu::WIDTH, native_menu::HEIGHT),
@@ -1397,6 +1398,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             surface,
             pool: None,
             configured: false,
+            mapped: false,
             output: None,
         }
     });
@@ -1472,6 +1474,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             surface,
             pool: None,
             configured: false,
+            mapped: false,
             output: None,
         }
     });
@@ -1663,6 +1666,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         menu_focus_deadline: None,
         menu_focus_dismissed_at: None,
         search_focus_dismissed_at: None,
+        calendar_focus_dismissed_at: None,
+        tray_focus_dismissed_at: None,
         seat_assignments: seat_routing::SeatAssignments::default(),
         output_restart: output_home::Restart::new(Instant::now()),
         inherited_children: output_home::inherited_children(),
@@ -3411,6 +3416,8 @@ struct MenuLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
     configured: bool,
+    /// A buffer is attached, so the compositor has mapped the surface.
+    mapped: bool,
     resize: MenuResize,
     output: Option<wl_output::WlOutput>,
     size: (u32, u32),
@@ -3641,6 +3648,9 @@ struct RicePlate {
     menu_focus_dismissed_at: Option<Instant>,
     /// The same for the Win10 search flyout.
     search_focus_dismissed_at: Option<Instant>,
+    /// The same for the calendar and the tray popup.
+    calendar_focus_dismissed_at: Option<Instant>,
+    tray_focus_dismissed_at: Option<Instant>,
     seat_assignments: seat_routing::SeatAssignments<wl_seat::WlSeat>,
     output_restart: output_home::Restart,
     inherited_children: Vec<libc::pid_t>,
@@ -16395,6 +16405,7 @@ impl RicePlate {
                     surface,
                     pool: None,
                     configured: false,
+                    mapped: false,
                     resize: MenuResize::default(),
                     output: Some(output.clone()),
                     size: (native_menu::WIDTH, native_menu::HEIGHT),
@@ -16511,6 +16522,7 @@ impl RicePlate {
                     surface,
                     pool: None,
                     configured: false,
+                    mapped: false,
                     output: Some(output.clone()),
                 });
             }
@@ -16589,6 +16601,7 @@ impl RicePlate {
                     surface,
                     pool: None,
                     configured: false,
+                    mapped: false,
                     output: Some(output.clone()),
                 });
             }
@@ -16807,7 +16820,13 @@ impl RicePlate {
             .iter_mut()
             .chain(self.menu_mirrors.iter_mut())
         {
-            if let Some(viewport) = self.surface_scales.viewport(layer.surface.wl_surface()) {
+            // Never attach before the first configure of a fresh surface: that
+            // is a protocol error.
+            let viewport = self
+                .surface_scales
+                .viewport(layer.surface.wl_surface())
+                .filter(|_| layer.mapped);
+            if let Some(viewport) = viewport {
                 if let Ok(mut tiny) = SlotPool::new(4, &self.shm) {
                     if let Ok((buffer, pixels)) =
                         tiny.create_buffer(1, 1, 4, wl_shm::Format::Argb8888)
@@ -16844,6 +16863,183 @@ impl RicePlate {
         // Reconcile now: waiting for another Leave would pin the panel open.
         self.maybe_collapse_luna_panel(qh);
         Self::release_heap_pages();
+    }
+
+    /// labwc gives an `OnDemand` surface the keyboard only when it maps, and a
+    /// closed popup stays mapped beyond the output. So every opening gets a
+    /// surface of its own, exactly like the first one: Escape and the arrow
+    /// keys work, and a click on a window takes the focus and closes the
+    /// popup. Reusing the surface by unmapping it instead is not safe: a
+    /// configure still on its way then kills the connection. The caller
+    /// commits the geometry, the configure paints.
+    fn fresh_popup_surface(
+        &self,
+        qh: &QueueHandle<Self>,
+        kind: Layer,
+        namespace: &str,
+        output: Option<&wl_output::WlOutput>,
+        side: Anchor,
+        size: (u32, u32),
+    ) -> LayerSurface {
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            kind,
+            Some(namespace),
+            output,
+        );
+        let edge = if self.recipe.top {
+            Anchor::TOP
+        } else {
+            Anchor::BOTTOM
+        };
+        surface.set_anchor(edge | side);
+        surface.set_size(size.0, size.1);
+        surface.set_exclusive_zone(-1);
+        surface
+    }
+
+    fn fresh_menu_surface(
+        &mut self,
+        surface: wl_surface::WlSurface,
+        qh: &QueueHandle<Self>,
+    ) -> wl_surface::WlSurface {
+        let Some((output, size)) = self
+            .menu_layer
+            .iter()
+            .chain(self.menu_mirrors.iter())
+            .find(|layer| layer.mapped && layer.surface.wl_surface() == &surface)
+            .map(|layer| (layer.output.clone(), layer.size))
+        else {
+            return surface;
+        };
+        let namespace = if output.is_some() {
+            "riceplate-output-menu"
+        } else {
+            "riceplate-native-menu"
+        };
+        let fresh = self.fresh_popup_surface(
+            qh,
+            Layer::Top,
+            namespace,
+            output.as_ref(),
+            Anchor::LEFT,
+            size,
+        );
+        let target = fresh.wl_surface().clone();
+        if let Some(layer) = self
+            .menu_layer
+            .iter_mut()
+            .chain(self.menu_mirrors.iter_mut())
+            .find(|layer| layer.surface.wl_surface() == &surface)
+        {
+            *layer = MenuLayer {
+                surface: fresh,
+                pool: None,
+                configured: false,
+                mapped: false,
+                resize: MenuResize::default(),
+                output,
+                size,
+            };
+        }
+        self.surface_scales.prepare(&target, size);
+        target
+    }
+
+    fn fresh_calendar_surface(
+        &mut self,
+        surface: wl_surface::WlSurface,
+        qh: &QueueHandle<Self>,
+    ) -> wl_surface::WlSurface {
+        let Some(output) = self
+            .calendar_layer
+            .iter()
+            .chain(self.calendar_mirrors.iter())
+            .find(|layer| layer.mapped && layer.surface.wl_surface() == &surface)
+            .map(|layer| layer.output.clone())
+        else {
+            return surface;
+        };
+        let namespace = if output.is_some() {
+            "riceplate-output-calendar"
+        } else {
+            "riceplate-native-calendar"
+        };
+        let size = (calendar::WIDTH, calendar::HEIGHT);
+        let fresh = self.fresh_popup_surface(
+            qh,
+            Layer::Top,
+            namespace,
+            output.as_ref(),
+            Anchor::RIGHT,
+            size,
+        );
+        fresh.set_anchor(calendar_anchor(&self.recipe));
+        let target = fresh.wl_surface().clone();
+        if let Some(layer) = self
+            .calendar_layer
+            .iter_mut()
+            .chain(self.calendar_mirrors.iter_mut())
+            .find(|layer| layer.surface.wl_surface() == &surface)
+        {
+            *layer = CalendarLayer {
+                surface: fresh,
+                pool: None,
+                configured: false,
+                mapped: false,
+                output,
+            };
+        }
+        self.surface_scales.prepare(&target, size);
+        target
+    }
+
+    fn fresh_tray_surface(
+        &mut self,
+        surface: wl_surface::WlSurface,
+        qh: &QueueHandle<Self>,
+    ) -> wl_surface::WlSurface {
+        let Some(output) = self
+            .tray_popup_layer
+            .iter()
+            .chain(self.tray_popup_mirrors.iter())
+            .find(|layer| layer.mapped && layer.surface.wl_surface() == &surface)
+            .map(|layer| layer.output.clone())
+        else {
+            return surface;
+        };
+        let namespace = if output.is_some() {
+            "riceplate-output-tray-overflow"
+        } else {
+            "riceplate-native-tray-overflow"
+        };
+        let size = (tray::POPUP_WIDTH, tray::POPUP_HEIGHT);
+        let fresh = self.fresh_popup_surface(
+            qh,
+            luna_popups::tray_popup_layer(&self.recipe),
+            namespace,
+            output.as_ref(),
+            Anchor::RIGHT,
+            size,
+        );
+        let target = fresh.wl_surface().clone();
+        if let Some(layer) = self
+            .tray_popup_layer
+            .iter_mut()
+            .chain(self.tray_popup_mirrors.iter_mut())
+            .find(|layer| layer.surface.wl_surface() == &surface)
+        {
+            *layer = TrayPopupLayer {
+                surface: fresh,
+                pool: None,
+                configured: false,
+                mapped: false,
+                output,
+            };
+        }
+        self.surface_scales.prepare(&target, size);
+        target
     }
 
     fn show_menu_at(&mut self, surface: wl_surface::WlSurface, qh: &QueueHandle<Self>) {
@@ -16891,17 +17087,15 @@ impl RicePlate {
         }
         self.notification_state.close();
         self.menu_focused = false;
+        let surface = self.fresh_menu_surface(surface, qh);
         self.active_menu = Some(surface.clone());
         for layer in self.menu_layer.iter().chain(self.menu_mirrors.iter()) {
             let active = layer.surface.wl_surface() == &surface;
-            let interactivity = if !active {
-                KeyboardInteractivity::None
-            } else if self.recipe.has(Feature::PhantomTopbar) {
-                KeyboardInteractivity::Exclusive
-            } else {
+            layer.surface.set_keyboard_interactivity(if active {
                 KeyboardInteractivity::OnDemand
-            };
-            layer.surface.set_keyboard_interactivity(interactivity);
+            } else {
+                KeyboardInteractivity::None
+            });
             if self.recipe.has(Feature::PhantomTopbar) {
                 layer.surface.set_anchor(Anchor::BOTTOM | Anchor::LEFT);
                 layer
@@ -16929,11 +17123,12 @@ impl RicePlate {
                 layer.surface.commit();
             }
         }
+        self.arm_menu_focus_check();
         self.redraw_menu(qh);
     }
 
-    /// A keyboard shortcut opened (or toggled) the Start menu: check shortly
-    /// that the compositor really gave it the keyboard.
+    /// The Start menu opened (or was toggled): check shortly that the
+    /// compositor really gave it the keyboard.
     fn arm_menu_focus_check(&mut self) {
         self.menu_focus_deadline = (self.menu_state.visible && !self.menu_focused)
             .then(|| Instant::now() + input_core::MENU_FOCUS_GRACE);
@@ -16995,7 +17190,10 @@ impl RicePlate {
         };
         if self.menu_state.visible && self.active_menu.as_ref() == Some(&target) {
             self.set_menu_visible(false, qh);
-        } else {
+        } else if !input_core::press_ends_focus_dismissal(
+            self.menu_focus_dismissed_at.take(),
+            Instant::now(),
+        ) {
             if self.recipe.has(Feature::PhantomTopbar) {
                 phantom_chrome::play_ui_sound("menu-open");
             }
@@ -18005,6 +18203,7 @@ impl RicePlate {
             self.set_menu_visible(false, qh);
             return;
         }
+        layer.mapped = true;
         layer.surface.commit();
     }
 
@@ -18057,6 +18256,7 @@ impl RicePlate {
         self.calendar_focused = false;
         self.close_notif_drawer();
         let gap = if self.calendar_state.month_row { 0 } else { 8 };
+        let surface = self.fresh_calendar_surface(surface, qh);
         self.active_calendar = Some(surface.clone());
         for layer in self
             .calendar_layer
@@ -18100,7 +18300,10 @@ impl RicePlate {
         };
         if self.calendar_state.visible && self.active_calendar.as_ref() == Some(&target) {
             self.set_calendar_visible(false, qh);
-        } else {
+        } else if !input_core::press_ends_focus_dismissal(
+            self.calendar_focus_dismissed_at.take(),
+            Instant::now(),
+        ) {
             self.show_calendar_at(target, qh);
         }
     }
@@ -18172,6 +18375,7 @@ impl RicePlate {
             eprintln!("RicePlate: calendar attach failed: {error}");
             return;
         }
+        layer.mapped = true;
         layer.surface.commit();
     }
 
@@ -21033,6 +21237,7 @@ impl RicePlate {
         } else {
             8
         };
+        let surface = self.fresh_tray_surface(surface, qh);
         self.active_tray_popup = Some(surface.clone());
         if std::env::var("RICEBOWL_DE_TRACE_TRAY").as_deref() == Ok("1") {
             let ready = self
@@ -21104,7 +21309,10 @@ impl RicePlate {
         };
         if self.tray_popup_open() && self.active_tray_popup.as_ref() == Some(&target) {
             self.set_tray_popup_visible(false, qh);
-        } else {
+        } else if !input_core::press_ends_focus_dismissal(
+            self.tray_focus_dismissed_at.take(),
+            Instant::now(),
+        ) {
             self.show_tray_popup_at(target, qh);
         }
     }
@@ -21273,6 +21481,7 @@ impl RicePlate {
             eprintln!("RicePlate: tray popup attach failed: {error}");
             return;
         }
+        layer.mapped = true;
         layer.surface.commit();
         if std::env::var("RICEBOWL_DE_TRACE_TRAY").as_deref() == Ok("1") {
             eprintln!("RicePlate: SNI popup buffer committed to compositor");
@@ -29263,9 +29472,11 @@ impl KeyboardHandler for RicePlate {
             self.set_menu_visible(false, qh);
         }
         if self.active_calendar.as_ref() == Some(surface) && self.calendar_focused {
+            self.calendar_focus_dismissed_at = Some(Instant::now());
             self.set_calendar_visible(false, qh);
         }
         if self.active_tray_popup.as_ref() == Some(surface) && self.tray_popup_focused {
+            self.tray_focus_dismissed_at = Some(Instant::now());
             self.set_tray_popup_visible(false, qh);
         }
         if self.keyboard_icon_surface.as_ref() == Some(surface) {

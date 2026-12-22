@@ -13,6 +13,8 @@ pub struct CalendarLayer {
     pub surface: LayerSurface,
     pub pool: Option<SlotPool>,
     pub configured: bool,
+    /// A buffer is attached, so the compositor has mapped the surface.
+    pub mapped: bool,
     pub output: Option<wl_output::WlOutput>,
 }
 
@@ -26,6 +28,8 @@ pub struct TrayPopupLayer {
     pub surface: LayerSurface,
     pub pool: Option<SlotPool>,
     pub configured: bool,
+    /// A buffer is attached, so the compositor has mapped the surface.
+    pub mapped: bool,
     pub output: Option<wl_output::WlOutput>,
 }
 

@@ -47,6 +47,9 @@ if [ "${1:-}" != --inner ]; then
         exit 77
     }
     /usr/bin/python3 -c 'import PIL, pyatspi, gi' >/dev/null 2>&1 || exit 77
+    # Never inherit the real desktop: its LABWC_PID would make Log out available
+    # here and aim it at the logged-in session.
+    unset WAYLAND_DISPLAY DISPLAY LABWC_PID
     runtime=$(mktemp -d)
     chmod 0700 "$runtime"
     trap 'rm -rf -- "$runtime"' EXIT
@@ -251,7 +254,10 @@ enable_accessibility() {
 # the private HOME when the system cache is not pre-built (a clean container); it
 # is not session state, so it is left out.
 tree_digest() {
-    (cd "$1" && find . -path ./.cache/fontconfig -prune -o \( -type f -o -type l \) -print0 \
+    # Not residue: caches that Mesa and fontconfig write for any program, and
+    # the session log RiceBowl keeps on purpose.
+    (cd "$1" && find . \( -path ./.cache/fontconfig -o -path ./.cache/mesa_shader_cache \
+        -o -path ./ricebowl/session.log \) -prune -o \( -type f -o -type l \) -print0 \
         | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1)
 }
 profile_digest() { echo "$(tree_digest "$HOME")/$(tree_digest "$XDG_CONFIG_HOME")/$(tree_digest "$XDG_STATE_HOME")"; }
@@ -275,6 +281,7 @@ stage_apply() {
     rice=apply
     W=1366 H=768
     before=$(profile_digest)
+    find "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" -type f | sort >"$runtime/files-before"
     PATH="$bin:$release:$PATH" \
         /usr/bin/python3 "$root/launcher.py" de start --nested --panel native \
         --recipe classic >"$runtime/session.log" 2>&1 &
@@ -335,7 +342,11 @@ PY
             || fail "$template: real pointer did not open the launcher menu"
         wtype -k Down; sleep .3
         wtype -k Escape; sleep .6; shot closed
-        [ "$(changed_pixels "$shots/$rice-applied.png" "$shots/$rice-closed.png" 0 "$my" 320 300)" -lt 400 ] \
+        # Left of the icon column: labwc may give a desktop icon keyboard focus
+        # when the shell is replaced, and that ring is gone after the menu.
+        [ "$(changed_pixels "$shots/$rice-menu.png" "$shots/$rice-closed.png" 0 "$my" 220 300)" -gt 2000 ] \
+            || fail "$template: Escape did not close the launcher menu"
+        [ "$(changed_pixels "$shots/$rice-applied.png" "$shots/$rice-closed.png" 0 "$my" 220 300)" -lt 400 ] \
             || fail "$template: Escape left the launcher menu painted"
         before_terminal=$(count '^foot ')
         click "$lx" "$ly"; sleep .6
@@ -393,7 +404,10 @@ PY
         fail "RiceBowl shell supervisor outlived the session"
     fi
     after=$(profile_digest)
-    [ "$before" = "$after" ] || fail "session left residue in the private HOME/XDG profile"
+    if [ "$before" != "$after" ]; then
+        find "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" -type f | sort | diff "$runtime/files-before" - >&2 || :
+        fail "session left residue in the private HOME/XDG profile"
+    fi
     PYTHONPATH="$root" /usr/bin/python3 - <<'PY' || fail "saved selection is not classic"
 from ricebowl.de import recipes
 assert recipes.current_selection() == ("classic", None), recipes.current_selection()
@@ -492,7 +506,9 @@ stage_input() {
     wait_count '^foot ' 1 "keyboard Return on Terminal"
     menu_closed
     sleep .3; shot closed
-    [ "$(changed_pixels "$shots/$rice-base.png" "$shots/$rice-closed.png" 0 "$MY" 320 304)" -lt 400 ] \
+    # Left of the icon column only: closing the menu also moves the focus ring
+    # away from the desktop shortcut.
+    [ "$(changed_pixels "$shots/$rice-base.png" "$shots/$rice-closed.png" 0 "$MY" 220 304)" -lt 400 ] \
         || fail "menu pixels remain after the keyboard action"
     wtype -k Return; wtype -k Down
     expect_count '^foot ' 1 "keys after the menu closed"

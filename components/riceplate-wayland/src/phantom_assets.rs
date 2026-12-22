@@ -16,15 +16,32 @@ pub struct RgbaIcon {
     pub data: Vec<u8>,
 }
 
+/// An asset of the source checkout this program was built in, for running it
+/// without installing. A release build finds the checkout from its own place
+/// (`target/release`), so the folder it was built in is not part of the
+/// published program.
+fn checkout_asset(relative: &str) -> Option<PathBuf> {
+    #[cfg(debug_assertions)]
+    let root = Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    #[cfg(not(debug_assertions))]
+    let root = std::env::current_exe().ok().and_then(|exe| {
+        exe.ancestors()
+            .skip(1)
+            .find(|dir| {
+                dir.join("components/riceplate-wayland/Cargo.toml")
+                    .is_file()
+            })
+            .map(Path::to_path_buf)
+    });
+    root.map(|root| root.join(relative))
+}
+
 fn icon_dir() -> Option<PathBuf> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
         let candidates = [
             PathBuf::from("/usr/lib/ricebowl-wayland/assets/icons/phantom"),
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../assets/icons/phantom"
-            )),
+            checkout_asset("assets/icons/phantom").unwrap_or_default(),
         ];
         candidates.into_iter().find(|p| p.is_dir())
     })
@@ -454,12 +471,9 @@ fn display_font() -> Option<&'static fontdue::Font> {
     static FONT: OnceLock<Option<fontdue::Font>> = OnceLock::new();
     FONT.get_or_init(|| {
         let candidates = [
-            "/usr/share/fonts/truetype/ricebowl-phantom/Anton-Regular.ttf",
-            "/usr/lib/ricebowl-wayland/assets/fonts/phantom/Anton-Regular.ttf",
-            concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../assets/fonts/phantom/Anton-Regular.ttf"
-            ),
+            PathBuf::from("/usr/share/fonts/truetype/ricebowl-phantom/Anton-Regular.ttf"),
+            PathBuf::from("/usr/lib/ricebowl-wayland/assets/fonts/phantom/Anton-Regular.ttf"),
+            checkout_asset("assets/fonts/phantom/Anton-Regular.ttf").unwrap_or_default(),
         ];
         for path in candidates {
             if let Ok(bytes) = std::fs::read(path) {

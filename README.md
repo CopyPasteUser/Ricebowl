@@ -73,7 +73,16 @@ Small Rust apps that follow the active rice. Each one also works without RiceBow
 
 RiceBowl targets Linux Mint 22 / Ubuntu 24.04 with labwc 0.7.
 
-1. Build and install the packages with the [installation guide](WAYLAND_SESSION.md).
+1. Download the four `.deb` files and `SHA256SUMS` from the
+   [release page](https://github.com/CopyPasteUser/Ricebowl/releases/latest) into an empty
+   folder, then run there:
+
+   ```bash
+   sha256sum -c SHA256SUMS
+   sudo apt install ./ricebowl-*.deb
+   ```
+
+   To build them yourself, see the [installation guide](WAYLAND_SESSION.md).
 2. Log out and choose **RiceBowl** at the login screen.
 3. Your existing desktop stays installed. Choose it again at login to go back.
 
@@ -83,8 +92,8 @@ your current desktop.
 ## Status and limits
 
 **1.0 is the first stable release.** The owner has used RiceBowl every day for a month on one
-laptop (ThinkPad X1 Yoga, Linux Mint 22) and accepted it for 1.0. Automated tests cover the rest.
-Please read "stable" with these limits in mind:
+laptop (ThinkPad X1 Yoga, Linux Mint 22) and accepted it for 1.0. That month was with earlier builds; the latest changes were tested by
+software only. Please read "stable" with these limits in mind:
 
 - One laptop is not every laptop. Other graphics cards, touch screens and docks are untested.
 - The newest settings (several monitors, Bluetooth PIN, hidden networks, IP and DNS) were tested

@@ -7,6 +7,49 @@ XFCE/X11 rices were removed in commit `45cda0d0`; where a gate below still
 names XFCE, it means the desktop that was installed before RiceBowl. This file
 is a release checklist, not proof of physical-device compatibility.
 
+## Owner decision for 1.0.0 (22 December 2026)
+
+**What the owner said.** On 22 December 2026 the owner stated that RiceBowl has
+been used daily for about a month on a ThinkPad X1 Yoga (2nd generation,
+i7-7600U, 16 GB, Linux Mint 22.1), that using it on the real machine and
+installing it "work quite well", and ordered the release as 1.0. The owner did
+not record single tests, so none are listed here.
+
+**What that does not cover.** The month of use was with earlier builds. The
+changes of the last day (new settings pages, sign-in companions, monitor
+fixes) were checked by software only. Going back to the previously installed
+desktop, several monitors, screen sharing and Bluetooth PIN pairing were not
+reported separately. The boxes under "real-hardware acceptance" therefore stay
+open and are worked off after the release.
+
+**The automated gate is not claimed as passed.** The sign-off file asks for a
+commit that was itself tested on real hardware. The month of use was with
+earlier commits, so `.github/release-signoff-1.0.json` stays `pending` and
+`scripts/check_release_contract.py --tag v1.0.0` still answers `BLOCKED`.
+Version 1.0.0 is published on the owner's decision, with these open points
+named here and in the README.
+
+**Measured on 22 December 2026.** The first two columns come from a headless
+session with software rendering on the same laptop, three runs each.
+
+| Rice | Taskbar visible after | Memory of the whole session (PSS) |
+| --- | --- | --- |
+| Phantom | 0.71–0.73 s | about 139 MB |
+| Cobalt (`win10`) | 0.73–0.74 s | about 131 MB |
+| Meridian | 0.99–1.02 s | about 162 MB |
+| Luna | about 0.75 s | about 124 MB |
+
+The memory includes labwc and Xwayland. Idle CPU was 0.0 %, in one of the runs
+0.4 %. On the real session while the laptop was in use, the six RiceBowl
+processes took about 53 MB (PSS) and 1.5–2.0 % of one core. Not measured: a
+cold start after switching the laptop on, battery drain and memory over
+several days.
+
+**Checked by software for this release:** Rust and Python test suites, Clippy,
+the four packages with installation, upgrade, rollback and removal in a private
+dpkg root, a complete sign-in from the finished packages in an isolated
+headless session, and the two imported demonstration rices.
+
 ## Software-first release sequence
 
 The comprehensive **hardware-independent** DE acceptance contract is tracked
@@ -157,7 +200,7 @@ For Wayland DE changes, apply the [parallel integration contract](docs/de-integr
 - [x] Two compositionally distinct rice authoring demonstrations, including
   offline import, preview, apply and restore: Heritage Composer and Orbit
   Composer in `scripts/smoke_sg4_imported_rices_labwc.sh` (headless labwc).
-- [ ] Measured cold start, settled PSS/RSS, idle CPU/wakeups, mixed-DPI and
+- [ ] (Partly done, see the owner decision above.) Measured cold start, settled PSS/RSS, idle CPU/wakeups, mixed-DPI and
   long-running memory behavior on actual devices.
 
 After those tests, add the **real device, date, traceable evidence and
@@ -192,7 +235,8 @@ This produces *signed CI identity/subject evidence* after the first successful
 post-merge run. It does **not** certify third-party uploaded binaries, a
 reproducible byte-for-byte cross-machine toolchain, an installer, stable
 version 1.0, a device test or reviewed human sign-off. The public release
-and hardware checklist remains fully enforced.
+and hardware checklist remains fully enforced by the scripts; 1.0.0 is published
+on the owner decision at the top of this file.
 
 ## Exact-source GitHub CI gate for release artifacts
 
@@ -202,6 +246,7 @@ and hardware checklist remains fully enforced.
 > Actions are not run, and a local CI receipt under `docs/evidence/local-ci/`
 > does not satisfy this script. Releasing therefore needs an owner decision on
 > the gate; `.github/release-signoff-1.0.json` is still `pending`.
+> That decision was made on 22 December 2026, see the top of this file.
 
 The `v1.0.0-rc.N` / `v1.0.0` source-artifact workflow now requires
 successful, completed exact-SHA **main-branch** runs for all four canonical
