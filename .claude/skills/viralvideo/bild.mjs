@@ -67,22 +67,30 @@ export const iconDa = n => !!ICONS[n];
 export const iconSuche = q => { const t = q.toLowerCase().split('-').filter(x => x.length > 2); return Object.keys(ICONS).filter(k => !/-(light|dark|medium)/.test(k)).map(k => [t.filter(x => k.includes(x)).length * 10 - Math.abs(k.length - q.length) * .1, k]).filter(x => x[0] > 5).sort((a, b) => b[0] - a[0]).slice(0, 6).map(x => x[1]); };
 export async function ladeFoto(f) { cache.set(f, await loadImage(f)); }
 // Berufs-Symbole (man-cook, woman-pilot, prince …) zeigen den Oberkörper: als Figurenkopf nur Kopf samt Mütze nehmen
-function nurKopf(im, n) {
+function ohneGesicht(body) { // nimmt gedruckte Augen, Brauen und Mund weg; Haare, Hüte, Brillen, Bärte und Nase bleiben
+  const teile = [...body.matchAll(/<path[^>]*\/>/g)].map(([x]) => { const d = x.match(/ d="([^"]+)"/)?.[1], [l, o, r, u] = d ? new Path2D(d).computeTightBounds() : [0, 0, 0, 0]; return { x, f: x.match(/fill="([^"]+)"/)?.[1].toLowerCase(), l, o, r, u }; });
+  const a = teile.find((p, i) => p.f === '#fff' && p.u - p.o < 4 && teile[i + 1]?.f === '#7d4533'); if (!a) return { body }; const e = (a.r - a.l) / 14; // das Augenweiß liegt immer direkt vor der Iris
+  for (const p of teile) if (p.u - p.o < 4 && p.l > a.l - 3 * e && p.r < a.r + 3 * e && (/^#(99083[89]|290118)$/.test(p.f) && p.o > a.o || /^#(fff|7d4533|000)$/.test(p.f) && p.o > a.o - 1.5 * e && p.u < a.o + 4 * e || /^#(d37034|212121|372128|a56953|593b39|9b9b9b|e6e6e6|000)$/.test(p.f) && p.o > a.o - 4.5 * e && p.u < a.o + 1.5 * e)) body = body.replace(p.x, '');
+  return { body, x: (a.l + a.r) / 2, y: (a.o + a.u) / 2, e };
+}
+function nurKopf(im, n, g) {
   const t = createCanvas(64, 64), y = t.getContext('2d'); y.drawImage(im, 0, 0, 64, 64); const d = y.getImageData(0, 0, 64, 64).data, b = r => { let a = 64, e = -1; for (let q = 0; q < 64; q++) if (d[(r * 64 + q) * 4 + 3] > 100) { a = Math.min(a, q); e = q; } return e < 0 ? 0 : e - a + 1; };
   const tafel = /teacher/.test(n); if (!tafel && (b(58) < 42 || b(20) > 43)) return null;
-  let hals = 34; for (let r = 30; r <= 38; r++) if (b(r) < b(hals)) hals = r; let w = 0; for (let r = 0; r < hals; r++) w = Math.max(w, b(r));
-  const q = tafel ? 1.75 : Math.min(1.75, 70 / w), e = 560 / 64, k = createCanvas(640, 640), x = k.getContext('2d'); x.translate(40 + 32 * e, 40 + 29 * e); x.scale(q, q); x.translate(-32 * e, -19 * e); x.beginPath(); x.rect(tafel ? 18 * e : 0, tafel ? 5 * e : 0, (tafel ? 28 : 64) * e, (hals + 1 - (tafel ? 5 : 0)) * e); x.clip(); x.drawImage(im, 0, 0); return k;
+  const von = g.e ? Math.round(2 * (g.y + 10 * g.e)) : 30; let hals = von; for (let r = von; r <= von + 8 * (g.e || 1); r++) if (b(r) < b(hals)) hals = r; let w = 0; for (let r = 0; r < hals; r++) w = Math.max(w, b(r));
+  const e = 560 / 64, q = tafel ? 1.75 : Math.min(1.75, 70 / w, 530 / ((hals + 1) * e)), k = createCanvas(640, 640), x = k.getContext('2d'); x.translate(40 + 32 * e, 540); x.scale(q, q); x.translate(-32 * e, -(hals + 1) * e); x.beginPath(); x.rect(tafel ? 18 * e : 0, tafel ? 5 * e : 0, (tafel ? 28 : 64) * e, (hals + 1 - (tafel ? 5 : 0)) * e); x.clip(); x.drawImage(im, 0, 0); k.q = q; k.hals = hals + 1; return k;
 }
 export async function lade(namen) {
   for (const n of new Set(namen)) if (!cache.has(n) && ICONS[n]) {
-    const im = await loadImage(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="560" height="560">${ICONS[n].body}</svg>`));
+    const svg = b => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="560" height="560">${b}</svg>`), im = await loadImage(svg(ICONS[n].body));
     const aufkleber = (bild, o) => {
       const sil = col => { const k = createCanvas(640, 640), x = k.getContext('2d'); x.drawImage(bild, o, o); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, 640, 640); return k; };
       const w = sil('#fffaf0'), k = createCanvas(640, 640), x = k.getContext('2d'); for (let i = 0; i < 28; i++) x.drawImage(w, Math.cos(i / 28 * TAU) * 15, Math.sin(i / 28 * TAU) * 15);
       const s = createCanvas(640, 640), y = s.getContext('2d'); y.drawImage(k, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = 'rgba(6,6,22,1)'; y.fillRect(0, 0, 640, 640);
       x.drawImage(bild, o, o); return { k, s };
     };
-    cache.set(n, aufkleber(im, 40)); const kopf = /^(man|woman|person|mx)-|^(prince|princess|ninja)/.test(n) && nurKopf(im, n); if (kopf) cache.set('kopf:' + n, aufkleber(kopf, 0));
+    cache.set(n, aufkleber(im, 40)); if (/^(man|woman|person|mx|boy|girl|child|baby|old|older|santa|mrs|prince|princess|ninja)(-|$)/.test(n)) { // Kopf ohne gedruckte Augen, Brauen und Mund: das Gesicht zeichnet gesicht()
+      const g = ohneGesicht(ICONS[n].body), leer = await loadImage(svg(g.body)), k = nurKopf(leer, n, g), q = k?.q || 1; cache.set('kopf:' + n, k ? aufkleber(k, 0) : aufkleber(leer, 40));
+      if (g.e) { const y = ((k ? 540 + q * (g.y * 17.5 - k.hals * 8.75) : 40 + g.y * 17.5) - 320) * .516 - 7.6, m = Math.max(.75, Math.min(1.1, g.e * q)), hoch = Math.max(0, Math.min(20, y + 58 * m - 54)); cache.set('sitz:' + n, [((g.x - 16) * 17.5 * q) * .516, y - hoch, m, hoch]); } } // Augen genau dorthin, wo das Symbol sie hatte; Mund bleibt über dem Schal
   }
 }
 function icon(c, n, x, y, size, rot = 0, sc = 1) {
@@ -202,7 +210,7 @@ function figur(c, s, o, t, mund) {
   if (s.pose === 'trinkt' && s.trink) icon(c, s.trink, 640, 935, 170, -.9);
   const wx = Math.sin(a * 6) * 16; papier(c, schnitt([[600, 982], [636, 976], [730 + wx, 1050 + wx * .6], [700 + wx, 1092]], 3, 2), schal, { bunt: 1 });
   c.save(); c.translate(540, 870); c.rotate(b(5) * .02 + (s.mood === 'muede' ? .09 : 0));
-  if (o.kopf) { icon(c, cache.has('kopf:' + o.kopf) ? 'kopf:' + o.kopf : o.kopf, 0, -14, 330); c.save(); c.scale(.8, .8); if (o.gesicht !== 'nein') gesicht(c, M, t, false, mund); c.restore(); } else {
+  if (o.kopf) { const [sx, sy, sk, hoch] = cache.get('sitz:' + o.kopf) || [0, 0, 1, 0]; icon(c, o.gesicht !== 'nein' && cache.has('kopf:' + o.kopf) ? 'kopf:' + o.kopf : o.kopf, 0, -14 - hoch, 330); c.save(); c.translate(sx, sy); c.scale(.8 * sk, .8 * sk); if (o.gesicht !== 'nein') gesicht(c, M, t, false, mund); c.restore(); } else {
   const kopf = schnitt([[-108, -122], [52, -122], [118, -56], [118, 104], [92, 126], [-92, 126], [-118, 100], [-118, -104]], 2.5, 9); papier(c, kopf, haut);
   papier(c, schnitt([[52, -122], [118, -56], [58, -50]], 1, 4), '#eccb98', { sh: .5 }); c.strokeStyle = 'rgba(110,70,30,.22)'; c.lineWidth = 4; c.beginPath(); c.moveTo(-118, 60); c.lineTo(-40, 126); c.stroke();
   gesicht(c, M, t, false, mund); }
