@@ -1,14 +1,21 @@
 # README pictures
 
-Real captures of the native shell in a private headless labwc on 17 December 2026.
-The listed apps are test fixtures (`RICEBOWL_APPS_HERMETIC=1`), not the apps of the
-machine that took them.
+Captures of the native shell on 22 December 2026 in a private headless labwc session,
+isolated from the machine that took them: own user name, home folder, process list and app
+list, no system bus. Pictures, documents and the browser entry are examples. Wi-Fi and
+Bluetooth answers come from stand-ins for `nmcli` and `busctl`, so the network names are
+invented; the menus are the real ones.
 
-| File | Made by |
+| File | Shows |
 | --- | --- |
-| `win10-start-20261217.webp` | `scripts/capture_readme_win10.sh OUTDIR` (`readme-win10-start.png`) |
-| `luna-start-hills-20261217.webp` | `SMOKE_WALLPAPER=assets/wallpapers/luna-hills.jpg scripts/smoke_luna_start_menu.sh OUTDIR` (`xp-luna-start-1024x768.png`) |
-| `meridian-mission-control-20261217.webp` | `scripts/smoke_meridian_windows.sh --capture-dir OUTDIR` |
-| `win10-shut-down-dialog-20261217.webp` | `scripts/smoke_win10_power.sh OUTDIR` (`win10-power-dialog.png`, dialog cropped) |
+| `win10-desktop-20261222.webp` | Win10, Start menu over RiceField |
+| `luna-desktop-20261222.webp` | XP Luna, Start menu over RiceField |
+| `meridian-desktop-20261222.webp` | Meridian, control center over RiceField |
+| `phantom-desktop-20261222.webp` | Phantom, application menu over RiceField |
+| `win10-wifi-20261222.webp` | Win10 network flyout, cropped |
+| `luna-wifi-20261222.webp` | XP Luna network popup, cropped |
+| `meridian-wifi-20261222.webp` | Meridian Wi-Fi menu, cropped |
+| `phantom-wifi-20261222.webp` | Phantom Wi-Fi card, cropped |
 
-PNG frames were converted to WebP (quality 86) without other edits.
+Desktops are 1600 × 900. PNG frames were converted to WebP and, where noted, cropped,
+without other edits.

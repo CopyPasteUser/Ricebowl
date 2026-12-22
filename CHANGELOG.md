@@ -1,5 +1,20 @@
 # RiceBowl changelog
 
+## 0.10.0 — four rices on Wayland, preview (22 December 2026)
+
+A preview, not 1.0: `.github/release-signoff-1.0.json` is still `pending`.
+
+- **Phantom**, an original red, black and white comic rice with its own icons,
+  font, cursors, sounds, settings look and boot screen.
+- **Wi-Fi and Bluetooth from the quick menus** of all four rices: turn them on
+  or off, connect and disconnect networks and paired devices.
+- **Built-in night light**; it no longer depends on an extra program.
+- **Desktop icons** keep the keyboard focus, so F2, Enter and the arrow keys work.
+- Shell memory use reduced; menus and widgets aligned; GTK4 apps themed under Luna.
+- The old XFCE/X11 desktop is gone. RiceBowl is Wayland/labwc only.
+
+The sections below were written while this work was in progress.
+
 ## Unreleased — native XP Luna Wayland session and local CI (12 November to 5 December 2026)
 
 Summary from `git log` (more than 550 commits). Everything here is opt-in, in the

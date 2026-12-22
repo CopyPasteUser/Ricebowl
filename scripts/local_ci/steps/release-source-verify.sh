@@ -6,5 +6,5 @@ test -f RICEBOWL.md
 test -f RELEASE_NOTES.md
 test -f assets/ricebowl-symbolic.svg
 mkdir -p dist
-git archive --format=zip --output=dist/RiceBowl-v0.9.1-source.zip HEAD
-(cd dist && sha256sum RiceBowl-v0.9.1-source.zip | tee SHA256SUMS)
+git archive --format=zip --output=dist/RiceBowl-v0.10.0-source.zip HEAD
+(cd dist && sha256sum RiceBowl-v0.10.0-source.zip | tee SHA256SUMS)

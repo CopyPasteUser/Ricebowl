@@ -6,7 +6,7 @@ history; the old per-rice roadmaps, plans and handoffs were folded in here on
 (e.g. `git show 071bfc28:RICEBOWL_DE_ROADMAP.md`).
 
 **Where things stand:** the native Wayland/labwc desktop (riceplate + RiceSpice
-settings) ships three rices, **Meridian**, **Luna** and **Cobalt**; the other
+settings) ships four rices, **Meridian**, **Luna**, **Cobalt** and **Phantom**; the other
 rices are hidden, not removed. The old XFCE/X11 prototype was removed in
 commit `45cda0d0` and the Python package renamed `macrice` → `ricebowl`; the
 only desktop path is now Wayland/labwc under `ricebowl/`. Evidence rules (local CI receipts, no GitHub Actions) are in
@@ -99,6 +99,13 @@ Nothing below is inferred from CI when it needs a real device.
 - [ ] Failure modes: fresh login, corrupted config, missing backend, locked
   screen, killed helper.
 - [ ] Gate 1.0 authoring claims on the demonstrator rices.
+- [ ] Settings still missing for 1.0 (code review, 22 December 2026):
+  - monitor on/off, external only and primary monitor (mirroring is not
+    possible with labwc alone);
+  - forget a Wi-Fi network, join a hidden one;
+  - IP, DNS and Ethernet details;
+  - Bluetooth pairing with a PIN or confirmation;
+  - autostart programs in Luna and Phantom.
 
 ## 8. Apps
 

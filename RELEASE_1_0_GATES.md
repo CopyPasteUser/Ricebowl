@@ -1,9 +1,9 @@
 # RiceBowl 1.0 — honest release gates
 
-RiceBowl currently ships a working XFCE/X11 rice preview and an **opt-in,
-unfinished** labwc/Wayland desktop preview. The two must not be presented
-as the same release state. This file is a release checklist, not proof of
-physical-device compatibility.
+RiceBowl 0.10 is an **opt-in preview** of the labwc/Wayland desktop. The old
+XFCE/X11 rices were removed in commit `45cda0d0`; where a gate below still
+names XFCE, it means the desktop that was installed before RiceBowl. This file
+is a release checklist, not proof of physical-device compatibility.
 
 ## Software-first release sequence
 
@@ -28,7 +28,7 @@ the sign-off guard and its tests are deliberately unchanged.
   executables, separates nested, full and native-login prerequisites and
   fails when a required program is missing. Availability is not proof of
   successful login or working hardware.
-- [x] Python package and CLI version agree at the current 0.9.1 baseline.
+- [x] Python package and CLI version agree at the current 0.10.0 baseline.
 - [x] A source archive job is defined for `v1.0.0-rc.N` / `v1.0.0` tags.
 - [x] A stable 1.0 tag is blocked by default until real-device acceptance is
   explicitly documented in `.github/release-signoff-1.0.json`.

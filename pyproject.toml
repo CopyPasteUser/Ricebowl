@@ -1,6 +1,6 @@
 [project]
 name = "ricebowl"
-version = "0.9.1"
+version = "0.10.0"
 description = "RiceBowl: a lightweight, modular floating Wayland desktop environment built on labwc"
 requires-python = ">=3.10"
 dependencies = []

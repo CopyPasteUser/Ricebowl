@@ -9,65 +9,97 @@
 One shell on top of [labwc](https://github.com/labwc/labwc). Each *rice* brings its own
 taskbar or dock, Start menu, dialogs, cursors, wallpapers and settings.
 
-[Wayland guide](WAYLAND.md) ·
-[Roadmap](ROADMAP.md) · [Releases](https://github.com/CopyPasteUser/Ricebowl/releases)
+**Preview 0.10** · not a finished 1.0
+
+[Rices](#four-rices) · [Apps](#the-riceware-apps) · [Install](#install) ·
+[Status](#status-and-limits) · [Roadmap](ROADMAP.md)
 
 </div>
 
-| Windows 10 | XP Luna | Meridian |
-| :---: | :---: | :---: |
-| [![Win10 rice with the Start menu open](screenshots/readme/win10-start-20261217.webp)](screenshots/readme/win10-start-20261217.webp) | [![XP Luna rice with the Start menu open](screenshots/readme/luna-start-hills-20261217.webp)](screenshots/readme/luna-start-hills-20261217.webp) | [![Meridian rice in Mission Control](screenshots/readme/meridian-mission-control-20261217.webp)](screenshots/readme/meridian-mission-control-20261217.webp) |
+## Four rices
 
-All pictures are real captures of the shell in a private headless labwc
-(17 December 2026), not mockups. Their apps are test fixtures.
+| Win10 | XP Luna |
+| :---: | :---: |
+| [![Win10 rice with the Start menu open](screenshots/readme/win10-desktop-20261222.webp)](screenshots/readme/win10-desktop-20261222.webp) | [![XP Luna rice with the Start menu open](screenshots/readme/luna-desktop-20261222.webp)](screenshots/readme/luna-desktop-20261222.webp) |
+| Start menu with tiles, Action Center, search and widgets | Two-column Start menu, tray balloons, classic Control Panel |
+| **Meridian** | **Phantom** |
+| [![Meridian rice with the control center open](screenshots/readme/meridian-desktop-20261222.webp)](screenshots/readme/meridian-desktop-20261222.webp) | [![Phantom rice with its application menu open](screenshots/readme/phantom-desktop-20261222.webp)](screenshots/readme/phantom-desktop-20261222.webp) |
+| macOS-like menu bar, dock, control center and Mission Control | An original red, black and white comic look with its own icons, sounds and boot screen |
+
+Switch in **Settings › Themes**. Panel, window frames, GTK/Qt look, cursors and companion
+apps change without logging out.
+
+### Wi‑Fi and Bluetooth, one click away in every rice
+
+| Win10 | XP Luna | Meridian | Phantom |
+| :---: | :---: | :---: | :---: |
+| ![Win10 Wi-Fi list](screenshots/readme/win10-wifi-20261222.webp) | ![XP Luna Wi-Fi list](screenshots/readme/luna-wifi-20261222.webp) | ![Meridian Wi-Fi list](screenshots/readme/meridian-wifi-20261222.webp) | ![Phantom Wi-Fi list](screenshots/readme/phantom-wifi-20261222.webp) |
+
+<sub>All pictures are captures of the running shell from 22 December 2026, taken in an isolated
+headless session. Files, apps, networks and devices in them are examples.
+[How they were made](screenshots/readme/README.md)</sub>
 
 ## What you get
 
-- **Three full rices.** Windows 10, XP Luna and Meridian (macOS-like) each have their own
-  panel, menus, Alt+Tab, window snapping, power and log-off dialogs, wallpapers and
-  pointer cursors. Classic and Chrome recipes exist as lighter variants.
-- **Live switching.** Pick another rice in Settings › Themes: panel, window frames,
-  GTK/Qt look, cursors and companion apps change without logging out, and Settings
-  reopens where you were.
-- **Real system state.** Wi‑Fi, Bluetooth, sound, brightness, battery, notifications,
-  removable drives and the lock screen are wired to the actual Linux services.
-  Controls show unavailable, denied and error states instead of pretending.
-- **Companion apps that follow the rice.**
-  [RiceField](https://github.com/CopyPasteUser/Ricefield) (file manager and the file-open
-  dialog of every app) and [Taskotto](https://github.com/CopyPasteUser/Taskotto)
-  (task manager, Ctrl+Shift+Esc) switch their look with the session.
-- **Data-first rices.** A rice is a validated recipe plus original assets, not code.
-  [Rice Creator](docs/creator-authoring-contract.md) previews and checks a recipe before you apply it.
-- **Light by design.** A Rust shell (RicePlate), event-driven services and only the
-  selected rice's components are loaded.
+- **Different desktops, not recoloured ones.** Every rice has its own panel, menus, Alt+Tab,
+  window snapping, power and log-off dialogs, lock screen and wallpapers.
+- **Real system state.** Wi‑Fi, Bluetooth, sound, brightness, night light, battery,
+  notifications and removable drives are wired to the actual Linux services. If something is
+  unavailable or fails, the control says so.
+- **Settings included.** Displays, sound, network, input, power, users, updates, default apps,
+  wallpapers and widgets, in English and German.
+- **Rices are data, not code.** A rice is a validated recipe plus original assets.
+  [Rice Creator](docs/creator-authoring-contract.md) previews and checks a recipe before you
+  apply it; [this guide](docs/mockup-to-rice.md) leads from a mockup to a working rice.
+- **Light by design.** A Rust shell, event-driven services, and only the parts the selected
+  rice needs.
 
-<img src="screenshots/readme/win10-shut-down-dialog-20261217.webp" alt="Win10 Shut Down dialog" width="360" align="right">
+## The Riceware apps
+
+Small Rust apps that follow the active rice. Each one also works without RiceBowl.
+
+| App | What it does |
+| :--- | :--- |
+| [RiceField](https://github.com/CopyPasteUser/Ricefield) | File manager and Open/Save dialog |
+| [Taskotto](https://github.com/CopyPasteUser/Taskotto) | Task manager and system monitor |
+| [Ricepaper](https://github.com/CopyPasteUser/Ricepaper) | Text editor |
+| [RiceView](https://github.com/CopyPasteUser/Riceview) | Image viewer |
+| [RiceCalc](https://github.com/CopyPasteUser/Ricecalc) | Calculator |
+| [RiceBale](https://github.com/CopyPasteUser/Ricebale) | Archive manager |
+| [RiceSack](https://github.com/CopyPasteUser/Ricesack) | Disk usage analyzer |
 
 ## Install
 
 RiceBowl targets Linux Mint 22 / Ubuntu 24.04 with labwc 0.7.
 
-1. Build and install the packages as described in the [Wayland guide](WAYLAND.md).
+1. Build and install the packages with the [installation guide](WAYLAND_SESSION.md).
 2. Log out and choose **RiceBowl** at the login screen.
-3. Your existing desktop session stays installed; choose it again at login to go back.
+3. Your existing desktop stays installed. Choose it again at login to go back.
 
-The old XFCE/X11 rices were removed in commit `45cda0d0`; RiceBowl is now
-Wayland/labwc only.
+To look around first, start a [nested preview](WAYLAND.md#inspect-before-switching) inside
+your current desktop.
 
 ## Status and limits
 
-- **Not 1.0.** The Wayland desktop is used daily on one laptop and covered by automated
-  compositor tests, but it is not signed off across hardware.
-- labwc owns window management. Apps that draw their own title bars (some GTK4 and
-  Electron apps) keep them.
-- GTK and Qt apps get a matching theme where the toolkit allows it; full visual control
-  over every app is not possible on Wayland.
-- All artwork is original or licensed. RiceBowl is independent of Microsoft, Apple and
-  Google and ships none of their logos or assets.
+**0.10 is a preview.** It is used daily on one laptop and covered by automated tests, but it
+is not signed off across hardware. Still open before 1.0:
+
+- Sign-off on real devices: login and crash recovery, suspend, several monitors, screen sharing.
+- Clean install, upgrade, uninstall and rollback on a fresh system.
+- Some settings: turning monitors on and off, forgetting a Wi‑Fi network, hidden networks,
+  IP and DNS details, Bluetooth pairing with a PIN.
+
+The full lists are in the [roadmap](ROADMAP.md#7-10-hardening) and the
+[1.0 release gates](RELEASE_1_0_GATES.md).
+
+Some limits come from the platform. labwc owns window management, so window buttons cannot move
+to the left in Meridian, and apps that draw their own title bars keep them. GTK and Qt apps get
+a matching theme where the toolkit allows it.
 
 ## More
 
-[Wayland screenshots](screenshots/wayland/README.md) ·
-[Engineering status](DESKTOP_ENVIRONMENT_STATUS.md) ·
-[1.0 release gates](RELEASE_1_0_GATES.md) ·
-[Contributing](CONTRIBUTING.md) · [License](LICENSE)
+[Wayland guide](WAYLAND.md) · [More screenshots](screenshots/wayland/README.md) ·
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
+
+All artwork is original or licensed. RiceBowl is independent of Microsoft, Apple and Google
+and ships none of their logos or assets.
