@@ -1,6 +1,8 @@
 #!/bin/sh
 # The aggregate Wayland package is dependency-only: apt/dpkg own all removals.
 set -eu
+# Package modes must not depend on the umask of whoever builds.
+umask 022
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 output=${1:-"$root/dist/ricebowl-wayland-desktop_1.0.0_amd64.deb"}
 case "$output" in /*.deb) ;; *) echo "Output must be absolute .deb" >&2; exit 2;; esac

@@ -40,12 +40,16 @@ DIGEST_PATTERN = re.compile(r"[0-9a-f]{64}\Z")
 RECEIPT_LIMIT = 4 << 20
 COMPARISON_LIMIT = 64 << 10
 SIGNOFF_LIMIT = 64 << 10
-SG6_PACKAGES = (
-    "ricebowl-wayland-core_1.0.0_all.deb",
-    "ricebowl-wayland-session_1.0.0_all.deb",
-    "ricebowl-riceplate-native_1.0.0_amd64.deb",
-    "ricebowl-wayland-desktop_1.0.0_amd64.deb",
-)
+# Name and architecture only: a dossier may describe an older commit, whose
+# packages carried another version. The digests are still compared against the
+# exact file names of that commit's own receipt.
+SG6_PACKAGES = frozenset({
+    ("ricebowl-wayland-core", "all"),
+    ("ricebowl-wayland-session", "all"),
+    ("ricebowl-riceplate-native", "amd64"),
+    ("ricebowl-wayland-desktop", "amd64"),
+})
+PACKAGE_FILE_PATTERN = re.compile(r"([a-z0-9-]+)_([0-9][0-9A-Za-z.~+]*)_([a-z0-9]+)\.deb\Z")
 
 # SG7 acceptance area -> local CI steps that replace the hosted job step(s).
 # Keys are the CHECKS codes of the hosted collector so both dossiers speak the
@@ -144,6 +148,13 @@ def _check_receipt(receipt: object, sha: str, catalog_ids: list[str]) -> list[st
     return problems
 
 
+def _is_package_set(names) -> bool:
+    """True for exactly the four RiceBowl packages, each present once."""
+    found = [PACKAGE_FILE_PATTERN.match(name) for name in names]
+    return (all(found) and len(found) == len(SG6_PACKAGES)
+            and {(m.group(1), m.group(3)) for m in found} == SG6_PACKAGES)
+
+
 def evaluate_comparison(report: object, sha: str, receipt: dict | None) -> tuple[str, list[str]]:
     """Return ("verified"|"invalid", problems) for an ``sg6-comparison.json`` payload."""
     problems: list[str] = []
@@ -159,7 +170,7 @@ def evaluate_comparison(report: object, sha: str, receipt: dict | None) -> tuple
         if type(got) is not type(value) or got != value:
             problems.append(f"SG6 comparison {key} is {got!r}, expected {value!r}")
     packages = report.get("packages")
-    if (not isinstance(packages, dict) or set(packages) != set(SG6_PACKAGES)
+    if (not isinstance(packages, dict) or not _is_package_set(packages)
             or not all(isinstance(v, str) and DIGEST_PATTERN.fullmatch(v) for v in packages.values())):
         problems.append("SG6 comparison packages are not the four expected .deb SHA-256 digests")
     elif receipt is not None:

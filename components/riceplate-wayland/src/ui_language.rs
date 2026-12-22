@@ -2269,6 +2269,9 @@ mod tests {
             "Paired",
             "MemTotal:",
             "MemAvailable:",
+            // Lines that wlr-randr prints and output_home reads.
+            "Enabled: yes",
+            "Enabled: no",
             "Active",
             "NeedsAttention",
             "Documents",

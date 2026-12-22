@@ -1,6 +1,8 @@
 #!/bin/sh
 # Package an already compiled native RicePlate; never install it on the builder.
 set -eu
+# Package modes must not depend on the umask of whoever builds.
+umask 022
 
 if [ "$#" -ne 2 ]; then
     echo "Usage: $0 /absolute/path/to/riceplate-native /absolute/output.deb" >&2

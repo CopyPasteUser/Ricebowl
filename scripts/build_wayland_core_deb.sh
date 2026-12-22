@@ -2,6 +2,8 @@
 # Reproducible, no-install core package from tracked project files.
 # Restrict the source manifest to git-tracked Wayland runtime files.
 set -euo pipefail
+# Package modes must not depend on the umask of whoever builds.
+umask 022
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 version='1.0.0'
 output=${1:-"$project_root/dist/ricebowl-wayland-core_${version}_all.deb"}

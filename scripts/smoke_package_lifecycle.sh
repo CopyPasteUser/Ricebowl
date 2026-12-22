@@ -57,6 +57,7 @@ expect 1.0.0
 test -x "$root/usr/bin/riceplate-native"
 test -f "$root/usr/share/wayland-sessions/ricebowl.desktop"
 grep -Fxq 'version=1.0.0' "$root/usr/lib/ricebowl-wayland/BUILDINFO" || fail "BUILDINFO"
+cd /
 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp PYTHONPATH="$root/usr/lib/ricebowl-wayland" \
     python3 -c 'import ricebowl; assert ricebowl.__version__ == "1.0.0"; assert "/mnt/root/" in ricebowl.__file__'
 [[ -z "$(dpkg --root="$root" --force-not-root --audit)" ]] || fail "dpkg audit after the upgrade"

@@ -1,6 +1,8 @@
 #!/bin/sh
 # Build an opt-in, removable login session package without touching the host.
 set -eu
+# Package modes must not depend on the umask of whoever builds.
+umask 022
 
 if ! command -v dpkg-deb >/dev/null 2>&1; then
     echo "dpkg-deb is required to build the Debian session package." >&2
